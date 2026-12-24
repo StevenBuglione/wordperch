@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/reader_account.dart';
 import '../data/reading_settings.dart';
+import '../data/solid_glass.dart';
 import '../domain/reading_pace.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
@@ -74,17 +77,48 @@ class StyleScope extends InheritedNotifier<DeviceStyle> {
       context.dependOnInheritedWidgetOfExactType<StyleScope>()?.notifier;
 }
 
-class AccessibleInterface extends StatelessWidget {
+class AccessibleInterface extends StatefulWidget {
   const AccessibleInterface(this.child, {super.key});
   final Widget child;
   @override
+  State<AccessibleInterface> createState() => _AccessibleInterfaceState();
+}
+
+class _AccessibleInterfaceState extends State<AccessibleInterface>
+    with WidgetsBindingObserver {
+  bool _solid = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_ask());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_ask());
+  }
+
+  Future<void> _ask() async {
+    final solid = await systemWantsSolidGlass();
+    if (mounted && solid != _solid) setState(() => _solid = solid);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final look = StyleScope.of(context)?.settings;
-    if (look == null) return child;
+    if (look == null) return widget.child;
     final data = MediaQuery.of(context);
     final still = data.disableAnimations || data.reduceMotion;
     return AccessScope(
-      solid: look.enabled('solid'),
+      solid: _solid || look.enabled('solid'),
       boldRing: look.enabled('ring'),
       platformMotion: still,
       child: MediaQuery(
@@ -92,7 +126,7 @@ class AccessibleInterface extends StatelessWidget {
           boldText: data.boldText || look.enabled('bold'),
           disableAnimations: still || look.enabled('motion'),
         ),
-        child: child,
+        child: widget.child,
       ),
     );
   }
@@ -205,6 +239,9 @@ ThemeData _phoneTheme(ThemeData theme, Tones tones) {
       ),
     ),
     splashFactory: NoSplash.splashFactory,
+    inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+      hintStyle: TextStyle(color: tones.phoneHint),
+    ),
     dividerColor: rule,
     dividerTheme: DividerThemeData(color: rule, thickness: .6, space: 1),
     listTileTheme: ListTileThemeData(

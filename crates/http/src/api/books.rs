@@ -25,6 +25,7 @@ use wordperch_reading_api::{feedback, marks, stats};
 use wordperch_store::{Error, now};
 
 use super::Api;
+use super::access::Token;
 use super::account::{Call, Private, Stop, act, early, finish, id_in, no_content, ok, token, trusted, untrusted};
 use super::book::with_book;
 use super::catalog::{Reader, library_failed, reader, with_upstream};
@@ -195,7 +196,7 @@ async fn write_request<S: Services, T: serde::de::DeserializeOwned>(
     display: bool,
     maximum: usize,
     code: &str,
-) -> Result<(Option<String>, T), Stop> {
+) -> Result<(Option<Token>, T), Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }

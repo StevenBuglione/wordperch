@@ -1,4 +1,6 @@
-use super::{Display, Location, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Display, Location, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error, reply,
+};
 
 pub(super) const PATHS: &[PathItem] = &[PathItem {
     path: "/api/v2/bookmarks/{bookmark}",
@@ -8,7 +10,7 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
         id: "readerDeleteBookmark",
         summary: None,
         description: None,
-        public: false,
+        needs: Needs::Scoped(Permission::ChangeOwn, Scope::NotesWrite),
         parameters: &[Parameter {
             name: "bookmark",
             location: Location::Path,

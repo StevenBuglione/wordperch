@@ -45,7 +45,7 @@ async fn install(lab: &Lab, id: &str, permissions: &[&str]) -> Arc<Running> {
 }
 
 fn ada() -> Caller {
-    Caller::Reader(ADA.into())
+    Caller::person(ADA)
 }
 
 fn request(book: Option<&str>, href: Option<&str>) -> ViewRequest {
@@ -101,7 +101,7 @@ async fn hello_assistant_quotes_the_passage_and_keeps_each_readers_choices() {
     let page = act(&running, &ada(), "study-style", "summaries", Some(true)).await;
     assert!(page.contains(r#""action":"summaries","on":true"#), "{page}");
     act(&running, &ada(), "book-study", "study", Some(true)).await;
-    act(&running, &Caller::Owner, "book-study", "study", Some(true)).await;
+    act(&running, &Caller::ServerCode, "book-study", "study", Some(true)).await;
     let sheet = act(&running, &ada(), "chapter-review", "review", None).await;
     assert!(sheet.contains("This chapter is marked for review."), "{sheet}");
 
@@ -124,12 +124,7 @@ async fn hello_assistant_quotes_the_passage_and_keeps_each_readers_choices() {
         "Java's String.hashCode in hex, as the sample's key"
     );
     let ben = running
-        .render(
-            &Caller::Reader(BEN.into()),
-            "study-style",
-            request(None, None),
-            RENDER_TIMEOUT,
-        )
+        .render(&Caller::person(BEN), "study-style", request(None, None), RENDER_TIMEOUT)
         .await
         .unwrap()
         .expect("a page");

@@ -32,7 +32,7 @@ fn the_probe_fixture_manifest_writes_as_before() {
 
 #[test]
 fn every_rule_has_its_words() {
-    let json = r#"{"id":"Bad","name":" ","version":"1.0","api":2,"apiMinor":5,
+    let json = r#"{"id":"Bad","name":" ","version":"1.0","api":2,"apiMinor":7,
         "description":"DESCRIPTION","permissions":["storage","storage","network:localhost","events:book.read","disk"],
         "settings":[{"key":"Key","label":""},{"key":"Key","label":"ok"}]}"#
         .replace("DESCRIPTION", &"d".repeat(401));
@@ -42,7 +42,7 @@ fn every_rule_has_its_words() {
             "id must be lowercase words separated by dots or dashes",
             "name must be 1 to 60 characters",
             "version must be semantic, such as 1.2.0",
-            "built for plugin API 2.5; this server provides 2.4",
+            "built for plugin API 2.7; this server provides 2.6",
             "description is limited to 400 characters",
             "unknown permission 'network:localhost'",
             "unknown permission 'events:book.read'",
@@ -220,6 +220,23 @@ fn a_picked_voice_in_a_terminals_files_needs_a_newer_host() {
     });
     assert_eq!(silent.len(), 1, "{silent:?}");
     assert!(silent[0].starts_with("harness.voices needs $voice"), "{silent:?}");
+}
+
+#[test]
+fn a_limit_for_tool_results_needs_a_newer_host_and_a_sensible_size() {
+    let limited = |minor: i32, bytes: u32| {
+        let shipped = include_str!("../../../harnesses/antigravity/plugin.json");
+        let mut json: serde_json::Value = serde_json::from_str(shipped).unwrap();
+        json["apiMinor"] = serde_json::json!(minor);
+        json["harness"]["toolResultBytes"] = serde_json::json!(bytes);
+        problems(&json.to_string())
+    };
+    assert_eq!(limited(6, 10_100), Vec::<String>::new());
+    assert_eq!(limited(5, 10_100), ["harness.toolResultBytes needs \"apiMinor\": 6"]);
+    assert_eq!(
+        limited(6, 4_095),
+        ["harness.toolResultBytes must be from 4096 to 1000000"]
+    );
 }
 
 #[test]

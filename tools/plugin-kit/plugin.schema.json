@@ -37,7 +37,7 @@
       "type": "integer",
       "minimum": 0,
       "default": 0,
-      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 4."
+      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 6."
     },
     "description": {
       "type": "string",
@@ -1428,6 +1428,12 @@
               "description": "The file the program reads its instructions from. WordPerch writes its own there for a conversation and empties it afterwards."
             }
           }
+        },
+        "toolResultBytes": {
+          "type": "integer",
+          "minimum": 4096,
+          "maximum": 1000000,
+          "description": "The longest tool result, in bytes, that the program passes to its model whole. WordPerch hands over long texts in pieces that fit. Needs apiMinor 6."
         },
         "ownerOnly": {
           "type": "object",

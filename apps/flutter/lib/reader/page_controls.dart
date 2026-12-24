@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/faded_glass.dart';
 import '../ui/glass_menu.dart';
 import '../ui/wp_glyph.dart';
 import 'chat/phone_passage.dart';
@@ -394,39 +395,41 @@ class PageControls extends StatelessWidget {
                         },
                   child: d.short
                       ? null
-                      : DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                background,
-                                background.withValues(alpha: .95),
-                                background.withValues(alpha: 0),
-                                background.withValues(alpha: 0),
-                                background.withValues(
-                                  alpha: portrait ? 1 : .97,
-                                ),
-                                background,
-                              ],
-                              stops: [
-                                0,
-                                docked ? upper * .55 : upper,
-                                docked ? upper : upper * 1.6,
-                                docked
-                                    ? portrait
-                                          ? fade
-                                          : .67
-                                    : .44,
-                                docked
-                                    ? portrait
-                                          ? solid
-                                          : .88
-                                    : compact && !slim
-                                    ? 0.68
-                                    : 0.76,
-                                1,
-                              ],
+                      : BesideGlass(
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  background,
+                                  background.withValues(alpha: .95),
+                                  background.withValues(alpha: 0),
+                                  background.withValues(alpha: 0),
+                                  background.withValues(
+                                    alpha: portrait ? 1 : .97,
+                                  ),
+                                  background,
+                                ],
+                                stops: [
+                                  0,
+                                  docked ? upper * .55 : upper,
+                                  docked ? upper : upper * 1.6,
+                                  docked
+                                      ? portrait
+                                            ? fade
+                                            : .67
+                                      : .44,
+                                  docked
+                                      ? portrait
+                                            ? solid
+                                            : .88
+                                      : compact && !slim
+                                      ? 0.68
+                                      : 0.76,
+                                  1,
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -563,9 +566,9 @@ class _RevealControlsState extends State<_RevealControls>
     widget.tones,
     child: MediaQuery.disableAnimationsOf(context)
         ? widget.child
-        : FadeTransition(
-            opacity: animation.drive(CurveTween(curve: Curves.easeOutCubic)),
-            child: RepaintBoundary(child: widget.child),
+        : FadedGlass.over(
+            animation.drive(CurveTween(curve: Curves.easeOutCubic)),
+            RepaintBoundary(child: widget.child),
           ),
   );
   @override

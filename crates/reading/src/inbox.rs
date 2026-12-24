@@ -4,7 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_core::reading::ConfirmedRange;
 use wordperch_core::reading::reach::{ConfirmedReach, EvidenceSection};
 use wordperch_core::utf16;
-use wordperch_library_api::inbox::SEEN;
+use wordperch_library_api::inbox::{ACCOUNT, ACCOUNT_NEW_SECONDS, SEEN, seen_on};
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
@@ -22,8 +22,10 @@ struct News<'a, 'v> {
     db: &'a Connection,
     principal: &'a str,
     seen: i64,
+    account_new_after: i64,
     visible: &'a mut Visible<'v, Error>,
     items: Vec<Item>,
+    account: Vec<Item>,
 }
 
 struct Story {
@@ -47,30 +49,41 @@ impl News<'_, '_> {
     }
 }
 
-pub fn inbox<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
-    db: &Connection,
-    principal: &str,
-    now: i64,
-    visible: &mut Visible<'_, Error>,
-) -> Result<Inbox> {
-    let prefs = account::preferences(db, principal)?;
-    let on = |name: &str| prefs.values.get(name).and_then(|v| v.as_str()) != Some("off");
-    let seen = db
+fn seen_at(db: &Connection, principal: &str, name: &str) -> Result<i64> {
+    Ok(db
         .query_row_cached(
             "SELECT value FROM reader_preference WHERE principal_id=? AND name=?",
-            [principal, SEEN],
+            [principal, name],
             |r| r.get::<_, Option<String>>(0),
         )
         .optional()?
         .flatten()
         .and_then(|v| utf16::to_long(&v))
-        .unwrap_or(0);
+        .unwrap_or(0))
+}
+
+pub fn inbox<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    device: Option<&str>,
+    now: i64,
+    visible: &mut Visible<'_, Error>,
+) -> Result<Inbox> {
+    let prefs = account::preferences(db, principal)?;
+    let on = |name: &str| prefs.values.get(name).and_then(|v| v.as_str()) != Some("off");
+    let seen = seen_at(db, principal, SEEN)?;
+    let seen_here = match device {
+        Some(device) => seen_at(db, principal, &seen_on(device))?,
+        None => seen,
+    };
     let mut news = News {
         db,
         principal,
         seen,
+        account_new_after: seen_here.max(now - ACCOUNT_NEW_SECONDS),
         visible,
         items: Vec::new(),
+        account: Vec::new(),
     };
     if on("notify.newBooks") {
         new_books(&mut news, now)?;
@@ -84,9 +97,11 @@ pub fn inbox<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>
     }
     kept::<L>(&mut news, admin)?;
     drafts::<L>(&mut news)?;
-    let mut items = news.items;
+    let mut items = std::mem::take(&mut news.items);
     items.sort_by_key(|i| std::cmp::Reverse(i.at));
-    items.truncate(NEWEST);
+    items.truncate(NEWEST.saturating_sub(news.account.len()));
+    items.append(&mut news.account);
+    items.sort_by_key(|i| std::cmp::Reverse(i.at));
     let unread = items.iter().filter(|i| i.unread).count();
     Ok(Inbox { items, unread })
 }
@@ -278,7 +293,7 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
         .db
         .prepare_cached(
             "SELECT id, kind, title, body, book_id, spoiler_chapter, created_at, source FROM reader_inbox_item
-             WHERE principal_id=? ORDER BY created_at DESC LIMIT 100",
+             WHERE principal_id=? ORDER BY source GLOB 'account:*' DESC, created_at DESC, rowid DESC LIMIT 100",
         )?
         .query_map([news.principal], |r| {
             Ok(Kept {
@@ -296,6 +311,20 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     let books: Vec<String> = kept.iter().filter_map(|k| k.book.clone()).collect();
     let visible = (news.visible)(&books)?;
     for k in kept {
+        if k.kind == SECURITY && k.source.split_once(':').is_some_and(|(about, _)| about == ACCOUNT) {
+            news.account.push(Item {
+                id: format!("kept-{}", k.id),
+                kind: k.kind,
+                title: k.title,
+                body: k.body,
+                book_id: None,
+                at: k.at,
+                unread: k.at > news.account_new_after,
+                waits_for: None,
+                device_id: None,
+            });
+            continue;
+        }
         let shown = k.book.as_ref().is_some_and(|b| visible.contains(b));
         let book = if k.kind == "loan" && !shown { None } else { k.book };
         if book.is_some() && !shown {

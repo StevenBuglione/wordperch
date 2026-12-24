@@ -1,6 +1,7 @@
 mod appointment;
 mod approval;
 mod proof;
+mod role;
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
@@ -10,9 +11,12 @@ use wordperch_store::{CachedReads as _, Store};
 pub(crate) use appointment::withdraw;
 pub use appointment::{Appointment, SignedInPhone, appoint, begin};
 pub use approval::{approvers, ask, decide, finish, waiting};
+pub(crate) use proof::{WRONG, checked};
+pub use role::{change_role, may_leave, step_down};
 pub use wordperch_accounts_api::admin_trust::{
-    APPOINTMENT_SECONDS, APPROVAL_SECONDS, Access, Approval, ApprovalState, Decision, LOCKED_SECONDS, MAX_FAILURES,
-    NewAdmin, NewAdminGrounds, NewAdminRequest, OPEN_SECONDS, Opened, Proof, REFUSED_SECONDS, Trusted, Waiting,
+    APPOINTMENT_SECONDS, APPROVAL_SECONDS, Access, Approval, ApprovalState, Decision, Ended, LOCKED_SECONDS,
+    MAX_FAILURES, NewAdmin, NewAdminGrounds, NewAdminRequest, OPEN_SECONDS, Opened, Proof, REFUSED_SECONDS, Trusted,
+    Waiting,
 };
 
 use wordperch_accounts_api::passkeys::Confirmed;
@@ -25,7 +29,6 @@ const NOT_TRUSTED: Error = Error::Failure("admin_device_not_trusted");
 
 pub(crate) struct Person {
     pub principal: String,
-    pub name: String,
     pub session: [u8; 32],
 }
 
@@ -46,17 +49,24 @@ pub(crate) fn person(db: &Connection, token: Option<&str>, now: i64) -> Result<P
     }
     Ok(Person {
         principal: grant.id,
-        name: grant.name,
         session: grant.digest,
     })
 }
 
-fn is_admin(db: &Connection, principal: &str) -> Result<bool> {
+pub(crate) fn is_admin(db: &Connection, principal: &str) -> Result<bool> {
     Ok(db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM admin_account WHERE principal_id=?)",
         [principal],
         |row| row.get(0),
     )?)
+}
+
+pub(crate) fn not_the_admin(db: &Connection, principal: &str) -> Result<()> {
+    if is_admin(db, principal)? {
+        Err(Error::Failure("admin_account_protected"))
+    } else {
+        Ok(())
+    }
 }
 
 fn is_trusted(db: &Connection, session: &[u8; 32]) -> Result<bool> {
@@ -97,9 +107,15 @@ fn others_trusted(db: &Connection, session: &[u8; 32], now: i64) -> Result<bool>
 pub fn access(db: &Connection, token: Option<&str>, now: i64) -> Result<Access> {
     let person = person(db, token, now)?;
     let password = local::enrolled(db, &person.principal)?;
+    let passkey = db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM reader_passkey WHERE principal_id=?)",
+        [&person.principal],
+        |row| row.get(0),
+    )?;
     if !is_admin(db, &person.principal)? {
         return Ok(Access {
             password,
+            passkey,
             appointed_until: appointment::until(db, &person, now)?.filter(|_| !password),
             ..Access::default()
         });
@@ -111,11 +127,6 @@ pub fn access(db: &Connection, token: Option<&str>, now: i64) -> Result<Access> 
             |row| row.get(0),
         )
         .optional()?;
-    let passkey = db.query_row_cached(
-        "SELECT EXISTS(SELECT 1 FROM reader_passkey WHERE principal_id=?)",
-        [&person.principal],
-        |row| row.get(0),
-    )?;
     Ok(Access {
         linked: true,
         trusted: secret.is_some(),
@@ -131,7 +142,8 @@ pub fn access(db: &Connection, token: Option<&str>, now: i64) -> Result<Access> 
 pub fn account(db: &Connection) -> Result<Option<String>> {
     Ok(db
         .query_row_cached(
-            "SELECT r.name FROM admin_account a JOIN library_reader r ON r.id=a.principal_id WHERE a.singleton=1",
+            "SELECT r.name FROM admin_account a JOIN library_reader r ON r.id=a.principal_id
+             ORDER BY a.linked_at,a.principal_id LIMIT 1",
             [],
             |row| row.get(0),
         )
@@ -166,17 +178,11 @@ fn trust(tx: &Transaction<'_>, person: &Person, with_secret: bool, now: i64) -> 
 pub fn confirm_password(store: &Store, token: Option<&str>, password: &str, now: i64) -> Result<Confirmed> {
     let (person, kept) = store.read(|db| {
         let person = person(db, token, now)?;
-        let kept: Option<String> = db
-            .query_row_cached(
-                "SELECT password_hash FROM reader_account WHERE principal_id=?",
-                [&person.principal],
-                |row| row.get(0),
-            )
-            .optional()?;
+        let kept = local::ways::password(db, &person.principal)?;
         Ok::<_, Error>((person, kept.ok_or(Error::Failure("admin_needs_password"))?))
     })?;
     if password.len() > 1024 || !wordperch_crypto::password::matches(password, Some(&kept)) {
-        return Err(proof::WRONG);
+        return Err(WRONG);
     }
     Ok(Confirmed {
         principal: person.principal,
@@ -213,7 +219,7 @@ pub fn link(
     }
     let person = person(tx, token, now)?;
     if !proof::fresh(confirmed, &person) {
-        return Err(proof::WRONG);
+        return Err(WRONG);
     }
     if !is_admin(tx, &person.principal)? {
         make_admin(tx, &person, now)?;
@@ -223,7 +229,7 @@ pub fn link(
 
 fn make_admin(tx: &Transaction<'_>, person: &Person, now: i64) -> Result<()> {
     let added = tx.execute(
-        "INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,?,?) ON CONFLICT DO NOTHING",
+        "INSERT INTO admin_account(principal_id,linked_at) SELECT ?,? WHERE NOT EXISTS(SELECT 1 FROM admin_account)",
         params![person.principal, now],
     )?;
     if added != 1 {
@@ -233,15 +239,8 @@ fn make_admin(tx: &Transaction<'_>, person: &Person, now: i64) -> Result<()> {
     owner::audit(tx, "admin-account-linked", now)
 }
 
-pub fn unlink(tx: &Transaction<'_>, now: i64) -> Result<()> {
-    if tx.execute("DELETE FROM admin_account", [])? == 1 {
-        owner::audit(tx, "admin-account-unlinked", now)?;
-    }
-    Ok(())
-}
-
 pub fn open(store: &Store, token: Option<&str>, proof: Proof<'_>, new_secret: bool, now: i64) -> Result<Opened> {
-    proof::checked(store, token, proof, now, |tx, person| {
+    checked(store, token, proof, now, |tx, person| {
         let device = person.session.as_slice();
         tx.execute("DELETE FROM admin_session WHERE expiry<=?", [now])?;
         tx.execute(
@@ -274,13 +273,13 @@ pub fn open(store: &Store, token: Option<&str>, proof: Proof<'_>, new_secret: bo
 }
 
 pub fn trusted(db: &Connection, token: Option<&str>, now: i64) -> Result<Vec<Trusted>> {
-    let current = token.filter(|t| token_shaped(t)).map(verifier);
+    let person = admin(db, token, now)?;
     let mut query = db.prepare_cached(
         "SELECT d.id,COALESCE(d.chosen_name,d.reported_name),d.kind,t.trusted_at,d.last_active_at,t.verifier
          FROM admin_trusted_device t JOIN session_device d ON d.verifier=t.verifier
-         JOIN reader_session s ON s.verifier=t.verifier WHERE s.expiry>? ORDER BY t.trusted_at,d.id",
+         JOIN reader_session s ON s.verifier=t.verifier WHERE s.expiry>? AND s.reader_id=? ORDER BY t.trusted_at,d.id",
     )?;
-    let rows = query.query_map([now], |row| {
+    let rows = query.query_map(params![now, person.principal], |row| {
         let session: [u8; 32] = row.get(5)?;
         Ok(Trusted {
             id: row.get(0)?,
@@ -288,16 +287,19 @@ pub fn trusted(db: &Connection, token: Option<&str>, now: i64) -> Result<Vec<Tru
             kind: Kind::of(&row.get::<_, String>(2)?),
             trusted_at: row.get(3)?,
             last_active_at: row.get(4)?,
-            current: current == Some(session),
+            current: person.session == session,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-pub fn distrust(tx: &Transaction<'_>, id: &str, now: i64) -> Result<()> {
+pub fn distrust(tx: &Transaction<'_>, token: Option<&str>, id: &str, now: i64) -> Result<()> {
+    let person = admin(tx, token, now)?;
     let removed = tx.execute(
-        "DELETE FROM admin_trusted_device WHERE verifier=(SELECT verifier FROM session_device WHERE id=?)",
-        [id],
+        "DELETE FROM admin_trusted_device WHERE verifier=(
+             SELECT d.verifier FROM session_device d JOIN reader_session s ON s.verifier=d.verifier
+             WHERE d.id=? AND s.reader_id=?)",
+        params![id, person.principal],
     )?;
     if removed != 1 {
         return Err(Error::Failure("device_not_found"));

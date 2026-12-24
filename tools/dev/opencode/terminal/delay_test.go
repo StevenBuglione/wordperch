@@ -11,8 +11,8 @@ import (
 
 const (
 	rounds = 8
-	// What the terminal may add each way. It adds about 30 ms on the way in, its cushion, and 2 on the way out.
-	mostAdded = 60 * time.Millisecond
+	// What the terminal may add each way. It adds its cushion on the way in and about 2 ms on the way out.
+	mostAdded = cushion + 30*time.Millisecond
 	// A machine that wakes a sleeping program this much too late, one time in ten, can't judge a delay.
 	mostLate = 5 * time.Millisecond
 )

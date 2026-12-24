@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/clear_top.dart';
+import '../../ui/full_sheet.dart';
 import '../../ui/riding_title.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -229,7 +230,7 @@ class PhoneSettingsPage extends StatelessWidget {
                 short
                     ? 10
                     : sheet
-                    ? 36
+                    ? 30
                     : 18,
                 edge,
                 12 + MediaQuery.paddingOf(context).bottom,
@@ -287,6 +288,7 @@ class SettingsHeading extends StatelessWidget {
       17,
       weight: FontWeight.w600,
       tracking: -.12,
+      color: Tones.of(context).barInk,
       lines: 2,
       optical: true,
       align: TextAlign.center,
@@ -297,21 +299,23 @@ class SettingsHeading extends StatelessWidget {
           : FittedBox(fit: BoxFit.scaleDown, child: name),
     );
     final route = ModalRoute.of(context);
-    if (route is! SettingsDetail || route.reduced) return VeilInk(child: label);
-    return VeilInk(
-      child: FadeTransition(
-        opacity: route.secondaryAnimation!.drive(
-          Tween<double>(begin: 1, end: 0).chain(
-            CurveTween(curve: const Interval(0, .25, curve: Curves.easeOut)),
-          ),
+    if (route is! SettingsDetail || route.reduced) return label;
+    return FadeTransition(
+      opacity: route.secondaryAnimation!.drive(
+        Tween<double>(begin: 1, end: 0).chain(
+          CurveTween(curve: const Interval(0, .25, curve: Curves.easeOut)),
         ),
-        child: label,
       ),
+      child: label,
     );
   }
 
   static double height(BuildContext context) {
-    final regular = displayOf(context).short ? 52.0 : 68.0;
+    final regular = displayOf(context).short
+        ? 52.0
+        : FullSheet.holds(context)
+        ? 76.0
+        : 68.0;
     return MediaQuery.textScalerOf(context).scale(20) > 26
         ? regular + 16
         : regular;

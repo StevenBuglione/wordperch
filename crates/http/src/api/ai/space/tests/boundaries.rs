@@ -1,6 +1,6 @@
 use axum::http::Method;
 use serde_json::{Value, json};
-use wordperch_intelligence_api::providers::turns::{Turn, Turns as _};
+use wordperch_providers_api::turns::{Turn, Turns as _};
 
 use super::super::super::super::ai_turns::Desk;
 use super::script::{Step, keep, say};
@@ -27,12 +27,14 @@ async fn called(world: &World, tool: &str, arguments: Value) -> Value {
     let desk = Desk(std::sync::Arc::downgrade(&world.api));
     let turn = Turn {
         spoken: false,
+        bare: false,
         live: None,
         reader: ANN.into(),
         book: Some(BOOK.into()),
         passage: None,
         thread: Some("elsewhere".into()),
         id: "turn".into(),
+        result_bytes: None,
     };
     let _ledger = world.ledgers().open(ANN, "elsewhere", "turn");
     let opened = desk.open(turn, std::sync::Arc::new(|_| {}));
@@ -173,12 +175,14 @@ async fn a_tool_only_works_inside_an_answer_the_reader_asked_for() {
     let desk = Desk(std::sync::Arc::downgrade(&world.api));
     let turn = Turn {
         spoken: false,
+        bare: false,
         live: None,
         reader: ANN.into(),
         book: Some(BOOK.into()),
         passage: None,
         thread: None,
         id: "study".into(),
+        result_bytes: None,
     };
     let opened = desk.open(turn, std::sync::Arc::new(|_| {}));
     assert!(!opened.names.iter().any(|name| name == "remember"));

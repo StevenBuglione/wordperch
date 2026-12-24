@@ -4,6 +4,7 @@ The commands and backup jobs run on the server at WORDPERCH_RUST_SERVER (default
 the `admin` and `backup` commands and backup jobs itself (#267). Each backup must verify and restore with the installed
 commands, the restored state must start, and each refusal must exit 1 with its reason and write nothing.
 """
+from collections import Counter
 import json
 from hashlib import sha256
 import os
@@ -32,6 +33,36 @@ VOLATILE = {"admin_session", "bootstrap_challenge", "library_replacement_review"
             "ai_operation", "ai_card_action", "ai_card_review", "metadata_schedule", "metadata_job", "server_job",
             "study_prompt_job", "server_alert", "server_release", "session_device", "admin_account",
             "admin_trusted_device", "admin_session_device", "admin_approval"}
+# What a restore adds: the plugins the backup used are checked at the next start, and copying backups isn't set up any
+# more, since no backup holds the storage's address and keys.
+NOTED = {"server_setting": [repr(("backups.storage_lost", "yes")), repr(("plugins.restored", "yes"))]}
+
+
+# The parts of the server that became plugins. The first start notes each one as done.
+PARTS = ("wordperch-kavita", "s3-storage", "wordperch-realtime")
+
+
+def same_after_restore(table: str, live: list[str], restored: list[str], when="after restore"):
+    """The restored rows are the live ones and what a restore adds. Anything else is named."""
+    expected = sorted(live + NOTED.get(table, []))
+    missing, extra = Counter(expected) - Counter(restored), Counter(restored) - Counter(expected)
+    assert not missing and not extra, \
+        f"{table} differs {when}: missing {list(missing.elements())}, unexpected {list(extra.elements())}"
+
+
+def wait_plugins(db_path: Path, process, seconds=60):
+    """Wait until the first start has finished with its plugins, which it does while it already answers. It notes
+    each part as done, putting in the ones that were in use, and then keeps the shelf's block list."""
+    deadline = time.monotonic() + seconds
+    notes, blocks = {}, []
+    while time.monotonic() < deadline and process.poll() is None:
+        with sqlite3.connect(db_path) as db:
+            notes = dict(db.execute("SELECT name, value FROM server_setting WHERE name LIKE 'plugins.adopt.%'"))
+            blocks = [source for (source,) in db.execute("SELECT source FROM plugin_block_list")]
+        if notes == {f"plugins.adopt.{part}": "done" for part in PARTS} and blocks == ["wordperch"]:
+            return
+        time.sleep(.1)
+    raise AssertionError(f"the start never finished with its plugins: {notes}, block lists {blocks}")
 
 
 def run():
@@ -141,7 +172,7 @@ def restored_alike(directory: Path, command, live: Path, backup: Path, fingerpri
             if table in VOLATILE:
                 continue
             rows = [sorted(map(repr, db.execute(f'SELECT * FROM "{table}"'))) for db in (a, b)]
-            assert rows[0] == rows[1], f"{table} differs after restore"
+            same_after_restore(table, *rows)
             compared += 1
     assert compared > 50, compared
 
@@ -187,6 +218,7 @@ def jobs():
                         "the server did not start: " + (directory / "server.log").read_text()[-3000:]
                     time.sleep(.1)
             _, owner = wp.request("setup/claim", body=dict(code=claim, name="Synthetic"), status=201)
+            wait_plugins(state / "wordperch.sqlite3", process)
             listed, _ = wp.request("admin/jobs/backup", body={}, session=owner)
             (job,) = [j["id"] for j in listed["jobs"] if j["kind"] == "backup"]
             wait_done(state / "wordperch.sqlite3", job)
@@ -231,7 +263,7 @@ def round_trips():
                 for table in tables:
                     if table not in VOLATILE and not table.startswith("sqlite_"):
                         rows = [sorted(map(repr, db.execute(f'SELECT * FROM "{table}"'))) for db in (a, b)]
-                        assert rows[0] == rows[1], f"{table} differs after the {create} backup restored"
+                        same_after_restore(table, *rows, when=f"after the {create} backup restored")
             # The restored state starts.
             assert len(installed(CLI, target, directory / "restored-assets", "admin", "recover")) == 43
         print("The installed commands verified and restored both kinds of backup.")

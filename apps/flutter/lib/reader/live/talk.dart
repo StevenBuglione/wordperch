@@ -6,6 +6,7 @@ import '../../data/catalog.dart';
 import '../../data/diagnostics/reports.dart';
 import '../../data/voice_agents.dart';
 import '../../data/voice_receipts.dart';
+import '../../data/voice_wire.dart' show VoiceMuteWhy;
 import '../../domain/reader_citation.dart';
 import '../../domain/screen_rest.dart';
 import '../../domain/stage_event.dart';
@@ -15,10 +16,12 @@ import '../awake.dart';
 import '../composer/desk.dart';
 import '../composer/extras.dart';
 import '../i18n/language.dart';
+import '../intelligence/account_detail.dart';
 import '../voice/call_sound.dart';
 import '../voice/conversation.dart';
 import '../voice/deeds.dart';
 import '../voice/live.dart';
+import '../voice/open_note.dart';
 import '../voice/reader_hands.dart';
 import '../voice/scope.dart';
 import '../voice/sound_floor.dart';
@@ -43,6 +46,7 @@ typedef _Face = ({
   LivePhase phase,
   LiveProblem? problem,
   bool muted,
+  bool missed,
   LiveCaption? reader,
   LiveCaption? answer,
   int lines,
@@ -80,9 +84,12 @@ class LiveTalk extends ChangeNotifier
   }
 
   late final stage = StageRun(this);
+  late final note = OpenNote(
+    (page, change, revision) =>
+        desk.session.pages.reach(page, change, revision),
+  );
   final talkButton = GlobalKey();
-  final writeButton = GlobalKey();
-  final buttonShown = ValueNotifier(false), writeShown = ValueNotifier(false);
+  final buttonShown = ValueNotifier(false);
   final _known = <String, CatalogBook>{};
   String? _looking;
   final on = ValueNotifier(false);
@@ -90,6 +97,9 @@ class LiveTalk extends ChangeNotifier
   final _past = <VoiceLine>[];
   Conversation? talk;
   VoiceDesk? voices;
+  VoiceAgents? _answer;
+  late Future<void> _search;
+  bool _missed = false;
   CatalogBook? book;
   OverlayEntry? _entry;
   Conversation Function(VoiceAgentInfo, VoiceDeeds?)? _create;
@@ -110,10 +120,11 @@ class LiveTalk extends ChangeNotifier
   Future<void> _goodbye = Future.value();
   bool _saved = false;
   bool _spoken = false, _wasOpen = false, _closed = false;
-  bool _held = false, _heldOpen = false;
+  bool _held = false, _heldOpen = false, _onPage = false;
   Speaks? _cut;
 
   bool get active => on.value && !leaving;
+  bool get reachable => voices?.offer.current != null && !desk.offline;
   bool get held => _held;
 
   @override
@@ -151,9 +162,7 @@ class LiveTalk extends ChangeNotifier
 
   bool get ready =>
       on.value ||
-      voices?.offer.current != null &&
-          !desk.offline &&
-          (subject != null || desk.chat.thread?['book'] is! String);
+      reachable && (subject != null || desk.chat.thread?['book'] is! String);
   CatalogBook? get subject {
     if (desk.chat.thread?['book'] case final String id) {
       return [
@@ -187,6 +196,7 @@ class LiveTalk extends ChangeNotifier
     null => voiceColors(agent, agent?.voice),
   };
   LiveVoice? get state => talk?.state.value;
+  bool get wentAway => muted && (talk?.wentAway ?? false);
   bool get muted => _spoken && !(talk?.microphoneOpen ?? false);
   bool get canType => !leaving && (talk?.canType ?? false);
   bool get takesTurns => agent?.interrupts == false;
@@ -221,12 +231,53 @@ class LiveTalk extends ChangeNotifier
     return now!.status(w);
   }
 
-  Future<void> findVoices() async {
-    final found = await voiceDesk(desk.session);
-    if (_closed || found == null) return;
-    voices = found;
+  String? stopped(ReaderStrings w) => lost ? talk?.stopped(w) : null;
+
+  Future<void> findVoices() => _search = _findVoices();
+
+  Future<void> _findVoices() async {
+    final VoiceDesk? found;
+    try {
+      found = await openVoices(desk.session);
+    } on Object catch (_) {
+      if (_closed) return;
+      _missed = true;
+      notifyListeners();
+      return;
+    }
+    if (_closed) return;
+    _missed = false;
+    _answer = found?.offer ?? const VoiceAgents(agents: []);
+    if (found != null && found.offer.offered) {
+      voices = found;
+      unawaited(found.standBy());
+    }
     notifyListeners();
-    unawaited(found.standBy());
+  }
+
+  bool get mayTalk => ready || !desk.offline && _answer == null;
+
+  Future<bool> settled({Duration atMost = const Duration(seconds: 4)}) async {
+    if (_missed && !ready) {
+      _missed = false;
+      unawaited(findVoices());
+    }
+    await _search.timeout(atMost, onTimeout: () {});
+    return ready;
+  }
+
+  String whyNot(ReaderStrings w) {
+    final offer = voices?.offer ?? _answer;
+    if (offer == null) return w.talkUnsure;
+    if (offer.off == true) return w.talkTurnedOff;
+    if (offer.agents.isEmpty) return w.talkNoAgents;
+    for (final agent in offer.agents) {
+      if (agent.connectable) {
+        return w.talkNeedsAccount(agent.provider ?? agent.name_);
+      }
+    }
+    return offer.agents.map((agent) => agent.reason).nonNulls.firstOrNull ??
+        w.talkUnready;
   }
 
   void _offered() {
@@ -239,9 +290,27 @@ class LiveTalk extends ChangeNotifier
 
   void start(BuildContext context) {
     if (on.value) return expand();
+    if (!ready) return;
+    _begin(context, subject, desk.chat.thread?['id'] as String?);
+  }
+
+  void startOnPage(BuildContext context, CatalogBook? about) {
+    if (on.value || !reachable) return;
+    final now = desk.chat.thread;
+    final same = now?['book'] == about?.id;
+    _begin(context, about, same ? (now?['id'] as String?) : null, onPage: true);
+  }
+
+  void _begin(
+    BuildContext context,
+    CatalogBook? about,
+    String? thread, {
+    bool onPage = false,
+  }) {
     final offer = voices?.offer.current;
-    book = subject;
-    if (offer == null || !ready) return;
+    if (offer == null) return;
+    book = about;
+    _onPage = onPage;
     desk.focus.unfocus();
     _back.over(context);
     final language = Localizations.localeOf(context).toLanguageTag();
@@ -259,14 +328,15 @@ class LiveTalk extends ChangeNotifier
           );
     _save = ChatExtras.of(context)?.saveTalk;
     _held = false;
-    _thread = desk.chat.thread?['id'] as String?;
+    _thread = thread;
     _from = desk.place;
     _past.clear();
     leaving = lost = _spoken = _saved = false;
     _joined = null;
-    expanded = on.value = true;
+    on.value = true;
     _cut = SoundFloor.shared.take(this);
     asking = offer.allowed == false;
+    expanded = asking || !onPage;
     if (asking) choice = VoiceChoice(voices!);
     WidgetsBinding.instance.addObserver(this);
     final entry = _entry = OverlayEntry(
@@ -314,7 +384,9 @@ class LiveTalk extends ChangeNotifier
                   able: const ['bookmark', 'note', 'undo'],
                 );
       deeds?.addListener(notifyListeners);
-      final now = talk = _create!(agent, deeds)..watchesWork = true;
+      final now = talk = _create!(agent, deeds)
+        ..watchesWork = true
+        ..note = note;
       now
         ..addListener(_changed)
         ..state.addListener(_changed);
@@ -364,6 +436,7 @@ class LiveTalk extends ChangeNotifier
       phase: shown.phase,
       problem: shown.problem,
       muted: shown.muted,
+      missed: shown.missed,
       reader: shown.reader,
       answer: shown.answer,
       lines: now.lines.length,
@@ -416,6 +489,19 @@ class LiveTalk extends ChangeNotifier
 
   void type(String words) => talk?.type(words);
 
+  String? get signedOut => switch (talk) {
+    final now? when problem == LiveProblem.refused => now.signedOut,
+    _ => null,
+  };
+
+  Future<void> openAccount() async {
+    final account = signedOut, page = _back.page;
+    if (account == null || page == null) return;
+    unawaited(end());
+    if (!await openAiAccount(page, desk.session, account)) await desk.connect();
+    await findVoices();
+  }
+
   Future<void> signIn() async {
     minimise();
     await desk.connect();
@@ -431,7 +517,7 @@ class LiveTalk extends ChangeNotifier
     if (now == null || _wasOpen) return;
     _wasOpen = now.microphoneOpen;
     now.interrupt();
-    if (now.canMute) now.mute();
+    if (now.canMute) now.mute(VoiceMuteWhy.choosing);
   }
 
   Future<void> chosen() async {
@@ -449,6 +535,7 @@ class LiveTalk extends ChangeNotifier
     final wanted = voices?.offer.current;
     if (_closed || leaving || !on.value || wanted == null) return;
     if (asking || changed) {
+      if (asking && _onPage) expanded = false;
       asking = false;
       unawaited(_open(wanted));
     } else if (_wasOpen && (talk?.canSpeak ?? false)) {
@@ -614,8 +701,8 @@ class LiveTalk extends ChangeNotifier
     _closed = true;
     stage.dispose();
     motion.dispose();
+    note.dispose();
     buttonShown.dispose();
-    writeShown.dispose();
     on.dispose();
     super.dispose();
   }

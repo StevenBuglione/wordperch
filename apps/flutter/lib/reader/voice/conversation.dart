@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/api.dart' show Json;
 import '../../data/voice_agents.dart';
 import '../../data/voice_wire.dart';
+import '../../domain/notebook/clear_view.dart';
 import '../../domain/stage_event.dart';
 import '../../domain/thinking.dart';
 import '../../domain/voice_playback.dart';
@@ -15,6 +16,7 @@ import 'audio.dart';
 import 'deeds.dart';
 import 'linger.dart';
 import 'live.dart';
+import 'open_note.dart';
 import 'tones.dart';
 
 enum TalkPhase {
@@ -70,7 +72,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
   TalkPhase phase = TalkPhase.ended;
   final lines = <VoiceLine>[];
   String hearing = '';
-  String? refusal;
+  String? refusal, dropCode;
+  bool missed = false;
+  String? get signedOut => refusal == 'signed_out' ? agent.account : null;
   Acted? acted;
   Set<String> _offered = const {};
   bool spoken = true, playing = false;
@@ -93,8 +97,12 @@ class Conversation extends ChangeNotifier implements StageFeed {
   final _linger = Linger();
   final _shows = StreamController<StageEvent>.broadcast();
   int _finishedAt = 0;
-  bool working = false, saves = false;
+  bool working = false, saves = false, wentAway = false;
   bool watchesWork = false, sharesWork = false;
+  OpenNote? _note;
+  NoteSpot? _toldNote;
+  bool _followsNote = false;
+  Future<void> _painting = Future.value();
   Thinking thinking = Thinking.none;
   ThinkingLog _work = ThinkingLog();
   int? chapter;
@@ -187,6 +195,39 @@ class Conversation extends ChangeNotifier implements StageFeed {
     return null;
   }
 
+  set note(OpenNote? next) {
+    _note?.removeListener(_turned);
+    _note = next?..addListener(_turned);
+  }
+
+  void _turned() {
+    final at = _note?.at;
+    if (!_followsNote || _wire == null || at == _toldNote) return;
+    _toldNote = at;
+    _send(VoicePage(page: at?.page, block: at?.block));
+  }
+
+  void _paint(VoiceWrote wrote) {
+    final mine = _session;
+    _painting = _painting.then((_) async {
+      Sight? sight;
+      try {
+        sight = await _note?.shows(wrote.page, wrote.change, wrote.revision);
+      } on Object catch (_) {}
+      if (sight == null || mine != _session) return;
+      _send(
+        VoicePainted(
+          number: wrote.number,
+          outOfSight: switch (sight) {
+            Sight.showing => null,
+            Sight.above => VoiceOutOfSight.above,
+            Sight.below => VoiceOutOfSight.below,
+          },
+        ),
+      );
+    });
+  }
+
   void _report(int at) {
     if (!saves || _wire == null || _saying <= _reported) return;
     _reported = _saying;
@@ -228,6 +269,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   void _enter(TalkPhase next) {
     _timer?.cancel();
+    missed = false;
     if (next == TalkPhase.thinking) _quality?.asks(_now());
     phase = next;
     if (_live) {
@@ -260,19 +302,21 @@ class Conversation extends ChangeNotifier implements StageFeed {
     _at = at;
     this.thread = thread;
     _begunAt = true;
-    refusal = null;
+    refusal = dropCode = null;
+    missed = false;
     _again = phase == TalkPhase.dropped;
     _stopping = _stopped = _sounding = _turn = _saying = _reported = 0;
     _numbered = _live = _talkedOver = _begun = saves = false;
     _rang = microphoneFailed = false;
     _ringing = 0;
-    sharesWork = false;
+    sharesWork = _followsNote = false;
     _wonder();
     _quoted.clear();
     _starts.clear();
     _works(on: false);
     _linger.drop();
     _offered = const {};
+    wentAway = false;
     _answeredTurn = false;
     _mayPlayTail = false;
     final mine = ++_session;
@@ -298,6 +342,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
         },
         cancelOnError: true,
       );
+      final note = _toldNote = _note?.at;
       _send(
         VoiceOpen(
           bookId: at?.bookId,
@@ -315,6 +360,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
           thinks: watchesWork ? true : null,
           saves: true,
           thread: thread,
+          pages: _note == null ? null : true,
+          page: note?.page,
+          block: note?.block,
         ),
       );
     } on Object {
@@ -411,16 +459,17 @@ class Conversation extends ChangeNotifier implements StageFeed {
       return;
     }
     if (phase != TalkPhase.listening && !answering && !_microphone) return;
+    wentAway |= background && _microphone;
     _cancel();
-    if (_live) _send(const VoiceMute());
+    if (_live) _send(const VoiceMute(why: VoiceMuteWhy.away));
     _enter(background ? TalkPhase.paused : TalkPhase.ready);
   }
 
-  void mute() {
+  void mute([VoiceMuteWhy why = VoiceMuteWhy.reader]) {
     if (!canMute) return;
     if (!playing) _linger.drop();
     _stopHearing();
-    _send(const VoiceMute());
+    _send(VoiceMute(why: why));
     if (phase == TalkPhase.listening) {
       _enter(TalkPhase.ready);
     } else {
@@ -428,11 +477,11 @@ class Conversation extends ChangeNotifier implements StageFeed {
     }
   }
 
-  void quiet() {
+  void quiet([VoiceMuteWhy why = VoiceMuteWhy.sound]) {
     if (_wire == null) return;
     if (_microphone) {
       _stopHearing();
-      _send(const VoiceMute());
+      _send(VoiceMute(why: why));
     }
     if (answering || playing) _cancel(listening: true);
     _enter(TalkPhase.ready);
@@ -473,7 +522,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
     final over = _live && answering;
     final take = ++_take;
     _microphone = _begun = true;
-    microphoneFailed = false;
+    microphoneFailed = wentAway = false;
     if (over) {
       notifyListeners();
     } else {
@@ -518,7 +567,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
     microphoneDenied = true;
     if (_live) {
       _stopHearing();
-      _send(const VoiceMute());
+      _send(const VoiceMute(why: VoiceMuteWhy.refused));
       if (phase != TalkPhase.listening) {
         notifyListeners();
         return;
@@ -545,7 +594,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
   }
 
   void _microphoneLost(String? fault) {
-    if (fault == null || fault == 'interrupted' || !_live) return mute();
+    if (fault == null || !_live) return mute(VoiceMuteWhy.ended);
+    if (fault == 'interrupted') return mute(VoiceMuteWhy.interrupted);
     _failed(fault);
   }
 
@@ -599,8 +649,14 @@ class Conversation extends ChangeNotifier implements StageFeed {
     _enter(_microphone ? TalkPhase.listening : TalkPhase.thinking);
   }
 
-  void _heardLive(String text, int turn, {required bool done}) {
+  void _heardLive(
+    String text,
+    int turn, {
+    required bool done,
+    bool cut = false,
+  }) {
     if (!_holding) return;
+    missed = false;
     final current = turn == _turn;
     if (!done) {
       if (!current) return;
@@ -613,7 +669,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
     final start = (_starts.remove(turn) ?? lines.length).clamp(0, lines.length);
     final answered = playing || lines.length > start;
     if (words.isNotEmpty) {
-      lines.insert(start, (reader: true, text: words, stopped: false));
+      final shown = cut ? '' : words;
+      lines.insert(start, (reader: true, text: shown, stopped: false));
       _starts.updateAll((later, at) => later > turn ? at + 1 : at);
     }
     if (!current) {
@@ -707,6 +764,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
         _finished();
       } else if (answering) {
         _quality?.runsOut(_sounding);
+        if (working && !_partial) {
+          _linger.keep(LivePhase.speaking, _pause, _publish);
+        }
         _enter(TalkPhase.answering);
       } else {
         notifyListeners();
@@ -729,27 +789,41 @@ class Conversation extends ChangeNotifier implements StageFeed {
         :final live,
         saves: final keeps,
         :final thinks,
+        :final pages,
       ):
         _quality?.connects(_now());
         _numbered = numbered == true;
         _live = _numbered && live == true;
         saves = keeps == true;
         sharesWork = _live && watchesWork && thinks == true;
+        _followsNote = pages == true;
         _again = false;
         _offered = {...?actions};
         if (_at case final at?) {
           deeds?.attach(_send, (
             href: at.href,
             offset: at.offset,
-          ), quiet: quiet);
+          ), quiet: () => quiet(VoiceMuteWhy.reading));
         }
         if (!_live) _ring();
+        _turned();
         if (phase == TalkPhase.connecting) _enter(TalkPhase.ready);
       case VoiceDenied(:final code):
         refusal = code;
         _lost(denied: true);
-      case VoiceEnded() || VoiceDropped():
+      case VoiceDropped(:final code)
+          when code == 'permission_denied' || code == 'sign_in_required':
+        refusal = code;
+        _lost(denied: true);
+      case VoiceDropped(:final code):
+        dropCode = code;
         _lost();
+      case VoiceEnded():
+        _lost();
+      case VoiceMissed():
+        if (!_live || !_microphone || phase != TalkPhase.listening) return;
+        missed = true;
+        notifyListeners();
       case VoiceStopped(:final answer):
         if (_stopping > 0) _stopping--;
         if (answer > _stopped) _stopped = answer;
@@ -767,6 +841,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
         deeds?.became(outcome);
       case VoiceShow():
         _shown(frame);
+      case final VoiceWrote wrote:
+        _paint(wrote);
       case final VoiceWorking now:
         _worked(now);
       case VoiceThinking(:final text, :final source):
@@ -784,9 +860,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
         notifyListeners();
       case VoiceSpeech(:final turn, :final answer):
         _spoke(turn, answer);
-      case VoiceHeard(:final text, final_: final done, :final turn):
+      case VoiceHeard(:final text, final_: final done, :final turn, :final cut):
         if (_live) {
-          _heardLive(text, turn ?? _turn, done: done);
+          _heardLive(text, turn ?? _turn, done: done, cut: cut == true);
         } else if (_stopping == 0) {
           _heard(text, done: done);
         }
@@ -890,6 +966,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   @override
   void dispose() {
+    note = null;
     end();
     unawaited(_shows.close());
     _state.dispose();

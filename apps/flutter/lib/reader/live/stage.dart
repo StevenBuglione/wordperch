@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/voice_agents.dart';
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
+import '../../ui/faded_glass.dart';
 import '../../ui/haptics.dart';
 import '../composer/book_tint.dart';
 import '../i18n/language.dart';
@@ -13,6 +15,7 @@ import '../voice/live.dart';
 import 'agreement.dart';
 import 'backdrop.dart';
 import 'beat.dart';
+import 'clear.dart';
 import 'controls.dart';
 import 'field.dart';
 import 'orb.dart';
@@ -28,10 +31,12 @@ String liveStatus(ReaderStrings words, LiveTalk live) => switch (live.phase) {
   LivePhase.listening || LivePhase.thinking when live.stage.reading != null =>
     words.liveReading(live.stage.reading),
   LivePhase.connecting => words.composerConnecting,
+  LivePhase.listening when live.state?.missed ?? false => words.voiceMissed,
   LivePhase.listening => words.composerLiveListening,
   LivePhase.thinking => words.composerThinking,
   LivePhase.speaking => words.composerSpeaking,
   LivePhase.interrupted => words.composerGoAhead,
+  LivePhase.muted when live.wentAway => words.liveWentAway,
   LivePhase.muted => words.composerMicOff,
   LivePhase.reconnecting => words.composerReconnecting,
   LivePhase.ended => words.composerEnded,
@@ -70,6 +75,7 @@ class _LiveStageState extends State<LiveStage>
   double sample = 0;
   bool fetching = false;
   Offset? held;
+  List<Rect> kept = const [], parts = const [];
   Alignment parked = Alignment.bottomRight;
   Rect origin = Rect.zero;
   ImageProvider? cover;
@@ -97,6 +103,7 @@ class _LiveStageState extends State<LiveStage>
   @override
   void dispose() {
     talk.removeListener(_follow);
+    ClearRoom.shared.rests(false);
     beat.stop();
     lift.dispose();
     typing.dispose();
@@ -164,7 +171,22 @@ class _LiveStageState extends State<LiveStage>
     );
     final home = _home();
     if ((home != null) != docked) setState(() => docked = home != null);
+    _makeRoom(home);
     return moved;
+  }
+
+  void _makeRoom(Rect? home) {
+    final resting = home == null && !reach.raised && !talk.leaving;
+    ClearRoom.shared.rests(resting);
+    if (!resting || held != null) return;
+    final stage = context.findRenderObject();
+    if (stage is! RenderBox || !stage.attached || !stage.hasSize) return;
+    final now = ClearRoom.shared.kept(stage);
+    if (listEquals(now, kept)) return;
+    setState(() {
+      kept = now;
+      parts = ClearRoom.shared.parts(stage);
+    });
   }
 
   static double _level(double raw) => ((raw - .34) / .5).clamp(0.0, 1.0);
@@ -198,11 +220,7 @@ class _LiveStageState extends State<LiveStage>
   }
 
   Rect? _button() {
-    final at = talk.buttonShown.value
-        ? talk.talkButton.currentContext
-        : talk.writeShown.value
-        ? talk.writeButton.currentContext
-        : null;
+    final at = talk.buttonShown.value ? talk.talkButton.currentContext : null;
     if (at == null || !at.mounted) return null;
     if (ModalRoute.of(at)?.isCurrent == false) return null;
     return _bounds(at);
@@ -267,15 +285,25 @@ class _LiveStageState extends State<LiveStage>
   }
 
   Rect _resting(Size size, EdgeInsets padding) {
+    const halo = (cornerReach - cornerOrb) / 2;
+    final (left, right) = (padding.left - halo, padding.right - halo);
     final area = Rect.fromLTRB(
-      14,
+      math.max(14, left),
       padding.top + 58,
-      size.width - 14,
+      size.width - math.max(14, right),
       size.height - math.max(padding.bottom, 12) - 128,
     );
     final at = held;
     if (at != null) return at & pill;
-    return parked.inscribe(pill, area);
+    return ClearRoom.place(
+      parked.inscribe(pill, area),
+      kept,
+      parts,
+      top: padding.top,
+      bottom: size.height - padding.bottom,
+      left: math.max(4, left),
+      right: size.width - math.max(4, right),
+    );
   }
 
   void _place(Size size) {
@@ -326,7 +354,8 @@ class _LiveStageState extends State<LiveStage>
   Rect _seat() {
     final view = MediaQuery.of(context);
     final rest = _lastHome ?? _resting(view.size, view.padding);
-    final side = math.min(rest.shortestSide, corner);
+    final round = _lastHome != null && (rest.width - rest.height).abs() < 1;
+    final side = math.min(rest.shortestSide, round ? pageOrb : corner);
     return Rect.fromCenter(center: rest.center, width: side, height: side);
   }
 
@@ -399,7 +428,8 @@ class _LiveStageState extends State<LiveStage>
   String? _problem(BuildContext context) => switch (talk.problem) {
     LiveProblem.microphone => context.words.composerMicDenied,
     LiveProblem.unopened => context.words.composerMicFailed,
-    LiveProblem.dropped => context.words.composerLost,
+    LiveProblem.dropped =>
+      talk.stopped(context.words) ?? context.words.composerLost,
     LiveProblem.refused =>
       talk.refusal(context.words) ?? context.words.composerLost,
     _ => null,
@@ -461,6 +491,7 @@ class _LiveStageState extends State<LiveStage>
                         fit: StackFit.expand,
                         children: [...before, ?now],
                       ),
+                      transitionBuilder: FadedGlass.between,
                       child: choosing
                           ? _voices(context, orb, top, bottom, shown)
                           : LiveArea(talk, (
@@ -530,39 +561,43 @@ class _LiveStageState extends State<LiveStage>
     double top,
     double bottom,
     Animation<double> shown,
-  ) => FadeTransition(
+  ) => KeyedSubtree(
     key: const ValueKey('voices'),
-    opacity: shown,
-    child: Stack(
-      children: [
-        Positioned(
-          top: top + 52,
-          left: 0,
-          right: 0,
-          bottom: bottom,
-          child: switch (agreeing) {
-            final agent? => Padding(
-              padding: EdgeInsets.only(top: orb.bottom + 14 - top - 52),
-              child: LiveAgreement(
-                talk,
-                agent,
-                () => setState(() => agreeing = null),
+    child: FadedGlass.over(
+      shown,
+      Stack(
+        children: [
+          Positioned(
+            top: top + 52,
+            left: 0,
+            right: 0,
+            bottom: bottom,
+            child: switch (agreeing) {
+              final agent? => Padding(
+                padding: EdgeInsets.only(top: orb.bottom + 14 - top - 52),
+                child: LiveAgreement(
+                  talk,
+                  agent,
+                  () => setState(() => agreeing = null),
+                ),
               ),
-            ),
-            null => LiveVoices(
-              talk,
-              above: orb.bottom + 30 - top - 52,
-              feel: (level, {required waiting}) {
-                sample = level;
-                fetching = waiting;
-              },
-              start: () => _leaveVoices(agreed: true),
-              agree: (agent) => setState(() => agreeing = agent),
-            ),
-          },
-        ),
-        Positioned(top: top, left: 20, right: 20, child: _choosing(context)),
-      ],
+              null => BesideGlass(
+                LiveVoices(
+                  talk,
+                  above: orb.bottom + 30 - top - 52,
+                  feel: (level, {required waiting}) {
+                    sample = level;
+                    fetching = waiting;
+                  },
+                  start: () => _leaveVoices(agreed: true),
+                  agree: (agent) => setState(() => agreeing = agent),
+                ),
+              ),
+            },
+          ),
+          Positioned(top: top, left: 20, right: 20, child: _choosing(context)),
+        ],
+      ),
     ),
   );
 
@@ -586,11 +621,13 @@ class _LiveStageState extends State<LiveStage>
             ),
             Expanded(
               child: Center(
-                child: text(
-                  context.words.composerYourVoice,
-                  17,
-                  weight: FontWeight.w600,
-                  tracking: -.3,
+                child: BesideGlass(
+                  text(
+                    context.words.composerYourVoice,
+                    17,
+                    weight: FontWeight.w600,
+                    tracking: -.3,
+                  ),
                 ),
               ),
             ),

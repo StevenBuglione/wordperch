@@ -77,6 +77,19 @@ final backupPages = [
       'problem': {'reason': 'storage_key_refused', 'advice': '', 'since': 1},
     }),
   }),
+  _page('Backup copies with the plugin off', {
+    'storage': _storage({}),
+    'storagePlugin': {'id': 's3-storage', 'name': 'S3 storage', 'state': 'OFF'},
+  }),
+  _page('Backup copies after a restore', {
+    'storage': null,
+    'storageLost': true,
+  }),
+  _page(
+    'Backup copies set up again',
+    {'storage': null, 'storageLost': true},
+    ['Set up copying again'],
+  ),
   _page('Backup copies not confirmed', {
     'storage': _storage({'on': false, 'unconfirmed': true, 'last': null}),
   }),

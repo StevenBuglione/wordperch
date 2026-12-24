@@ -238,6 +238,16 @@ impl Moving<'_> {
     }
 }
 
+pub fn carried<C: crate::Config>(db: &Connection, from: &Fence, edition: &str) -> Result<Option<Spot>> {
+    let pages = Pages::open::<C>(db, edition)?;
+    let mut moving = Moving {
+        pages: &pages,
+        texts: None,
+        found: HashMap::new(),
+    };
+    moving.moved::<C>(&from.edition, from.section, from.offset)
+}
+
 fn earlier(db: &Connection, thread: &str, edition: &str, seq: i64) -> Result<Option<Spot>> {
     let mut statement = db.prepare_cached(
         "SELECT p.section, p.utf16_offset FROM ai_message m JOIN ai_place p

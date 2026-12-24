@@ -72,7 +72,11 @@ class LiveControlsState extends State<LiveControls>
   List<Widget> _faces = const [];
   Timer? folding;
   bool open = false, held = false, moving = false;
-  bool _asked = false, _stayed = false, _covers = false, _still = false;
+  bool _asked = false,
+      _stayed = false,
+      _covers = false,
+      _wentAway = false,
+      _still = false;
   bool _rose = false;
   int _aims = 0;
 
@@ -86,7 +90,8 @@ class LiveControlsState extends State<LiveControls>
 
   LiveTalk get talk => widget.talk;
   bool get trouble => widget.problem != null;
-  bool get stays => trouble || talk.muted && !talk.stage.opened;
+  bool get stays =>
+      trouble || talk.wentAway || talk.muted && !talk.stage.opened;
 
   double get lifted => widget.lift.value.clamp(0.0, 1.0);
 
@@ -136,10 +141,13 @@ class LiveControlsState extends State<LiveControls>
       show();
     } else if (covers && !_covers && !_asked && !trouble) {
       if (open) hide();
+    } else if (talk.wentAway && !_wentAway) {
+      show();
     } else if (_stayed && !stays || covers != _covers) {
       _wait();
     }
     _stayed = stays;
+    _wentAway = talk.wentAway;
     _covers = covers;
   }
 
@@ -213,7 +221,18 @@ class LiveControlsState extends State<LiveControls>
   }
 
   List<_Control> _controls(ReaderStrings words) => [
-    if (trouble)
+    if (talk.signedOut != null)
+      (
+        label: words.voiceSignIn,
+        icon: Icons.login_rounded,
+        run: () {
+          Haptics.press();
+          unawaited(talk.openAccount());
+        },
+        on: false,
+        end: false,
+      )
+    else if (trouble)
       (
         label: words.composerTryAgain,
         icon: Icons.refresh,
@@ -356,7 +375,9 @@ class LiveControlsState extends State<LiveControls>
           expanded: open,
           label: [
             widget.status,
-            if (talk.muted && widget.status != words.composerMicOff)
+            if (talk.muted &&
+                !talk.wentAway &&
+                widget.status != words.composerMicOff)
               words.composerMicOff,
             words.liveControls,
           ].join('. '),
@@ -404,24 +425,26 @@ class LiveControlsState extends State<LiveControls>
         scaler: MediaQuery.textScalerOf(context),
       ),
     );
+    final strength = _still ? calm : seen;
     return Visibility(
       visible: open || moving,
       maintainState: true,
       maintainAnimation: true,
       maintainSize: true,
-      child: FadeTransition(
-        opacity: _still ? calm : seen,
-        child: Listener(
-          onPointerDown: (_) => _hold(on: true),
-          onPointerUp: (_) => _hold(on: false),
-          onPointerCancel: (_) => _hold(on: false),
-          child: IgnorePointer(
-            ignoring: !open,
-            child: ExcludeSemantics(
-              excluding: !open,
-              child: GrowingGlass(
-                motion: way,
-                shape: () => _fold?.shape ?? RRect.zero,
+      child: Listener(
+        onPointerDown: (_) => _hold(on: true),
+        onPointerUp: (_) => _hold(on: false),
+        onPointerCancel: (_) => _hold(on: false),
+        child: IgnorePointer(
+          ignoring: !open,
+          child: ExcludeSemantics(
+            excluding: !open,
+            child: GrowingGlass(
+              motion: Listenable.merge([way, strength]),
+              shape: () => _fold?.shape ?? RRect.zero,
+              presence: () => strength.value,
+              child: FadeTransition(
+                opacity: strength,
                 child: Flow(
                   delegate: _Contents(way, () => _fold!, plan),
                   children: _kept(context, controls, said, label, headline),

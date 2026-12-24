@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../reader/i18n/language.dart';
 import '../reader/page_icons.dart';
+import '../ui/hint_ink.dart';
 
 class ServerField extends StatefulWidget {
   const ServerField(
@@ -125,7 +126,10 @@ class _ServerField extends State<ServerField> {
             borderRadius: shape,
             borderSide: BorderSide.none,
           ),
-          hintStyle: type(size, color: quiet).copyWith(letterSpacing: 0),
+          hintStyle: type(
+            size,
+            color: tv ? quiet : hintInk(context),
+          ).copyWith(letterSpacing: 0),
           prefixIcon: Padding(
             padding: EdgeInsets.only(left: tv ? 28 : 14, right: 10),
             child: icon,

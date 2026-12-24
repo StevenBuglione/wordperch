@@ -20,6 +20,7 @@ use super::reading::{href, private_no_content};
 use super::support::cookie;
 use super::tv::{href_fits, phone};
 use crate::Services;
+use crate::api::access::Token;
 
 const DISPLAY_COOKIE: &str = "wordperch-display";
 
@@ -63,8 +64,8 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 }
 
 enum Side {
-    Web { edition: String, token: Option<String> },
-    Tv(Option<String>),
+    Web { edition: String, token: Option<Token> },
+    Tv(Option<Token>),
 }
 
 async fn side<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: Option<String>) -> Result<Side, Stop> {
@@ -73,7 +74,9 @@ async fn side<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: Option<Str
         return Ok(Side::Web { edition, token });
     }
     library(api).await?;
-    Ok(Side::Tv(cookie(&parts.headers, DISPLAY_COOKIE).map(str::to_owned)))
+    Ok(Side::Tv(
+        cookie(&parts.headers, DISPLAY_COOKIE).map(|t| Token::of(parts, t.to_owned())),
+    ))
 }
 
 fn signed_out() -> Stop {

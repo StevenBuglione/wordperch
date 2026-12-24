@@ -1,5 +1,8 @@
+use std::collections::HashSet;
+use std::sync::LazyLock;
+
 use rusqlite::{Connection, OptionalExtension as _};
-use wordperch_store::{Store, StoreError};
+use wordperch_store::{CachedReads as _, Store, StoreError};
 
 const BUILDS: &str = include_str!("../../../plugins/fixtures/SHA256SUMS");
 const SETTING: &str = "plugins.developer";
@@ -9,11 +12,17 @@ const KEPT: &str = "kept";
 pub const DEVELOPER_OFF: &str =
     "WordPerch hasn't reviewed this plugin. Turn on developer plugins in Admin, Plugins to use it.";
 
-pub fn shipped(sha256: &str) -> bool {
+static SHIPPED: LazyLock<HashSet<&str>> = LazyLock::new(|| {
     BUILDS
         .lines()
         .filter_map(|line| line.split_once("  "))
-        .any(|(digest, file)| digest == sha256 && file.starts_with("../") && !file.starts_with("../samples/"))
+        .filter(|(_, file)| file.starts_with("../") && !file.starts_with("../samples/"))
+        .map(|(digest, _)| digest)
+        .collect()
+});
+
+pub fn shipped(sha256: &str) -> bool {
+    SHIPPED.contains(sha256)
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -23,7 +32,7 @@ pub struct Developer {
 }
 
 fn value(db: &Connection) -> rusqlite::Result<Option<String>> {
-    db.query_row("SELECT value FROM server_setting WHERE name = ?", [SETTING], |row| {
+    db.query_row_cached("SELECT value FROM server_setting WHERE name = ?", [SETTING], |row| {
         row.get(0)
     })
     .optional()

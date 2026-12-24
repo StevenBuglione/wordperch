@@ -26,8 +26,7 @@ class SpringCurve extends Curve {
   SpringCurve(SpringDescription feel) : _way = SpringSimulation(feel, 0, 1, 0);
   final SpringSimulation _way;
 
-  static final grow = SpringCurve(UiSpring.grow);
-  static final shrink = SpringCurve(UiSpring.shrink);
+  static final lower = SpringCurve(UiSpring.lower);
   static final sheet = SpringCurve(UiSpring.sheet);
 
   late final Duration time = _settles();
@@ -48,6 +47,8 @@ class SpringCurve extends Curve {
 }
 
 extension SpringTo on AnimationController {
+  bool get peaked => !isAnimating || value > .5 && velocity <= 0;
+
   void spring(
     double to,
     SpringDescription feel, {

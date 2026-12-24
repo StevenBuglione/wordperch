@@ -22,7 +22,9 @@ class DockScroll extends StatefulWidget {
 
 class DockScrollState extends State<DockScroll> {
   final compact = ValueNotifier(false);
-  static const collapseDistance = 48.0;
+  final squeeze = ValueNotifier<double>(0);
+  static const run = 60.0;
+  static const collapseDistance = kTouchSlop + run;
   static const expandDistance = 16.0;
   final pointers = <int>{};
   Offset? start;
@@ -32,12 +34,14 @@ class DockScrollState extends State<DockScroll> {
   @override
   void dispose() {
     compact.dispose();
+    squeeze.dispose();
     super.dispose();
   }
 
   void reset() {
     start = null;
     wheelTravel = 0;
+    squeeze.value = 0;
     compact.value = false;
   }
 
@@ -53,6 +57,7 @@ class DockScrollState extends State<DockScroll> {
   void finish(PointerEvent event) {
     pointers.remove(event.pointer);
     start = null;
+    squeeze.value = 0;
   }
 
   bool move(double dy) {
@@ -82,6 +87,9 @@ class DockScrollState extends State<DockScroll> {
     final continuing = compact.value ? delta.dy < 0 : delta.dy > 0;
     if (continuing || move(-delta.dy)) {
       start = event.position;
+      squeeze.value = 0;
+    } else if (!compact.value) {
+      squeeze.value = ((-delta.dy - kTouchSlop) / run).clamp(0, 1);
     }
   }
 

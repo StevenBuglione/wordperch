@@ -13,25 +13,26 @@ use wordperch_accounts_api::admin_trust::{
     Opened, Proof,
 };
 use wordperch_accounts_api::devices::Described;
-use wordperch_accounts_api::identity::Identity as _;
-use wordperch_accounts_api::owner::Owner as _;
+use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::passkeys::{self, Passkeys as _};
+use wordperch_accounts_api::standing::{Caller, Standing as _};
 use wordperch_contract::types::{
     AdminAccess, AdminAccountCreated, AdminAccountRequest, AdminApproval, AdminApprovalFinish, AdminApprovalRequest,
     AdminApprovalRequests, AdminApprovalStatus, AdminDecision, AdminDecisionChoice, AdminDeviceSecret,
     AdminOpenRequest, AdminTrustRequest, PasskeyChallenge, PasskeyFinish, TrustedAdminDevice, TrustedAdminDevices,
 };
 use wordperch_crypto::tokens::verifier;
-use wordperch_notify_api::push::Push as _;
+use wordperch_notify_api::push::{Device, Message, Push as _};
+use wordperch_permissions_api::{Permission, Role};
 use wordperch_store::{Error, Store, now};
 use zeroize::Zeroizing;
 
-use super::Api;
-use super::account::{Call, Private, Stop, finish as finished, no_content, ok, owner_session};
-use super::admission::signed_in_reply;
-use super::sign_in::OWNER_COOKIE;
+use super::access::OWNER_COOKIE;
+use super::account::{Call, Private, Stop, finish as finished, no_content, ok};
+use super::sessions::signed_in_reply;
 use super::signed_in::{Notice, device_words, kind, sent_origin, session_token};
-use super::support::{Cookie, cookie, cookie_first, error};
+use super::support::{Cookie, cookie_first, error};
+use super::{Api, access};
 use crate::Services;
 
 const INVALID: &str = "invalid_account_request";
@@ -109,15 +110,6 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     finished(Private::After, result)
 }
 
-fn owner_cookie(parts: &Parts) -> Option<String> {
-    cookie(&parts.headers, OWNER_COOKIE).map(str::to_owned)
-}
-
-fn passwords_allowed<S: Services>(api: &Api<S>, store: &Store) -> wordperch_store::Result<bool> {
-    let key = api.installation_key();
-    store.read(|db| S::AccountsIdentity::password_sign_in(db, &api.config.identity, key.as_deref()))
-}
-
 fn approval(approval: Approval) -> AdminApproval {
     AdminApproval {
         id: approval.id,
@@ -133,11 +125,11 @@ fn approval(approval: Approval) -> AdminApproval {
 
 async fn access<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = session_token::<S>(parts)?;
-    let owner = owner_cookie(parts);
+    let owner = access::of(parts)?.opened().map(str::to_owned);
+    let open = access::of(parts)?.may::<S>(Permission::ManageServer);
     let handle = Arc::clone(api);
     let shown = api
         .db(move |store| {
-            let passwords = passwords_allowed(&handle, store)?;
             store.read(|db| {
                 let now = now();
                 let Access {
@@ -150,7 +142,6 @@ async fn access<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
                     approval: asked,
                     appointed_until,
                 } = S::AccountsAdminTrust::access(db, Some(&token), now)?;
-                let open = S::AccountsOwner::for_session(db, owner.as_deref(), now)?.is_some();
                 let unclaimed = S::AccountsAdminTrust::account(db)?.is_none();
                 let can_link = open && !trusted && (linked || unclaimed);
                 Ok(AdminAccess {
@@ -160,10 +151,10 @@ async fn access<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
                     can_link,
                     after_code: Some(can_link && entered_here(&handle, owner.as_deref(), &token, now)),
                     unclaimed: Some(unclaimed),
-                    appointed_until: appointed_until.filter(|_| passwords),
+                    appointed_until,
                     can_ask,
-                    password: password && passwords,
-                    passkey: passkey && passwords,
+                    password,
+                    passkey,
                     device_secret,
                     approval: asked.map(approval),
                 })
@@ -219,13 +210,9 @@ async fn proven<S: Services, T: Send + 'static>(
     } else {
         None
     };
-    let handle = Arc::clone(api);
     Ok(api
         .db(move |store| {
             let _permit = permit;
-            if by_password && !passwords_allowed(&handle, store)? {
-                return Err(Error::Failure("permission_denied"));
-            }
             then(store, shown.proof())
         })
         .await?)
@@ -239,24 +226,21 @@ pub(super) async fn confirmed<S: Services>(
     let permit = Arc::clone(&api.password_slots)
         .try_acquire_owned()
         .map_err(|_| Stop::Reply(error(StatusCode::TOO_MANY_REQUESTS, "request_rate_limited")))?;
-    let (handle, token) = (Arc::clone(api), token.to_owned());
+    let token = token.to_owned();
     Ok(api
         .db(move |store| {
             let _permit = permit;
-            if !passwords_allowed(&handle, store)? {
-                return Err(Error::Failure("admin_needs_password"));
-            }
             S::AccountsAdminTrust::confirm_password(store, Some(&token), &password, now())
         })
         .await?)
 }
 
-pub(super) fn password_guards<S: Services>(api: &Api<S>, store: &Store, token: &str) -> wordperch_store::Result<bool> {
+pub(super) fn password_guards<S: Services>(store: &Store, token: &str) -> wordperch_store::Result<bool> {
     let access = match store.read(|db| S::AccountsAdminTrust::access(db, Some(token), now())) {
         Err(Error::Failure("permission_denied")) => return Ok(true),
         found => found?,
     };
-    Ok(access.password && !access.trusted && passwords_allowed(api, store)?)
+    Ok(access.password && !access.trusted)
 }
 
 fn opened<S: Services>(api: &Api<S>, origin: &str, opened: &Opened) -> Response {
@@ -296,7 +280,7 @@ async fn passkey_challenge<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Res
         .db(move |store| {
             let now = now();
             let access = store.read(|db| S::AccountsAdminTrust::access(db, Some(&token), now))?;
-            if !access.trusted || !passwords_allowed(&handle, store)? {
+            if !access.trusted {
                 return Err(Error::Failure("permission_denied"));
             }
             handle.passkeys.confirm_challenge(store, &origin, &token, now)
@@ -315,9 +299,6 @@ async fn passkey_open<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result
     let (handle, at) = (Arc::clone(api), origin.clone());
     let session = api
         .db(move |store| {
-            if !passwords_allowed(&handle, store)? {
-                return Err(Error::Failure("permission_denied"));
-            }
             let now = now();
             let proof = passkeys::Proof {
                 ticket: &ticket,
@@ -330,8 +311,51 @@ async fn passkey_open<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result
     Ok(opened(api, &origin, &session))
 }
 
-async fn ask<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
+fn notices<S: Services>(
+    tx: &rusqlite::Transaction<'_>,
+    token: &str,
+    now: i64,
+) -> wordperch_store::Result<Vec<(Message, Vec<Device>)>> {
     use wordperch_accounts_api::devices::Devices as _;
+    let asker = S::AccountsStanding::person(tx, Caller::App(token), now)?.ok_or(Error::Failure("sign_in_required"))?;
+    let name = S::AccountsOwnerReaders::name(tx, &asker.id)?.unwrap_or_default();
+    let device = S::AccountsDevices::list(tx, &asker.id, Some(&verifier(token)), now)?
+        .into_iter()
+        .find(|device| device.current)
+        .ok_or(Error::Failure("sign_in_required"))?;
+    let named = device_words(&Described {
+        kind: device.kind,
+        name: device.name,
+    });
+    let mut told: Vec<(Notice, Vec<Device>)> = Vec::new();
+    for (principal, session) in S::AccountsAdminTrust::approvers(tx, now)? {
+        let reached = S::NotifyPush::on_session(tx, &session)?;
+        if let Some((_, devices)) = told.iter_mut().find(|(notice, _)| notice.principal == principal) {
+            devices.extend(reached);
+            continue;
+        }
+        let own = principal == asker.id;
+        let whose = if own { String::new() } else { format!("{name}: ") };
+        let notice = Notice {
+            principal,
+            about: "admin",
+            device: device.id.clone(),
+            title: if own { "Is this you?" } else { "Another admin needs you" },
+            body: format!(
+                "{whose}{named} asked to open Your server. Open WordPerch on a phone that already can, within five \
+                 minutes, to answer."
+            ),
+        };
+        notice.post::<S>(tx, now)?;
+        told.push((notice, reached.into_iter().collect()));
+    }
+    Ok(told
+        .into_iter()
+        .map(|(notice, devices)| (notice.message(now), devices))
+        .collect())
+}
+
+async fn ask<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     sent_origin(api, parts)?;
     let token = session_token::<S>(parts)?;
     let (asked, telling) = api
@@ -341,63 +365,24 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, 
                 let earlier = S::AccountsAdminTrust::access(tx, Some(&token), now)?.approval;
                 let asked = S::AccountsAdminTrust::ask(tx, Some(&token), now)?;
                 if earlier.is_some_and(|earlier| earlier.id == asked.id) {
-                    return Ok((asked, None));
+                    return Ok((asked, Vec::new()));
                 }
-                let session = verifier(&token);
-                let approvers = S::AccountsAdminTrust::approvers(tx, now)?;
-                let mut telling = None;
-                if let Some((principal, _)) = approvers.first() {
-                    let device = S::AccountsDevices::list(tx, principal, Some(&session), now)?
-                        .into_iter()
-                        .find(|device| device.current)
-                        .ok_or(Error::Failure("sign_in_required"))?;
-                    let named = device_words(&Described {
-                        kind: device.kind,
-                        name: device.name,
-                    });
-                    let notice = Notice {
-                        principal: principal.clone(),
-                        about: "admin",
-                        device: device.id,
-                        title: "Is this you?",
-                        body: format!(
-                            "{named} asked to open Your server. Open WordPerch on a phone that already can, within five \
-                             minutes, to answer."
-                        ),
-                    };
-                    notice.post::<S>(tx, now)?;
-                    let reached: Vec<_> = approvers
-                        .iter()
-                        .map(|(_, approver)| S::NotifyPush::on_session(tx, approver))
-                        .collect::<Result<_, _>>()?;
-                    telling = Some((notice.message(now), reached.into_iter().flatten().collect()));
-                }
-                Ok((asked, telling))
+                Ok((asked, notices::<S>(tx, &token, now)?))
             })
         })
         .await?;
-    if let Some((message, devices)) = telling {
+    for (message, devices) in telling {
         super::push::tell(api, devices, message);
     }
     Ok(ok(&approval(asked)))
-}
-
-fn secret_allowed<S: Services>(api: &Api<S>, store: &Store, with_secret: bool) -> wordperch_store::Result<()> {
-    if with_secret || passwords_allowed(api, store)? {
-        Ok(())
-    } else {
-        Err(Error::Failure("admin_needs_password"))
-    }
 }
 
 async fn finish<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     sent_origin(api, &call.parts)?;
     let token = session_token::<S>(&call.parts)?;
     let input: AdminApprovalFinish = call.json(1_000, INVALID).await?;
-    let handle = Arc::clone(api);
     let device_secret = api
         .db(move |store| {
-            secret_allowed(&handle, store, input.device_secret)?;
             store.write(|tx| S::AccountsAdminTrust::finish(tx, Some(&token), &input.id, input.device_secret, now()))
         })
         .await?;
@@ -442,16 +427,14 @@ async fn answer<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> 
         AdminDecisionChoice::Refuse => false,
         AdminDecisionChoice::SignOut => true,
     };
-    let (reader, ended) = api
+    let ended = api
         .db(move |store| {
             let decision = if sign_out { Decision::SignOut } else { Decision::Refuse };
-            let ended = S::AccountsAdminTrust::decide(store, Some(&token), &id, decision, now())?;
-            let reader = store.read(S::AccountsAdminTrust::linked_accounts)?;
-            Ok((reader, ended))
+            S::AccountsAdminTrust::decide(store, Some(&token), &id, decision, now())
         })
         .await?;
-    if let (Some(session), Some(reader)) = (ended, reader.first()) {
-        api.study.forget_ended(reader, &session);
+    if let Some(ended) = ended {
+        api.study.forget_ended(&ended.principal, &ended.session);
     }
     Ok(no_content())
 }
@@ -459,8 +442,7 @@ async fn answer<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> 
 async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     sent_origin(api, &call.parts)?;
     let token = session_token::<S>(&call.parts)?;
-    let owner = owner_cookie(&call.parts);
-    owner_session(api, &call.parts).await?;
+    let owner = access::of(&call.parts)?.opened().map(str::to_owned);
     let AdminTrustRequest {
         password,
         after_code,
@@ -471,10 +453,8 @@ async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respons
         (None, true) => by_code(api, owner.as_deref(), &token)?,
         _ => return Err(Stop::Fail(Error::Failure(INVALID))),
     };
-    let handle = Arc::clone(api);
     let device_secret = api
         .db(move |store| {
-            secret_allowed(&handle, store, with_secret)?;
             store.write(|tx| {
                 S::AccountsAdminTrust::link(tx, owner.as_deref(), Some(&token), &confirmed, with_secret, now())
             })
@@ -486,7 +466,7 @@ async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respons
 async fn account<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     let origin = sent_origin(api, &call.parts)?;
     let token = session_token::<S>(&call.parts)?;
-    let owner = owner_cookie(&call.parts);
+    let owner = access::of(&call.parts)?.opened().map(str::to_owned);
     let AdminAccountRequest {
         username,
         password,
@@ -503,9 +483,6 @@ async fn account<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
         .db(move |store| {
             let _permit = permit;
             let now = now();
-            if !passwords_allowed(&handle, store)? {
-                return Err(Error::Failure("permission_denied"));
-            }
             let confirmed = if after_code {
                 let here = entered_here(&handle, owner.as_deref(), &session, now);
                 let reader = store.read(|db| S::AccountsAdminTrust::redeemer(db, Some(&session), now))?;
@@ -542,22 +519,31 @@ async fn account<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
 
 async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     sent_origin(api, parts)?;
-    owner_session(api, parts).await?;
-    api.db(|store| store.write(|tx| S::AccountsAdminTrust::unlink(tx, now())))
+    let token = session_token::<S>(parts)?;
+    let by_code = access::of(parts)?.by_server_code();
+    api.db(move |store| store.write(|tx| S::AccountsAdminTrust::step_down(tx, Some(&token), by_code, now())))
         .await?;
     Ok(no_content())
 }
 
 async fn trusted_devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner_session(api, parts).await?;
-    let token = session_token::<S>(parts).ok();
+    let me = access::of(parts)?.who().person.as_ref();
+    let me = me
+        .filter(|person| person.role == Role::Admin)
+        .map(|person| person.id.clone());
+    let token = session_token::<S>(parts).ok().filter(|_| me.is_some());
     let (account, trusted) = api
         .db(move |store| {
             store.read(|db| {
-                Ok((
-                    S::AccountsAdminTrust::account(db)?,
-                    S::AccountsAdminTrust::trusted(db, token.as_deref(), now())?,
-                ))
+                let account = match &me {
+                    Some(me) => S::AccountsOwnerReaders::name(db, me)?,
+                    None => S::AccountsAdminTrust::account(db)?,
+                };
+                let trusted = match token {
+                    Some(token) => S::AccountsAdminTrust::trusted(db, Some(&token), now())?,
+                    None => Vec::new(),
+                };
+                Ok((account, trusted))
             })
         })
         .await?;
@@ -577,8 +563,8 @@ async fn trusted_devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resul
 
 async fn distrust<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     sent_origin(api, parts)?;
-    owner_session(api, parts).await?;
-    api.db(move |store| store.write(|tx| S::AccountsAdminTrust::distrust(tx, &id, now())))
+    let token = session_token::<S>(parts)?;
+    api.db(move |store| store.write(|tx| S::AccountsAdminTrust::distrust(tx, Some(&token), &id, now())))
         .await?;
     Ok(no_content())
 }

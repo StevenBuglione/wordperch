@@ -1,3 +1,4 @@
+mod accounts;
 mod admission;
 mod agent_tokens;
 mod agents;
@@ -30,6 +31,7 @@ mod live;
 mod mcp;
 mod metadata;
 mod music;
+mod note_pages;
 mod opds;
 mod owner;
 mod pairing;
@@ -58,6 +60,7 @@ mod voice;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
@@ -91,17 +94,33 @@ impl State {
 
 #[derive(Debug, Default)]
 pub struct Shared {
-    decisions: Mutex<HashMap<String, (bool, bool)>>,
+    renewals: Mutex<HashMap<String, bool>>,
+    waited: Mutex<Duration>,
 }
 
 impl Shared {
-    fn decide(&self, key: String, mine: (bool, bool)) -> (bool, bool) {
-        *self
-            .decisions
+    pub fn waited(&self) -> Duration {
+        *self.waited.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn wait(&self, time: Duration) {
+        crate::clock::pause(time);
+        *self.waited.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += time;
+    }
+
+    fn renewed(&self, key: &str) -> Option<bool> {
+        self.renewals
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .entry(key)
-            .or_insert(mine)
+            .get(key)
+            .copied()
+    }
+
+    fn renew(&self, key: String, renew: bool) {
+        self.renewals
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(key, renew);
     }
 }
 
@@ -117,7 +136,8 @@ pub struct Context<'a> {
     pub scenario: &'static str,
     pub reader: &'a str,
     pub book: &'a str,
-    paced: std::cell::Cell<u32>,
+    other: Option<&'a Client>,
+    paced: std::cell::RefCell<Vec<&'static str>>,
 }
 
 impl<'a> Context<'a> {
@@ -138,8 +158,15 @@ impl<'a> Context<'a> {
             scenario,
             reader: &descriptor.reader_cookie,
             book: &descriptor.book,
-            paced: std::cell::Cell::new(0),
+            other: None,
+            paced: std::cell::RefCell::default(),
         }
+    }
+
+    #[must_use]
+    pub const fn beside(mut self, other: &'a Client) -> Self {
+        self.other = Some(other);
+        self
     }
 
     fn reader(&self) -> As<'a> {
@@ -299,6 +326,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(plugin_access::scenarios());
     all.extend(speech::scenarios());
     all.extend(music::scenarios());
+    all.extend(note_pages::scenarios());
     all.extend(automations::scenarios());
     all.extend([detail::lent_scenario(), detail::late_scenario()]);
     all.extend(script_keys::scenarios());
@@ -383,9 +411,8 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
     )?;
     cx.pace("reader-sign-in", 1)?;
-    let empty = cx.client.post(As::Nobody, "/api/v2/auth/kavita", &json!({"key": ""}))?;
-    ensure!(empty.status >= 400, "an empty key signed in: {}", empty.status);
-    text(empty.json()?, "code")?;
+    let empty = cx.client.post(As::Nobody, accounts::SIGN_IN, &json!({}))?;
+    refused(&empty, 422, "invalid_account_request")?;
     Ok(())
 }
 
@@ -498,12 +525,7 @@ fn owner_only(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn sessions(cx: &Context<'_>) -> anyhow::Result<()> {
-    cx.pace("reader-sign-in", 1)?;
-    let signed = cx
-        .client
-        .post(As::Nobody, "/api/v2/auth/kavita", &json!({"key": "synthetic-reader"}))?
-        .expect(200)?;
-    let cookie = cookie(&signed, "wordperch-reader")?;
+    let cookie = cx.sign_in("reader")?;
     cx.client.get(As::Cookie(&cookie), "/api/v2/me")?.expect(200)?;
     cx.client
         .send(Method::POST, As::Cookie(&cookie), "/api/v2/auth/logout", None, &[])?

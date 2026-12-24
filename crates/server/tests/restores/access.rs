@@ -115,3 +115,65 @@ fn someone_whose_passkey_stays_removed_can_still_sign_in_and_recover() {
         "the owner is still signed in"
     );
 }
+
+#[test]
+fn a_backup_from_before_accounts_restores_and_its_readers_get_in() {
+    let server = Server::claimed();
+    let old = "s".repeat(43);
+    server.sql(&format!(
+        "INSERT INTO reader_session(verifier,reader_id,expiry) VALUES(x'{}','ann',4102444800);",
+        digest(&old)
+    ));
+    let me = |token: &str| server.ask("GET", "me", Some(&format!("wordperch-reader={token}")), None);
+    let before = me(&old);
+    assert_eq!(
+        (before.status, &before.body["id"], &before.body["finishAccount"]),
+        (200, &json!("ann"), &json!(true))
+    );
+    let backup = server.back_up();
+    let made = server
+        .send(
+            "POST",
+            "me/account",
+            &format!("origin: http://127.0.0.1:{}\r\n", server.port),
+            Some(&format!("wordperch-reader={old}")),
+            Some(&json!({"username": "ann", "password": FIRST})),
+        )
+        .unwrap();
+    assert_eq!(made.status, 200, "{}", made.body);
+    assert_eq!(me(&old).body["finishAccount"], Value::Null);
+    server.restore(&backup);
+
+    let post = |path: &str, body: Value| server.ask("POST", path, None, Some(&body));
+    assert_eq!(
+        post("auth/wordperch", json!({"username": "ann", "password": FIRST})).status,
+        401
+    );
+    let older = post("auth/kavita", json!({"key": "synthetic-reader"}));
+    assert_eq!((older.status, &older.body["code"]), (410, &json!("not_in_this_app")));
+    let methods = server.ask("GET", "auth/methods", None, None).body;
+    assert_eq!(
+        (&methods["wordPerch"], &methods["kavita"]),
+        (&json!(true), &json!(true)),
+        "an older app offers the form whose answer sends ann to the web page"
+    );
+    let invited = server
+        .send(
+            "POST",
+            "admin/account-invitations",
+            &format!("origin: http://127.0.0.1:{}\r\n", server.port),
+            Some(&server.owner),
+            Some(&json!({"username": "ann", "readerId": "ann"})),
+        )
+        .unwrap();
+    assert_eq!(invited.status, 200, "{}", invited.body);
+    let joined = post(
+        "auth/enroll",
+        json!({"username": "ann", "password": SECOND, "invitation": invited.body["code"]}),
+    );
+    assert_eq!(joined.status, 200, "{}", joined.body);
+    assert_eq!(
+        server.list("SELECT principal_id FROM reader_account WHERE username='ann'"),
+        vec!["ann".to_owned()]
+    );
+}

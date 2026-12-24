@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/faded_glass.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../page_top.dart';
@@ -152,22 +153,24 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                         ? Alignment.bottomCenter
                         : Alignment.center,
                     heightFactor: 1 - progress,
-                    child: Opacity(
-                      opacity: (1 - progress * 2).clamp(0, 1),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          widget.inset,
-                          8,
-                          widget.inset,
-                          short ? 2 : 12,
-                        ),
-                        child: Row(
-                          spacing: 10,
-                          children: [
-                            if (short && active && !editing) back,
-                            Expanded(child: title),
-                            widget.account,
-                          ],
+                    child: BesideGlass(
+                      Opacity(
+                        opacity: (1 - progress * 2).clamp(0, 1),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            widget.inset,
+                            8,
+                            widget.inset,
+                            short ? 2 : 12,
+                          ),
+                          child: Row(
+                            spacing: 10,
+                            children: [
+                              if (short && active && !editing) back,
+                              Expanded(child: title),
+                              widget.account,
+                            ],
+                          ),
                         ),
                       ),
                     ),

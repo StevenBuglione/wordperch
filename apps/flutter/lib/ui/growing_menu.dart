@@ -1,10 +1,13 @@
 import 'dart:math' as math;
-import 'dart:ui';
+import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/menu_drop.dart';
+import 'access_scope.dart';
 import 'adaptive.dart';
+import 'glass_ink.dart';
+import 'glass_layer.dart' show GlassBend;
 import 'glass_surface.dart';
 import 'growing_glass.dart';
 import 'haptics.dart';
@@ -31,7 +34,7 @@ class MenuRoute<T> extends RawDialogRoute<T> {
   Duration get reverseTransitionDuration => closing;
 }
 
-Future<T?> openMenu<T>(
+MenuRoute<T> menuRoute<T>(
   BuildContext context, {
   required RoutePageBuilder page,
   required String dismiss,
@@ -40,24 +43,50 @@ Future<T?> openMenu<T>(
   final phone = displayOf(context).mobile;
   final still = MediaQuery.disableAnimationsOf(context);
   final usual = motion(context, 340);
-  if (phone) Haptics.press();
-  return Navigator.of(context).push(
-    MenuRoute<T>(
-      pageBuilder: page,
-      barrierLabel: dismiss,
-      barrierColor: barrier,
-      opening: !phone
-          ? usual
-          : still
-          ? crossfade
-          : SpringCurve.grow.time,
-      closing: !phone
-          ? usual
-          : still
-          ? crossfade
-          : SpringCurve.shrink.time,
-    ),
+  return MenuRoute<T>(
+    pageBuilder: page,
+    barrierLabel: dismiss,
+    barrierColor: barrier,
+    opening: !phone
+        ? usual
+        : still
+        ? crossfade
+        : MenuDrop.opens.time,
+    closing: !phone
+        ? usual
+        : still
+        ? crossfade
+        : MenuDrop.closes.time,
   );
+}
+
+Future<T?> openMenu<T>(
+  BuildContext context, {
+  required RoutePageBuilder page,
+  required String dismiss,
+  required Color barrier,
+  MenuSource? source,
+  Listenable? leaving,
+}) {
+  if (displayOf(context).mobile) Haptics.press();
+  final route = menuRoute<T>(
+    context,
+    page: page,
+    dismiss: dismiss,
+    barrier: barrier,
+  );
+  final navigator = Navigator.of(context);
+  void leave() {
+    if (route.isActive) navigator.removeRoute(route);
+  }
+
+  leaving?.addListener(leave);
+  route.completed.whenComplete(() => leaving?.removeListener(leave)).ignore();
+  final chosen = navigator.push(route);
+  if (route.animation case final shown?) {
+    source?.become(shown, route.completed);
+  }
+  return chosen;
 }
 
 class GrowingMenu extends StatefulWidget {
@@ -65,8 +94,10 @@ class GrowingMenu extends StatefulWidget {
     this.animation,
     this.start, {
     required this.child,
+    this.source,
     super.key,
   });
+  final MenuSource? source;
   final Animation<double> animation;
   final MenuStart start;
   final Widget child;
@@ -76,41 +107,101 @@ class GrowingMenu extends StatefulWidget {
 }
 
 class _GrowingMenuState extends State<GrowingMenu> {
-  late CurvedAnimation _grown = _follow(), _words = _appear();
+  final _sheet = SnapshotController();
+  late DropInkPainter _ink = _inkFor(widget.animation);
+  ui.Image? _icon;
+  static const _fills = 2, _room = 4 * UiSize.iconButton;
+  bool _closes = false, _still = false, _solid = false, _spoken = false;
+  int _frame = 0;
+  double _ratio = 1;
 
-  CurvedAnimation _follow() => CurvedAnimation(
-    parent: widget.animation,
-    curve: SpringCurve.grow,
-    reverseCurve: SpringCurve.shrink.flipped,
+  DropInkPainter _inkFor(Animation<double> animation) => DropInkPainter(
+    motion: animation,
+    pose: _pose,
+    icon: _drawn,
+    ratio: () => _ratio,
+    moves: () => _moves,
   );
 
-  CurvedAnimation _appear() => CurvedAnimation(
-    parent: widget.animation,
-    curve: const Interval(.08, .45),
-    reverseCurve: const Interval(.7, 1),
-  );
+  @override
+  void initState() {
+    super.initState();
+    widget.animation
+      ..addStatusListener(_turned)
+      ..addListener(_ticked);
+    _turned(widget.animation.status);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    _solid = AccessScope.opaque(context);
+    _ratio = MediaQuery.devicePixelRatioOf(context);
+    if (!_moves || MediaQuery.accessibleNavigationOf(context)) {
+      _frame = _fills;
+      _spoken = true;
+    }
+    _copy();
+  }
 
   @override
   void didUpdateWidget(GrowingMenu old) {
     super.didUpdateWidget(old);
     if (old.animation == widget.animation) return;
-    _grown.dispose();
-    _words.dispose();
-    _grown = _follow();
-    _words = _appear();
+    old.animation
+      ..removeStatusListener(_turned)
+      ..removeListener(_ticked);
+    widget.animation
+      ..addStatusListener(_turned)
+      ..addListener(_ticked);
+    final before = _ink;
+    _ink = _inkFor(widget.animation);
+    WidgetsBinding.instance.addPostFrameCallback((_) => before.dispose());
+    _turned(widget.animation.status);
   }
 
   @override
   void dispose() {
-    _grown.dispose();
-    _words.dispose();
+    widget.animation
+      ..removeStatusListener(_turned)
+      ..removeListener(_ticked);
+    _ink.dispose();
+    _sheet.dispose();
+    _icon?.dispose();
     super.dispose();
   }
+
+  bool get _moves => !_still && widget.animation.isAnimating;
+
+  void _ticked() {
+    if (_frame < _fills && ++_frame == _fills) setState(() {});
+    _copy();
+  }
+
+  void _copy() =>
+      _sheet.allowSnapshotting = _moves && _drop.writes(widget.animation.value);
+
+  void _turned(AnimationStatus status) {
+    switch (status) {
+      case AnimationStatus.completed:
+        _closes = true;
+        if (!_spoken) setState(() => _spoken = true);
+      case AnimationStatus.dismissed:
+        _closes = false;
+      case AnimationStatus.forward || AnimationStatus.reverse:
+    }
+    _icon?.dispose();
+    _icon = null;
+    _copy();
+  }
+
+  ui.Image? _drawn(double ratio) => _icon ??= widget.source?.face(ratio);
 
   Rect _button(Size size) {
     const seed = UiSize.iconButton;
     final button = widget.start.button;
-    if (button.longestSide <= 2.5 * seed) return button;
+    if (MenuSource.fits(button.size)) return button;
     final half = math.min(seed, button.shortestSide) / 2;
     final inner = button.deflate(half);
     final middle = size.center(Offset.zero);
@@ -123,128 +214,55 @@ class _GrowingMenuState extends State<GrowingMenu> {
     );
   }
 
-  RRect _shape(Size size, double grown) {
-    final button = _button(size);
-    final area = Rect.lerp(button, Offset.zero & size, grown)!;
-    return RRect.fromRectAndRadius(
-      area,
-      Radius.circular(
-        lerpDouble(button.shortestSide / 2, UiCorner.menu, grown.clamp(0, 1))!,
-      ),
+  bool get _joins => !_solid && GlassBend.ready.value != null;
+
+  MenuDrop get _drop => _closes && _joins ? MenuDrop.closes : MenuDrop.opens;
+
+  DropPose _pose(Size size) {
+    return _drop.at(
+      _still ? 1 : widget.animation.value,
+      button: _button(size),
+      menu: Offset.zero & size,
+      joined: widget.source != null && _joins,
     );
   }
 
+  double _presence() {
+    final shown = widget.animation.value;
+    if (_still) return shown;
+    if (widget.source != null) return 1;
+    return (shown / (_closes ? .5 : .12)).clamp(0, 1);
+  }
+
   @override
-  Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
-    double grown() => still ? 1 : _grown.value;
-    return MenuPull(
-      child: GrowingGlass.sized(
-        motion: widget.animation,
-        shape: (size) => _shape(size, grown()),
-        presence: still ? () => widget.animation.value : null,
-        child: FadeTransition(
-          opacity: still ? widget.animation : _words,
-          child: _Inside(
-            motion: widget.animation,
-            shape: _shape,
-            grown: grown,
-            child: OnGlass(child: widget.child),
+  Widget build(BuildContext context) => MenuPull(
+    child: GrowingGlass.sized(
+      motion: widget.animation,
+      shape: (size) => _pose(size).body,
+      tip: (size) => _pose(size).tip,
+      melt: () => switch (context.size) {
+        final size? => _pose(size).melt,
+        null => 0,
+      },
+      frost: (size) => _pose(size).frost,
+      presence: _presence,
+      child: FadeTransition(
+        opacity: _still ? widget.animation : kAlwaysCompleteAnimation,
+        child: SnapshotWidget(
+          controller: _sheet,
+          painter: _ink,
+          mode: SnapshotMode.permissive,
+          child: ClipRSuperellipse(
+            borderRadius: BorderRadius.circular(MenuDrop.corner),
+            child: _frame >= _fills
+                ? ExcludeSemantics(
+                    excluding: !_spoken,
+                    child: OnGlass(child: widget.child),
+                  )
+                : const SizedBox(height: _room),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _Inside extends SingleChildRenderObjectWidget {
-  const _Inside({
-    required this.motion,
-    required this.shape,
-    required this.grown,
-    required super.child,
-  });
-  final Listenable motion;
-  final RRect Function(Size size, double grown) shape;
-  final ValueGetter<double> grown;
-
-  @override
-  _RenderInside createRenderObject(BuildContext context) =>
-      _RenderInside(motion, shape, grown);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderInside renderObject) =>
-      renderObject
-        ..motion = motion
-        ..shape = shape
-        ..grown = grown;
-}
-
-class _RenderInside extends RenderProxyBox {
-  _RenderInside(this._motion, this.shape, this._grown);
-  RRect Function(Size size, double grown) shape;
-
-  Listenable _motion;
-  set motion(Listenable value) {
-    if (value == _motion) return;
-    if (attached) _motion.removeListener(markNeedsPaint);
-    _motion = value;
-    if (attached) _motion.addListener(markNeedsPaint);
-    markNeedsPaint();
-  }
-
-  ValueGetter<double> _grown;
-  set grown(ValueGetter<double> value) {
-    _grown = value;
-    markNeedsPaint();
-  }
-
-  Matrix4 get _place {
-    final by = _grown();
-    final glass = shape(size, by), middle = glass.center;
-    final scale = (glass.width / size.width).clamp(.4, 1.1);
-    return Matrix4.identity()
-      ..translateByDouble(
-        middle.dx - size.width / 2 * scale,
-        middle.dy - size.height / 2 * scale,
-        0,
-        1,
-      )
-      ..scaleByDouble(scale, scale, 1, 1);
-  }
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _motion.addListener(markNeedsPaint);
-  }
-
-  @override
-  void detach() {
-    _motion.removeListener(markNeedsPaint);
-    super.detach();
-  }
-
-  @override
-  void applyPaintTransform(RenderBox child, Matrix4 transform) =>
-      transform.multiply(_place);
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      result.addWithPaintTransform(
-        transform: _place,
-        position: position,
-        hitTest: (result, position) =>
-            super.hitTestChildren(result, position: position),
-      );
-
-  @override
-  void paint(PaintingContext context, Offset offset) =>
-      layer = context.pushTransform(
-        needsCompositing,
-        offset,
-        _place,
-        super.paint,
-        oldLayer: layer as TransformLayer?,
-      );
+    ),
+  );
 }

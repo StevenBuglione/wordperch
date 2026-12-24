@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -6,8 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../domain/glass_tone.dart';
 import 'glass_layer.dart';
 import 'glass_look.dart';
-import 'glass_mood.dart';
-import 'ground_sheet.dart';
+import 'glass_shadow.dart';
 
 export 'glass_layer.dart' show GlassShape, GlassTouch;
 
@@ -19,7 +19,7 @@ class GlassPane extends SingleChildRenderObjectWidget {
     this.melt,
     this.presence,
     this.touch,
-    this.inks = const [],
+    this.mark,
     this.apart = false,
     super.child,
     super.key,
@@ -30,7 +30,7 @@ class GlassPane extends SingleChildRenderObjectWidget {
   final double Function()? melt, presence;
   final Listenable? motion;
   final ValueNotifier<GlassTouch?>? touch;
-  final List<ValueNotifier<bool>> inks;
+  final GlassShape? Function(Size size)? mark;
   final bool apart;
 
   @override
@@ -56,9 +56,7 @@ class GlassPane extends SingleChildRenderObjectWidget {
     presence: presence,
     motion: motion,
     touch: touch,
-    inks: inks,
-    ground: GroundSheet.of(context),
-    still: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
+    mark: mark,
   );
 }
 
@@ -141,6 +139,7 @@ class _RenderGround extends RenderProxyBox {
     final shapes = <GlassShape>[];
     var melt = 0.0;
     GlassTouch? touch;
+    GlassShape? mark;
     for (final member in cluster._members) {
       if (!member.attached || !member.hasSize) continue;
       final place = member.getTransformTo(this);
@@ -151,8 +150,16 @@ class _RenderGround extends RenderProxyBox {
             MatrixUtils.transformRect(place, shape.box),
             shape.radius * scale,
             presence: shape.presence,
-            tone: shape.tone,
+            frost: shape.frost,
+            body: shape.body,
           ),
+        );
+      }
+      if (member._marked case final chosen?) {
+        mark = GlassShape(
+          MatrixUtils.transformRect(place, chosen.box),
+          chosen.radius * scale,
+          presence: chosen.presence,
         );
       }
       final joined = member._melt?.call() ?? 0;
@@ -171,6 +178,7 @@ class _RenderGround extends RenderProxyBox {
       _look,
       melt: melt,
       touch: touch,
+      mark: mark,
       backdrop: null,
     );
     super.paint(context, offset);
@@ -195,20 +203,16 @@ class _RenderGround extends RenderProxyBox {
   }
 }
 
-class RenderGlass extends RenderProxyBox implements GroundWatcher {
+class RenderGlass extends RenderProxyBox {
   RenderGlass(this._look, this._cluster);
   GlassLook _look;
   late List<GlassShape> Function(Size) _shapes;
   double Function()? _melt, _presence;
+  GlassShape? Function(Size)? _mark;
   Listenable? _motion;
   ValueNotifier<GlassTouch?>? _touch;
   BackdropKey? _backdrop;
   GlassCluster? _cluster;
-  GroundView? _ground;
-  List<ValueNotifier<bool>> _inks = const [];
-  var _still = false;
-  final _moods = <GlassMood>[];
-  Duration? _looked, _sampled;
   final _painter = _GlassPainter();
 
   void update({
@@ -220,78 +224,38 @@ class RenderGlass extends RenderProxyBox implements GroundWatcher {
     required double Function()? presence,
     required Listenable? motion,
     required ValueNotifier<GlassTouch?>? touch,
-    required List<ValueNotifier<bool>> inks,
-    required GroundView? ground,
-    required bool still,
+    required GlassShape? Function(Size)? mark,
   }) {
     if (look.bends) GlassBend.prepare();
     if (attached) _listen(false);
-    if (look != _look) _moods.clear();
     _look = look;
-    _inks = inks;
-    _ground = ground;
-    _still = still;
     _backdrop = backdrop;
     _shapes = shapes;
     _melt = melt;
     _presence = presence;
     _motion = motion;
     _touch = touch;
+    _mark = mark;
     _cluster = cluster;
     if (attached) _listen(true);
     markNeedsCompositingBitsUpdate();
     markNeedsPaint();
   }
 
-  GlassMood _mood(int i) {
-    while (_moods.length <= i) {
-      _moods.add(GlassMood(_look));
-    }
-    return _moods[i];
-  }
-
-  @override
-  void look(GroundView view, Duration now) {
-    if (!_look.turns || !attached || !hasSize) return;
-    final sheet = view.box;
-    if (sheet == null) return;
-    final since = _looked == null ? Duration.zero : now - _looked!;
-    _looked = now;
-    final shapes = _shapes(size);
-    final sampled = _sampled;
-    if (sampled == null || now - sampled >= GroundView.every || now < sampled) {
-      _sampled = now;
-      final place = getTransformTo(sheet);
-      for (final (i, shape) in shapes.indexed) {
-        if (shape.box.shortestSide <= .5) continue;
-        final area = MatrixUtils.transformRect(place, shape.box);
-        final grey = view.greyUnder(area);
-        _mood(i).see(grey?.page ?? _look.rest, grey?.seen ?? _look.rest);
-      }
-    }
-    var changed = false;
-    for (final (i, mood) in _moods.indexed) {
-      if (mood.step(since, still: _still)) changed = true;
-      if (i < _inks.length && i < shapes.length) {
-        _inks[i].value = mood.paleFor(shapes[i].box.shortestSide);
-      }
-    }
-    if (changed) markNeedsPaint();
-  }
+  GlassShape? get _marked => _mark?.call(size);
 
   List<GlassShape> get shown {
     final presence = (_presence?.call() ?? 1).clamp(0.0, 1.0);
     if (presence < .004) return const [];
     return [
-      for (final (i, shape) in _shapes(size).indexed)
+      for (final shape in _shapes(size))
         if (shape.box.shortestSide > .5)
           GlassShape(
             shape.box,
             shape.radius.clamp(0, shape.box.shortestSide / 2),
             presence: shape.presence * presence,
-            tone: _look.phone == null
-                ? null
-                : _mood(i).toneFor(shape.box.shortestSide),
+            frost: shape.frost,
+            body: shape.body,
           ),
     ];
   }
@@ -305,10 +269,8 @@ class RenderGlass extends RenderProxyBox implements GroundWatcher {
       }
     }
     if (on) {
-      _ground?.add(this);
       _cluster?._members.add(this);
     } else {
-      _ground?.remove(this);
       _cluster?._members.remove(this);
     }
     _cluster?._changed();
@@ -351,6 +313,7 @@ class RenderGlass extends RenderProxyBox implements GroundWatcher {
         _look,
         melt: _melt?.call() ?? 0,
         touch: _touch?.value,
+        mark: _marked,
         backdrop: _backdrop,
       );
     }
@@ -360,19 +323,18 @@ class RenderGlass extends RenderProxyBox implements GroundWatcher {
 
 class _GlassPainter {
   final _bent = <LayerHandle<BentGlassLayer>>[];
-  final _windows = <LayerHandle<ClipRectLayer>>[];
+  final _own = BackdropKey();
   final _frosted = LayerHandle<BackdropFilterLayer>();
   final _outline = LayerHandle<ClipPathLayer>();
   final _pieces =
-      <(LayerHandle<ClipPathLayer>, LayerHandle<BackdropFilterLayer>)>[];
+      <
+        (LayerHandle<ClipRSuperellipseLayer>, LayerHandle<BackdropFilterLayer>)
+      >[];
   GlassLook? _frostedLook;
   ui.ImageFilter? _frost;
 
   void dispose() {
     for (final handle in _bent) {
-      handle.layer = null;
-    }
-    for (final handle in _windows) {
       handle.layer = null;
     }
     for (final (outline, frosted) in _pieces) {
@@ -390,6 +352,7 @@ class _GlassPainter {
     GlassLook look, {
     required double melt,
     required GlassTouch? touch,
+    required GlassShape? mark,
     required BackdropKey? backdrop,
   }) {
     if (shapes.isEmpty) return;
@@ -397,61 +360,36 @@ class _GlassPainter {
     if (!look.bends || program == null) {
       return _paint(context, offset, shapes, look, touch, backdrop);
     }
+    final passes = look.lens
+        ? const [GlassPass.whole]
+        : const [GlassPass.wash, GlassPass.detail];
+    var slot = 0;
     for (var first = 0; first < shapes.length; first += GlassBend.most) {
       final last = first + GlassBend.most;
       final part = shapes.sublist(
         first,
         last > shapes.length ? shapes.length : last,
       );
-      final slot = first ~/ GlassBend.most;
-      _soften(context, offset, part, first);
-      if (_bent.length <= slot) {
-        _bent.add(LayerHandle());
-        _windows.add(LayerHandle());
+      BentGlassLayer? before;
+      for (final pass in passes) {
+        if (_bent.length <= slot) _bent.add(LayerHandle());
+        var layer = _bent[slot].layer;
+        if (layer == null || layer.program != program || layer.pass != pass) {
+          _bent[slot].layer = layer = BentGlassLayer(program, pass);
+        }
+        layer
+          ..look = look
+          ..shapes = part
+          ..beside = before
+          ..origin = offset
+          ..melt = melt
+          ..touch = touch
+          ..mark = mark
+          ..backdrop = backdrop ?? _own;
+        context.addLayer(layer);
+        before = layer;
+        slot++;
       }
-      var layer = _bent[slot].layer;
-      if (layer == null || layer.program != program) {
-        _bent[slot].layer = layer = BentGlassLayer(program);
-      }
-      layer
-        ..look = look
-        ..shapes = part
-        ..origin = offset
-        ..melt = melt
-        ..touch = touch
-        ..backdrop = backdrop;
-      final glass = layer;
-      _windows[slot].layer = context.pushClipRect(
-        true,
-        offset,
-        look.reach(_around(part)),
-        (context, _) => context.addLayer(glass),
-        oldLayer: _windows[slot].layer,
-      );
-    }
-  }
-
-  void _soften(
-    PaintingContext context,
-    Offset offset,
-    List<GlassShape> shapes,
-    int first,
-  ) {
-    for (final (i, shape) in shapes.indexed) {
-      final before = GlassLook.before(shape.tone?.blur ?? 0) * shape.presence;
-      if (before < .5) continue;
-      _clipped(
-        context,
-        offset,
-        shape,
-        first + i,
-        ui.ImageFilter.blur(
-          sigmaX: before,
-          sigmaY: before,
-          tileMode: TileMode.clamp,
-        ),
-        null,
-      );
     }
   }
 
@@ -471,20 +409,16 @@ class _GlassPainter {
     layer
       ..filter = filter
       ..backdropKey = backdrop;
-    final path = Path()..addRSuperellipse(shape.outline(Offset.zero));
-    outline.layer = context.pushClipPath(
+    final edge = shape.outline(Offset.zero);
+    outline.layer = context.pushClipRSuperellipse(
       true,
       offset,
-      path.getBounds(),
-      path,
+      edge.outerRect,
+      edge,
       (context, _) => context.addLayer(layer),
       oldLayer: outline.layer,
     );
   }
-
-  Rect _around(List<GlassShape> shapes) => shapes
-      .skip(1)
-      .fold(shapes.first.box, (area, shape) => area.expandToInclude(shape.box));
 
   void _paint(
     PaintingContext context,
@@ -561,37 +495,22 @@ class _GlassPainter {
     GlassTouch? touch,
     BackdropKey? backdrop,
   ) {
-    const reach = GlassForm.shadeOutside * 1.6;
     for (final (i, shape) in shapes.indexed) {
-      final tone = shape.tone!;
+      final tone = shape.largeness > .5 ? look.large : look.small;
       final edge = shape.outline(offset);
-      context.canvas
-        ..save()
-        ..clipPath(
-          Path()
-            ..fillType = PathFillType.evenOdd
-            ..addRect(edge.outerRect.inflate(reach + GlassForm.shadeDrop))
-            ..addRSuperellipse(edge),
-        )
-        ..drawRSuperellipse(
-          edge.shift(const Offset(0, GlassForm.shadeDrop)),
-          Paint()
-            ..color = Color.fromRGBO(0, 0, 0, tone.shade * shape.presence)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13),
-        )
-        ..restore();
-      if (look.fill case final fill?) {
-        context.canvas.drawRSuperellipse(
-          edge,
-          Paint()..color = fill.withValues(alpha: fill.a * shape.presence),
-        );
-      } else if (shape.presence > .5) {
-        _clipped(context, offset, shape, i, GlassLook.frosted(tone), backdrop);
+      GlassShadow.paint(
+        context.canvas,
+        edge.outerRect,
+        shape.radius,
+        tone.shade * shape.presence,
+      );
+      if (shape.presence > .5) {
+        _clipped(context, offset, shape, i, look.frosted(tone), backdrop);
       }
       final canvas = context.canvas;
       if (touch != null) {
-        canvas.drawRSuperellipse(
-          edge,
+        canvas.drawPath(
+          Path()..addRSuperellipse(edge),
           Paint()
             ..shader = ui.Gradient.radial(touch.place + offset, 82, [
               Color.fromRGBO(255, 255, 255, touch.strength),
@@ -599,21 +518,79 @@ class _GlassPainter {
             ]),
         );
       }
-      final under = (tone.body + tone.gain * look.rest).clamp(0.0, .96);
-      final lit = (tone.rim + tone.shine * under) / (1 - under);
-      canvas.drawRSuperellipse(
-        shape.outline(offset, by: .5),
+      _rim(canvas, shape, offset, look, tone);
+    }
+  }
+
+  static const _drawn = .4;
+  static const _steps = [0.0, .1, .2, .35, .5, .7, 1.0];
+
+  void _rim(
+    Canvas canvas,
+    GlassShape shape,
+    Offset offset,
+    GlassLook look,
+    GlassTone tone,
+  ) {
+    final box = shape.box.shift(offset);
+    final middle = tone.over(.5);
+    final light = GlassForm.rim + GlassForm.shine * middle;
+    final round = math.max(1.0, shape.radius);
+    ui.Shader around(
+      Color color,
+      double Function(double across) strength, {
+      required bool upright,
+    }) {
+      final long = upright ? box.height : box.width;
+      final reach = math.min(.5, round / long);
+      final ends = [
+        for (final step in _steps)
+          color.withValues(
+            alpha: (strength((1 - step) * (1 - step)) * shape.presence).clamp(
+              0,
+              1,
+            ),
+          ),
+      ];
+      return LinearGradient(
+        begin: upright ? Alignment.topCenter : Alignment.centerLeft,
+        end: upright ? Alignment.bottomCenter : Alignment.centerRight,
+        colors: [...ends, ...ends.reversed],
+        stops: [
+          for (final step in _steps) step * reach,
+          for (final step in _steps.reversed) 1 - step * reach,
+        ],
+      ).createShader(box);
+    }
+
+    final over = look.pale ? GlassForm.dayLineOver * _drawn : 0.0;
+    for (var inside = .5; inside < 3; inside++) {
+      final glow = GlassForm.glowAt(inside) * light;
+      canvas.drawPath(
+        Path()..addRSuperellipse(shape.outline(offset, by: inside)),
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = GlassForm.rimWidth
-          ..color = Color.fromRGBO(
-            255,
-            255,
-            255,
-            (lit * .72).clamp(0.0, 1.0) * shape.presence,
+          ..strokeWidth = 1
+          ..blendMode = BlendMode.plus
+          ..shader = around(
+            const Color(0xffffffff),
+            (across) => glow * GlassForm.lightAt(across),
+            upright: true,
           ),
       );
     }
+    canvas.drawPath(
+      Path()
+        ..addRSuperellipse(shape.outline(offset, by: -GlassForm.lineWidth / 4)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = GlassForm.lineWidth / 2
+        ..shader = around(
+          const Color(0xff000000),
+          (across) => over + (GlassForm.line * _drawn - over) * across,
+          upright: false,
+        ),
+    );
   }
 
   void _face(
@@ -626,8 +603,8 @@ class _GlassPainter {
     final edge = shape.outline(offset);
     final box = edge.outerRect;
     if (look.tint case final colors?) {
-      canvas.drawRSuperellipse(
-        edge,
+      canvas.drawPath(
+        Path()..addRSuperellipse(edge),
         Paint()
           ..shader = LinearGradient(
             begin: Alignment.topLeft,
@@ -637,8 +614,8 @@ class _GlassPainter {
       );
     }
     if (touch != null) {
-      canvas.drawRSuperellipse(
-        edge,
+      canvas.drawPath(
+        Path()..addRSuperellipse(edge),
         Paint()
           ..shader = ui.Gradient.radial(touch.place + offset, 82, [
             Color.fromRGBO(255, 255, 255, touch.strength),
@@ -646,8 +623,8 @@ class _GlassPainter {
           ]),
       );
     }
-    canvas.drawRSuperellipse(
-      shape.outline(offset, by: .5),
+    canvas.drawPath(
+      Path()..addRSuperellipse(shape.outline(offset, by: .5)),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = look.fill == null ? .85 : 1.2

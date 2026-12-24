@@ -8,12 +8,16 @@ impl From<&Caller> for types::Caller {
     #[inline]
     fn from(caller: &Caller) -> Self {
         match caller {
-            Caller::Owner => Self {
+            Caller::ServerCode => Self {
                 role: types::Access::Owner,
                 reader_id: None,
             },
-            Caller::Reader(id) => Self {
-                role: types::Access::Reader,
+            Caller::Person { id, administers } => Self {
+                role: if *administers {
+                    types::Access::Owner
+                } else {
+                    types::Access::Reader
+                },
                 reader_id: Some(id.clone()),
             },
             Caller::Plugin => Self {
@@ -27,13 +31,7 @@ impl From<&Caller> for types::Caller {
 impl From<Caller> for types::Caller {
     #[inline]
     fn from(caller: Caller) -> Self {
-        match caller {
-            Caller::Reader(id) => Self {
-                role: types::Access::Reader,
-                reader_id: Some(id),
-            },
-            Caller::Owner | Caller::Plugin => Self::from(&caller),
-        }
+        Self::from(&caller)
     }
 }
 

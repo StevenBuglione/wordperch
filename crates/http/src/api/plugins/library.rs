@@ -47,8 +47,8 @@ impl Books {
                 return Ok(None);
             };
             let allowed = match caller {
-                Caller::Owner | Caller::Plugin => true,
-                Caller::Reader(reader) => {
+                Caller::ServerCode | Caller::Plugin => true,
+                Caller::Person { id: reader, .. } => {
                     self.seen(reader, id, now) || S::LibraryOffline::title(db, reader, id, now)?.is_some()
                 }
             };

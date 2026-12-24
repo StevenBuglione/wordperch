@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/stage_event.dart';
 import '../../../kit.dart';
+import '../../../ui/faded_glass.dart';
 import '../../../ui/haptics.dart';
 import '../../../ui/stage/look.dart';
 import '../../../ui/wp_glyph.dart';
@@ -112,6 +113,7 @@ class StageFootnote extends StatelessWidget {
         height: height,
         child: AnimatedSwitcher(
           duration: motion(context, 320),
+          transitionBuilder: FadedGlass.between,
           layoutBuilder: (now, before) => Stack(
             alignment: Alignment.centerLeft,
             children: [...before, ?now],
@@ -125,7 +127,7 @@ class StageFootnote extends StatelessWidget {
               0,
             ),
             child: tap == null
-                ? line
+                ? BesideGlass(line)
                 : GlassSurface(
                     radius: UiCorner.group,
                     overArtwork: true,
@@ -168,7 +170,7 @@ class StageChoices extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           gap(20),
-          Text(ask.text, style: look.spoken(28)),
+          BesideGlass(Text(ask.text, style: look.spoken(28))),
           gap(14),
           Wrap(
             spacing: run.asks ? 10 : 28,
@@ -178,7 +180,9 @@ class StageChoices extends StatelessWidget {
                 if (!run.asks)
                   Semantics(
                     container: true,
-                    child: Text(choice.text, style: look.detail(look.ink)),
+                    child: BesideGlass(
+                      Text(choice.text, style: look.detail(look.ink)),
+                    ),
                   )
                 else
                   GlassSurface(
@@ -248,15 +252,19 @@ class DeedChoices extends StatelessWidget {
           gap(20),
           Semantics(
             liveRegion: true,
-            child: Text(deed.said(words), style: look.detail(look.ink)),
+            child: BesideGlass(
+              Text(deed.said(words), style: look.detail(look.ink)),
+            ),
           ),
           if (deed.words case final said?) ...[
             gap(8),
-            Text(
-              said,
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-              style: look.spoken(26),
+            BesideGlass(
+              Text(
+                said,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: look.spoken(26),
+              ),
             ),
           ],
           gap(14),

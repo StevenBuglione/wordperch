@@ -7,13 +7,17 @@ import '../data/catalog.dart';
 import '../data/reader_link.dart';
 import '../data/setup.dart';
 import '../data/wordperch_accounts.dart';
+import '../domain/account_rules.dart';
 import '../kit.dart';
-import '../ui/adaptive.dart';
 import '../ui/scan_code.dart';
 import '../ui/wp_glyph.dart';
 import 'account_enrollment.dart';
+import 'components.dart';
 import 'i18n/language.dart';
+import 'market/part.dart';
+import 'perch/look.dart';
 import 'setup/phone_setup.dart';
+import 'setup/problem.dart';
 
 bool phoneSetup(BuildContext context, Access access) =>
     displayOf(context).mobile || !access.browser;
@@ -28,12 +32,13 @@ class SetupPage extends StatefulWidget {
     this.later,
     this.changeServer,
     this.code,
+    this.begun = false,
     super.key,
   });
   final VoidCallback? later, changeServer;
   final String? code;
   final Access access;
-  final bool reading;
+  final bool reading, begun;
   final ValueChanged<ReaderIdentity?> done;
   final VoidCallback openAdmin;
   final VoidCallback? onCancelRecovery;
@@ -72,12 +77,15 @@ class _SetupPageState extends State<SetupPage> {
     child: phoneSetup(context, widget.access)
         ? ListenableBuilder(
             listenable: state,
-            builder: (_, _) => PhoneSetup(
-              state,
-              done: widget.done,
-              later: widget.later,
-              openAdmin: widget.openAdmin,
-              changeServer: widget.changeServer,
+            builder: (_, _) => PerchLook(
+              child: PhoneSetup(
+                state,
+                begun: widget.begun,
+                done: widget.done,
+                later: widget.later,
+                openAdmin: widget.openAdmin,
+                changeServer: widget.changeServer,
+              ),
             ),
           )
         : _page(context),
@@ -205,8 +213,18 @@ class _Step extends StatefulWidget {
 }
 
 class _StepState extends State<_Step> {
+  Future<void> _connect(String address, String key) async {
+    var ready = true;
+    try {
+      ready = await addPartById(context, session.api, kavitaPlugin);
+    } on Object {
+      ready = true;
+    }
+    if (ready && mounted) await session.connect(address, key);
+  }
+
   SetupSession get session => widget.state;
-  late final localAccounts = WordPerchAccounts(session.api).supported();
+  String? invited;
   late final name = TextEditingController(
     text: session.step == 'library'
         ? session.address ?? session.overview['kavitaOrigin'] as String? ?? ''
@@ -254,6 +272,19 @@ class _StepState extends State<_Step> {
     style: FilledButton.styleFrom(minimumSize: const Size(56, 48)),
     child: Text(label, textAlign: TextAlign.center),
   );
+  Future<void> invite(String who) async {
+    try {
+      final code = await WordPerchAccounts(session.api).invite(who);
+      if (!mounted) return;
+      setState(() {
+        invited = accountInvitationUrl(session.api, code);
+        name.clear();
+      });
+    } on Object catch (error) {
+      if (mounted) toast(context, setupProblem(context.words, error));
+    }
+  }
+
   Widget skip() => TextButton(
     onPressed: () => session.move('skip', session.step),
     child: Text(context.words.setupSkipForNow),
@@ -266,8 +297,6 @@ class _StepState extends State<_Step> {
     final found = s.found;
     final titles = found?['titles'] as List? ?? const <String>[];
     final count = found?['books'] ?? s.overview['books'];
-    final code = s.invitation?['code'] as String?;
-    final canRead = s.reading || s.canStart;
     final result = <Widget>[];
     switch (step) {
       case 'welcome':
@@ -278,7 +307,8 @@ class _StepState extends State<_Step> {
           ),
           for (final line in [
             'Become the owner with a code from your server',
-            'Connect your Kavita library',
+            'Create your account',
+            'Add your books',
             'See what it found',
             'Invite the people you read with',
             'Open your first book',
@@ -336,42 +366,37 @@ class _StepState extends State<_Step> {
         ]);
       case 'library':
         result.addAll([
-          if (!s.reading)
-            FutureBuilder<bool>(
-              future: localAccounts,
-              builder: (context, status) => status.data == true
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ...heading(
-                          'Start with WordPerch',
-                          'Create your own reader account. You can connect a library later.',
-                        ),
-                        primary('Create a WordPerch account', () async {
-                          await openEnrollment(
-                            context,
-                            s.access,
-                            EnrollmentKind.owner,
-                          );
-                        }),
-                        gap(24),
-                      ],
-                    )
-                  : const SizedBox.shrink(),
+          if (s.needsAccount) ...[
+            ...heading(
+              context.words.ownAccountTitle,
+              context.words.ownAccountAbout,
             ),
-          ...heading(
-            context.words.setupConnectKavitaTitle,
-            'Connect an existing library. WordPerch leaves the original books in place.',
-          ),
-          field(context.words.setupKavitaAddress, address: true),
-          gap(12),
-          field(context.words.adminReplaceKey, private: true),
-          gap(20),
-          primary(
-            context.words.setupConnectLibraryTitle,
-            who.isNotEmpty && key.isNotEmpty ? () => s.connect(who, key) : null,
-          ),
-          skip(),
+            primary(
+              context.words.finishAccountCreate,
+              () => openEnrollment(
+                context,
+                s.access,
+                EnrollmentKind.owner,
+                made: () => unawaited(s.refresh()),
+              ),
+            ),
+          ] else ...[
+            ...heading(
+              context.words.setupConnectKavitaTitle,
+              'Connect an existing library. WordPerch leaves the original books in place.',
+            ),
+            field(context.words.setupKavitaAddress, address: true),
+            gap(12),
+            field(context.words.adminReplaceKey, private: true),
+            gap(20),
+            primary(
+              context.words.setupConnectLibraryTitle,
+              who.isNotEmpty && key.isNotEmpty
+                  ? () => unawaited(_connect(who, key))
+                  : null,
+            ),
+            skip(),
+          ],
         ]);
       case 'preview':
         final libraries = (found?['libraries'] as List? ?? const <String>[])
@@ -416,34 +441,27 @@ class _StepState extends State<_Step> {
         result.addAll([
           ...heading(
             context.words.adminInviteReader,
-            'Each invitation works once with the reader’s own Kavita account.',
+            context.words.setupPhonePeopleNameNote,
           ),
-          if (code != null) ...[
+          if (invited case final link?) ...[
             Center(
               child: ScanCode(
-                invitationUrl(s.api, code),
-                'Invitation QR code',
+                link,
+                context.words.setupPhoneInviteQr,
                 side: 172,
               ),
             ),
             gap(12),
-            SelectableText(invitationUrl(s.api, code)),
-            gap(10),
-            SelectableText(code),
+            SelectableText(link),
             gap(22),
           ],
-          field(context.words.adminInviteUsername),
+          field(context.words.settingsUsername),
           gap(14),
           primary(
             context.words.setupInviteMake,
-            who.isNotEmpty && who.length <= 80
-                ? () async {
-                    await s.invite(who);
-                    if (mounted && s.problem == null) setState(name.clear);
-                  }
-                : null,
+            validUsername(who) ? () => unawaited(invite(who)) : null,
           ),
-          if (s.invitations > 0)
+          if (invited != null)
             TextButton(
               onPressed: s.refresh,
               child: Text(context.words.setupContinue),
@@ -452,24 +470,19 @@ class _StepState extends State<_Step> {
             skip(),
         ]);
       case 'read':
+        final signedIn = s.reading || s.reader != null;
         result.addAll([
           ...heading(
             context.words.setupReadTitle,
-            s.reading
+            signedIn
                 ? 'Pick a book from your library.'
-                : s.canStart
-                ? 'Start reading with the Kavita account you just connected.'
-                : 'Sign in with your own Kavita account.',
+                : context.words.signInAbout,
           ),
           primary(
-            s.reading
+            signedIn
                 ? context.words.clientOpenLibrary
-                : canRead
-                ? context.words.setupStartReading
                 : context.words.setupSignInToRead,
-            () => s.canStart && !s.reading
-                ? s.start(widget.done)
-                : widget.done(null),
+            () => widget.done(null),
           ),
           skip(),
         ]);

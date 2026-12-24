@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 use std::io::Read;
 use std::sync::Arc;
+use wasmtime::component::Component;
 use wordperch_library_provider_api::{LibraryFailure, LibraryProvider, PageRequest};
 use wordperch_plugins::library_provider::{Refused, Upstream, WasmLibraryProvider};
 
@@ -48,8 +49,10 @@ impl Upstream for Release {
 }
 
 fn provider(version: &'static str) -> WasmLibraryProvider {
-    let component = include_bytes!("../../../plugins/stump/wordperch-stump.wasm");
-    WasmLibraryProvider::new(component, Arc::new(Release(version))).expect("load provider")
+    let engine = wordperch_plugins::engine::ticking().expect("an engine");
+    let package = include_bytes!("../../../plugins/stump/wordperch-stump.wasm");
+    let component = Component::new(&engine, package).expect("a component");
+    WasmLibraryProvider::new(engine, &component, Arc::new(Release(version))).expect("load provider")
 }
 
 #[tokio::test]

@@ -6,7 +6,7 @@ use axum::response::Response;
 use wordperch_contract::types::{
     OwnerVoice, PluginPayer, SpeechVoice, VoiceAgentChange, VoiceAgentInfo, VoiceAgents, VoiceProblem,
 };
-use wordperch_intelligence_api::providers::accounts::Accounts as _;
+use wordperch_providers_api::accounts::Accounts as _;
 use wordperch_reading_api::account::Account as _;
 use wordperch_store::{Error, now};
 use wordperch_voice_api::{
@@ -27,7 +27,7 @@ const TALK: &str = "voice.talk";
 
 #[derive(Debug, Default)]
 pub(in crate::api) struct Held {
-    server: Mutex<Option<(Saved, Agent)>>,
+    server: Mutex<Option<(Saved, String, Agent)>>,
     pub(super) samples: Samples,
 }
 
@@ -187,7 +187,10 @@ pub(super) async fn server<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Agen
         return Ok(None);
     };
     let mut held = api.voice.server.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some((_, agent)) = held.as_ref().filter(|(known, _)| *known == saved) {
+    if let Some((_, _, agent)) = held
+        .as_ref()
+        .filter(|(known, version, _)| *known == saved && *version == format.version)
+    {
         return Ok(Some(Arc::clone(agent)));
     }
     let key = opened(api, &saved);
@@ -198,8 +201,8 @@ pub(super) async fn server<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Agen
     *held = S::VoiceConnect::connect(&saved.service, key.as_deref(), &format)
         .inspect_err(|_| tracing::warn!("the saved live voice service could not be used"))
         .ok()
-        .map(|agent| (saved, agent));
-    Ok(held.as_ref().map(|(_, agent)| Arc::clone(agent)))
+        .map(|agent| (saved, format.version.clone(), agent));
+    Ok(held.as_ref().map(|(_, _, agent)| Arc::clone(agent)))
 }
 
 pub(super) async fn everyone<S: Services>(api: &Arc<Api<S>>, reader: Option<&str>) -> Result<Vec<Agent>, Stop> {

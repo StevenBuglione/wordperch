@@ -93,9 +93,7 @@ impl std::fmt::Debug for WasmLibraryProvider {
 }
 
 impl WasmLibraryProvider {
-    pub fn new(bytes: &[u8], upstream: Arc<dyn Upstream>) -> Result<Self, Refusal> {
-        let engine = crate::engine::engine().map_err(|e| Refusal(e.to_string()))?;
-        let component = crate::engine::compile(&engine, bytes).map_err(|e| Refusal(e.to_string()))?;
+    pub fn new(engine: Engine, component: &Component, upstream: Arc<dyn Upstream>) -> Result<Self, Refusal> {
         let imports: Vec<String> = component
             .component_type()
             .imports(&engine)
@@ -105,8 +103,7 @@ impl WasmLibraryProvider {
         if !imports.is_empty() {
             return Err(Refusal(format!("it imports {}", imports.join(", "))));
         }
-        let ready = ready(&engine, &component).map_err(|e| Refusal(e.to_string()))?;
-        crate::engine::tick(&engine, "library-epoch");
+        let ready = ready(&engine, component).map_err(|e| Refusal(e.to_string()))?;
         Ok(Self {
             engine,
             ready,

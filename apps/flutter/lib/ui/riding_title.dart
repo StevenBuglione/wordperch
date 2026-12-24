@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'clear_top.dart';
-import 'glass_surface.dart';
+import 'faded_glass.dart';
 import 'motion.dart';
 
 class RidingTitles extends StatefulWidget {
@@ -117,10 +117,7 @@ class LeavingRow extends StatelessWidget {
             excluding: left == 0,
             child: ExcludeSemantics(
               excluding: left == 0,
-              child: GlassFade(
-                left,
-                child: Opacity(opacity: left, child: child),
-              ),
+              child: FadedGlass(left, child: child!),
             ),
           ),
         );

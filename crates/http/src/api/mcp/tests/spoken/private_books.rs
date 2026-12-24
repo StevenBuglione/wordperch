@@ -1,8 +1,8 @@
 use std::sync::atomic::AtomicBool;
 
-use wordperch_intelligence_api::providers::task::Aloud;
 use wordperch_intelligence_api::tasks::model::ModelChoice;
 use wordperch_intelligence_api::voice::session::{Backing, Question};
+use wordperch_providers_api::task::Aloud;
 
 use super::super::private_books::{hide, library, tells_nothing};
 use super::remembering::{Heard, put};
@@ -69,7 +69,7 @@ async fn a_running_talk_forgets_a_book_as_soon_as_it_is_private() {
             saves,
         };
         let picks = vec![ModelChoice::account("account:small")];
-        let desk = Box::pin(helper(&world.api, &"A".repeat(43), about, picks, &[]))
+        let desk = Box::pin(helper(&world.api, &"A".repeat(43).into(), about, picks, &[]))
             .await
             .unwrap();
         let last = || world.script.asked.lock().unwrap().last().cloned().unwrap().whole;

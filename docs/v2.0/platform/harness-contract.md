@@ -38,8 +38,8 @@ handle: func(input: input) -> list<output>;
 | --- | --- |
 | Types the server uses | [`crates/harness-api`](../../../crates/harness-api) |
 | Loading and limiting a translator | [`crates/plugins/src/harness.rs`](../../../crates/plugins/src/harness.rs) |
-| Running a session, and the checks on each line | [`crates/intelligence/src/harness.rs`](../../../crates/intelligence/src/harness.rs) |
-| Programs from any plugin | [`crates/intelligence/src/providers/plugged.rs`](../../../crates/intelligence/src/providers/plugged.rs) |
+| Running a session, and the checks on each line | [`crates/providers/src/harness.rs`](../../../crates/providers/src/harness.rs) |
+| Programs from any plugin | [`crates/providers/src/plugged.rs`](../../../crates/providers/src/plugged.rs) |
 | SDK, its contract tests and the shared Agent Client Protocol translator | [`plugins/sdk/harness`](../../../plugins/sdk/harness) |
 | WordPerch's own translators | [`plugins/harnesses`](../../../plugins/harnesses) |
 
@@ -77,6 +77,13 @@ each tool. It stands for the program's own "allow once" choice, and the server f
 
 Each request can be allowed once. Any other line with `$allowance` is refused like a line the manifest doesn't list, so a
 faulty translator can't let a program run a tool of its own.
+
+### Keeping tool results whole
+
+Some programs cut a long tool result before their model sees it. Since plugin API 2.6 (`"apiMinor": 6`), `toolResultBytes`
+names the longest result, in bytes, that the program passes on whole, from 4,096 to 1,000,000. `get_chapter` then hands a
+chapter over in pieces that fit, counted after JSON escaping, and `recap` keeps its excerpts short enough. For every
+program, a chapter with more pieces lists in `rest` where they start, so a model can ask for all of them in one step.
 
 ### Showing what the program is thinking
 
@@ -123,7 +130,7 @@ unmodified program a terminal and a sound device, and exchanges JSON lines with 
 
 | Field | Meaning |
 | --- | --- |
-| `keys` | The only text that can be typed, by name. `start` and `stop` are required. No message can carry other text. |
+| `keys` | The only text that can be typed, by name. `start` and `stop` are required. No message can carry other text. Only `start` may hold Enter: WordPerch types Escape for `stop` and drops any other key with Enter, because Enter can approve a prompt. |
 | `status` | The command the program runs when its state changes, and where that JSON has the state, version, permission question and transcript path. Nothing else in it leaves the container. |
 | `phrases` | Exact words on the screen, only for what the status doesn't say: voice started, stopped or refused |
 | `pages` | Screens the program may show before it's ready, such as a welcome page, with their exact words and the one key that ends each. At most one has a `box`, which belongs to [`supply.question`](#a-question-the-vendor-asks). |
@@ -132,8 +139,34 @@ unmodified program a terminal and a sound device, and exchanges JSON lines with 
 | `environment`, `files`, `rules` | What a conversation adds to the program's surroundings. The files get `$toolsUrl` and `$toolsToken`, and are put back when the conversation ends. Since plugin API 2.4 (`"apiMinor": 4`) a field whose whole value is `$voice` gets the picked voice, and is left out when there is none. |
 
 The version in the status must be the one in `supply`. Another version ends the conversation. While the program speaks,
-its microphone is silent. The reader interrupts by tapping. A program that asks for a permission is stopped, because
-nobody can answer it.
+its microphone is silent. The reader interrupts by tapping. A permission it asks for is refused
+with Escape, and the conversation goes on. If the prompt stays, the program is ended.
+
+**Guarding a program's tools.** Since plugin API 2.5 (`"apiMinor": 5`) a plugin can put hooks into the program's own settings through `files`. The helper answers
+three commands: `wordperch-guard` before a request to the model, `wordperch-allow` before a tool and `wordperch-used` after
+one. The last two take the JSON pointer of the tool's name and the names that may run. Every other name is refused. When a
+plugin's files hold `wordperch-allow`, the server also makes the helper check that the hooks were loaded before it presses
+`start`, and that they ran before a tool did. The reply format is Antigravity CLI's, and so are the log line and the
+folders the server passes on, in `crates/providers/src/harness/starting.rs`. A second program needs its own.
+
+**A state a start passes through.** A program may report `authenticating` for a moment at every start, while it reads its
+saved sign-in. The server, not the plugin, decides when that means signed out, because a translator has no clock. It keeps
+the state from the translator and passes it on only when it has lasted 15 seconds, or when the program never gets ready
+while it is in it. The installed helper gives up after `patienceSeconds` of a still screen, which can come first. During a
+talk the state ends nothing by itself: the translator hears of it when voice ends. Any other unknown state is waited for
+in the same way as before, until the helper gives up. A plugin may list `authenticating` as signed out.
+
+**The pause before a key.** The server waits three seconds after the program is ready before it presses `start`. A program
+may learn only after its sign-in whether the account has live voice, and an earlier command could be refused.
+
+**What the log shows.** Every start writes its steps to the server's log with the seconds since the program started, as
+`a step of a terminal's voice`: each state, page, key press, voice on, microphone and speaker opened, the reader's first
+sound, the first words and the program's first sound. A failure is the last step. Only names are written, never the
+program's report, its screen or the conversation. A state that isn't a plain name is logged as `unnamed`.
+
+The server adds the refusals it knows to the manifest's `phrases.refused` and logs them as `failed refused` with a name:
+`account_or_plan`, `location`, `live_mode_unavailable`, `no_language_server`, `microphone`, `speaker` or `conversation_not_started`. They are
+`SENTENCES` in `crates/providers/src/harness/starting.rs`. A plugin can list its own, which are logged as `other_words`.
 
 The SDK's `Call<T: Talker>` is the translator for this format. A plugin adds only what the program's states and
 transcript lines mean.
@@ -162,6 +195,12 @@ The helper then answers the program's page with exactly that answer. It checks t
 checks that nothing else changed and that the button has the focus, and reads the box again right before it presses the
 button. If any of this can't be confirmed, or a screen isn't in `pages`, the start ends within seconds. The reader gets a
 plain message, and the server's log gets the page's name and the check that failed, never what the screen showed.
+
+A button with the focus may lose its brackets: Antigravity shows `[Done]` as ` Done ` in reverse. So the server tells the
+helper to look for `button` and `others` by the word inside the brackets. If the focus can't be confirmed, a newer helper
+also reports what each key changed, and the server logs it as `after down box-changed other-signed`. The names are `box`,
+`other` and `button`, with `gone`, `changed` or `signed`. An installed program keeps the helper its image was built with
+([#365](https://github.com/StevenBuglione/wordperch/issues/365)), so an older one logs only the failed check.
 
 | State | Meaning |
 | --- | --- |
@@ -271,7 +310,7 @@ OpenCode's sign-in is an OpenRouter key or OAuth, which WordPerch handles withou
 - **Claude's refreshed sign-in** is written back by a launcher WordPerch wraps around the program.
 - **Failure codes for the three existing providers**, such as `claude_signed_out`, stay in the public API because
   released apps know them. They are made in one place,
-  [`providers/codes.rs`](../../../crates/intelligence-api/src/providers/codes.rs). Any other program gets a general code.
+  [`providers/codes.rs`](../../../crates/providers-api/src/codes.rs). Any other program gets a general code.
 - **The switches for the three existing providers** keep their names in the settings API for the same reason.
 
 ### Limits

@@ -54,11 +54,18 @@ test('reader installs under its own path with web icons and a touch icon', () =>
     for (const name of ['scope','id','start_url']) assert.equal(manifest[name], './');
     assert.equal(manifest.display, 'standalone');
     assert.match(page,/rel="manifest" href="manifest.webmanifest"/);
+    assert.equal(manifest.theme_color, '#151518');
+    const metas = Object.fromEntries(Array.from(page.matchAll(/<meta name="([^"]+)" content="([^"]*)">/g), m => [m[1],m[2]]));
+    assert.equal(metas['mobile-web-app-capable'], 'yes');
+    assert.equal(metas['apple-mobile-web-app-capable'], 'yes');
+    assert.equal(metas['apple-mobile-web-app-status-bar-style'], 'black-translucent');
+    assert.match(metas.viewport, /(^|,)viewport-fit=cover(,|$)/);
+    assert.doesNotMatch(metas.viewport, /user-scalable|maximum-scale/);
     for (const [name,size] of [['tab-16',16],['tab-32',32],['apple-touch-icon',180]]) {
         assert.ok(page.includes('href="brand/' + name + '.png"'));
         png(web + 'brand/' + name + '.png',size);
     }
-    assert.equal(manifest.background_color, '#000000');
+    assert.equal(manifest.background_color, '#151518');
     assert.deepEqual(manifest.icons.map(it => it.purpose), ['any','any','maskable']);
     for (const entry of manifest.icons) {
         assert.match(entry.src, /^brand\/[a-z0-9-]+\.png$/);

@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-intelligence"
-description = "AI tasks, threads and events, the model catalog, providers, the assistant and voice."
+description = "AI tasks, threads and events, the model catalog, the assistant and voice."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,29 +15,21 @@ workspace = true
 
 [dependencies]
 base64 = "0.23"
-# Release archives are gzip'd tars (OpenCode, Codex); zlib-rs, as wordperch-content uses it.
-flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
-futures-util = { version = "0.3", default-features = false }
 getrandom = "0.4"
 hmac = "0.13"
-regex = "1"
-reqwest.workspace = true
 rusqlite.workspace = true
-rusty-opus = "1.2.1"
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 sha2 = "0.11"
-str0m = { version = "0.26.0", default-features = false, features = ["rust-crypto"] }
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 tracing = "0.1"
-unicode-general-category = "1.1"
-wordperch-agents = { path = "../agents" }
 wordperch-crypto = { path = "../crypto" }
 wordperch-content = { path = "../content" }
 wordperch-signals = { path = "../signals" }
 wordperch-core = { path = "../core" }
 wordperch-openui = { path = "../openui" }
 wordperch-store = { path = "../store" }
+wordperch-providers-api = { path = "../providers-api" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-harness-api = { path = "../harness-api" }
 wordperch-voice-api = { path = "../voice-api" }
@@ -45,12 +37,8 @@ wordperch-intelligence-api = { path = "../intelligence-api" }
 wordperch-reading-api = { path = "../reading-api" }
 wordperch-library-api = { path = "../library-api" }
 wordperch-accounts-api = { path = "../accounts-api" }
-wordperch-net = { path = "../net" }
-zeroize = "1.9"
 
 [dev-dependencies]
 wordperch-intelligence-api = { path = "../intelligence-api", features = ["contract"] }
 wordperch-voice-api = { path = "../voice-api", features = ["contract"] }
-tempfile = "3"
-wordperch-testkit = { path = "../testkit", features = ["provider-contract"] }
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }

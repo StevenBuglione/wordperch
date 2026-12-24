@@ -12,7 +12,6 @@ import '../devices/approval_prompt.dart';
 import '../devices/words.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
-import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 import 'decision.dart';
 
@@ -36,7 +35,7 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
   late final door = AdminDoor(widget.api);
   AdminAccess? access;
   BiometricKind kind = BiometricKind.none;
-  bool ready = false, forgotten = false, busy = false;
+  bool ready = false, forgotten = false;
 
   @override
   void initState() {
@@ -71,7 +70,6 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
   bool get byCode => access?.password != true && widget.newCode != null;
 
   Future<void> link() async {
-    if (busy) return;
     final w = context.words;
     if (byCode) {
       await widget.newCode!();
@@ -82,26 +80,23 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
       toast(context, w.adminLinkNeedsPassword);
       return;
     }
-    final password = await adminPassword(context);
-    if (password == null || !mounted) return;
-    setState(() => busy = true);
-    try {
-      final kept = await door.link(password);
-      if (mounted) {
-        toast(context, kept ? w.adminLinkDone : w.adminLinkPasswordOnly);
+    var kept = false;
+    final linked = await adminPassword(context, (password) async {
+      try {
+        kept = await door.link(password);
+        return null;
+      } on ApiFailure catch (e, trace) {
+        return switch (e.code) {
+          'admin_needs_password' => w.adminLinkNeedsPassword,
+          'admin_linked_elsewhere' => w.adminLinkElsewhere,
+          _ => Error.throwWithStackTrace(e, trace),
+        };
       }
-    } on Object catch (e) {
-      if (mounted) {
-        toast(context, switch (e) {
-          ApiFailure(code: 'admin_proof_rejected') => w.adminDoorWrongPassword,
-          ApiFailure(code: 'admin_needs_password') => w.adminLinkNeedsPassword,
-          ApiFailure(code: 'admin_linked_elsewhere') => w.adminLinkElsewhere,
-          _ => humanError(e),
-        });
-      }
-    }
+    });
     if (!mounted) return;
-    setState(() => busy = false);
+    if (linked) {
+      toast(context, kept ? w.adminLinkDone : w.adminLinkPasswordOnly);
+    }
     await load();
   }
 
@@ -127,7 +122,7 @@ class _AdminDevicesCard extends State<AdminDevicesCard> {
             leading: const PreferenceIcon('identity', Icons.shield_outlined),
             tint: Tones.of(context).accent,
             disclosure: false,
-            onTap: busy ? null : link,
+            onTap: link,
           ),
         if (widget.list)
           PhoneRow(
@@ -245,21 +240,6 @@ class _TrustedDevicesPage extends State<TrustedDevicesPage> {
                   ? w.adminTrustedNoneNote
                   : w.adminTrustedNote(account),
             ),
-            if (account != null)
-              PhoneGroup([
-                SettingsItem(
-                  w.adminUnlinkAccount,
-                  action: SettingAction.destructive,
-                  onTap: busy
-                      ? null
-                      : () => change(
-                          w.adminUnlinkAsk(account),
-                          w.adminUnlinkNote,
-                          w.adminUnlinkAccount,
-                          door.unlink,
-                        ),
-                ),
-              ], footer: w.adminUnlinkNote),
           ],
         );
       }, retry: refresh),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'glass_surface.dart';
 import 'haptics.dart';
 import 'motion.dart';
 import 'tokens.dart';
@@ -55,6 +56,7 @@ class _PressState extends State<Press> {
   @override
   Widget build(BuildContext context) {
     final tv = televisionOf(context);
+    final onGlass = displayOf(context).mobile && OnGlass.of(context);
     return Semantics(
       button: true,
       label: widget.name,
@@ -103,7 +105,7 @@ class _PressState extends State<Press> {
           onTapCancel: () => setState(() => down = false),
           onTapUp: (_) => setState(() => down = false),
           child: AnimatedScale(
-            scale: down && widget.pointerFeedback
+            scale: down && widget.pointerFeedback && !onGlass
                 ? UiScale.pressed
                 : focus && tv && widget.grow
                 ? UiScale.focused

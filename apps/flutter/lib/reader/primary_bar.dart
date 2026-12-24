@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/personalization.dart';
 import '../kit.dart';
+import '../ui/faded_glass.dart';
 import '../ui/navigation_mark.dart';
 import '../ui/phone_tabs.dart';
 import '../ui/wp_glyph.dart';
@@ -174,7 +175,7 @@ class AccountBadge extends StatelessWidget {
         : d.tabletTools
         ? 48.0
         : 44.0;
-    final portrait = AccountPortrait(name, size);
+    final portrait = BesideGlass(AccountPortrait(name, size));
     Widget badge(int count) => Semantics(
       container: true,
       value: count > 0 ? context.words.accountBadgeNew(count) : null,
@@ -189,7 +190,7 @@ class AccountBadge extends StatelessWidget {
                   const PositionedDirectional(
                     top: -1,
                     end: -1,
-                    child: _UnreadDot(),
+                    child: BesideGlass(_UnreadDot()),
                   ),
                 ],
               )

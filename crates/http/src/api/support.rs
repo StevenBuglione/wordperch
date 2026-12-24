@@ -3,6 +3,8 @@ use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
+use wordperch_crypto::tokens::API_KEY_PREFIX;
+use wordperch_library_api::offline::PLUGIN_OFF;
 use wordperch_store::Error;
 
 use super::failure::failure_status;
@@ -41,6 +43,12 @@ pub(crate) fn library_failure(code: &'static str) -> Response {
         "upstream_access_denied" => StatusCode::FORBIDDEN,
         _ => StatusCode::SERVICE_UNAVAILABLE,
     };
+    if code == PLUGIN_OFF {
+        return private_json(
+            status,
+            &serde_json::json!({ "code": "upstream_unavailable", "because": code }),
+        );
+    }
     error(status, code)
 }
 
@@ -152,6 +160,7 @@ pub(crate) fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> 
         .filter_map(|pair| pair.trim().split_once('='))
         .find(|(key, _)| *key == name)
         .map(|(_, value)| value.trim_matches('"'))
+        .filter(|value| !value.starts_with(API_KEY_PREFIX))
 }
 
 pub(crate) fn malformed_escape(text: &str) -> bool {

@@ -1,9 +1,9 @@
 use std::sync::atomic::AtomicBool;
 
 use wordperch_harness_api::{EarlierMessage, Speaker};
-use wordperch_intelligence_api::providers::task::Aloud;
 use wordperch_intelligence_api::tasks::model::ModelChoice;
 use wordperch_intelligence_api::voice::session::Question;
+use wordperch_providers_api::task::Aloud;
 use wordperch_voice_api::{Asked, LiveTool, LiveTools, Unmet};
 
 use super::*;
@@ -218,7 +218,7 @@ async fn the_agent_an_owners_voice_asks_remembers_and_forgets_as_in_a_typed_chat
         text: "Hello again.".into(),
     }];
     let picks = vec![ModelChoice::account("account:small")];
-    let desk = Box::pin(helper(&world.api, &"A".repeat(43), about, picks, &earlier))
+    let desk = Box::pin(helper(&world.api, &"A".repeat(43).into(), about, picks, &earlier))
         .await
         .unwrap();
     let ask = |text: &str, tools: Arc<Heard>, steps: Vec<Step>| {

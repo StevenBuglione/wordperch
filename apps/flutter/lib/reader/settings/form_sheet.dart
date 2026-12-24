@@ -7,6 +7,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/hint_ink.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
@@ -150,7 +151,7 @@ Color formInk(Tones tone) => tone == Tones.paper || tone == Tones.phoneDark
 InputDecoration preferenceInput(BuildContext context, String hint) =>
     InputDecoration(
       hintText: hint,
-      hintStyle: type(17, color: Tones.of(context).secondary, tracking: -.12),
+      hintStyle: type(17, color: hintInk(context), tracking: -.12),
       filled: false,
       border: InputBorder.none,
       enabledBorder: InputBorder.none,

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/clear_top.dart';
+import '../ui/faded_glass.dart';
 import '../ui/ground.dart';
 import '../ui/phone_clock.dart';
 import 'components.dart';
@@ -13,6 +14,7 @@ import 'display_options.dart';
 import 'dock_scroll.dart';
 import 'focus/progress.dart';
 import 'i18n/language.dart';
+import 'live/clear.dart';
 import 'page_heading.dart';
 import 'page_icons.dart';
 import 'page_room.dart';
@@ -161,7 +163,7 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
       },
       child: flowing
           ? TopBarShown(
-              _level,
+              PhoneClock.canHide ? _level : kAlwaysCompleteAnimation,
               child: PageRoom.behindBars(context, child: widget.child),
             )
           : Padding(
@@ -193,9 +195,9 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
           ),
           if (showPageProgress(context))
             IgnorePointer(
-              child: FadeTransition(
-                opacity: ReverseAnimation(_level),
-                child: ToneScope(tones, child: _FloatingProgress(r)),
+              child: FadedGlass.over(
+                ReverseAnimation(_level),
+                ToneScope(tones, child: _FloatingProgress(r)),
               ),
             ),
           _Reach(
@@ -205,10 +207,10 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
               onFocusChange: (inside) {
                 if (inside && !_shown) widget.reveal?.call();
               },
-              child: FadeTransition(
-                opacity: _level,
-                alwaysIncludeSemantics: true,
-                child: ToneScope(
+              child: FadedGlass.over(
+                _level,
+                heardWhenGone: true,
+                ToneScope(
                   tones,
                   child: SafeArea(
                     child: Stack(
@@ -220,10 +222,12 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
                         ),
                         Align(
                           alignment: Alignment.bottomCenter,
-                          child: _Slide(
-                            _level,
-                            14,
-                            _dock(context, safe.bottom),
+                          child: KeepClear(
+                            child: _Slide(
+                              _level,
+                              14,
+                              _dock(context, safe.bottom),
+                            ),
                           ),
                         ),
                       ],

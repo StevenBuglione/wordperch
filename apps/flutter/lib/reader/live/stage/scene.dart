@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/stage_event.dart';
 import '../../../kit.dart';
 import '../../../ui/a2ui/stage_show.dart';
+import '../../../ui/faded_glass.dart';
 import '../../../ui/settling_text.dart';
 import '../../../ui/stage/anchors.dart';
 import '../../../ui/stage/edge_words.dart';
@@ -189,85 +190,87 @@ class _LiveSceneState extends State<LiveScene>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned.fill(
-                      top: -widget.over,
-                      bottom: -widget.under - StageFootnote.height,
-                      child: IgnorePointer(
-                        ignoring: !alone,
-                        child: AnimatedOpacity(
-                          opacity: alone ? 1 : 0,
-                          duration: motion(context, 420),
-                          child: alone || before != null || thinking != null
-                              ? SpokenWords(
-                                  run,
-                                  look,
-                                  over: widget.over,
-                                  under: widget.under + StageFootnote.height,
-                                  led: alone,
-                                )
-                              : null,
-                        ),
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        ignoring: aside,
-                        child: AnimatedOpacity(
-                          opacity: aside
-                              ? 0
-                              : asked
-                              ? .22
-                              : 1,
-                          duration: motion(context, 420),
-                          curve: Curves.easeOut,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              if (before case final old?)
-                                _picture(old, leaving: true),
-                              if (picture != null)
-                                _picture(picture, leaving: false),
-                              if (from case final start? when carried != null)
-                                Positioned.fill(
-                                  child: Carrier(
-                                    thing: carried!,
-                                    from: start,
-                                    to: anchors.putIfAbsent(
-                                      picture!,
-                                      StageAnchors.new,
-                                    ),
-                                    progress: carry,
-                                    scaler: MediaQuery.textScalerOf(context),
-                                  ),
-                                ),
-                            ],
+                child: BesideGlass(
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        top: -widget.over,
+                        bottom: -widget.under - StageFootnote.height,
+                        child: IgnorePointer(
+                          ignoring: !alone,
+                          child: AnimatedOpacity(
+                            opacity: alone ? 1 : 0,
+                            duration: motion(context, 420),
+                            child: alone || before != null || thinking != null
+                                ? SpokenWords(
+                                    run,
+                                    look,
+                                    over: widget.over,
+                                    under: widget.under + StageFootnote.height,
+                                    led: alone,
+                                  )
+                                : null,
                           ),
                         ),
                       ),
-                    ),
-                    if (picture != null)
-                      Positioned(
-                        left: StageLook.margin,
-                        right: StageLook.margin,
-                        bottom: thinking == null ? 12 : 12 + extra,
+                      Positioned.fill(
                         child: IgnorePointer(
+                          ignoring: aside,
                           child: AnimatedOpacity(
-                            opacity: asked && !aside ? 1 : 0,
-                            duration: motion(context, 320),
-                            child: SettlingText(
-                              run.reader?.text ?? '',
-                              style: look.title().copyWith(
-                                fontSize: 30,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            opacity: aside
+                                ? 0
+                                : asked
+                                ? .22
+                                : 1,
+                            duration: motion(context, 420),
+                            curve: Curves.easeOut,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                if (before case final old?)
+                                  _picture(old, leaving: true),
+                                if (picture != null)
+                                  _picture(picture, leaving: false),
+                                if (from case final start? when carried != null)
+                                  Positioned.fill(
+                                    child: Carrier(
+                                      thing: carried!,
+                                      from: start,
+                                      to: anchors.putIfAbsent(
+                                        picture!,
+                                        StageAnchors.new,
+                                      ),
+                                      progress: carry,
+                                      scaler: MediaQuery.textScalerOf(context),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),
                       ),
-                  ],
+                      if (picture != null)
+                        Positioned(
+                          left: StageLook.margin,
+                          right: StageLook.margin,
+                          bottom: thinking == null ? 12 : 12 + extra,
+                          child: IgnorePointer(
+                            child: AnimatedOpacity(
+                              opacity: asked && !aside ? 1 : 0,
+                              duration: motion(context, 320),
+                              child: SettlingText(
+                                run.reader?.text ?? '',
+                                style: look.title().copyWith(
+                                  fontSize: 30,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               AnimatedSize(
@@ -280,7 +283,7 @@ class _LiveSceneState extends State<LiveScene>
                     if (picture != null &&
                         !hearing &&
                         (widget.captions || run.wordsOnly))
-                      RunningCaption(run, look),
+                      BesideGlass(RunningCaption(run, look)),
                     if (run.deed?.asks ?? false)
                       DeedChoices(run, look)
                     else if (run.asking && show.looking == null)
@@ -299,10 +302,8 @@ class _LiveSceneState extends State<LiveScene>
               left: StageLook.margin,
               right: 92,
               bottom: StageFootnote.height - 34,
-              child: SpokenThinkingLine(
-                thinking,
-                open: false,
-                toggle: run.watch,
+              child: BesideGlass(
+                SpokenThinkingLine(thinking, open: false, toggle: run.watch),
               ),
             ),
         ],

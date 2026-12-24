@@ -14,11 +14,13 @@ Follow a book from [Home](../../apps/flutter/lib/reader/home_hero.dart) to the [
 
 | If you are changing | Start here |
 | --- | --- |
+| The phone's Notes tab and pages | [Notebook screens](../../apps/flutter/lib/reader/notebook), [their rules](../../apps/flutter/lib/domain/notebook), [saving](../../apps/flutter/lib/data/notebook) and [how it works](../v2.0/intelligence/notebook.md#on-the-phone) |
 | A screen, route or gesture | [Reader](../../apps/flutter/lib/reader), [Studio entry point](../../apps/flutter/lib/studio.dart) and [sample scenarios](../../apps/flutter/lib/studio) |
 | Color, spacing or motion | [Shared kit](../../apps/flutter/lib/kit.dart) and [UI components](../../apps/flutter/lib/ui) |
 | Browser, phone, tablet or TV behavior | [Web host](../../apps/flutter/web_reader), [Android](../../apps/flutter/android), [Apple](../../apps/flutter/ios) and [native bridges](../../apps/flutter/lib/native) |
 | Reading positions, coverage, study or provider types | [Dart domain rules](../../apps/flutter/lib/domain) and [the server's rules](../../crates/core) |
 | Network requests and session handling | [Dart data layer](../../apps/flutter/lib/data), [HTTP contract](../../contracts/v2/setup.openapi.json) and [its Rust source](../../crates/contract) |
+| Who may do what: roles, switches, API key scopes | [Roles and permissions](../v2.0/platform/permissions.md), [the policies](../../crates/permissions/policies) and [the one check](../../crates/http/src/api/access.rs) |
 | Kavita, reader permissions, data or APIs | [Server map](rust.md#server-map) and [Kavita adapter](../../crates/kavita) |
 | The server, its crates and build speed | [The Rust server](../v2.0/platform/rust-server.md), [Rust development](rust.md), [crates](../../crates) |
 | A plugin or its runtime | [Plugin developer kit](../v2.0/platform/plugin-kit.md) and [its tools](../../tools/plugin-kit), [Publishing a plugin](../v2.0/platform/plugin-publishing.md), [Agent harness contract](../v2.0/platform/harness-contract.md), [Reading aloud](../v2.0/platform/reading-aloud.md), [Background music](../v2.0/platform/background-music.md), [Automations and hooks](../v2.0/platform/automations.md), [Plugin UI as data](../v2.0/platform/plugin-ui.md), [Extension points](../v2.0/platform/extension-points.md), [App store compliance](../v2.0/platform/store-compliance.md), [WebAssembly plugin runtime](../v2.0/platform/wasm-runtime.md), [Core boundary](../v2.0/platform/core-boundary.md), [agent runtime](../v2.0/platform/agent-runtime.md), [recipes for AI programs](../v2.0/platform/agent-recipes.md), [plugin API (WIT)](../../plugins/wit), [SDK](../../plugins/sdk), [Open Library example](../../plugins/open-library), [host](../../crates/plugins) |
@@ -45,7 +47,7 @@ tools/dev/flutter-reader
 python3 -I tools/dev/stack.py
 ```
 
-Open [the sample reader](http://127.0.0.1:18791/reader/). The stack launches stock Kavita, loads original sample EPUBs, creates a test reader and starts WordPerch. It prints the path to a disposable `reader.key` under `.dev-stack-sample/`. Ctrl+C removes that run’s files. Use a separate `WORDPERCH_DEV_STATE` and `WORDPERCH_DEV_PORT` for a second instance. The script refuses port 18790 on a computer with a [household installation](../../deploy/household/README.md), and any port already in use.
+Open [the sample reader](http://127.0.0.1:18791/reader/). The stack launches stock Kavita, loads original sample EPUBs, starts WordPerch and makes a WordPerch account for a test reader with their own Kavita account connected. It prints the path to a disposable `reader.json` under `.dev-stack-sample/`, which holds the username and password to sign in with. Ctrl+C removes that run’s files. Use a separate `WORDPERCH_DEV_STATE` and `WORDPERCH_DEV_PORT` for a second instance. The script refuses port 18790 on a computer with a [household installation](../../deploy/household/README.md), and any port already in use.
 
 To use an existing Kavita server, set `WORDPERCH_DEV_KAVITA` to its origin before starting the script. Claim the server with the one-time code in `.dev-stack/claim.code` and enter the Kavita key on the setup screen. Keep private library data out of screenshots and test fixtures.
 
@@ -72,6 +74,6 @@ Use [Conventional Commits and the beta release workflow](releases.md). GitHub Ac
 | End-to-end household and browser | `./tools/verify household` after the sample build, with Docker, Python Playwright and Chromium available |
 | Backup and restore | Run `python3 -I tests/integration/database_backup.py` after building the server. See [recovery procedures](../v2.0/WP-10-OPERATIONS.md). |
 
-For the household test, install Playwright in a Python virtual environment. Set `CHROME_BIN` to a Chromium executable or run `python -m playwright install chromium` in that environment. The test uses its own server and books. Use `./tools/verify household --private-ca --subpath` for the private TLS fixture or `./tools/verify household --same-origin-replacement` to exercise recovery after replacing the upstream server. For image tests, see [installation checks](../../deploy/README.md#reproduce-the-local-development-evidence).
+For the household test, install Playwright in a Python virtual environment. Set `CHROME_BIN` to a Chromium executable or run `python -m playwright install chromium` in that environment. `WEBKIT_BIN` and `FIREFOX_BIN` do the same for the other two engines. Every browser check starts its browsers through `tests/integration/browser.py`, which prints the engine and version and stops the check if another engine answers. The test uses its own server and books. Use `./tools/verify household --private-ca --subpath` for the private TLS fixture or `./tools/verify household --same-origin-replacement` to exercise recovery after replacing the upstream server. For image tests, see [installation checks](../../deploy/README.md#reproduce-the-local-development-evidence).
 
 Record what ran, including the build, transport and device for user-facing changes. See [current scope](../v2.0/IMPLEMENTATION_STATUS.md) and [agent publishing instructions](../../AGENTS.md#finish-and-publish-completed-work).

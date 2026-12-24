@@ -46,7 +46,7 @@ Each row becomes an automated test or a documented manual check where real autho
 
 IQ-17 has one [verified browser playback](provider-lab.md#reply-playback-checks) with synthetic speech on Linux. Speaker output, microphone input, physical devices and billing remain open.
 
-Cover these cases in the server's crate tests (`crates/intelligence/tests`), the conformance suite (`crates/conformance`) and the Flutter tests. The contract checks (`cargo xtask contract`, `cargo xtask dart`) keep the server and the generated Dart client in step. Route coverage alone does not prove request compatibility.
+Cover these cases in the server's crate tests (`crates/intelligence/tests`, `crates/providers/tests`), the conformance suite (`crates/conformance`) and the Flutter tests. The contract checks (`cargo xtask contract`, `cargo xtask dart`) keep the server and the generated Dart client in step. Route coverage alone does not prove request compatibility.
 
 ## Model and UX quality
 
@@ -553,7 +553,7 @@ The receipt (1322 prompt and 149 completion tokens, USD 0) matched OpenRouter's 
 - No live rate limit. The stand-in covers OpenCode being stopped at OpenRouter's 429.
 - No household run yet.
 
-**What OpenCode may carry (decision, December 14, 2026).** OpenCode carries readers' API keys only, and today only OpenRouter's. A subscription with no dedicated harness, such as GitHub Copilot through OpenCode, is **not eligible**. Readers' subscriptions run only in their own dedicated, qualified harness: Claude Code for Claude, Codex for ChatGPT, and Antigravity once [#156](https://github.com/StevenBuglione/wordperch/issues/156) qualifies it. This keeps every route within its provider's terms, and OpenCode never replaces a dedicated sign-in. The question is reopened per provider only if that provider publishes an approved third-party route. A second provider's API key through OpenCode needs an account and possibly spend, so it is tracked in [#214](https://github.com/StevenBuglione/wordperch/issues/214), blocked on the owner supplying a key. In the server, [`providers/accounts.rs`](../../../crates/intelligence/src/providers/accounts.rs) lists the accounts readers may connect and [`providers/routes.rs`](../../../crates/intelligence/src/providers/routes.rs) the tasks each may run. Only the OpenRouter key's six text reading tasks run through OpenCode, on the household, and adding OpenCode leaves Claude and ChatGPT through Codex listed unchanged beside it.
+**What OpenCode may carry (decision, December 14, 2026).** OpenCode carries readers' API keys only, and today only OpenRouter's. A subscription with no dedicated harness, such as GitHub Copilot through OpenCode, is **not eligible**. Readers' subscriptions run only in their own dedicated, qualified harness: Claude Code for Claude, Codex for ChatGPT, and Antigravity once [#156](https://github.com/StevenBuglione/wordperch/issues/156) qualifies it. This keeps every route within its provider's terms, and OpenCode never replaces a dedicated sign-in. The question is reopened per provider only if that provider publishes an approved third-party route. A second provider's API key through OpenCode needs an account and possibly spend, so it is tracked in [#214](https://github.com/StevenBuglione/wordperch/issues/214), blocked on the owner supplying a key. In the server, [`providers/accounts.rs`](../../../crates/providers/src/accounts.rs) lists the accounts readers may connect and [`providers/routes.rs`](../../../crates/providers/src/routes.rs) the tasks each may run. Only the OpenRouter key's six text reading tasks run through OpenCode, on the household, and adding OpenCode leaves Claude and ChatGPT through Codex listed unchanged beside it.
 
 ### ChatGPT and Codex on the household server
 
@@ -630,7 +630,7 @@ These install results still hold, because they concern the binary, not a run:
 | Live voice: only the owner's account, only after agreeing | Enforced and tested with a stand-in engine | `voice_is_off_until_the_owner_agrees_and_then_theirs_alone`, `turning_voice_off_ends_the_conversation_that_is_running` |
 | Live voice: the interactive program loads WordPerch's tools and permission rules | Seen in the real program, signed out, no network | `tools/dev/antigravity_voice_lab.py --check` |
 | Sign-in with `agy login --no-browser` and a pasted code | Worked with the owner's account in the lab, December 22, 2026 | `tools/dev/antigravity_explain_lab.py --sign-in` |
-| Live voice: Google's first pages are answered as the owner chose, and an unknown page ends the start | Stand-in program only, with the real pages' words | `pages_test.go` in the helper, `antigravity_question.rs` |
+| Live voice: Google's first pages are answered as the owner chose, and an unknown page ends the start | Seen in the real program with an invented sign-in and no network, December 24, 2026, for both answers. The stand-in copies that recording. | `pages_test.go` in the helper, `antigravity_question.rs` |
 | Live voice: a real conversation, tools used while talking, a picture on request | **Unproven** | Needs the [owner's live test](#the-owners-live-voice-test) |
 
 Still to do, each with the owner's approval and account:

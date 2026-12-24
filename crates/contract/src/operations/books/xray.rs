@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerXray",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[
                 Parameter {
                     name: "id",
@@ -81,7 +83,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerXrayPerson",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::UseAi),
                 parameters: &[
                     Parameter {
                         name: "id",
@@ -133,7 +135,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerRequestXrayDescription",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::UseAi),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -178,7 +180,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "postBooksIdReadToPlace",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -215,7 +217,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "getBooksIdDebrief",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[
                 Parameter {
                     name: "id",
@@ -261,7 +263,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "getBooksIdNotesReview",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -296,7 +298,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "bookMetadataSuggestions",
             summary: None,
             description: Some("Details plugin metadata sources suggest for a book, five from each at most."),
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,

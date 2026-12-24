@@ -41,6 +41,7 @@ import 'backup_pages.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'phone_tour.dart';
+import 'plugin_pages.dart';
 
 class PhonePage {
   const PhonePage(
@@ -54,9 +55,10 @@ class PhonePage {
     this.replies = const {},
     this.flows = true,
     this.music = false,
+    this.level = false,
   });
   final String name, state;
-  final bool signedOut, welcomed, flows, music;
+  final bool signedOut, welcomed, flows, music, level;
   SampleMusic? get sampleMusic => music ? RecordedMusic(owner: true) : null;
   final List<String> path;
   final String? layout;
@@ -132,8 +134,25 @@ Future<void> _chooseMusic(PhoneTour tour) async {
 PhonePage _tabs(String name, List<String> steps, {String state = 'owner'}) =>
     PhonePage(name, (tour) => tour.steps(steps), state: state);
 
+const _older = 'All highlights and notes';
+
+PhonePage _page(String name, {String? line, List<String> then = const []}) =>
+    PhonePage(name, (tour) async {
+      await tour.visit(['notebook']);
+      await tour.tap('Why Mara trusts the map');
+      if (line != null) {
+        final words = find.textContaining(line, findRichText: true).first;
+        await tour.tester.tapAt(
+          tour.tester.getTopLeft(words) + const Offset(20, 10),
+        );
+        await tour.settle();
+      }
+      await tour.steps(then);
+    }, level: true);
+
 PhonePage _notes(String name, String tool) => PhonePage(name, (tour) async {
   await tour.visit(['notebook']);
+  await tour.tap(_older);
   tour.start(
     tour.tester.state<NotebookPageState>(find.byType(NotebookPage)).tool(tool),
   );
@@ -320,12 +339,12 @@ final phonePages = <PhonePage>[
   _link(
     'A note’s explanation',
     ['notebook'],
-    then: ['The missing bridge', 'Explain'],
+    then: [_older, 'The missing bridge', 'Explain'],
   ),
   _link(
     'A note’s practice',
     ['notebook'],
-    then: ['The missing bridge', 'Practice'],
+    then: [_older, 'The missing bridge', 'Practice'],
   ),
   PhonePage('Reading goals', (t) async {
     await t.show(ActivityPage(t.session, (_) {}));
@@ -358,6 +377,7 @@ final phonePages = <PhonePage>[
     'Models and privacy',
     ['notebook'],
     then: [
+      _older,
       'The missing bridge',
       'Explain',
       'Sources only',
@@ -370,13 +390,35 @@ final phonePages = <PhonePage>[
     (t) => t.show(Debrief(t.session, t.book, 1, (_, _) {})),
   ),
   _link('Notebook', ['notebook']),
-  _link('A note', ['notebook'], then: ['The missing bridge']),
+  _link('All highlights and notes', ['notebook'], then: [_older]),
+  _link('A journal', ['notebook'], then: ['The River Gate, journal']),
+  _link('Searching the notebook', ['notebook'], then: ['Search your notebook']),
+  _link('A new page', ['notebook'], then: ['New page']),
+  _page('A page'),
+  _page('A page, edited', line: 'The map is the only'),
+  _page(
+    'Moving a line',
+    line: 'The map is the only',
+    then: ['Move or change this line'],
+  ),
+  _page(
+    'Linking to a page',
+    line: 'The map is the only',
+    then: ['Move or change this line', 'Link to a page'],
+  ),
+  _page(
+    'A line from the book',
+    line: 'The map is the only',
+    then: ['Add a line from the book'],
+  ),
+  _page('Answering a question', then: ['Write an answer']),
+  _link('A note', ['notebook'], then: [_older, 'The missing bridge']),
   _link(
     'A note, edited',
     ['notebook'],
-    then: ['The missing bridge', 'Edit note'],
+    then: [_older, 'The missing bridge', 'Edit note'],
   ),
-  _link('A new note', ['notebook'], then: ['New note']),
+  _link('A new note', ['notebook'], then: [_older, 'New note']),
   _notes('Drafts', 'drafts'),
   _notes('Practice notes', 'practice'),
   _notes('Review cards', 'review'),
@@ -385,10 +427,11 @@ final phonePages = <PhonePage>[
   _link(
     'Searching notes',
     ['notebook'],
-    then: ['Search notes, books or #tags'],
+    then: [_older, 'Search notes, books or #tags'],
   ),
   PhonePage('Suggested changes to notes', (t) async {
     await t.visit(['notebook']);
+    await t.tap(_older);
     final notebook = t.tester.state<NotebookPageState>(
       find.byType(NotebookPage),
     );
@@ -530,6 +573,25 @@ final phonePages = <PhonePage>[
     await t.tap('Create account');
   }, state: 'appointed'),
   _settings('Account', ['Account']),
+  PhonePage('A new password with Face ID', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password']);
+  }, state: 'facePhone'),
+  PhonePage('Save the new password', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password']);
+    await t.tester.enterText(find.byType(TextField).last, 'river lamp barge 9');
+    await t.tester.pump();
+    await t.tap('Continue with your face');
+  }, state: 'facePhone'),
+  PhonePage('A new password with the current one', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password']);
+  }, state: 'trustedPhone'),
+  PhonePage('A forgotten password', (t) async {
+    await t.visit(['settings']);
+    await t.steps(['Account', 'Password', 'Forgot your password?']);
+  }, state: 'account'),
   _settings('Your data', ['Account', 'Your data']),
   _settings('Account, Advanced', ['Account', 'Advanced']),
   _settings('Automations', [
@@ -565,6 +627,7 @@ final phonePages = <PhonePage>[
   ], _pluginViews),
   _settings('A device', ['Devices', 'Kitchen iPad']),
   _settings('Connect a TV', ['Devices', 'Connect TV']),
+  _settings('Connect a phone', ['Devices', 'Connect a phone']),
   _settings('Voice choices', ['AI & voice', 'Voice']),
   _settings('Choose a model', ['AI & voice', 'Model']),
   _settings('An AI account', ['AI & voice', 'AI accounts', 'Claude']),
@@ -599,9 +662,20 @@ final phonePages = <PhonePage>[
   PhonePage('Reading log', (t) => t.prefer(ReadingLog(t.session.account))),
   PhonePage('Library accounts', (t) => t.prefer(LibraryConnections(t.session))),
   PhonePage(
-    'Add a WordPerch sign-in',
-    (t) => t.show(AccountEnrollment(t.session.access, EnrollmentKind.upgrade)),
+    'Accept an invitation',
+    (t) =>
+        t.show(AccountEnrollment(t.session.access, EnrollmentKind.invitation)),
   ),
+  PhonePage(
+    'Use a code from the admin',
+    (t) => t.show(AccountEnrollment(t.session.access, EnrollmentKind.code)),
+  ),
+  PhonePage(
+    'Reset a password',
+    (t) => t.show(AccountEnrollment(t.session.access, EnrollmentKind.recover)),
+  ),
+  PhonePage('Finish an account on opening', (_) async {}, state: 'unfinished'),
+  _settings('Connect Kavita', ['Library & downloads', 'Connect Kavita']),
   PhonePage(
     'Tabs',
     (t) => t.show(TabSettings(chats: true, account: t.session.account)),
@@ -646,11 +720,12 @@ final phonePages = <PhonePage>[
   _server('Server activity', 'jobs'),
   _server('Server details', 'settings'),
   _server('Add a library', 'libraries', ['Add WordPerch']),
-  _server('Invite a reader', 'readers', ['Invite a WordPerch reader']),
+  _server('Invite a reader', 'readers', ['Invite a reader']),
   _server('Server name', '', ['Server name']),
   _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
   ...backupPages,
+  ...pluginPages,
   _server('Messages', 'feedback'),
   _music('Music on the server', (t) => t.visit(['admin', 'music'])),
   _music('Add a music folder', (t) async {
@@ -677,6 +752,7 @@ final phonePages = <PhonePage>[
     (t) => t.panel(ReaderPermissions(t.api, 'user', 'A reader')),
   ),
   PhonePage('Sign in', (_) async {}, signedOut: true),
+  PhonePage('Help signing in', (t) => t.tap('Can’t sign in?'), signedOut: true),
   PhonePage('Setup', (_) async {}, signedOut: true, path: const ['setup']),
   PhonePage('Welcome', (_) async {}, welcomed: false),
   PhonePage('No library yet', (_) async {}, state: 'independent'),
@@ -698,11 +774,12 @@ const unopened = <String, String>{
   'CustomPluginsPage': _wide,
   'DeviceAccountRow': _device,
   'HomeSettings': _wide,
+  'PerchAddressHelp':
+      'Shown before a server is chosen. perch_server_test.dart opens it',
   'ReadingSettingsPage': _wide,
   'SavedSettings': _device,
   'SettingsFrame': _wide,
   'VoiceSettings': _wide,
   '_ArrangeTabs': _wide,
   '_Detail': _wide,
-  '_KeyDialog': _wide,
 };

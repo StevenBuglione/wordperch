@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep the Rust build folders small: tools/dev/rust-prune ROOT [--now]
+"""Keep the Rust build folders small: tools/dev/rust-prune ROOT [--now | --dry-run]
 
 Removes a folder of ROOT/build when
   - its worktree no longer exists (each folder names its worktree in .worktree);
@@ -7,12 +7,19 @@ Removes a folder of ROOT/build when
   - all of them together pass 150 GB (RUST_BUILD_MAX_GB): the longest unused go first.
 
 A build holds its folder's .in-use lock (tools/dev/rust-claim), and a held folder is never removed. Neither is one used in
-the last three hours, which protects builds started by an older checkout that takes no lock. Without --now it does
-nothing if it ran within the last hour.
+the last hour, which protects builds started by an older checkout that takes no lock.
+
+It also deletes the server's compiled dependencies (<hash>-wordperch-server-deps-<version>) from the Nix store, about
+half a gigabyte each. Every Nix build of the server with other dependencies leaves one, and nothing refers to it
+afterwards. The newest 3 stay, and so does any that another store path or a root still needs. It deletes them one by one
+by name and never collects other garbage.
+
+Without --now it does nothing if it ran within the last hour. --dry-run says what would go and removes nothing.
 """
 import fcntl
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -20,7 +27,9 @@ import tempfile
 import time
 
 HOUR = 3600
-RECENT = 3 * HOUR
+RECENT = HOUR
+DEPS = re.compile(r"[0-9a-z]{32}-wordperch-server-deps-[0-9]+(\.[0-9]+)*")
+DEPS_KEPT = 3
 MARKS = (".worktree", ".in-use", ".seed-lock", ".rustc_info.json", "*/.cargo-lock", "*/.cargo-build-lock",
          "*/*/.cargo-lock", "*/*/.cargo-build-lock")
 
@@ -68,7 +77,30 @@ def due(root, now):
     return True
 
 
-def prune(root, idle, most):
+def nix_store(*args):
+    return subprocess.run(["nix-store", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+
+
+def unneeded(path):
+    """Whether nothing in the store but the path itself refers to it, and no root keeps it."""
+    referrers, roots = nix_store("--query", "--referrers", str(path)), nix_store("--query", "--roots", str(path))
+    if referrers.returncode or roots.returncode:
+        return False
+    return not set(referrers.stdout.split()) - {str(path)} and not roots.stdout.strip()
+
+
+def prune_deps(store, dry):
+    """The server's old compiled dependencies. Nix itself refuses one that a running build uses."""
+    if not store.is_dir() or not shutil.which("nix-store"):
+        return []
+    # Nix sets every modification time to 1970. The time of the last change to the folder itself is when it was added.
+    found = [path for path in store.iterdir() if DEPS.fullmatch(path.name) and path.is_dir() and not path.is_symlink()]
+    found.sort(key=lambda path: path.stat().st_ctime, reverse=True)
+    old = [path for path in found[DEPS_KEPT:] if unneeded(path)]
+    return [path for path in old if dry or nix_store("--delete", str(path)).returncode == 0]
+
+
+def prune(root, idle, most, dry=False):
     now = time.time()
     folders = [f for f in (root / "build").iterdir() if f.is_dir() and not f.is_symlink()]
     used = {f: last_used(f) for f in folders}
@@ -81,6 +113,8 @@ def prune(root, idle, most):
             break
         gone.append(folder)
         total -= sizes[folder]
+    if dry:
+        return [f.name for f in gone]
     trash = Path(tempfile.mkdtemp(prefix=".trash-", dir=root))
     try:
         with open(root / ".claims", "a") as claims:
@@ -93,19 +127,22 @@ def prune(root, idle, most):
 
 
 def main():
-    if not 2 <= len(sys.argv) <= 3 or sys.argv[2:] not in ([], ["--now"]):
+    if not 2 <= len(sys.argv) <= 3 or sys.argv[2:] not in ([], ["--now"], ["--dry-run"]):
         sys.exit(__doc__)
-    root = Path(sys.argv[1])
+    root, dry = Path(sys.argv[1]), sys.argv[2:] == ["--dry-run"]
     if not (root / "build").is_dir() or (len(sys.argv) == 2 and not due(root, time.time())):
         return
     os.nice(10)
     for left in root.glob(".trash-*"):
-        if time.time() - left.stat().st_mtime > HOUR:
+        if not dry and time.time() - left.stat().st_mtime > HOUR:
             shutil.rmtree(left, ignore_errors=True)
     idle = float(os.environ.get("RUST_BUILD_IDLE_HOURS") or 48) * HOUR
     most = float(os.environ.get("RUST_BUILD_MAX_GB") or 150) * 2**30
-    for name in prune(root, idle, most):
-        print(f"rust-prune: removed build/{name}")
+    did = "would remove" if dry else "removed"
+    for name in prune(root, idle, most, dry):
+        print(f"rust-prune: {did} build/{name}")
+    for path in prune_deps(Path(os.environ.get("NIX_STORE_DIR") or "/nix/store"), dry):
+        print(f"rust-prune: {did} {path}")
 
 
 if __name__ == "__main__":

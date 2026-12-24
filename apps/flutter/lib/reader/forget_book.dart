@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/hint_ink.dart';
 import 'account_controls.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -45,7 +46,11 @@ class _ForgetBook extends State<ForgetBook> {
             CupertinoSearchTextField(
               placeholder: w.settingsFindStartedBook,
               style: type(20, color: tone.ink, tracking: -.25),
-              placeholderStyle: type(20, color: tone.secondary, tracking: -.25),
+              placeholderStyle: type(
+                20,
+                color: hintInk(context),
+                tracking: -.25,
+              ),
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
               prefixInsets: const EdgeInsetsDirectional.only(start: 16),
               suffixInsets: const EdgeInsetsDirectional.only(end: 12),

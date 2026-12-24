@@ -1,4 +1,6 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 const fn id(name: &'static str) -> Parameter {
@@ -21,7 +23,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "adminAccess",
             summary: Some("Whether this account and device may open administration"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -50,7 +52,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 "Give the reader signed in here a WordPerch account, make it the admin and trust this device",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -88,7 +90,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "openAdmin",
             summary: Some("Confirm it is the admin on a trusted device and open administration for an hour"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::OpenAdministration),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -126,7 +128,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "adminPasskeyChallenge",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::OpenAdministration),
             parameters: &[],
             body: None,
             responses: &[
@@ -154,7 +156,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "openAdminWithPasskey",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::OpenAdministration),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -192,7 +194,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "askForAdmin",
             summary: Some("Ask a trusted device to approve this one"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::OpenAdministration),
             parameters: &[],
             body: None,
             responses: &[
@@ -221,7 +223,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "finishAdminRequest",
             summary: Some("Take the approval once and become trusted"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::OpenAdministration),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -259,7 +261,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "adminRequests",
             summary: Some("The devices asking to be trusted, for a trusted device to answer"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::OpenAdministration),
             parameters: &[],
             body: None,
             responses: &[
@@ -286,7 +288,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "answerAdminRequest",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::OpenAdministration),
             parameters: &[id("id")],
             body: Some(Body {
                 required: true,
@@ -318,7 +320,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "linkAdminAccount",
                 summary: Some("Link the reading account signed in here as the admin and trust this device"),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManagePeople),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -350,12 +352,20 @@ pub(super) const PATHS: &[PathItem] = &[
             Operation {
                 method: Method::Delete,
                 id: "unlinkAdminAccount",
-                summary: Some("Remove the linked account and every trusted device"),
-                description: None,
-                public: false,
+                summary: Some("Give up being an Admin, with every device this person trusted"),
+                description: Some(
+                    "`last_admin` when nobody else could open administration, unless the server computer's code opened it.",
+                ),
+                needs: Needs::Permission(Permission::ManagePeople),
                 parameters: &[],
                 body: None,
-                responses: &[reply("204", "Unlinked", &[]), error("401"), error("403"), error("503")],
+                responses: &[
+                    reply("204", "They are a Reader now", &[]),
+                    error("401"),
+                    error("403"),
+                    error("409"),
+                    error("503"),
+                ],
                 display: Display::No,
             },
         ],
@@ -368,7 +378,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "adminTrustedDevices",
             summary: Some("The devices that may open administration"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManagePeople),
             parameters: &[],
             body: None,
             responses: &[
@@ -395,7 +405,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "adminDistrustDevice",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManagePeople),
             parameters: &[id("id")],
             body: None,
             responses: &[

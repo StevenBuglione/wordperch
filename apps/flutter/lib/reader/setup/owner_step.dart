@@ -1,12 +1,12 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/access.dart' show serverCode;
 import '../../data/setup.dart';
-import '../../kit.dart';
 import '../i18n/language.dart';
+import '../perch/look.dart';
 import '../settings/form_sheet.dart';
 import '../settings/phone_rows.dart';
+import 'code_field.dart';
 import 'problem.dart';
 import 'step_page.dart';
 
@@ -35,21 +35,6 @@ class _OwnerStepState extends State<OwnerStep> {
     code.dispose();
     focus.dispose();
     super.dispose();
-  }
-
-  Future<void> paste() async {
-    try {
-      final data = await Clipboard.getData(Clipboard.kTextPlain);
-      if (!mounted) return;
-      final entry = data?.text?.trim() ?? '';
-      if (entry.isEmpty) return focus.requestFocus();
-      setState(() {
-        code.text = serverCode(entry) ?? entry;
-        problem = null;
-      });
-    } on Object catch (_) {
-      if (mounted) focus.requestFocus();
-    }
   }
 
   Future<void> submit() async {
@@ -86,7 +71,7 @@ class _OwnerStepState extends State<OwnerStep> {
       children: [
         PhoneGroup(
           [_field(context)],
-          title: w.setupSetupCode,
+          title: PerchLook.on(context) ? null : w.setupSetupCode,
           footer: session.needsOwner
               ? w.setupPhoneOwnerAgainWhere
               : w.setupPhoneOwnerWhere,
@@ -95,40 +80,26 @@ class _OwnerStepState extends State<OwnerStep> {
     );
   }
 
-  Widget _field(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(20, 2, 18, 2),
-    child: Row(
-      children: [
-        Expanded(
-          child: TextField(
-            controller: code,
-            focusNode: focus,
-            enabled: !widget.session.busy,
-            minLines: 1,
-            maxLines: 3,
-            autocorrect: false,
-            enableSuggestions: false,
-            enableIMEPersonalizedLearning: false,
-            smartDashesType: SmartDashesType.disabled,
-            smartQuotesType: SmartQuotesType.disabled,
-            keyboardType: TextInputType.visiblePassword,
-            textInputAction: TextInputAction.go,
-            autofillHints: null,
-            style: type(17, color: Tones.of(context).ink),
-            decoration: preferenceInput(
-              context,
-              context.words.setupPhoneCodeHint,
-            ),
-            onChanged: (_) => setState(() => problem = null),
-            onSubmitted: (_) => submit(),
-          ),
-        ),
-        if (code.text.isEmpty)
-          TextButton(
-            onPressed: widget.session.busy ? null : paste,
-            child: Text(MaterialLocalizations.of(context).pasteButtonLabel),
-          ),
-      ],
-    ),
-  );
+  Widget _field(BuildContext context) {
+    final w = context.words;
+    final field = CodeField(
+      code,
+      label: w.setupSetupCode,
+      focusNode: focus,
+      enabled: !widget.session.busy,
+      action: TextInputAction.go,
+      decoration: PerchLook.on(context)
+          ? null
+          : preferenceInput(context, w.setupPhoneCodeHint),
+      read: serverCode,
+      changed: () => setState(() => problem = null),
+      submit: submit,
+    );
+    return PerchLook.on(context)
+        ? field
+        : Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 2, 10, 2),
+            child: field,
+          );
+  }
 }

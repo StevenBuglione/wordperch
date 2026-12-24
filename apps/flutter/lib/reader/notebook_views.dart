@@ -16,10 +16,11 @@ class NotebookViews extends StatelessWidget {
     this.highlightsFocus,
     this.create,
     this.inspect = false,
+    this.leave,
     super.key,
   });
   final FocusNode? highlightsFocus;
-  final VoidCallback? create;
+  final VoidCallback? create, leave;
   final bool highlights, inspect;
   final ValueChanged<bool> switchTo;
   final Widget child;
@@ -29,7 +30,13 @@ class NotebookViews extends StatelessWidget {
     final tv = d.couch;
     if (d.mobile && !d.short && !inspect) {
       return PageTop(
-        heading: _PhoneTitle(highlights, switchTo, create, inset: false),
+        heading: _PhoneTitle(
+          highlights,
+          switchTo,
+          create,
+          inset: false,
+          leave: leave,
+        ),
         child: _PhoneContent(highlights: highlights, child: child),
       );
     }
@@ -38,7 +45,7 @@ class NotebookViews extends StatelessWidget {
         children: [
           if (!inspect &&
               (!d.short || MediaQuery.viewInsetsOf(context).bottom == 0))
-            _PhoneTitle(highlights, switchTo, create),
+            _PhoneTitle(highlights, switchTo, create, leave: leave),
           Expanded(
             child: d.panelLayout
                 ? child
@@ -138,7 +145,15 @@ class _PhoneContent extends StatelessWidget {
         final shift = (highlights ? .07 : -.07) * direction * (1 - progress);
         return FractionalTranslation(
           translation: Offset(shift, 0),
-          child: Opacity(opacity: .55 + .45 * progress, child: list),
+          child: Opacity(
+            opacity: .55 + .45 * progress,
+            child: ColoredBox(
+              color: progress < 1
+                  ? Tones.of(context).navigationCanvas
+                  : Colors.transparent,
+              child: list,
+            ),
+          ),
         );
       },
     );
@@ -151,10 +166,11 @@ class _PhoneTitle extends StatelessWidget {
     this.switchTo,
     this.create, {
     this.inset = true,
+    this.leave,
   });
   final bool highlights, inset;
   final ValueChanged<bool> switchTo;
-  final VoidCallback? create;
+  final VoidCallback? create, leave;
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +189,11 @@ class _PhoneTitle extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(side, short ? 6 : 8, side, short ? 0 : 8),
       child: TopRow(
-        highlights ? w.notesKindHighlights : w.appTabNotes,
+        highlights
+            ? w.notesKindHighlights
+            : leave == null
+            ? w.appTabNotes
+            : w.pagesAll,
         landscape: d.short,
         leading: highlights
             ? GlassSurface(
@@ -184,7 +204,17 @@ class _PhoneTitle extends StatelessWidget {
                   flat: true,
                 ),
               )
-            : null,
+            : switch (leave) {
+                final leave? => GlassSurface(
+                  child: circle(
+                    w.commonBack,
+                    Icons.chevron_left,
+                    leave,
+                    flat: true,
+                  ),
+                ),
+                _ => null,
+              },
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 10,

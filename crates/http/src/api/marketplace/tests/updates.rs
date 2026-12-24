@@ -1,6 +1,8 @@
 mod brought;
+mod by_command;
 mod joined;
 mod music;
+mod without_a_program;
 
 use std::collections::BTreeSet;
 
@@ -279,22 +281,22 @@ async fn a_program_that_went_back_is_left_alone_until_there_is_a_newer_one() {
     assert_eq!(world.installed().await, "9.2.0");
 }
 
-fn from_an_older_release(home: &Home) {
-    let bytes = std::fs::read(shelf().join("openlibrary.wasm")).unwrap();
-    let manifest = include_str!("../../../../../../plugins/open-library/plugin.json");
+fn from_an_older_release(home: &Home, id: &str, version: &str, manifest: &str) {
+    let file = format!("{id}.wasm");
+    let bytes = std::fs::read(shelf().join(&file)).unwrap();
     let mut manifest: Value = serde_json::from_str(manifest).unwrap();
-    manifest["version"] = json!("1.9.0");
+    manifest["version"] = json!(version);
     let older = wordperch_plugins::package::with_manifest(&bytes, &manifest.to_string());
     let folder = home.state.path().join("plugins");
     std::fs::create_dir_all(&folder).unwrap();
-    let placed = std::fs::File::create(folder.join("openlibrary.wasm")).unwrap();
+    let placed = std::fs::File::create(folder.join(file)).unwrap();
     std::io::Write::write_all(&mut &placed, &older).unwrap();
     placed.set_modified(std::time::UNIX_EPOCH).unwrap();
     home.db
         .execute(
             "INSERT INTO plugin_installation(id,enabled,granted_json,settings_json,updated_at,reviewed_sha256)
-             VALUES(?,1,?,'{}',1,?)",
-            rusqlite::params![DETAILS, manifest["permissions"].to_string(), sha256(&older)],
+             VALUES(?1,1,?2,json_object('providerDigest',?3),1,?3)",
+            rusqlite::params![id, manifest["permissions"].to_string(), sha256(&older)],
         )
         .unwrap();
 }
@@ -302,7 +304,8 @@ fn from_an_older_release(home: &Home) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_reviewed_plugin_updates_itself_at_night_and_going_back_lasts() {
     let home = Home::new();
-    from_an_older_release(&home);
+    let manifest = include_str!("../../../../../../plugins/open-library/plugin.json");
+    from_an_older_release(&home, DETAILS, "1.9.0", manifest);
     let world = World::at(home, passing()).await;
     let installed = async || world.item(DETAILS).await["installed"].clone();
     assert_eq!(installed().await, "1.9.0");

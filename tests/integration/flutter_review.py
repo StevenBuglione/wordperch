@@ -11,7 +11,7 @@ import shutil
 from urllib.parse import urlencode, urlsplit
 
 from PIL import Image, ImageChops
-from playwright.async_api import async_playwright, expect
+from browser import async_expect as expect, async_playwright
 
 
 async def restrict_network(page, origin, errors):
@@ -1171,16 +1171,16 @@ async def display_check(browser, model, display, args, limit):
                         for step, _, _ in model["accessReview"]:
                             name = f"phone-signin-{step}"
                             state = await sample_step(page, "accessReview/" + step, name, args.output)
-                            if step in ("owner", "reader"):
+                            form = step in ("reject", "invited", "reader")
+                            if step != "help":
                                 await page.wait_for_function(
-                                    """async owner => {
+                                    """async form => {
                                         const keys = JSON.parse(await wpStudio('probe')).controls;
-                                        return keys.includes('Back') === owner &&
-                                               keys.includes('Sign in') !== owner;
-                                    }""", arg=step == "owner", timeout=4000, polling=80)
+                                        return keys.includes('Sign in') === form &&
+                                               keys.includes('Back') !== form;
+                                    }""", arg=form, timeout=4000, polling=80)
                                 state = await command(page, "probe")
-                            assert ("@input" in state["controls"]) == (step != "owner"), state
-                            assert ("Sign in" in state["controls"]) == (step != "owner"), state
+                                assert "@input" in state["controls"], state
                             assert "Account" not in state["controls"], state
                             await capture(page, name, args)
                     if scene == "talk" and args.motion and tablet_layout:
@@ -1499,6 +1499,7 @@ async def workspace(browser, args):
             await frame.wait_for_function(
                 "async v => JSON.parse(await wpStudio('probe')).pull === v", arg=value, timeout=5000)
         await page.click("#environment")
+        failed = []
         for scene, tour, count in (
             ("display", "Adjust the page", 13), ("chapters", "Find a chapter", 5),
             ("search", "Find a book by author", 13),
@@ -1513,36 +1514,43 @@ async def workspace(browser, args):
             ("editor", "Edit and revisit a note", 10),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),
             ("settings", "Review preferences", 17),
-            ("settings", "Review forms", 19),
+            ("settings", "Review forms", 17),
             ("admin", "Review Your server", 22),
         ):
-            role = "&state=owner" if scene == "admin" else ""
-            if tour == "Review forms":
-                role = "&flow=Review+forms"
-            size = "tablet" if scene in ("selection", "talk") else "phone"
-            await page.goto(args.url + "#display=" + size + "&scene=" + scene + role)
-            await expect(page.locator("#flow")).to_have_value(tour)
-            await ready()
-            original = page.frames[1]
-            await page.click("#next")
-            await expect(page.locator("#track .seen")).to_have_count(1)
-            assert page.frames[1] == original
-            await page.reload()
-            await ready()
-            await expect(page.locator("#track .seen")).to_have_count(1)
-            await page.click("#play")
-            await expect(page.locator("#step")).to_contain_text("Complete", timeout=max(30000, count * 3200))
-            await expect(page.locator("#track .seen")).to_have_count(count)
-            assert "scene=" + scene in page.url
-            await snap(("forms" if tour == "Review forms" else scene) + "-tour")
-            if scene == "admin":
-                await expect(page.locator("#state")).to_have_value("owner")
+            try:
+                role = "&state=owner" if scene == "admin" else ""
+                if tour == "Review forms":
+                    role = "&flow=Review+forms"
+                size = "tablet" if scene in ("selection", "talk") else "phone"
+                await page.goto(args.url + "#display=" + size + "&scene=" + scene + role)
+                await expect(page.locator("#flow")).to_have_value(tour)
+                await ready()
+                original = page.frames[1]
                 await page.click("#next")
                 await expect(page.locator("#track .seen")).to_have_count(1)
-                await expect(page.locator("#state")).to_have_value("owner")
-                await page.goto(args.url + "#display=phone&scene=admin&state=standard")
+                assert page.frames[1] == original
+                await page.reload()
                 await ready()
-                await expect(page.locator("#flow")).to_have_value("Read and listen")
+                await expect(page.locator("#track .seen")).to_have_count(1)
+                await page.click("#play")
+                await expect(page.locator("#step")).to_contain_text("Complete", timeout=max(30000, count * 3200))
+                await expect(page.locator("#track .seen")).to_have_count(count)
+                assert "scene=" + scene in page.url
+                await snap(("forms" if tour == "Review forms" else scene) + "-tour")
+                if scene == "admin":
+                    await expect(page.locator("#state")).to_have_value("owner")
+                    await page.click("#next")
+                    await expect(page.locator("#track .seen")).to_have_count(1)
+                    await expect(page.locator("#state")).to_have_value("owner")
+                    await page.goto(args.url + "#display=phone&scene=admin&state=standard")
+                    await ready()
+                    await expect(page.locator("#flow")).to_have_value("Read and listen")
+            except Exception as problem:
+                failed.append(f"{tour}: {str(problem).splitlines()[0]} ({await page.locator('#step').text_content()})")
+                print("FAILED", failed[-1], flush=True)
+            else:
+                print("passed", tour, flush=True)
+        assert not failed, f"{len(failed)} tours failed:\n" + "\n".join(failed)
         await page.select_option("#device", "tablet")
         await ready()
         await expect(page.locator("#flow")).to_have_value("Read and listen")

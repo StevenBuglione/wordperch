@@ -92,8 +92,7 @@ pub fn progress(db: &Connection) -> Result<Progress> {
         "SELECT count(*) FROM reader_credential WHERE kind='intelligence' AND state='linked'",
     )? > 0;
     let readers = count(db, "SELECT count(*) FROM library_reader")?;
-    let invitations =
-        count(db, "SELECT count(*) FROM reader_invitation")? + count(db, "SELECT count(*) FROM account_invitation")?;
+    let invitations = count(db, "SELECT count(*) FROM account_invitation")?;
     let read = count(db, "SELECT count(*) FROM offline_access")? > 0;
     let skipped = |id: &str| choices.skipped.iter().any(|s| s == id);
     let waiting = !library && skipped("library");

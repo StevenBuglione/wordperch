@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../domain/glass_tone.dart';
 import '../domain/top_veil.dart';
+import 'small_picture.dart'
+    if (dart.library.js_interop) 'small_picture_web.dart';
 
 abstract class Ground {
   const Ground();
@@ -17,11 +18,14 @@ abstract class Ground {
 double _grey(Color color) => greyOf(color.r, color.g, color.b);
 
 class PlainGround extends Ground {
-  const PlainGround(this.light, {double? grey}) : grey = grey ?? light;
-  PlainGround.of(Color color)
+  const PlainGround(this.light, {double? grey})
+    : grey = grey ?? light,
+      color = null;
+  PlainGround.of(Color this.color)
     : light = color.computeLuminance(),
       grey = _grey(color);
   final double light, grey;
+  final Color? color;
 
   @override
   double lightAt(Offset spot) => light;
@@ -31,10 +35,13 @@ class PlainGround extends Ground {
 
   @override
   bool operator ==(Object other) =>
-      other is PlainGround && other.light == light && other.grey == grey;
+      other is PlainGround &&
+      other.light == light &&
+      other.grey == grey &&
+      other.color == color;
 
   @override
-  int get hashCode => Object.hash(light, grey);
+  int get hashCode => Object.hash(light, grey, color);
 }
 
 class Veil extends Ground {
@@ -106,31 +113,11 @@ class PictureGround extends Ground {
   }
 
   Future<void> _look(ImageInfo info) async {
-    final source = info.image;
-    final recorder = ui.PictureRecorder();
-    Canvas(recorder).drawImageRect(
-      source,
-      Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble()),
-      Rect.fromLTWH(0, 0, across.toDouble(), down.toDouble()),
-      Paint()..filterQuality = FilterQuality.medium,
-    );
-    final drawn = recorder.endRecording();
-    ui.Image? small;
-    try {
-      small = await drawn.toImage(across, down);
-      final pixels = await small.toByteData(
-        format: ui.ImageByteFormat.rawStraightRgba,
-      );
-      if (pixels == null) return;
-      _known[edition] = colorsOf(pixels);
-      SchedulerBinding.instance.scheduleFrame();
-    } on Exception {
-      return;
-    } finally {
-      small?.dispose();
-      drawn.dispose();
-      info.dispose();
-    }
+    final pixels = await smallPicture(edition, info.image, across, down);
+    info.dispose();
+    if (pixels == null) return;
+    _known[edition] = colorsOf(pixels);
+    SchedulerBinding.instance.scheduleFrame();
   }
 
   static List<Color> colorsOf(ByteData rgba) => [

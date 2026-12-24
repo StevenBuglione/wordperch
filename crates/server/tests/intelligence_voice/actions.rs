@@ -7,7 +7,7 @@ use tokio::sync::mpsc;
 use wordperch_harness_api::{ACTIONS, Conversation, Input, Output, WorkState};
 use wordperch_intelligence::tasks::model::Event;
 use wordperch_intelligence::tasks::store::Subscription;
-use wordperch_intelligence::voice::session::{Limits, Reading};
+use wordperch_intelligence::voice::session::{Limits, Lost, Reading};
 use wordperch_intelligence::voice::{Incoming, Outgoing};
 use wordperch_voice_api::checks::speech;
 use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
@@ -74,7 +74,7 @@ pub(crate) fn reading(offset: i32) -> Reading {
         offset,
         until: None,
         tracked: true,
-        signed_in: Arc::new(|| true),
+        lost: Arc::new(|| None),
     }
 }
 
@@ -422,7 +422,7 @@ async fn a_signed_out_reader_a_newer_talk_or_another_edition_stops_every_action(
         &world,
         "ann",
         Reading {
-            signed_in: Arc::new(move || held.load(Ordering::SeqCst)),
+            lost: Arc::new(move || (!held.load(Ordering::SeqCst)).then_some(Lost::SignIn)),
             ..reading(14)
         },
     )

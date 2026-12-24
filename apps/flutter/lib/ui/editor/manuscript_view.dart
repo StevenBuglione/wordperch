@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../presets.dart';
+import '../hint_ink.dart';
 import 'accessible_page.dart';
 import 'manuscript.dart';
 
@@ -68,9 +69,13 @@ class ManuscriptView extends StatelessWidget {
             cursorColor: tones.accent,
             selectionColor: highlight,
           );
+    buffer.hint = plainHint;
+    final quiet = hintInk(context);
     final paragraph = af.BlockComponentConfiguration(
       padding: (_) => EdgeInsets.symmetric(vertical: writing ? 1 : 7),
-      placeholderText: (_) => plainHint ?? 'Write a thought…',
+      placeholderText: (_) => buffer.hint ?? 'Write a thought…',
+      placeholderTextStyle: (node, {TextSpan? textSpan}) =>
+          TextStyle(color: quiet),
       textStyle: (node, {TextSpan? textSpan}) => styles.text,
     );
     return af.AppFlowyEditor(

@@ -22,10 +22,11 @@ pub enum Problem {
     KeyNotAdded,
     NoCopies,
     NewerCopy,
+    NoPlugin,
 }
 
 impl Problem {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::KeyRefused,
         Self::Full,
         Self::Busy,
@@ -40,6 +41,7 @@ impl Problem {
         Self::KeyNotAdded,
         Self::NoCopies,
         Self::NewerCopy,
+        Self::NoPlugin,
     ];
 
     pub const fn name(self) -> &'static str {
@@ -58,6 +60,7 @@ impl Problem {
             Self::KeyNotAdded => "restore_key_not_added",
             Self::NoCopies => "no_copies",
             Self::NewerCopy => "copy_newer",
+            Self::NoPlugin => "storage_plugin_needed",
         }
     }
 
@@ -95,6 +98,7 @@ impl Problem {
             Self::NewerCopy => {
                 "This copy was made by a newer WordPerch than this server runs. Update the server, then try again."
             }
+            Self::NoPlugin => "The plugin for this storage isn't running. Open Plugins to see what it needs.",
         }
     }
 
@@ -103,7 +107,7 @@ impl Problem {
     }
 
     pub const fn needs_the_owner(self) -> bool {
-        matches!(self, Self::KeyRefused | Self::Full | Self::Locked)
+        matches!(self, Self::KeyRefused | Self::Full | Self::Locked | Self::NoPlugin)
     }
 }
 

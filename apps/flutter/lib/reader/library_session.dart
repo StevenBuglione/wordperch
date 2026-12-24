@@ -14,6 +14,9 @@ import '../data/conversations.dart';
 import '../data/discovery.dart';
 import '../data/music_shelf.dart';
 import '../data/notebook.dart';
+import '../data/notebook/page_desk.dart';
+import '../data/notebook/page_store.dart';
+import '../data/notebook/server_pages.dart';
 import '../data/notes.dart';
 import '../data/offline/cards.dart';
 import '../data/offline/downloads.dart';
@@ -28,7 +31,6 @@ import '../data/reading_settings.dart';
 import '../data/shelf_repository.dart';
 import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
-import '../data/wordperch_accounts.dart';
 import 'focus/profile.dart';
 import 'music/desk.dart';
 import 'reading_spot.dart';
@@ -86,6 +88,7 @@ class LibrarySession extends ChangeNotifier {
     notebook.reviews = CardQueue(store, owner, notebook.grade)
       ..notice = notice
       ..start();
+    if (!offline && !api.isDisplay) unawaited(pages.resume());
   }
 
   TaskFeed? _feed;
@@ -149,6 +152,15 @@ class LibrarySession extends ChangeNotifier {
   late final browse = Browse(api);
   late final catalog = Catalog(api);
   late final notebook = Notebook(notes);
+  PageDesk? _pageDesk;
+  PageDesk get pages => _pageDesk ??= PageDesk(
+    ServerPages(api, reader.id),
+    PageStore(
+      api.isDisplay ? null : platformStore(),
+      ownerKey(api.server, reader.id, display: api.isDisplay),
+    ),
+    events: activity?.conversation,
+  );
   late final answerSaves = AnswerSaves(notes);
   late final notes = Annotations(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
@@ -303,7 +315,6 @@ class LibrarySession extends ChangeNotifier {
     return _home = request;
   }
 
-  late final localAccounts = WordPerchAccounts(api).supported();
   Future<bool> get admin => access.administers;
   bool _disposed = false;
   final _ways = <String, Future<ReadingWay>>{};
@@ -373,6 +384,7 @@ class LibrarySession extends ChangeNotifier {
     _focusProfile?.dispose();
     readingSpot.dispose();
     alerts.dispose();
+    _pageDesk?.dispose();
     _feed?.dispose();
     _attention.dispose();
     cancelReconnect?.call();

@@ -4,7 +4,10 @@ import '../../approval/provider_mark.dart';
 import '../../domain/chat_models.dart';
 import '../../domain/model_words.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
+import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
+import '../../ui/hint_ink.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'desk.dart';
@@ -19,6 +22,11 @@ Future<PickedModel?> pickModel(
   ValueNotifier<ThinkingLevel>? thinking,
   Listenable? leaving,
 }) async {
+  if (displayOf(context).mobile) {
+    final picked = await _grow(context, models, current, thinking, leaving);
+    _remember(models, current, picked);
+    return picked;
+  }
   final navigator = Navigator.of(context);
   final route = _PickerRoute(
     models,
@@ -34,16 +42,43 @@ Future<PickedModel?> pickModel(
   leaving?.addListener(leave);
   try {
     final picked = await navigator.push(route);
-    if (current != null && (picked?.model?.id ?? current) != current) {
-      models.recent
-        ..remove(current)
-        ..insert(0, current);
-    }
+    _remember(models, current, picked);
     return picked;
   } finally {
     leaving?.removeListener(leave);
   }
 }
+
+void _remember(ChatModels models, ModelId? current, PickedModel? picked) {
+  if (current == null || (picked?.model?.id ?? current) == current) return;
+  models.recent
+    ..remove(current)
+    ..insert(0, current);
+}
+
+Future<PickedModel?> _grow(
+  BuildContext button,
+  ChatModels models,
+  ModelId? current,
+  ValueNotifier<ThinkingLevel>? thinking,
+  Listenable? leaving,
+) => showGlassPopover<PickedModel>(
+  button,
+  dismiss: button.words.composerCloseAdd,
+  origin: AlignmentDirectional.topCenter,
+  width: 380,
+  horizontalMargin: 20,
+  scrolls: false,
+  leaving: leaving,
+  builder: (context) {
+    final view = MediaQuery.of(context);
+    final room = view.size.height - view.padding.top - view.viewInsets.bottom;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: room * .8),
+      child: _Picker(models, current, thinking),
+    );
+  },
+);
 
 class _PickerRoute extends PopupRoute<PickedModel> {
   _PickerRoute(
@@ -288,7 +323,7 @@ class _PickerState extends State<_Picker> {
         enabledBorder: InputBorder.none,
         focusedBorder: InputBorder.none,
         hintText: context.words.composerFindModel,
-        hintStyle: type(17, color: Tones.of(context).secondary),
+        hintStyle: type(17, color: hintInk(context)),
       ),
     ),
   );

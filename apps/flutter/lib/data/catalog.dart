@@ -12,13 +12,14 @@ class ReaderIdentity {
       role = data['role'] as String,
       libraryAvailable = data['libraryAvailable'] != false,
       wordPerchAccount = data['wordPerchAccount'] == true,
+      finishAccount = data['finishAccount'] == true,
       username = data['username'] as String?,
       permissions = Map.unmodifiable(
         data['permissions'] as Json? ?? const <String, dynamic>{},
       );
   final String id, name, role;
   final String? username;
-  final bool libraryAvailable, wordPerchAccount;
+  final bool libraryAvailable, wordPerchAccount, finishAccount;
   final Json permissions;
   bool get canAsk => permissions['intelligence'] != false;
 }
@@ -30,22 +31,6 @@ class Accounts {
       (await ApiCalls(api).setupStatus()).state.wire;
   Future<ReaderIdentity> me() async =>
       ReaderIdentity.fromJson(await api.get(Operation.currentOwner));
-  Future<ReaderIdentity> signIn({
-    String key = '',
-    String? username,
-    String? password,
-    String? invitation,
-  }) async => ReaderIdentity.fromJson(
-    await api.get(
-      Operation.signInKavita,
-      body: wire.SignInRequest(
-        key: key.trim(),
-        username: username?.trim(),
-        password: password,
-        invitation: invitation,
-      ).toJson(),
-    ),
-  );
   Future<void> signOut() => api.signOut();
 }
 

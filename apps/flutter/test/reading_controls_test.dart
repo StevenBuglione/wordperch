@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/chapter_scroll.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/ui/clear_top.dart';
+import 'package:wordperch_playground/ui/faded_glass.dart';
 import 'package:wordperch_playground/ui/phone_clock.dart';
 
 import 'support/page_measure.dart';
@@ -73,10 +75,10 @@ class _Reading {
       expect(button, controls ? findsWidgets : findsNothing, reason: name);
       for (final fade
           in find
-              .ancestor(of: _named(name), matching: find.byType(FadeTransition))
+              .ancestor(of: _named(name), matching: find.byType(FadedGlass))
               .evaluate()
               .take(1)) {
-        final opacity = (fade.widget as FadeTransition).opacity.value;
+        final opacity = (fade.widget as FadedGlass).shown;
         expect(opacity, controls ? 1 : 0, reason: name);
       }
     }
@@ -120,6 +122,31 @@ void main() {
       });
     },
   );
+
+  for (final canHide in [true, false]) {
+    testWidgets(
+      canHide
+          ? 'The fade leaves with the controls and the clock'
+          : 'The fade stays behind a clock that cannot be hidden',
+      (tester) async {
+        final before = PhoneClock.canHide;
+        PhoneClock.canHide = canHide;
+        addTearDown(() => PhoneClock.canHide = before);
+        await _Reading.open(tester, 'scroll', (reading) async {
+          double fade() => tester
+              .widget<TopBarShown>(find.byType(TopBarShown).first)
+              .amount
+              .value;
+          expect(fade(), 1);
+          await reading.scroll(200);
+          reading.shows(controls: false);
+          expect(fade(), canHide ? 0 : 1);
+          await reading.scroll(-60);
+          expect(fade(), 1);
+        });
+      },
+    );
+  }
 
   for (final layout in ['scroll', 'pages']) {
     testWidgets('A tap hides and shows the controls in $layout', (

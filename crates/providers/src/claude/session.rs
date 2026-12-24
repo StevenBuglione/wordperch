@@ -1,0 +1,331 @@
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use tokio::sync::oneshot;
+use tokio::task::JoinHandle;
+use wordperch_harness_api::{AccountState, Launch, Task, Values};
+
+use super::containers::{ClaudeRun, Program, Step, schema, sign_in_arguments, sign_out_arguments};
+use super::stream::{self, valid_authorize_url, valid_code};
+use super::{ClaudeFailure, ClaudeProblem, Times};
+use crate::codex::{Answer, INSTRUCTIONS, passage_answer};
+use crate::desk::Connected;
+use crate::harness::{self, Listener, Quiet};
+use crate::lines::Lines;
+
+const LIMIT: usize = 1 << 20;
+
+fn told(failure: &wordperch_harness_api::Failure) -> ClaudeFailure {
+    use wordperch_harness_api::Problem;
+    let problem = match failure.problem {
+        Problem::SignedOut => ClaudeProblem::SignedOut,
+        Problem::Account | Problem::Credit | Problem::Quota => ClaudeProblem::Account,
+        Problem::Cancelled => ClaudeProblem::Cancelled,
+        Problem::OutcomeUnknown => ClaudeProblem::Timeout,
+        Problem::NotAllowed => ClaudeProblem::Isolation,
+        Problem::Unavailable => ClaudeProblem::Sandbox,
+        Problem::Failed | Problem::Unsupported => ClaudeProblem::Response,
+    };
+    let detail = failure.detail.as_deref().unwrap_or("did not answer");
+    ClaudeFailure::with(problem, format!("Claude {detail}"))
+}
+
+fn arguments(launch: Option<&Launch>, values: Values<'_>) -> Result<Vec<String>, ClaudeFailure> {
+    let filled = launch.and_then(|launch| launch.arguments(values));
+    filled.ok_or_else(|| ClaudeFailure::with(ClaudeProblem::Sandbox, "Claude can't be started this way"))
+}
+
+fn driven(program: &Program, run: &ClaudeRun) -> harness::Program {
+    harness::Program {
+        process: Arc::clone(run.process()),
+        secrets: Vec::new(),
+        version: program.version.clone(),
+    }
+}
+
+async fn finish<T>(
+    run: &ClaudeRun,
+    limit: Duration,
+    result: Result<T, wordperch_harness_api::Failure>,
+) -> Result<T, ClaudeFailure> {
+    if result.is_ok() {
+        drop(tokio::time::timeout(limit, run.wait()).await);
+    }
+    run.close().await;
+    result.map_err(|failure| told(&failure))
+}
+
+pub async fn account(program: &Program, times: &Times) -> Result<AccountState, ClaudeFailure> {
+    let arguments = arguments(program.harness.spec.account.as_ref(), Values::default())?;
+    let run = program.start(Step::Status, &arguments).await?;
+    let state = harness::account(&program.harness, driven(program, &run), times.status).await;
+    finish(&run, times.status, state).await
+}
+
+pub async fn sign_out(program: &Program, times: &Times) -> Result<AccountState, ClaudeFailure> {
+    let run = program.start(Step::SignOut, &sign_out_arguments()).await?;
+    super::containers::drain(run.process());
+    run.process().close_input().await;
+    let left = tokio::time::timeout(times.sign_out, run.wait()).await;
+    run.close().await;
+    left.map_err(|_| ClaudeFailure::new(ClaudeProblem::Timeout))?;
+    account(program, times).await
+}
+
+#[derive(Debug, Clone)]
+pub struct Asked {
+    pub name: String,
+    pub instructions: String,
+    pub prompt: String,
+    pub schema: String,
+    pub desk: Arc<Connected>,
+    pub limit: Duration,
+}
+
+pub async fn answer(
+    program: &Program,
+    times: &Times,
+    model: &str,
+    asked: Asked,
+    listener: &dyn Listener,
+) -> Result<harness::Answer, ClaudeFailure> {
+    match account(program, times).await? {
+        AccountState::Connected => {}
+        AccountState::SignedOut => return Err(ClaudeFailure::new(ClaudeProblem::SignedOut)),
+        AccountState::OtherAccount => return Err(ClaudeFailure::new(ClaudeProblem::Account)),
+    }
+    let values = Values {
+        model: Some(model),
+        instructions: Some(&asked.instructions),
+        schema: Some(&asked.schema),
+        voice: None,
+        tools: Some(asked.desk.server()),
+    };
+    let arguments = arguments(program.harness.spec.task.as_ref(), values)?;
+    let task = Task {
+        name: asked.name,
+        instructions: asked.instructions,
+        prompt: asked.prompt,
+        schema: Some(asked.schema),
+        model: Some(model.to_owned()),
+        program_version: program.version.clone(),
+        tools: asked.desk.tools.clone(),
+        ..Task::default()
+    };
+    let run = program
+        .reaching(&asked.desk.address)
+        .start(Step::Answer, &arguments)
+        .await?;
+    let answered = harness::answer(&program.harness, driven(program, &run), task, asked.limit, listener).await;
+    finish(&run, asked.limit, answered).await
+}
+
+pub async fn explain(
+    program: &Program,
+    times: &Times,
+    model: &str,
+    passage: &str,
+    desk: Arc<Connected>,
+) -> Result<Answer, ClaudeFailure> {
+    let asked = Asked {
+        name: "explain".into(),
+        instructions: INSTRUCTIONS.into(),
+        prompt: passage.into(),
+        schema: schema(),
+        desk,
+        limit: times.answer,
+    };
+    let answered = answer(program, times, model, asked, &Quiet).await?;
+    passage_answer(&answered.text, passage).ok_or_else(|| ClaudeFailure::new(ClaudeProblem::Evidence))
+}
+
+#[derive(Default)]
+pub struct Transcript {
+    lines: Mutex<VecDeque<String>>,
+    reads: Mutex<Vec<JoinHandle<()>>>,
+}
+
+impl std::fmt::Debug for Transcript {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Transcript(redacted)")
+    }
+}
+
+impl Transcript {
+    pub fn add(&self, raw: &str) {
+        let line = stream::redact(raw);
+        if line.is_empty() || line.starts_with("Paste code here") {
+            return;
+        }
+        let mut lines = self.lines.lock().unwrap_or_else(PoisonError::into_inner);
+        lines.push_back(line);
+        while lines.len() > 3 {
+            lines.pop_front();
+        }
+    }
+
+    pub fn said(&self) -> String {
+        let lines = self.lines.lock().unwrap_or_else(PoisonError::into_inner);
+        if lines.is_empty() {
+            String::new()
+        } else {
+            format!(
+                ". Claude said: {}",
+                lines.iter().cloned().collect::<Vec<_>>().join(" / ")
+            )
+        }
+    }
+
+    pub async fn said_once_read(&self) -> String {
+        let reads: Vec<JoinHandle<()>> =
+            std::mem::take(&mut *self.reads.lock().unwrap_or_else(PoisonError::into_inner));
+        let _ = tokio::time::timeout(Duration::from_secs(5), async {
+            for read in reads {
+                drop(read.await);
+            }
+        })
+        .await;
+        self.said()
+    }
+}
+
+pub struct ClaudeSignIn {
+    program: Program,
+    times: Times,
+    run: ClaudeRun,
+    pub authorize_url: String,
+    transcript: Arc<Transcript>,
+    used: AtomicBool,
+}
+
+impl std::fmt::Debug for ClaudeSignIn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ClaudeSignIn(redacted)")
+    }
+}
+
+impl ClaudeSignIn {
+    pub async fn start(program: &Program, times: &Times) -> Result<Self, ClaudeFailure> {
+        let run = program.start(Step::SignIn, &sign_in_arguments()).await?;
+        let transcript = Arc::new(Transcript::default());
+        let (found, address) = oneshot::channel::<String>();
+        let mut reads = Vec::new();
+        if let Some(stdout) = run.process().stdout() {
+            reads.push(tokio::spawn(addresses(stdout, found, Arc::clone(&transcript))));
+        }
+        if let Some(stderr) = run.process().stderr() {
+            reads.push(tokio::spawn(errors(stderr, Arc::clone(&transcript))));
+        }
+        *transcript.reads.lock().unwrap_or_else(PoisonError::into_inner) = reads;
+        let seconds = times.address.as_secs();
+        let Ok(Ok(url)) = tokio::time::timeout(times.address, address).await else {
+            run.close().await;
+            let said = transcript.said_once_read().await;
+            return Err(ClaudeFailure::with(
+                ClaudeProblem::SignIn,
+                format!("Claude printed no claude.ai sign-in address within {seconds} s{said}"),
+            ));
+        };
+        Ok(Self {
+            program: program.clone(),
+            times: *times,
+            run,
+            authorize_url: url,
+            transcript,
+            used: AtomicBool::new(false),
+        })
+    }
+
+    pub async fn submit(&self, code: &str) -> Result<AccountState, ClaudeFailure> {
+        if !valid_code(code) {
+            return Err(ClaudeFailure::with(
+                ClaudeProblem::SignIn,
+                format!("The code is not in Claude's format: {}", stream::describe_code(code)),
+            ));
+        }
+        if self.used.swap(true, Ordering::SeqCst) {
+            return Err(ClaudeFailure::with(
+                ClaudeProblem::SignIn,
+                "This sign-in was already used",
+            ));
+        }
+        let sent = self.send(code).await;
+        self.run.close().await;
+        sent?;
+        account(&self.program, &self.times).await
+    }
+
+    async fn send(&self, code: &str) -> Result<(), ClaudeFailure> {
+        let process = self.run.process();
+        if let Some(code) = process.exit_value() {
+            let said = self.transcript.said_once_read().await;
+            return Err(ClaudeFailure::with(
+                ClaudeProblem::SignIn,
+                format!("Claude stopped (exit {code}) before the code arrived{said}"),
+            ));
+        }
+        let line = zeroize::Zeroizing::new(format!("{code}\n"));
+        process
+            .write(line.as_bytes())
+            .await
+            .map_err(|_| ClaudeFailure::new(ClaudeProblem::SignIn))?;
+        process.close_input().await;
+        let seconds = self.times.submit.as_secs();
+        let Ok(exit) = tokio::time::timeout(self.times.submit, self.run.wait()).await else {
+            return Err(ClaudeFailure::with(
+                ClaudeProblem::Timeout,
+                format!("Claude did not finish within {seconds} s{}", self.transcript.said()),
+            ));
+        };
+        if exit != 0 {
+            let said = self.transcript.said_once_read().await;
+            return Err(ClaudeFailure::with(
+                ClaudeProblem::SignIn,
+                format!("Claude exited with code {exit}{said}"),
+            ));
+        }
+        Ok(())
+    }
+
+    pub fn cancel(&self) {
+        self.used.store(true, Ordering::SeqCst);
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            let process = Arc::clone(self.run.process());
+            handle.spawn(async move { process.destroy().await });
+        }
+    }
+}
+
+async fn addresses(stdout: tokio::io::DuplexStream, found: oneshot::Sender<String>, transcript: Arc<Transcript>) {
+    let mut found = Some(found);
+    let mut lines = Lines::new(stdout);
+    let mut total = 0;
+    while let Ok(Some(line)) = lines.next().await {
+        total += wordperch_core::utf16::utf16_len(&line);
+        if total > LIMIT {
+            break;
+        }
+        let trimmed = wordperch_core::utf16::trim(&line);
+        let candidate = trimmed.rsplit(' ').next().unwrap_or(trimmed);
+        if found.is_some() && valid_authorize_url(candidate) {
+            if let Some(found) = found.take() {
+                drop(found.send(candidate.to_owned()));
+            }
+        } else {
+            transcript.add(&line);
+        }
+    }
+}
+
+async fn errors(stderr: tokio::io::DuplexStream, transcript: Arc<Transcript>) {
+    let mut lines = Lines::new(stderr);
+    let mut total = 0;
+    while let Ok(Some(line)) = lines.next().await {
+        total += wordperch_core::utf16::utf16_len(&line);
+        if total <= LIMIT {
+            transcript.add(&line);
+        }
+    }
+}

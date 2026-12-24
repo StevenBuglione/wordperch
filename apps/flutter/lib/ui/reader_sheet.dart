@@ -60,9 +60,9 @@ Future<T?> showReaderSheet<T>({
         (phone && !MediaQuery.disableAnimationsOf(context)
             ? AnimationStyle(
                 duration: SpringCurve.sheet.time,
-                reverseDuration: SpringCurve.shrink.time,
+                reverseDuration: SpringCurve.lower.time,
                 curve: SpringCurve.sheet,
-                reverseCurve: SpringCurve.shrink.flipped,
+                reverseCurve: SpringCurve.lower.flipped,
               )
             : AnimationStyle(
                 duration: motion(context, timing.open),

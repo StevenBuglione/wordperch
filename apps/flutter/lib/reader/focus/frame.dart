@@ -6,11 +6,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/faded_glass.dart';
 import '../chat/phone_passage.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../live/clear.dart';
 import '../page_heading.dart';
 import '../page_icons.dart';
 import '../page_timeline.dart';
@@ -52,6 +54,8 @@ class _FocusFrameState extends State<FocusFrame> {
   final preview = ValueNotifier<double?>(null);
   bool hidden = false, rulerShown = false;
   final speedKey = GlobalKey();
+  final controlsHeight = ValueNotifier(0.0);
+  final headingHeight = ValueNotifier(0.0);
   void rulerChanged(bool shown) {
     if (mounted) setState(() => rulerShown = shown);
   }
@@ -61,6 +65,8 @@ class _FocusFrameState extends State<FocusFrame> {
   @override
   void dispose() {
     preview.dispose();
+    controlsHeight.dispose();
+    headingHeight.dispose();
     super.dispose();
   }
 
@@ -150,6 +156,8 @@ class _FocusFrameState extends State<FocusFrame> {
               device.mobile || displayOf(c).readerChrome && width >= 360;
           final largeText =
               phone && !short && MediaQuery.textScalerOf(c).scale(17) > 22;
+          Widget plain(Widget child) =>
+              device.mobile ? BesideGlass(child) : child;
           Widget button(Widget child) =>
               phone ? GlassSurface(child: child) : child;
           final header = Row(
@@ -170,14 +178,16 @@ class _FocusFrameState extends State<FocusFrame> {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: PageHeading(
-                      widget.session,
-                      widget.book,
-                      r,
-                      quiet: false,
-                      slim: true,
-                      centered: true,
-                      foreground: titleInk,
+                    child: plain(
+                      PageHeading(
+                        widget.session,
+                        widget.book,
+                        r,
+                        quiet: false,
+                        slim: true,
+                        centered: true,
+                        foreground: titleInk,
+                      ),
                     ),
                   ),
                 )
@@ -211,11 +221,13 @@ class _FocusFrameState extends State<FocusFrame> {
           );
           Widget underRuler(Widget child) => !device.mobile
               ? child
-              : AnimatedOpacity(
-                  opacity: rulerShown ? 0 : 1,
-                  duration: motion(context, rulerShown ? 110 : 220),
-                  curve: Curves.easeIn,
-                  child: child,
+              : BesideGlass(
+                  AnimatedOpacity(
+                    opacity: rulerShown ? 0 : 1,
+                    duration: motion(context, rulerShown ? 110 : 220),
+                    curve: Curves.easeIn,
+                    child: child,
+                  ),
                 );
           final tools = device.mobile
               ? underRuler(
@@ -261,17 +273,19 @@ class _FocusFrameState extends State<FocusFrame> {
                       constraints: const BoxConstraints(maxWidth: 610),
                       child: ValueListenableBuilder<double?>(
                         valueListenable: preview,
-                        builder: (c, point, _) => Text(
-                          r.playback.contextAt(point),
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: type(
-                            compact ? 17 : 21,
-                            book: true,
-                            color: muted,
-                            height: 1.35,
-                          ).copyWith(fontStyle: FontStyle.italic),
+                        builder: (c, point, _) => plain(
+                          Text(
+                            r.playback.contextAt(point),
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: type(
+                              compact ? 17 : 21,
+                              book: true,
+                              color: muted,
+                              height: 1.35,
+                            ).copyWith(fontStyle: FontStyle.italic),
+                          ),
                         ),
                       ),
                     ),
@@ -303,15 +317,15 @@ class _FocusFrameState extends State<FocusFrame> {
                     spacing: slim ? 6 : 12,
                     overflowSpacing: slim ? 6 : 12,
                     children: [
-                      IntrinsicWidth(child: heading),
+                      IntrinsicWidth(child: plain(heading)),
                       tools,
                     ],
                   ),
-                  if (!stacked) transport,
+                  if (!stacked) plain(transport),
                 ] else
                   Row(
                     children: [
-                      Expanded(child: heading),
+                      Expanded(child: plain(heading)),
                       gap(slim ? 6 : 12),
                       if (device.mobile && short)
                         underRuler(transport)
@@ -327,13 +341,15 @@ class _FocusFrameState extends State<FocusFrame> {
                     ],
                   ),
                 underRuler(
-                  PageTimeline(
-                    r,
-                    foreground: readableInk(progress, background),
-                    showLabel: elapsed,
-                    toggleInfo: toggle,
-                    hideInfo: hide,
-                    onPreview: (v) => preview.value = v,
+                  KeepWhole(
+                    child: PageTimeline(
+                      r,
+                      foreground: readableInk(progress, background),
+                      showLabel: elapsed,
+                      toggleInfo: toggle,
+                      hideInfo: hide,
+                      onPreview: (v) => preview.value = v,
+                    ),
                   ),
                 ),
                 if (stacked) ...[
@@ -356,6 +372,26 @@ class _FocusFrameState extends State<FocusFrame> {
               ],
             ),
           );
+          Widget fade(double shown, Widget child) {
+            final time = visible
+                ? (phone ? motion(context, 200) : Duration.zero)
+                : motion(context, 140);
+            final shape = phone ? curve : Curves.linear;
+            return device.mobile
+                ? FadedGlass.towards(
+                    shown,
+                    duration: time,
+                    curve: shape,
+                    child: child,
+                  )
+                : AnimatedOpacity(
+                    opacity: shown,
+                    duration: time,
+                    curve: shape,
+                    child: child,
+                  );
+          }
+
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -365,6 +401,9 @@ class _FocusFrameState extends State<FocusFrame> {
                 child: FocusStage(
                   r,
                   preview: preview,
+                  controls: controlsHeight,
+                  heading: headingHeight,
+                  beneath: bottom,
                   toggle: () {
                     if (hidden) {
                       setState(() => hidden = false);
@@ -380,15 +419,11 @@ class _FocusFrameState extends State<FocusFrame> {
                   excluding: !visible,
                   child: ExcludeSemantics(
                     excluding: !visible,
-                    child: AnimatedOpacity(
-                      opacity: visible
+                    child: fade(
+                      visible
                           ? (light ? 1 : brightness.clamp(60, 100) / 100)
                           : 0,
-                      duration: visible
-                          ? (phone ? motion(context, 200) : Duration.zero)
-                          : motion(context, 140),
-                      curve: phone ? curve : Curves.linear,
-                      child: Stack(
+                      Stack(
                         children: [
                           if (!device.mobile)
                             Positioned.fill(
@@ -405,13 +440,23 @@ class _FocusFrameState extends State<FocusFrame> {
                                 : compact || short
                                 ? 8
                                 : 20,
-                            child: mobile ? header : dismissible(header),
+                            child: KeepClear(
+                              child: Measured(
+                                headingHeight,
+                                child: mobile ? header : dismissible(header),
+                              ),
+                            ),
                           ),
                           Positioned(
                             left: margin,
                             right: margin,
                             bottom: bottom,
-                            child: dismissible(controls),
+                            child: KeepClear(
+                              child: Measured(
+                                controlsHeight,
+                                child: dismissible(controls),
+                              ),
+                            ),
                           ),
                         ],
                       ),

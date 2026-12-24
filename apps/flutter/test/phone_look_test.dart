@@ -2,11 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/domain/menu_drop.dart';
 import 'package:wordperch_playground/ui/motion.dart';
 import 'package:wordperch_playground/ui/tokens.dart';
 import 'package:wordperch_playground/ui/tones.dart';
 import 'package:wordperch_playground/ui/typography.dart';
 
+import 'support/hint_ink.dart';
 import 'support/page_look.dart';
 import 'support/page_measure.dart';
 import 'support/phone_pages.dart';
@@ -21,6 +23,8 @@ final _corners = {
   UiCorner.group,
   UiCorner.menu,
   UiCorner.sheet,
+  UiCorner.fullSheet,
+  MenuDrop.corner,
   UiCorner.floating,
 };
 
@@ -35,6 +39,7 @@ const _drawnWords = {
   'lib/reader/composer/chips.dart': 'a quotation mark',
   'lib/reader/primary_bar.dart': 'a letter as large as its circle',
   'lib/reader/note_list.dart': 'a title on a small cover',
+  'lib/ui/stage/ties.dart': 'a drawing sized to fill its frame',
 };
 
 const _drawnCorners = {
@@ -43,6 +48,7 @@ const _drawnCorners = {
   'lib/reader/chats/cover.dart': 'a cover',
   'lib/reader/cover_wall.dart': 'a cover',
   'lib/reader/note_list.dart': 'a cover',
+  'lib/reader/notebook/page/line.dart': 'a cover',
   'lib/reader/search_groups.dart': 'a cover',
   'lib/reader/music/cover.dart': 'an album cover',
   'lib/reader/music/rows.dart': 'an album cover',
@@ -74,7 +80,10 @@ Iterable<String> _strays(List<Look> looks) sync* {
   }
   final starts = [
     for (final look in looks)
-      if (look.kind == 'words' && look.place.left > 0 && look.place.left < 26)
+      if (look.kind == 'words' &&
+          !_drawn(_drawnWords, look) &&
+          look.place.left > 0 &&
+          look.place.left < 26)
         look,
   ];
   if (starts.isEmpty) return;
@@ -89,27 +98,22 @@ void main() {
   SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
 
-  group('Sizes, corners, reds and edges come from the kit', () {
+  group('Sizes, corners, reds, edges and hints come from the kit', () {
     for (final page in phonePages) {
       testWidgets(page.name, (tester) async {
-        await PhoneTour.run(
+        var hints = 0;
+        Future<void> visit(
+          Future<void> Function(PhoneTour tour) body, {
+          String appearance = 'DARK',
+        }) => PhoneTour.run(
           tester,
           (tour) async {
             await page.open(tour);
-            final strays = {..._strays(PageLook(tester).found)};
-            final position = PageMeasure(tester).position;
-            for (var i = 0; i < 8 && position != null; i++) {
-              if (!position.maxScrollExtent.isFinite) break;
-              if (position.pixels >= position.maxScrollExtent) break;
-              position.jumpTo(
-                math.min(position.pixels + 600, position.maxScrollExtent),
-              );
-              await tour.settle(3);
-              strays.addAll(_strays(PageLook(tester).found));
-            }
-            expect(strays, isEmpty, reason: strays.join('\n'));
+            hints = await checkHints(tour, page.name);
+            await body(tour);
           },
           screen: const Size(402, 874),
+          appearance: appearance,
           state: page.state,
           signedOut: page.signedOut,
           welcomed: page.welcomed,
@@ -118,6 +122,22 @@ void main() {
           replies: page.replies,
           music: page.sampleMusic,
         );
+
+        await visit((tour) async {
+          final strays = {..._strays(PageLook(tester).found)};
+          final position = PageMeasure(tester).position;
+          for (var i = 0; i < 8 && position != null; i++) {
+            if (!position.maxScrollExtent.isFinite) break;
+            if (position.pixels >= position.maxScrollExtent) break;
+            position.jumpTo(
+              math.min(position.pixels + 600, position.maxScrollExtent),
+            );
+            await tour.settle(3);
+            strays.addAll(_strays(PageLook(tester).found));
+          }
+          expect(strays, isEmpty, reason: strays.join('\n'));
+        });
+        if (hints > 0) await visit((_) async {}, appearance: 'PAPER');
       });
     }
   });

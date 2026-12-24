@@ -47,7 +47,7 @@ func (c *call) sent() []any {
 
 func TestTheReadersOwnAnswerIsGivenHoweverThePageShowsIt(t *testing.T) {
 	t.Parallel()
-	for _, kind := range []string{"", "sign", "one-row", "dash", "empty", "empty,sign,dash", "one-row,sign"} {
+	for _, kind := range []string{"", "sign", "bright", "one-row", "dash", "empty", "empty,sign,dash", "one-row,sign"} {
 		for _, answer := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s:%t", kind, answer), func(t *testing.T) {
 				t.Parallel()
@@ -80,6 +80,32 @@ func TestAPageThatIsNotAsExpectedIsNeverSent(t *testing.T) {
 				t.Errorf("sent %v", sent)
 			}
 		})
+	}
+}
+
+func TestAFocusNobodyCanSeeIsDescribedByNamesAlone(t *testing.T) {
+	t.Parallel()
+	no := false
+	c := dialWith(t, hasty, "first-run:plain", asked(t, &no))
+	c.until("a failure", is("failed"))
+	looks := []string{}
+	for _, e := range c.all {
+		if e.Event == "looked" {
+			looks = append(looks, e.Line)
+		}
+	}
+	if want := []string{"down: nothing", "right: nothing", "down: nothing"}; !slices.Equal(looks, want) {
+		t.Errorf("%q", looks)
+	}
+	focused, first := &Screen{}, &Screen{}
+	first.Write([]byte("> [ ] agree\r\n  \x1b[1;34m[Previous]\x1b[0m   \x1b[1;32m[Done]\x1b[0m"))
+	focused.Write([]byte("  [ ] agree\r\n> \x1b[7;34m Previous \x1b[0m   \x1b[1;32m[Done]\x1b[0m"))
+	before, now := first.View(), focused.View()
+	for button, want := range map[string]string{"Done": "other-changed other-signed", "[Done]": "other-gone"} {
+		b := &Box{Text: "agree", Focus: ">", Button: button, Others: []string{strings.Replace(button, "Done", "Previous", 1)}}
+		if got := now.looks(b, &before); got != want {
+			t.Errorf("%s: %q", button, got)
+		}
 	}
 }
 

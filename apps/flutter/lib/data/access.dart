@@ -99,29 +99,12 @@ class Access {
   Future<Entrance> entrance() async {
     final needsOwner = await Accounts(api).status() == 'claim_required';
     if (needsOwner) return const Entrance(form: AccessForm.claim);
-    final calls = ApiCalls(api);
-    final caps = await calls.capabilities();
     final overview = await owner();
-    final admin = overview != null;
-    final methods = await calls.signInMethods();
-    final local = methods.wordPerch == true;
-    if (!caps.libraryConfigured && !local && methods.oidc == null) {
-      return Entrance(
-        form: admin ? AccessForm.connect : AccessForm.recover,
-        admin: admin,
-      );
-    }
-    final enabled = caps.libraryConfigured && methods.kavita != false;
+    final methods = await ApiCalls(api).signInMethods();
     return Entrance(
-      form: local
-          ? AccessForm.wordPerch
-          : enabled
-          ? AccessForm.password
-          : AccessForm.external,
-      wordPerch: local,
-      admin: admin,
-      resumeSetup: admin && local && overview['readers'] == 0,
-      kavita: enabled,
+      form: AccessForm.signIn,
+      admin: overview != null,
+      resumeSetup: overview != null && overview['readers'] == 0,
       oidc: methods.oidc?.name_,
     );
   }
@@ -130,6 +113,18 @@ class Access {
       api.address(Operation.startOidcSignIn, query: {'intent': 'sign-in'});
 }
 
+Future<String?> libraryName(Api api) async {
+  try {
+    final name = (await api.get(Operation.showcase))['name'];
+    return name is String && name.trim().isNotEmpty ? name.trim() : null;
+  } on ApiFailure {
+    return null;
+  }
+}
+
+String serverPlace(Uri server) =>
+    '${server.authority}${server.path == '/' ? '' : server.path}';
+
 enum OwnerEntry { entered, refused, unissued, limited, malformed }
 
 final _serverCode = RegExp(r'(?<![\w-])[\w-]{43}(?![\w-])');
@@ -137,18 +132,16 @@ String? serverCode(String entry) =>
     _serverCode.firstMatch(entry)?.group(0) ??
     _serverCode.firstMatch(entry.replaceAll(RegExp(r'\s+'), ''))?.group(0);
 
-enum AccessForm { claim, recover, connect, wordPerch, password, key, external }
+enum AccessForm { claim, signIn }
 
 class Entrance {
   const Entrance({
     required this.form,
     this.admin = false,
     this.resumeSetup = false,
-    this.kavita = false,
-    this.wordPerch = false,
     this.oidc,
   });
   final AccessForm form;
-  final bool admin, resumeSetup, kavita, wordPerch;
+  final bool admin, resumeSetup;
   final String? oidc;
 }

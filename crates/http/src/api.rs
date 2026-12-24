@@ -3,9 +3,10 @@
     reason = "a handler hands an unclaimed request back to the fallback router by value; boxing it would allocate on every pass"
 )]
 
+mod access;
 mod account;
+mod account_changes;
 mod admin_access;
-mod admission;
 mod agents;
 mod ai;
 mod ai_accounts;
@@ -44,9 +45,12 @@ mod local;
 pub(crate) use fallback::{Respelled, decoded as decoded_segment};
 mod lists;
 mod marketplace;
+pub use marketplace::{copies_stop_with_a_restore, parts_in_a_backup};
 mod mcp;
 mod metadata;
 mod music;
+mod new_password;
+mod note_pages;
 mod oidc;
 mod opds;
 mod owner;
@@ -66,6 +70,7 @@ mod serve;
 mod served;
 mod sessions;
 mod setup;
+mod setup_progress;
 mod shared;
 mod sign_in;
 mod signed_in;
@@ -74,6 +79,7 @@ mod study;
 mod study_ops;
 pub(crate) mod support;
 mod table;
+mod tidying;
 mod tv;
 mod updates;
 mod upkeep;
@@ -102,7 +108,6 @@ pub struct ApiConfig {
     pub key_file: Option<PathBuf>,
     pub kavita_url: Option<String>,
     pub kavita_ca: Option<PathBuf>,
-    pub admit_readers: bool,
     pub catalog_page_size: u32,
     pub boot: String,
     pub push: wordperch_notify_api::sender::Options,
@@ -119,7 +124,6 @@ pub struct ApiConfig {
 #[derive(Debug, Clone, Default)]
 pub struct Plugins {
     pub folder: PathBuf,
-    pub native_kavita: bool,
     pub shelf: wordperch_plugins_api::market::ShelfSource,
 }
 
@@ -127,11 +131,17 @@ pub struct Plugins {
 pub struct Intelligence {
     pub ai_providers: bool,
     pub comparisons: bool,
+    pub tidying: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Startup {
     pub ai_swept: bool,
+}
+
+pub fn permissions_ready<S: Services>() -> Result<(), String> {
+    use wordperch_permissions_api::Permissions as _;
+    S::Permissions::ready().map_err(|problem| format!("the permission policies can't be used: {problem}"))
 }
 
 impl Startup {
@@ -155,6 +165,7 @@ pub struct Api<S: Services> {
     devices_seen: signed_in::Seen,
     passkeys: S::AccountPasskeys,
     redeemed: wordperch_accounts_api::redeemed::RedeemedCode,
+    password_attempts: wordperch_accounts_api::attempts::Attempts,
     password_slots: Arc<tokio::sync::Semaphore>,
     kavita: std::sync::Mutex<Option<(String, S::KavitaClient)>>,
     oidc_limit: limit::Bucket,
@@ -185,6 +196,7 @@ pub struct Api<S: Services> {
     music: music::State,
     voice: voice::Held,
     queue: jobs::Queue,
+    tidying: tokio::sync::Mutex<()>,
     backups: backups::State,
     copies: copies::State,
     alerts: alerts::State,
@@ -211,6 +223,7 @@ impl<S: Services> Api<S> {
             devices_seen: signed_in::Seen::default(),
             passkeys: S::AccountPasskeys::default(),
             redeemed: wordperch_accounts_api::redeemed::RedeemedCode::default(),
+            password_attempts: wordperch_accounts_api::attempts::Attempts::default(),
             password_slots: Arc::new(tokio::sync::Semaphore::new(2)),
             kavita: std::sync::Mutex::new(None),
             oidc_limit: limit::Bucket::new(60, 60),
@@ -240,6 +253,7 @@ impl<S: Services> Api<S> {
             plugins: plugins::Held::default(),
             updating: marketplace::Updating::default(),
             queue: jobs::Queue::default(),
+            tidying: tokio::sync::Mutex::new(()),
             backups: backups::State::default(),
             copies: copies::State::default(),
             alerts: alerts::State::default(),
@@ -280,6 +294,7 @@ impl<S: Services> Api<S> {
         alerts::spawn(self);
         copies::spawn(self);
         updates::spawn(self);
+        tidying::spawn(self);
         study::spawn_sweep(self);
         push::spawn(self);
         automations::spawn(self);
@@ -301,7 +316,9 @@ impl<S: Services> Api<S> {
         if !Self::keyed(&request) {
             return Ok(request);
         }
-        script_keys::check(self, request).await.map(|(request, _)| request)
+        let (_, key) = script_keys::check(self, request).await?;
+        let refusal = support::error(crate::StatusCode::FORBIDDEN, "api_key_scope");
+        Err(script_keys::logged(self, key, refusal))
     }
 
     pub(crate) fn keyed(request: &Request) -> bool {
@@ -347,6 +364,22 @@ impl<S: Services> Api<S> {
         use wordperch_intelligence_api::threads::Threads as _;
         if let Some(threads) = self.threads.get() {
             let changed = wordperch_intelligence_api::tasks::model::Event::Space(book.to_owned());
+            threads.tasks().announce(reader, changed);
+        }
+    }
+
+    fn pages_changed(&self, reader: &str, change: Option<&str>, pages: Vec<(String, i64)>) {
+        use wordperch_intelligence_api::tasks::store::Tasks as _;
+        use wordperch_intelligence_api::threads::Threads as _;
+        let Some(threads) = self.threads.get() else {
+            return;
+        };
+        for (page, revision) in pages {
+            let changed = wordperch_intelligence_api::tasks::model::Event::Notebook {
+                page,
+                revision,
+                change: change.map(str::to_owned),
+            };
             threads.tasks().announce(reader, changed);
         }
     }

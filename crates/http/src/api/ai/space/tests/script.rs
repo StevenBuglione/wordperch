@@ -3,15 +3,16 @@ use std::sync::{Arc, Mutex, Weak};
 
 use serde_json::{Value, json};
 use tokio::sync::Notify;
-use wordperch_intelligence::providers::accounts::Entry;
-use wordperch_intelligence::providers::readers::ReaderProviders;
 use wordperch_intelligence_api::gate::Usage;
-use wordperch_intelligence_api::providers::task::{Citation, Draft, TaskRequest, TaskResult};
-use wordperch_intelligence_api::providers::turns::{ToolFn, Turns as _, Used};
-use wordperch_intelligence_api::providers::{
+use wordperch_intelligence_api::tasks::model::ToolState;
+use wordperch_providers::accounts::Entry;
+use wordperch_providers::formats::RouterFormat;
+use wordperch_providers::readers::ReaderProviders;
+use wordperch_providers_api::task::{Citation, Draft, TaskRequest, TaskResult};
+use wordperch_providers_api::turns::{ToolFn, Turns as _, Used};
+use wordperch_providers_api::{
     AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, Problem, SignIn,
 };
-use wordperch_intelligence_api::tasks::model::ToolState;
 
 use super::super::super::super::Api;
 use super::super::super::super::ai_turns::Desk;
@@ -24,6 +25,7 @@ pub(in crate::api) enum Step {
     Think(Vec<&'static str>),
     Private(&'static str),
     Held(&'static str, Value),
+    Fill(Value),
     Hang,
     Nothing,
 }
@@ -59,8 +61,8 @@ fn whole(request: &TaskRequest) -> String {
         &request.word,
     ];
     format!(
-        "{texts:?} {:?} {:?} {:?}",
-        request.passages, request.earlier, request.study
+        "{texts:?} {:?} {:?} {:?} {:?}",
+        request.passages, request.earlier, request.study, request.written
     )
 }
 
@@ -108,6 +110,7 @@ impl Scripted {
     async fn step(&self, token: &str, request: &TaskRequest, step: Step) -> String {
         match step {
             Step::Nothing => String::new(),
+            Step::Fill(form) => form.to_string(),
             Step::Private(book) => {
                 let hide = "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES(?,?,1,1)";
                 let store = self.api.upgrade().unwrap().store().unwrap();
@@ -193,8 +196,12 @@ impl AccountProvider for Scripted {
             if text.is_empty() && !silent {
                 text.push_str(&said(&request, &["As you like."]));
             }
+            let draft = match RouterFormat::of(&request).filter(|_| request.written.is_some()) {
+                Some(form) => form.draft(&text, "").ok_or_else(|| Failure::new(Problem::Failed))?,
+                None => draft(&request, text),
+            };
             Ok(TaskResult {
-                draft: draft(&request, text),
+                draft,
                 usage: Usage::default(),
             })
         })

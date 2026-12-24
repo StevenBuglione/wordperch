@@ -14,7 +14,6 @@ pub struct Identity {
     pub role: Option<&'static str>,
     pub sid: Option<String>,
     pub refresh_token: Option<String>,
-    pub email: Option<String>,
     pub groups: Vec<String>,
 }
 

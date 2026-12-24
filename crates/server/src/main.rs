@@ -7,6 +7,7 @@ mod commands;
 mod listening;
 mod password;
 mod relay;
+mod restored;
 
 use std::ffi::OsString;
 use std::fmt::Write as _;
@@ -58,6 +59,7 @@ enum Plugins {
         #[arg(long, value_delimiter = ',')]
         grant: Vec<String>,
     },
+    Shelf,
 }
 
 const KEY_FILE: &str = "library.tink";
@@ -140,7 +142,6 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         kavita_ca: var("WORDPERCH_KAVITA_CA_FILE")
             .filter(|v| !v.trim().is_empty())
             .map(PathBuf::from),
-        admit_readers: var("WORDPERCH_ALLOW_READER_ADMISSION").is_some_and(|v| v == "true"),
         catalog_page_size: var("WORDPERCH_CATALOG_PAGE_SIZE")
             .and_then(|v| v.parse::<i32>().ok())
             .map_or(30, |n| n.clamp(1, 100).unsigned_abs()),
@@ -151,15 +152,11 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         intelligence: wordperch_http::api::Intelligence {
             ai_providers: var("WORDPERCH_AI_PROVIDERS").is_some_and(|v| v.split(',').any(|p| !p.trim().is_empty())),
             comparisons: var("WORDPERCH_MODEL_COMPARISON").as_deref() == Some("true"),
+            tidying: var("WORDPERCH_NOTEBOOK_TIDYING").as_deref() == Some("on"),
         },
         ai: wordperch_http::AiOptions::read(&raw),
         plugins: wordperch_http::api::Plugins {
             folder: plugins,
-            native_kavita: match var("WORDPERCH_KAVITA_ADAPTER").as_deref() {
-                None | Some("wasm") => false,
-                Some("native") => true,
-                Some(_) => anyhow::bail!("WORDPERCH_KAVITA_ADAPTER must be wasm or native"),
-            },
             shelf: wordperch_plugins::shelf::source(&raw),
         },
         upkeep: Upkeep::read(&raw, VERSION.trim()),
@@ -195,6 +192,7 @@ fn main() -> anyhow::Result<ExitCode> {
         Some(Command::Plugins {
             action: Plugins::Install { file, grant },
         }) => install_plugin(&file, &grant),
+        Some(Command::Plugins { action: Plugins::Shelf }) => check_shelf(),
         None => run(),
     }
 }
@@ -271,6 +269,8 @@ fn tell_restore(outcome: Outcome, state: &std::path::Path) {
         Outcome::Nothing => {}
         Outcome::Restored => {
             tracing::info!("the server now runs with the restored backup");
+            let var = |name: &str| std::env::var(name).ok();
+            restored::note_in_the_log(state, &plugins_folder(var("WORDPERCH_PLUGINS_DIR"), state));
             let effects = replace::status(state).and_then(|found| found.effects);
             if effects.is_some_and(|effects| !effects.access_kept) {
                 tracing::warn!("what was revoked since that backup could not be read, so some access may be back");
@@ -305,6 +305,14 @@ fn open_store(folders: &wordperch_store::Folders) -> Result<wordperch_store::Mig
     Ok(migrated)
 }
 
+fn check_shelf() -> anyhow::Result<ExitCode> {
+    let count = restored::shelf()
+        .complete()
+        .map_err(|why| anyhow::anyhow!("the plugins that ship with WordPerch aren't all here: {why}"))?;
+    writeln!(std::io::stdout(), "{count} plugins")?;
+    Ok(ExitCode::SUCCESS)
+}
+
 fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<ExitCode> {
     let bytes = std::fs::read(file).with_context(|| format!("could not read {}", file.display()))?;
     let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
@@ -325,6 +333,7 @@ fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<E
 
 async fn serve(settings: Settings, mut stop: watch::Receiver<bool>, started: Instant) -> anyhow::Result<Ended> {
     let restart = settings.api.upkeep.restart.clone();
+    wordperch_http::api::permissions_ready::<wordperch_server::Wired>().map_err(anyhow::Error::msg)?;
     let startup = wordperch_http::api::Startup::before_serving::<wordperch_server::Wired>(&settings.api);
     let listener = listening::listen(settings.bind)
         .await

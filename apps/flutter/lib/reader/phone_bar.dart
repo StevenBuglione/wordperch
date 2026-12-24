@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -64,6 +65,7 @@ class _ScrollingPhoneBar extends State<ScrollingPhoneBar> {
         back: widget.back,
         player: widget.player,
         fold: widget.fold,
+        squeeze: scroll.squeeze,
       ),
     );
   }
@@ -81,8 +83,10 @@ class PhoneBar extends StatelessWidget {
     required this.back,
     this.player,
     this.fold,
+    this.squeeze,
   });
   final ValueNotifier<double>? fold;
+  final ValueListenable<double>? squeeze;
   final Widget nav;
   final Widget Function(double)? player;
   final Destination dest;
@@ -95,6 +99,7 @@ class PhoneBar extends StatelessWidget {
       compact: compact,
       player: player,
       fold: fold,
+      squeeze: squeeze,
       nav: nav,
       start: searching
           ? (
@@ -130,8 +135,10 @@ class _ListeningBar extends StatefulWidget {
     required this.start,
     required this.end,
     required this.fold,
+    required this.squeeze,
   });
 
+  final ValueListenable<double>? squeeze;
   final ValueNotifier<double>? fold;
   final bool compact;
   final Widget Function(double)? player;
@@ -144,12 +151,22 @@ class _ListeningBar extends StatefulWidget {
 }
 
 class _ListeningBarState extends State<_ListeningBar>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final _position = AnimationController.unbounded(
     vsync: this,
     value: widget.fold?.value ?? (widget.compact ? 1 : 0),
   )..addListener(_tell);
+  late final _squeeze = AnimationController.unbounded(vsync: this, value: 0);
   bool _reduced = false;
+
+  void _press() {
+    final to = widget.squeeze?.value ?? 0;
+    if (_reduced || to > 0) {
+      _squeeze.value = _reduced ? 0 : to;
+    } else {
+      _squeeze.spring(0, UiSpring.turn, still: false);
+    }
+  }
 
   void _tell() {
     final fold = widget.fold;
@@ -167,6 +184,7 @@ class _ListeningBarState extends State<_ListeningBar>
   @override
   void initState() {
     super.initState();
+    widget.squeeze?.addListener(_press);
     if (_position.value != (widget.compact ? 1 : 0)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _move();
@@ -187,12 +205,18 @@ class _ListeningBarState extends State<_ListeningBar>
   @override
   void didUpdateWidget(_ListeningBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.squeeze != oldWidget.squeeze) {
+      oldWidget.squeeze?.removeListener(_press);
+      widget.squeeze?.addListener(_press);
+    }
     if (widget.compact == oldWidget.compact) return;
     _move();
   }
 
   @override
   void dispose() {
+    widget.squeeze?.removeListener(_press);
+    _squeeze.dispose();
     _position.dispose();
     super.dispose();
   }
@@ -270,63 +294,72 @@ class _ListeningBarState extends State<_ListeningBar>
         row: Rect.lerp(row, PortraitDock.tucked, tucked)!.deflate(18 * gone),
         full: width - PortraitDock.lift,
         search: writing > 0 ? null : PortraitDock.search(width, t),
-        folded: 1 - (1 - PortraitDock.shrink(t)) * (1 - tucked),
+        folded: 1 - (1 - PortraitDock.gather(t)) * (1 - tucked),
         presence: 1 - gone,
         melt: math.max(PortraitDock.melt(t), PortraitDock.melt(writing)),
       );
     }
 
+    final high = player == null ? PortraitDock.tabs : PortraitDock.expanded;
     return GlassGroup(
-      child: SizedBox(
-        height: player == null ? PortraitDock.tabs : PortraitDock.expanded,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: PortraitDock.tabs,
-              child: PhoneTabFold(
-                motion: motion,
-                places: places,
-                start: yielding == null || !yielding.writing
-                    ? widget.start
-                    : (
-                        title: context.words.composerShowTabs,
-                        icon: widget.start.icon,
-                        open: yielding.open,
-                        selected: true,
-                      ),
-                child: widget.nav,
+      child: AnimatedBuilder(
+        animation: _squeeze,
+        builder: (context, bar) => Transform.scale(
+          scale: 1 - (1 - PortraitDock.squeezed) * _squeeze.value,
+          alignment: Alignment(0, 1 - PortraitDock.tabs / high),
+          child: bar,
+        ),
+        child: SizedBox(
+          height: high,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: PortraitDock.tabs,
+                child: PhoneTabFold(
+                  motion: motion,
+                  places: places,
+                  start: yielding == null || !yielding.writing
+                      ? widget.start
+                      : (
+                          title: context.words.composerShowTabs,
+                          icon: widget.start.icon,
+                          open: yielding.open,
+                          selected: true,
+                        ),
+                  child: widget.nav,
+                ),
               ),
-            ),
-            if (player != null)
-              AnimatedBuilder(
-                animation: motion,
-                builder: (context, _) {
-                  final t = _position.value;
-                  final at = PortraitDock.player(t);
-                  final left = 1 - const Interval(0, .42).transform(turn());
-                  return Positioned(
-                    bottom: at.bottom - 10 * (1 - left),
-                    left: at.inset,
-                    right: at.inset,
-                    child: left <= 0
-                        ? const SizedBox.shrink()
-                        : IgnorePointer(
-                            ignoring: left < 1,
-                            child: GlassFade(
-                              left,
-                              child: player(
-                                PortraitDock.shrink(t).clamp(0.0, 1.0),
+              if (player != null)
+                AnimatedBuilder(
+                  animation: motion,
+                  builder: (context, _) {
+                    final t = _position.value;
+                    final at = PortraitDock.player(t);
+                    final left = 1 - const Interval(0, .42).transform(turn());
+                    return Positioned(
+                      bottom: at.bottom - 10 * (1 - left),
+                      left: at.inset,
+                      right: at.inset,
+                      child: left <= 0
+                          ? const SizedBox.shrink()
+                          : IgnorePointer(
+                              ignoring: left < 1,
+                              child: GlassFade(
+                                left,
+                                child: player(
+                                  PortraitDock.narrow(t).clamp(0.0, 1.0),
+                                ),
                               ),
                             ),
-                          ),
-                  );
-                },
-              ),
-          ],
+                    );
+                  },
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -370,9 +403,7 @@ class _DockCircle extends StatelessWidget {
         child: Center(
           child: NavigationMark(
             button.icon,
-            button.selected
-                ? tabTint(Tones.of(context))
-                : Tones.of(context).ink,
+            button.selected ? chosenTabColor(context) : Tones.of(context).ink,
             25,
           ),
         ),

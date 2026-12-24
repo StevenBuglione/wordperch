@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -12,7 +14,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Each AI provider this reader may sign in to with their own account, and whether they are connected. A paired TV sees the same, read-only. Only providers the operator turned on are listed. No token is ever returned.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -40,7 +42,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Whether this reader may talk with a live voice now, and if not, why. It describes the agent Talk would use; /api/v2/me/voice/agents lists them all. The session itself is the WebSocket at /api/v2/me/voice/live, from a trusted origin: the device opens with the book and its place, the server takes the passage from its own copy within what the reader has read, and speech is passed on only in a listening window the reader opened. Speech both ways is binary frames of 24 kHz 16-bit mono PCM. The server's text frames are connected, heard and answer (pieces as they come, then final with the whole line), action, dropped or denied with a code and reason, and ended. Nothing is recorded; the reader's history keeps one receipt with its start and end.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -75,7 +77,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Signs this reader out of the provider and removes the token held on the server. Readers only; a TV gets 403.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[
@@ -113,7 +115,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "The terms for sending text off this server through the reader's own key, and their consent if given (#17). Readers only; a TV gets 403. Sends nothing to the provider.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -139,7 +141,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Allows the provider once, or changes the spend bounds. Bounds outside the range, or bounds for a provider that reports no cost, are intelligence_spend_invalid (422); a stale revision is intelligence_conflict.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -175,7 +177,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Withdraws consent: nothing more is sent through the provider until the reader allows it again. The key still works at the provider.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -206,7 +208,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Starts the provider's own sign-in for this reader on this device (web, phone, tablet or desktop; the X-WordPerch-Surface header names which). A device-code provider returns userCode and finishes by itself; otherwise the reader pastes the provider's code back. A TV gets 403.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[
@@ -255,7 +257,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "How this reader's device-code sign-in stands while they finish at the provider. A flow that isn't the caller's reads as cancelled.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -280,7 +282,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Passes the provider's one-time code once to this reader's sign-in. For a device-code sign-in the code is empty, and the answer waits until the provider has approved or refused. Only the account category comes back.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -313,7 +315,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "cancelAiSignIn",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -343,7 +345,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Records that this reader read the provider's disclosure and agreed to it, and confirmed being 18 or older if it asks. A sign-in and every task are refused with agreement_required until then, and again when the disclosure changes. Disconnecting forgets it.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -379,7 +381,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Keeps this reader's own answer to what the program's maker asks (#320), which WordPerch passes on when they first talk with it. Refused with agreement_changed for another version, or once the program took the answer or the reader's account already holds one. Only for the reader who may use the program's voice. Disconnecting forgets it.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -415,7 +417,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "A single-use, short-lived reference for the Scan to sign in QR code. It carries no token, code or personal data and is bound to this reader. A paired TV may make one for the reader who approved it; only that reader's phone can redeem it.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -452,7 +454,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The phone that scanned the QR code starts the provider's sign-in there. A different reader, a reused or expired reference, or a TV is refused.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: Some(Body {
                 required: true,

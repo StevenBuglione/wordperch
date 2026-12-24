@@ -17,12 +17,16 @@ bool floatingTray(BuildContext context) {
 bool roomyTray(BuildContext context) =>
     floatingTray(context) && MediaQuery.sizeOf(context).width >= 380;
 
-Future<void> showReadingTray(BuildContext context, Widget content) {
+Future<void> showReadingTray(
+  BuildContext context,
+  Widget content, {
+  Widget Function(Widget tray)? dress,
+}) {
   final phone = floatingTray(context);
   return showReaderSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
-    barrierColor: phone ? const Color(0x80000000) : const Color(0x44000000),
+    barrierColor: phone ? const Color(0x52000000) : const Color(0x44000000),
     sheetAnimationStyle: AnimationStyle(
       duration: motion(context, phone ? 460 : 320),
       reverseDuration: motion(context, phone ? 310 : 245),
@@ -30,23 +34,16 @@ Future<void> showReadingTray(BuildContext context, Widget content) {
     constraints: BoxConstraints(maxWidth: displayOf(context).short ? 760 : 540),
     builder: (context) {
       final floating = floatingTray(context);
-      final panel = GlassSurface(
-        radius: floating ? UiCorner.floating : UiCorner.sheet,
-        child: Material(
-          color: floating
-              ? Colors.transparent
-              : Tones.of(context).raised.withValues(alpha: .34),
-          child: floating
-              ? SafeArea(
-                  top: false,
-                  minimum: EdgeInsets.only(
-                    bottom: roomyTray(context) ? 40 : 24,
-                  ),
-                  child: content,
-                )
-              : content,
-        ),
+      final tray = _Tray(
+        floating
+            ? SafeArea(
+                top: false,
+                minimum: EdgeInsets.only(bottom: roomyTray(context) ? 40 : 24),
+                child: content,
+              )
+            : content,
       );
+      final panel = dress?.call(tray) ?? tray;
       return floating
           ? Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
@@ -58,6 +55,31 @@ Future<void> showReadingTray(BuildContext context, Widget content) {
             );
     },
   );
+}
+
+class _Tray extends StatelessWidget {
+  const _Tray(this.child);
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final raised = Tones.of(context).raised;
+    final radius = floatingTray(context) ? UiCorner.floating : UiCorner.sheet;
+    if (displayOf(context).mobile) {
+      return Material(
+        color: raised,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        child: child,
+      );
+    }
+    return GlassSurface(
+      radius: radius,
+      child: Material(color: raised.withValues(alpha: .34), child: child),
+    );
+  }
 }
 
 class ReadingTray extends StatelessWidget {

@@ -137,7 +137,17 @@ async fn how_long_the_books_tools_take_on_a_large_book() {
         book_tools::search(&scope, "keeper lighthouse", ROOM).unwrap()
     });
     timed("get_chapter", || {
-        book_tools::chapter(&scope, place - 1, 0, 12_000, ROOM).unwrap()
+        book_tools::chapter(
+            &scope,
+            place - 1,
+            0,
+            book_tools::Page {
+                chars: 12_000,
+                bytes: None,
+            },
+            ROOM,
+        )
+        .unwrap()
     });
     timed("xray, a first name", || book_tools::xray(&scope, "Wren").unwrap());
     timed("xray, a full name", || book_tools::xray(&scope, &two).unwrap());

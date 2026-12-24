@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -13,7 +15,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "The reader's automations (#108) and what this server lets them automate. Reader sessions only.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -37,7 +39,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Adds an automation. A webhook's signing secret is returned this once; a Readwise token is never returned. Both are sealed at rest.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -87,7 +89,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Pauses or resumes the automation, renames it, or changes its events. Waiting events it no longer takes are skipped.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -121,7 +123,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "automationDelete",
                 summary: None,
                 description: Some("Deletes the automation and what it still had to send."),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -152,7 +154,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The automation's latest sends, newest first: the reader's receipt of each outbound transfer.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[
@@ -186,7 +188,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "automationTest",
             summary: None,
             description: Some("Checks the automation can reach its target without sending the reader's data."),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[
@@ -221,7 +223,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "automationRetry",
             summary: None,
             description: Some("Puts the automation's failed sends back in its queue, in order."),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[

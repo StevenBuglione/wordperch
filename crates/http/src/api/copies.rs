@@ -14,12 +14,13 @@ use wordperch_backup_storage_api::{
 use wordperch_contract::types as t;
 use wordperch_crypto::copies::{Mistake, RecoveryKey};
 use wordperch_crypto::tink::Aead;
-use wordperch_plugins_api::host::Host as _;
+use wordperch_plugins_api::host::{Host as _, S3_STORAGE};
 use wordperch_store::now;
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, ok};
-use super::backups::{Listing, listed, refuse, signed_in_owner};
+use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
+use super::backups::{Listing, listed, refuse};
+use super::marketplace::need;
 use super::support::private_json;
 use crate::Services;
 
@@ -242,20 +243,30 @@ async fn saved<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Place>, Stop> {
 }
 
 async fn storage<S: Services>(api: &Arc<Api<S>>, place: &Place) -> Result<Arc<dyn Storage>, Problem> {
-    let host = api.plugin_host().await.ok_or(Problem::Failed)?;
-    host.backup_storage(place).await.map_err(|failure| {
+    if need(api, S3_STORAGE).await.is_some() {
+        return Err(Problem::NoPlugin);
+    }
+    let host = api.plugin_host().await.ok_or(Problem::NoPlugin)?;
+    host.backup_storage(S3_STORAGE, place).map_err(|failure| {
         tracing::info!(%failure, "The backup storage could not be opened");
         Problem::from(&failure)
     })
 }
 
+fn unopened(problem: Problem) -> Stop {
+    if problem == Problem::NoPlugin {
+        trouble(problem)
+    } else {
+        refuse(StatusCode::UNPROCESSABLE_ENTITY, "storage_address_refused")
+    }
+}
+
 async fn set<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    signed_in_owner(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let change: t::BackupStorageChange = call.json(MOST, "invalid_backup_storage").await?;
     let keys = keys(api)?;
     let place = entered(api, change).await?;
-    let opened = storage(api, &place).await;
-    let opened = opened.map_err(|_| refuse(StatusCode::UNPROCESSABLE_ENTITY, "storage_address_refused"))?;
+    let opened = storage(api, &place).await.map_err(unopened)?;
     S::BackupStorage::check(&*opened).await.map_err(trouble)?;
     let shown = api
         .db(move |store| store.write(|tx| S::BackupStorage::enter(tx, &keys, &place)))
@@ -272,7 +283,7 @@ async fn replied<S: Services>(api: &Arc<Api<S>>, shown: Option<Shown>) -> Result
 }
 
 async fn delete<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    signed_in_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     api.db(|store| store.write(|tx| S::BackupStorage::forget(tx))).await?;
     api.copies.changed();
     api.alerts.look();
@@ -284,7 +295,7 @@ fn not_set_up() -> Stop {
 }
 
 async fn renew<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    signed_in_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     let keys = keys(api)?;
     let shown = api
         .db(move |store| store.write(|tx| S::BackupStorage::renew(tx, &keys)))
@@ -293,7 +304,7 @@ async fn renew<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response
 }
 
 async fn confirm<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    signed_in_owner(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let typed: t::RecoveryKeyConfirmation = call.json(MOST, "invalid_recovery_key").await?;
     let keys = keys(api)?;
     let confirmed = api
@@ -315,7 +326,7 @@ async fn confirm<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
 }
 
 async fn copy<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    signed_in_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     let on = api
         .db(|store| store.read(|db| Ok(S::BackupStorage::status(db)?.is_some_and(|status| status.on))))
         .await?;
@@ -345,12 +356,11 @@ async fn looked_in<S: Services>(
         Some(change) => entered(api, change).await?,
         None => saved(api).await?.ok_or_else(not_set_up)?,
     };
-    let opened = storage(api, &place).await;
-    opened.map_err(|_| refuse(StatusCode::UNPROCESSABLE_ENTITY, "storage_address_refused"))
+    storage(api, &place).await.map_err(unopened)
 }
 
 async fn find<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    signed_in_owner(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let search: t::BackupCopySearch = call.json(MOST, "invalid_backup_storage").await?;
     let key = typed(&search.recovery_key)?;
     let storage = looked_in(api, search.storage).await?;

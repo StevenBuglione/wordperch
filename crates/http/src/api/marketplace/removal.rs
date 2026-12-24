@@ -3,11 +3,11 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::vault::Vault as _;
-use wordperch_intelligence_api::providers::accounts::Accounts as _;
-use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
 use wordperch_plugins_api::host::Host as _;
 use wordperch_plugins_api::market::Market as _;
 use wordperch_plugins_api::registry::Registries as _;
+use wordperch_providers_api::accounts::Accounts as _;
+use wordperch_providers_api::readers::ReaderProviders as _;
 use wordperch_store::now;
 
 use super::items::Programs;
@@ -27,7 +27,11 @@ pub(super) async fn remove<S: Services>(
 ) -> Result<(), Stop> {
     let offer = items::offer(plugins, id, None).await?.ok_or_else(not_found)?;
     if offer.item.installed.is_none() {
-        return Err(not_found());
+        if offer.item.missing != Some(true) {
+            return Err(not_found());
+        }
+        let keep = sign_ins != Some("delete");
+        return plugins.market.forget_missing(id, keep).map_err(refused);
     }
     let program = offer.program;
     let keep = match (sign_ins, &program) {

@@ -44,6 +44,8 @@ def verify(browser):
         apk.write_bytes(b"device package sentinel")
         # Build 200 carries the server under test, standing in for its Nix store path and kept by its root.
         store = packaged_server(root / "store")
+        # A Nix server has its plugins in its own share folder, where the release looks for them.
+        (store / "share").symlink_to("rust/share")
         release["ROOTS"].mkdir()
         release["server_root"](200).symlink_to(store)
         with TemporaryDirectory(dir=root) as src:
@@ -65,7 +67,7 @@ def verify(browser):
                             release["check_reader_response"](connection, name, asset, compressed=True)
 
             check_delivery()
-            _, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, cookie = wp.sign_in()
             name, value = cookie.split("=", 1)
             ctx = browser.new_context(viewport={"width": 1440, "height": 900}, storage_state={
                 "cookies": [], "origins": [{"origin": wp.origin, "localStorage": [

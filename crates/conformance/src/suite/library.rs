@@ -4,14 +4,17 @@ use anyhow::{bail, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
 
+use super::music::quietly;
 use super::owner::owner_body_refusals;
-use super::{Context, Scenario, cookie, refused, text};
+use super::plugins::install;
+use super::{Context, Scenario, refused, text};
 use crate::client::As;
 use crate::json::Lookup as _;
 
 const CONNECT: &str = "/api/v2/admin/library";
 const PREVIEW: &str = "/api/v2/admin/library/replacement/preview";
 const ACTIVATE: &str = "/api/v2/admin/library/replacement/activate";
+const KAVITA: &str = "wordperch-kavita";
 const ADMIN: &str = "synthetic-admin";
 const MOVED: &str = "synthetic-admin-moved";
 const READER: &str = "synthetic-reader";
@@ -138,26 +141,9 @@ fn replacement_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn sign_in(cx: &Context<'_>) -> anyhow::Result<String> {
-    let owner = cx.owner_cookie();
-    let invited = cx
-        .client
-        .post(
-            As::Cookie(&owner),
-            "/api/v2/admin/reader-invitations",
-            &json!({"upstreamName": "reader"}),
-        )?
-        .expect(201)?;
-    let code = text(invited.json()?, "code")?;
-    cx.pace("reader-sign-in", 1)?;
-    let signed = cx
-        .client
-        .post(
-            As::Nobody,
-            "/api/v2/auth/kavita",
-            &json!({"key": READER, "invitation": code}),
-        )?
-        .expect(200)?;
-    cookie(&signed, "wordperch-reader")
+    let session = cx.enroll(&cx.owner_cookie(), "reader")?;
+    cx.connect(&session, READER)?;
+    Ok(session)
 }
 
 fn library_reads(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {
@@ -192,6 +178,14 @@ fn connect_fresh(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let post = |path: &str, body: Value| cx.client.post(As::Cookie(&owner), path, &body);
     let kavita = &cx.descriptor.kavita;
+    refused(&post(CONNECT, configuration(kavita, ADMIN))?, 409, "library_plugin_off")?;
+    let client = cx.client.unrecorded()?;
+    install(
+        &quietly(cx, &client),
+        KAVITA,
+        KAVITA,
+        &["library:provide", "library:write"],
+    )?;
     refused(
         &post(PREVIEW, configuration(kavita, ADMIN))?,
         409,
@@ -236,8 +230,6 @@ fn replace(cx: &Context<'_>) -> anyhow::Result<()> {
     let done = activate(ADMIN)?.expect(200)?;
     ensure!(done.json()? == &json!({"generation": 2}), "{}", done.json()?);
     ensure!(activate(ADMIN)?.expect(200)?.json()? == &json!({"generation": 2}));
-    let old = cx.state.get("fresh reader").unwrap_or_default();
-    refused(&cx.client.get(As::Cookie(&old), "/api/v2/me")?, 401, "sign_in_required")?;
     let libraries = cx
         .client
         .get(As::Cookie(&owner), "/api/v2/admin/libraries")?
@@ -247,7 +239,14 @@ fn replace(cx: &Context<'_>) -> anyhow::Result<()> {
         "{}",
         libraries.json()?
     );
-    let reader = sign_in(cx)?;
+    let reader = cx.state.get("fresh reader").unwrap_or_default();
+    let me = cx.client.get(As::Cookie(&reader), "/api/v2/me")?.expect(200)?;
+    ensure!(
+        me.json()?.at("libraryAvailable") == false,
+        "the replaced library stayed: {}",
+        me.json()?
+    );
+    cx.connect(&reader, READER)?;
     library_reads(cx, &reader)?;
     empty_wall(cx)?;
     refused(

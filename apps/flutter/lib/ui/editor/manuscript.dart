@@ -23,6 +23,7 @@ class Manuscript extends ChangeNotifier {
   }
   final TextEditingController projection;
   final af.EditorState state;
+  String? hint;
   late final StreamSubscription<Object?> _updates;
   bool _sync = false;
   af.Selection? _remembered;

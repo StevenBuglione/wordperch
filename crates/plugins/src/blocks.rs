@@ -122,7 +122,7 @@ pub(crate) fn from_shelf(store: &Store, found: &Blocked, keys: &Keys, now: i64) 
 }
 
 fn read(db: &Connection) -> Result<Blocks, StoreError> {
-    let mut statement = db.prepare("SELECT source, body FROM plugin_block_list ORDER BY source")?;
+    let mut statement = db.prepare_cached("SELECT source, body FROM plugin_block_list ORDER BY source")?;
     let rows = statement.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
     let mut lists = Vec::new();
     for row in rows {
@@ -130,7 +130,8 @@ fn read(db: &Connection) -> Result<Blocks, StoreError> {
         let list = parse(body.as_bytes()).map_err(|_| StoreError::Sqlite(rusqlite::Error::InvalidQuery))?;
         lists.push((source, list));
     }
-    let mut statement = db.prepare("SELECT plugin_id, sha256, registry_id, key_id FROM plugin_registry_install")?;
+    let mut statement =
+        db.prepare_cached("SELECT plugin_id, sha256, registry_id, key_id FROM plugin_registry_install")?;
     let origins = statement
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
         .collect::<Result<_, _>>()?;

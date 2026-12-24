@@ -1,9 +1,9 @@
 """Browser-only owner screens. All writes are confined to disposable data."""
 import re
 
-from playwright.sync_api import sync_playwright, expect
+from browser import expect, sync_playwright
 
-from flutter_reader import administration, accessible, button, click, reading_server
+from flutter_reader import administration, accessible, button, click, reading_server, scroll_to
 
 
 def verify(browser, width, height):
@@ -55,7 +55,7 @@ def verify(browser, width, height):
             expect(button(page, "I’m done")).to_have_count(0)
             assert wp.request("admin/setup", session=owner)[0]["dismissed"] is True
         visit("Libraries", "Review new library")
-        visit("Readers and devices", "Invite a WordPerch reader")
+        visit("Readers and devices", "Invite a reader")
         click(page, "Permissions")
         see("All their libraries")
         download = page.get_by_role("switch", name="Download books")
@@ -80,11 +80,11 @@ def verify(browser, width, height):
         visit("AI and X-Ray", "Add or remove an AI")
         visit("Plugins", "ChatGPT")
         if phone:
-            see("open Advanced, then Custom plugins")
+            scroll_to(page, page.get_by_text("open Advanced, then Custom plugins", exact=False).first)
             visit("Custom plugins", "Install plugin")
             see("Add registry")
         else:
-            page.get_by_role("button", name=re.compile("^Custom plugins")).first.click()
+            scroll_to(page, page.get_by_role("button", name=re.compile("^Custom plugins")).first).click()
             see("Install plugin")
             see("Add registry")
             click(page, "Back")
@@ -115,11 +115,12 @@ def verify(browser, width, height):
             expect(copies).to_have_accessible_name(re.compile(r"10 GB"))
             assert admin("settings")["offlineCacheGb"] == 10
         guest = browser.new_page(viewport={"width": width, "height": height})
-        guest.goto(wp.origin + "/reader/?invite=synthetic-code")
+        code = "synthetic-code-" * 3
+        guest.goto(wp.origin + "/reader/?invite=wp-" + code[:43])
         accessible(guest)
         expect(guest.get_by_role("textbox", name="Invitation code")).to_be_visible()
-        assert "synthetic-code" not in guest.url
-        expect(guest.get_by_role("button", name="Administration")).to_have_count(0)
+        assert "synthetic-code" not in guest.url and "Kavita" not in guest.locator("body").aria_snapshot()
+        expect(guest.get_by_role("button", name="Your server")).to_have_count(0)
         guest.context.close()
         assert not errors, errors
         page.context.close()

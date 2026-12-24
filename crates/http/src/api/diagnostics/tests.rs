@@ -378,7 +378,7 @@ async fn a_server_started_in_development_mode_keeps_it_on_for_its_owner() {
     house
         .db
         .execute(
-            "INSERT INTO admin_account(singleton,principal_id,linked_at) SELECT 1,principal_id,1 FROM reader_account",
+            "INSERT INTO admin_account(principal_id,linked_at) SELECT principal_id,1 FROM reader_account",
             [],
         )
         .unwrap();
@@ -447,10 +447,12 @@ async fn a_slow_or_failed_request_is_kept_under_the_apps_trace() {
 fn no_ai_tool_offers_what_was_recorded() {
     use wordperch_mcp_api::tools::{Offers, Tools};
     let every = Offers {
+        nothing: false,
         book: true,
         acts: true,
         chats: true,
         passage: true,
+        pages: true,
     };
     let names = <crate::Tested as crate::Services>::McpTools::turn_names(every);
     assert!(names.len() > 5);
