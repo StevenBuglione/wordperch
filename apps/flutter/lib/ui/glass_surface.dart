@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'access_scope.dart';
 import 'adaptive.dart';
 import 'glass_pane.dart';
-import 'ground.dart';
 import 'ground_sheet.dart';
 import 'tones.dart';
 
@@ -109,85 +108,6 @@ class _GlassSurfaceState extends State<GlassSurface> {
       ),
     );
   }
-}
-
-class _TurningInk extends StatelessWidget {
-  const _TurningInk(this.pale, {required this.child});
-  final ValueNotifier<bool> pale;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final around = Tones.of(context);
-    return Groundless(
-      child: ValueListenableBuilder(
-        valueListenable: pale,
-        child: child,
-        builder: (context, pale, child) {
-          final tones = around.onGlass(pale: pale);
-          return ToneScope(
-            tones,
-            around: around,
-            child: IconTheme.merge(
-              data: tones == around
-                  ? const IconThemeData()
-                  : IconThemeData(color: tones.ink),
-              child: child!,
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class VeilInk extends StatefulWidget {
-  const VeilInk({required this.child, super.key});
-  final Widget child;
-
-  @override
-  State<VeilInk> createState() => _VeilInkState();
-}
-
-class _VeilInkState extends State<VeilInk> implements GroundWatcher {
-  GroundView? _view;
-  ValueNotifier<bool>? _pale;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _view?.remove(this);
-    _view = GroundSheet.of(context)?..add(this);
-  }
-
-  @override
-  void dispose() {
-    _view?.remove(this);
-    _pale?.dispose();
-    super.dispose();
-  }
-
-  @override
-  void look(GroundView view, Duration now) {
-    final box = context.findRenderObject(), sheet = view.box;
-    if (sheet == null || box is! RenderBox || !box.attached || !box.hasSize) {
-      return;
-    }
-    final spot = MatrixUtils.transformPoint(
-      box.getTransformTo(sheet),
-      box.size.center(Offset.zero),
-    );
-    final light = view.lightAt<Veil>(spot);
-    _pale?.value = light == null
-        ? Tones.of(context) == Tones.paper
-        : light > .5;
-  }
-
-  @override
-  Widget build(BuildContext context) => _TurningInk(
-    _pale ??= ValueNotifier(Tones.of(context) == Tones.paper),
-    child: widget.child,
-  );
 }
 
 class GlassFade extends InheritedWidget {

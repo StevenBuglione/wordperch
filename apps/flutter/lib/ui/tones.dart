@@ -79,11 +79,6 @@ enum Tones {
     return tones.resolve(token);
   }
 
-  Tones onGlass({required bool pale}) => switch (this) {
-    paper => pale ? paper : phoneDark,
-    _ => pale ? paper : this,
-  };
-
   Color surface(BuildContext context) =>
       AccessScope.opaque(context) ? Color.alphaBlend(control, raised) : control;
   Color resolve(Color token) {

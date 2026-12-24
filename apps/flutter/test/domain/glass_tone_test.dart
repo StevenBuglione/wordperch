@@ -152,34 +152,35 @@ void main() {
     expect(tone.settled, isTrue);
   });
 
-  test('the top fade adapts to the page as the iPhone does', () {
-    double behindClock(double grey, TopVeil veil, double page) =>
-        255 * veil.over(grey / 255, page: page / 255, share: 1);
-    for (final (grey, shown) in [(0.0, 19.0), (128.0, 63.0), (255.0, 183.0)]) {
-      expect(
-        behindClock(grey, TopVeil.night(grey / 255), 22),
-        closeTo(shown, 1.5),
-      );
-    }
-    for (final (grey, light, shown) in [
-      (0.0, 0.0, 0.0),
-      (128.0, 0.0, 95.0),
-      (240.0, 0.0, 178.0),
-      (255.0, 1.0, 239.0),
+  test('the top fade leaves as much of the page as iOS 27.2 does', () {
+    for (final (tone, black, white) in [
+      (TopVeil.night, 21, 123),
+      (TopVeil.day, 129, 255),
     ]) {
-      expect(behindClock(grey, TopVeil.day(light), 240), closeTo(shown, 1.5));
+      double behind(double grey) => tone.over(grey, page: .5, share: 1);
+      expect(255 * (behind(1) - behind(0)), closeTo(white - black, 1.5));
     }
   });
 
-  test('the top fade turns late and turns back later', () {
-    var pale = false;
-    expect(
-      [
-        for (final grey in [40.0, 200.0, 230.0, 200.0, 140.0])
-          pale = TopVeil.paler(pale: pale, mean: grey / 255),
-      ],
-      [false, false, true, true, false],
-    );
+  test('the top fade never changes a plain page', () {
+    for (final tone in [TopVeil.night, TopVeil.day]) {
+      expect(tone.over(.3, page: .3, share: 1), closeTo(.3, 1e-9));
+    }
+  });
+
+  test('the top fade is whole behind the title and as soft as Photos', () {
+    const titleFoot = 31.0, photosOnIos27 = 2.9 / 255;
+    expect(TopVeil.share(titleFoot), 1);
+    double white(double down) =>
+        TopVeil.night.over(1, page: .09, share: TopVeil.share(down));
+    for (var down = titleFoot; down <= TopVeil.below; down++) {
+      expect(
+        white(down + 1) - white(down),
+        inInclusiveRange(0, photosOnIos27),
+        reason: '$down points below the clock',
+      );
+    }
+    expect(white(TopVeil.below), 1);
   });
 
   test('the top fade waits until something is behind the clock', () {
