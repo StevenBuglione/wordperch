@@ -143,7 +143,10 @@ class LeafQuote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = LeafLook.of(context);
-    final said = line.words.trim().replaceFirst(RegExp(r'[,;]$'), '…');
+    final said = line.words
+        .trim()
+        .replaceAll(RegExp(r'\s*\n\s*'), '\n')
+        .replaceFirst(RegExp(r'[,;]$'), '…');
     return _Opens(
       line,
       said: said,

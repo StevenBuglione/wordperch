@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wordperch_playground/data/api.dart';
+import 'package:uuid/uuid.dart';
 import 'package:wordperch_playground/data/catch_ups.dart';
 import 'package:wordperch_playground/data/discovery.dart';
 import 'package:wordperch_playground/domain/catch_up.dart';
@@ -26,7 +26,7 @@ void main() {
     expect(first.story.lastLines!.words, startsWith('Only the river'));
     expect(library.returns!.asked, isEmpty);
 
-    final pages = await server.ask('test', operationId()).toList();
+    final pages = await server.ask('test', const Uuid().v4()).toList();
     expect(
       [for (final page in pages) page.answer],
       [CatchUpAnswer.making, CatchUpAnswer.ready],
@@ -73,6 +73,7 @@ void main() {
         await tour.settle(90);
         expect(find.byType(CatchUpLeaf), findsOneWidget);
         expect(asked, hasLength(1));
+        expect(Uuid.isValidUUID(fromString: asked.single), isTrue);
         expect(find.text('Still open'), findsOneWidget);
         await tour.tap('Read on');
         await tour.settle(60);
