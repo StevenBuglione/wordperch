@@ -68,7 +68,7 @@ Everything is in one folder, `~/.local/share/wordperch`, readable only by its ow
 | `kept/` | What was written after a backup that the server went back to |
 | `settings.env` | Optional `WORDPERCH_*` settings, one per line |
 
-Two user units run it: `wordperch.service` is the server, and `wordperch-update.service` carries out a change. Their first line names the installation's folder, and the manager never writes over or removes a unit without it. A user service needs lingering to start with the computer. The manager turns it on, which most distributions allow without a password. If not, the result says so and gives the command.
+Two user units run it: `wordperch.service` is the server, and `wordperch-update.service` carries out a change. Their first line names the installation's folder, and the manager never writes over or removes a unit without it. A user service needs lingering to start with the computer. The manager turns it on. Debian 12 and Ubuntu 24.04 allow that without a password. Fedora 45's cloud image refuses, so the result says so and gives the command for an administrator.
 
 ## An update
 
@@ -119,7 +119,9 @@ If the older version doesn't become ready, the rollback is undone: the newer dat
 
 The version gone back from is recorded, so an automatic update won't choose it again.
 
-AI sign-ins live in the person's own Podman volumes. No step touches them.
+A version that becomes ready and fails later isn't gone back from by itself. `wordperch rollback` does that.
+
+AI sign-ins live in the person's own Podman volumes. No step touches them, or the key in the state folder that their names come from.
 
 ## Removing things
 
@@ -146,10 +148,22 @@ A problem has a stable `code`, what happened, the likely cause, the command that
 
 A command never waits for typing without a terminal.
 
+## The setup code, for part 2
+
+[#344](https://github.com/StevenBuglione/wordperch/issues/344) adds a QR code that the phone app's sign-in page scans. These points are settled:
+
+- It holds a link and nothing else: `https://<server>/reader/#/setup?code=<one-time code>`, as `crates/server/src/commands.rs` builds it, or only the reader's address once the server is set up. The app asks the server for everything else.
+- The iPhone app accepts only `https`. Until the server has a secure address ([#345](https://github.com/StevenBuglione/wordperch/issues/345)), the command says so and prints no QR code.
+- One function returns the link, for people and for `--json`, which also warns that it holds a one-time code. The link is printed beside the QR code, and both read on dark and light terminals.
+- The command can make a fresh code when the old one has expired or been used.
+- The link is never written to a log. Today the server prints its first setup link and code to standard error, and under systemd that is the journal. In #344 a managed installation stops printing it at start, and the command prints it on request. Docker keeps the greeting, because its guide tells people to read it with `docker compose logs`.
+
 ## Where the code is
 
 - [`crates/manager-api`](../../../crates/manager-api): requests, answers, problems, steps and the `Manager` trait. No input or output, so the server's HTTP crate can use it.
 - [`crates/manager`](../../../crates/manager): the work. It prints nothing, reads no terminal and never exits. `tests/manager.rs` in the architecture crate keeps it that way. Everything outside the installation's folder goes through its `Host` trait: systemd, the server's commands and the readiness check. Tests run every step against a stand-in host with real databases.
 - [`crates/manager-cli`](../../../crates/manager-cli): the `wordperch-manager` program: arguments, words and exit statuses.
 
-A bundle comes from a `Source`. A local file is the only one now; releases from GitHub ([#347](https://github.com/StevenBuglione/wordperch/issues/347)) will be another, and everything after it is the same.
+`tests/integration/server_manager.py` runs real bundles in virtual machines made from the distributions' own cloud images, with no internet and no administrator rights. It kills the update service and cuts the power at each step of an update. On December 23, 2026 it passed on Debian 12, Ubuntu 24.04 and Fedora 45, all x86-64.
+
+The library installs from a file on this computer. Releases from GitHub ([#347](https://github.com/StevenBuglione/wordperch/issues/347)) will fetch that file first, and everything after it is the same.
