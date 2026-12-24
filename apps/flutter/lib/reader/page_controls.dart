@@ -525,7 +525,10 @@ class PageControls extends StatelessWidget {
                 ),
                 Padding(
                   padding: EdgeInsets.only(top: compact || short ? 65 : 88),
-                  child: Align(alignment: Alignment.bottomCenter, child: panel),
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: FloatingControls(child: panel),
+                  ),
                 ),
               ],
             ),
