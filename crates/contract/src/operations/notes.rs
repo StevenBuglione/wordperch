@@ -84,6 +84,14 @@ pub(super) const PATHS: &[PathItem] = &[
                         deprecated: false,
                         schema: Schema::Json(r#"{"type": "string"}"#),
                     },
+                    Parameter {
+                        name: "expectedRevision",
+                        location: Location::Query,
+                        required: None,
+                        description: Some("Refuse with note_changed when the note has another revision."),
+                        deprecated: false,
+                        schema: Schema::Json(r#"{"type": "integer", "minimum": 1}"#),
+                    },
                 ],
                 body: None,
                 responses: &[
@@ -92,6 +100,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     error("401"),
                     error("404"),
                     error("409"),
+                    error("422"),
                     error("503"),
                 ],
                 display: Display::No,

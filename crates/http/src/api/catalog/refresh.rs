@@ -3,6 +3,7 @@ use std::sync::Arc;
 use rusqlite::Connection;
 use wordperch_jobs_api::{Queue as _, Submission};
 use wordperch_library_api::catalog::sync::{Sync as _, SyncState};
+use wordperch_library_api::offline::DOWN;
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::{Error, Store, now};
 
@@ -93,10 +94,10 @@ fn synced_lately(last: &SyncState, outdated: bool, now: i64) -> bool {
     let Some(failure) = &last.failure else {
         return false;
     };
-    let wait = if failure == STOPPED_BY_OWNER {
-        FRESH_SECONDS
-    } else {
-        RETRY_SECONDS
+    let wait = match failure.as_str() {
+        STOPPED_BY_OWNER => FRESH_SECONDS,
+        code if DOWN.contains(&code) => return false,
+        _ => RETRY_SECONDS,
     };
     now - last.started_at < wait
 }

@@ -227,6 +227,7 @@ class _BestBook extends StatelessWidget {
                   book,
                   open,
                   height: 44,
+                  room: pageRoom(context, giant ? 36 : 184),
                   label: book.status == 'unread' ? words.libraryReadNow : null,
                 ),
               ],

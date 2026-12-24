@@ -59,6 +59,7 @@ pub(super) async fn open<S: Services>(
         })
         .await?;
     Ok(Upstream {
+        missed: Vec::new(),
         source: reader.clone(),
         others: Vec::new(),
         kavita: S::KavitaClient::local(snapshot),

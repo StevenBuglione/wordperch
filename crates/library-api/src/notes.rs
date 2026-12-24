@@ -150,7 +150,7 @@ pub trait Notes<D: Db> {
         now: i64,
         expected: Option<i32>,
     ) -> Result<Note, D::Failure>;
-    fn delete(db: &D::Conn, principal: &str, id: &str) -> Result<(), D::Failure>;
+    fn delete(db: &D::Conn, principal: &str, id: &str, expected: Option<i32>) -> Result<(), D::Failure>;
     fn discard_draft(db: &D::Conn, principal: &str, id: &str) -> Result<(), D::Error>;
     fn revisions(db: &D::Conn, principal: &str, id: &str) -> Result<Revisions, D::Failure>;
     fn restore(
