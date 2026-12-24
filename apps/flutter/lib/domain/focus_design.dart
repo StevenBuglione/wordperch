@@ -223,19 +223,6 @@ class FocusCollection {
       value.trim().isNotEmpty &&
       value.trim().length <= 128 &&
       !_items.any((t) => t.name?.toLowerCase() == value.trim().toLowerCase());
-  void duplicate(String name) {
-    if (!canName(name)) throw ArgumentError.value(name);
-    _items.insert(FocusPreset.values.length, current.named(name));
-    _selected = FocusPreset.values.length;
-  }
-
-  void removeCopy() {
-    if (current.name == null) return;
-    final preset = current.preset;
-    _items.removeAt(_selected);
-    _selected = preset.index;
-  }
-
   String encode() => jsonEncode({
     'v': 1,
     'own': _own,

@@ -56,6 +56,7 @@ class ReadingTools {
     ),
   );
   Future<void> display(BuildContext context) {
+    if (displayOf(context).mobile) return showThemes(context, session, r);
     if (!r.focus && displayOf(context).readerChrome) {
       return showReadingTray(
         context,
@@ -66,7 +67,7 @@ class ReadingTools {
     return sheet(context, context.words.settingsDisplay, DisplayOptions(r));
   }
 
-  Future<void> themes(BuildContext context) => showThemes(context, session, r);
+  Future<void> themes(BuildContext context) => display(context);
 
   void xray(BuildContext context) => openXray(context, session, book, r);
 }

@@ -233,5 +233,14 @@ class ReadingThumb extends SliderComponentShape {
       thumb,
       Paint()..color = fill ?? sliderTheme.thumbColor!,
     );
+    if (fill != null) {
+      context.canvas.drawRRect(
+        thumb.deflate(.25),
+        Paint()
+          ..color = const Color(0x29000000)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .5,
+      );
+    }
   }
 }
