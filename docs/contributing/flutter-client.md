@@ -505,6 +505,8 @@ iOS picks a dark or light clock to suit the page in both styles. It keeps the st
 
 **The colour behind the clock.** `ClockInk` reads the colour of the page's own surface where it meets the bar, `Shades` adds the dimming of an open sheet, and `wordperchPage` gives the result to the document and to `theme-color`. This happens only in an installed app and also reaches icons people already have. An ordinary tab keeps its colour.
 
+**Turning the phone.** On iOS 27.2, turning an installed app sideways and back leaves the page scrolled by 62 points, although nothing scrolls. iOS 26.5 doesn't do this. `index.html` scrolls back to the top, except while the keyboard or zooming makes the visible part shorter.
+
 Run `python3 tests/integration/flutter_home_screen.py` for the safe areas, the opening and recovery pages and the colour above each page in Chromium. The height iOS gives the page, its keyboard and turning the phone need a simulator or an iPhone.
 
 ### Browser startup and updates

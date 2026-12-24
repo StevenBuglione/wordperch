@@ -85,6 +85,18 @@
       }
     };
     try { wordperchLook(localStorage.getItem('wordperch.mode')); } catch (e) { wordperchLook(null); }
+    // Turned sideways and back, iOS leaves an installed app scrolled by the clock's height, though nothing here scrolls.
+    // The keyboard and zooming move the page on purpose, and both make the visible part shorter, so leave those alone.
+    (() => {
+      const view = window.visualViewport;
+      const settle = () => {
+        const whole = !view || Math.ceil(view.height) >= innerHeight;
+        if (whole && scrollY && document.documentElement.classList.contains('installed')) scrollTo(0, 0);
+      };
+      addEventListener('scroll', settle);
+      addEventListener('resize', () => { settle(); setTimeout(settle, 500); });
+      view?.addEventListener('resize', settle);
+    })();
   </script>
 </head>
 <body>

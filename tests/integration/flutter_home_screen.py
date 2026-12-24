@@ -190,9 +190,31 @@ def opens(browser, origin):
         context.close()
 
 
+def settles(browser, origin):
+    """iOS scrolls an installed app when the phone is turned back upright. It returns, unless a keyboard moved it."""
+    for installed, keyboard, left in ((True, False, 0), (True, True, 62), (False, False, 62)):
+        context = browser.new_context(viewport=UPRIGHT, service_workers="block")
+        context.add_init_script(f"Object.defineProperty(navigator, 'standalone', {{value: {str(installed).lower()}}});"
+                                + ("Object.defineProperty(visualViewport, 'height', {value: 500});" if keyboard else ""))
+        context.route("**/flutter_bootstrap.js", lambda route: route.fulfill(body="", content_type="text/javascript"))
+        page = context.new_page()
+        page.goto(origin + "/reader/")
+        moved = page.evaluate("""async () => {
+            document.documentElement.style.cssText = 'height: 1200px; overflow: visible';
+            document.body.style.cssText = 'height: 1200px; overflow: visible; position: static';
+            scrollTo(0, 62);
+            const first = scrollY;
+            await new Promise(done => setTimeout(done, 300));
+            return [first, scrollY];
+        }""")
+        assert moved == [62, left], (installed, keyboard, moved)
+        context.close()
+
+
 if __name__ == "__main__":
     with reading_server() as (wp, book), sync_playwright() as pw, pw.chromium.launch() as chromium:
         opens(chromium, wp.origin)
+        settles(chromium, wp.origin)
         fills(chromium, wp.origin)
         matches(chromium, wp.origin, book)
         print("The reader fills a Home Screen app and keeps its controls inside the safe areas")
