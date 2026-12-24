@@ -13,7 +13,7 @@ class SymbolView extends StatefulWidget {
     this.symbol, {
     this.size = 24,
     this.color,
-    this.weight = SymbolWeight.medium,
+    this.weight = SymbolWeight.regular,
     this.label,
     super.key,
   });
@@ -80,7 +80,7 @@ class SymbolMorph extends StatelessWidget {
     this.progress, {
     this.size = 24,
     this.color,
-    this.weight = SymbolWeight.medium,
+    this.weight = SymbolWeight.regular,
     super.key,
   });
   final WpSymbol from, to;

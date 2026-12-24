@@ -123,37 +123,37 @@ Strand _bar(double ax, double ay, double bx, double by, [double weight = 1]) =>
 final _poses = <WpSymbol, SymbolPose>{
   WpSymbol.viewFocus: SymbolPose(
     strands: _mirrored(const [
-      ('M12 5.6H7.2', 1),
-      ('M12 12H5.6', 2.54),
-      ('M12 18.4H7.2', 1),
+      ('M12 5.6H4.9', 1),
+      ('M12 12H7.8', 2.4),
+      ('M12 18.4H4.9', 1),
     ]),
   ),
   WpSymbol.viewListen: SymbolPose(
     strands: _mirrored(const [
-      ('M12 4A8.2 8.2 0 0 0 3.8 12.2V15', 1),
-      ('M5.1 15.1V18.1', 2.42),
-      ('M5.1 18.1Q3.8 18.1 3.8 16.8V15', 1),
+      ('M12 4.4A7.8 7.8 0 0 0 4.2 12.2V15.4', 1),
+      ('M5.4 15.4V18', 2.6),
+      ('M5.4 18Q4.2 18 4.2 16.8V15.4', 1),
     ]),
   ),
   WpSymbol.viewPage: SymbolPose(
     strands: _mirrored(const [
-      ('M12 7.1C10.2 5.5 7.5 4.8 4.6 4.8Q2.9 4.8 2.9 6.5V11.2', 1),
-      ('M12 7.1V19.7', 1),
-      ('M12 19.7C10.2 18.1 7.5 17.5 4.5 17.5Q2.9 17.5 2.9 15.9V11.2', 1),
+      ('M12 7.2C10.3 5.9 7.8 5.3 5 5.3Q3.4 5.3 3.4 6.9V11.3', 1),
+      ('M12 7.2V19', 1),
+      ('M12 19C10.3 17.7 7.8 17.2 4.9 17.2Q3.4 17.2 3.4 15.7V11.3', 1),
     ]),
   ),
   WpSymbol.more: SymbolPose(
     strands: [
       for (final x in const [5.5, 18.5])
         for (final lean in const [-.01, .01])
-          _bar(x, 12 + lean, x + .01, 12, 1.81),
-      _bar(11.99, 12, 12.01, 12, 1.81),
+          _bar(x, 12 + lean, x + .01, 12, 2),
+      _bar(11.99, 12, 12.01, 12, 2),
     ],
   ),
   WpSymbol.close: SymbolPose(
     strands: [
-      for (final x in const [6.3, 17.7])
-        for (final y in const [6.3, 17.7]) _bar(x, y, 12, 12),
+      for (final x in const [6.6, 17.4])
+        for (final y in const [6.6, 17.4]) _bar(x, y, 12, 12),
       _bar(11.99, 12, 12.01, 12),
     ],
   ),
