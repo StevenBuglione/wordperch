@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
+import 'package:wordperch_playground/reader/contents/sheet.dart';
 import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/held_bar.dart';
 import 'package:wordperch_playground/reader/held_card.dart';
 import 'package:wordperch_playground/reader/listening_stage.dart';
-import 'package:wordperch_playground/reader/reading_index.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 
 import 'support/evening.dart';
@@ -151,7 +151,7 @@ void main() {
       await tester.tap(find.text('Contents'));
       await tour.settle(40);
       expect(find.byType(ReadingPage), findsOneWidget);
-      expect(find.byType(ReadingIndex), findsOneWidget);
+      expect(find.byType(ContentsSheet), findsOneWidget);
     }),
   );
 
