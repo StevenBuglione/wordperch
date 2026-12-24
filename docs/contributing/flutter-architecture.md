@@ -117,6 +117,28 @@ The bar follows the one iPhone apps get from the system: a capsule with Home, Li
 - On a chat, the Search circle grows into the message box and the tabs tuck into a 50 point circle, on the same glass.
 - With Reduce Motion the pieces change places at once. The labels keep their size at large text, as the system's do, and the page's text grows around them.
 
+## Sizes, corners and springs
+
+The kit's numbers live in `lib/ui/tokens.dart`: `UiSize`, `UiCorner`, `UiSpring` and `UiScale`. Colors live in `lib/ui/tones.dart`, and the glass in `lib/ui/glass_look.dart`. Many pages still carry their own numbers. Take a name from the kit when you touch one.
+
+| Spring | Moves |
+| --- | --- |
+| `fold` | The bar as it folds and unfolds |
+| `slide` | The chosen tab |
+| `press`, `follow` | A tab under a finger |
+| `turn` | The message box changing shape |
+| `grow` | A menu opening, with a slight bounce |
+| `shrink` | A menu or a sheet closing, faster and without a bounce |
+| `sheet` | A sheet opening |
+
+- `SpringCurve` turns a spring into a curve with its own length, for a route or an animation that takes a curve.
+- On a phone a menu opens through `openMenu` and `GrowingMenu` (`lib/ui/growing_menu.dart`). Its glass starts as the button that opened it, or as a small circle on a wide row, and grows to its place. The choices scale and fade with it. Tablets and TV keep the earlier reveal.
+- With Reduce Motion, menus fade in place and sheets appear at once. An iPhone reports that setting as `MediaQueryData.reduceMotion`, not `disableAnimations`. `AccessibleInterface` joins the two, so read `MediaQuery.disableAnimationsOf` as before.
+- `Haptics` gives a light tap when a tab changes, a menu opens or a main button is pressed. `openMenu` and `Press` do this, so a page doesn't add its own. iOS and Android leave it out when the person has turned touch feedback off.
+- Corners that belong to the glass, menus and sheets are superellipses, like Apple's.
+
+`test/menu_growth_test.dart` checks that a menu starts at its button, fits its choices, taps once and stays in place with Reduce Motion.
+
 ## Screen readers behind a sheet
 
 Flutter 3.50.3 and 3.50.4 can throw `Null check operator used on a null value` in `PipelineOwner.flushSemantics` when a sheet, dialog or menu covers a page. It involves a button scrolled out of sight on the covered page, and depends on what else on that page changes in the same frames, so it comes and goes with timing. Only a phone with a screen reader or another accessibility service on runs that code. That frame's news for the screen reader is then lost. Flutter fixed it in [flutter/flutter#192724](https://github.com/flutter/flutter/pull/192724), which isn't in a stable release yet.

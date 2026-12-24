@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive.dart';
@@ -75,7 +76,7 @@ class GrowingMenu extends StatefulWidget {
 }
 
 class _GrowingMenuState extends State<GrowingMenu> {
-  late CurvedAnimation _grown = _follow();
+  late CurvedAnimation _grown = _follow(), _words = _appear();
 
   CurvedAnimation _follow() => CurvedAnimation(
     parent: widget.animation,
@@ -83,17 +84,26 @@ class _GrowingMenuState extends State<GrowingMenu> {
     reverseCurve: SpringCurve.shrink.flipped,
   );
 
+  CurvedAnimation _appear() => CurvedAnimation(
+    parent: widget.animation,
+    curve: const Interval(.08, .45),
+    reverseCurve: const Interval(.7, 1),
+  );
+
   @override
   void didUpdateWidget(GrowingMenu old) {
     super.didUpdateWidget(old);
     if (old.animation == widget.animation) return;
     _grown.dispose();
+    _words.dispose();
     _grown = _follow();
+    _words = _appear();
   }
 
   @override
   void dispose() {
     _grown.dispose();
+    _words.dispose();
     super.dispose();
   }
 
@@ -134,15 +144,12 @@ class _GrowingMenuState extends State<GrowingMenu> {
         shape: (size) => _shape(size, grown()),
         presence: still ? () => widget.animation.value : null,
         child: FadeTransition(
-          opacity: still
-              ? widget.animation
-              : widget.animation.drive(
-                  CurveTween(curve: const Interval(.06, .42)),
-                ),
-          child: Flow(
-            clipBehavior: Clip.none,
-            delegate: _Inside(widget.animation, _shape, grown),
-            children: [OnGlass(child: widget.child)],
+          opacity: still ? widget.animation : _words,
+          child: _Inside(
+            motion: widget.animation,
+            shape: _shape,
+            grown: grown,
+            child: OnGlass(child: widget.child),
           ),
         ),
       ),
@@ -150,29 +157,94 @@ class _GrowingMenuState extends State<GrowingMenu> {
   }
 }
 
-class _Inside extends FlowDelegate {
-  const _Inside(Listenable motion, this.shape, this.grown)
-    : super(repaint: motion);
+class _Inside extends SingleChildRenderObjectWidget {
+  const _Inside({
+    required this.motion,
+    required this.shape,
+    required this.grown,
+    required super.child,
+  });
+  final Listenable motion;
   final RRect Function(Size size, double grown) shape;
   final ValueGetter<double> grown;
 
   @override
-  void paintChildren(FlowPaintingContext context) {
-    final size = context.size, by = grown();
-    final middle = shape(size, by).center, scale = lerpDouble(.8, 1, by)!;
-    context.paintChild(
-      0,
-      transform: Matrix4.identity()
-        ..translateByDouble(
-          middle.dx - size.width / 2 * scale,
-          middle.dy - size.height / 2 * scale,
-          0,
-          1,
-        )
-        ..scaleByDouble(scale, scale, 1, 1),
-    );
+  _RenderInside createRenderObject(BuildContext context) =>
+      _RenderInside(motion, shape, grown);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderInside renderObject) =>
+      renderObject
+        ..motion = motion
+        ..shape = shape
+        ..grown = grown;
+}
+
+class _RenderInside extends RenderProxyBox {
+  _RenderInside(this._motion, this.shape, this._grown);
+  RRect Function(Size size, double grown) shape;
+
+  Listenable _motion;
+  set motion(Listenable value) {
+    if (value == _motion) return;
+    if (attached) _motion.removeListener(markNeedsPaint);
+    _motion = value;
+    if (attached) _motion.addListener(markNeedsPaint);
+    markNeedsPaint();
+  }
+
+  ValueGetter<double> _grown;
+  set grown(ValueGetter<double> value) {
+    _grown = value;
+    markNeedsPaint();
+  }
+
+  Matrix4 get _place {
+    final by = _grown();
+    final glass = shape(size, by), middle = glass.center;
+    final scale = (glass.width / size.width).clamp(.4, 1.1);
+    return Matrix4.identity()
+      ..translateByDouble(
+        middle.dx - size.width / 2 * scale,
+        middle.dy - size.height / 2 * scale,
+        0,
+        1,
+      )
+      ..scaleByDouble(scale, scale, 1, 1);
   }
 
   @override
-  bool shouldRepaint(_Inside old) => true;
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _motion.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _motion.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) =>
+      transform.multiply(_place);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      result.addWithPaintTransform(
+        transform: _place,
+        position: position,
+        hitTest: (result, position) =>
+            super.hitTestChildren(result, position: position),
+      );
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      layer = context.pushTransform(
+        needsCompositing,
+        offset,
+        _place,
+        super.paint,
+        oldLayer: layer as TransformLayer?,
+      );
 }
