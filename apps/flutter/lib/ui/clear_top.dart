@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -69,6 +70,8 @@ class ClearTop extends StatefulWidget {
   final bool enabled;
   final Widget child;
 
+  static bool canBlur = !kIsWeb || ui.ImageFilter.isShaderFilterSupported;
+
   static double status(BuildContext context) {
     final view = View.of(context);
     return view.padding.top / view.devicePixelRatio + SystemBlur.room(context);
@@ -111,6 +114,7 @@ class _ClearTopState extends State<ClearTop> {
             status: ClearTop.status(context) - SystemBlur.room(context),
             enabled: widget.enabled && ClearTop.status(context) > 0,
             blurred: !SystemBlur.of(context),
+            alone: !ClearTop.canBlur && !SystemBlur.of(context),
             child: widget.child,
           ),
         ),
@@ -133,13 +137,14 @@ class _Fade extends SingleChildRenderObjectWidget {
     required this.ground,
     required this.enabled,
     required this.blurred,
+    required this.alone,
     required this.status,
     super.child,
   });
   final ValueNotifier<double> above;
   final Animation<double> shown;
   final double until, status;
-  final bool solid, paper, still, enabled, blurred;
+  final bool solid, paper, still, enabled, blurred, alone;
   final GroundView? ground;
 
   @override
@@ -176,6 +181,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     if (old.until != value.until ||
         old.solid != value.solid ||
         old.blurred != value.blurred ||
+        old.alone != value.alone ||
         old.paper != value.paper) {
       markNeedsPaint();
     }
@@ -229,7 +235,9 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     }
     final area = MatrixUtils.transformRect(place, _bar(TopVeil.bar));
     final page = view.greyUnder(area)?.page ?? _rest;
-    if (_style.paper) _pale = TopVeil.turning.next(pale: _pale, mean: page);
+    if (_style.paper) {
+      _pale = _style.alone || TopVeil.turning.next(pale: _pale, mean: page);
+    }
     _mean.aim = page;
     _light.aim = _pale ? 1 : 0;
   }
@@ -290,11 +298,14 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
       return super.paint(context, offset);
     }
     final solid = _style.solid;
-    final tone = solid
-        ? const TopVeil(hide: 1, dim: 0)
-        : _style.paper
+    final shared = _style.paper
         ? TopVeil.day(_light.value)
         : TopVeil.night(_mean.value);
+    final tone = solid
+        ? const TopVeil(hide: 1, dim: 0)
+        : _style.alone
+        ? shared.withoutBlur
+        : shared;
     final until = offset.dy + _style.until;
     final fade = (layer as _FadeLayer?) ?? _FadeLayer();
     layer = fade

@@ -177,4 +177,37 @@ void main() {
       );
     }
   });
+
+  testWidgets('a fade without any blur hides the page behind the clock', (
+    tester,
+  ) async {
+    final before = ClearTop.canBlur;
+    addTearDown(() => ClearTop.canBlur = before);
+    Future<double> left(
+      int grey, {
+      required bool paper,
+      required bool blur,
+      bool system = false,
+    }) async {
+      ClearTop.canBlur = blur;
+      final rows = await seen(
+        tester,
+        scrolled: 300,
+        paper: paper,
+        system: system,
+        content: Color.fromARGB(255, grey, grey, grey),
+      );
+      final page = ((paper ? _light : _page).r * 255).roundToDouble();
+      return (rows[40] - page).abs() / (grey - page).abs();
+    }
+
+    for (final (paper, grey) in [(true, 0), (true, 60), (false, 255)]) {
+      expect(await left(grey, paper: paper, blur: false), lessThan(.08));
+      expect(await left(grey, paper: paper, blur: true), greaterThan(.08));
+      expect(
+        await left(grey, paper: paper, blur: false, system: true),
+        greaterThan(.08),
+      );
+    }
+  });
 }
