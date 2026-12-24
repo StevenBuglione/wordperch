@@ -72,7 +72,9 @@ A biography or portrait keeps its licence, creator and link, and the app shows t
 
 ## Filling a library
 
-Authors being read come first, then those with the most books. The server asks one question at a time for each source and saves after each answer, so a restart goes on where it stopped.
+An author whose page a reader opens is next, right after the one being asked about, also when the server is waiting for more to do. The one opened last comes first. The server remembers the last 50, without who opened them, until it restarts. After them come the authors being read, then those with the most books. The result shows when the page is opened again.
+
+The server asks one question at a time for each source and saves after each answer, so a restart goes on where it stopped.
 
 | Answer | Asked again |
 | --- | --- |

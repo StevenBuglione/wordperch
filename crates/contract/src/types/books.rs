@@ -199,6 +199,13 @@ pub struct CoverBook {
     pub cover_state: Option<CoverState>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CoverChoice {
+    #[wire(description = "Whether this reader sees the library's own cover although the check would replace it")]
+    pub original: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
 #[wire(inline)]
 pub enum CoverState {

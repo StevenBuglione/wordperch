@@ -1,3 +1,4 @@
+use crate::home::date::Date;
 use serde::Deserialize;
 use serde::Serialize;
 use wordperch_core::db::Db;
@@ -60,9 +61,27 @@ pub struct Page {
     pub tags: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Older {
+    pub id: String,
+    pub book: String,
+    pub edition: String,
+    pub href: String,
+    pub start: i32,
+    pub is_placed: bool,
+    pub quote: String,
+    pub chapter: Option<i32>,
+    pub created_at: i64,
+}
+
+pub const DAYS_UNTIL_OLDER: i64 = 60;
+
 pub trait Highlights<D: Db> {
     fn filter_checked(this: &Filter) -> Result<Filter, D::Failure>;
     fn export_request_checked(this: &ExportRequest) -> Result<ExportRequest, D::Failure>;
     fn page(db: &D::Conn, principal: &str, filter: &Filter, after: Option<&str>) -> Result<Page, D::Failure>;
+    fn older(db: &D::Conn, principal: &str, now: i64, day: Date) -> Result<Vec<Older>, D::Error>;
+    fn brought_back(db: &D::Conn, principal: &str, day: Date) -> Result<Option<Option<Older>>, D::Error>;
+    fn bring_back(db: &D::Conn, principal: &str, day: Date, note: Option<&str>) -> Result<(), D::Error>;
     fn file(db: &D::Conn, principal: &str, request: &ExportRequest, now: i64) -> Result<(Vec<u8>, String), D::Failure>;
 }

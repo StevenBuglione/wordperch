@@ -98,34 +98,31 @@ fn capital(word: &str) -> bool {
     word.starts_with(char::is_uppercase)
 }
 
-fn spaced(gap: &[u16]) -> bool {
-    !gap.is_empty() && gap.iter().all(|unit| matches!(unit, 0x09 | 0x0A | 0x0D | 0x20 | 0xA0))
+fn spaced(gap: &str) -> bool {
+    !gap.is_empty() && gap.chars().all(|c| matches!(c, '\t' | '\n' | '\r' | ' ' | '\u{a0}'))
 }
 
-fn together(units: &[u16], before: Word<'_>, after: Word<'_>) -> bool {
-    let end = before.at + before.said.encode_utf16().count();
-    let gap = units.get(end..after.at).unwrap_or_default();
-    let short = shortened(before.said);
+fn together(text: &str, before: Word<'_>, after: Word<'_>) -> bool {
+    let end = before.byte + before.said.len();
+    let gap = text.get(end..after.byte).unwrap_or_default();
+    let short = || shortened(before.said);
     let whole = owner(before.said) == before.said;
     whole
-        && match gap.split_first() {
-            Some((0x2E, rest)) => short && spaced(rest),
-            _ => spaced(gap),
+        && match gap.strip_prefix('.') {
+            Some(rest) => spaced(rest) && short(),
+            None => spaced(gap),
         }
 }
 
-fn chains(text: &str) -> Vec<Chain> {
-    let units: Vec<u16> = text.encode_utf16().collect();
-    let found = words(text);
+fn chains(text: &str, found: &[Word<'_>]) -> Vec<Chain> {
     let mut out: Vec<Chain> = Vec::new();
     let mut before: Option<Word<'_>> = None;
     for (at, &word) in found.iter().enumerate() {
-        let near = before
-            .replace(word)
-            .is_some_and(|before| together(&units, before, word));
+        let last = before.replace(word);
         if !capital(word.said) {
             continue;
         }
+        let near = last.is_some_and(|last| capital(last.said) && together(text, last, word));
         let lower = owner(word.said).to_lowercase();
         match out
             .last_mut()
@@ -139,7 +136,7 @@ fn chains(text: &str) -> Vec<Chain> {
             }),
         }
     }
-    let shared = couples(&found, &out);
+    let shared = couples(found, &out);
     out.extend(shared);
     out
 }
@@ -177,18 +174,21 @@ fn pairs(words: &[String]) -> impl Iterator<Item = (String, String)> {
 }
 
 impl Forms {
-    pub(super) fn new<'a>(texts: impl Iterator<Item = &'a str>) -> Self {
-        let mut forms = Self::default();
-        for text in texts {
-            let small = words(text).into_iter().filter(|word| !capital(word.said));
-            forms.small.extend(small.map(|word| owner(word.said).to_lowercase()));
-            for chain in chains(text) {
-                let alone = chain.opens && chain.words.len() == 1;
-                forms.names.extend(chain.words.iter().skip(usize::from(alone)).cloned());
-                forms.pairs.extend(pairs(&chain.words));
-            }
+    pub(super) fn add(&mut self, text: &str, found: &[Word<'_>]) {
+        for word in found.iter().filter(|word| !capital(word.said)) {
+            self.met_small(owner(word.said));
         }
-        forms
+        for chain in chains(text, found) {
+            let alone = chain.opens && chain.words.len() == 1;
+            self.names.extend(chain.words.iter().skip(usize::from(alone)).cloned());
+            self.pairs.extend(pairs(&chain.words));
+        }
+    }
+
+    fn met_small(&mut self, word: &str) {
+        if !self.small.contains(word) {
+            self.small.insert(word.to_lowercase());
+        }
     }
 
     fn name(&self, word: &str) -> bool {
@@ -205,7 +205,7 @@ impl Forms {
     }
 
     pub(super) fn unmet(&self, text: &str, nouns: bool) -> Option<Vec<String>> {
-        chains(text).into_iter().find_map(|chain| {
+        chains(text, &words(text)).into_iter().find_map(|chain| {
             let mut parts = chain.words.iter().enumerate();
             parts.find_map(|(at, first)| self.new_after(first, chain.words.get(at + 1..)?, nouns))
         })

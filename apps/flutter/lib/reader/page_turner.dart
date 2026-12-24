@@ -24,6 +24,7 @@ class PageTurner extends StatefulWidget {
     required this.enabled,
     this.mirrored = false,
     this.started,
+    this.moved,
     super.key,
   });
   final TurnSheet here;
@@ -34,6 +35,7 @@ class PageTurner extends StatefulWidget {
   final Color paper;
   final bool enabled, mirrored;
   final VoidCallback? started;
+  final ValueChanged<PageTurn>? moved;
 
   @override
   State<PageTurner> createState() => PageTurnerState();
@@ -62,7 +64,9 @@ class PageTurnerState extends State<PageTurner> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     if (widget.style == PageTurn.curl) PageCurl.paper.prepare();
+    _dissolve.addListener(_moved);
     _at
+      ..addListener(_moved)
       ..addListener(_cross)
       ..addStatusListener(_rested);
   }
@@ -102,6 +106,8 @@ class PageTurnerState extends State<PageTurner> with TickerProviderStateMixin {
       _spring(0, speed);
     }
   }
+
+  void _moved() => widget.moved?.call(_style);
 
   void _forget() {
     if (mounted) setState(() => _left = null);

@@ -293,7 +293,7 @@ fn counted(n: i64, one: &str, many: &str) -> String {
 
 async fn series<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Response, Stop> {
     let reader = browsing(api, principal).await?;
-    let all = browse::series_list(api, &reader).await?;
+    let all = browse::series_list(api, &reader, None).await?;
     let mut out = feed(api, "series", "series", "Series", NAVIGATION);
     out.link("up", out.href(""), Some(NAVIGATION));
     for s in all {
@@ -317,7 +317,7 @@ async fn series<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Respo
 
 async fn authors<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Response, Stop> {
     let reader = browsing(api, principal).await?;
-    let all = browse::author_list(api, &reader).await?;
+    let all = browse::author_list(api, &reader, None).await?;
     let mut out = feed(api, "authors", "authors", "Authors", NAVIGATION);
     out.link("up", out.href(""), Some(NAVIGATION));
     for a in all {

@@ -117,6 +117,7 @@ pub enum Past {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Word<'a> {
     pub at: usize,
+    pub byte: usize,
     pub said: &'a str,
     pub opens: bool,
 }
@@ -126,6 +127,36 @@ struct Seen {
     small: usize,
     within: usize,
     capital: usize,
+}
+
+#[derive(Debug, Default)]
+struct Nouns {
+    counted: usize,
+    capitals: usize,
+}
+
+impl Nouns {
+    fn add(&mut self, part: &str, opens: bool) {
+        if !opens && !shouted(part) {
+            self.counted += 1;
+            self.capitals += usize::from(capital(part));
+        }
+    }
+}
+
+impl Seen {
+    fn add(&mut self, part: &str, opens: bool) {
+        if capital(part) {
+            self.capital += 1;
+            self.within += usize::from(!opens && !shouted(part));
+        } else {
+            self.small += 1;
+        }
+    }
+
+    const fn name(&self) -> bool {
+        self.capital > 0 && self.small == 0 || self.within > self.small
+    }
 }
 
 impl Writing {
@@ -179,7 +210,12 @@ pub fn words(text: &str) -> Vec<Word<'_>> {
             let goes_on = if one { mark(c) } else { !alone && (whole || quote(c)) };
             if !goes_on {
                 let said = text.get(from..byte).unwrap_or_default().trim_end_matches(quote);
-                out.push(Word { at: units, said, opens });
+                out.push(Word {
+                    at: units,
+                    byte: from,
+                    said,
+                    opens,
+                });
                 (begun, opens) = (None, false);
             }
         }
@@ -209,18 +245,25 @@ fn shouted(part: &str) -> bool {
     capital(part) && !part.contains(char::is_lowercase)
 }
 
-fn parts(text: &str) -> Vec<(&str, bool)> {
-    let mut out = Vec::new();
-    for word in words(text) {
+fn parts_in<'a>(found: &[Word<'a>]) -> impl Iterator<Item = (&'a str, bool)> {
+    found.iter().flat_map(|word| {
+        let opens = word.opens;
         let split = word.said.split(quote).filter(|part| !part.is_empty());
-        out.extend(split.map(|part| (part, word.opens)));
-    }
-    out
+        split.map(move |part| (part, opens))
+    })
+}
+
+fn parts(text: &str) -> Vec<(&str, bool)> {
+    parts_in(&words(text)).collect()
+}
+
+fn plain_in(found: &[Word<'_>]) -> Vec<String> {
+    let one = |word: &Word<'_>| owner(word.said).to_lowercase().replace('\u{2019}', "'");
+    found.iter().map(one).collect()
 }
 
 pub fn plain(text: &str) -> Vec<String> {
-    let one = |word: Word<'_>| owner(word.said).to_lowercase().replace('\u{2019}', "'");
-    words(text).into_iter().map(one).collect()
+    plain_in(&words(text))
 }
 
 fn run(words: &[String]) -> u64 {
@@ -229,8 +272,8 @@ fn run(words: &[String]) -> u64 {
     hasher.finish()
 }
 
-fn runs(text: &str, length: usize) -> Vec<u64> {
-    plain(text).windows(length).map(run).collect()
+fn runs(found: &[Word<'_>], length: usize) -> Vec<u64> {
+    plain_in(found).windows(length).map(run).collect()
 }
 
 fn writing(texts: &[&str]) -> Option<Writing> {
@@ -256,48 +299,41 @@ fn writing(texts: &[&str]) -> Option<Writing> {
 
 impl Ahead {
     pub fn new(read: &[&str], ahead: &[&str]) -> Self {
-        let mut seen: HashMap<String, Seen> = HashMap::new();
-        for (part, opens) in ahead.iter().flat_map(|text| parts(text)) {
-            let one = seen.entry(part.to_lowercase()).or_default();
-            if capital(part) {
-                one.capital += 1;
-                one.within += usize::from(!opens && !shouted(part));
-            } else {
-                one.small += 1;
-            }
-        }
-        let new = |one: &Seen| one.capital > 0 && one.small == 0 || one.within > one.small;
-        let mut names: HashSet<String> = seen
-            .into_iter()
-            .filter(|(_, one)| new(one))
-            .map(|(word, _)| word)
-            .collect();
         let writing = writing(ahead).unwrap_or(if read.is_empty() {
             Writing::Unreadable
         } else {
             Writing::Nothing
         });
+        let length = writing.run();
+        let (mut seen, mut nouns) = (HashMap::<String, Seen>::new(), Nouns::default());
+        let (mut unread, mut forms) = (HashSet::new(), Forms::default());
+        for text in ahead {
+            let found = words(text);
+            for (part, opens) in parts_in(&found) {
+                seen.entry(part.to_lowercase()).or_default().add(part, opens);
+                nouns.add(part, opens);
+            }
+            unread.extend(runs(&found, length));
+            forms.add(text, &found);
+        }
+        for text in read {
+            let found = words(text);
+            parts_in(&found).for_each(|(part, opens)| nouns.add(part, opens));
+            for known in runs(&found, length) {
+                unread.remove(&known);
+            }
+        }
+        let new = seen.into_iter().filter(|(_, one)| one.name());
+        let mut names: HashSet<String> = new.map(|(word, _)| word).collect();
         if writing.unspaced() {
             names.extend(scripts::names(read, ahead));
         }
-        let length = writing.run();
-        let mut unread: HashSet<u64> = ahead.iter().flat_map(|text| runs(text, length)).collect();
-        for known in read.iter().flat_map(|text| runs(text, length)) {
-            unread.remove(&known);
-        }
-        let (mut counted, mut capitals) = (0_usize, 0_usize);
-        for (part, opens) in read.iter().chain(ahead).flat_map(|text| parts(text)) {
-            if !opens && !shouted(part) {
-                counted += 1;
-                capitals += usize::from(capital(part));
-            }
-        }
         Self {
             names,
-            capital_nouns: counted >= LEAST_WORDS && capitals * NOUNS_IN >= counted,
+            capital_nouns: nouns.counted >= LEAST_WORDS && nouns.capitals * NOUNS_IN >= nouns.counted,
             runs: Arc::new(unread),
             writing,
-            forms: Arc::new(Forms::new(ahead.iter().copied())),
+            forms: Arc::new(forms),
         }
     }
 
@@ -352,8 +388,12 @@ impl Ahead {
 
 impl Met {
     pub fn new(read: &[&str], said: &[&str], up_to: Option<i32>) -> Self {
-        let words = read.iter().chain(said).flat_map(|text| parts(text));
-        let words = words.map(|(part, _)| part.to_lowercase());
+        let (mut met, mut forms) = (HashSet::new(), Forms::default());
+        for text in read.iter().chain(said) {
+            let found = words(text);
+            met.extend(parts_in(&found).map(|(part, _)| part.to_lowercase()));
+            forms.add(text, &found);
+        }
         let signs = said.iter().flat_map(|text| signs(text)).map(str::to_owned);
         let lengths = [
             Writing::Latin,
@@ -362,12 +402,13 @@ impl Met {
             Writing::WithoutSpaces,
         ]
         .map(Writing::run);
-        let runs = |length: usize| said.iter().flat_map(move |text| runs(text, length));
+        let runs = |length: usize| said.iter().flat_map(move |text| runs(&words(text), length));
+        met.extend(signs);
         Self {
-            words: words.chain(signs).collect(),
+            words: met,
             aside: HashSet::new(),
             runs: lengths.into_iter().flat_map(runs).collect(),
-            forms: Arc::new(Forms::new(read.iter().chain(said).copied())),
+            forms: Arc::new(forms),
             up_to: up_to.unwrap_or(0),
         }
     }
