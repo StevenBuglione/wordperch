@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/cover_lift.dart';
+import '../ui/cover_menu.dart';
 import '../ui/glass_menu.dart';
 import '../ui/menu_look.dart';
 import 'book_actions.dart';
@@ -9,7 +11,7 @@ import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 
-class CoverPress extends StatelessWidget {
+class CoverPress extends StatefulWidget {
   const CoverPress(
     this.session,
     this.book,
@@ -18,6 +20,7 @@ class CoverPress extends StatelessWidget {
     this.child, {
     this.radius = 10,
     this.grow = true,
+    this.lifts = true,
     super.key,
   });
   final LibrarySession session;
@@ -25,29 +28,77 @@ class CoverPress extends StatelessWidget {
   final String name;
   final VoidCallback open;
   final Widget child;
-  final bool grow;
+  final bool grow, lifts;
   final double radius;
 
-  Future<void> preview(BuildContext context) async {
-    final outcome = await showGlassPopover<BookMenuResult>(
-      context,
-      dismiss: context.words.commonClose,
-      origin: AlignmentDirectional.topCenter,
-      width: MenuLook.widthOf(context),
-      builder: (_) => BookActions(session, book, compact: true, preview: true),
-    );
-    if (context.mounted && outcome == BookMenuResult.about) open();
+  @override
+  State<CoverPress> createState() => _CoverPressState();
+}
+
+class _CoverPressState extends State<CoverPress> with TickerProviderStateMixin {
+  late final CoverHold _hold;
+
+  @override
+  void initState() {
+    super.initState();
+    _hold = CoverHold(this);
   }
 
   @override
-  Widget build(BuildContext context) => Press(
-    name,
-    open,
-    child,
-    radius: radius,
-    grow: grow,
-    onLongPress: displayOf(context).mobile && !session.offline
-        ? () => preview(context)
-        : null,
-  );
+  void dispose() {
+    _hold.dispose();
+    super.dispose();
+  }
+
+  Widget _actions(BuildContext _) =>
+      BookActions(widget.session, widget.book, compact: true, preview: true);
+
+  Future<void> _preview() async {
+    final close = context.words.commonClose;
+    final width = MenuLook.widthOf(context);
+    final outcome = widget.lifts
+        ? await showCoverMenu<BookMenuResult>(
+            context,
+            _hold,
+            dismiss: close,
+            width: width,
+            builder: _actions,
+          )
+        : await showGlassPopover<BookMenuResult>(
+            context,
+            dismiss: close,
+            origin: AlignmentDirectional.topCenter,
+            width: width,
+            builder: _actions,
+          );
+    if (!mounted || outcome != BookMenuResult.about) return;
+    _hold.giveBack();
+    widget.open();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final holds = displayOf(context).mobile && !widget.session.offline;
+    final lifts = holds && widget.lifts;
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Listener(
+      onPointerDown: lifts ? (touch) => _hold.press(touch, still: still) : null,
+      onPointerMove: lifts ? _hold.move : null,
+      onPointerUp: lifts ? _hold.letGo : null,
+      onPointerCancel: lifts ? _hold.letGo : null,
+      child: CoverHoldScope(
+        lifts ? _hold : null,
+        child: Press(
+          widget.name,
+          widget.open,
+          widget.child,
+          radius: widget.radius,
+          grow: widget.grow,
+          pointerFeedback: !lifts,
+          holdAfter: lifts ? LiftLook.wait : null,
+          onLongPress: holds ? _preview : null,
+        ),
+      ),
+    );
+  }
 }

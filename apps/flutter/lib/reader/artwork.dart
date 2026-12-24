@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/book_cloth.dart';
+import '../ui/cover_lift.dart';
 import '../ui/cover_light.dart';
 import '../ui/ground.dart';
 import '../ui/scroll_value.dart';
@@ -358,7 +359,8 @@ class CoverImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pixels = MediaQuery.devicePixelRatioOf(context);
+    final pixels =
+        MediaQuery.devicePixelRatioOf(context) * CoverDetail.of(context);
     return FutureBuilder(
       key: ValueKey((session, id)),
       future: session.cover(id),

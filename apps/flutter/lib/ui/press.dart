@@ -19,6 +19,7 @@ class Press extends StatefulWidget {
     this.first = false,
     this.onLongPress,
     this.held,
+    this.holdAfter,
     this.radius = 100,
     this.focusNode,
     this.focusChanged,
@@ -32,6 +33,7 @@ class Press extends StatefulWidget {
   final Widget child;
   final VoidCallback run;
   final VoidCallback? onLongPress, held;
+  final Duration? holdAfter;
   final FocusNode? focusNode;
   final ValueChanged<bool>? focusChanged;
   final bool solidFocus;
@@ -104,6 +106,7 @@ class _PressState extends State<Press> {
         },
         child: HoldMenu(
           open: widget.onLongPress ?? (widget.menu ? widget.run : null),
+          after: widget.holdAfter,
           child: GestureDetector(
             onTap: _tapped,
             behavior: HitTestBehavior.opaque,
