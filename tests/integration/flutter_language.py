@@ -1,7 +1,7 @@
 """The reader keeps its UI language without touching books or user content."""
 import re
 from playwright.sync_api import expect, sync_playwright
-from flutter_reader import accessible, button, click, open_reader, reading_server
+from flutter_reader import accessible, button, click, open_reader, reading_server, settings
 
 
 def verify(engine, width, height):
@@ -21,8 +21,9 @@ def verify(engine, width, height):
             assert reply.value.request.post_data_json == {"values": {"ui.language": tag}}
 
         try:
-            for label in ("Close book", "Back", "Account", "Settings"):
+            for label in ("Close book", "Back"):
                 click(page, label)
+            settings(page)
             choose("^Theme & text" if width < 600 else "^Personalize")
             choose("^Language")
             select("Español", "es")
@@ -45,7 +46,8 @@ def verify(engine, width, height):
             if width < 600:
                 click(page, "Inicio")
             click(page, "Cuenta")
-            click(page, "Ajustes")
+            if width >= 600:
+                click(page, "Ajustes")
             choose("^Tema y texto" if width < 600 else "^Personalizar")
             choose("^Idioma")
             select("Idioma del dispositivo", "device")

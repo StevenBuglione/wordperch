@@ -12,7 +12,7 @@ import sys
 import time
 from tempfile import TemporaryDirectory
 
-from flutter_reader import accessible, button, reading_server, sync_playwright
+from flutter_reader import accessible, button, note_errors, reading_server, sync_playwright
 from servers import packaged_server
 
 
@@ -78,7 +78,7 @@ def verify(browser):
                    if r.service_worker and r.url.endswith(("main.dart.js", ".wasm", ".mjs")) else None)
             page = ctx.new_page()
             errors = []
-            page.on("pageerror", lambda error: errors.append(str(error)[:120]))
+            note_errors(ctx, wp.origin, errors)
 
             def open_home(label, *, changed=False, warm=False):
                 page.goto("about:blank")
