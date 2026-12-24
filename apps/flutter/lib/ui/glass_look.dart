@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/glass_tone.dart';
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'glass_layer.dart' show GlassBend;
 import 'tones.dart';
 
 enum PhoneGlass { clear, contrasted, solid, nightLens, dayLens }
@@ -105,12 +106,13 @@ class GlassLook {
   }
 
   static GlassLook? lensOf(BuildContext context) =>
-      !clear(context) || !ui.ImageFilter.isShaderFilterSupported
+      !clear(context) || !GlassBend.supported
       ? null
       : Tones.of(context) == Tones.paper
       ? dayLens
       : nightLens;
 
+  double get ground => pale ? GlassForm.dayGround : GlassForm.nightGround;
   bool get bends => phone != null;
   bool get lens => phone == PhoneGlass.nightLens || phone == PhoneGlass.dayLens;
   double get bendShare => lens ? .27 : GlassForm.bend;
@@ -196,22 +198,30 @@ class GlassLook {
     );
   }
 
-  static ui.ImageFilter frosted(GlassTone tone) {
-    final (:body, :gain, :color) = tone.plain;
-    final mixed = gain - color;
+  ui.ImageFilter frosted(GlassTone tone) {
+    final plain = tone.plainOn(ground, words: tone == large && !pale);
+    final share = 1 - plain.page;
+    final color = plain.color / share;
+    final mixed = plain.gain / share - color;
     final r = .2126 * mixed, g = .7152 * mixed, b = .0722 * mixed;
-    final floor = 255 * body;
+    final floor = 255 * plain.body / share;
+    final soft = ui.ImageFilter.blur(
+      sigmaX: tone.blur,
+      sigmaY: tone.blur,
+      tileMode: TileMode.clamp,
+    );
     return ui.ImageFilter.compose(
-      inner: ui.ImageFilter.blur(
-        sigmaX: tone.blur / 2,
-        sigmaY: tone.blur / 2,
-        tileMode: TileMode.clamp,
-      ),
+      inner: plain.curved
+          ? ui.ImageFilter.compose(
+              inner: soft,
+              outer: const ColorFilter.mode(Colors.white, BlendMode.softLight),
+            )
+          : soft,
       outer: ColorFilter.matrix([
         ...[color + r, g, b, 0, floor],
         ...[r, color + g, b, 0, floor],
         ...[r, g, color + b, 0, floor],
-        ...[0, 0, 0, 1, 0],
+        ...[0, 0, 0, share, 0],
       ]),
     );
   }

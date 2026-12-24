@@ -146,22 +146,21 @@ class GlassTone {
     return (soft * clear + _curve(detail, grey).clamp(0.0, 1.0)).clamp(0, 1);
   }
 
-  ({double body, double gain, double color}) get plain {
-    const steps = 10;
-    var sum = 0.0, along = 0.0, spread = 0.0;
-    for (var i = 0; i <= steps; i++) {
-      final from = i / steps - .5;
-      sum += over(i / steps);
-      along += from * over(i / steps);
-      spread += from * from;
-    }
-    final gain = along / spread;
-    final clear = 1 - _curve(cover, .5);
-    return (
-      body: sum / (steps + 1) - gain / 2,
-      gain: gain,
-      color: (tint.$1 + .5 * tint.$2) * clear + tint.$3 + .5 * tint.$4,
-    );
+  PlainGlass plainOn(double ground, {bool words = false}) =>
+      PlainGlass._kept[(this, ground, words)] ??= PlainGlass._fit(
+        this,
+        ground,
+        words: words,
+      );
+
+  double _drawn(double page, double grey, double soft, double softGrey) {
+    final washed =
+        _curve(wash, softGrey) +
+        (tint.$1 + tint.$2 * softGrey) * (soft - softGrey);
+    final sharp =
+        _curve(detail, grey) + (tint.$3 + tint.$4 * grey) * (page - grey);
+    final clear = 1 - _curve(cover, grey).clamp(0.0, 1.0);
+    return (washed.clamp(0.0, 1.0) * clear + sharp.clamp(0.0, 1.0)).clamp(0, 1);
   }
 
   static double largeness(double shortestSide) {
@@ -173,7 +172,95 @@ class GlassTone {
       small.blur + (large.blur - small.blur) * share;
 }
 
+class PlainGlass {
+  const PlainGlass._(
+    this.body,
+    this.gain,
+    this.color,
+    this.page, {
+    required this.curved,
+  });
+
+  final double body, gain, color, page;
+  final bool curved;
+  static final _kept = <(GlassTone, double, bool), PlainGlass>{};
+  static const _shown = .6, _mostBehindWords = .46, _colorBehindWords = .5;
+
+  static double lift(double value) =>
+      value > .25 ? math.sqrt(value) : ((16 * value - 12) * value + 4) * value;
+
+  static PlainGlass _fit(GlassTone tone, double ground, {required bool words}) {
+    const levels = [1 / 6, 1 / 2, 5 / 6], colors = 27;
+    (double, double, double) mixed(int i) =>
+        (levels[i ~/ 9], levels[i ~/ 3 % 3], levels[i % 3]);
+    final curved = ground < .5;
+    double curve(double value) => curved ? lift(value) : value;
+    final start = curve(ground), over = tone.over(ground);
+    final sums = [for (var i = 0; i < 3; i++) List.filled(4, 0.0)];
+    for (var i = 0; i < colors; i++) {
+      final page = mixed(i), grey = greyOf(page.$1, page.$2, page.$3);
+      for (var j = 0; j < colors; j++) {
+        final near = mixed(j);
+        final softs = [
+          (page.$1 + near.$1) / 2,
+          (page.$2 + near.$2) / 2,
+          (page.$3 + near.$3) / 2,
+        ];
+        final [red, green, blue] = softs;
+        final softGrey = greyOf(red, green, blue);
+        final seenGrey = greyOf(curve(red), curve(green), curve(blue));
+        for (final (own, soft) in [
+          (page.$1, red),
+          (page.$2, green),
+          (page.$3, blue),
+        ]) {
+          final seen = [seenGrey - start, curve(soft) - seenGrey, own - ground];
+          final drawn = tone._drawn(own, grey, soft, softGrey) - over;
+          for (var row = 0; row < 3; row++) {
+            for (var at = 0; at < 3; at++) {
+              sums[row][at] += seen[row] * seen[at];
+            }
+            sums[row][3] += seen[row] * drawn;
+          }
+        }
+      }
+    }
+    final page = _shown * _last(sums).clamp(0.0, 1.0);
+    final far = curved ? 1.0 : 0.0;
+    final gain =
+        (math.min(tone.over(far), words ? _mostBehindWords : 1) -
+            over -
+            page * (far - ground)) /
+        (curve(far) - start);
+    final [_, chroma, _] = sums;
+    final color = (chroma[3] - gain * chroma[0] - page * chroma[2]) / chroma[1];
+    return PlainGlass._(
+      over - gain * start - page * ground,
+      gain,
+      words ? color * _colorBehindWords : color,
+      page,
+      curved: curved,
+    );
+  }
+
+  static double _last(List<List<double>> sums) {
+    final rows = [
+      for (final row in sums) [...row],
+    ];
+    for (var at = 0; at < 2; at++) {
+      for (var row = at + 1; row < 3; row++) {
+        final share = rows[row][at] / rows[at][at];
+        for (var i = at; i < 4; i++) {
+          rows[row][i] -= share * rows[at][i];
+        }
+      }
+    }
+    return rows[2][3] / rows[2][2];
+  }
+}
+
 abstract final class GlassForm {
+  static const nightGround = .083, dayGround = .945;
   static const bend = 1.0, band = .51, reachOfBend = 52.0;
   static const shadeDrop = 8.0, shadeInside = 20.0, shadeOutside = 30.0;
   static const rim = .247, shine = -.157;
@@ -183,10 +270,14 @@ abstract final class GlassForm {
   static const markBlur = 1.8;
   static const dayLineOver = .28, dayLineFall = .48;
 
-  static double lit(double grey, double upright) {
-    final share = .4 * upright + .6 * math.pow(upright, 5);
-    return grey + share * (rim + shine * grey);
-  }
+  static double lit(double grey, double upright) =>
+      grey + lightAt(upright) * (rim + shine * grey);
+
+  static double lightAt(double upright) =>
+      .4 * upright + .6 * math.pow(upright, 5);
+
+  static double glowAt(double inside) =>
+      .9 * math.exp(-inside * inside) + .16 * math.exp(-inside * .38);
 }
 
 abstract final class ChosenTab {
