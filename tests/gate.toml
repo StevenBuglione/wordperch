@@ -132,6 +132,7 @@ files = [
   "tests/integration/flutter_shelves.py",
   "tests/integration/flutter_spending.py",
   "tests/integration/flutter_startup.py",
+  "tests/integration/flutter_stays_drawn.py",
   "tests/integration/flutter_study.py",
   "tests/integration/flutter_suggestion_retry.py",
   "tests/integration/flutter_typing.py",

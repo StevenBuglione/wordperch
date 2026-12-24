@@ -338,7 +338,7 @@ notes::trait Notes< D : Db >
 notes::trait Notes< D : Db >::fn book_of (db : & D :: Conn , note : & str) -> Result < String , D :: Failure >
 notes::trait Notes< D : Db >::fn change (db : & D :: Conn , principal : & str , id : & str , body : & str , now : i64 , expected : Option < i32 > ,) -> Result < Note , D :: Failure >
 notes::trait Notes< D : Db >::fn chapter (db : & D :: Conn , edition : & str , href : & str) -> Result < Option < i32 > , D :: Error >
-notes::trait Notes< D : Db >::fn delete (db : & D :: Conn , principal : & str , id : & str) -> Result < () , D :: Failure >
+notes::trait Notes< D : Db >::fn delete (db : & D :: Conn , principal : & str , id : & str , expected : Option < i32 >) -> Result < () , D :: Failure >
 notes::trait Notes< D : Db >::fn discard_draft (db : & D :: Conn , principal : & str , id : & str) -> Result < () , D :: Error >
 notes::trait Notes< D : Db >::fn drafts (db : & D :: Conn , principal : & str) -> Result < Vec < Draft > , D :: Error >
 notes::trait Notes< D : Db >::fn edition_for (db : & D :: Conn , principal : & str , book : & str) -> Result < Option < String > , D :: Error >

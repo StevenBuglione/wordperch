@@ -10814,6 +10814,12 @@
             "in": "header",
             "description": "Reject a queued change if the signed-in reader changed.",
             "schema": {"type": "string"}
+          },
+          {
+            "name": "expectedRevision",
+            "in": "query",
+            "description": "Refuse with note_changed when the note has another revision.",
+            "schema": {"type": "integer", "minimum": 1}
           }
         ],
         "responses": {
@@ -10822,6 +10828,7 @@
           "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }

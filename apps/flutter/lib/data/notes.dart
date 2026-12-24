@@ -103,6 +103,10 @@ class Annotations {
         await api.call(
           Operation.readerDeleteNote,
           path: {'note': id},
+          query: {
+            if (op['expectedRevision'] case final int revision)
+              'expectedRevision': '$revision',
+          },
           reader: reader,
         );
         onChange?.call(id, null);
