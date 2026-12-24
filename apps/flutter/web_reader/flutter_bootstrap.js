@@ -39,6 +39,15 @@ function webKitWasm() {
     0,97,115,109,1,0,0,0, 1,4,1,96,0,0, 3,2,1,0, 10,8,1,6,0,31,64,0,11,11
   ]));
 }
+// Firefox shares a canvas that isn't antialiased with its compositor. On NVIDIA under Linux, copying the page out of
+// one to blur it behind glass took 650 ms, and 0.5 ms from an antialiased canvas, which stays in graphics memory (#362).
+// Firefox on iPhone is WebKit and names itself FxiOS.
+if (/ Firefox\//.test(navigator.userAgent)) {
+  const open = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, options) {
+    return open.call(this, kind, kind === 'webgl2' ? {...options, antialias: true} : options);
+  };
+}
 let compatible = false;
 try { compatible = sessionStorage.getItem('wordperch.compatible') === '1'; } catch (_) {}
 const config = {

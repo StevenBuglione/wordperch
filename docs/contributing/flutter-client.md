@@ -571,6 +571,8 @@ The release verifier derives allowed paths from the bundle, checks the entry pag
 
 For Firefox run `python3 tests/integration/flutter_firefox.py` on Linux with Xvfb and software OpenGL. It exercises deep links, history, focus, accessibility preferences and offline EPUB and comic checkpoints headlessly. Firefox 157 passed with the temporary server.
 
+Firefox loads the JavaScript build and draws on an antialiased canvas, which `web_reader/flutter_bootstrap.js` asks for ([#362](https://github.com/StevenBuglione/wordperch/issues/362)). Without it, each copy of the page for blurred glass took about 650 ms on NVIDIA under Linux. On that computer, Firefox used about 230 MB more graphics memory with it at phone size and 380 MB more at 1440 by 900. `tests/integration/reader_canvas.test.mjs` checks which browsers get the setting. `tests/integration/reader_firefox_canvas.py` checks the canvas a built reader draws on, so run it after changing the Flutter version.
+
 ### Saved books and offline startup
 
 Details → Keep on this device saves the reading text and chapter markup or all pages of a comic. Scanned PDFs still require the server. When downloads are permitted, saving a reading position also keeps the current text chapter and its successor. Settings → Saved books reports storage, retries pending positions and protects unsent positions on removal. A paired TV keeps no downloads.
