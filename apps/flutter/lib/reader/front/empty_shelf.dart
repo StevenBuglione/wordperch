@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/arrival.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
 import '../library_notice.dart';
@@ -9,12 +10,34 @@ import '../library_session.dart';
 import 'parts.dart';
 
 class EmptyShelf extends StatelessWidget {
-  const EmptyShelf(this.session, {this.add, super.key});
+  const EmptyShelf(this.session, {this.add, this.arriving, super.key});
   final LibrarySession session;
+  final Arrival? arriving;
   final VoidCallback? add;
 
   @override
-  Widget build(BuildContext context) => FutureBuilder(
+  Widget build(BuildContext context) => arriving == null
+      ? _settled(context)
+      : FutureBuilder(
+          future: session.home,
+          builder: (context, found) => Padding(
+            padding: EdgeInsets.fromLTRB(
+              24,
+              largeText(context) ? 40 : 190,
+              24,
+              24,
+            ),
+            child: Center(
+              child: LibraryNotice(
+                session,
+                home: found.data,
+                arriving: arriving,
+              ),
+            ),
+          ),
+        );
+
+  Widget _settled(BuildContext context) => FutureBuilder(
     future: (session.home, session.admin).wait,
     builder: (context, found) {
       final home = found.data?.$1;
@@ -33,6 +56,26 @@ class EmptyShelf extends StatelessWidget {
                 : null),
       );
     },
+  );
+}
+
+class LateLine extends StatelessWidget {
+  const LateLine(this.arriving, {super.key});
+  final Arrival arriving;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(UiEdge.page, 0, UiEdge.page, 16),
+    child: Semantics(
+      liveRegion: true,
+      child: text(
+        arrivingTitle(context.words, arriving),
+        PhoneText.second.size,
+        color: quiet(context),
+        tracking: -.2,
+        lines: largeText(context) ? 4 : 2,
+      ),
+    ),
   );
 }
 

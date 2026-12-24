@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/api.dart';
+import '../../data/arrival.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../data/recent_finds.dart';
@@ -11,6 +13,7 @@ import '../../ui/whole_words.dart';
 import '../collection_page.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../looks_again.dart';
 import '../shelves.dart';
 import 'book_shelf.dart';
 import 'cover_faces.dart';
@@ -39,6 +42,7 @@ class SearchStart extends StatefulWidget {
 class _SearchStartState extends State<SearchStart> {
   static const _each = 4;
   ShelfPage? page;
+  Arrival? arriving;
   List<CollectionRef> tiles = const [];
   int request = 0;
 
@@ -57,18 +61,43 @@ class _SearchStartState extends State<SearchStart> {
 
   Future<void> _load() async {
     final current = ++request;
+    await Future.wait([_books(current), _groups(current)]);
+  }
+
+  Future<void> _look() async {
+    final current = ++request;
+    await _books(current);
+    if (arriving == null) await _groups(current);
+  }
+
+  Future<void> _books(int current) async {
+    try {
+      final found = await widget.session.catalog.page();
+      if (!mounted || current != request) return;
+      setState(() {
+        arriving = found.arriving;
+        final known = page;
+        if (known == null ||
+            arriving == null ||
+            LibraryShelf.count(found) >= LibraryShelf.count(known)) {
+          page = found;
+        }
+      });
+    } on ApiFailure catch (error) {
+      if (!mounted || current != request || page != null) return;
+      if (error.libraryAway) setState(() => arriving = Arrival.slow);
+    } on Object catch (_) {}
+  }
+
+  Future<void> _groups(int current) async {
     try {
       final browse = widget.session.browse;
-      final (found, authors, series) = await (
-        widget.session.catalog.page(),
+      final (authors, series) = await (
         browse.index(GroupType.author, covers: 3),
         browse.index(GroupType.series, covers: 3),
       ).wait;
       if (!mounted || current != request) return;
-      setState(() {
-        page = found;
-        tiles = _mixed(authors, series);
-      });
+      setState(() => tiles = _mixed(authors, series));
     } on Object catch (_) {}
   }
 
@@ -105,17 +134,27 @@ class _SearchStartState extends State<SearchStart> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LooksAgain(
+    arriving: widget.session.offline ? null : arriving,
+    shown: page?.total,
+    look: _look,
+    child: Builder(builder: _start),
+  );
+
+  Widget _start(BuildContext context) {
     final words = context.words;
     final found = page;
-    final total = found?.total ?? found?.counts['all'] ?? found?.books.length;
-    if (total == 0) return EmptyShelf(widget.session);
+    final total = found == null ? null : LibraryShelf.count(found);
+    if (total == 0 || total == null && arriving != null) {
+      return EmptyShelf(widget.session, arriving: arriving);
+    }
     final small = total != null && total < LibraryShelf.few;
     return ListenableBuilder(
       listenable: widget.finds,
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (arriving case final late?) LateLine(late),
           if (widget.finds.items case final recent when recent.isNotEmpty) ...[
             FrontHeading(words.libraryRecent),
             _Recents(
