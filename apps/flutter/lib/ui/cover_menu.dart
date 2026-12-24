@@ -113,6 +113,7 @@ class CoverMenuState extends State<CoverMenu> with TickerProviderStateMixin {
       .ignore();
 
   void _turned(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed) widget.hold.land(_picture);
     if (status != AnimationStatus.reverse || _closes) return;
     _closes = true;
     _shade(0, LiftLook.clears, LiftLook.clearing);

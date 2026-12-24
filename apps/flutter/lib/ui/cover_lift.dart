@@ -148,9 +148,10 @@ class CoverHold {
       ),
       size.value,
     );
-    size.stop();
+    _picture = picture;
+    size.value = 1;
     sheet.hidden = true;
-    return _picture = picture;
+    return picture;
   }
 
   void giveBack() {
@@ -169,7 +170,6 @@ class CoverHold {
 
   void land(LiftedPicture picture) {
     if (_picture != picture) return;
-    size.value = 1;
     sharp.value = false;
     _show();
   }

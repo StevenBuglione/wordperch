@@ -118,8 +118,26 @@ void main() {
           await _wait(tester, 260);
           expect(menu.dim, 0);
           expect(_lifted(tester).width, closeTo(rest.width, rest.width * .01));
-          await _wait(tester, 400);
+          final sheet = tester.renderObject<RenderLiftSheet>(
+            find
+                .ancestor(
+                  of: cover,
+                  matching: find.byElementPredicate(
+                    (element) => element.renderObject is RenderLiftSheet,
+                  ),
+                )
+                .first,
+          );
+          var blinks = 0;
+          for (var at = 0; at < 60; at++) {
+            await tester.pump(const Duration(milliseconds: 8));
+            final gone = find.byType(CoverMenu).evaluate().isEmpty;
+            if (gone && (sheet.hidden || _seen(tester, cover) != rest)) {
+              blinks++;
+            }
+          }
           expect(find.byType(CoverMenu), findsNothing);
+          expect(blinks, 0);
           expect(_seen(tester, cover), rest);
         },
         screen: phone,
