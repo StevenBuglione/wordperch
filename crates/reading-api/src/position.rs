@@ -33,7 +33,15 @@ pub struct TvSave<'a> {
     pub saved_by: Option<&'a str>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stopped {
+    pub reader: String,
+    pub book: String,
+    pub at: i64,
+}
+
 pub trait Position<D: Db> {
+    fn stopped(db: &D::Conn, since: i64, quiet_from: i64) -> Result<Vec<Stopped>, D::Failure>;
     fn checkpoint(db: &D::Conn, user: &str, edition: &str) -> Result<Option<Checkpoint>, D::Failure>;
     fn section_hrefs(db: &D::Conn, edition: &str) -> Result<Vec<String>, D::Failure>;
     fn book_of(db: &D::Conn, edition: &str) -> Result<Option<String>, D::Failure>;

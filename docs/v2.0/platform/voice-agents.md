@@ -265,7 +265,7 @@ keeps the one-question windows above.
 | `cancel` | App | Silence this answer. The microphone stays open. |
 | `speech` | Server | The reader started turn `turn`. Every answer up to `answer` is over. |
 | `missed` | Server | The reader spoke, and for 8 seconds nothing came of it: no turn, answer or tool. The app asks them to say it again. |
-| `heard` | Server | Carries its `turn`, because the words of one turn can arrive after the next has started. An empty last one is a false start. |
+| `heard` | Server | Carries its `turn`, because the words of one turn can arrive after the next has started. An empty last one is a false start. `cut` marks a line that may be only the start of the question; see below. |
 
 ### Ready before the call
 
@@ -295,6 +295,19 @@ new number.
 
 Stop, Mute and typing work at any time. Typing over an answer stops it first. An agent without `interrupts` gets no sound
 from the microphone while it answers. Both the server and the app hold it back, so it never hears itself.
+
+### A question that arrives in pieces
+
+Antigravity's program hands a question over as soon as its voice does, so the reader's line may stop after "Who is the".
+It writes no fuller line during the call. For a voice that hands its words over like this (`Abilities.speaks_last`), the
+server marks a line with `cut` when it has fewer than four words and no closing mark. "Who is the" is marked. "Why?" and
+"What happens?" aren't. A longer line can still lack its beginning or end, and nothing shows that, so it is not marked.
+
+The app never shows a marked line. It shows that the voice is looking, and then the answer. The saved chat keeps the words
+with "…" after them.
+
+While the agent works, the line that says what it is doing stays until the answer, also over a picture and after the voice
+has said that it will look. The new question is written over the picture, which dims.
 
 ### The work behind an answer
 
@@ -444,6 +457,24 @@ A voice that [only the owner may use](harness-contract.md) is listed while it's 
 its account. Its row says **Turn on**. In a call the points and **I agree** appear on the same page, then its voices. In
 `GET /api/v2/me/voice/agents` such an agent has `turnOn`, with the points and their version. `question` is true when the
 vendor's own question still waits for an answer, and the row says **Answer**.
+
+### Writing on a page
+
+An app that sends `pages` in `open`, together with `live`, can show what the agent writes in the
+[notebook](../intelligence/notebook.md#the-agents-tools) (#329). The server answers `pages` in `connected`. `open` can name
+the page and the block the reader has chosen.
+
+| Message | From | Meaning |
+| --- | --- | --- |
+| `page` | App | The page that is open now, and the chosen block. Without a page, the reader has left it. |
+| `wrote` | Server | The agent changed a page or undid a change: its `number`, the `page`, the `change` and the page's `revision` |
+| `painted` | App | That `wrote`, and every one before it, is on the page. `outOfSight` is `above` or `below` when the reader can't see this one |
+
+The tool answers the agent after `painted`, so the agent can't say something is written before it is there. If the
+page isn't open, or `painted` doesn't come in time, the tool says that the page was changed but isn't on screen. While the
+reader types or scrolls, the app leaves the page where it is and sends `outOfSight` for a change they can't see. The tool
+then gives the agent `onScreen: false` and `where`, which tells it to say that the change is further down or up. An app that
+doesn't send `pages` gets the same messages as before.
 
 ### For the screen
 

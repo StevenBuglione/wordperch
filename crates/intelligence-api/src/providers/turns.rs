@@ -32,6 +32,8 @@ pub struct Turn {
     pub live: Option<Arc<dyn LiveTools>>,
     pub passage: Option<String>,
     pub spoken: bool,
+    pub bare: bool,
+    pub result_bytes: Option<u32>,
 }
 
 #[derive(Clone, Default, PartialEq, Eq)]

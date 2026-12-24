@@ -1,12 +1,109 @@
-"""Playwright for the browser checks. Server checks share their code, and run in the gate, where it isn't installed."""
+"""The browsers for every browser check.
+
+Every check starts its browsers here, so a result names the browser it came from. CHROME_BIN, WEBKIT_BIN and
+FIREFOX_BIN choose the program for each engine; without them Playwright uses its own. After each launch the browser
+runs a script that tells the engines apart by what they can do, and a check stops if another engine answers.
+
+Server checks share this code and run in the gate, where Playwright isn't installed.
+"""
+import os
+import sys
+
 try:
-    from playwright.sync_api import expect, sync_playwright
+    from playwright.async_api import async_playwright as _async_playwright, expect as async_expect
+    from playwright.sync_api import TimeoutError as BrowserTimeout, expect, sync_playwright as _sync_playwright
 except ModuleNotFoundError as missing:
     absent = missing
 
-    def sync_playwright():
+    def _sync_playwright():
         raise absent
 
-    expect = None
+    _async_playwright = _sync_playwright
+    expect = async_expect = None
+    BrowserTimeout = TimeoutError
 
-__all__ = ["expect", "sync_playwright"]
+__all__ = ["BrowserTimeout", "async_expect", "async_playwright", "expect", "sync_playwright"]
+
+PROGRAMS = {"chromium": "CHROME_BIN", "webkit": "WEBKIT_BIN", "firefox": "FIREFOX_BIN"}
+# Only V8 has Intl.v8BreakIterator and only Gecko has mozInnerScreenX. A user agent can be set to anything.
+ENGINE = """() => typeof Intl.v8BreakIterator === 'function' ? 'chromium' : 'mozInnerScreenX' in window ? 'firefox'
+    : navigator.vendor.startsWith('Apple') && !window.chrome ? 'webkit' : 'unknown'"""
+
+
+def _options(name, options):
+    program = os.environ.get(PROGRAMS[name])
+    return {**options, "executable_path": options.get("executable_path") or program or None}
+
+
+def _confirm(name, answered, version):
+    if answered != name:
+        raise RuntimeError(f"Asked for {name}, but {answered} {version} answered. Set {PROGRAMS[name]} to {name}.")
+    print(f"browser: {answered} {version}", file=sys.stderr, flush=True)
+
+
+class _Engine:
+    def __init__(self, engine, asked):
+        self._engine, self._asked = engine, asked
+
+    def __getattr__(self, name):
+        return getattr(self._engine, name)
+
+    @property
+    def name(self):
+        return self._asked
+
+
+class _SyncEngine(_Engine):
+    def launch(self, **options):
+        browser = self._engine.launch(**_options(self._asked, options))
+        try:
+            page = browser.new_page()
+            answered = page.evaluate(ENGINE)
+            page.close()
+            _confirm(self._asked, answered, browser.version)
+        except BaseException:
+            browser.close()
+            raise
+        return browser
+
+
+class _AsyncEngine(_Engine):
+    async def launch(self, **options):
+        browser = await self._engine.launch(**_options(self._asked, options))
+        try:
+            page = await browser.new_page()
+            answered = await page.evaluate(ENGINE)
+            await page.close()
+            _confirm(self._asked, answered, browser.version)
+        except BaseException:
+            await browser.close()
+            raise
+        return browser
+
+
+class _Browsers:
+    def __init__(self, play, engine):
+        self._play = play
+        for name in PROGRAMS:
+            setattr(self, name, engine(getattr(play, name), name))
+
+    def __getattr__(self, name):
+        return getattr(self._play, name)
+
+
+class sync_playwright:
+    def __enter__(self):
+        self._manager = _sync_playwright()
+        return _Browsers(self._manager.__enter__(), _SyncEngine)
+
+    def __exit__(self, *problem):
+        return self._manager.__exit__(*problem)
+
+
+class async_playwright:
+    async def __aenter__(self):
+        self._manager = _async_playwright()
+        return _Browsers(await self._manager.__aenter__(), _AsyncEngine)
+
+    async def __aexit__(self, *problem):
+        return await self._manager.__aexit__(*problem)

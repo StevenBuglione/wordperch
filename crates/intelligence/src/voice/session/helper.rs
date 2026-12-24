@@ -8,15 +8,17 @@ use wordperch_harness_api::{Input, VoiceFunction, WorkState};
 use wordperch_intelligence_api::providers::task::Aloud;
 use wordperch_intelligence_api::voice::session::{Backing, Question};
 use wordperch_signals::Trace;
-use wordperch_voice_api::{Asked, LiveTool, LiveTools, Pending, Unmet};
+use wordperch_voice_api::{Asked, LiveTool, LiveTools, OpenPage, Pending, Said, Sight, Unmet, Wrote};
 
 use crate::voice::board::Board;
-use crate::voice::work;
+use crate::voice::stage::Draws;
+use crate::voice::{Doing, work};
 
 const ASK: &str = "ask_agent";
 const LONGEST_QUESTION: usize = 2_000;
 const LONGEST_ANSWER: usize = 4_000;
-const HOW: &str = "Asks the agent to look something up in the reader's books or to draw a picture about it. The reader \
+const HOW: &str = "Asks the agent to look something up in the reader's books or to draw a picture about it, or to \
+write in their notebook. The reader \
 sees the picture by themselves, so don't mention it.";
 const QUESTION: &str = "The reader's whole request in the language they just used, clear on its own: names in place of \
 he, that or there, and everything they asked to see.";
@@ -49,6 +51,25 @@ impl LiveTools for Turn {
             return Box::pin(async { None });
         }
         self.board.question()
+    }
+
+    fn page(&self) -> Option<OpenPage> {
+        self.board.page()
+    }
+
+    fn said(&self) -> Pending<'static, Said> {
+        if self.over.load(Ordering::Acquire) {
+            return Box::pin(async { Said::default() });
+        }
+        self.board.said()
+    }
+
+    fn wrote(&self, wrote: Wrote) -> Pending<'static, Sight> {
+        self.board.wrote(wrote)
+    }
+
+    fn picture(&self, name: &str) -> Option<String> {
+        self.board.picture(name)
     }
 
     fn opened(&self, chapter: i64) {
@@ -134,12 +155,22 @@ impl Helper {
             board: Arc::clone(&self.board),
             over: Arc::default(),
         });
+        let draws = if self.board.shows() { Draws::Often } else { Draws::Never };
         let asked = match question(arguments) {
             Some(text) => tokio::spawn(self.trace.clone().scope(self.backing.ask(Question {
                 id: id.clone(),
                 text,
                 aloud: Aloud {
-                    guide: work((false, self.board.shows()), &self.language, None, None),
+                    guide: work(
+                        Doing {
+                            acts: false,
+                            draws,
+                            pages: self.board.follows(),
+                        },
+                        &self.language,
+                        None,
+                        None,
+                    ),
                     tools: Arc::<Turn>::clone(&turn),
                 },
                 over: Arc::clone(&turn.over),

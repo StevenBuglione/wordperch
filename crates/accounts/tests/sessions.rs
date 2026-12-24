@@ -6,6 +6,9 @@
 #[path = "sessions/local.rs"]
 mod standalone;
 
+#[path = "sessions/crossing.rs"]
+mod crossing;
+
 #[path = "sessions/setup.rs"]
 mod setup;
 
@@ -217,6 +220,65 @@ fn reader_with_session(store: &Store, token: &str, expiry: i64) {
 }
 
 #[test]
+fn reading_needs_a_live_session_with_a_library_and_moves_its_end_even_when_the_read_fails() {
+    let (_dir, store) = store();
+    let token = "t".repeat(43);
+    let now = 2_000_000;
+    let reading = |at: i64, asked: &str| {
+        let mut ran = false;
+        let found = reader::reading(&store, Some(asked), false, at, |_, grant, source| {
+            ran = true;
+            Ok((grant.id.clone(), source))
+        });
+        (ran, found.map(|(_, found)| found))
+    };
+    let refused = |at: i64, asked: &str| {
+        let (ran, found) = reading(at, asked);
+        !ran && matches!(found, Err(wordperch_accounts::Error::Failure("sign_in_required")))
+    };
+    let expiry = || -> i64 {
+        store
+            .read(|db| {
+                Ok::<_, wordperch_accounts::Error>(db.query_row("SELECT expiry FROM reader_session", [], |r| r.get(0))?)
+            })
+            .unwrap()
+    };
+    reader_with_session(&store, &token, now + reader::SESSION_SECONDS);
+    let (ran, found) = reading(now, &token);
+    assert!(ran);
+    assert_eq!(found.unwrap(), ("r1".to_owned(), "c1".to_owned()));
+    assert!(refused(now, &"u".repeat(43)));
+    assert!(refused(now + reader::SESSION_SECONDS, &token));
+    let active = |change: &'static str| {
+        store
+            .write(|tx| Ok::<_, wordperch_accounts::Error>(tx.execute_batch(change)?))
+            .unwrap();
+    };
+    active("CREATE TEMP TABLE was AS SELECT * FROM library_active_source; DELETE FROM library_active_source;");
+    assert!(refused(now, &token));
+    active("INSERT INTO library_active_source SELECT * FROM was;");
+    assert!(reading(now, &token).0);
+
+    let later = now + 86_401;
+    let failed: Result<(_, ()), _> = reader::reading(&store, Some(&token), false, later, |_, _, _| {
+        Err(wordperch_accounts::Error::Failure("book_not_found"))
+    });
+    assert!(matches!(
+        failed,
+        Err(wordperch_accounts::Error::Failure("book_not_found"))
+    ));
+    assert_eq!(expiry(), later + reader::SESSION_SECONDS);
+
+    store
+        .write(|tx| {
+            tx.execute("UPDATE library_reader SET active=0", [])?;
+            Ok::<_, wordperch_accounts::Error>(())
+        })
+        .unwrap();
+    assert!(refused(later, &token));
+}
+
+#[test]
 fn a_used_session_moves_its_end_at_most_daily() {
     let (_dir, store) = store();
     let token = "t".repeat(43);
@@ -280,18 +342,6 @@ fn a_tv_pairs_once_and_replays_its_exchange() {
     );
 }
 
-fn library(store: &Store) {
-    store
-        .write(|tx| {
-            tx.execute_batch(
-                "INSERT INTO library_connection(id, generation, base_url) VALUES('c1', 1, 'http://kavita.test');
-                 INSERT INTO library_active_source VALUES(1, 'c1');",
-            )?;
-            Ok::<_, wordperch_accounts::Error>(())
-        })
-        .unwrap();
-}
-
 fn signed_in_owner(store: &Store, now: i64) -> String {
     issue(store, false, now);
     match store
@@ -304,112 +354,46 @@ fn signed_in_owner(store: &Store, now: i64) -> String {
 }
 
 #[test]
-fn invitations_admit_one_account_each() {
-    use wordperch_accounts::{Error, invitations, kavita, vault};
-    let (_dir, store) = store();
-    let now = 2_000_000;
-    library(&store);
-    let session = signed_in_owner(&store, now);
-    let invite = |name: &str, who: Option<&str>| store.write(|tx| invitations::invite(tx, who, "c1", name, now));
-    assert!(matches!(invite("someone", None), Err(Error::Failure("owner_required"))));
-    let first = invite("ada", Some(&session)).unwrap();
-    assert_eq!(first.expires_at, now + 3600);
-    let again = invite("ada", Some(&session)).unwrap();
-    assert_ne!(first.code, again.code);
-    for i in 0..19 {
-        invite(&format!("reader{i}"), Some(&session)).unwrap();
-    }
-    assert!(matches!(
-        invite("one-too-many", Some(&session)),
-        Err(Error::Failure("invitation_limit"))
-    ));
-
-    let key = wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap();
-    let account = kavita::Account {
-        id: "42",
-        name: "ada",
-        created: "2024-05-01T12:34:56Z",
-    };
-    let closed = kavita::Admission {
-        invitation: None,
-        owner: false,
-        open: false,
-    };
-    let sign_in = |code: Option<&str>, admission: kavita::Admission<'_>| {
-        store.write(|tx| {
-            kavita::sign_in(
-                tx,
-                &key,
-                "kavita-key-1",
-                &account,
-                kavita::Admission {
-                    invitation: code,
-                    ..admission
-                },
-                now,
-            )
-        })
-    };
-    assert!(matches!(
-        sign_in(None, closed),
-        Err(Error::Failure("reader_admission_closed"))
-    ));
-    assert!(matches!(
-        sign_in(Some(&first.code), closed),
-        Err(Error::Failure("invitation_invalid_or_expired"))
-    ));
-    let token = sign_in(Some(&again.code), closed).unwrap();
-    assert!(matches!(
-        sign_in(Some(&again.code), closed),
-        Err(Error::Failure("invitation_invalid_or_expired"))
-    ));
-    let second = sign_in(None, closed).unwrap();
-    assert_ne!(token, second);
-    let reader: String = store
-        .read(|db| {
-            Ok::<_, Error>(db.query_row("SELECT id FROM library_reader WHERE upstream_id='42'", [], |r| r.get(0))?)
-        })
-        .unwrap();
-    let kept = store
-        .read(|db| vault::peek(db, &key, &reader, vault::KAVITA, false, now))
-        .unwrap()
-        .unwrap();
-    assert_eq!(kept.as_str(), "kavita-key-1");
-    let stranger = kavita::Account {
-        created: "2020-01-01T00:00:00Z",
-        ..account.clone()
-    };
-    let refused = store.write(|tx| kavita::sign_in(tx, &key, "kavita-key-2", &stranger, closed, now));
-    assert!(matches!(refused, Err(Error::Failure("upstream_identity_changed"))));
-}
-
-#[test]
-fn a_kavita_key_is_relinked_for_the_same_account_and_unlinked_with_every_session() {
+fn a_kavita_key_is_relinked_for_the_same_account() {
     use wordperch_accounts::{Error, kavita, upstream, vault};
     let (_dir, store) = store();
     let now = 2_000_000;
-    library(&store);
     let key = wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap();
     let account = kavita::Account {
-        id: "42",
+        id: "7",
         name: "ada",
         created: "2024-05-01T12:34:56Z",
     };
-    let open = kavita::Admission {
-        invitation: None,
-        owner: false,
-        open: true,
-    };
-    let token = store
-        .write(|tx| kavita::sign_in(tx, &key, "kavita-key-1", &account, open, now))
+    let token = "k".repeat(43);
+    reader_with_session(&store, &token, now + 900);
+    store
+        .write(|tx| {
+            tx.execute("UPDATE library_reader SET upstream_created_utc=?", [account.created])?;
+            Ok::<_, Error>(())
+        })
         .unwrap();
+    let current = || {
+        store
+            .read(|db| wordperch_accounts::local::profile(db, Some(&token), now))
+            .unwrap()
+    };
+    let attach = |key_text: &str| {
+        let grant = current();
+        let link = kavita::VerifiedLink {
+            connection: "c1",
+            account: account.clone(),
+            key: key_text,
+        };
+        store.write(|tx| kavita::attach(tx, &key, &grant, link, now))
+    };
+    attach("kavita-key-1").unwrap();
     let grant = reader::signed_in(&store, Some(&token), false, now).unwrap();
     let linked = store.read(|db| upstream::of_grant(db, &grant)).unwrap();
     assert!(kavita::same_account(&linked, &account));
     assert!(!kavita::same_account(
         &linked,
         &kavita::Account {
-            id: "43",
+            id: "8",
             ..account.clone()
         }
     ));
@@ -429,8 +413,36 @@ fn a_kavita_key_is_relinked_for_the_same_account_and_unlinked_with_every_session
     assert_eq!(kept.as_str(), "kavita-key-2");
     let relinked = store.write(|tx| kavita::relink(tx, &key, &grant, "c1", "kavita-key-3", now));
     assert!(matches!(relinked, Err(Error::Failure("sign_in_required"))));
-    let grant = reader::signed_in(&store, Some(&token), false, now).unwrap();
+}
 
+#[test]
+fn removing_or_refusing_the_library_key_keeps_the_sign_in() {
+    use wordperch_accounts::{Error, kavita, upstream};
+    let (_dir, store) = store();
+    let now = 2_000_000;
+    let key = wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap();
+    let token = "k".repeat(43);
+    reader_with_session(&store, &token, now + 900);
+    let current = || {
+        store
+            .read(|db| wordperch_accounts::local::profile(db, Some(&token), now))
+            .unwrap()
+    };
+    let attach = |key_text: &str| {
+        let grant = current();
+        let link = kavita::VerifiedLink {
+            connection: "c1",
+            account: kavita::Account {
+                id: "7",
+                name: "ada",
+                created: "2024-05-01T12:34:56Z",
+            },
+            key: key_text,
+        };
+        store.write(|tx| kavita::attach(tx, &key, &grant, link, now))
+    };
+    attach("kavita-key-1").unwrap();
+    let grant = reader::signed_in(&store, Some(&token), false, now).unwrap();
     let handle: String = store
         .read(|db| {
             Ok::<_, Error>(db.query_row(
@@ -445,6 +457,19 @@ fn a_kavita_key_is_relinked_for_the_same_account_and_unlinked_with_every_session
         reader::signed_in(&store, Some(&token), false, now),
         Err(Error::Failure("sign_in_required"))
     ));
+    assert_eq!(current().id, grant.id, "the reader stays signed in without the library");
+    attach("kavita-key-4").unwrap();
+    assert_eq!(
+        reader::signed_in(&store, Some(&token), false, now).unwrap().id,
+        grant.id
+    );
+    store
+        .write(|tx| {
+            let linked = upstream::of_grant(tx, &current())?;
+            upstream::key_rejected(tx, &linked, now)
+        })
+        .unwrap();
+    assert_eq!(current().id, grant.id, "a refused key signs nobody out");
     let missing = store.write(|tx| kavita::unlink(tx, &grant.id, &handle, now));
     assert!(matches!(missing, Err(Error::Failure("credential_not_found"))));
 }

@@ -2,7 +2,7 @@
 from contextlib import closing
 import re
 import sqlite3
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_reader import button, click, open_reader, reading_server
 
 

@@ -7,7 +7,7 @@ import struct
 import tempfile
 import wave
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_reader import button, click, focus_field, open_reader, reading_server
 
 # Override capture before opening the reader. This is a deterministic device

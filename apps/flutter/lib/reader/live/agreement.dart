@@ -7,9 +7,11 @@ import '../../kit.dart';
 import '../../ui/faded_glass.dart';
 import '../admin/owner_voices.dart';
 import '../components.dart';
+import '../devices/approval_prompt.dart' show PasswordCheck;
 import '../i18n/language.dart';
 import '../intelligence/account_question.dart';
 import '../market/sign_in_after.dart';
+import '../password_field.dart';
 import '../phone_sign_in.dart';
 import 'talk.dart';
 
@@ -58,8 +60,9 @@ class _LiveAgreementState extends State<LiveAgreement> {
   late OwnerVoice? voice = widget.agent.turnOn;
   AiSignIn? asked;
   final typed = TextEditingController();
-  Completer<String?>? entering;
-  bool busy = false;
+  Completer<bool>? entering;
+  PasswordCheck? check;
+  bool busy = false, checking = false, shown = false;
   String? problem;
 
   @override
@@ -97,26 +100,42 @@ class _LiveAgreementState extends State<LiveAgreement> {
         shown;
   }
 
-  Future<String?> _password() {
-    if (!mounted) return Future.value();
-    final asking = Completer<String?>();
-    setState(() => entering = asking);
+  Future<bool> _password(PasswordCheck accepts) {
+    if (!mounted) return Future.value(false);
+    final asking = Completer<bool>();
+    setState(() {
+      entering = asking;
+      check = accepts;
+    });
     return asking.future;
   }
 
-  void _entered() {
-    if (typed.text.isEmpty) return;
-    final given = typed.text;
-    typed.clear();
+  Future<void> _entered() async {
+    if (typed.text.isEmpty || checking || entering == null) return;
     setState(() {
-      entering?.complete(given);
+      checking = true;
+      problem = null;
+    });
+    String? refusal;
+    try {
+      refusal = await check!(typed.text);
+    } on Object catch (error) {
+      refusal = humanError(error);
+    }
+    if (!mounted) return;
+    setState(() {
+      checking = false;
+      problem = refusal;
+      if (refusal != null) return;
+      typed.clear();
+      entering?.complete(true);
       entering = null;
     });
   }
 
   @override
   void dispose() {
-    entering?.complete();
+    entering?.complete(false);
     typed.dispose();
     super.dispose();
   }
@@ -178,16 +197,23 @@ class _LiveAgreementState extends State<LiveAgreement> {
         child: TextField(
           controller: typed,
           autofocus: true,
-          obscureText: true,
+          readOnly: checking,
+          obscureText: !shown,
           autocorrect: false,
           enableSuggestions: false,
           enableIMEPersonalizedLearning: false,
           keyboardType: TextInputType.visiblePassword,
           textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _entered(),
+          onSubmitted: (_) => unawaited(_entered()),
           style: type(18, color: Tones.of(context).ink),
           cursorColor: Tones.of(context).accent,
-          decoration: phoneCredential(context, context.words.settingsPassword),
+          decoration: phoneCredential(context, context.words.settingsPassword)
+              .copyWith(
+                suffixIcon: PasswordEye(
+                  shown: shown,
+                  onTap: () => setState(() => shown = !shown),
+                ),
+              ),
         ),
       ),
     ),
@@ -225,7 +251,10 @@ class _LiveAgreementState extends State<LiveAgreement> {
       if (entering != null)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: LiveAction(context.words.adminDoorContinue, _entered),
+          child: LiveAction(
+            context.words.adminDoorContinue,
+            () => unawaited(_entered()),
+          ),
         )
       else if (busy)
         const SizedBox(

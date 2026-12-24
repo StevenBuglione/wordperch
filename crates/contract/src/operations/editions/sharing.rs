@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -17,7 +19,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readEditionEnrichments",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[],
             body: None,
             responses: &[
@@ -61,7 +63,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "editEditionEnrichment",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::EditDetails),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -103,7 +105,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readWebSharedPlayback",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -128,7 +130,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "startSharedPlayback",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -163,7 +165,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "stopSharedPlayback",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -192,7 +194,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readWebSharedText",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "href",
                 location: Location::Query,
@@ -235,7 +237,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "commandWebSharedPlayback",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -282,7 +284,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "shareReadingWord",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -317,7 +319,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "updateDisplayWord",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: Some(Body {
                     required: true,

@@ -232,6 +232,7 @@ pub(super) async fn phone<S: Services>(api: &Arc<Api<S>>, session: Vec<u8>) -> R
                 device: None,
                 scheduled: false,
                 key_libraries: None,
+                asking: None,
             })
         })
         .await?)

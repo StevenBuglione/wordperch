@@ -4,7 +4,7 @@ import shutil
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from playwright.sync_api import sync_playwright
+from browser import sync_playwright
 
 REVIEW = Path(__file__).resolve().parents[2] / "apps/flutter/build/review"
 BASE = "https://editor.test/"

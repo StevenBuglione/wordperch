@@ -102,6 +102,7 @@ LivePhase _shown(Conversation talk, LivePhase? lingers) {
   final now = _phase(talk);
   final resting = switch (talk.phase) {
     TalkPhase.ready || TalkPhase.thinking => true,
+    TalkPhase.answering => talk.working && !talk.playing && !talk.unfinished,
     TalkPhase.listening => !talk.talkedOver && talk.hearing.trim().isEmpty,
     _ => false,
   };

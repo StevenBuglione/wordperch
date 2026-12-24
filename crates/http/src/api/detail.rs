@@ -19,7 +19,6 @@ use super::Api;
 use super::account::{Call, Private, Stop, early, finish, ok, token, trusted, untrusted};
 use super::book::{any_copy, with_book};
 use super::catalog::{Reader, reader};
-use super::edition::permitted;
 use super::prepare;
 use crate::Services;
 
@@ -150,7 +149,6 @@ async fn read_to_place<S: Services>(
     display: bool,
     book: String,
 ) -> Result<Response, Stop> {
-    permitted(api, parts, |p| p.intelligence).await?;
     if !trusted(api, parts) {
         return Err(untrusted());
     }

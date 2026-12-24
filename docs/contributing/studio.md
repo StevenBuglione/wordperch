@@ -26,6 +26,7 @@ The [route inventory](../../tests/fixtures/flutter/routes.json) contains 207 rev
 | Book, Shelf, Remote | details, book_sections, library_grid, search, collections, search_groups, remote_screen | Chapters, metadata, person, author, series, no results, filters, back, remembered query |
 | Reader, Finished | reading_page, reading_session, focus, page_controls, reading_dock, listen_view, printed_reader, finished_book | Page, Focus, Listen, chapter, X-Ray, labels, rate, play, pause, exit, restore, PDF and comic |
 | Ask, Chat, Debrief | ask, ask_controller, chat, voice, study, debrief | Empty, passage, context, model, streaming, cancel, unavailable, citation, quiz, recap, drafts |
+| Notes tab, journal, page | sample_pages, notes, journal, notePage, notePageLong, notesOlder | Write, move, link, picture words, undo, search, empty, offline, 500 lines |
 | PlaceNotes, FinishNote, NoteSuggestions, NoteHistory, NoteProposal, Export | notebook, notes, highlights, annotation_editor, note_history, note_suggestions, export_page | Create from blank, edit, source, undo, linked material, conflict, review, private handoff |
 | Admin and settings | owner_page, admin, settings, reader_settings, intelligence | Reader and owner, preferences, denied, unavailable, sign-out |
 
@@ -92,7 +93,7 @@ For a [manual selection check](studio-review.md#iphone-passage-and-note), open *
 
 To [review voice](studio-review.md#iphone-voice-and-return), play **Voice preview → Talk about the crossing**. Then open **Explain selection**, type a question and leave it unsent. Tap **Selected passage → Talk**. Tap the microphone twice to start and interrupt simulated speech. Swipe down to return to the draft. Studio keeps the microphone off.
 
-For the 402 × 874 iPhone choose **Sign in → Recover sign-in** and press **Play**. Leave the fields empty. The sample rejects the first request, reveals **More sign-in options**, switches methods and shows how to add and remove an invitation. From owner sign-in, swipe a short distance from the left edge and reverse. A full swipe should bring the reader form back without a flash. Never enter a real password, key or invitation into Studio.
+For the 402 × 874 iPhone choose **Sign in → Recover sign-in** and press **Play**. Leave the fields empty. The sample rejects the first request, opens the invitation page, then **Can’t sign in?** and the page for a code from the admin. Never enter a real password, key or invitation into Studio.
 
 In **Read and listen**, compare steps 4 and 18. The same jacket should appear to the left of the first result when returning from Home. See the [return review](studio-review.md#iphone-sign-in-and-search-return).
 

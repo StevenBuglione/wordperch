@@ -47,11 +47,24 @@ where
         R::save(db, READER, EDITION, "operation-0000001", 0, &place(SECOND, 4, None)),
     )?;
     held("queue the book", R::mark(db, READER, BOOK, &queue(), NOW))?;
-    let file = held("export", R::export(db, READER, "Ada", NOW, &checked))?;
+    let file = held(
+        "export",
+        R::export(db, READER, "Ada", NOW, &checked, crate::export::Notebook::default()),
+    )?;
     assert!(file.zip);
     assert_eq!(file.name, "wordperch-data.zip");
     assert!(file.bytes.starts_with(b"PK"));
-    let json = held("export as json", R::export(db, READER, "Ada", NOW, &options("json")))?;
+    let json = held(
+        "export as json",
+        R::export(
+            db,
+            READER,
+            "Ada",
+            NOW,
+            &options("json"),
+            crate::export::Notebook::default(),
+        ),
+    )?;
     assert!(!json.zip);
     assert_eq!(json.name, "wordperch-data.json");
     let unpacked = text(R::unpack(&file.bytes))?;

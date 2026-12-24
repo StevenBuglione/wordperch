@@ -38,7 +38,7 @@ If the original key is gone for good, `wordperch admin init-key` makes a new one
 1. **Become the owner.** Paste the code or the link. Then create the account you'll read with and save its recovery code. The phone is signed in to both.
 2. **Find your books.** Add book files from the phone, use a folder on the server or connect Kavita. Then see how many books were found and some of their titles. Files from the phone go to the server's own library, which setup creates as **Books** the first time.
 3. **Connect an AI.** Optional. `connectAi` in `apps/flutter/lib/reader/setup/connect_ai.dart` is the one place this step opens from.
-4. **Invite people.** Optional. Enter a name, then share the link or show its QR code. If the server has both kinds of account, choose a new WordPerch account or the person's Kavita account.
+4. **Invite people.** Optional. Enter a name, then share the link or show its QR code. The person chooses a password for a WordPerch account of their own, and connects a library afterwards.
 
 After **Finish later**, a new owner without books sees **Continue setup** on the empty library page. **Finish setting up** also appears in Administration, called **Your server** on a phone. An owner who hasn't made a reading account returns to setup when the app opens. `SetupPlan` in `apps/flutter/lib/domain/setup_plan.dart` decides which step is next.
 
@@ -73,7 +73,7 @@ The server works out each step from durable state rather than from what the brow
 
 ## Reading as the owner
 
-Reader admission stays closed unless `WORDPERCH_ALLOW_READER_ADMISSION` is set. A sign-in from a browser that holds the owner session may admit its Kavita account anyway. This grants nothing new, because the owner can already invite any account.
+Setup makes the owner's own WordPerch account before it asks for a library. When the Library step connects Kavita, the app connects the owner's reader with the same key. If that fails, the reader can connect in **Settings → Library & downloads**.
 
 ## Errors
 
@@ -81,14 +81,12 @@ The Library step puts each Kavita failure into plain words with what to try next
 
 ## The second reader
 
-Issue #196 covers a reader after the owner. They open the invitation link, sign in with their own Kavita account and land on their own Home. The conformance suite's admission scenarios (`crates/conformance/src/suite/admission.rs`) cover invitations and the second reader's sign-in. `tests/integration/flutter_setup.py` drives the phone setup and the browser wizard on unclaimed, disposable installations. Signing in again needs no invitation and is the same reader.
+Issue #196 covers a reader after the owner. They open the invitation link, make a WordPerch account, connect their own Kavita account and land on their own Home. The conformance suite's admission scenarios (`crates/conformance/src/suite/admission.rs`) cover invitations and the second reader's sign-in. `tests/integration/flutter_setup.py` drives the phone setup and the browser wizard on unclaimed, disposable installations. Signing in again needs no invitation and is the same reader.
 
 When something stops them, the reader is told which case it is:
 
-- **Invitation expired.** Invitations last an hour. The reader hears it expired and is asked for a new one. Expired invitations are kept for a week so the answer stays right.
-- **Invitation for another account.** The code was made for a different Kavita username. The reader is asked to sign in with the invited account, and the code still works for that account.
-- **Code that doesn't work.** A typo or a code already used. The reader is asked for a new one.
-- **No library shared yet.** The reader signed in, but their Kavita account can't see any library on this server. Home says so, names the account and offers **Check again**. An empty library still says "No books yet".
+- **The code doesn't work.** It expired, was already used, was mistyped or belongs to another username. The reader is asked to check both or ask for a new one. The answer is the same for all four, so it tells a stranger nothing.
+- **No library shared yet.** The reader connected Kavita, but their account there can't see any library on this server. Home says so, names the account and offers **Check again**. An empty library still says "No books yet".
 
 None of these answers names an account or repeats a key.
 

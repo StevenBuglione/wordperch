@@ -103,19 +103,16 @@ pub(super) fn bind(tx: &Transaction<'_>, aead: &Aead, principal: &str, link: &Bi
     Ok(())
 }
 
-pub(super) fn allowed(db: &Connection, principal: &str, connection: &str, sections: &[String]) -> Result<Vec<String>> {
-    let Some(key) = connection.strip_prefix("member-") else {
-        return super::allowed_sections(db, principal, sections);
+pub(super) fn allowed(allowed: Option<&[String]>, connection: &str, sections: &[String]) -> Vec<String> {
+    let Some(allowed) = allowed else {
+        return sections.to_vec();
     };
-    let permissions = crate::permissions::read_stored(db, principal)?;
-    Ok(sections
+    let Some(key) = connection.strip_prefix("member-") else {
+        return super::within(allowed, sections);
+    };
+    sections
         .iter()
-        .filter(|id| {
-            permissions
-                .libraries
-                .as_ref()
-                .is_none_or(|allowed| allowed.contains(&format!("@{key}/{id}")))
-        })
+        .filter(|id| allowed.contains(&format!("@{key}/{id}")))
         .cloned()
-        .collect())
+        .collect()
 }

@@ -13,7 +13,7 @@ use wordperch_store::Error;
 use super::super::super::super::Api;
 use super::super::super::super::ai::space::settle;
 use super::super::super::super::book::with_book_titled;
-use super::super::super::super::catalog::scheduled;
+use super::super::super::super::catalog::for_agent;
 use super::super::super::super::prepare::still;
 use super::super::{Fail, failure};
 use super::{Answer, admitted, allowed};
@@ -113,7 +113,7 @@ async fn in_space<S: Services>(
         let asked = (live.question)().await.ok_or_else(|| failure("chats_unavailable"))?;
         open(&ledger).asks(&asked.thread, &asked.message);
     }
-    let reader = scheduled(api, &grant.reader).await?;
+    let reader = for_agent(api, &grant.reader).await?;
     with_book_titled(api, &reader, &book).await?;
     let id = grant.reader.clone();
     let told = api

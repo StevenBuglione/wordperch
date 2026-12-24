@@ -9,7 +9,7 @@ use syn::{Attribute, Expr, ExprLit, ExprMacro, ExprMethodCall, Lit, Macro, Token
 
 use super::scan::{Dynamic, Part, Pending, Site, Statement, is_test};
 use super::template::{self, Piece};
-use values::{Local, bound, concat, looped, placeholders, text, unwrapped, variant};
+use values::{Local, bound, concat, lazily_formatted, looped, placeholders, text, unwrapped, variant};
 
 const CALLS: &[(&str, usize)] = &[
     ("prepare", 1),
@@ -190,6 +190,22 @@ impl Finder {
         }
     }
 
+    fn built_once(&mut self, name: &syn::Ident, expr: &Expr) {
+        let Some(mac) = lazily_formatted(expr) else { return };
+        let Some(variants) = self.formatted(mac) else { return };
+        self.taken.insert(self.place(mac.span()));
+        self.part.built.insert((self.file.clone(), name.to_string()));
+        let site = self.site(mac.span());
+        self.part.pending.push(Pending {
+            site,
+            variants,
+            batch: true,
+            method: "LazyLock::new".to_owned(),
+            argument: name.to_string(),
+            quiet: false,
+        });
+    }
+
     fn function(&mut self, attrs: &[Attribute], name: String, visit: impl FnOnce(&mut Self)) {
         if is_test(attrs) {
             return;
@@ -351,6 +367,7 @@ impl<'ast> Visit<'ast> for Finder {
     fn visit_item_static(&mut self, node: &'ast syn::ItemStatic) {
         if !is_test(&node.attrs) {
             self.remember(&node.attrs, &node.ident, &node.expr);
+            self.built_once(&node.ident, &node.expr);
             visit::visit_item_static(self, node);
         }
     }
@@ -428,6 +445,8 @@ mod tests {
     const SOURCE: &str = r#"
 const COLUMNS: &str = "id, body";
 const ONE: &str = concat!("SELECT ", "1");
+static ONCE: LazyLock<String> = LazyLock::new(|| format!("SELECT {COLUMNS} FROM once"));
+static UNKNOWN: LazyLock<String> = LazyLock::new(|| format!("SELECT {ELSEWHERE} FROM once"));
 
 fn read(db: &Connection, hooks: bool, table: &str) {
     db.prepare("SELECT id FROM note").unwrap();
@@ -438,6 +457,9 @@ fn read(db: &Connection, hooks: bool, table: &str) {
         db.execute(&format!("DELETE FROM {name} WHERE {column}=?"), [1]);
     }
     db.execute_batch(&format!("DELETE FROM {table}"));
+    db.prepare(&ONCE);
+    db.prepare(&UNKNOWN);
+    db.prepare(&MISSING);
     let statement = db.prepare("not here");
     statement.execute([1]);
 }
@@ -466,6 +488,7 @@ mod tests {
                 "SELECT id FROM note",
                 "SELECT id, body FROM note WHERE id=? ",
                 "SELECT id, body FROM note WHERE id=? AND kind<>'hook'",
+                "SELECT id, body FROM once",
                 "not here",
             ]
         );
@@ -475,6 +498,10 @@ mod tests {
             .iter()
             .map(|d| (d.site.line, d.site.function.as_str()))
             .collect();
-        assert_eq!(dynamic, [(13, "read")], "the table is a parameter");
+        assert_eq!(
+            dynamic,
+            [(15, "read"), (5, "(module)"), (18, "read")],
+            "the table is a parameter, a part of UNKNOWN isn't known and MISSING is never built"
+        );
     }
 }

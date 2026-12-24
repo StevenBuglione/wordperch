@@ -8,7 +8,7 @@ impl wordperch_library_api::inbox::Inbox<Sqlite> for crate::Library {
     }
 
     #[inline]
-    fn seen(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<()> {
-        super::seen(db, principal, now)
+    fn seen(db: &Connection, principal: &str, device: Option<&str>, now: i64) -> rusqlite::Result<()> {
+        super::seen(db, principal, device, now)
     }
 }

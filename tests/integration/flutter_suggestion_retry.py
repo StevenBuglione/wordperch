@@ -3,16 +3,15 @@ from pathlib import Path
 import sys
 from uuid import uuid4
 
-from playwright.sync_api import sync_playwright
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from browser import sync_playwright
 from flutter_contract import reading_server
 from flutter_reader import accessible, button
 
 
 def verify(engine):
     with reading_server() as (wp, book), engine.launch() as browser:
-        _, session = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, session = wp.sign_in()
 
         def get(path):
             return wp.request(path, session=session)[0]

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -62,8 +63,7 @@ const _bindings = [
 ];
 
 class CoverWall extends StatefulWidget {
-  const CoverWall(this.api, this.child, {this.artHeight, super.key});
-  final double? artHeight;
+  const CoverWall(this.api, this.child, {super.key});
   final Api api;
   final Widget child;
   @override
@@ -84,13 +84,8 @@ class _Wall extends State<CoverWall> {
                 final tv = widget.api.isDisplay,
                     phone = !tv && b.maxWidth < 600;
                 final canvas = phone ? Tones.of(c).canvas : base;
-                final fade = (widget.artHeight ?? 186.0).clamp(
-                  0.0,
-                  b.maxHeight,
-                );
-                if (!tv &&
-                    (fade < 80 ||
-                        widget.artHeight == null && b.maxHeight < 540)) {
+                final fade = math.min(186.0, b.maxHeight);
+                if (!tv && b.maxHeight < 540) {
                   return ColoredBox(color: canvas);
                 }
                 final (w, h, g, x, y, opacity) = tv

@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -11,7 +13,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerBookMarks",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -41,7 +43,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerMarkBook",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -87,7 +89,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerStartOver",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -115,7 +117,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerReadingLists",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "book",
                 location: Location::Query,
@@ -150,7 +152,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerReadingList",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "list",
                 location: Location::Path,
@@ -184,7 +186,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerReorderUpNext",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -214,7 +216,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerAddToList",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -259,7 +261,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerRemoveFromList",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[
                 Parameter {
                     name: "id",

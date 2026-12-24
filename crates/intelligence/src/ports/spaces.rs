@@ -1,7 +1,9 @@
 use rusqlite::Connection;
 use wordperch_intelligence_api::config::Config;
 use wordperch_intelligence_api::rules::book_tools::Told;
-use wordperch_intelligence_api::spaces::{Fence, Known, Ledger, Lesson, Mark, Reading, Shelf, Space, SpacesCalls};
+use wordperch_intelligence_api::spaces::{
+    Asked, Fence, Known, Ledger, Lesson, Mark, Reading, Shelf, Space, SpacesCalls,
+};
 use wordperch_store::{Result, Sqlite};
 
 use crate::spaces;
@@ -40,6 +42,14 @@ impl SpacesCalls<Sqlite, crate::Intelligence> for crate::Intelligence {
     #[inline]
     fn places<C: Config<Sqlite>>(db: &Connection, fence: &Fence, spots: &[(String, i32)]) -> Result<Vec<bool>> {
         spaces::places::<C>(db, fence, spots)
+    }
+    #[inline]
+    fn carried<C: Config<Sqlite>>(db: &Connection, from: &Fence, edition: &str) -> Result<Option<(i32, i32)>> {
+        spaces::carried::<C>(db, from, edition)
+    }
+    #[inline]
+    fn asked(db: &Connection, reader: &str, book: &str, fence: Option<&Fence>) -> Result<Vec<Asked>> {
+        spaces::asked(db, reader, book, fence)
     }
     #[inline]
     fn shelf(db: &Connection, reader: &str, space: &Space, fence: Option<&Fence>) -> Result<Shelf> {

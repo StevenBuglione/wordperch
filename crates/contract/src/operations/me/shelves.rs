@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -13,7 +15,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "The reader's collections and smart shelves in their order, then the collections the household shares with them.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[Parameter {
                     name: "book",
                     location: Location::Query,
@@ -42,7 +44,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "createReaderShelf",
                 summary: None,
                 description: Some("Makes a collection or smart shelf."),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -81,7 +83,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerShelfInfo",
                 summary: None,
                 description: Some("One of the reader's shelves, or a collection shared with them."),
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -111,7 +113,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "updateReaderShelf",
                 summary: None,
                 description: Some("Changes one of the reader's own shelves; its kind stays."),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -151,7 +153,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "removeReaderShelf",
                 summary: None,
                 description: Some("Deletes one of the reader's own shelves."),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -174,7 +176,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "orderReaderShelves",
             summary: None,
             description: Some("Puts every one of the reader's shelves in order."),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -203,7 +205,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "previewReaderShelf",
             summary: None,
             description: Some("How many books smart-shelf rules would hold now."),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "wpm",
                 location: Location::Query,
@@ -247,7 +249,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "changeReaderShelfBooks",
             summary: None,
             description: Some("Adds books to the end of a collection and takes others out."),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -292,7 +294,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "orderReaderShelfBooks",
             summary: None,
             description: Some("Puts every book of a collection in order."),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
