@@ -119,7 +119,7 @@ class _CaseTableState extends State<CaseTable> {
               l.text('b') == start && l.text('a') == to,
         )
         .firstOrNull;
-    Haptics.commit();
+    Haptics.set();
     setState(
       () => found =
           match ?? {'note': 'I can’t find a tie between these two yet.'},

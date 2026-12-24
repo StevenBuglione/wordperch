@@ -165,7 +165,7 @@ class CornersHost extends StatelessWidget {
   Future<void> _mark(BuildContext context) async {
     final kept = places;
     if (kept == null) return;
-    Haptics.commit();
+    Haptics.set();
     await kept.toggle(r);
     if (context.mounted && kept.error != null) {
       toast(context, humanError(kept.error!));

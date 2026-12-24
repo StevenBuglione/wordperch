@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/focus_pace.dart';
 import '../../kit.dart';
+import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -74,10 +75,12 @@ class _FocusSpeedState extends State<FocusSpeed> {
         ? range.shift(selected, n)
         : (selected + n).clamp(0, speeds.length - 1);
     String label(int i) => words.readerWpm(phone ? i : speeds[i]);
+    void feel(int next) =>
+        Haptics.step(next, low: FocusPace.minimum, high: range.maximum);
     void apply(int next) {
       if (phone) {
         if (next != r.wpm) {
-          if (candidate == null) paceFeedback();
+          if (candidate == null) feel(next);
           r.pace(next);
         }
       } else {
@@ -154,7 +157,7 @@ class _FocusSpeedState extends State<FocusSpeed> {
                 dy += e.delta.dy;
                 if (phone) {
                   final next = range.drag(start, dy);
-                  if (candidate != next) paceFeedback();
+                  if (candidate != next) feel(next);
                   candidate = next;
                   return;
                 }

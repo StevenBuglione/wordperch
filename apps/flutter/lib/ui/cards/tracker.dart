@@ -157,7 +157,7 @@ class Tracker extends StatelessWidget {
       }
     }
     if (best < 0 || best == picked) return;
-    Haptics.select();
+    Haptics.selection();
     pick(best);
   }
 }

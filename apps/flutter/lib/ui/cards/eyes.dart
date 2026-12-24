@@ -28,7 +28,7 @@ class OtherEyes extends StatelessWidget {
     void go(int n) {
       final next = n.clamp(0, views.length - 1);
       if (next == i) return;
-      Haptics.press();
+      Haptics.selection();
       move(next);
     }
 

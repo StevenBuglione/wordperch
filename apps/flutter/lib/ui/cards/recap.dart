@@ -57,7 +57,7 @@ class _RecapState extends State<Recap> with SingleTickerProviderStateMixin {
   void step(int by, {bool byHand = true}) {
     final next = widget.page + by;
     if (next >= widget.pages.length) return;
-    if (byHand) Haptics.select();
+    if (byHand) Haptics.selection();
     if (next < 0) {
       clock.forward(from: 0);
     } else {

@@ -55,7 +55,7 @@ class _RebuildWebState extends State<RebuildWeb> {
 
   void join(String a, String b) {
     if (a == b) return;
-    Haptics.commit();
+    Haptics.set();
     if (!links.remove((a, b)) && !links.remove((b, a))) links.add((a, b));
   }
 
@@ -65,7 +65,7 @@ class _RebuildWebState extends State<RebuildWeb> {
       final from = first;
       if (from == null) {
         first = id;
-        Haptics.select();
+        Haptics.selection();
       } else {
         join(from, id);
         first = null;
@@ -135,7 +135,7 @@ class _RebuildWebState extends State<RebuildWeb> {
                     duration: motion(context, 300),
                     child: BigButton('Show the book’s version', () {
                       if (!ready) return;
-                      Haptics.commit();
+                      Haptics.open();
                       setState(() => first = null);
                       widget.reveal(true);
                     }),

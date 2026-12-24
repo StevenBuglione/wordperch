@@ -74,7 +74,7 @@ class _ChaptersPageState extends State<ChaptersPage> {
     };
     final next = adding ? before.union(run) : before.difference(run);
     if (next.length == chosen.length && next.containsAll(chosen)) return;
-    Haptics.select();
+    Haptics.selection();
     setState(
       () => chosen
         ..clear()
