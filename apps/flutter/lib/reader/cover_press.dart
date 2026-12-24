@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
+import '../domain/wire_values.dart';
 import '../kit.dart';
 import '../ui/cover_lift.dart';
 import '../ui/cover_menu.dart';
@@ -37,11 +38,21 @@ class CoverPress extends StatefulWidget {
 
 class _CoverPressState extends State<CoverPress> with TickerProviderStateMixin {
   late final CoverHold _hold;
+  Future<Json>? _asked;
 
   @override
   void initState() {
     super.initState();
-    _hold = CoverHold(this);
+    _hold = CoverHold(this)..sharp.addListener(_ask);
+  }
+
+  void _ask() {
+    if (!_hold.sharp.value) {
+      _asked = null;
+      return;
+    }
+    if (!displayOf(context).mobile || widget.session.offline) return;
+    _asked ??= widget.session.browse.marks(widget.book.id)..ignore();
   }
 
   @override
@@ -50,8 +61,13 @@ class _CoverPressState extends State<CoverPress> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  Widget _actions(BuildContext _) =>
-      BookActions(widget.session, widget.book, compact: true, preview: true);
+  Widget _actions(BuildContext _) => BookActions(
+    widget.session,
+    widget.book,
+    compact: true,
+    preview: true,
+    asked: _asked,
+  );
 
   Future<void> _preview() async {
     final close = context.words.commonClose;

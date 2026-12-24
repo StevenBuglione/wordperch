@@ -250,7 +250,9 @@ class _GrowingMenuState extends State<GrowingMenu>
       MenuRoute(:final motion) => motion,
       _ => null,
     };
-    if (_motion?.taken ?? false) _frame = _fills;
+    if (_motion case final motion? when motion.taken || motion.held) {
+      _frame = _fills;
+    }
     if (!_moves || MediaQuery.accessibleNavigationOf(context)) {
       _frame = _fills;
       _spoken = true;

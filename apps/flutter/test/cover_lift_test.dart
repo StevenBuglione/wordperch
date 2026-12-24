@@ -169,6 +169,13 @@ void main() {
       while (find.byType(GrowingGlass).evaluate().isEmpty) {
         await tester.pump(const Duration(milliseconds: 8));
       }
+      expect(
+        find.descendant(
+          of: find.byType(GrowingGlass),
+          matching: find.text('About the book'),
+        ),
+        findsOneWidget,
+      );
       final found = find.byType(GrowingGlass);
       final seen = <(double, Offset, double)>[];
       Future<void> film(int frames) async {
