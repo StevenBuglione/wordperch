@@ -50,21 +50,24 @@ async fn a_new_server_says_only_what_it_knows() {
 #[tokio::test]
 async fn it_counts_people_invitations_and_unread_messages() {
     let house = House::new();
+    house.enroll("Ada", From::App("phone", "Test phone")).await;
+    let ada: String = house
+        .db
+        .query_row("SELECT id FROM library_reader", [], |row| row.get(0))
+        .unwrap();
     house
         .db
-        .execute_batch(
-            "INSERT INTO library_connection(id, generation, base_url) VALUES('c1', 1, 'http://kavita.test');
-             INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active)
-                 VALUES('ada', 'c1', 5, 'Ada', x'00', 1);
-             INSERT INTO reader_feedback(id, principal_id, reader_name, kind, body, state, created_at)
-                 VALUES('one', 'ada', 'Ada', 'idea', 'Larger type', 'new', 1),
-                       ('two', 'ada', 'Ada', 'idea', 'A clock', 'read', 1);",
+        .execute(
+            "INSERT INTO reader_feedback(id, principal_id, reader_name, kind, body, state, created_at)
+                 VALUES('one', ?1, 'Ada', 'idea', 'Larger type', 'new', 1),
+                       ('two', ?1, 'Ada', 'idea', 'A clock', 'read', 1)",
+            [&ada],
         )
         .unwrap();
     for (byte, name, reader, expires) in [
         (1_u8, "mira", None, now() + DAY),
         (2, "late", None, now() - 1),
-        (3, "ada", Some("ada"), now() + DAY),
+        (3, "Ada", Some(ada.as_str()), now() + DAY),
     ] {
         house
             .db

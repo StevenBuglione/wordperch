@@ -187,7 +187,7 @@ pub struct ServerGlance {
     pub messages: i64,
     #[wire(description = "Different problems on record, at most 100. Null if the records can't be read")]
     pub problems: Option<i64>,
-    #[wire(description = "People who can sign in")]
+    #[wire(description = "People with an account on this server")]
     pub people: i64,
     #[wire(description = "People with an invitation they haven't used and that still works")]
     pub invited: i64,

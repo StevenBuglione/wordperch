@@ -18509,7 +18509,7 @@
             "type": ["integer", "null"],
             "description": "Different problems on record, at most 100. Null if the records can't be read"
           },
-          "people": {"type": "integer", "description": "People who can sign in"},
+          "people": {"type": "integer", "description": "People with an account on this server"},
           "invited": {
             "type": "integer",
             "description": "People with an invitation they haven't used and that still works"
@@ -18520,7 +18520,7 @@
           },
           "musicFolders": {
             "type": ["integer", "null"],
-            "description": "Folders chosen for music. Null without a music plugin"
+            "description": "Folders chosen for music. Null without a music plugin, or when one can't say"
           },
           "plugins": {"type": "integer"},
           "backups": {"$ref": "#/components/schemas/ServerGlanceBackups"},
