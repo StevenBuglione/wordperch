@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../domain/cover_shape.dart';
 import 'held_shape.dart' show HeldLift;
 import 'listening_layout.dart';
 import 'portrait_dock.dart';
@@ -20,9 +21,11 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
     required this.expanded,
     required this.lift,
     this.held,
+    this.shape,
   });
 
   final HeldLift? held;
+  final double? shape;
 
   final ListeningMetrics layout;
   final Size screen;
@@ -58,12 +61,23 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
     final extra = math.max(0.0, free / 2) * center;
     final peak = layout.height * (playing ? 1 : .91);
     final margin = (layout.height - peak) / 2 * lift;
-    final y = 6.5 + (insets.top + top - 6.5) * lift + margin + extra;
+    final own = CoverShape.frame(shape);
+    final small = CoverShape.inSeat(
+      shape,
+      Rect.fromLTWH(
+        rtl ? size.width - 13 - PortraitDock.seat.width : 13,
+        6.5,
+        PortraitDock.seat.width,
+        PortraitDock.seat.height,
+      ),
+    );
+    final y =
+        small.top + (insets.top + top - small.top) * lift + margin + extra;
     final growth = layout.largeType ? lift * (.6 + .4 * lift) : lift;
-    final height = 35 + (peak - 35) * growth;
-    final width = height * (.675 + .029 * spread);
-    final start = rtl ? size.width - 37 : 13.0;
-    final left = start + ((size.width - width) / 2 - start) * spread;
+    final height = small.height + (peak - small.height) * growth;
+    final full = CoverShape.frame(shape, most: layout.broadest);
+    final width = height * (own + (full - own) * spread);
+    final left = small.left + ((size.width - width) / 2 - small.left) * spread;
     final baseline = y + height + layout.gapY + margin;
     final settled = Rect.fromLTWH(left, y, width, height);
     final jacket = switch (held) {
@@ -95,5 +109,6 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
       old.spread != spread ||
       old.expanded != expanded ||
       old.held != held ||
+      old.shape != shape ||
       old.lift != lift;
 }

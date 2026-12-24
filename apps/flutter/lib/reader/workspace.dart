@@ -1267,6 +1267,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           ),
       ],
     );
+    final aside = player == null
+        ? null
+        : PlayerAside(
+            session,
+            player,
+            home: selected == Destination.home && d.mobile && !d.short,
+          );
     final frame = WorkspaceFrame(
       homeScroll: homeScroll,
       session: session,
@@ -1286,14 +1293,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       leaveSearch: leaveSearch,
       sidebar: pinned,
       toggleSidebar: () => setState(() => sidebar = !sidebar),
-      player: player == null
-          ? null
-          : (fold) => StepAside(
-              session,
-              player,
-              fold,
-              home: selected == Destination.home && d.mobile && !d.short,
-            ),
+      player: player == null ? null : (fold) => StepAside(aside!, fold),
+      aside: aside,
       back: back,
       chatBar: chats && newChatOn(context)
           ? (dock) => ListenableBuilder(

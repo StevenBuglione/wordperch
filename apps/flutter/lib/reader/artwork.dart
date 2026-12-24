@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
+import '../domain/cover_shape.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/book_cloth.dart';
@@ -11,6 +12,7 @@ import '../ui/scroll_value.dart';
 import 'book_route.dart';
 import 'collection_chrome.dart';
 import 'device_style.dart';
+import 'front/cover_faces.dart';
 import 'library_session.dart';
 import 'page_glow.dart';
 
@@ -260,6 +262,8 @@ class _ClothLight extends StatelessWidget {
   }
 }
 
+enum CoverCut { framed, whole, seated }
+
 class BookCover extends StatelessWidget {
   const BookCover(
     this.session,
@@ -267,18 +271,46 @@ class BookCover extends StatelessWidget {
     this.height, {
     this.lifted = false,
     this.dimmed = false,
+    this.cut = CoverCut.framed,
+    this.most = CoverShape.widest,
     super.key,
   });
   final bool lifted, dimmed;
+  final CoverCut cut;
+  final double most;
   final LibrarySession session;
   final CatalogBook book;
   final double height;
   @override
   Widget build(BuildContext context) {
-    final width = height * (lifted ? .704 : .675);
     final d = displayOf(context);
     final portrait = d.mobile && !d.short;
+    if (!portrait || cut == CoverCut.framed) {
+      final width = height * (lifted ? .704 : .675);
+      return _bound(context, Size(width, height), portrait: portrait);
+    }
+    return ValueListenableBuilder(
+      valueListenable: CoverFaces.of(session).watch(CoverRef.of(book)),
+      builder: (context, face, _) => _bound(
+        context,
+        cut == CoverCut.seated
+            ? CoverShape.seated(face?.shape, height)
+            : CoverShape.whole(face?.shape, height, most: most),
+        portrait: true,
+        face: face,
+      ),
+    );
+  }
+
+  Widget _bound(
+    BuildContext context,
+    Size size, {
+    required bool portrait,
+    CoverFace? face,
+  }) {
+    final width = size.width;
     final fallback = PlainCover(book.title, width, author: book.author);
+    final fills = CoverShape.fills(face?.shape, size.aspectRatio);
     final radius = BorderRadius.circular(
       lifted ? (height < 300 ? 8 : 11) : height * .037,
     );
@@ -286,10 +318,10 @@ class BookCover extends StatelessWidget {
       child: ExcludeSemantics(
         child: Container(
           width: width,
-          height: height,
+          height: size.height,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: glass,
+            color: fills ? glass : face!.tint(context, book.title),
             borderRadius: radius,
             boxShadow: const [
               BoxShadow(
@@ -330,7 +362,8 @@ class BookCover extends StatelessWidget {
                   session,
                   book.id,
                   width: width,
-                  height: height,
+                  height: size.height,
+                  fit: fills ? BoxFit.cover : BoxFit.contain,
                   fallback: fallback,
                   reveal: portrait,
                 ),
@@ -348,8 +381,10 @@ class CoverImage extends StatelessWidget {
     this.height,
     required this.fallback,
     this.reveal = false,
+    this.fit = BoxFit.cover,
     super.key,
   });
+  final BoxFit fit;
   final LibrarySession session;
   final String id;
   final double width;
@@ -391,7 +426,7 @@ class CoverImage extends StatelessWidget {
           image: provider,
           gaplessPlayback: true,
           filterQuality: FilterQuality.low,
-          fit: BoxFit.cover,
+          fit: fit,
           excludeFromSemantics: true,
           frameBuilder: (context, child, frame, sync) {
             if (frame == null) {
@@ -399,7 +434,7 @@ class CoverImage extends StatelessWidget {
               if (previous == null || previous == provider) return pending;
               return Image(
                 image: previous,
-                fit: BoxFit.cover,
+                fit: fit,
                 excludeFromSemantics: true,
                 errorBuilder: (_, _, _) => fallback,
               );

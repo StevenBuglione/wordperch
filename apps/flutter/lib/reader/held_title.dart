@@ -38,7 +38,12 @@ class HeldTitle extends StatelessWidget {
                   : CrossAxisAlignment.center,
               spacing: 14,
               children: [
-                BookCover(facts.session, book, HeldCardSize.cover),
+                BookCover(
+                  facts.session,
+                  book,
+                  HeldCardSize.cover,
+                  cut: CoverCut.whole,
+                ),
                 Expanded(child: _words(context, lines)),
                 WpGlyph(
                   Icons.chevron_right,

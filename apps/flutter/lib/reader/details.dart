@@ -304,6 +304,7 @@ class _BookDetails extends State<BookDetails> {
                                         widget.session,
                                         widget.book,
                                         d.coverHeight(context, detail: true),
+                                        cut: CoverCut.whole,
                                         lifted: true,
                                       ),
                                       key: jacketKey,

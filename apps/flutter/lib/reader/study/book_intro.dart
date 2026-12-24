@@ -33,7 +33,7 @@ class StudyBookIntro extends StatelessWidget {
       padding: EdgeInsets.symmetric(vertical: display.short ? 2 : 10),
       child: Column(
         children: [
-          BookCover(session, book, height, lifted: true),
+          BookCover(session, book, height, lifted: true, cut: CoverCut.whole),
           gap(display.short ? 6 : 16),
           Semantics(
             header: true,

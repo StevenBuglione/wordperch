@@ -278,7 +278,7 @@ class GroupMatch extends StatelessWidget {
             ),
       open,
       featured: featured,
-      book: !featured,
+      book: !featured && !displayOf(context).mobile,
     );
   }
 }
@@ -379,7 +379,7 @@ class NoteMatch extends StatelessWidget {
             text(
               title,
               tv ? 28 : 17,
-              book: quote == null,
+              book: quote == null && !displayOf(context).mobile,
               lines: answer.isEmpty ? 4 : 2,
             ),
           if (answer.isNotEmpty)
