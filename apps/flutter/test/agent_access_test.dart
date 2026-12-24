@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/agent_link.dart';
 import 'package:wordperch_playground/data/api.dart';
@@ -8,6 +11,7 @@ import 'package:wordperch_playground/reader/admin/agent_access.dart';
 import 'support/phone_tour.dart';
 
 const _phone = Size(393, 852);
+final _pictures = Platform.environment['PAGE_PICTURES'];
 const _link = 'https://books.example.com/reader/#/agent?code=BCDF2345';
 
 Future<List<Json>> _keys(PhoneTour tour) async =>
@@ -16,25 +20,10 @@ Future<List<Json>> _keys(PhoneTour tour) async =>
 
 Future<void> _open(PhoneTour tour, String code) async {
   await tour.visit(['admin', 'keys']);
-  await tour.tester.enterText(find.byType(TextField).first, code);
-  await tour.tester.pump();
-  await tour.tester.tap(find.text('Continue'));
-  await tour.settle();
-}
-
-Future<void> _choose(PhoneTour tour, String words) async {
-  await tour.tester.scrollUntilVisible(
-    find.text(words),
-    200,
-    scrollable: find
-        .descendant(
-          of: find.byType(AgentApprovalPage),
-          matching: find.byType(Scrollable),
-        )
-        .first,
-  );
-  await tour.tester.tap(find.text(words));
-  await tour.settle();
+  final field = find.widgetWithText(TextField, 'Code from the agent');
+  await tour.tester.enterText(field, code);
+  await tour.settle(2);
+  await tour.tap('Continue');
 }
 
 void main() {
@@ -72,6 +61,32 @@ void main() {
     expect(opened().receive('https://books.example.com/reader/'), isFalse);
   });
 
+  for (final (name, appearance, scale) in const [
+    ('dark', 'DARK', 1.0),
+    ('light', 'PAPER', 1.0),
+    ('large', 'DARK', 2.0),
+  ]) {
+    testWidgets('the approval page fits, $name', (tester) async {
+      await PhoneTour.run(
+        tester,
+        screen: _phone,
+        appearance: appearance,
+        textScale: scale,
+        (tour) async {
+          await tour.visit(['admin', 'keys']);
+          if (_pictures != null) {
+            await tour.photograph('$_pictures/keys-$name.png');
+          }
+          await _open(tour, 'BCDF2345');
+          expect(tester.takeException(), isNull);
+          if (_pictures != null) {
+            await tour.photograph('$_pictures/agent-$name.png');
+          }
+        },
+      );
+    });
+  }
+
   testWidgets('an admin sees what an agent can do before letting it in', (
     tester,
   ) async {
@@ -82,7 +97,7 @@ void main() {
       expect(find.textContaining('Its access ends on'), findsOne);
       expect(find.text('Open anyone’s books, notes or chats'), findsOne);
       expect(await _keys(tour), isEmpty, reason: 'looking allows nothing');
-      await _choose(tour, 'Allow');
+      await tour.tap('Allow');
       expect(find.byType(AgentApprovalPage), findsNothing);
       final key = (await _keys(tour)).single;
       expect(key['label'], 'Agent on study');
@@ -93,17 +108,27 @@ void main() {
   testWidgets('an agent that is turned away gets nothing', (tester) async {
     await PhoneTour.run(tester, screen: _phone, (tour) async {
       await _open(tour, 'BCDF2345');
-      await _choose(tour, 'Don’t allow');
+      await tour.tap('Don’t allow');
       expect(find.byType(AgentApprovalPage), findsNothing);
       expect(await _keys(tour), isEmpty);
     });
   });
 
   testWidgets('a code nobody waits with says so', (tester) async {
-    await PhoneTour.run(tester, screen: _phone, (tour) async {
-      await _open(tour, 'ZZZZ9999');
-      expect(find.byType(AgentApprovalPage), findsNothing);
-      expect(find.textContaining('No agent is waiting'), findsOne);
-    });
+    http.Response gone() => http.Response(
+      '{"code":"agent_request_invalid"}',
+      404,
+      headers: {'content-type': 'application/json'},
+    );
+    await PhoneTour.run(
+      tester,
+      screen: _phone,
+      replies: {'POST admin/agent-requests/review': gone},
+      (tour) async {
+        await _open(tour, 'ZZZZ9999');
+        expect(find.byType(AgentApprovalPage), findsNothing);
+        expect(find.textContaining('No agent is waiting'), findsOne);
+      },
+    );
   });
 }
