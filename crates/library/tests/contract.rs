@@ -93,4 +93,32 @@ fn merged_notes_keep_their_authors_and_get_them_back_when_undone() {
     }
 }
 
+#[test]
+fn a_note_saved_again_is_the_one_already_kept() {
+    let db = fresh();
+    let mut input = Input {
+        href: "c1.xhtml".into(),
+        start: 4,
+        end: 11,
+        quote: "lantern".into(),
+        body: "The keeper signed both.".into(),
+        chapter: Some(1),
+        id: Some("00000000-0000-5000-8000-0000000000a1".into()),
+        author: None,
+    };
+    let save = |input: &Input, now| {
+        <Library as Notes<Sqlite>>::insert(&db, "reader", "book-lantern", "edition", input, now).unwrap()
+    };
+    let first = save(&input, 100);
+    <Library as Notes<Sqlite>>::change(&db, "reader", &first.id, "My own words", 200, None).unwrap();
+    input.body = "The keeper signed one.".into();
+    let again = save(&input, 300);
+    assert_eq!(
+        (again.id, again.body.as_str(), again.revision),
+        (first.id, "My own words", 2)
+    );
+    let kept = <Library as Notes<Sqlite>>::for_book(&db, "reader", "book-lantern").unwrap();
+    assert_eq!(kept.len(), 1);
+}
+
 library_contract!(Sqlite, Library, Showcase, fresh(), folder());

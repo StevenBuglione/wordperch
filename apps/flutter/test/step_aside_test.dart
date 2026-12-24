@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/front/reading_button.dart';
 import 'package:wordperch_playground/reader/held_bar.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
 
@@ -52,6 +54,34 @@ void main() {
       await tour.settle(60);
       expect(bar, findsOneWidget);
       await photograph(tour, 'home-scrolled');
+    });
+  });
+
+  testWidgets('the bar comes once Resume is behind the clock and title', (
+    tester,
+  ) async {
+    await evening(tester, (evening) async {
+      final tour = evening.tour;
+      await tester.binding.handlePopRoute();
+      await tour.settle(40);
+      final resume = find.widgetWithText(ReadingButton, 'Resume').first;
+      final home = Scrollable.of(tester.element(resume)).position;
+      Future<void> put(double middle) async {
+        home.jumpTo(home.pixels + tester.getCenter(resume).dy - middle);
+        await tour.settle(24);
+        expect(tester.getCenter(resume).dy, closeTo(middle, .5));
+      }
+
+      const covered = 59.0 + 44;
+      await put(covered + 12);
+      expect(bar, findsNothing);
+      await put(covered - 3);
+      expect(bar, findsOneWidget);
+      await photograph(tour, 'home-behind-clock');
+      await put(31);
+      expect(bar, findsOneWidget);
+      await put(covered + 12);
+      expect(bar, findsNothing);
     });
   });
 

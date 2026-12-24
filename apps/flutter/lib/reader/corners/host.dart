@@ -194,6 +194,13 @@ class CornersHost extends StatelessWidget {
     }
   }
 
+  Future<void> _themes(BuildContext anchor, ReadingTools tools) async {
+    final uncovers = way == ReadingWay.page && shown;
+    if (uncovers) acts.hide();
+    await tools.themes(anchor);
+    if (uncovers) acts.reveal();
+  }
+
   void _quiet(VoidCallback run) {
     r.stopVoice?.call();
     r.pause();
@@ -210,10 +217,7 @@ class CornersHost extends StatelessWidget {
       xray: asks ? () => _quiet(() => tools.xray(anchor)) : null,
       contents: () => _quiet(acts.contents),
       find: () => _quiet(acts.find),
-      themes: () {
-        if (way == ReadingWay.page) acts.hide();
-        unawaited(tools.themes(anchor));
-      },
+      themes: () => unawaited(_themes(anchor, tools)),
       own: own.rows,
       closed: own.finish,
       music: music == null || !music.offered
