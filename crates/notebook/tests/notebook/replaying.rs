@@ -89,7 +89,7 @@ fn on_new_pages(recorded: &Recorded, packet: &Packet) -> Value {
 fn rows(bench: &Bench) -> Value {
     let table = |name: &&str| {
         let mut every = bench.db.prepare(&format!("SELECT * FROM {name}")).unwrap();
-        let columns: Vec<String> = every.column_names().into_iter().map(str::to_owned).collect();
+        let columns: Vec<String> = every.column_names().map(str::to_owned).collect();
         let row = |row: &rusqlite::Row<'_>| {
             let held = columns.iter().enumerate().map(|(at, column)| {
                 let value = match row.get_ref(at)? {
