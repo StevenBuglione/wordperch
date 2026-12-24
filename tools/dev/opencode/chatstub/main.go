@@ -105,10 +105,80 @@ type speaker interface {
 	think(text string)
 	use(tool string, arguments object)
 	finish(answer string)
+	hand(answer object)
 }
 
 // A model takes a moment to write a call after its thinking.
 const writing = 400 * time.Millisecond
+
+// notes holds the written answers for the notes trial, as base64 of a list of standIn. The lab sets it when it builds
+// the stand-ins (tools/dev/notes_lab.py).
+var notes string
+
+type standIn struct {
+	Title  string `json:"title"`
+	Scraps int    `json:"scraps"`
+	Answer object `json:"answer"`
+}
+
+var (
+	scrapLine    = regexp.MustCompile(`(?m)^s[0-9]+ \(`)
+	pageLine     = regexp.MustCompile(`(?m)^(p[0-9]+) \([a-z]+\) (.*)$`)
+	questionLine = regexp.MustCompile(`(?m)^(q[0-9]+) (.*)$`)
+)
+
+// tidied is the written answer to a request to tidy notes, with the numbers this request gave its pages and questions.
+// The request goes out again as the stand-in's thinking, so the rehearsal can read what the server really sent.
+func tidied(told, prompt string, say speaker) error {
+	data, err := base64.StdEncoding.DecodeString(notes)
+	if err != nil {
+		return err
+	}
+	var held []standIn
+	if err := json.Unmarshal(data, &held); err != nil {
+		return err
+	}
+	scraps := len(scrapLine.FindAllString(prompt, -1))
+	at := slices.IndexFunc(held, func(one standIn) bool {
+		return one.Scraps == scraps && strings.Contains(prompt, "Title: "+one.Title+"\n")
+	})
+	if at < 0 {
+		return fmt.Errorf("no written answer fits these %d scraps", scraps)
+	}
+	numbers := map[string]string{}
+	for _, lines := range []*regexp.Regexp{pageLine, questionLine} {
+		for _, line := range lines.FindAllStringSubmatch(prompt, -1) {
+			numbers["@"+line[2]] = line[1]
+		}
+	}
+	answer := held[at].Answer
+	for _, field := range []string{"story", "answers", "ask"} {
+		if !strings.Contains(told+prompt, "\n- "+field+": ") {
+			delete(answer, field)
+		}
+	}
+	say.think(told + "\n\n" + prompt)
+	say.hand(renumbered(answer, numbers).(object))
+	return nil
+}
+
+func renumbered(value any, numbers map[string]string) any {
+	switch held := value.(type) {
+	case object:
+		for name, inner := range held {
+			held[name] = renumbered(inner, numbers)
+		}
+	case []any:
+		for at, inner := range held {
+			held[at] = renumbered(inner, numbers)
+		}
+	case string:
+		if number, found := numbers[held]; found {
+			return number
+		}
+	}
+	return value
+}
 
 func chat(question string, say speaker) error {
 	switch question {
@@ -184,6 +254,14 @@ func (c *claudeSpeaker) use(tool string, arguments object) {
 	c.message("user", object{"type": "tool_result", "tool_use_id": id, "content": result["content"], "is_error": failed})
 }
 
+func (c *claudeSpeaker) hand(answer object) {
+	c.message("assistant", object{"type": "tool_use", "id": "toolu_answer", "name": "StructuredOutput", "input": answer})
+	c.message("user", object{"type": "tool_result", "tool_use_id": "toolu_answer", "content": "Structured output provided successfully"})
+	c.write(object{"type": "result", "subtype": "success", "is_error": false, "permission_denials": []any{},
+		"usage":             object{"input_tokens": 2700, "cache_read_input_tokens": 0, "output_tokens": 120},
+		"structured_output": answer})
+}
+
 // finish ends as Claude Code 2.1.337 did in the live chat: the model answers in words first, and the program then adds a
 // note of its own, marked synthetic, that asks for the answer in its form.
 func (c *claudeSpeaker) finish(answer string) {
@@ -243,6 +321,9 @@ func claude(args []string, in *bufio.Reader, out io.Writer) error {
 		"mcp_servers": []any{object{"name": "wordperch", "status": "connected"}}, "model": say.model,
 		"permissionMode": "dontAsk", "slash_commands": []any{}, "skills": []any{}, "apiKeySource": "none",
 		"claude_code_version": version, "plugins": []any{}})
+	if notes != "" {
+		return tidied(after(args, "--system-prompt"), string(prompt), say)
+	}
 	return chat(asked(string(prompt)), say)
 }
 
@@ -276,6 +357,11 @@ func (c *codexSpeaker) use(tool string, arguments object) {
 	result, failed := c.tools.call(tool, arguments)
 	status := map[bool]string{false: "completed", true: "failed"}[failed]
 	c.item("item.completed", object{"id": id, "type": "mcp_tool_call", "server": "wordperch", "tool": tool, "arguments": arguments, "result": result, "error": nil, "status": status})
+}
+
+func (c *codexSpeaker) hand(answer object) {
+	text, _ := json.Marshal(answer)
+	c.finish(string(text))
 }
 
 func (c *codexSpeaker) finish(answer string) {
@@ -322,6 +408,9 @@ func codex(args []string, in *bufio.Reader, out io.Writer) error {
 	time.Sleep(400 * time.Millisecond)
 	_ = say.out.Encode(object{"type": "thread.started", "thread_id": "th_standin"})
 	_ = say.out.Encode(object{"type": "turn.started"})
+	if notes != "" {
+		return tidied("", string(prompt), say)
+	}
 	say.item("item.completed", object{"id": say.next(), "type": "agent_message", "text": "I'll look in the book.", "phase": "commentary"})
 	return chat(asked(string(prompt)), say)
 }

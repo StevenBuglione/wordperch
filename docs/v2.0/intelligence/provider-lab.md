@@ -72,6 +72,23 @@ ChatGPT's tools failed because the answer was already over. Codex adds the field
 
 One thing to look for in the live chat: the app orders thinking and tools as they reach the server. A stand-in that called a tool in the same instant as its last thought had the two shown the other way round once, on the slow virtual machine. The stand-ins now wait 0.4 seconds, as a model does while it writes a call.
 
+## Notes trial
+
+`tools/dev/intelligence-lab notes` (#330) shows what Claude and ChatGPT make of the notes that keep themselves. It uses the live-chat lab's server, sandbox and sign-ins, with tidying on, and only the four made-up books in `tests/fixtures/notebook-tidy`: eight sessions, from a first chapter to a nearly finished book.
+
+| Command | Who and when |
+| --- | --- |
+| `notes rehearse` | Anyone, on a builder: every session with both programs' stand-ins, in a throwaway folder. Build the machine with `lab = "notes"` in [`tools/dev/chat_lab_vm.nix`](../../../tools/dev/chat_lab_vm.nix). |
+| `notes copy` | Copies the lab's database and plugins to `before-notes-trial` in the lab's folder. Needed once, before a newer server updates them. |
+| `notes status` | Whether each program is signed in, and how many requests were made. |
+| `notes run codex --sessions the-last-bell-short --approved` | These sessions, live, after the owner approved the trial. |
+
+- **What happens.** The runner puts one book on the shelf with what its reader left behind, as if they stopped an hour ago. The server notices it, asks the model, judges the answer and files the notes, as it would for a reader. Before a later session, everything moves a day back. Only one book ever has something to tidy.
+- **The limit.** The owner approved 20 requests on December 23, 2026, at most 12 of them to Claude. `notes-trial.json` counts each start before it can happen, and each further call the program shows: every reply of Claude after its first, and every look in the book or reconnection by ChatGPT. One too many is refused, or ends the server. ChatGPT's program doesn't report the calls it makes inside one start, so there may be more than were counted.
+- **When it stops.** At any word about a limit, terms or payment, at any failed answer, and when a program starts without being counted. The owner allowed one exception: Claude's `allowed_warning`, which comes with an answer. Each is kept with the result. The trial ends if Claude uses paid extra usage, and before it could.
+- **What it keeps.** The answers, the pages they became, the tokens and the time, in the lab's `results`. The books are made up, so the words can be kept.
+- **What it judges.** The server's own judge refuses an answer whole and names the reason. The runner then marks what is missing, invented or not linked, as `tools/dev/notebook-tidy` does.
+
 ## Retired device-side previews
 
 The desktop Explain preview, companion practice, Notes highlight practice and the Notes model choice ran through the device-side connector and its independent WordPerch Personal approval window. They were removed in #260 with the connector, the desktop preview package and their browser tests. See [Device-side runtime retired](implementation.md#device-side-runtime-retired-2026-12-17). The results below record what they verified.

@@ -187,8 +187,8 @@ def answers(program, command):
 class Tap:
     """Every container the lab's server starts, and the standard output of those that answer."""
 
-    def __init__(self, path, secret):
-        self.path, self.secret = path, secret
+    def __init__(self, path, secret, frames=Frames):
+        self.path, self.secret, self.frames = path, secret, frames
         self.lock = threading.Lock()
         self.launched, self.runs = [], []
         self.problems = []
@@ -242,7 +242,7 @@ class Tap:
             return
         token = re.search(r"Bearer (wpt_[A-Za-z0-9_-]+)", name)
         address = re.search(r"http://[0-9.]+:[0-9]+/mcp", name)
-        run = {"container": container, "at": at, "frames": Frames(program, self.secret), "ended": None,
+        run = {"container": container, "at": at, "frames": self.frames(program, self.secret), "ended": None,
                "token": token and token.group(1), "address": address and address.group(0),
                "network": next(iter((found.get("NetworkSettings") or {}).get("Networks") or {}), None)}
         with self.lock:

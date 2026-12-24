@@ -12,8 +12,12 @@ if [[ ${1:-} == chat ]]; then
     shift
     exec python3 -I tools/dev/chat_lab.py "$@"
 fi
+if [[ ${1:-} == notes ]]; then
+    shift
+    exec python3 -I tools/dev/notes_lab.py "$@"
+fi
 if [[ $# == 1 && ( $1 == claude-console || $1 == antigravity ) ]]; then
     exec python3 -I tools/dev/intelligence_harness_lab.py "$1"
 fi
-echo "Usage: tools/dev/intelligence-lab claude-console|antigravity, desktop <sign-in checks...>, or chat rehearse|build|status|run|setup|sign-out" >&2
+echo "Usage: tools/dev/intelligence-lab claude-console|antigravity, desktop <sign-in checks...>, chat rehearse|build|status|run|setup|sign-out, or notes rehearse|copy|status|run" >&2
 exit 2

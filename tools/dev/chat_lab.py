@@ -772,7 +772,7 @@ class StandInOwner:
         return "" if code else "standin-code#rehearsal"
 
 
-def stand_ins(lab, made):
+def stand_ins(lab, made, notes=""):
     """Makes the stand-in programs in the folder `made`, and recipes that name them. Gives each program's files.
 
     `supply` puts them where the server keeps its downloads, so nothing is fetched. The server clears that folder of
@@ -792,7 +792,7 @@ def stand_ins(lab, made):
         recipe["revision"] += 1
         download = recipe["downloads"][wanted]
         built = made / program
-        go_build("chatstub", built, f"-X main.version={recipe['version']}")
+        go_build("chatstub", built, f"-X main.version={recipe['version']}" + (f" -X main.notes={notes}" if notes else ""))
         if program == "claude":
             package = made / "libc.deb"
             names = [LOADERS[wanted], *LIBRARIES]

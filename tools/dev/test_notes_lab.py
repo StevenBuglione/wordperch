@@ -1,0 +1,121 @@
+"""Offline checks for the notes trial (#330). No engine, server, network or account needed.
+
+    python3 -I tools/dev/test_notes_lab.py
+"""
+import pathlib
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
+import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+from unittest import TestCase, main
+
+ROOT = Path(__file__).resolve().parents[2]
+import notes_lab  # noqa: E402
+from chat_lab import Refused  # noqa: E402
+
+
+def notice(**info):
+    return {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed_warning", "utilization": .8} | info}
+
+
+class TwentyAndNoMore(TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.ledger = notes_lab.Ledger(self.folder)
+
+    def test_the_twenty_first_request_is_refused_even_after_a_restart(self):
+        for number in range(12):
+            self.ledger.reserve("codex", f"s{number}")
+        for number in range(8):
+            self.ledger.reserve("claude", f"s{number}")
+        with self.assertRaisesRegex(Refused, "covers 20 requests and 20 were made"):
+            notes_lab.Ledger(self.folder).reserve("codex", "another")
+        self.assertEqual(self.ledger.used(), 20)
+
+    def test_claude_gets_twelve_with_every_further_call_counted(self):
+        for number in range(6):
+            self.ledger.reserve("claude", f"s{number}")
+            self.assertTrue(self.ledger.further())
+        with self.assertRaisesRegex(Refused, "covers 12 requests to Claude and 12 were made"):
+            self.ledger.reserve("claude", "another")
+        self.ledger.reserve("codex", "s0")
+
+    def test_a_program_that_goes_on_past_the_last_request_is_stopped(self):
+        for number in range(12):
+            self.ledger.reserve("claude", f"s{number}")
+        self.assertFalse(self.ledger.further())
+
+    def test_nothing_is_asked_twice(self):
+        self.ledger.reserve("codex", "s0")
+        with self.assertRaisesRegex(Refused, "already asked"):
+            self.ledger.reserve("codex", "s0")
+
+
+class Warnings(TestCase):
+    def test_claude_goes_on_past_a_warning_and_nothing_else(self):
+        self.assertIsNone(notes_lab.warning("claude", notice()))
+        self.assertIsNone(notes_lab.warning("claude", notice(status="allowed")))
+        self.assertIsNone(notes_lab.warning("claude", notice(utilization=.99)))
+        for more in ({"status": "rejected"}, {"isUsingOverage": True}, {"overageEnabled": True, "utilization": .98},
+                     {"overageEnabled": True, "utilization": 98}):
+            self.assertIn("limit", notes_lab.warning("claude", notice(**more)), more)
+
+    def test_chatgpt_stops_at_any_notice_or_failure(self):
+        for frame in (notice(), {"type": "error", "message": "Reconnecting... 1/5"},
+                      {"type": "turn.failed", "error": {"message": "You've hit your usage limit."}},
+                      {"type": "item.completed", "item": {"type": "error", "message": "Upgrade your plan"}}):
+            self.assertIsNotNone(notes_lab.warning("codex", frame), frame)
+        self.assertIsNone(notes_lab.warning("codex", {"type": "turn.completed", "usage": {"input_tokens": 1}}))
+
+
+class Counting(TestCase):
+    class Trial:
+        def __init__(self):
+            self.more, self.whys = 0, []
+
+        def further(self, _):
+            self.more += 1
+
+        def warned(self, why):
+            self.whys.append(why)
+
+    def heard(self, program, *frames):
+        notes_lab.Heard.trial = self.Trial()
+        heard = notes_lab.Heard(program, "\0")
+        for frame in frames:
+            heard.line(json.dumps(frame), 1.0)
+        return heard
+
+    def test_every_reply_of_claude_after_the_first_is_one_more(self):
+        start = {"type": "stream_event", "event": {"type": "message_start", "message": {"usage": {"input_tokens": 1}}}}
+        heard = self.heard("claude", start, start, start, {"type": "result", "subtype": "success", "structured_output": {"notes": []}})
+        self.assertEqual((heard.trial.more, heard.answer), (2, {"notes": []}))
+
+    def test_every_look_in_the_book_by_chatgpt_is_one_more(self):
+        look = {"type": "item.completed", "item": {"type": "mcp_tool_call", "tool": "search_book"}}
+        heard = self.heard("codex", look, {"type": "item.completed", "item": {"type": "agent_message", "text": '{"notes": []}'}})
+        self.assertEqual((heard.trial.more, heard.answer), (1, {"notes": []}))
+
+
+class Books(TestCase):
+    def test_eight_sessions_and_each_mark_is_in_its_chapter(self):
+        self.assertEqual(len(notes_lab.sessions()), 8)
+        for one in notes_lab.sessions():
+            for scrap in one["scraps"]:
+                chapter = "\n".join(one["told"]["chapters"][scrap["chapter"] - 1])
+                self.assertIn(scrap.get("quote") or "", chapter)
+                self.assertLessEqual(scrap["chapter"], one["upTo"])
+
+    def test_the_trial_never_starts_inside_a_test(self):
+        for step in (["status"], ["rehearse"], ["run", "codex", "--sessions", "x", "--approved"]):
+            done = subprocess.run([sys.executable, "-I", ROOT / "tools/dev/notes_lab.py", *step], capture_output=True, text=True)
+            self.assertNotEqual(done.returncode, 0)
+
+
+if __name__ == "__main__":
+    main()

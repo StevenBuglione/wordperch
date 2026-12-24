@@ -8,7 +8,8 @@
 # First build the server (tools/dev/intelligence-lab chat build) and make the folder lab-out/old: the files wordperch and
 # wordperch-content-helper built from the revision OLD_REVISION in chat_lab.py, and that revision's plugins/shelf as
 # shelf, with files in place of its links. The rehearsal sets the lab up with those. The results go to lab-out.
-{ checkout, programs ? "" }:
+# With lab = "notes" it rehearses the notes trial (notes_lab.py) instead, which needs only the server and an empty lab-out.
+{ checkout, programs ? "", lab ? "chat" }:
 let
   lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
   nixpkgs = builtins.fetchTree lock.nodes.${lock.nodes.${lock.root}.inputs.nixpkgs}.locked;
@@ -51,10 +52,10 @@ in
           WorkingDirectory = "/checkout";
           StandardOutput = "journal+console";
           StandardError = "journal+console";
-          ExecStart = "${pkgs.python3}/bin/python3 -I tools/dev/chat_lab.py rehearse ${programs} --out /home/lab/results --old /home/lab/old";
+          ExecStart = "${pkgs.python3}/bin/python3 -I tools/dev/${lab}_lab.py rehearse ${programs} --out /home/lab/results${if lab == "chat" then " --old /home/lab/old" else ""}";
           # Only root can write to the shared folder, so the guest's root carries files in and out.
           ExecStartPre = "+${carry "in" ''
-            cp -r /out/old /home/lab/old; chown -R lab /home/lab/old
+            if [ -d /out/old ]; then cp -r /out/old /home/lab/old; chown -R lab /home/lab/old; fi
             if [ -d /out/go ]; then cp -r /out/go /home/lab/go; chown -R lab /home/lab/go; fi
           ''}";
           ExecStopPost = "+${carry "out" ''
