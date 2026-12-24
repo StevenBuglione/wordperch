@@ -22,6 +22,7 @@ import 'voices.dart';
 String liveStatus(ReaderStrings words, LiveTalk live) => switch (live.phase) {
   _ when live.changing => words.voicePickSaving,
   _ when live.voiceKept => words.voicePickKeptPlain,
+  _ when live.held => words.liveHeld,
   LivePhase.listening || LivePhase.thinking when live.stage.reading != null =>
     words.liveReading(live.stage.reading),
   LivePhase.connecting => words.composerConnecting,

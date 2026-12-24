@@ -154,7 +154,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session,
     resumes: true,
     opened: rememberChat,
-    listening: listening,
     read: read,
   )..live.on.addListener(called);
   ChatRooms? _rooms;

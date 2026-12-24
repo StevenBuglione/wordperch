@@ -9,10 +9,10 @@ import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
 import '../chat/phone_sheet.dart';
 import '../chat/terms.dart';
+import '../components.dart';
 import '../i18n/language.dart';
 import '../intelligence/accounts.dart';
 import '../library_session.dart';
-import '../listening_dock.dart';
 import '../live/talk.dart';
 import '../phone_chrome.dart';
 import 'desk.dart';
@@ -27,7 +27,6 @@ class ChatHub {
     this.context,
     this.session, {
     this.opened,
-    this.listening,
     this.read,
     this.resumes = false,
     this.page,
@@ -42,7 +41,6 @@ class ChatHub {
   final bool resumes;
   final LibrarySession session;
   final ValueChanged<String>? opened;
-  final ListeningDock? listening;
   final ReadAt? read;
   final OpenBook? page;
   PagePassage? _passage;
@@ -58,11 +56,20 @@ class ChatHub {
   );
   late final live = LiveTalk(
     desk,
-    listening: listening,
     read: read,
     page: page == null ? null : _talkPage,
     ended: page?.talked,
+    cutOff: (listening) => offerListening(context, listening.carryOn),
   );
+
+  static void offerListening(BuildContext context, VoidCallback carryOn) {
+    if (!context.mounted) return;
+    toast(
+      context,
+      context.words.listenPausedForCall,
+      action: (label: context.words.listenCarryOn, tap: carryOn),
+    );
+  }
 
   TalkPage? _talkPage() => page!.talkPage(
     desk.attachments.contains(_quoted) ? _passage : null,

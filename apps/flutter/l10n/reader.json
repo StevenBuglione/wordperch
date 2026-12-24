@@ -5310,5 +5310,17 @@
   "readerAskSelection": {
     "en": "Ask about selection",
     "es": "Preguntar sobre la selección"
+  },
+  "liveHeld": {
+    "en": "Paused while you listen",
+    "es": "En pausa mientras escuchas"
+  },
+  "listenPausedForCall": {
+    "en": "Listening is paused",
+    "es": "La lectura en voz alta está en pausa"
+  },
+  "listenCarryOn": {
+    "en": "Keep listening",
+    "es": "Seguir escuchando"
   }
 }
