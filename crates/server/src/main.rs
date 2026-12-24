@@ -269,7 +269,8 @@ fn tell_restore(outcome: Outcome, state: &std::path::Path) {
         Outcome::Nothing => {}
         Outcome::Restored => {
             tracing::info!("the server now runs with the restored backup");
-            restored::note_in_the_log(state);
+            let var = |name: &str| std::env::var(name).ok();
+            restored::note_in_the_log(state, &plugins_folder(var("WORDPERCH_PLUGINS_DIR"), state));
             let effects = replace::status(state).and_then(|found| found.effects);
             if effects.is_some_and(|effects| !effects.access_kept) {
                 tracing::warn!("what was revoked since that backup could not be read, so some access may be back");

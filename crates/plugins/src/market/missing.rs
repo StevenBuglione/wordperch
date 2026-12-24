@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
+use std::path::Path;
 
 use wordperch_contract::types::{MarketplaceCategory, MarketplaceItem, MarketplaceState};
+use wordperch_plugins_api::host::S3_STORAGE;
 use wordperch_plugins_api::market::Offer;
 use wordperch_store::{Store, StoreError};
 
@@ -40,6 +42,11 @@ pub fn after_restore(store: &Store, shelf: &Shelf, in_use: &[&str]) -> Result<Af
         }
     }
     Ok(found)
+}
+
+pub fn storage_was_here(store: &Store, folder: &Path) -> Result<bool, StoreError> {
+    let on = state::turned_on(store)?.iter().any(|id| id == S3_STORAGE);
+    Ok(on || folder.join(format!("{S3_STORAGE}.wasm")).is_file())
 }
 
 fn called(store: &Store, shelf: &Shelf, id: &str) -> Result<String, StoreError> {

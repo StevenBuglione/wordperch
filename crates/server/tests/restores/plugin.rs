@@ -49,6 +49,10 @@ impl Server {
         self.as_owner("GET", "admin/backups").body["storagePlugin"]["state"].clone()
     }
 
+    pub(super) fn says_copying_stopped(&self) -> Value {
+        self.as_owner("GET", "admin/backups").body["storageLost"].clone()
+    }
+
     fn saved_storage(&self) -> Vec<String> {
         self.list(
             "SELECT address || bucket || region || key_id || hex(secret) || set_id || hex(set_key) FROM backup_storage",
@@ -148,4 +152,24 @@ fn a_server_that_never_copied_is_only_offered_the_plugin() {
     server.stop();
     server.start();
     assert_eq!(server.missing(), "GET");
+}
+
+#[test]
+fn a_restore_says_copying_stopped_only_where_it_did() {
+    let bucket = Bucket::new();
+    let server = Server::claimed();
+    server.copies_to(&bucket.details());
+    server.until_copied(1);
+    let saved = server.saved_storage();
+    assert_eq!(server.restore(&server.newest("nightly"))["state"], "done");
+    assert_eq!(
+        (server.says_copying_stopped(), server.saved_storage()),
+        (Value::Null, saved)
+    );
+
+    let without = Server::claimed();
+    without.removes_storage();
+    let backup = without.back_up();
+    assert_eq!(without.restore(&backup)["state"], "done");
+    assert_eq!(without.says_copying_stopped(), Value::Null, "this server never copied");
 }

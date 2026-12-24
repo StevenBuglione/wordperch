@@ -165,6 +165,14 @@ fn nothing_is_lost(before: Facts, mut after: Facts) {
             .any(|row| row.contains(&Some("wordperch-kavita".to_owned()))),
         "a plugin that was on is installed again: {put_back:?}"
     );
+    let settings = after.get_mut("server settings").unwrap();
+    let all = settings.len();
+    settings.retain(|row| !row.contains(&Some("backups.storage_lost".to_owned())));
+    assert_eq!(
+        settings.len(),
+        all - 1,
+        "the new server knows that copying has to be set up again"
+    );
     let (expected, after) = (
         restored::after_a_restore(chosen_by_the_owner(before)),
         chosen_by_the_owner(after),

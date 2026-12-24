@@ -33,7 +33,7 @@ impl Server {
             let digest = package::sha256(&bytes);
             self.sql(&format!(
                 "INSERT INTO plugin_installation(id,enabled,granted_json,settings_json,updated_at,reviewed_sha256)
-                 VALUES('{id}',1,'{granted}','{{}}',1,'{digest}')"
+                 VALUES('{id}',1,'{granted}','{{\"providerDigest\":\"{digest}\"}}',1,'{digest}')"
             ));
         }
     }

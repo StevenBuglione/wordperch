@@ -94,7 +94,7 @@ pub(crate) fn run(line: Line) -> ExitCode {
 
 fn restore(source: &Path, target: &Path) -> Result<Option<String>, String> {
     let manifest = snapshot::restore(source, target, wordperch_store::migrations()).map_err(said)?;
-    let told = match crate::restored::note(target) {
+    let told = match crate::restored::note(target, &crate::restored::How::ByCommand) {
         Ok(found) => crate::restored::words(&found),
         Err(error) => vec![format!(
             "The backup is restored. Which plugins it used couldn't be read ({error}), so check Plugins after WordPerch starts."

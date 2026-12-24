@@ -3,7 +3,7 @@ use std::path::Path;
 use wordperch_plugins::market::missing::{self, AfterRestore};
 use wordperch_plugins::shelf::{self, Shelf};
 use wordperch_server::Wired;
-use wordperch_store::{DATABASE_FILE, Store, StoreError};
+use wordperch_store::{DATABASE_FILE, Store, StoreError, Transaction};
 
 const COPIES_STOPPED: &str = "Backups aren't being copied to storage: no backup holds the storage's address and keys. If you \
                               used it, set copying up again under Backups.";
@@ -17,13 +17,23 @@ pub(crate) struct Restored {
     copies_stopped: bool,
 }
 
-pub(crate) fn note(state: &Path) -> Result<Restored, StoreError> {
+pub(crate) enum How<'a> {
+    ByCommand,
+    OnThePage { plugins: &'a Path },
+}
+
+pub(crate) fn note(state: &Path, how: &How<'_>) -> Result<Restored, StoreError> {
     let store = Store::open(state.join(DATABASE_FILE))?;
+    let may_have_copied = match how {
+        How::ByCommand => true,
+        How::OnThePage { plugins } => missing::storage_was_here(&store, plugins)?,
+    };
     let in_use = store.read(|db| Ok::<_, StoreError>(wordperch_http::api::parts_in_a_backup::<Wired>(db)))?;
-    let copies = store.write(|db| wordperch_http::api::copies_stop_with_a_restore::<Wired>(db));
+    let stopped = |db: &Transaction<'_>| wordperch_http::api::copies_stop_with_a_restore::<Wired>(db);
+    let copies_stopped = may_have_copied && store.write(stopped).unwrap_or(true);
     Ok(Restored {
         plugins: missing::after_restore(&store, &shelf(), &in_use)?,
-        copies_stopped: copies.unwrap_or(true),
+        copies_stopped,
     })
 }
 
@@ -58,8 +68,8 @@ fn log(restored: &Restored) {
     }
 }
 
-pub(crate) fn note_in_the_log(state: &Path) {
-    match note(state) {
+pub(crate) fn note_in_the_log(state: &Path, plugins: &Path) {
+    match note(state, &How::OnThePage { plugins }) {
         Ok(restored) => log(&restored),
         Err(error) => tracing::warn!(%error, "plugins the backup used may need installing again under Plugins"),
     }

@@ -172,7 +172,7 @@ impl Fresh {
             Value::Null,
             "no backup holds the storage keys"
         );
-        assert_eq!(self.says_copying_stopped(), true);
+        assert_eq!(self.lived.server.says_copying_stopped(), true);
         assert!(
             self.told.contains("set copying up again under Backups"),
             "{}",
@@ -189,14 +189,10 @@ impl Fresh {
         self.lived.reads_again(&self.books[0]);
     }
 
-    fn says_copying_stopped(&self) -> Value {
-        self.lived.server.as_owner("GET", "admin/backups").body["storageLost"].clone()
-    }
-
     fn copies_again(&self) {
         self.lived.server.copies_to(&self.lived.bucket.details());
         assert_eq!(self.lived.server.until_copied(1)["problem"], Value::Null);
-        assert_eq!(self.says_copying_stopped(), Value::Null);
+        assert_eq!(self.lived.server.says_copying_stopped(), Value::Null);
     }
 
     fn is_missing(&self, id: &str, state: &str) {
