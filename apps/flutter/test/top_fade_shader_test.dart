@@ -1,4 +1,5 @@
-import 'dart:ui' as ui;
+@Tags(['impeller'])
+library;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,5 +70,5 @@ void main() {
 
     final whileLoading = await shot();
     expect(whileLoading, await shot());
-  }, skip: !ui.ImageFilter.isShaderFilterSupported);
+  });
 }

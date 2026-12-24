@@ -79,11 +79,6 @@ enum Tones {
     return tones.resolve(token);
   }
 
-  Tones onGlass({required bool pale}) => switch (this) {
-    paper => pale ? paper : phoneDark,
-    _ => pale ? paper : this,
-  };
-
   Color surface(BuildContext context) =>
       AccessScope.opaque(context) ? Color.alphaBlend(control, raised) : control;
   Color resolve(Color token) {
@@ -105,14 +100,14 @@ class ToneScope extends InheritedWidget {
       oldWidget.tones != tones || oldWidget.around != around;
 }
 
-Color tabTint(Tones tone) => switch (tone) {
-  Tones.paper => const Color(0xff003a84),
-  Tones.contrast => tone.ink,
-  _ => const Color(0xff6acaff),
-};
-
 Color tabFill(Tones tone) => tone == Tones.paper
     ? const Color(0x0f000000)
     : tone == Tones.contrast
     ? const Color(0x3dffffff)
     : const Color(0x1affffff);
+
+Color tabMark(Tones tone) => switch (tone) {
+  Tones.paper => const Color(0x1f000000),
+  Tones.contrast => const Color(0x3dffffff),
+  _ => const Color(0x40000000),
+};

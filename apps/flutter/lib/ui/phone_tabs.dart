@@ -3,9 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/glass_press.dart';
+import 'glass_hold.dart';
+import 'glass_layer.dart' show GlassBend;
 import 'glass_look.dart';
 import 'glass_pane.dart';
-import 'glass_surface.dart' show GlassInk;
+import 'ground_sheet.dart';
 import 'haptics.dart';
 import 'motion.dart';
 import 'navigation_mark.dart';
@@ -40,6 +43,9 @@ class PhoneTabFold extends InheritedWidget {
   bool updateShouldNotify(PhoneTabFold old) => true;
 }
 
+Color chosenTabColor(BuildContext context) =>
+    GlassLook.of(context).chosen(Tones.of(context));
+
 class PhoneTabs extends StatefulWidget {
   const PhoneTabs({
     required this.tabs,
@@ -57,7 +63,9 @@ class PhoneTabs extends StatefulWidget {
   State<PhoneTabs> createState() => _PhoneTabsState();
 }
 
-class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
+class _PhoneTabsState extends State<PhoneTabs>
+    with TickerProviderStateMixin
+    implements GroundWatcher {
   late final place = AnimationController.unbounded(
     vsync: this,
     value: math.max(0, widget.chosen).toDouble(),
@@ -66,10 +74,18 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     vsync: this,
     value: widget.chosen < 0 ? 0 : 1,
   );
-  late final held = AnimationController.unbounded(vsync: this);
-  ValueNotifier<bool>? rowPale, searchPale;
+  late final held = AnimationController.unbounded(vsync: this)
+    ..addListener(_risen);
+  bool letGo = false;
   int? pointer;
   bool dragging = false;
+  List<double> _labels = const [0];
+  final under = ValueNotifier<double?>(null);
+  late final _barHold = GlassHold(this, finishes: true),
+      _searchHold = GlassHold(this, finishes: true);
+  GroundView? _view;
+  Rect? _chosen;
+  Duration? _seen;
   int crossed = 0;
 
   bool get still => MediaQuery.disableAnimationsOf(context);
@@ -77,6 +93,7 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(PhoneTabs old) {
     super.didUpdateWidget(old);
+    _measure();
     if (old.chosen == widget.chosen || dragging) return;
     if (widget.chosen >= 0) {
       if (old.chosen < 0) {
@@ -93,26 +110,97 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     place.dispose();
     shown.dispose();
     held.dispose();
-    rowPale?.dispose();
-    searchPale?.dispose();
+    _barHold.dispose();
+    _searchHold.dispose();
+    _view?.remove(this);
+    under.dispose();
     super.dispose();
+  }
+
+  @override
+  void look(GroundView view, Duration now) {
+    final chosen = _chosen;
+    if (!GroundView.due(_seen, now)) return;
+    _seen = now;
+    final box = context.findRenderObject(), sheet = view.box;
+    if (chosen == null || sheet == null) return;
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    final area = MatrixUtils.transformRect(box.getTransformTo(sheet), chosen);
+    final grey = view.greyUnder(area)?.seen;
+    under.value = grey == null ? null : (grey * 32).round() / 32;
+  }
+
+  TabRow _tabs(double width) => TabRow(width, _labels);
+
+  void _measure() {
+    final scale = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.35);
+    _labels = [
+      for (final tab in widget.tabs)
+        if (widget.labels) _wide(tab.title, scale) else 0,
+    ];
+  }
+
+  double _wide(String title, TextScaler scale) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: title,
+        style: type(10, optical: true, weight: FontWeight.w600, tracking: .05),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scale,
+      maxLines: 1,
+    )..layout();
+    final wide = painter.width;
+    painter.dispose();
+    return wide;
   }
 
   double _at(double x, double width) {
     final logical = Directionality.of(context) == TextDirection.rtl
         ? width - x
         : x;
-    return TabRow(width, widget.tabs.length).indexAt(logical);
+    return _tabs(width).indexAt(logical);
+  }
+
+  void _touch(PointerDownEvent event, double width) {
+    if (widget.chosen < 0 || pointer != null) return;
+    pointer = event.pointer;
+    letGo = false;
+    crossed = _at(event.localPosition.dx, width).round();
+    held.spring(1, UiSpring.touch, still: still);
+    place.spring(crossed.toDouble(), UiSpring.press, still: still);
+  }
+
+  void _lift(PointerEvent event) {
+    if (event.pointer != pointer) return;
+    pointer = null;
+    if (dragging) return;
+    if (still || held.peaked) {
+      held.spring(0, UiSpring.slide, still: still);
+    } else {
+      letGo = true;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || dragging || pointer != null || widget.chosen < 0) return;
+      if (crossed == widget.chosen) return;
+      place.spring(widget.chosen.toDouble(), UiSpring.slide, still: still);
+    });
+  }
+
+  void _risen() {
+    if (!letGo || !held.peaked) return;
+    letGo = false;
+    held.spring(0, UiSpring.slide, still: false);
   }
 
   void _begin(DragStartDetails event, double width) {
     if (widget.chosen < 0) return;
     dragging = true;
-    crossed = widget.chosen;
-    held.spring(1, UiSpring.press, still: still);
+    letGo = false;
+    held.spring(1, UiSpring.touch, still: still);
     place.spring(
       _at(event.localPosition.dx, width),
-      UiSpring.press,
+      UiSpring.follow,
       still: still,
     );
   }
@@ -139,6 +227,14 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _measure();
+    _view?.remove(this);
+    _view = GroundSheet.of(context)?..add(this);
+  }
+
+  @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final fold = PhoneTabFold.of(context);
@@ -146,7 +242,15 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
         height: PhoneTabPlaces.height,
         width: box.maxWidth,
         child: AnimatedBuilder(
-          animation: Listenable.merge([place, shown, held, fold?.motion]),
+          animation: Listenable.merge([
+            place,
+            shown,
+            held,
+            fold?.motion,
+            GlassBend.ready,
+            _barHold.motion,
+            _searchHold.motion,
+          ]),
           builder: (context, _) => _bar(
             context,
             fold?.places(box.maxWidth) ??
@@ -165,9 +269,16 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     final folded = places.folded.clamp(0.0, 1.0);
     final row = places.row, look = places.search;
     final search = widget.search;
-    final light = GlassLook.of(context).pale;
-    final rowInk = rowPale ??= ValueNotifier(light);
-    final searchInk = searchPale ??= ValueNotifier(light);
+    final chosen = _capsule(row.size, places.full, folded);
+    final strength =
+        _strength(folded) *
+        (GlassLook.lensOf(context) == null
+            ? 1
+            : 1 - held.value.clamp(0.0, 1.0));
+    _chosen = widget.chosen < 0
+        ? null
+        : _directed(chosen.shift(row.topLeft), places.full);
+    final marked = _shaded(context) && places.presence > 0 && strength > 0;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -177,15 +288,27 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
               shapes: (size) => [
                 if (places.presence > 0)
                   GlassShape(
-                    _directed(row, size.width),
-                    row.height / 2,
+                    _barHold.place(_directed(row, size.width)),
+                    _barHold.place(row).shortestSide / 2,
                     presence: places.presence,
                   ),
                 if (look != null)
-                  GlassShape(_directed(look, size.width), look.height / 2),
+                  GlassShape(
+                    _searchHold.place(_directed(look, size.width)),
+                    _searchHold.place(look).shortestSide / 2,
+                  ),
               ],
               melt: () => places.melt,
-              inks: [if (places.presence > 0) rowInk, searchInk],
+              mark: marked
+                  ? (size) => GlassShape(
+                      _barHold.carry(
+                        _directed(row, size.width),
+                        _directed(chosen.shift(row.topLeft), size.width),
+                      ),
+                      _barHold.carry(row, chosen.shift(row.topLeft)).height / 2,
+                      presence: strength * places.presence,
+                    )
+                  : null,
             ),
           ),
         ),
@@ -197,24 +320,28 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
             height: row.height,
             child: Opacity(
               opacity: places.presence,
-              child: GlassInk(
-                rowInk,
-                child: Builder(
-                  builder: (context) {
-                    final tabs = _row(
-                      context,
-                      row.size,
-                      places.full,
-                      folded,
-                      start,
-                    );
-                    return folded == 0
-                        ? tabs
-                        : ClipRRect(
-                            borderRadius: BorderRadius.circular(row.height / 2),
-                            child: tabs,
-                          );
-                  },
+              child: Groundless(
+                child: _holding(
+                  _barHold,
+                  Builder(
+                    builder: (context) {
+                      final tabs = _row(
+                        context,
+                        row.size,
+                        places.full,
+                        folded,
+                        start,
+                      );
+                      return folded == 0
+                          ? tabs
+                          : ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                row.height / 2,
+                              ),
+                              child: tabs,
+                            );
+                    },
+                  ),
                 ),
               ),
             ),
@@ -227,29 +354,70 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
             height: look.height,
             child: Semantics(
               selected: search.selected,
-              child: Press(
-                search.title,
-                search.open,
-                GlassInk(
-                  searchInk,
-                  child: Center(
-                    child: Builder(
-                      builder: (context) {
-                        final tone = Tones.of(context);
-                        return NavigationMark(
-                          search.icon,
-                          search.selected ? tabTint(tone) : tone.ink,
-                          26 - 2 * folded,
-                        );
-                      },
+              child: _holding(
+                _searchHold,
+                Press(
+                  search.title,
+                  search.open,
+                  Groundless(
+                    child: Center(
+                      child: Builder(
+                        builder: (context) {
+                          final tone = Tones.of(context);
+                          return NavigationMark(
+                            search.icon,
+                            search.selected
+                                ? chosenTabColor(context)
+                                : tone.ink,
+                            26 - 2 * folded,
+                          );
+                        },
+                      ),
                     ),
                   ),
+                  grow: false,
+                  pointerFeedback: false,
                 ),
-                grow: false,
               ),
             ),
           ),
       ],
+    );
+  }
+
+  Widget _holding(GlassHold hold, Widget child) => Listener(
+    onPointerDown: (event) => hold.press(event, still: still),
+    onPointerMove: (event) => hold.move(event, still: still),
+    onPointerUp: hold.release,
+    onPointerCancel: hold.release,
+    child: GlassCarry(hold, child: child),
+  );
+
+  bool _shaded(BuildContext context) =>
+      GlassLook.of(context).bends && GlassBend.ready.value != null;
+
+  static double _gone(double folded) =>
+      const Interval(.05, .5).transform(folded);
+
+  double _strength(double folded) =>
+      shown.value.clamp(0.0, 1.0) * (1 - _gone(folded));
+
+  Rect _capsule(Size size, double full, double folded) {
+    final row = _tabs(full);
+    final lens = held.value.clamp(0.0, 1.0);
+    final speed = place.isAnimating ? place.velocity.abs() : 0.0;
+    final stretch = still ? 0.0 : math.min(speed * .028, .32);
+    final at = place.value.clamp(-.12, widget.tabs.length - .88);
+    final middle = row.center(at);
+    final open = row.capsule(at);
+    final wide = open + (size.height - 8 - open) * folded;
+    return Rect.fromCenter(
+      center: Offset(
+        middle + (size.height / 2 - middle) * folded,
+        size.height / 2,
+      ),
+      width: wide * (1 + stretch) + GlassPress.swell * lens,
+      height: (size.height - 8) * (1 - stretch * .34) + GlassPress.swell * lens,
     );
   }
 
@@ -266,36 +434,37 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     DockButton? start,
   ) {
     final tone = Tones.of(context);
-    final row = TabRow(full, widget.tabs.length);
+    final row = _tabs(full);
     final chosen = widget.chosen;
-    final gone = const Interval(.05, .5).transform(folded);
+    final gone = _gone(folded);
     final lens = held.value.clamp(0.0, 1.0);
-    final bent = GlassLook.lens(context);
-    final speed = place.isAnimating ? place.velocity.abs() : 0.0;
-    final stretch = still ? 0.0 : math.min(speed * .028, .32);
-    final at = place.value.clamp(-.12, widget.tabs.length - .88);
-    final middle = row.center(at);
-    final center = middle + (size.height / 2 - middle) * folded;
-    final wide = row.capsule + (size.height - 8 - row.capsule) * folded;
-    final tall = size.height - 8;
-    final capsule = Rect.fromCenter(
-      center: Offset(center, size.height / 2),
-      width: wide * (1 + stretch) + 14 * lens,
-      height: tall * (1 - stretch * .34) + 14 * lens,
-    );
-    final fade = shown.value.clamp(0.0, 1.0) * (1 - gone);
+    final bent = GlassLook.lensOf(context);
+    final glass = GlassLook.of(context);
+    final capsule = _capsule(size, full, folded);
+    final fade = _strength(folded);
 
     Widget mark(int i) {
       final tab = widget.tabs[i];
       final mine = i == chosen;
       final near = (1 - (place.value - i).abs() * 1.5).clamp(0.0, 1.0);
-      final color = Color.lerp(
-        tone.ink,
-        tabTint(tone),
-        near * shown.value.clamp(0.0, 1.0),
-      )!;
+      final tinted = near * shown.value.clamp(0.0, 1.0);
+      Color color(double? grey) =>
+          Color.lerp(tone.ink, glass.chosen(tone, grey), tinted)!;
+      Widget colored(Widget Function(Color color) child) => tinted > 0
+          ? ValueListenableBuilder(
+              valueListenable: under,
+              builder: (_, grey, _) => child(color(grey)),
+            )
+          : child(tone.ink);
       final kept = mine && chosen >= 0;
+      final grown = 1 + .1 * lens * near;
       final middle = row.center(i.toDouble());
+      final room = row.capsule(i.toDouble());
+      final (from, to) = row.touch(i);
+      final aside = middle - (from + to) / 2;
+      final across = Directionality.of(context) == TextDirection.rtl
+          ? -aside
+          : aside;
       final x = kept
           ? middle + (size.height / 2 - middle) * folded
           : middle - (middle - size.height / 2) * folded * .5;
@@ -303,8 +472,8 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
       final icon = large ? 25.0 : 27.0;
       return PositionedDirectional(
         key: ValueKey(tab.title),
-        start: x - row.capsule / 2,
-        width: row.capsule,
+        start: from + x - middle,
+        width: to - from,
         top: 0,
         bottom: 0,
         child: IgnorePointer(
@@ -321,15 +490,25 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
                     if (!mine) Haptics.select();
                     tab.open();
                   },
-                  Transform.scale(
-                    scale: 1 + .1 * lens * near,
+                  Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.translationValues(across, 0, 0)
+                      ..scaleByDouble(grown, grown, 1, 1),
                     child: OverflowBox(
+                      minWidth: 0,
+                      maxWidth: room,
                       minHeight: 0,
                       maxHeight: PhoneTabPlaces.height,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          NavigationMark(tab.icon, color, icon - 2 * folded),
+                          colored(
+                            (color) => NavigationMark(
+                              tab.icon,
+                              color,
+                              icon - 2 * folded,
+                            ),
+                          ),
                           if (widget.labels)
                             ClipRect(
                               child: Align(
@@ -337,7 +516,9 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
                                 heightFactor: 1 - folded,
                                 child: Opacity(
                                   opacity: 1 - gone,
-                                  child: _label(tab.title, color, row.capsule),
+                                  child: colored(
+                                    (color) => _label(tab.title, color, room),
+                                  ),
                                 ),
                               ),
                             ),
@@ -358,7 +539,7 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        if (fade > 0 && lens < 1)
+        if (fade > 0 && lens < 1 && !_shaded(context))
           Positioned.fromRect(
             rect: _directed(capsule, size.width),
             child: DecoratedBox(
@@ -369,28 +550,33 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
                       ? BorderSide.none
                       : BorderSide(color: tone.ink, width: 1.2),
                 ),
-                color: tabFill(tone).withValues(
-                  alpha: tabFill(tone).a * fade * (bent == null ? 1 : 1 - lens),
+                color: tabMark(tone).withValues(
+                  alpha: tabMark(tone).a * fade * (bent == null ? 1 : 1 - lens),
                 ),
               ),
             ),
           ),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          dragStartBehavior: DragStartBehavior.down,
-          onHorizontalDragStart: folded > 0
-              ? null
-              : (e) => _begin(e, size.width),
-          onHorizontalDragUpdate: folded > 0
-              ? null
-              : (e) => _drag(e, size.width),
-          onHorizontalDragEnd: (_) => _end(choose: true),
-          onHorizontalDragCancel: _end,
-          child: Stack(
-            fit: StackFit.expand,
-            clipBehavior: Clip.none,
-            children: [for (var i = 0; i < widget.tabs.length; i++) mark(i)],
+        Listener(
+          onPointerDown: folded > 0 ? null : (e) => _touch(e, size.width),
+          onPointerUp: _lift,
+          onPointerCancel: _lift,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            dragStartBehavior: DragStartBehavior.down,
+            onHorizontalDragStart: folded > 0
+                ? null
+                : (e) => _begin(e, size.width),
+            onHorizontalDragUpdate: folded > 0
+                ? null
+                : (e) => _drag(e, size.width),
+            onHorizontalDragEnd: (_) => _end(choose: true),
+            onHorizontalDragCancel: _end,
+            child: Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.none,
+              children: [for (var i = 0; i < widget.tabs.length; i++) mark(i)],
+            ),
           ),
         ),
         if (bent != null && lens > .01)

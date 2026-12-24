@@ -1,11 +1,10 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import '../domain/settling.dart';
+import '../domain/glass_tone.dart';
 import '../domain/top_veil.dart';
 import 'access_scope.dart';
 import 'glass_layer.dart';
@@ -70,7 +69,7 @@ class ClearTop extends StatefulWidget {
   final bool enabled;
   final Widget child;
 
-  static bool canBlur = !kIsWeb || ui.ImageFilter.isShaderFilterSupported;
+  static bool canBlur = _SoftLayer.source.supported;
 
   static double status(BuildContext context) {
     final view = View.of(context);
@@ -91,6 +90,12 @@ class _ClearTopState extends State<ClearTop> {
     return false;
   }
 
+  Color _page(BuildContext context) =>
+      switch (context.findAncestorWidgetOfExactType<Grounded>()?.ground) {
+        PlainGround(:final color?) => color,
+        _ => Tones.of(context).canvas,
+      };
+
   @override
   void dispose() {
     _above.dispose();
@@ -108,8 +113,8 @@ class _ClearTopState extends State<ClearTop> {
             shown: TopBarShown.of(context),
             until: widget.clock - SystemBlur.room(context),
             solid: AccessScope.opaque(context),
-            paper: Tones.of(context) == Tones.paper,
-            still: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
+            tones: Tones.of(context),
+            page: _page(context),
             ground: GroundSheet.of(context),
             status: ClearTop.status(context) - SystemBlur.room(context),
             enabled: widget.enabled && ClearTop.status(context) > 0,
@@ -132,8 +137,8 @@ class _Fade extends SingleChildRenderObjectWidget {
     required this.shown,
     required this.until,
     required this.solid,
-    required this.paper,
-    required this.still,
+    required this.tones,
+    required this.page,
     required this.ground,
     required this.enabled,
     required this.blurred,
@@ -144,7 +149,9 @@ class _Fade extends SingleChildRenderObjectWidget {
   final ValueNotifier<double> above;
   final Animation<double> shown;
   final double until, status;
-  final bool solid, paper, still, enabled, blurred, alone;
+  final bool solid, enabled, blurred, alone;
+  final Tones tones;
+  final Color page;
   final GroundView? ground;
 
   @override
@@ -157,19 +164,8 @@ class _Fade extends SingleChildRenderObjectWidget {
 }
 
 class _RenderFade extends RenderProxyBox implements GroundWatcher {
-  _RenderFade(this._above, this._style) {
-    _calm();
-  }
+  _RenderFade(this._above, this._style);
   final ValueNotifier<double> _above;
-  static const _nightRest = .083, _dayRest = .945;
-
-  void _calm() {
-    _pale = _style.paper;
-    _mean = Settling(_rest);
-    _light = Settling(_pale ? 1 : 0);
-    _looked = null;
-    _sampled = null;
-  }
 
   _Fade _style;
   set style(_Fade value) {
@@ -177,25 +173,23 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     if (attached) _listen(false);
     _style = value;
     if (attached) _listen(true);
-    if (old.paper != value.paper) _calm();
     if (old.until != value.until ||
         old.solid != value.solid ||
         old.blurred != value.blurred ||
         old.alone != value.alone ||
-        old.paper != value.paper) {
+        old.page != value.page ||
+        old.tones != value.tones) {
       markNeedsPaint();
     }
     _changed();
   }
 
-  late Settling _mean, _light;
-  late bool _pale;
   double _strength = 0;
   var _around = EdgeInsets.zero;
-  Duration? _looked, _sampled;
+  Duration? _sampled;
   final _soft = LayerHandle<_SoftLayer>();
 
-  double get _rest => _style.paper ? _dayRest : _nightRest;
+  Color get _page => _style.page;
 
   void _changed() {
     final next = _style.enabled
@@ -217,31 +211,6 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     on ? _style.ground?.add(this) : _style.ground?.remove(this);
   }
 
-  void _sample(GroundView view, RenderBox sheet) {
-    final place = getTransformTo(sheet);
-    final box = MatrixUtils.transformRect(place, Offset.zero & size);
-    final aside = sheet.size.width - box.right;
-    if (box.top <= _style.status + 1 && (box.left - aside).abs() < 1) {
-      final around = EdgeInsets.fromLTRB(
-        math.max(0, box.left),
-        math.max(0, box.top),
-        math.max(0, aside),
-        0,
-      );
-      if (around != _around) {
-        _around = around;
-        markNeedsPaint();
-      }
-    }
-    final area = MatrixUtils.transformRect(place, _bar(TopVeil.bar));
-    final page = view.greyUnder(area)?.page ?? _rest;
-    if (_style.paper) {
-      _pale = _style.alone || TopVeil.turning.next(pale: _pale, mean: page);
-    }
-    _mean.aim = page;
-    _light.aim = _pale ? 1 : 0;
-  }
-
   Rect _bar(double below) => _around.inflateRect(
     Rect.fromLTRB(0, 0, size.width, _style.until + below),
   );
@@ -249,22 +218,23 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
   @override
   void look(GroundView view, Duration now) {
     final sheet = view.box;
-    if (!attached || !hasSize || sheet == null || _style.solid) return;
-    if (_strength == 0) return _calm();
-    final sampled = _sampled;
-    if (sampled == null || now - sampled >= GroundView.every || now < sampled) {
-      _sampled = now;
-      _sample(view, sheet);
+    if (!attached || !hasSize || sheet == null || _strength == 0) return;
+    if (!GroundView.due(_sampled, now)) return;
+    _sampled = now;
+    final place = getTransformTo(sheet);
+    final box = MatrixUtils.transformRect(place, Offset.zero & size);
+    final aside = sheet.size.width - box.right;
+    var around = _around;
+    if (box.top <= _style.status + 1 && (box.left - aside).abs() < 1) {
+      around = EdgeInsets.fromLTRB(
+        math.max(0, box.left),
+        math.max(0, box.top),
+        math.max(0, aside),
+        0,
+      );
     }
-    final before = _looked;
-    _looked = now;
-    if (_mean.settled && _light.settled) return;
-    final since = before == null ? 0 : (now - before).inMicroseconds;
-    for (final part in [_mean, _light]) {
-      before == null || _style.still
-          ? part.arrive()
-          : part.step(since.clamp(0, 50000) / 1e6);
-    }
+    if (around == _around) return;
+    _around = around;
     markNeedsPaint();
   }
 
@@ -297,100 +267,75 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
       _soft.layer = null;
       return super.paint(context, offset);
     }
-    final solid = _style.solid;
-    final shared = _style.paper
-        ? TopVeil.day(_light.value)
-        : TopVeil.night(_mean.value);
-    final tone = solid
-        ? const TopVeil(hide: 1, dim: 0)
-        : _style.alone
-        ? shared.withoutBlur
-        : shared;
+    final paper = _style.tones == Tones.paper;
+    final tone = paper ? TopVeil.day : TopVeil.night;
     final until = offset.dy + _style.until;
-    final fade = (layer as _FadeLayer?) ?? _FadeLayer();
-    layer = fade
-      ..cover(
-        offset,
-        size.width,
-        until,
-        solid: solid,
-        strength: _strength,
+    final veiled = (layer as _VeiledLayer?) ?? _VeiledLayer();
+    layer = veiled
+      ..veil = Veil(
+        until: until,
         tone: tone,
-        veil: Veil(
-          until: until,
-          tone: tone,
-          strength: _strength,
-          page: _rest,
-          paleness: _light.value,
-        ),
+        strength: _strength,
+        page: greyOf(_page.r, _page.g, _page.b),
+        paleness: paper ? 1 : 0,
       );
-    context.pushLayer(fade, super.paint, offset);
-    if (solid) {
+    context.pushLayer(veiled, super.paint, offset);
+    if (_style.solid) {
       _soft.layer = null;
-      return;
+      return _cover(context, offset, 1, edge: true);
     }
-    if (!_style.blurred) {
-      _soft.layer = null;
-    } else if (_SoftLayer.source.value case final program?) {
+    final program = _SoftLayer.source.value;
+    if (_style.blurred && !_style.alone && program != null) {
       final soft = _soft.layer ??= _SoftLayer(program);
       soft
-        ..area = _bar(TopVeil.softBelow).shift(offset)
+        ..area = _bar(TopVeil.below).shift(offset)
         ..until = until
-        ..blur = TopVeil.blur * _strength;
-      context.addLayer(soft);
-    } else {
-      _SoftLayer.prepare();
+        ..tone = tone
+        ..page = _page
+        ..strength = _strength;
+      return context.addLayer(soft);
     }
-    if (tone.dim > 0) {
-      context.canvas.drawRect(
-        _bar(TopVeil.below).shift(offset),
-        Paint()
-          ..shader = _slope(until, (share) => tone.dim * _strength * share),
-      );
-    }
+    _soft.layer = null;
+    if (_style.blurred && !_style.alone) _SoftLayer.prepare();
+    _cover(context, offset, _style.alone ? TopVeil.alone : 1 - tone.left);
   }
+
+  void _cover(
+    PaintingContext context,
+    Offset offset,
+    double hidden, {
+    bool edge = false,
+  }) {
+    final area = _bar(edge ? TopVeil.bar : TopVeil.below).shift(offset);
+    final until = offset.dy + _style.until, most = hidden * _strength;
+    context.canvas.drawRect(
+      area,
+      edge
+          ? (Paint()..color = _page.withValues(alpha: most))
+          : (Paint()
+              ..shader = ui.Gradient.linear(
+                Offset(0, until + TopVeil.holds),
+                Offset(0, until + TopVeil.below),
+                [
+                  for (var i = 0; i <= _steps; i++)
+                    _page.withValues(
+                      alpha:
+                          most *
+                          TopVeil.share(
+                            TopVeil.holds + TopVeil.fall * i / _steps,
+                          ),
+                    ),
+                ],
+                [for (var i = 0; i <= _steps; i++) i / _steps],
+              )),
+    );
+  }
+
+  static const _steps = 8;
 }
 
-final _stops = [for (final (down, _) in TopVeil.curve) down / TopVeil.below];
-
-ui.Gradient _slope(double until, double Function(double share) alpha) =>
-    ui.Gradient.linear(Offset(0, until), Offset(0, until + TopVeil.below), [
-      for (final (_, share) in TopVeil.curve)
-        Color.fromRGBO(0, 0, 0, alpha(share)),
-    ], _stops);
-
-class _FadeLayer extends ShaderMaskLayer {
-  _FadeLayer() : super(blendMode: BlendMode.dstIn);
-  static const _reach = 600.0, _beside = 80.0;
-  Veil? _veil;
-
-  void cover(
-    Offset offset,
-    double width,
-    double until, {
-    required bool solid,
-    required double strength,
-    required TopVeil tone,
-    required Veil veil,
-  }) {
-    _veil = veil;
-    maskRect = Rect.fromLTRB(
-      offset.dx - _beside,
-      until - _reach,
-      offset.dx + width + _beside,
-      until + TopVeil.below,
-    );
-    if (solid) {
-      final left = Color.fromRGBO(0, 0, 0, 1 - strength);
-      shader = ui.Gradient.linear(
-        const Offset(0, _reach + TopVeil.bar - 1),
-        const Offset(0, _reach + TopVeil.bar),
-        [left, const Color(0xff000000)],
-      );
-      return;
-    }
-    shader = _slope(_reach, (share) => 1 - strength * tone.hide * share);
-  }
+class _VeiledLayer extends ContainerLayer {
+  Veil? veil;
 
   @override
   bool findAnnotations<S extends Object>(
@@ -398,7 +343,7 @@ class _FadeLayer extends ShaderMaskLayer {
     Offset localPosition, {
     required bool onlyFirst,
   }) {
-    final veil = _veil;
+    final veil = this.veil;
     if (S == Veil && veil != null) {
       if (localPosition.dy > veil.until + TopVeil.below) return false;
       result.add(
@@ -416,21 +361,48 @@ class _FadeLayer extends ShaderMaskLayer {
 
 class _SoftLayer extends BackdropShaderLayer {
   _SoftLayer(super.program);
-  static final source = ShaderSource('shaders/veil.frag');
+  static final source = ShaderSource('shaders/veil.frag', strips: true);
   static void prepare() => source.prepare();
 
   late Rect area;
-  double until = 0, blur = 0;
+  late TopVeil tone;
+  late Color page;
+  double until = 0, strength = 0;
 
   @override
   Rect? get window => area;
 
   @override
+  double get softens => TopVeil.nearBlur;
+
+  @override
+  List<Object?> get described => [area, until, tone, page, strength];
+
+  @override
   void write(ui.FragmentShader shader, ScreenPlace screen) {
-    shader
-      ..setFloat(2, screen.scale)
-      ..setFloat(3, screen.at(Offset(area.left, until)).dy)
-      ..setFloat(4, blur)
-      ..setFloat(5, TopVeil.softBelow);
+    final from = screen.at(area.topLeft), to = screen.at(area.bottomRight);
+    final values = [
+      screen.scale,
+      screen.at(Offset(area.left, until)).dy,
+      TopVeil.holds,
+      TopVeil.fall,
+      page.r,
+      page.g,
+      page.b,
+      strength,
+      tone.near,
+      tone.wide,
+      tone.rich,
+      TopVeil.wideBlur,
+      from.dx,
+      from.dy,
+      to.dx,
+      to.dy,
+      TopVeil.blurHolds,
+      TopVeil.blurFall,
+    ];
+    for (final (i, value) in values.indexed) {
+      shader.setFloat(i + 2, value);
+    }
   }
 }

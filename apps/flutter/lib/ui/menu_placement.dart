@@ -16,6 +16,7 @@ class MenuPlacement extends SingleChildLayoutDelegate {
     required this.width,
     this.progress,
     this.start,
+    this.covers = false,
   }) : super(relayout: progress);
 
   final Rect trigger;
@@ -24,6 +25,7 @@ class MenuPlacement extends SingleChildLayoutDelegate {
   final double width;
   final Animation<double>? progress;
   final MenuStart? start;
+  final bool covers;
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
@@ -35,7 +37,6 @@ class MenuPlacement extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    const gap = 8.0;
     final maxY = math.max(
       insets.top,
       size.height - insets.bottom - childSize.height,
@@ -44,8 +45,9 @@ class MenuPlacement extends SingleChildLayoutDelegate {
       insets.left,
       size.width - insets.right - childSize.width,
     );
-    final above = trigger.top - gap - childSize.height;
-    final below = trigger.bottom + gap;
+    final above =
+        (covers ? trigger.bottom : trigger.top - 8) - childSize.height;
+    final below = covers ? trigger.top : trigger.bottom + 8;
     final prefersAbove = direction.y > 0;
     final fitsAbove = above >= insets.top;
     final fitsBelow = below <= maxY;
@@ -78,5 +80,6 @@ class MenuPlacement extends SingleChildLayoutDelegate {
       direction != oldDelegate.direction ||
       width != oldDelegate.width ||
       insets != oldDelegate.insets ||
+      covers != oldDelegate.covers ||
       progress != oldDelegate.progress;
 }

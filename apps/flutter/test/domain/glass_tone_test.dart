@@ -1,58 +1,142 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/glass_tone.dart';
 import 'package:wordperch_playground/domain/settling.dart';
 import 'package:wordperch_playground/domain/top_veil.dart';
 
-double _over(double grey, {required bool pale, bool large = false}) {
-  final tone = GlassTone.behind(grey / 255, pale: pale, large: large);
-  return 255 * (tone.body + tone.gain * grey / 255);
-}
-
 void main() {
-  test('glass over one grey is the grey the iPhone shows', () {
-    for (final (grey, dark, light) in [
-      (0.0, 19.0, 152.0),
-      (72.0, 50.0, 179.0),
-      (128.0, 89.0, 205.0),
-      (192.0, 103.0, 236.0),
-      (255.0, 116.0, 253.0),
+  void shows(GlassTone tone, List<(int, int)> seen) {
+    for (final (grey, shown) in seen) {
+      expect(
+        255 * tone.over(grey / 255),
+        closeTo(shown, 2.5),
+        reason: 'over $grey',
+      );
+    }
+  }
+
+  test('glass over one grey is the grey iOS 27.2 shows', () {
+    shows(GlassTone.night, [
+      ...[(0, 32), (48, 76), (96, 113)],
+      ...[(128, 134), (192, 166), (255, 185)],
+    ]);
+    shows(GlassTone.day, [
+      ...[(0, 133), (48, 157), (96, 180)],
+      ...[(128, 195), (192, 225), (255, 253)],
+    ]);
+    shows(GlassTone.largeNight, [
+      ...[(0, 32), (48, 69), (96, 101)],
+      ...[(128, 116), (192, 129), (255, 121)],
+    ]);
+    shows(GlassTone.largeDay, [
+      ...[(0, 136), (48, 162), (96, 187)],
+      ...[(128, 203), (192, 232), (255, 254)],
+    ]);
+  });
+
+  test(
+    'Increase Contrast and Reduce Transparency show the greys of iOS 27.2',
+    () {
+      const pages = [0, 72, 128, 192, 255];
+      void near(GlassTone tone, List<int> shown) {
+        for (final (i, page) in pages.indexed) {
+          expect(255 * tone.over(page / 255), closeTo(shown[i], 2));
+        }
+      }
+
+      near(GlassTone.contrastNight, [28, 35, 40, 44, 46]);
+      near(GlassTone.contrastDay, [185, 205, 221, 238, 255]);
+      near(GlassTone.largeContrastNight, [30, 45, 55, 65, 75]);
+      near(GlassTone.largeContrastDay, [191, 212, 227, 242, 255]);
+      near(GlassTone.solidNight, [20, 20, 20, 20, 20]);
+      near(GlassTone.solidDay, [250, 252, 253, 255, 255]);
+      near(GlassTone.largeSolidNight, [20, 20, 20, 20, 20]);
+      near(GlassTone.largeSolidDay, [250, 252, 253, 255, 255]);
+    },
+  );
+
+  test('a brighter page never makes small glass darker', () {
+    for (final tone in [GlassTone.night, GlassTone.day]) {
+      for (var grey = 0; grey < 255; grey++) {
+        expect(
+          tone.over((grey + 1) / 255),
+          greaterThanOrEqualTo(tone.over(grey / 255)),
+          reason: 'at $grey',
+        );
+      }
+    }
+  });
+
+  List<double> blurred(PlainGlass plain, List<double> page) {
+    final seen = [
+      for (final part in page) plain.curved ? PlainGlass.lift(part) : part,
+    ];
+    final grey = greyOf(seen[0], seen[1], seen[2]);
+    return [
+      for (var i = 0; i < 3; i++)
+        (plain.body +
+                plain.gain * grey +
+                plain.color * (seen[i] - grey) +
+                plain.page * page[i])
+            .clamp(0.0, 1.0),
+    ];
+  }
+
+  test('a browser that only has a blur gets the same tone on a plain page', () {
+    for (final (tone, ground, far) in [
+      (GlassTone.night, GlassForm.nightGround, 1.0),
+      (GlassTone.largeNight, GlassForm.nightGround, 1.0),
+      (GlassTone.day, GlassForm.dayGround, 0.0),
+      (GlassTone.largeDay, GlassForm.dayGround, 0.0),
     ]) {
-      expect(_over(grey, pale: false), closeTo(dark, 1), reason: '$grey');
-      expect(_over(grey, pale: true), closeTo(light, 1), reason: '$grey');
+      final plain = tone.plainOn(ground);
+      double drawn(double grey) => blurred(plain, [grey, grey, grey]).first;
+      expect(plain.page, inInclusiveRange(0, .5));
+      expect(drawn(ground), closeTo(tone.over(ground), .001));
+      expect(drawn(far), closeTo(tone.over(far), .001));
+      for (final grey in [.25, .5, .75]) {
+        expect(
+          drawn(grey),
+          closeTo(tone.over(grey), 28 / 255),
+          reason: 'at $grey',
+        );
+      }
     }
-    expect(_over(128, pale: false, large: true), closeTo(60, 1));
-    expect(_over(128, pale: true, large: true), closeTo(219, 1));
   });
 
-  test('a fade in front does not change what the glass shows', () {
-    final plain = GlassTone.behind(.8, pale: false, large: false);
-    final veiled = plain.through(.8 - .3);
-    expect(
-      veiled.body + veiled.gain * .3,
-      closeTo(plain.body + plain.gain * .8, .0001),
+  test('white words stay readable on a blurred night menu', () {
+    final plain = GlassTone.largeNight.plainOn(
+      GlassForm.nightGround,
+      words: true,
     );
-  });
-
-  test('glass turns late and turns back later', () {
-    List<bool> along(GlassSwitch rule, {required bool from}) {
-      var pale = from;
-      return [
-        for (final grey in [40.0, 100.0, 140.0, 200.0, 230.0, 200.0, 140.0])
-          pale = rule.next(pale: pale, mean: grey / 255),
-      ];
+    const parts = [0.0, .25, .5, .75, 1.0];
+    for (final red in parts) {
+      for (final green in parts) {
+        for (final blue in parts) {
+          final [r, g, b] = [
+            for (final part in blurred(plain, [red, green, blue]))
+              part <= .04045
+                  ? part / 12.92
+                  : math.pow((part + .055) / 1.055, 2.4).toDouble(),
+          ];
+          expect(
+            1.05 / (greyOf(r, g, b) + .05),
+            greaterThanOrEqualTo(4.5),
+            reason: 'over $red $green $blue',
+          );
+        }
+      }
     }
-
-    expect(along(GlassSwitch.night, from: false), [
-      ...[false, false, false, false],
-      ...[true, true, false],
-    ]);
-    expect(along(GlassSwitch.day, from: true), [
-      ...[false, false],
-      ...[true, true, true, true, true],
-    ]);
   });
 
-  test('a turn follows the iPhone from one tone to the other', () {
+  test('a piece changes from small to large glass by its shortest side', () {
+    expect(GlassTone.largeness(62), 0);
+    expect(GlassTone.largeness(120), 1);
+    expect(GlassTone.largeness(92), closeTo(.5, .01));
+  });
+
+  test('the fade follows the iPhone from one tone to the other', () {
     final tone = Settling(83)..aim = 253;
     var at = 0.0;
     for (final (time, shown) in [(.1, 144.0), (.2, 206.0), (.333, 239.0)]) {
@@ -68,23 +152,35 @@ void main() {
     expect(tone.settled, isTrue);
   });
 
-  test('the top fade adapts to the page as the iPhone does', () {
-    double behindClock(double grey, TopVeil veil, double page) =>
-        255 * veil.over(grey / 255, page: page / 255, share: 1);
-    for (final (grey, shown) in [(0.0, 19.0), (128.0, 63.0), (255.0, 183.0)]) {
+  test('the top fade leaves as much of the page as iOS 27.2 does', () {
+    for (final (tone, black, white) in [
+      (TopVeil.night, 21, 123),
+      (TopVeil.day, 129, 255),
+    ]) {
+      double behind(double grey) => tone.over(grey, page: .5, share: 1);
+      expect(255 * (behind(1) - behind(0)), closeTo(white - black, 1.5));
+    }
+  });
+
+  test('the top fade never changes a plain page', () {
+    for (final tone in [TopVeil.night, TopVeil.day]) {
+      expect(tone.over(.3, page: .3, share: 1), closeTo(.3, 1e-9));
+    }
+  });
+
+  test('the top fade is whole behind the title and as soft as Photos', () {
+    const titleFoot = 31.0, photosOnIos27 = 2.9 / 255;
+    expect(TopVeil.share(titleFoot), 1);
+    double white(double down) =>
+        TopVeil.night.over(1, page: .09, share: TopVeil.share(down));
+    for (var down = titleFoot; down <= TopVeil.below; down++) {
       expect(
-        behindClock(grey, TopVeil.night(grey / 255), 22),
-        closeTo(shown, 1.5),
+        white(down + 1) - white(down),
+        inInclusiveRange(0, photosOnIos27),
+        reason: '$down points below the clock',
       );
     }
-    for (final (grey, light, shown) in [
-      (0.0, 0.0, 0.0),
-      (128.0, 0.0, 95.0),
-      (240.0, 0.0, 178.0),
-      (255.0, 1.0, 239.0),
-    ]) {
-      expect(behindClock(grey, TopVeil.day(light), 240), closeTo(shown, 1.5));
-    }
+    expect(white(TopVeil.below), 1);
   });
 
   test('the top fade waits until something is behind the clock', () {

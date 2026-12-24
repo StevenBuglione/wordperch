@@ -4,6 +4,7 @@ import '../../approval/provider_mark.dart';
 import '../../domain/chat_models.dart';
 import '../../domain/model_words.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -26,6 +27,7 @@ Future<PickedModel?> pickModel(
     thinking,
     reduced: motion(context, 1),
     close: context.words.composerCloseAdd,
+    dims: !displayOf(context).mobile || AccessScope.opaque(context),
   );
   void leave() {
     if (route.isActive) navigator.removeRoute(route);
@@ -52,7 +54,9 @@ class _PickerRoute extends PopupRoute<PickedModel> {
     this.thinking, {
     required this.reduced,
     required this.close,
+    required this.dims,
   });
+  final bool dims;
   final ChatModels models;
   final ModelId? current;
   final ValueNotifier<ThinkingLevel>? thinking;
@@ -60,7 +64,8 @@ class _PickerRoute extends PopupRoute<PickedModel> {
   final String close;
 
   @override
-  Color? get barrierColor => const Color(0x38000000);
+  Color? get barrierColor =>
+      dims ? const Color(0x38000000) : Colors.transparent;
   @override
   bool get barrierDismissible => true;
   @override

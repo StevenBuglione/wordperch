@@ -1,260 +1,303 @@
+import 'dart:math' as math;
+
 class GlassTone {
   const GlassTone({
-    required this.body,
-    required this.gain,
-    required this.color,
     required this.blur,
-    required this.rim,
-    required this.shine,
+    required this.wash,
+    required this.tint,
+    required this.cover,
+    required this.detail,
     required this.shade,
   });
 
-  final double body, gain, color, blur, rim, shine, shade;
+  final double blur, shade;
+  final (double, double, double, double) wash, tint, cover, detail;
 
-  factory GlassTone.fromParts(List<double> parts) => GlassTone(
-    body: parts[0],
-    gain: parts[1],
-    color: parts[2],
-    blur: parts[3],
-    rim: parts[4],
-    shine: parts[5],
-    shade: parts[6],
+  static const night = GlassTone(
+    blur: 16,
+    wash: (.108, 1.037, -.472, .031),
+    tint: (1.285, -.345, .503, -.564),
+    cover: (.419, -.471, .171, -.118),
+    detail: (.066, .27, -.331, .016),
+    shade: .012,
+  );
+  static const day = GlassTone(
+    blur: 18,
+    wash: (.268, .553, -.336, .318),
+    tint: (.911, -.073, .066, .544),
+    cover: (0, .465, .43, -.287),
+    detail: (.254, .078, .642, -.295),
+    shade: .012,
+  );
+  static const largeNight = GlassTone(
+    blur: 15,
+    wash: (.123, .899, -.396, -.142),
+    tint: (1.25, -.567, .093, -.159),
+    cover: (.07, -.296, .355, -.045),
+    detail: (.01, -.111, .149, -.017),
+    shade: .119,
+  );
+  static const largeDay = GlassTone(
+    blur: 17,
+    wash: (.528, .581, -.067, -.055),
+    tint: (1.014, -.042, -.12, .212),
+    cover: (.011, -.037, -.021, .119),
+    detail: (.011, -.043, -.01, .123),
+    shade: .072,
   );
 
-  List<double> get parts => [body, gain, color, blur, rim, shine, shade];
-
+  static const contrastNight = GlassTone(
+    blur: 16,
+    wash: (.179, .354, -.041, -.082),
+    tint: (1.514, -.304, .185, -.234),
+    cover: (.834, -.249, .223, -.13),
+    detail: (.08, -.011, 0, -.021),
+    shade: .012,
+  );
+  static const contrastDay = GlassTone(
+    blur: 18,
+    wash: (.677, .278, -.044, .092),
+    tint: (.463, -.186, -.006, .333),
+    cover: (-.005, 1.06, -.264, -.241),
+    detail: (.048, .691, .235, -.424),
+    shade: .012,
+  );
+  static const largeContrastNight = GlassTone(
+    blur: 40,
+    wash: (.118, .25, -.159, .087),
+    tint: (.607, -.073, 0, 0),
+    cover: (0, 0, 0, 0),
+    detail: (0, 0, 0, 0),
+    shade: .119,
+  );
+  static const largeContrastDay = GlassTone(
+    blur: 18,
+    wash: (.749, .32, -.074, .004),
+    tint: (.392, .2, 0, 0),
+    cover: (0, 0, 0, 0),
+    detail: (0, 0, 0, 0),
+    shade: .072,
+  );
   static const solidNight = GlassTone(
-    body: 20 / 255,
-    gain: 0,
-    color: 0,
-    blur: 0,
-    rim: .09,
-    shine: .27,
-    shade: .026,
+    blur: 16,
+    wash: (.079, 0, 0, 0),
+    tint: (.244, 0, 0, 0),
+    cover: (0, 0, 0, 0),
+    detail: (0, 0, 0, 0),
+    shade: .012,
   );
   static const solidDay = GlassTone(
-    body: 242 / 255,
-    gain: 0,
-    color: 0,
+    blur: 18,
+    wash: (.98, .029, 0, 0),
+    tint: (.142, 0, 0, 0),
+    cover: (0, 0, 0, 0),
+    detail: (0, 0, 0, 0),
+    shade: .012,
+  );
+  static const largeSolidNight = GlassTone(
+    blur: 16,
+    wash: (.079, 0, 0, 0),
+    tint: (.168, 0, 0, 0),
+    cover: (0, 0, 0, 0),
+    detail: (0, 0, 0, 0),
+    shade: .119,
+  );
+  static const largeSolidDay = GlassTone(
+    blur: 18,
+    wash: (.979, .033, 0, 0),
+    tint: (.005, 0, 0, 0),
+    cover: (0, 0, 0, 0),
+    detail: (0, 0, 0, 0),
+    shade: .072,
+  );
+
+  static const nightLens = GlassTone.even(
+    .06,
+    .96,
+    color: .96,
     blur: 0,
-    rim: .61,
-    shine: -.6,
-    shade: .07,
+    shade: .1,
+  );
+  static const dayLens = GlassTone.even(
+    .02,
+    .97,
+    color: .97,
+    blur: 0,
+    shade: .1,
   );
 
-  static GlassTone behind(
-    double mean, {
-    required bool pale,
-    required bool large,
-  }) =>
-      (large
-              ? (pale ? _largeDay : _largeNight)
-              : (pale ? _smallDay : _smallNight))
-          .at(mean.clamp(0.0, 1.0));
+  const GlassTone.even(
+    double body,
+    double gain, {
+    double color = .12,
+    this.blur = 2.5,
+    required this.shade,
+  }) : wash = (body, gain, 0, 0),
+       tint = (color, 0, color, 0),
+       cover = (blur == 0 ? 1 : 0, 0, 0, 0),
+       detail = (blur == 0 ? body : 0, blur == 0 ? gain : 0, 0, 0);
 
-  GlassTone through(double hidden) => GlassTone(
-    body: body + gain * hidden,
-    gain: gain,
-    color: color,
-    blur: blur,
-    rim: rim,
-    shine: shine,
-    shade: shade,
-  );
+  static double _curve((double, double, double, double) of, double grey) =>
+      of.$1 + grey * (of.$2 + grey * (of.$3 + grey * of.$4));
 
-  static GlassTone contrasted(
-    double mean, {
-    required bool pale,
-    required bool large,
-  }) {
-    final solid = pale ? solidDay : solidNight;
-    final (low, high) = switch ((pale, large)) {
-      (false, false) => (20.0, 25.0),
-      (true, false) => (235.0, 249.0),
-      (false, true) => (9.0, 76.0),
-      (true, true) => (230.0, 248.0),
-    };
-    return GlassTone(
-      body: (low + (high - low) * mean) / 255,
-      gain: 0,
-      color: .12,
-      blur: 2.5,
-      rim: solid.rim,
-      shine: solid.shine,
-      shade: solid.shade,
-    );
+  double over(double grey) {
+    final soft = _curve(wash, grey).clamp(0.0, 1.0);
+    final clear = 1 - _curve(cover, grey).clamp(0.0, 1.0);
+    return (soft * clear + _curve(detail, grey).clamp(0.0, 1.0)).clamp(0, 1);
   }
 
-  static GlassTone mix(GlassTone a, GlassTone b, double share) {
-    if (share <= 0) return a;
-    if (share >= 1) return b;
-    double between(double from, double to) => from + (to - from) * share;
-    return GlassTone(
-      body: between(a.body, b.body),
-      gain: between(a.gain, b.gain),
-      color: between(a.color, b.color),
-      blur: between(a.blur, b.blur),
-      rim: between(a.rim, b.rim),
-      shine: between(a.shine, b.shine),
-      shade: between(a.shade, b.shade),
-    );
+  PlainGlass plainOn(double ground, {bool words = false}) =>
+      PlainGlass._kept[(this, ground, words)] ??= PlainGlass._fit(
+        this,
+        ground,
+        words: words,
+      );
+
+  double _drawn(double page, double grey, double soft, double softGrey) {
+    final washed =
+        _curve(wash, softGrey) +
+        (tint.$1 + tint.$2 * softGrey) * (soft - softGrey);
+    final sharp =
+        _curve(detail, grey) + (tint.$3 + tint.$4 * grey) * (page - grey);
+    final clear = 1 - _curve(cover, grey).clamp(0.0, 1.0);
+    return (washed.clamp(0.0, 1.0) * clear + sharp.clamp(0.0, 1.0)).clamp(0, 1);
   }
 
   static double largeness(double shortestSide) {
     final share = ((shortestSide - 64) / 56).clamp(0.0, 1.0);
     return share * share * (3 - 2 * share);
   }
+
+  static double blurOf(GlassTone small, GlassTone large, double share) =>
+      small.blur + (large.blur - small.blur) * share;
+}
+
+class PlainGlass {
+  const PlainGlass._(
+    this.body,
+    this.gain,
+    this.color,
+    this.page, {
+    required this.curved,
+  });
+
+  final double body, gain, color, page;
+  final bool curved;
+  static final _kept = <(GlassTone, double, bool), PlainGlass>{};
+  static const _shown = .6, _mostBehindWords = .46, _colorBehindWords = .5;
+
+  static double lift(double value) =>
+      value > .25 ? math.sqrt(value) : ((16 * value - 12) * value + 4) * value;
+
+  static PlainGlass _fit(GlassTone tone, double ground, {required bool words}) {
+    const levels = [1 / 6, 1 / 2, 5 / 6], colors = 27;
+    (double, double, double) mixed(int i) =>
+        (levels[i ~/ 9], levels[i ~/ 3 % 3], levels[i % 3]);
+    final curved = ground < .5;
+    double curve(double value) => curved ? lift(value) : value;
+    final start = curve(ground), over = tone.over(ground);
+    final sums = [for (var i = 0; i < 3; i++) List.filled(4, 0.0)];
+    for (var i = 0; i < colors; i++) {
+      final page = mixed(i), grey = greyOf(page.$1, page.$2, page.$3);
+      for (var j = 0; j < colors; j++) {
+        final near = mixed(j);
+        final softs = [
+          (page.$1 + near.$1) / 2,
+          (page.$2 + near.$2) / 2,
+          (page.$3 + near.$3) / 2,
+        ];
+        final [red, green, blue] = softs;
+        final softGrey = greyOf(red, green, blue);
+        final seenGrey = greyOf(curve(red), curve(green), curve(blue));
+        for (final (own, soft) in [
+          (page.$1, red),
+          (page.$2, green),
+          (page.$3, blue),
+        ]) {
+          final seen = [seenGrey - start, curve(soft) - seenGrey, own - ground];
+          final drawn = tone._drawn(own, grey, soft, softGrey) - over;
+          for (var row = 0; row < 3; row++) {
+            for (var at = 0; at < 3; at++) {
+              sums[row][at] += seen[row] * seen[at];
+            }
+            sums[row][3] += seen[row] * drawn;
+          }
+        }
+      }
+    }
+    final page = _shown * _last(sums).clamp(0.0, 1.0);
+    final far = curved ? 1.0 : 0.0;
+    final gain =
+        (math.min(tone.over(far), words ? _mostBehindWords : 1) -
+            over -
+            page * (far - ground)) /
+        (curve(far) - start);
+    final [_, chroma, _] = sums;
+    final color = (chroma[3] - gain * chroma[0] - page * chroma[2]) / chroma[1];
+    return PlainGlass._(
+      over - gain * start - page * ground,
+      gain,
+      words ? color * _colorBehindWords : color,
+      page,
+      curved: curved,
+    );
+  }
+
+  static double _last(List<List<double>> sums) {
+    final rows = [
+      for (final row in sums) [...row],
+    ];
+    for (var at = 0; at < 2; at++) {
+      for (var row = at + 1; row < 3; row++) {
+        final share = rows[row][at] / rows[at][at];
+        for (var i = at; i < 4; i++) {
+          rows[row][i] -= share * rows[at][i];
+        }
+      }
+    }
+    return rows[2][3] / rows[2][2];
+  }
 }
 
 abstract final class GlassForm {
-  static const bend = 1.15, band = .45, reachOfBend = 38.0, steep = 2.2;
-  static const rimWidth = 1.0;
+  static const nightGround = .083, dayGround = .945;
+  static const bend = 1.0, band = .51, reachOfBend = 52.0;
   static const shadeDrop = 8.0, shadeInside = 20.0, shadeOutside = 30.0;
+  static const rim = .247, shine = -.157;
+  static const line = .77, lineWidth = .83;
+  static const nightMark = (.877, -.067, 1.22), dayMark = (1.134, -.19, 1.22);
+  static const firmDayMark = (1.128, -.207, 1.22);
+  static const markBlur = 1.8;
+  static const dayLineOver = .28, dayLineFall = .48;
+
+  static double lit(double grey, double upright) =>
+      grey + lightAt(upright) * (rim + shine * grey);
+
+  static double lightAt(double upright) =>
+      .4 * upright + .6 * math.pow(upright, 5);
+
+  static double glowAt(double inside) =>
+      .9 * math.exp(-inside * inside) + .16 * math.exp(-inside * .38);
 }
 
-class GlassSwitch {
-  const GlassSwitch({required this.rises, required this.falls});
-  final double rises, falls;
+abstract final class ChosenTab {
+  static const contrastNight = (92 / 255, 184 / 255, 1.0);
+  static const contrastDay = (30 / 255, 110 / 255, 244 / 255);
+  static const solidNight = (0.0, 145 / 255, 1.0);
+  static const solidDay = (0.0, 130 / 255, 248 / 255);
 
-  static const night = GlassSwitch(rises: 220 / 255, falls: 148 / 255);
-  static const day = GlassSwitch(rises: 124 / 255, falls: 52 / 255);
+  static (double, double, double) night(double grey) {
+    final (gain, body, _) = GlassForm.nightMark;
+    final under = (gain * GlassTone.night.over(grey) + body).clamp(0.0, 1.0);
+    return (.59 * under, .569 + .59 * under, 1);
+  }
 
-  bool next({required bool pale, required double mean}) =>
-      pale ? mean > falls : mean > rises;
+  static (double, double, double) day(double grey) {
+    final (gain, body, _) = GlassForm.dayMark;
+    final under = (gain * GlassTone.day.over(grey) + body).clamp(0.0, 1.0);
+    return (0, .261 + .272 * under, .643 + .36 * under);
+  }
 }
 
 double greyOf(double red, double green, double blue) =>
     .2126 * red + .7152 * green + .0722 * blue;
-
-class _Rule {
-  const _Rule({
-    required this.flat,
-    required this.gain,
-    required this.color,
-    required this.blur,
-    required this.rim,
-    required this.shine,
-    required this.shade,
-  });
-
-  final List<(double, double)> flat;
-  final (double, double, double) gain, color;
-  final double blur, rim, shine;
-  final List<(double, double)> shade;
-
-  GlassTone at(double mean) {
-    double curve((double, double, double) of) =>
-        of.$1 + of.$2 * mean + of.$3 * mean * mean;
-    final grey = mean * 255;
-    final slope = curve(gain);
-    return GlassTone(
-      body: _along(flat, grey) / 255 - slope * mean,
-      gain: slope,
-      color: curve(color),
-      blur: blur,
-      rim: rim,
-      shine: shine,
-      shade: _along(shade, grey),
-    );
-  }
-}
-
-double _along(List<(double, double)> points, double at) {
-  if (at <= points.first.$1) return points.first.$2;
-  for (var i = 1; i < points.length; i++) {
-    final (end, high) = points[i];
-    if (at > end) continue;
-    final (start, low) = points[i - 1];
-    return low + (high - low) * (at - start) / (end - start);
-  }
-  return points.last.$2;
-}
-
-const _smallNight = _Rule(
-  flat: [
-    (0, 19),
-    (24, 25),
-    (56, 37),
-    (64, 42),
-    (72, 50),
-    (80, 57),
-    (96, 70),
-    (112, 82),
-    (128, 89),
-    (144, 93),
-    (160, 96),
-    (192, 103),
-    (216, 108),
-    (255, 116),
-  ],
-  gain: (.353, .167, -.565),
-  color: (.739, -.448, .139),
-  blur: 2.5,
-  rim: .09,
-  shine: .27,
-  shade: [(0, .026)],
-);
-
-const _smallDay = _Rule(
-  flat: [
-    (0, 152),
-    (56, 171),
-    (64, 174),
-    (72, 179),
-    (96, 188),
-    (112, 196),
-    (128, 205),
-    (144, 216),
-    (160, 223),
-    (176, 230),
-    (192, 236),
-    (208, 242),
-    (224, 247),
-    (240, 250),
-    (255, 253),
-  ],
-  gain: (.067, .818, -.749),
-  color: (.244, .483, .02),
-  blur: 2.5,
-  rim: .61,
-  shine: -.604,
-  shade: [(0, .137), (128, .137), (192, .117), (255, .055)],
-);
-
-const _largeNight = _Rule(
-  flat: [
-    (0, 16),
-    (24, 25),
-    (72, 42),
-    (128, 60),
-    (160, 69),
-    (192, 77.5),
-    (224, 86),
-    (255, 94),
-  ],
-  gain: (.385, -.495, .288),
-  color: (.808, -.422, .236),
-  blur: 6.5,
-  rim: .133,
-  shine: .32,
-  shade: [(0, .119)],
-);
-
-const _largeDay = _Rule(
-  flat: [
-    (0, 179),
-    (24, 187),
-    (72, 202),
-    (128, 219),
-    (160, 228),
-    (192, 236),
-    (224, 243),
-    (255, 250),
-  ],
-  gain: (.302, -.008, -.114),
-  color: (.688, -.187, .429),
-  blur: 6,
-  rim: .79,
-  shine: -.79,
-  shade: [(0, .072)],
-);
