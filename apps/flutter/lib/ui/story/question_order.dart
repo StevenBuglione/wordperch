@@ -15,7 +15,7 @@ class OrderBody extends QuestionBody {
     final next = [...given];
     final taken = next.removeAt(from);
     next.insert(to, taken);
-    Haptics.select();
+    Haptics.selection();
     at.put(next);
   }
 

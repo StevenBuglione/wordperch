@@ -16,10 +16,11 @@ class StoryPill extends StatelessWidget {
     this.quiet = false,
     this.glass = false,
     this.icon,
+    this.held,
     super.key,
   });
   final String label;
-  final VoidCallback? run;
+  final VoidCallback? run, held;
   final bool quiet, glass;
   final IconData? icon;
 
@@ -35,6 +36,7 @@ class StoryPill extends StatelessWidget {
         child: Press(
           label,
           run ?? () {},
+          onLongPress: held,
           feel: true,
           _ground(
             look,

@@ -11,16 +11,19 @@ import '../thinking/scripts.dart';
 import 'script.dart';
 
 class StagedWire implements VoiceWire {
-  StagedWire(this.script, this.agent);
+  StagedWire(this.script, this.agent, {int Function()? now})
+    : sound = PreviewSound(now: now);
   final StageScript script;
   final VoiceAgentInfo agent;
-  final sound = PreviewSound();
+  final PreviewSound sound;
+  void Function()? readsOn;
   final events = StreamController<StageEvent>.broadcast(sync: true);
   final _frames = StreamController<Object>();
   final _pending = <Timer>{};
   int _next = 0, _turn = 0, _answer = 0, _spoken = 0;
   bool _open = false, _busy = false, _done = true, _held = false;
   bool free = true;
+  String? _cut;
   (int, String?)? _wanted;
 
   static const _guess =
@@ -84,7 +87,7 @@ class StagedWire implements VoiceWire {
         _open = false;
         if (sound.mouth.talking) _quiet();
       case 'cancel':
-        _quiet();
+        if (!sound.mouth.talking) _quiet();
         _tell(VoiceStopped(answer: _answer));
         if (_open && !_held) _wait();
       case 'text':
@@ -102,6 +105,8 @@ class StagedWire implements VoiceWire {
       _at(first ? 900 : 2600, () => _hear(asked, beat));
     } else if (beat.touch case final thing?) {
       _at(4600, () => _play(thing));
+    } else if (first) {
+      _at(beat.think, () => _say(beat));
     }
   }
 
@@ -155,6 +160,8 @@ class StagedWire implements VoiceWire {
     final at = script.beats.indexOf(beat);
     if (at >= 0) _next = at + 1;
     free = beat.free;
+    _cut = beat.cut;
+    if (beat.readsOn) return _readOn();
     final own = cues ?? script.cues;
     _speak(own, beat.said, () {
       if (beat.then case final more?) {
@@ -181,6 +188,33 @@ class StagedWire implements VoiceWire {
       looking: chapter,
     ),
   );
+
+  void _readOn() {
+    if (readsOn case final leave?) return leave();
+    const id = 'go-on', action = 'continue';
+    _tell(const VoiceAction(action: action, id: id));
+    _at(
+      250,
+      () => _tell(
+        const VoiceOutcome(
+          id: id,
+          action: action,
+          state: 'done',
+          playing: true,
+        ),
+      ),
+    );
+  }
+
+  void _cutIn() {
+    final beat = script.beats[_next];
+    _cut = null;
+    sound.mouth.talking = true;
+    _at(480, () {
+      _quiet();
+      _hear(beat.asked!, beat);
+    });
+  }
 
   void _finish() {
     _busy = false;
@@ -226,6 +260,10 @@ class StagedWire implements VoiceWire {
       _at(time, () {
         _spoken = match.end;
         _tell(VoiceAnswer(text: word, final_: false, answer: answer));
+        if (_cut case final cut?
+            when text.substring(0, match.end).contains(cut)) {
+          _cutIn();
+        }
       });
       final bare = word.trimRight();
       final spoken = 95.0 + bare.length * 44;

@@ -1,0 +1,19 @@
+class CatchUpWords {
+  const CatchUpWords();
+  String chapter(int n) => 'Chapter $n';
+  String away(int chapter, String away) => 'Chapter $chapter · $away ago';
+  String get open => 'Still open';
+  String get present => 'In this scene';
+  String get ideas => 'Good to have in mind';
+  String get path => 'How you got here';
+  String get lastRead => 'The last lines you read';
+  String get marked => 'You highlighted';
+  String get noted => 'You wrote';
+  String get behind => 'You’ve read';
+  String get talk => 'Talk me back in';
+  String get tryFirst => 'Let me try first';
+  String get readOn => 'Read on';
+  String get leaf => 'Before you read on';
+  String elsewhere(String device, int chapter) =>
+      'Go to Chapter $chapter, from your $device';
+}

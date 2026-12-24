@@ -149,8 +149,9 @@ class PreviewMouth {
 class PreviewSound implements VoiceAudio {
   @override
   int get delay => 0;
-  PreviewSound({this.denied = false, PreviewMouth? mouth})
+  PreviewSound({this.denied = false, PreviewMouth? mouth, this.now})
     : mouth = mouth ?? PreviewMouth();
+  final int Function()? now;
   final bool denied;
   final PreviewMouth mouth;
   Timer? _microphone;
@@ -176,7 +177,7 @@ class PreviewSound implements VoiceAudio {
 
   @override
   void play(Uint8List pcm, VoidCallback drained) {
-    final now = _clock.elapsedMilliseconds;
+    final now = this.now?.call() ?? _clock.elapsedMilliseconds;
     _ends = math.max(_ends, now) + pcm.length ~/ 48;
     _playing.add(Timer(Duration(milliseconds: _ends - now), drained));
   }

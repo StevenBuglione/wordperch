@@ -5,6 +5,7 @@ import '../../../data/voice_wire.dart';
 import '../../../domain/stage_event.dart';
 import '../../../reader/live/stage/feed.dart';
 import '../../../reader/voice/conversation.dart';
+import '../../../reader/voice/deeds.dart';
 import '../live.dart';
 import 'script.dart';
 import 'wire.dart';
@@ -14,14 +15,18 @@ class StagedConversation extends Conversation implements StageFeed {
     StageScript script,
     VoiceAgentInfo agent, {
     bool canTouch = true,
+    VoiceDeeds? deeds,
+    int Function()? now,
   }) {
-    final wire = StagedWire(script, agent);
+    final wire = StagedWire(script, agent, now: now);
     return StagedConversation._(
       wire,
       () async => wire,
       wire.sound,
       agent,
       canTouch,
+      deeds: deeds,
+      now: now,
     );
   }
   StagedConversation._(
@@ -29,8 +34,10 @@ class StagedConversation extends Conversation implements StageFeed {
     Future<VoiceWire> Function() open,
     PreviewSound sound,
     VoiceAgentInfo agent,
-    this.canTouch,
-  ) : super(open, sound, agent, simulated: true);
+    this.canTouch, {
+    super.deeds,
+    super.now,
+  }) : super(open, sound, agent, simulated: true);
   final StagedWire staged;
 
   @override

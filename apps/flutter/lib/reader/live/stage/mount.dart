@@ -13,6 +13,7 @@ import '../../thinking/aloud.dart';
 import '../../voice/live.dart';
 import '../seats.dart';
 import '../talk.dart';
+import 'manner.dart';
 import 'scene.dart';
 
 typedef LiveRoom = ({
@@ -133,9 +134,10 @@ class LiveArea extends StatelessWidget {
       );
     }
     return Text(
-      title == null
-          ? context.words.composerAskAnything
-          : context.words.composerAskAbout(title),
+      StageManner.openingOf(context) ??
+          (title == null
+              ? context.words.composerAskAnything
+              : context.words.composerAskAbout(title)),
       textAlign: TextAlign.center,
       style: style,
     );

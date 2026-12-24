@@ -85,7 +85,7 @@ class _Shelf extends StatelessWidget {
   void _slide(double x, double width) {
     final (next, _) = book.placeAt(1, book.place, x / width);
     if (next == mine) return;
-    Haptics.select();
+    Haptics.selection();
     choose?.call(next);
   }
 

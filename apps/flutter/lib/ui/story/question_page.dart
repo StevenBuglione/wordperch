@@ -98,7 +98,7 @@ class QuestionPageState extends State<QuestionPage> {
   void settle() {
     if (settled || !ready) return;
     setState(() => settled = true);
-    right ? Haptics.commit() : Haptics.press();
+    right ? Haptics.success() : Haptics.press();
     widget.answered(given, right: right);
   }
 

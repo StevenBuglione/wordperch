@@ -23,6 +23,7 @@ import '../reading_session.dart';
 import '../reading_tools.dart';
 import '../themes/dress.dart';
 import 'corners.dart';
+import 'middle_proposal.dart';
 import 'middles.dart';
 import 'more_menu.dart';
 
@@ -135,6 +136,7 @@ class CornersHost extends StatelessWidget {
       (ReadingWay.listen, final p?) => (ListenLeft(p), ListenRate(p)),
       _ => (null, null),
     };
+    final proposed = MiddleProposal.of(context, r);
     return ReadingCorners(
       r,
       way: way,
@@ -147,8 +149,8 @@ class CornersHost extends StatelessWidget {
       openPlaces: acts.places,
       mark: () => unawaited(_mark(context)),
       reveal: way == ReadingWay.page ? acts.reveal : null,
-      top: top,
-      bottom: bottom,
+      top: proposed.top ?? top,
+      bottom: proposed.bottom ?? bottom,
       edge: way == ReadingWay.page ? PageScrubber(r) : null,
     );
   }

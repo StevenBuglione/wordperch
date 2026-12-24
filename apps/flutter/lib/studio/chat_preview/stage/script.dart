@@ -44,14 +44,17 @@ class Beat {
     this.then,
     this.free = true,
     this.think = 900,
+    this.cut,
+    this.readsOn = false,
   });
   final String said;
   final String? asked;
   final String? touch;
   final List<int> reads;
   final String? then;
-  final bool free;
+  final bool free, readsOn;
   final int think;
+  final String? cut;
 }
 
 class StageScript {

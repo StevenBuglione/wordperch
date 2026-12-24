@@ -45,7 +45,7 @@ class StoryThread extends StatelessWidget {
     if (choose == null || dots.isEmpty) return;
     final next = _nearest(((x - _edge) / (width - _edge * 2)).clamp(0, 1));
     if (next == at) return;
-    Haptics.select();
+    Haptics.selection();
     choose!(next);
   }
 
