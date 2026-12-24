@@ -22,7 +22,7 @@ abstract final class PortraitDock {
     composer,
   );
   static const _shrink = Interval(0, .8, curve: Curves.easeInOut);
-  static const _descend = Interval(.2, 1, curve: Curves.easeInOut);
+  static const _narrow = 3.4, _gather = 5.5;
 
   static double edge(double width) => width < 360 ? 14 : 21;
 
@@ -41,22 +41,26 @@ abstract final class PortraitDock {
       : part.transform(fold);
 
   static double shrink(double fold) => _through(_shrink, fold);
-  static double descend(double fold) => _through(_descend, fold);
+  static double narrow(double fold) => _ahead(fold, _narrow);
+  static double gather(double fold) => _ahead(fold, _gather);
+
+  static double _ahead(double fold, double by) =>
+      fold <= 0 || fold >= 1 ? fold : 1 - math.pow(1 - fold, by).toDouble();
 
   static ({double bottom, double inset}) player(double fold) => (
-    bottom: lift + (inset - lift) * descend(fold),
-    inset: (height + inset + gap) * shrink(fold),
+    bottom: lift + (inset - lift) * fold,
+    inset: (height + inset + gap) * narrow(fold),
   );
 
   static Rect row(double width, double fold) {
-    final by = shrink(fold);
+    final by = gather(fold);
     final tall = lerpDouble(tabs, height, by)!;
     final wide = lerpDouble(width - tabs - gap, height, by)!;
     return Rect.fromLTWH(inset * by, (tabs - tall) / 2, wide, tall);
   }
 
   static Rect search(double width, double fold) {
-    final by = shrink(fold);
+    final by = gather(fold);
     final size = lerpDouble(tabs, height, by)!;
     return Rect.fromLTWH(
       width - inset * by - size,

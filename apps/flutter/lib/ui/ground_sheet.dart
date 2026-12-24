@@ -11,6 +11,12 @@ abstract interface class GroundWatcher {
 class GroundView {
   static const every = Duration(milliseconds: 40);
 
+  static bool due(Duration? last, Duration now) {
+    if (last == null || now < last || now - last >= every) return true;
+    SchedulerBinding.instance.scheduleFrame();
+    return false;
+  }
+
   final _sheet = GlobalKey();
   final _watchers = <GroundWatcher>{};
 
