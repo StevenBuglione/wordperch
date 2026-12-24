@@ -56,6 +56,9 @@ class PerchDirector extends ChangeNotifier {
   double clock = 0, lean = 0, turn = 0, wrongAt = -9;
   double _leanTo = 0, _turnTo = 0;
   bool onStage = false, still = false, scans = false;
+  double Function()? _met;
+  double _ahead = 0;
+  static const _wordsFrom = 1.3;
   List<Spark> sparks = const [];
   final farewell = ValueNotifier<Farewell?>(null);
 
@@ -71,10 +74,28 @@ class PerchDirector extends ChangeNotifier {
     _stage = null;
   }
 
-  bool get finished => clock >= openingEnd;
+  void meet(double Function() clock) => _met = clock;
+
+  void takeOver() {
+    final seen = _met;
+    _met = null;
+    if (seen == null || !onStage || still) return;
+    clock = math.max(openingEnd, seen());
+    _ahead = clock - _wordsFrom;
+    notifyListeners();
+  }
+
+  bool get waiting => _met != null;
+  double get words => still
+      ? clock
+      : waiting
+      ? _wordsFrom
+      : clock - _ahead;
+  bool get finished => words >= openingEnd;
   bool get shaking => clock - wrongAt < .75;
   bool get busy =>
       !still &&
+      !waiting &&
       (!finished ||
           shaking ||
           sparks.isNotEmpty ||
@@ -84,13 +105,15 @@ class PerchDirector extends ChangeNotifier {
   void enter({required bool still}) {
     if (onStage) return;
     onStage = true;
-    clock = 0;
+    clock = _ahead = 0;
     wrongAt = -9;
     lean = turn = _leanTo = _turnTo = 0;
     sparks = const [];
     this.still = still;
     if (still) {
       clock = openingEnd;
+    } else if (_met case final seen?) {
+      clock = math.max(openingEnd, seen());
     } else {
       opening = _chosen ?? _next();
     }
@@ -128,7 +151,9 @@ class PerchDirector extends ChangeNotifier {
 
   void finish() {
     if (finished) return;
-    clock = openingEnd;
+    _met = null;
+    _ahead = 0;
+    clock = math.max(clock, openingEnd);
     notifyListeners();
   }
 
