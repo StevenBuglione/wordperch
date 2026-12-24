@@ -25,6 +25,7 @@ server = [
 # Scripts that open the gate's web reader in Chromium, where the gate's Git clone is. A builder has no browser.
 browser = [
   "tests/integration/reader_javascript.py",
+  "tests/integration/reader_firefox_canvas.py",
 ]
 
 # Tests that another part of the gate runs.
