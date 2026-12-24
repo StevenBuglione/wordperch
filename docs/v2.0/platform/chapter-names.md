@@ -1,0 +1,88 @@
+# Chapter names
+
+**Implementation record · December 24, 2026 · [#370](https://github.com/StevenBuglione/wordperch/issues/370).** WordPerch names chapters from the book's own table of contents. A name is never made up: where the book gives none, the server sends none, and the app writes "Chapter N".
+
+The code is `crates/content/src/contents.rs` (the rules), `crates/content/src/epub/outline.rs` (EPUB and FB2) and `crates/http/src/api/prepare/contents.rs` (keeping and serving).
+
+## What each format gives
+
+| Format | Where names come from | What stays without a name |
+| --- | --- | --- |
+| EPUB 3 | The navigation document's `toc` list. If it has no usable entry, the NCX. | Files the list doesn't mention. |
+| EPUB 2 | The NCX `navMap`. | The same. |
+| KEPUB | The same as its EPUB. Kobo changes neither file. | The same. |
+| FB2 | Each section's `<title>`, at every level, from the converted book. | Sections without a title. The converter's own "Chapter N" labels are not used. |
+| PDF | The bookmarks, up to three levels. They work for scans too, where they name pages. | A PDF without bookmarks, and pages before the first one. |
+| CBZ, CB7, CBR | `Bookmark` on a page in ComicInfo.xml. Few comics have it. | All other pages. |
+
+## Library sources
+
+The names always come from the server's own copy of the book, whichever source it came from.
+
+- **Kavita** can list an EPUB's chapters, but WordPerch doesn't ask it. Preparing a book already downloads the original, which has the same table of contents. Reading it there takes no further request, works while Kavita is away, and gives each entry's exact place in the stored text.
+- **Folders** and every other source hand over the file itself, and no table of contents.
+
+## How entries and sections are matched
+
+A *section* is one file of an EPUB, one part of a PDF or one page of a comic. A book's entries and sections often don't match one to one, so book detail has both:
+
+- `contents` is the table of contents in the book's own order. Each entry has a `title`, a `depth` (0, 1 or 2), and its place as `href` and `offset`.
+- `sections[].title` and `depth` name a section, when an entry begins at the section's start.
+
+| Shape | What the server sends |
+| --- | --- |
+| An entry into the middle of a file | It is in `contents`, at the place its fragment marks. It doesn't name the section, unless no more than 256 characters come before it. |
+| Several entries in one file | All are in `contents`. The first names the section. |
+| Entries at the same place, such as a part and its first chapter | Both are in `contents`. The deepest names the section. In a PDF the first does, since bookmarks there only say which page. |
+| A part that isn't a link | It begins where its first linked entry does. Without one it is left out. |
+| A file without an entry | No name. It may be the rest of the chapter before it, a dedication or an advertisement, and the book doesn't say. |
+| Front matter before the first entry | No name. |
+| A fragment that isn't in its file | The start of the file, as other readers do. |
+| An entry that leads outside the reading order | Left out. |
+
+A single place, such as a bookmark, takes the last entry at or before it.
+
+Three kinds of name are left out because they say nothing: a name without a letter or digit, a name that is only the file's (`index_split_003`), and a name that three or more entries share when they make up over half of the list (a book that calls every chapter "Chapter").
+
+## Where names appear
+
+| Place | Field |
+| --- | --- |
+| Contents and the reading screens | `contents`, `sections[].title` and `sections[].depth` in book detail. A TV gets the section names when it opens a book. |
+| The book's page and Home | `chapterTitle` beside `chapter` |
+| Bookmarks and highlights | `chapterTitle` beside `chapter` |
+| Recaps | The `title` of `recap-scopes`. Without a name it is still taken from the chapter's heading, as before. |
+
+All of these fields are optional, so an older app ignores them. These still use the number only: highlight exports, automations, voice answers, notebook notes, and what WordPerch Intelligence is told about a book's sections. Names of chapters the reader hasn't reached can give the story away, so they aren't sent to a model.
+
+## Books prepared earlier
+
+Names are read from the kept original, not stored with the text, so an earlier book gains them without being prepared again. Nothing in the database changes: not the text, the reader's places or the coverage. There is no migration.
+
+The result is kept as `staging/pages/<digest>/contents-1.json`, and stays when the original is evicted. Raise `VERSION` in `contents.rs` when the rules change, and every book is read again.
+
+- Opening a book or its page reads the names if they aren't kept, and waits at most two seconds. After that it answers without them, and the reading goes on for next time.
+- Lists never wait. They use the names already kept, and the server reads the others afterwards.
+- A book whose original was evicted before its names were read has none until it is opened and downloaded again.
+- Books saved on a phone keep the detail they were saved with.
+
+## Untrusted input
+
+A table of contents is somebody else's file. A bad one never stops a book from opening. The limits are 1 MiB for the file, 2,048 entries, three levels and 200 UTF-16 units for a title. HTML tags, control characters, and invisible and direction-changing characters are taken out of titles. Links are resolved inside the book only. PDF bookmarks and CBR archives are read in the sandboxed content helper.
+
+## Tests
+
+`tests/fixtures/contents.py` writes a synthetic book for each shape above, including one without a table of contents, one whose entries are all called "Chapter" and a hostile one. Run it with `--check` to confirm the committed files match. `crates/content/tests/contents.rs` reads them, and `crates/http/src/api/prepare/contents/tests.rs` checks a book prepared earlier.
+
+## Cost
+
+Measured with release builds on December 24, 2026, on synthetic books. The first column is the time to read a book's text when it is prepared, for scale.
+
+| Book | Reading the text | Reading the names, once | Afterwards |
+| --- | --- | --- | --- |
+| EPUB, 40 files of 25 kB, entries without fragments | 16 ms | 0.3 ms | 0.02 ms |
+| The same, every entry with a fragment | 16 ms | 15 ms | 0.02 ms |
+| EPUB, 100 files of 75 kB, every entry with a fragment | 119 ms | 110 ms | 0.04 ms |
+| PDF, 600 pages, 6 bookmarks | 217 ms | 8 ms | not measured |
+
+A fragment costs more because its file is read again to find the place. Afterwards means reading the kept result from its JSON. While the server runs, it usually has it in memory.
