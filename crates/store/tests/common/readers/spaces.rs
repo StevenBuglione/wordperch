@@ -117,6 +117,11 @@ pub(crate) const FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT * FROM copy_series ORDER BY copy_id"),
     },
     Fact {
+        name: "the author a book is shown under",
+        since: super::FITTED_BOOKS,
+        sql: Sql::Same("SELECT * FROM copy_writer ORDER BY copy_id, person_id"),
+    },
+    Fact {
         name: "where an added book was placed",
         since: super::FITTED_BOOKS,
         sql: Sql::Same("SELECT * FROM copy_fit ORDER BY copy_id"),

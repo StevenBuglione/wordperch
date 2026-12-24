@@ -9,6 +9,16 @@ CREATE TABLE copy_series (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX copy_series_target ON copy_series(connection_id, upstream_series);
 
+-- The author of another library that a copy's own author is shown under. It is set when the copy is placed.
+CREATE TABLE copy_writer (
+    copy_id TEXT NOT NULL REFERENCES library_copy(id) ON DELETE CASCADE,
+    person_id TEXT NOT NULL,
+    connection_id TEXT NOT NULL REFERENCES library_connection(id) ON DELETE CASCADE,
+    author_id TEXT NOT NULL,
+    PRIMARY KEY (copy_id, person_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX copy_writer_target ON copy_writer(connection_id, author_id);
+
 -- One row for each copy that was fitted in. Undo empties `fitted` and keeps the row, so that the same is not done again
 -- by itself. A book has at most one question, ever.
 CREATE TABLE copy_fit (

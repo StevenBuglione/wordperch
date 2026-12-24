@@ -525,6 +525,7 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO library_series(id) VALUES('diary')",
             "INSERT INTO library_copy(id,work_id,connection_id,upstream_series,upstream_chapter,link,linked_at) VALUES('diary','diary','native-folders','diary-series','entry-diary','origin',1700006300)",
             "INSERT INTO copy_series VALUES('diary','kavita','series-1',1)",
+            "INSERT INTO copy_writer VALUES('diary','mara-ellison','kavita','person-1')",
             r#"INSERT INTO copy_fit VALUES('diary','{"series":{"number":3}}',1700006300,NULL,'question-1','{"about":"series"}',1700006400)"#,
             "INSERT INTO copy_apart VALUES('diary','author','Mara Ellison',1700006500)",
         ],
