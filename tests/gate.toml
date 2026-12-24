@@ -195,4 +195,4 @@ files = ["tests/integration/preview_checks.py"]
 
 [[by_hand]]
 why = "needs QEMU, two built bundles and the cloud images of Debian, Ubuntu and Fedora"
-files = ["tests/integration/server_manager.py"]
+files = ["tests/integration/server_agent.py", "tests/integration/server_manager.py"]

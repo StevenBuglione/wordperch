@@ -170,6 +170,8 @@ A setup that isn't finished ends with status 8.
 
 **The skill.** `wordperch skill` prints instructions for an agent. The prose is in `crates/manager-cli/src/skill.md`. The commands, options and exit statuses come from the program itself, and a test runs every command the text shows through the argument parser. `deploy/skill/SKILL.md` is the same text, checked by a test.
 
+**A real agent.** `tools/dev/agent_setup_lab.py` gives Claude Code only that text, a throwaway virtual machine and a person played by a script, then breaks the server and asks a second session to fix it. The result is judged on the machine, not from what the agent says. It is a lab: it needs the owner's yes for each run and uses their plan allowance, at most 40 model requests. `--rehearse` runs a scripted stand-in through the same sandbox, tools and machine without any AI. The rehearsal passed on Debian 12 on December 24, 2026. The real run hasn't happened yet.
+
 ## A server on another computer
 
 `wordperch agent` lets an agent look after a server it doesn't run on. It needs no installation. `connect` asks and waits for an admin ([how the server decides](api-keys.md)), `call` sends one request to the server's API and `forget` deletes the access from this computer.
