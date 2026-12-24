@@ -152,7 +152,7 @@ pub(crate) fn need(out: &mut dyn Write, need: &Need, window: Window) -> io::Resu
     if let Some(code) = &need.code {
         writeln!(
             out,
-            "\nOr type this code in the app, in Your server under API keys:\n  {code}"
+            "\nOr type this code in the app, in Your server, Advanced, API keys:\n  {code}"
         )?;
     }
     if need.holds_code {

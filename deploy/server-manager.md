@@ -146,7 +146,7 @@ An agent on another computer can look after your server too:
 wordperch agent connect https://books.example.com
 ```
 
-Scan the QR code with your phone, or type the code in the app, in Your server under API keys. The app shows what the agent can do and until when. It can manage the server, but it never opens anyone's books, notes or chats. To end the access sooner, revoke it under API keys.
+Scan the QR code with your phone, or type the code in the app, in Your server, Advanced, API keys. The app shows what the agent can do and until when. It can manage the server, but it never opens anyone's books, notes or chats. To end the access sooner, revoke it under API keys.
 
 Every command takes `--json` and prints one document. Progress goes to standard error. `wordperch schema` prints the [JSON Schema](../contracts/manager/v1.schema.json). Errors have a fixed `code`, `safeToRetry` and `needsPerson`, and [this page](../docs/v2.0/platform/server-errors.md) lists every code. Start with `wordperch doctor --json`. [The design](../docs/v2.0/platform/server-manager.md#answers-for-people-and-programs) lists the exit statuses.
 
