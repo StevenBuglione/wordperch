@@ -84,7 +84,7 @@ class _Now extends StatelessWidget {
                 ),
               ),
               gap(16),
-              WrittenName(author.name, PhoneText.heading.size),
+              AuthorName(author.name, PhoneText.heading.size),
               gap(4),
               text(
                 count > 1 || !book.named
@@ -106,20 +106,26 @@ class _Now extends StatelessWidget {
   }
 }
 
-class WrittenName extends StatelessWidget {
-  const WrittenName(this.name, this.size, {this.lines, super.key});
+class AuthorName extends StatelessWidget {
+  const AuthorName(this.name, this.size, {this.lines, super.key});
   final String name;
   final double size;
   final int? lines;
+
+  static const row = 1.2;
+  static FontWeight weight(double size) =>
+      size < PhoneText.heading.size ? FontWeight.w600 : FontWeight.w700;
+  static double tracking(double size) =>
+      -size * (size < PhoneText.heading.size ? .02 : .03);
 
   @override
   Widget build(BuildContext context) => text(
     name,
     size,
-    book: true,
     optical: true,
-    height: 1.1,
-    tracking: -size * .014,
+    weight: weight(size),
+    height: size < PhoneText.heading.size ? row : 1.1,
+    tracking: tracking(size),
     color: Tones.of(context).ink,
     lines: lines,
   );
@@ -143,17 +149,29 @@ class _Many extends StatelessWidget {
   final CollectionRef author;
   final VoidCallback open;
 
+  double _tall(BuildContext context) {
+    final ruler = TextRuler(context);
+    double name(int lines) => ruler.height(
+      author.name,
+      PhoneText.body.size,
+      room: (pageRoom(context, 12) / 2) - 28,
+      weight: AuthorName.weight(PhoneText.body.size),
+      height: AuthorName.row,
+      tracking: AuthorName.tracking(PhoneText.body.size),
+      lines: lines,
+    );
+    final more = name(4) - name(2);
+    ruler.dispose();
+    return 124 + more;
+  }
+
   @override
   Widget build(BuildContext context) {
     final count = author.count ?? author.covers.length;
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        WrittenName(
-          author.name,
-          PhoneText.lead.size,
-          lines: giantText(context) ? 3 : 2,
-        ),
+        AuthorName(author.name, PhoneText.body.size, lines: 4),
         gap(2),
         text(
           bookCount(context, count),
@@ -178,8 +196,8 @@ class _Many extends StatelessWidget {
                 Align(alignment: AlignmentDirectional.centerEnd, child: pile),
               ],
             )
-          : SizedBox(
-              height: 124,
+          : Container(
+              constraints: BoxConstraints(minHeight: _tall(context)),
               width: double.infinity,
               child: Stack(
                 children: [
@@ -226,11 +244,11 @@ class WriterRow extends StatelessWidget {
     final words =
         ruler.height(
           author.name,
-          PhoneText.lead.size,
+          PhoneText.body.size,
           room: room,
-          book: true,
-          height: 1.1,
-          tracking: -PhoneText.lead.size * .014,
+          weight: AuthorName.weight(PhoneText.body.size),
+          height: AuthorName.row,
+          tracking: AuthorName.tracking(PhoneText.body.size),
           lines: _giant(scaler) ? 3 : 2,
         ) +
         ruler.height(
@@ -274,9 +292,9 @@ class WriterRow extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  WrittenName(
+                  AuthorName(
                     author.name,
-                    PhoneText.lead.size,
+                    PhoneText.body.size,
                     lines: giant ? 3 : 2,
                   ),
                   text(

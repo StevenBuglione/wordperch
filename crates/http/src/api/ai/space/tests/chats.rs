@@ -115,7 +115,7 @@ async fn every_model_gets_the_same_block() {
         .await;
     assert_eq!(world.known().unwrap(), small);
     assert!(small.contains("Wants to know who rang the ferry bell."), "{small}");
-    assert_eq!(world.script.asked.lock().unwrap().last().unwrap().names.len(), 20);
+    assert_eq!(world.script.asked.lock().unwrap().last().unwrap().names.len(), 24);
 }
 
 #[tokio::test]
@@ -207,7 +207,11 @@ async fn a_chat_without_a_book_or_about_another_sees_none() {
             "write_page",
             "change_page",
             "link_pages",
-            "undo_page_change"
+            "undo_page_change",
+            "read_note_rules",
+            "change_note_rules",
+            "try_note_rules",
+            "keep_note_trial"
         ]
     );
     world.read(ANN, "e2", "one", 900);

@@ -29,7 +29,10 @@ class DockScrollState extends State<DockScroll> {
   final pointers = <int>{};
   Offset? start;
   bool vertical = false;
-  double wheelTravel = 0;
+  double wheelTravel = 0, spared = 0;
+  bool Function() whole = () => false;
+
+  bool get folded => compact.value && !whole();
 
   @override
   void dispose() {
@@ -47,7 +50,7 @@ class DockScrollState extends State<DockScroll> {
 
   void down(PointerDownEvent event) {
     pointers.add(event.pointer);
-    wheelTravel = 0;
+    wheelTravel = spared = 0;
     vertical = false;
     start = pointers.length == 1 && event.kind != PointerDeviceKind.mouse
         ? event.position
@@ -87,9 +90,13 @@ class DockScrollState extends State<DockScroll> {
     final continuing = compact.value ? delta.dy < 0 : delta.dy > 0;
     if (continuing || move(-delta.dy)) {
       start = event.position;
-      squeeze.value = 0;
+      squeeze.value = spared = 0;
     } else if (!compact.value) {
-      squeeze.value = ((-delta.dy - kTouchSlop) / run).clamp(0, 1);
+      final pulled = ((-delta.dy - kTouchSlop) / run).clamp(0.0, 1.0);
+      if (whole()) spared = pulled;
+      squeeze.value = spared < 1 && pulled > spared
+          ? (pulled - spared) / (1 - spared)
+          : 0;
     }
   }
 

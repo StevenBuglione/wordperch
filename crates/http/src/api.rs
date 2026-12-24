@@ -136,7 +136,6 @@ pub struct Plugins {
 pub struct Intelligence {
     pub ai_providers: bool,
     pub comparisons: bool,
-    pub tidying: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -203,7 +202,7 @@ pub struct Api<S: Services> {
     music: music::State,
     voice: voice::Held,
     queue: jobs::Queue,
-    tidying: tokio::sync::Mutex<()>,
+    tidying: tidying::Turns,
     backups: backups::State,
     copies: copies::State,
     alerts: alerts::State,
@@ -263,7 +262,7 @@ impl<S: Services> Api<S> {
             plugins: plugins::Held::default(),
             updating: marketplace::Updating::default(),
             queue: jobs::Queue::default(),
-            tidying: tokio::sync::Mutex::new(()),
+            tidying: tidying::Turns::default(),
             backups: backups::State::default(),
             copies: copies::State::default(),
             alerts: alerts::State::default(),

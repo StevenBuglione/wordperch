@@ -247,6 +247,18 @@ pub enum AiTaskOrigin {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "How much of the account's plan was used when this answer ended, as its program said.")]
+pub struct AiPlanUse {
+    #[wire(description = "Percent of the fullest limit.", minimum = 0, maximum = 100)]
+    pub used: i32,
+    #[wire(description = "When that limit starts over, in seconds since 1970.")]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub resets_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
 #[wire(description = "Who answers: the provider's declared branding (#202) and a plain account line.")]
 pub struct AiTaskProvider {
     pub id: String,
@@ -268,6 +280,10 @@ pub struct AiTaskProvider {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub free: Option<bool>,
+    #[wire(description = "Only for a program that says.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub plan: Option<AiPlanUse>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

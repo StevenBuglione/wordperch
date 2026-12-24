@@ -472,3 +472,8 @@ pub struct SuggestionFields {
 pub struct Suggestions {
     pub suggestions: Vec<Suggestion>,
 }
+
+pub(super) fn register_words(registry: &mut crate::wire::Registry) {
+    words::register(registry);
+    xray::register(registry);
+}

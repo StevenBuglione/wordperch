@@ -209,6 +209,30 @@ void main() {
     });
   });
 
+  testWidgets('a book under its author is not listed again below', (
+    tester,
+  ) async {
+    final other = {...FrontServer.book(9), 'author': 'Ada Wren'};
+    final server = FrontServer(
+      FrontServer.shelf(3),
+      found: {
+        'books': [FrontServer.book(1), FrontServer.book(2), other],
+        'series': <Object>[],
+        'authors': [_group('Mae Linden')],
+      },
+    );
+    await _search(tester, server, (tour) async {
+      await _type(tester, tour, 'mae linden');
+      final titles = tester
+          .widgetList<ShelfRow>(find.byType(ShelfRow))
+          .map((row) => row.book.id)
+          .toList();
+      expect(titles.toSet(), hasLength(titles.length));
+      expect(find.text('Also matching'), findsOneWidget);
+      expect(titles.last, '9');
+    });
+  });
+
   testWidgets('a found series shows its next book first', (tester) async {
     final server = FrontServer(
       [

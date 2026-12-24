@@ -558,7 +558,10 @@ class Driver {
       'person': 'X-Ray',
       'talk': 'Talk',
       'chapters': 'Contents',
-      'display': preset(display()).mobile ? 'Themes & Settings' : 'Display',
+      'display': switch (preset(display())) {
+        final shape when shape.mobile && !shape.short => 'Themes & Settings',
+        _ => 'Display',
+      },
       'xray': 'X-Ray',
     }[scene];
     if (target == null) return;
@@ -610,7 +613,7 @@ class Driver {
       case '@paceUp' || '@paceDown' when preset(display()).mobile:
         final box = (await _wait('@paused')).findRenderObject()! as RenderBox;
         await drag(
-          box.localToGlobal(box.size.center(Offset.zero)),
+          box.localToGlobal(Offset(box.size.width - 25, box.size.height / 2)),
           action == '@paceUp' ? -22 : 22,
         );
       case 'Ahead a sentence' when preset(display()).mobile:

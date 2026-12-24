@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/widgets.dart';
 
+import '../domain/cover_shape.dart';
 import '../domain/glass_press.dart';
 import 'held_card.dart';
 import 'player_motion.dart';
@@ -66,13 +67,14 @@ abstract final class HeldShape {
     double open,
     double inset, {
     required bool rtl,
+    double? shape,
   }) {
     final scale = dock.height / PortraitDock.height;
     final small = Rect.fromLTWH(
       inset * scale,
       6.5 * scale,
-      35 * .675 * scale,
-      35 * scale,
+      PortraitDock.seat.width * scale,
+      PortraitDock.seat.height * scale,
     );
     Rect across(Rect part, Rect whole) => rtl
         ? Rect.fromLTWH(
@@ -83,8 +85,8 @@ abstract final class HeldShape {
           )
         : part.shift(whole.topLeft);
     return Rect.lerp(
-      across(small, dock),
-      across(HeldCardSize.jacket, card),
+      CoverShape.inSeat(shape, across(small, dock)),
+      CoverShape.inSeat(shape, across(HeldCardSize.jacket, card)),
       open,
     )!;
   }

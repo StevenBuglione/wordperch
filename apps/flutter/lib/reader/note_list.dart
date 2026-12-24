@@ -138,7 +138,7 @@ class NoteList extends StatelessWidget {
           checked: chosen?.contains(note.id),
           child: Builder(
             builder: (row) => Press(
-              '${note.title} ${note.book}',
+              '${note.name} ${note.place}',
               () => open(n),
               face(),
               onLongPress: deeds != null
@@ -455,7 +455,7 @@ class _RecentNote extends StatelessWidget {
               spacing: 4,
               children: [
                 text(
-                  note.title.isEmpty ? note.brief : note.title,
+                  note.name,
                   tv
                       ? 32
                       : d.mobile
@@ -468,7 +468,7 @@ class _RecentNote extends StatelessWidget {
                   lines: 2,
                 ),
                 text(
-                  note.book,
+                  note.place,
                   tv
                       ? 25
                       : d.mobile && !compact

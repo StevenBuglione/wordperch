@@ -33,10 +33,11 @@ class MapThing {
 }
 
 class TieMoment {
-  const TieMoment(this.chapter, this.words);
-  const TieMoment.ends(this.chapter) : words = '';
+  const TieMoment(this.chapter, this.words, {this.sources = const []});
+  const TieMoment.ends(this.chapter) : words = '', sources = const [];
   final int chapter;
   final String words;
+  final List<NoteSource> sources;
 }
 
 class MapTie {
@@ -139,6 +140,12 @@ class BookMap {
     );
     return moment == null || moment.words.trim().isEmpty ? null : moment;
   }
+
+  List<NoteSource> sourcesOf(String id, int chapter) => {
+    ...?thing(id)?.at(chapter)?.sources,
+    for (final tie in ties)
+      if (tie.touches(id)) ...?tieAt(tie, chapter)?.sources,
+  }.toList();
 
   List<({MapThing other, String words})> tiesOf(String id, int chapter) => [
     for (final tie in ties)

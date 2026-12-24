@@ -94,6 +94,7 @@ fn usage(cost: i64) -> Usage {
         estimated: false,
         reference: Some("gen-1".into()),
         model: Some("synthetic/model".into()),
+        plan: None,
     }
 }
 

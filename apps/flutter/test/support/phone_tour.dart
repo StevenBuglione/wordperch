@@ -312,18 +312,36 @@ class PhoneTour {
         (element.widget as Semantics).properties.label ?? '',
   };
 
-  Future<void> photograph(String file) async {
+  Future<T> _picture<T>(Future<T> Function(ui.Image picture) use) async {
     final view = tester.binding.renderViews.first;
     final layer = view.debugLayer! as OffsetLayer;
-    await tester.runAsync(() async {
+    final result = await tester.runAsync(() async {
       final picture = await layer.toImage(Offset.zero & view.size);
-      final data = await picture.toByteData(format: ui.ImageByteFormat.png);
-      File(file)
-        ..parent.createSync(recursive: true)
-        ..writeAsBytesSync(data!.buffer.asUint8List());
-      picture.dispose();
+      try {
+        return await use(picture);
+      } finally {
+        picture.dispose();
+      }
     });
+    return result as T;
   }
+
+  Future<void> photograph(String file) => _picture((picture) async {
+    final data = await picture.toByteData(format: ui.ImageByteFormat.png);
+    File(file)
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(data!.buffer.asUint8List());
+  });
+
+  Future<({int width, int height, Uint8List bytes})> pixels() =>
+      _picture((picture) async {
+        final data = await picture.toByteData();
+        return (
+          width: picture.width,
+          height: picture.height,
+          bytes: data!.buffer.asUint8List(),
+        );
+      });
 
   Future<void> loadPictures() async {
     for (var i = 0; i < 6; i++) {

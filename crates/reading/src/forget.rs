@@ -98,7 +98,7 @@ const BY_EDITION_AFTER: [&str; 4] = [
     "reader_chapter_completion",
 ];
 
-const BY_BOOK: [&str; 11] = [
+const BY_BOOK: [&str; 13] = [
     "voice_bookmark_turn",
     "voice_action",
     "reader_bookmark",
@@ -109,6 +109,8 @@ const BY_BOOK: [&str; 11] = [
     "ask_history",
     "ai_message",
     "ai_thread",
+    "notebook_trial",
+    "notebook_rule",
     "notebook_page",
 ];
 
@@ -184,7 +186,7 @@ pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::S
     Ok(())
 }
 
-const PERSONAL: [&str; 92] = [
+const PERSONAL: [&str; 95] = [
     "development_mode",
     "admin_account",
     "ai_forgotten",
@@ -275,6 +277,9 @@ const PERSONAL: [&str; 92] = [
     "reader_music_book",
     "music_access",
     "music_destination",
+    "notebook_trial",
+    "notebook_rule",
+    "notebook_way",
     "notebook_page",
     "notebook_change",
 ];

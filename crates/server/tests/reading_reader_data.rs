@@ -82,6 +82,7 @@ fn seed(db: &Connection) -> rusqlite::Result<()> {
     ] {
         notebook_page(db, who, book)?;
     }
+    note_rules(db)?;
     for who in ["ann", "bob"] {
         db.execute(
             "INSERT INTO plugin_reader_choice(principal_id, plugin_id, turned_on_at) VALUES(?, 'fixture.greeter', 1)",
@@ -106,6 +107,27 @@ fn seed(db: &Connection) -> rusqlite::Result<()> {
         "INSERT INTO note_operation(principal_id, operation_id, result, created_at) VALUES('ann', 'op', ?, 1)",
         [accepted],
     )?;
+    Ok(())
+}
+
+fn note_rules(db: &Connection) -> rusqlite::Result<()> {
+    for who in ["ann", "bob"] {
+        db.execute(
+            "INSERT INTO notebook_way(principal_id, layout, updated_at) VALUES(?, 'cards', 1)",
+            [who],
+        )?;
+        db.execute(
+            "INSERT INTO notebook_rule(id, principal_id, book_id, words, author, sort, created_at, updated_at)
+             VALUES(?1||'-every', ?1, NULL, 'Keep it short', 'reader', 1, 1, 1),
+                   (?1||'-lantern', ?1, 'lantern', 'Name the light', 'reader', 2, 1, 1)",
+            [who],
+        )?;
+        db.execute(
+            "INSERT INTO notebook_trial(principal_id, id, page_id, revision, book_id, rule_id, place, created_at)
+             VALUES(?1, ?1, 'page-'||?1||'-lantern', 1, 'lantern', ?1||'-lantern', '{}', 1)",
+            [who],
+        )?;
+    }
     Ok(())
 }
 
@@ -221,6 +243,9 @@ fn forgetting_a_book_keeps_the_rest() {
             for kept in ["page-ann-harbour", "page-ann-loose", "page-bob-lantern"] {
                 assert_eq!(notebooks(db, kept), [1; 7], "{kept}");
             }
+            assert_eq!(count(db, "SELECT count(*) FROM notebook_rule WHERE principal_id='ann'"), 1);
+            assert_eq!(count(db, "SELECT count(*) FROM notebook_rule WHERE principal_id='bob'"), 2);
+            assert_eq!(count(db, "SELECT count(*) FROM notebook_trial"), 1);
             let result: String = db.query_row("SELECT result FROM note_operation", [], |r| r.get(0))?;
             assert_eq!(
                 result,
@@ -273,6 +298,9 @@ fn deleting_a_profile_takes_every_personal_row() {
                 "note_operation",
                 "notebook_page",
                 "notebook_change",
+                "notebook_way",
+                "notebook_rule",
+                "notebook_trial",
             ] {
                 let mine = count(db, &format!("SELECT count(*) FROM {table} WHERE principal_id='ann'"));
                 assert_eq!(mine, 0, "{table}");

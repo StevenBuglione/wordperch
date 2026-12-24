@@ -253,7 +253,7 @@ final novelSample = NotebookSample(
   ),
   rules: const [
     NoteRule('r1', 'Skip minor characters'),
-    NoteRule('r2', 'Keep my notes short'),
+    NoteRule('r2', 'Write down what Mirela hides', only: 'The Glass Orchard'),
   ],
-  suggestion: 'Tell me when two books disagree',
+  suggestion: 'Keep my notes short',
 );

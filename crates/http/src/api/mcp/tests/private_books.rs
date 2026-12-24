@@ -324,6 +324,14 @@ fn turns_ways(tool: &str) -> Vec<Value> {
         "write_page" => vec![json!({"title": "Tides", "lines": [{"text": "Zyra walked past."}]})],
         "change_page" => vec![json!({"page": "p0000", "changes": [{"do": "add", "text": "Zyra walked past."}]})],
         "link_pages" => vec![json!({"page": "p0000", "to": "p0001"})],
+        "read_note_rules" => vec![json!({})],
+        "change_note_rules" => vec![
+            json!({"do": "add", "words": "Keep it short"}),
+            json!({"do": "add", "words": "Keep it short", "only_this_book": true}),
+            json!({"do": "remove", "rule": "r0000"}),
+        ],
+        "try_note_rules" => vec![json!({"page": "p0000", "layout": "cards"})],
+        "keep_note_trial" => vec![json!({"keep": true}), json!({"keep": false})],
         new => panic!("say here how a chat could ask {new} about a private book"),
     }
 }

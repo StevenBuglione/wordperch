@@ -8,7 +8,7 @@ pub mod thread;
 
 pub use message::{Action, Message, Part};
 pub use thread::{Context, Event, Scope, SendResult, Thread, ThreadPage, Threads};
-pub use wordperch_providers_api::gate::TaskProvider;
+pub use wordperch_providers_api::gate::{Plan, TaskProvider};
 pub use wordperch_providers_api::turns::{ToolCall, ToolState};
 
 macro_rules! wire_enum {
@@ -93,6 +93,15 @@ wire_enum!(
     ReasoningSource { #[default] Raw => "raw", Summary => "summary" }
 );
 
+impl Wire for Plan {
+    fn wire(&self, mode: Mode) -> Value {
+        Obj::new(mode)
+            .put("used", self.used)
+            .opt("resetsAt", self.resets_at)
+            .done()
+    }
+}
+
 impl Wire for TaskProvider {
     fn wire(&self, mode: Mode) -> Value {
         Obj::new(mode)
@@ -103,6 +112,7 @@ impl Wire for TaskProvider {
             .opt("model", self.model.as_deref())
             .opt("via", self.via.as_deref())
             .def("free", self.free, !self.free)
+            .nested("plan", self.plan.as_ref(), mode)
             .done()
     }
 }

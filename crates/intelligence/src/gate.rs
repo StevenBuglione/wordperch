@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use wordperch_intelligence_api::assistant::models::TIDY;
+use wordperch_providers_api::gate::TaskProvider;
 use wordperch_providers_api::turns::{TURN_SECONDS, Used};
 use wordperch_signals::turn::Asked;
 use wordperch_store::{Error, Result, Sqlite};
@@ -156,6 +157,15 @@ impl<C: crate::Config> Receipt<Sqlite> for Gate<'_, C> {
     fn settle(&self, outcome: Outcome) {
         let (reader, id) = (self.call.reader.as_str(), self.operation.as_str());
         let now = wordperch_store::now();
+        if let Outcome::Finished(usage) = &outcome
+            && let Some(plan) = usage.plan
+            && let Some(provider) = self.handle.task().provider
+        {
+            self.handle.provider(TaskProvider {
+                plan: Some(plan),
+                ..provider
+            });
+        }
         drop(self.tasks.store().write(|tx| match &outcome {
             Outcome::Finished(usage) => report(tx, reader, id, None, usage),
             Outcome::Rejected(usage) | Outcome::Reconciled(usage) => {

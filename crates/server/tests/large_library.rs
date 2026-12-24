@@ -311,6 +311,7 @@ fn a_refresh_reads_only_what_changed_and_the_catalog_answers_meanwhile() {
     server.kavita.take_calls();
     server.refresh();
     assert_eq!(server.kavita.take_calls().get("Series/series-detail"), None);
+    server.covers_checked();
 
     let (first, searched) = (server.get(0, "books?sort=title"), found(&server, 0, "lantern"));
     let home = server.get(0, "home");

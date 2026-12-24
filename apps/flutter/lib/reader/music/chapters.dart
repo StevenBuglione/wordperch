@@ -10,6 +10,7 @@ import '../../kit.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
 import '../../ui/hold_menu.dart';
+import '../../ui/menu_look.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -378,7 +379,7 @@ class _Chapter extends StatelessWidget {
       trailing: selected == null
           ? WpGlyph(
               Icons.unfold_more,
-              size: 18,
+              size: MenuLook.picks,
               color: tones.ink.withValues(alpha: .45),
             )
           : null,
