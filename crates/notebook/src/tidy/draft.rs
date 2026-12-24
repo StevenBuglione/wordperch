@@ -19,6 +19,7 @@ pub(crate) struct Words {
     pub(crate) fields: BTreeMap<String, Value>,
     pub(crate) spans: Vec<NoteSpan>,
     pub(crate) sources: Vec<NoteSource>,
+    pub(crate) places: Vec<Place>,
 }
 
 impl Words {
@@ -29,6 +30,7 @@ impl Words {
             fields: BTreeMap::new(),
             spans: Vec::new(),
             sources: Vec::new(),
+            places: Vec::new(),
         }
     }
 
@@ -75,7 +77,8 @@ impl Steps {
     }
 
     pub(crate) fn add(&mut self, page: &str, block: &str, words: Words, after: Option<&str>) {
-        let places = vec![self.place.clone()];
+        let mut places = words.places;
+        places.insert(0, self.place.clone());
         let input = NoteBlockInput {
             id: Some(block.to_owned()),
             kind: words.kind.to_owned(),

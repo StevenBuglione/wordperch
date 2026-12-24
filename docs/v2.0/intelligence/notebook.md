@@ -189,7 +189,7 @@ The tool also judges the notes: what each session must mention, what it must not
 
 ## A finished book on one page
 
-[#331](https://github.com/StevenBuglione/wordperch/issues/331) puts what a reader kept from a finished book on one page: what they made of it, who and what mattered, what they wondered and where they changed their mind. The same switch as tidying turns it on, so it is off until the owner says otherwise.
+[#331](https://github.com/StevenBuglione/wordperch/issues/331) puts what a reader kept from a finished book on one page: what they made of it, who and what mattered, what they wondered, where they changed their mind and where it meets another book they have read. The same switch as tidying turns it on, so it is off until the owner says otherwise.
 
 **When it is made.** The tidying loop looks for books finished in the last two days. Once the reader has stopped reading and the last session's notes are filed, the book gets one `notebook_whole` job for that finish. A book finished earlier gets its page when the reader asks: its journal shows **Put this book on one page**, and the page has **Bring it up to date**. The request answers with a task that can be followed and stopped in Activity as "One page for" and the book's title. While one is under way for a book, asking again gives the same task.
 
@@ -206,6 +206,7 @@ The tool also judges the notes: what each session must mention, what it must not
 | `tie` | `one`, `other`, `chapter`, `ends` |
 | `wondered` | `answer`, and `answered` with the sources that gave it |
 | `changed` | `about`, `pair`, `side` (`before` or `after`) |
+| `meets` | `book` and `title` of the other book |
 
 `own` marks the reader's own words. `pages` lists the note pages a line came from when it has no closer source. `kept` is how many scraps there were. An app that doesn't know the parts shows the lines as text.
 
@@ -215,7 +216,7 @@ The tool also judges the notes: what each session must mention, what it must not
 
 **Little to go on.** With fewer than five notes, the page says so and shows what there is. A book the reader kept nothing from gets no page.
 
-Meeting another book they have read isn't there yet.
+**Where it meets another book.** Up to four lines from each of the newest note pages about the reader's other books go along, up to 9,000 characters in all. Such a line names a source in both books, and the other book may be mentioned nowhere else on the page. It carries the reader's place in both, so a model can't read it when either book is private or the reader hasn't reached that far again. Making the other book private, or forgetting it, removes these lines and takes them out of the page's history. The rest of the page stays.
 
 ## API
 

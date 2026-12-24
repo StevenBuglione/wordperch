@@ -1,11 +1,11 @@
 use serde_json::{Value, json};
 use wordperch_contract::types::{
-    NoteAuthor, NoteChangeBlock, NoteOperation, NotePage, NotePageChange, NoteRemoveBlock,
+    NoteAuthor, NoteChangeBlock, NoteOperation, NotePage, NotePageChange, NotePageChangeOrigin, NoteRemoveBlock,
 };
 use wordperch_notebook::Notebook;
 use wordperch_notebook_api::{Edits, Notebook as _, Operation, PageEdit, Step, Tidied, Whole};
 
-use crate::bench::{Bench, Shelf};
+use crate::bench::{Bench, Shelf, page as fresh, words};
 use crate::tidying::{first_answer, packet, scrap, session, tidy};
 
 const FINISHED: i64 = 1_800_000_500;
@@ -35,6 +35,7 @@ fn story() -> Value {
         "wondered": [{"question": said("Why did her brother leave?", &["s3"]), "answer": said("", &[])}],
         "changed": [{"about": "The waiting", "before": said("Waiting is loyal.", &["s1"]),
             "after": said("Waiting is a habit.", &["s2"])}],
+        "meets": [],
     })
 }
 
@@ -249,7 +250,7 @@ fn notes_made_by_tidying_are_sources_and_lead_back_to_their_page() {
     let at = whole.notes.iter().position(|note| note.title == "Mara").unwrap();
     let name = format!("n{}", at + 1);
     let answer = json!({"about": "fiction", "made": [said("Loyalty costs Mara years.", &[&name])],
-        "things": [], "ties": [], "wondered": [], "changed": []});
+        "things": [], "ties": [], "wondered": [], "changed": [], "meets": []});
     put(&bench, &whole, &answer).unwrap();
     let page = page(&bench);
     let fields = page.blocks[0].fields.clone().unwrap();
@@ -278,8 +279,98 @@ fn a_book_of_ideas_uses_the_same_page() {
     let bench = finished();
     let answer = json!({"about": "nonfiction", "made": [said("Loyalty can be a habit.", &["s1"])],
         "things": [{"name": "Loyalty", "kind": "idea", "moments": [moment("It is shown as a choice.", "s1")]}],
-        "ties": [], "wondered": [], "changed": []});
+        "ties": [], "wondered": [], "changed": [], "meets": []});
     put(&bench, &whole(&bench).unwrap(), &answer).unwrap();
     assert_eq!(page(&bench).blocks[1].fields.as_ref().unwrap()["thing"], "idea");
     assert_eq!(whole(&bench).unwrap().about.as_deref(), Some("nonfiction"));
+}
+
+fn with_another_book() -> Bench {
+    let bench = finished();
+    bench.reach("gate", 2, 0);
+    let mut line = words("g1", "Osric Pell calls loyalty a debt.");
+    line["sources"] = json!([{"kind": "note", "id": "far", "book": "gate", "href": "one", "start": 1, "end": 5}]);
+    let page = fresh("debts", Some("gate"), &[line]);
+    bench.done(NotePageChangeOrigin::Reader, vec![Step::Make(page)]);
+    bench
+}
+
+fn meeting() -> Value {
+    let mut answer = story();
+    answer["meets"] = json!([{"text": "Osric Pell would say Mara is paying a debt.", "from": ["s1"], "other": ["o1"]}]);
+    answer
+}
+
+fn met(bench: &Bench) -> usize {
+    parts(&page(bench)).iter().filter(|(part, _)| part == "meets").count()
+}
+
+#[test]
+fn where_it_meets_another_book_names_a_source_in_each() {
+    let bench = with_another_book();
+    let whole = whole(&bench).unwrap();
+    assert!(
+        Notebook::asking_whole(&whole)
+            .prompt
+            .contains("o1 (from \"The gate book\"")
+    );
+    put(&bench, &whole, &meeting()).unwrap();
+    let page = page(&bench);
+    let line = page.blocks.last().unwrap();
+    let books: Vec<_> = line
+        .sources
+        .iter()
+        .flatten()
+        .filter_map(|source| source.book.as_deref())
+        .collect();
+    assert_eq!(books, ["tide", "gate"]);
+    assert_eq!(line.fields.as_ref().unwrap()["title"], "The gate book");
+    let mut one_sided = meeting();
+    one_sided["meets"][0]["other"] = json!([]);
+    assert_eq!(
+        put(&bench, &self::whole(&bench).unwrap(), &one_sided),
+        Err("whole_no_one_other_book")
+    );
+}
+
+#[test]
+fn another_book_is_named_nowhere_else_on_the_page() {
+    let bench = with_another_book();
+    let mut answer = meeting();
+    answer["made"][0]["text"] = json!("It is what Osric Pell said about debts.");
+    assert_eq!(
+        put(&bench, &whole(&bench).unwrap(), &answer),
+        Err("whole_other_book_out_of_place")
+    );
+}
+
+#[test]
+fn a_private_book_is_kept_out_of_the_pages_of_others() {
+    let bench = with_another_book();
+    bench.tell("private", "gate", &json!(true));
+    assert!(whole(&bench).unwrap().elsewhere.is_empty());
+
+    let bench = with_another_book();
+    let made = put(&bench, &whole(&bench).unwrap(), &meeting()).unwrap();
+    put(&bench, &whole(&bench).unwrap(), &meeting()).unwrap();
+    assert_eq!((met(&bench), parts(&page(&bench)).len()), (1, 9));
+    bench.tell("private", "gate", &json!(true));
+    let id = made.pages[0].page.clone();
+    let read = || Notebook::readable::<Shelf>(&bench.db, "ann", &id).unwrap().blocks.len();
+    assert_eq!(read(), 8, "a model is kept from it at once");
+    Notebook::forget_tidied::<Shelf>(&bench.db, "ann", "gate", bench.now()).unwrap();
+    assert_eq!(
+        (met(&bench), parts(&page(&bench)).len()),
+        (0, 8),
+        "the rest of the page stays"
+    );
+    let kept: i64 = bench
+        .db
+        .query_row(
+            "SELECT count(*) FROM notebook_change_page WHERE instr(before, 'Osric')>0",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(kept, 0, "nor can an undo bring it back");
 }

@@ -12,7 +12,8 @@ enum _Part {
   thing,
   tie,
   wondered,
-  changed;
+  changed,
+  meets;
 
   static _Part? of(PageBlock block) =>
       values.where((part) => part.name == block.fields['part']).firstOrNull;
@@ -42,6 +43,7 @@ class WholeBook {
     final things = <String, MapThing>{};
     final ties = <MapTie>[];
     final wondered = <Wondered>[];
+    final meets = <BookMeeting>[];
     final sides = <String, Map<String, PageBlock>>{};
     var notes = 0;
     for (final block in page.blocks) {
@@ -81,6 +83,15 @@ class WholeBook {
           );
         case _Part.changed:
           (sides[_words(block, 'pair')] ??= {})[_words(block, 'side')] = block;
+        case _Part.meets when _words(block, 'title').isNotEmpty:
+          meets.add(
+            BookMeeting(
+              block.id,
+              _words(block, 'book'),
+              _words(block, 'title'),
+              _said(block),
+            ),
+          );
         case _:
           if (block.typed) made.add(_said(block));
       }
@@ -90,6 +101,7 @@ class WholeBook {
       made: made,
       map: BookMap(things.values.toList(), ties),
       wondered: wondered,
+      meets: meets,
       changed: [
         for (final MapEntry(key: pair, value: both) in sides.entries)
           if ((both['before'], both['after']) case (

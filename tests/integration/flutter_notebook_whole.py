@@ -35,7 +35,11 @@ def lines(book, words, notes):
         pair = str(uuid4())
         changed += [line("changed", before, 0, about=about, pair=pair, side="before"),
                     line("changed", after, 1, 2, about=about, pair=pair, side="after")]
-    return made + things + ties + asked + changed
+    met = []
+    for title, text in words["meets"]:
+        one = line("meets", text, 0, book="other", title=title)
+        met.append(one | dict(sources=one["sources"] + [dict(source(1), book="other", id="far")]))
+    return made + things + ties + asked + changed + met
 
 
 NOVEL = dict(
@@ -49,6 +53,7 @@ NOVEL = dict(
           ("Mara", "Jory", 3, "stops waiting"), ("The lantern", "The quay", 2, "lights it")],
     wondered=[("Why does Jory ring the bell?", "He wants to be heard, not seen."), ("Who lit the lamp first?", "")],
     changed=[("Mara", "She stays because she is loyal.", "She stays because leaving would be a choice.")],
+    meets=[("The Salt Road", "Both books ask what a promise is worth once nobody is watching.")],
 )
 IDEAS = dict(
     kept=3,
@@ -58,6 +63,7 @@ IDEAS = dict(
     ties=[("Rest", "Attention", 2, "restores")],
     wondered=[("Can it be trained?", "")],
     changed=[],
+    meets=[],
 )
 
 

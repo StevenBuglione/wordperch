@@ -16,7 +16,7 @@ mod said;
 
 pub(crate) use answer::{About, number};
 pub(crate) use ask::{asking, list, numbered, object, scrap as scrap_line};
-pub(crate) use gather::{Held, new_scraps, operation, packet, pages as held_pages, spread_passages};
+pub(crate) use gather::{Held, known, new_scraps, operation, packet, pages as held_pages, spread_passages};
 pub(crate) use judge::scrap_source;
 pub(crate) use said::{LONGEST_NOTE, one_idea, question, title};
 

@@ -178,6 +178,19 @@ pub(crate) fn tidied(db: &Connection, reader: &str, book: &str) -> Result<Vec<St
         .collect::<rusqlite::Result<_>>()?)
 }
 
+pub(crate) fn meeting(db: &Connection, reader: &str, book: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT p.id FROM notebook_page p WHERE p.principal_id=?1 AND p.kind='book' AND p.book_id<>?2 AND (
+                EXISTS (SELECT 1 FROM notebook_block b WHERE b.page_id=p.id AND b.fields->>'$.part'='meets'
+                    AND b.fields->>'$.book'=?2)
+                OR EXISTS (SELECT 1 FROM notebook_change_page t WHERE t.page_id=p.id
+                    AND instr(t.before, '\"'||?2||'\"')>0))",
+        )?
+        .query_map([reader, book], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 pub(crate) fn asked_before(db: &Connection, reader: &str, operation: &str) -> Result<Option<(String, String)>> {
     Ok(db
         .query_row_cached(

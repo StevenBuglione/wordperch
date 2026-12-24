@@ -145,7 +145,7 @@ void main() {
   test('an old or odd page is never lost', () {
     final odd = WholeBook(
       page([
-        block('a', 'meets', 'A part from a newer server.'),
+        block('a', 'songs', 'A part from a newer server.'),
         block('b', 'thing', 'No chapter.', fields: {'name': 'Mara'}),
         block('c', 'tie', 'to nobody', fields: {'chapter': 1}),
         block('d', 'changed', 'Half a pair.', fields: {'pair': 'q'}),
@@ -162,6 +162,29 @@ void main() {
       WholeBook.fits(page([block('a', 'made', 'x')], kind: 'idea')),
       isFalse,
     );
+  });
+
+  test('where it meets another book names that book and opens either', () {
+    final whole = WholeBook(
+      page([
+        block(
+          'a',
+          'meets',
+          'Both call loyalty a debt.',
+          fields: {'book': 'gate', 'title': 'The gate'},
+          sources: [
+            note('here', chapter: 1),
+            {...note('there', chapter: 7), 'book': 'gate'},
+          ],
+        ),
+      ]),
+    );
+    final met = whole.book.meets.single;
+    expect((met.book, met.title), ('gate', 'The gate'));
+    expect(met.how.sources.map((one) => whole.origin(one)!['book']), [
+      'tide',
+      'gate',
+    ]);
   });
 
   test('the journal keeps the finished page apart from the notes', () {

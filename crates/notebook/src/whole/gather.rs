@@ -1,25 +1,68 @@
 use std::cmp::Reverse;
 use std::collections::HashSet;
 
-use wordperch_contract::types::NoteScrap;
+use serde_json::Value;
+use wordperch_contract::types::{NoteScrap, NoteSource};
 use wordperch_core::utf16;
-use wordperch_notebook_api::{KeptNote, KnownPage, Ports, Whole};
+use wordperch_notebook_api::{ElsewhereNote, KeptNote, KnownPage, Ports, Whole};
 use wordperch_store::{Connection, Result, Sqlite};
 
-use super::{BOOK, PART};
+use super::{BOOK, MEETS, PART};
 use crate::model::{clip, written};
 use crate::read::{self, Only};
-use crate::tidy::{Held, held_pages, operation, spread_passages};
-use crate::{journal, model, record};
+use crate::tidy::{Held, held_pages, known, operation, spread_passages};
+use crate::{fence, journal, model, record};
 
 const SCRAPS: usize = 120;
 const NOTES: usize = 160;
 const UNITS: usize = 36_000;
 const LINE: usize = 240;
+const OTHER_PAGES: usize = 60;
+const OTHER_LINES: usize = 4;
+const OTHERS_UNITS: usize = 9_000;
 
 fn weight(scrap: &NoteScrap) -> usize {
     let said = usize::from(!utf16::is_blank(&scrap.text));
     said * 2 + usize::from(scrap.kind == "question")
+}
+
+fn elsewhere<P: Ports<Sqlite>>(db: &Connection, reader: &str, ours: &[String]) -> Result<Vec<ElsewhereNote>> {
+    let mut room = OTHERS_UNITS;
+    let mut found = Vec::new();
+    for card in read::listed(db, reader, &Only::default(), OTHER_PAGES)?.pages {
+        let Some(book) = card.book.filter(|book| card.kind != "story" && !ours.contains(book)) else {
+            continue;
+        };
+        if P::private(db, reader, &book)? {
+            continue;
+        }
+        let Some(place) = P::here(db, reader, &book)? else {
+            continue;
+        };
+        let title = P::title(db, &book)?;
+        let page = known(fence::readable::<P>(db, reader, &card.id)?);
+        let only_this = |source: &NoteSource| source.book.as_ref().is_none_or(|from| *from == book);
+        let mut lines = notes(vec![page]);
+        lines.retain(|note| {
+            let part = note.block.fields.get(PART).and_then(Value::as_str);
+            part != Some(MEETS) && note.block.sources.iter().all(only_this)
+        });
+        lines.truncate(OTHER_LINES);
+        for note in lines {
+            let size = utf16::utf16_len(&note.block.text).min(LINE * 2);
+            if size > room {
+                return Ok(found);
+            }
+            room -= size;
+            found.push(ElsewhereNote {
+                book: book.clone(),
+                title: title.clone(),
+                place: place.clone(),
+                note,
+            });
+        }
+    }
+    Ok(found)
 }
 
 fn chosen(mut scraps: Vec<NoteScrap>) -> Vec<NoteScrap> {
@@ -136,6 +179,7 @@ pub(crate) fn whole<P: Ports<Sqlite>>(
         book: work,
         place,
         kept,
+        elsewhere: elsewhere::<P>(db, reader, &books)?,
         scraps,
         notes,
         excerpts,

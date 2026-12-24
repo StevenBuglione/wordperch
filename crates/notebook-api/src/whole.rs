@@ -12,6 +12,14 @@ pub struct KeptNote {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct ElsewhereNote {
+    pub book: String,
+    pub title: String,
+    pub place: Place,
+    pub note: KeptNote,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct Whole {
     pub operation: String,
     pub book: String,
@@ -21,6 +29,7 @@ pub struct Whole {
     pub kept: usize,
     pub scraps: Vec<NoteScrap>,
     pub notes: Vec<KeptNote>,
+    pub elsewhere: Vec<ElsewhereNote>,
     pub excerpts: Vec<Excerpt>,
     pub reading: Reading,
     pub page: Option<KnownPage>,

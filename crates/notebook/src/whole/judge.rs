@@ -3,9 +3,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use serde_json::{Value, json};
 use wordperch_contract::types::{NotePageChangeOrigin, NoteScrap, NoteSource};
 use wordperch_core::utf16;
-use wordperch_notebook_api::{Edits, KeptNote, Tidying, Whole};
+use wordperch_notebook_api::{Edits, KeptNote, Place, Tidying, Whole};
 
-use super::answer::{self, Answer, Changed, Moment, Said, Thing, Tie, Wondered};
+use super::answer::{self, Answer, Changed, Meets, Moment, Said, Thing, Tie, Wondered};
 use super::{BOOK, PAGES, PART};
 use crate::tidy::ahead::Ahead;
 use crate::tidy::draft::{Steps, Target, Words};
@@ -20,6 +20,7 @@ pub(super) const MOST_TIES: usize = 24;
 pub(super) const MOMENTS: usize = 60;
 pub(super) const MOST_WONDERED: usize = 16;
 pub(super) const MOST_CHANGED: usize = 5;
+pub(super) const MOST_MEETS: usize = 5;
 const MOST_SOURCES: usize = 20;
 const OWN_WORDS: usize = 3;
 
@@ -28,6 +29,8 @@ const MANY: &str = "whole_too_much";
 const SOURCE: &str = "whole_no_such_source";
 const CHAPTER: &str = "whole_no_chapter";
 const AHEAD: &str = "whole_past_the_reader";
+const ELSEWHERE: &str = "whole_other_book_out_of_place";
+const BOOKS: &str = "whole_no_one_other_book";
 const IDEA: &str = "whole_not_one_idea";
 const THING: &str = "whole_no_such_thing";
 const SAME: &str = "whole_same_source_twice";
@@ -39,11 +42,13 @@ struct From {
     pages: Vec<String>,
     chapter: Option<i64>,
     theirs: Vec<String>,
+    places: Vec<Place>,
 }
 
 struct Judge<'a> {
     whole: &'a Whole,
     ahead: Ahead,
+    apart: Ahead,
     steps: Steps,
     page: Target,
     last: Option<String>,
@@ -73,6 +78,7 @@ fn few(answer: &Answer) -> bool {
         && things.chain(ties).sum::<usize>() <= MOMENTS
         && answer.wondered.len() <= MOST_WONDERED
         && answer.changed.len() <= MOST_CHANGED
+        && answer.meets.len() <= MOST_MEETS
 }
 
 pub(super) fn judged(whole: &Whole, answer: &Value) -> Judged<Option<Tidying>> {
@@ -91,6 +97,9 @@ pub(super) fn judged(whole: &Whole, answer: &Value) -> Judged<Option<Tidying>> {
     }
     for changed in &answer.changed {
         judge.changed(changed)?;
+    }
+    for meets in &answer.meets {
+        judge.meets(meets)?;
     }
     Ok(judge.finish(&answer))
 }
@@ -141,8 +150,11 @@ impl<'a> Judge<'a> {
         let (page, last) = target(whole, &mut steps)?;
         let theirs = whole.page.iter().flat_map(|page| &page.blocks);
         let theirs = theirs.filter(|block| block.by_reader).map(|block| &block.text);
+        let others = whole.elsewhere.iter();
+        let others: Vec<&str> = others.map(|other| other.note.block.text.as_str()).collect();
         Ok(Self {
             ahead: Ahead::new(&whole.reading.unread, known(whole)),
+            apart: Ahead::new(&others.join("\n"), known(whole)),
             skip: theirs.chain(&whole.taken_out).map(|text| plain(text)).collect(),
             whole,
             steps,
@@ -184,6 +196,13 @@ impl<'a> Judge<'a> {
     }
 
     fn reached(&self, text: &str) -> Judged<String> {
+        if self.apart.told(text) {
+            return Err(ELSEWHERE);
+        }
+        self.not_ahead(text)
+    }
+
+    fn not_ahead(&self, text: &str) -> Judged<String> {
         if self.ahead.told(text) {
             return Err(AHEAD);
         }
@@ -225,6 +244,7 @@ impl<'a> Judge<'a> {
             .fields
             .extend(more.into_iter().map(|(name, value)| (name.to_owned(), value)));
         words.sources = from.sources;
+        words.places = from.places;
         let block = wordperch_store::uuid().map_err(|_| NO_ID)?;
         let after = self.whole.page.as_ref().and(self.last.as_deref());
         self.steps.add(&self.page.page, &block, words, after);
@@ -324,6 +344,31 @@ impl<'a> Judge<'a> {
             self.write("changed", "paragraph", text, from, more)?;
         }
         Ok(())
+    }
+
+    fn meets(&mut self, meets: &Meets) -> Judged<()> {
+        if !one_idea(&meets.text) {
+            return Err(IDEA);
+        }
+        let text = self.not_ahead(&meets.text)?;
+        let mut from = self.from(&meets.from)?;
+        let mut others = Vec::new();
+        for name in &meets.other {
+            let at = number(name, 'o').ok_or(SOURCE)?;
+            others.push(self.whole.elsewhere.get(at).ok_or(SOURCE)?);
+        }
+        let first = *others.first().ok_or(BOOKS)?;
+        if others.iter().any(|other| other.book != first.book) {
+            return Err(BOOKS);
+        }
+        from.sources.truncate(MOST_SOURCES / 2);
+        for other in &others {
+            from.note(&other.note);
+        }
+        from.sources.truncate(MOST_SOURCES);
+        from.places.push(first.place.clone());
+        let more = [("book", json!(first.book)), ("title", json!(first.title))];
+        self.write("meets", "paragraph", text, from, more)
     }
 
     fn finish(self, answer: &Answer) -> Option<Tidying> {
