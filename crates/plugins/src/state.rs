@@ -3,7 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{OptionalExtension, params};
 use serde_json::{Map, Value};
-use wordperch_store::{Store, StoreError};
+use wordperch_store::{CachedReads as _, Store, StoreError};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
@@ -59,7 +59,7 @@ fn from_sql(error: rusqlite::Error) -> StoreError {
 
 pub fn record(store: &Store, id: &str) -> Result<Option<Record>, StoreError> {
     let row = store.read(|db| {
-        db.query_row(
+        db.query_row_cached(
             "SELECT enabled, granted_json, settings_json, reviewed_sha256 FROM plugin_installation WHERE id = ?",
             [id],
             |row| {
