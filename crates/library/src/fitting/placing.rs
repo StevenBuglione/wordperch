@@ -185,7 +185,10 @@ fn held(db: &Connection, view: &View, main_library: &str, series: &str) -> Resul
 
 fn refused(db: &Connection, copy: &str) -> Result<Refused> {
     let rows = db
-        .prepare_cached("SELECT about,target FROM copy_apart WHERE copy_id=?")?
+        .prepare_cached(
+            "SELECT about,CASE about WHEN 'book' THEN COALESCE((SELECT work_id FROM work_alias WHERE alias=target),target)
+                ELSE target END FROM copy_apart WHERE copy_id=?",
+        )?
         .query_map([copy], |row| Ok((row.get::<_, String>(0)?, row.get(1)?)))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     rows.into_iter()
@@ -260,7 +263,7 @@ fn others_have(db: &Connection, copy: Copy<'_>, book: &str) -> Result<bool> {
     Ok(db.query_row(
         "SELECT EXISTS(SELECT 1 FROM catalog_book WHERE book_id=?1 AND copy_id<>?2
             AND copy_id NOT IN (SELECT id FROM private_copy))",
-        [book, copy.id],
+        [works::canonical(db, book)?.as_str(), copy.id],
         |row| row.get(0),
     )?)
 }
@@ -289,7 +292,7 @@ fn lift(db: &Connection, copy: Copy<'_>, forget: Option<About>) -> Result<()> {
         if stays(About::Book) && (copy.private || others_have(db, copy, &edition.id)?) {
             placement.edition = Some(edition);
         } else {
-            works::take_apart(db, &work(db, copy.id)?, &edition.id)?;
+            works::take_apart(db, &work(db, copy.id)?)?;
         }
     }
     if let Some(joined) = placement.series.take() {
@@ -318,8 +321,11 @@ fn lift(db: &Connection, copy: Copy<'_>, forget: Option<About>) -> Result<()> {
 
 fn leave(db: &Connection, copy: &str) -> Result<()> {
     let placement = placed(db, copy)?.and_then(|known| known.placement);
-    if let Some(edition) = placement.and_then(|placement| placement.edition) {
-        works::take_apart(db, &work(db, copy)?, &edition.id)?;
+    if placement.is_some_and(|placement| placement.edition.is_some()) {
+        let own = work(db, copy)?;
+        if !works::joined_by_others(db, &own, copy)? {
+            works::take_apart(db, &own)?;
+        }
     }
     db.execute("DELETE FROM copy_series WHERE copy_id=?", [copy])?;
     db.execute("DELETE FROM copy_fit WHERE copy_id=?", [copy])?;
@@ -491,7 +497,7 @@ fn undo(db: &Connection, copy: Copy<'_>) -> Result<Placement> {
         .and_then(|known| known.placement)
         .ok_or(Error::Failure("nothing_to_undo"))?;
     if let Some(edition) = &placement.edition {
-        works::take_apart(db, &work(db, copy.id)?, &edition.id)?;
+        works::take_apart(db, &work(db, copy.id)?)?;
         keep_apart(db, copy, About::Book, &edition.id)?;
     }
     if let Some(joined) = &placement.series {
