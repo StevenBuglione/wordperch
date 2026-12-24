@@ -86,7 +86,8 @@ fn a_key_reaches_an_operation_only_through_its_declared_scope() {
     assert_eq!(scope("POST", "/api/v2/books"), None);
 }
 
-const OPEN_TO_ANYONE: [&str; 22] = [
+const OPEN_TO_ANYONE: [&str; 24] = [
+    "askForAgentAccess",
     "beginPasskeySignIn",
     "cancelDisplayPairing",
     "capabilities",
@@ -94,6 +95,7 @@ const OPEN_TO_ANYONE: [&str; 22] = [
     "currentOwner",
     "disconnectDisplay",
     "enrollAccount",
+    "exchangeAgentAccess",
     "exchangeDisplayPairing",
     "finishOidcSignIn",
     "receiveOidcBackChannelLogout",

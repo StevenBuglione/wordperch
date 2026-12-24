@@ -170,6 +170,14 @@ A setup that isn't finished ends with status 8.
 
 **The skill.** `wordperch skill` prints instructions for an agent. The prose is in `crates/manager-cli/src/skill.md`. The commands, options and exit statuses come from the program itself, and a test runs every command the text shows through the argument parser. `deploy/skill/SKILL.md` is the same text, checked by a test.
 
+## A server on another computer
+
+`wordperch agent` lets an agent look after a server it doesn't run on. It needs no installation. `connect` asks and waits for an admin ([how the server decides](api-keys.md)), `call` sends one request to the server's API and `forget` deletes the access from this computer.
+
+- **Where the access is.** One file for each server in `~/.config/wordperch/agents`, readable only by that person. No command prints the key. The file also holds a request that is still waiting, so `connect --no-wait` and a later `connect` show the same link.
+- **Where it goes.** Only to an address that starts with `https://`, or to this computer. Redirects aren't followed, and `call` takes only paths under `/api/v2/`.
+- **The code** is in `crates/manager/src/agent.rs`. `crates/server/tests/agent.rs` runs all of it against the real server.
+
 ## What is wrong, and what to do
 
 `wordperch doctor` checks everything an installed server needs and lists it with causes before what follows from them. Each finding is good, fixed, a notice, broken or unknown, and one that isn't good carries a problem as above. If a person has to act in the app, `link` opens the right page. The list is meant to be enough on its own: follow each `fix` in order, look again, and hand over what still says `needsPerson`.

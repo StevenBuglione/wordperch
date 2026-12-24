@@ -66,8 +66,8 @@ async fn an_agent_an_admin_approved_manages_the_server_until_it_is_removed() {
     let bearer = format!("Bearer {}", given.body["secret"].as_str().unwrap());
     assert_eq!(house.with_key(&bearer, "GET", "admin/overview", "").await, 200);
     for (method, path) in [
-        ("GET", "me/notebook"),
-        ("GET", "ai/threads"),
+        ("GET", "notebook"),
+        ("GET", "me/ai/threads"),
         ("GET", "books"),
         ("GET", "admin/keys"),
         ("POST", "admin/keys"),

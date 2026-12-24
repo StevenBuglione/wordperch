@@ -311,6 +311,12 @@ impl Reply {
                 Code::AgentCallRefused,
             ));
         }
+        if let Some(code) = self.code().filter(|_| self.status != wanted) {
+            return Err(Problem::new(
+                Code::AgentCallRefused,
+                format!("{server} answered {} {code}.", self.status),
+            ));
+        }
         let read = (self.status == wanted)
             .then(|| serde_json::from_value(self.body).ok())
             .flatten();
