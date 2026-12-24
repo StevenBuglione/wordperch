@@ -1,0 +1,41 @@
+typedef OutlineEntry = ({String title, int depth, int section, int offset});
+
+List<OutlineEntry> outlineOf(
+  List<Map<String, dynamic>> contents,
+  List<String> chapters,
+) {
+  final sections = {for (final (i, href) in chapters.indexed) href: i};
+  return [
+    for (final entry in contents)
+      if ((sections[entry['href']], entry['title']) case (
+        final section?,
+        final String title,
+      ) when title.trim().isNotEmpty)
+        (
+          title: title.trim(),
+          depth: outlineDepth(entry['depth']),
+          section: section,
+          offset: switch (entry['offset']) {
+            final int offset when offset > 0 => offset,
+            _ => 0,
+          },
+        ),
+  ];
+}
+
+int outlineDepth(Object? depth) => depth is int ? depth.clamp(0, 3) : 0;
+
+int outlineAt(List<OutlineEntry> entries, int section, int offset) {
+  var found = -1;
+  for (final (i, entry) in entries.indexed) {
+    if (_after(entry, section, offset)) continue;
+    if (found < 0 || !_after(entries[found], entry.section, entry.offset)) {
+      found = i;
+    }
+  }
+  return found;
+}
+
+bool _after(OutlineEntry entry, int section, int offset) =>
+    entry.section > section ||
+    entry.section == section && entry.offset > offset;

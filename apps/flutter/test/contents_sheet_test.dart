@@ -295,4 +295,33 @@ void main() {
       expect(chapter.dx, greaterThan(part.dx));
     }, novel: novel);
   });
+
+  testWidgets('The book’s own table of contents comes first', (tester) async {
+    await _read(tester, (read) async {
+      final middle = read.r.edition.lengthOf('b')! ~/ 2;
+      read.r.contents = [
+        {'title': 'Part One', 'depth': 0, 'href': 'a', 'offset': 0},
+        {'title': 'The far bank', 'depth': 1, 'href': 'b', 'offset': 0},
+        {'title': 'The other map', 'depth': 1, 'href': 'b', 'offset': middle},
+        {'title': 'Not in this copy', 'depth': 0, 'href': 'z', 'offset': 0},
+      ];
+      await read.r.load(1, middle + 1);
+      await read.tour.settle(20);
+      await read.contents();
+      final rows = tester.widgetList<ChapterRow>(find.byType(ChapterRow));
+      expect(
+        [for (final row in rows) (row.title, row.depth, row.current)],
+        [
+          ('Part One', 0, false),
+          ('The far bank', 1, false),
+          ('The other map', 1, true),
+        ],
+      );
+      final page = rows.last.value;
+      await read.tour.tapStarting('The other map');
+      await read.tour.settle(20);
+      expect((read.r.section, read.r.offset), (1, middle));
+      expect('${read.r.numbered.number}', page);
+    });
+  });
 }

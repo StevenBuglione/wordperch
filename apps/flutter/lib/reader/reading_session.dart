@@ -61,7 +61,7 @@ class ReadingSession extends ChangeNotifier {
 
   ReaderLookup lookup(String book) =>
       ReaderLookup(editions, edition, journal.progress, book);
-  List<Json> sections = [];
+  List<Json> sections = [], contents = [];
   final completed = <String>{};
   final _completing = <String>{};
   int? chapter(String at) =>
@@ -108,6 +108,7 @@ class ReadingSession extends ChangeNotifier {
           : copy.data['detail'] as Json?;
       if (_closed || details == null) return details;
       sections = (details['sections'] as List? ?? []).cast<Json>();
+      contents = (details['contents'] as List? ?? []).cast<Json>();
       completed.addAll(
         sections
             .where((e) => e['completed'] == true)
