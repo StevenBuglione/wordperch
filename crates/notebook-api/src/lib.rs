@@ -115,6 +115,7 @@ pub trait Notebook<D: Db> {
     ) -> Result<Trying, D::Failure>;
     fn begin_trial(db: &D::Conn, reader: &str, trying: &Trying, now: i64) -> Result<(), D::Failure>;
     fn begun_trial(db: &D::Conn, reader: &str, operation: &str) -> Result<Option<(String, Goal)>, D::Failure>;
+    fn trial_lines(trying: &Trying) -> Vec<String>;
     fn asking_trial(trying: &Trying) -> Asking;
     fn judged_trial(trying: &Trying, answer: &Value) -> Result<Vec<Reworked>, &'static str>;
     fn save_trial<P: Ports<D>>(

@@ -205,6 +205,10 @@ impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
         way::begun(db, reader, operation)
     }
 
+    fn trial_lines(trying: &Trying) -> Vec<String> {
+        way::lines(trying)
+    }
+
     fn asking_trial(trying: &Trying) -> Asking {
         way::asking(trying)
     }

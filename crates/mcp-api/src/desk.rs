@@ -16,6 +16,7 @@ pub struct SeenPage {
 pub struct PageDesk {
     pages: HashMap<String, SeenPage>,
     books: Vec<String>,
+    rules: HashMap<String, String>,
 }
 
 fn key<T>(held: &mut HashMap<String, T>, first: char, id: &str, same: impl Fn(&T) -> bool) -> String {
@@ -52,6 +53,16 @@ impl PageDesk {
         let name = key(&mut seen.lines, 'b', id, |held| held == id);
         seen.lines.insert(name.clone(), id.to_owned());
         name
+    }
+
+    pub fn rule(&mut self, id: &str) -> String {
+        let name = key(&mut self.rules, 'r', id, |held| held == id);
+        self.rules.insert(name.clone(), id.to_owned());
+        name
+    }
+
+    pub fn known_rule(&self, key: &str) -> Option<&str> {
+        self.rules.get(key.trim()).map(String::as_str)
     }
 
     pub fn read(&mut self, page: &str, revision: i64) {
@@ -108,6 +119,9 @@ mod tests {
         assert_eq!(desk.find(&one).and_then(|page| page.line(&line)), Some("block-1"));
         assert_eq!(desk.find(&two).and_then(|page| page.line(&line)), None);
         assert_eq!(PageDesk::default().find(&one), None);
+        let rule = desk.rule("rule-1");
+        assert_eq!(desk.known_rule(&rule), Some("rule-1"));
+        assert_eq!(PageDesk::default().known_rule(&rule), None);
     }
 
     #[test]
