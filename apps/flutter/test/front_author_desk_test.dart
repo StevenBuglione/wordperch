@@ -213,8 +213,9 @@ void main() {
     await _open(tester, desk, (tour) async {
       expect(desk.languages.toSet(), {'en'});
       desk.languages.clear();
-      StyleScope.of(tester.element(find.byType(FrontGroup)))!
-          .change((s) => s.setLanguage('es'));
+      StyleScope.of(
+        tester.element(find.byType(FrontGroup)),
+      )!.change((s) => s.setLanguage('es'));
       await tour.settle();
       expect(desk.languages.toSet(), {'es'});
       expect(find.byType(RoundPortrait), findsNothing);
