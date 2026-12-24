@@ -3,6 +3,8 @@ import pathlib
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
+import contextlib
+import io
 import os
 from pathlib import Path
 import runpy
@@ -10,6 +12,7 @@ import shlex
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 remote = runpy.run_path(str(ROOT / "tools/dev/remote"))
@@ -51,6 +54,18 @@ class Limits(unittest.TestCase):
     def test_a_job_uses_no_more_processors_than_it_may(self):
         done = job("cat /sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/cpu.max", job_cpus=3)
         self.assertEqual(done.stdout, "300000 100000\n")
+
+    def test_a_full_machine_can_be_left_for_another(self):
+        locks = remote["LOCK"]
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(locks, "LOCKS", Path(temp)):
+            for slots in (1, 2):
+                names = ["machine-full"] + [f"machine-full-{i}" for i in range(1, slots)]
+                with contextlib.ExitStack() as taken:
+                    for name in names:
+                        taken.enter_context(locks.held(name, "another job"))
+                    with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as left:
+                        remote["execute"]("full", {"local": True, "slots": slots}, "touch ran", wait=False)
+                self.assertEqual(left.exception.code, 75)
 
     def test_shell_variables_reach_the_command_as_written(self):
         done = job("true | false; echo ${PIPESTATUS[1]} ${missing:-none}")

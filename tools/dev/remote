@@ -223,16 +223,16 @@ def relayed(m, slot=0):
     return f"{port}:127.0.0.1:{server.server_address[1]}", env
 
 
-def execute(name, m, remote, stdin=None):
+def execute(name, m, remote, stdin=None, wait=True):
     """Run a shell command on the machine, with its relay and lock, and return the exit code."""
     tty = ["-t"] if sys.stdout.isatty() and stdin is None else []
     slots, label = m.get("slots", 1), f"{m.get('ssh', 'here')}: {remote}"
     if slots == 1:
-        guard = LOCK.held(f"machine-{name}", label)
+        guard = LOCK.any_free([f"machine-{name}"], label, wait)
     elif m.get("relay") or m.get("local"):
         # Each slot is locked on its own, and on a relayed machine has its own relay port. Slot 0 keeps
         # the machine's plain lock name, which older checkouts take for relay_port.
-        guard = LOCK.any_free([f"machine-{name}"] + [f"machine-{name}-{i}" for i in range(1, slots)], label)
+        guard = LOCK.any_free([f"machine-{name}"] + [f"machine-{name}-{i}" for i in range(1, slots)], label, wait)
     else:
         guard = contextlib.nullcontext()
     with guard as slot:
@@ -344,7 +344,8 @@ def run(arg):
         remove = "xargs -0 -r sh -c 'for p; do [ -d \"$p\" ] || rm -f -- \"$p\"; done' sh"
         subprocess.run([*at(target), f"cd {shlex.quote(where)} && {remove}"], input=b"\0".join(stale), check=True)
     env = " ".join(f"{k}={shlex.quote(str(v))}" for k, v in m.get("env", {}).items())
-    code = execute(arg.machine, m, f"cd {shlex.quote(where)} && {env + ' ' if env else ''}{shlex.join(command)}")
+    code = execute(arg.machine, m, f"cd {shlex.quote(where)} && {env + ' ' if env else ''}{shlex.join(command)}",
+                   wait=not arg.no_wait)
     for path in arg.back:
         subprocess.run(["rsync", "-a", *over, f"{far}{where}/{path}/", str(REPO / path) + "/"])
     sys.exit(code)
@@ -369,6 +370,8 @@ def main():
     r.add_argument("--role", default="build", help="Role the machine must have (default build; \"\" for none, to try a new builder)")
     r.add_argument("--back", action="append", default=[], help="Path to copy back afterwards; repeatable")
     r.add_argument("--with", dest="sent", action="append", default=[], help="Ignored folder to send as well; repeatable")
+    r.add_argument("--no-wait", action="store_true",
+                   help="Exit with 75 when every place on the machine is taken, so a caller can try another one")
     s = sub.add_parser("setup", help="Install the JDK and Android SDK on a Linux machine (tools/dev/builder-setup)")
     s.add_argument("machine")
     s.add_argument("--accept-android-license", action="store_true",
