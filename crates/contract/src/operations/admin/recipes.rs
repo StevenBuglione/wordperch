@@ -1,5 +1,6 @@
 use crate::operations::{
-    Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Response, Schema, error, reply,
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Response, Schema, error,
+    reply,
 };
 use crate::types as t;
 
@@ -33,7 +34,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Chooses the registry that signed recipes for agent programs come from, with the cosign public keys to accept. Each program's recipe is at the address, a slash and the program's id. None is set by default.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -52,7 +53,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Forgets the registry, its keys and its recipes. The bundled recipes are used again.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[RECIPES, error("403"), REFUSED],
@@ -77,7 +78,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Approves or stops downloading a program from its vendor's official address. Approving records the vendor's terms address and the time. Stopping deletes the downloaded files and keeps an image already built.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: Some(Body {
                 required: true,

@@ -1,8 +1,8 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::message::{Message, ToolCall};
-use super::{ModelChoice, ReasoningSource, Step, Task};
+use super::message::Message;
+use super::{ModelChoice, ReasoningSource, Step, Task, ToolCall};
 use crate::tasks::wire::{Mode, Obj, Wire};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -155,6 +155,11 @@ pub enum Event {
     Thread(Box<Thread>),
     Message(Box<Message>),
     Space(String),
+    Notebook {
+        page: String,
+        revision: i64,
+        change: Option<String>,
+    },
 }
 
 impl Wire for Event {
@@ -185,6 +190,11 @@ impl Wire for Event {
                 .with("message", message.as_ref(), mode)
                 .done(),
             Self::Space(book) => Obj::typed(mode, "space").put("book", book.as_str()).done(),
+            Self::Notebook { page, revision, change } => Obj::typed(mode, "notebook")
+                .put("page", page.as_str())
+                .put("revision", *revision)
+                .opt("change", change.as_deref())
+                .done(),
         }
     }
 }

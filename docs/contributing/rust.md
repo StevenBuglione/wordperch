@@ -170,7 +170,7 @@ Describe one with a `WebSocket` in `crates/contract/src/operations/`, and its me
   - the claim route's refusals in order, and recovering the owner, which ends every owner session (`recovery.rs`);
   - a reader cookie deciding before the owner's, signing out, and `capabilities` (`principals.rs`);
   - a TV's whole pairing, then its removal, its own sign-out and a cancelled code (`pairing.rs`);
-  - Kavita password sign-in, invitations and their refusals and limit, and the setup checklist (`admission.rs`);
+  - WordPerch accounts, invitations and their refusals and limit, the admin's one-time code, connecting Kavita from inside, the routes that answer 410 for older apps, and the setup checklist (`admission.rs`, `accounts.rs`);
   - the owner's and a reader's API keys, including the key limit and a key refused on key management (`keys.rs`);
   - last, the `reader-sign-in` bucket running out (`limits.rs`).
 
@@ -183,9 +183,8 @@ python3 tests/integration/conformance.py --load 30 --workers 8   # latency, thro
 - **Servers.** `tests/integration/serve.py` prepares the same synthetic install as `flutter_contract.py` (the Kavita stand-in, an owner, a reader, a prepared book) with the Rust server's own commands and migrations, so every server starts from one install. It stops that server, copies the state with SQLite's backup API, starts each requested server on its own copy, and writes a descriptor. Apart from their ports, state folders and recovery codes, the servers of a pair are identical. Use it directly to drive servers from another tool. The descriptor holds:
   - `servers`: each server's `origin`, `database`, `pid`, `startup_ms`, and a `recovery_code` from that server's own `admin recover`, run against its own copy before it starts;
   - `owner_cookie`, `reader_cookie` and `book`, the prepared owner, reader and book;
-  - `kavita` and `kavita_accounts`: the stand-in's address and its accounts, `reader` (the prepared reader's) and `other` (not a reader yet), each with a `key`, a `username` and a `password`. The stand-in answers Kavita's `POST /api/Account/login` with the account's key, or 401;
-  - `reader_admission`: `open` or `closed`. `--reader-admission closed` starts the servers without `WORDPERCH_ALLOW_READER_ADMISSION`, so a new account needs an invitation. `conformance.py` uses `closed` unless told otherwise, as a household runs;
-  - `expired_invitation`: an invitation for the account `lapsed`, written into the prepared state an hour past its expiry.
+  - `kavita` and `kavita_accounts`: the stand-in's address and its accounts, `reader` (connected to the prepared reader) and `other` (nobody has connected it yet), each with a `key`, a `username` and a `password`. The stand-in answers Kavita's `POST /api/Account/login` with the account's key, or 401;
+  - `expired_invitation`: an invitation for the username `lapsed`, written into the prepared state an hour past its expiry.
 - **Comparison.** `--compare` runs each scenario on both servers in turn, then compares their replies request by request and their databases table by table.
   - Identifiers made during the run are numbered in order of first appearance; identifiers from the shared copy stay as they are.
   - Times are replaced by keys and columns that name a time, `expiry` included.
@@ -227,10 +226,11 @@ python3 tests/integration/conformance.py --load 30 --workers 8   # latency, thro
 | Concern | Source |
 | --- | --- |
 | Installation, owner, first-run setup and HTTP behaviour | [main.rs](../../crates/server/src/main.rs), [setup](../../crates/http/src/api/setup.rs), [owner](../../crates/http/src/api/owner.rs), [household](../../crates/accounts/src/household.rs), [fallback](../../crates/http/src/api/fallback), [decision record](../v2.0/platform/household-setup.md) |
-| OpenID Connect sign-in and per-reader permissions | [oidc](../../crates/accounts/src/oidc), [permissions](../../crates/accounts/src/permissions.rs), [readers](../../crates/http/src/api/readers.rs) |
+| Roles, permissions and [adding a permission](../v2.0/platform/permissions.md#adding-a-permission) | [permissions](../../crates/permissions), [the one check](../../crates/http/src/api/access.rs), [roles](../../crates/accounts/src/admin_trust/role.rs) |
+| OpenID Connect sign-in and per-reader switches | [oidc](../../crates/accounts/src/oidc), [permissions](../../crates/accounts/src/permissions.rs), [readers](../../crates/http/src/api/readers.rs) |
 | Reader sessions, Kavita access, catalogue sync, and EPUB, [PDF](../v2.0/platform/pdf-reading.md), [comic](../v2.0/platform/comic-reading.md), [KEPUB and FB2](../v2.0/platform/ebook-formats.md) import | [reader](../../crates/accounts/src/reader.rs), [wordperch-kavita](../../crates/kavita), [catalog](../../crates/library/src/catalog), [wordperch-content](../../crates/content), [wordperch-content-helper](../../crates/content-helper) |
 | Positions, notes, highlights, study and paired TV sessions | [wordperch-reading](../../crates/reading), [notes](../../crates/library/src/notes.rs), [wordperch-study](../../crates/study), [reading rules](../../crates/core/src/reading), [tv](../../crates/http/src/api/tv.rs) |
-| Ask, Intelligence, provider calls and agent sandboxes | [wordperch-intelligence](../../crates/intelligence), [wordperch-agents](../../crates/agents), its [recipes](../v2.0/platform/agent-recipes.md), [wordperch-openui](../../crates/openui) |
+| Ask, Intelligence, provider calls and agent sandboxes | [wordperch-intelligence](../../crates/intelligence), [wordperch-providers](../../crates/providers), [wordperch-agents](../../crates/agents), its [recipes](../v2.0/platform/agent-recipes.md), [wordperch-openui](../../crates/openui) |
 | Library providers | [contract](../v2.0/platform/library-provider.md), [Kavita provider](../../crates/kavita), [native protocol](../v2.0/platform/library-protocol.md) and its [client](../../crates/library-provider-api) |
 | Other reading apps over OPDS, with per-reader app passwords | [the OPDS feed](../../crates/http/src/opds.rs), [passwords](../../crates/accounts/src/reading_apps.rs), [decision record](../v2.0/platform/opds.md) |
 | Readers' own AI agents over MCP, with per-reader agent tokens | [wordperch-mcp](../../crates/mcp), [tokens](../../crates/intelligence/src/agent_tokens.rs), [decision record](../v2.0/platform/mcp.md), [connecting an app](../v2.0/platform/mcp-clients.md) |
@@ -238,6 +238,8 @@ python3 tests/integration/conformance.py --load 30 --workers 8   # latency, thro
 | Readers' automations and push | [wordperch-notify](../../crates/notify), [decision record](../v2.0/platform/automations.md) |
 | Home's curated rows and the household edition | [home](../../crates/library/src/home), [decision record](../v2.0/platform/home-rows.md) |
 | Plugins: the WebAssembly host, views and signed registries | [wordperch-plugins](../../crates/plugins), [routes](../../crates/http/src/api/plugins), [views](../v2.0/platform/plugin-ui.md), [registries](../v2.0/platform/plugin-registry.md), [publisher guide](../v2.0/platform/plugin-publishing.md) |
+| Notebook pages: blocks, links, search, history and undo | [wordperch-notebook](../../crates/notebook), [the contract](../../crates/notebook-api), [routes](../../crates/http/src/api/note_pages.rs), [design and limits](../v2.0/intelligence/notebook.md) |
+| Tidying notes after reading: the request, the checks and the job | [tidy](../../crates/notebook/src/tidy), [the job](../../crates/http/src/api/tidying.rs), [the made-up books](../../tests/fixtures/notebook-tidy), [what it does and costs](../v2.0/intelligence/notebook.md#tidying) |
 | Background music: who may listen, places to play and a reader's choices. Music from files is [a plugin](../../plugins/music-files) | [wordperch-music](../../crates/music), [the contract](../../crates/music-api), [choices](../../crates/reading/src/music.rs), [routes](../../crates/http/src/api/music.rs), [design and limits](../v2.0/platform/background-music.md) |
 | Lending, offline reading, fonts and shelves | [loans](../../crates/library/src/loans.rs), [offline](../../crates/library/src/offline.rs), [fonts](../../crates/library/src/fonts.rs), [shelves](../../crates/library/src/shelves.rs); [lending](../v2.0/platform/lending.md), [offline](../v2.0/platform/offline.md), [fonts](../v2.0/platform/reader-fonts.md), [shelves](../v2.0/platform/shelves.md) |
 | Reading statistics, series volumes and large libraries | [stats](../../crates/reading/src/stats.rs), [browse](../../crates/http/src/api/browse.rs), [search](../../crates/library/src/catalog/search.rs); [statistics](../v2.0/platform/reading-stats.md), [volumes](../v2.0/platform/series-volumes.md), [large libraries](../v2.0/platform/large-libraries.md) |

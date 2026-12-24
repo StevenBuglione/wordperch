@@ -1,4 +1,7 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error,
+    reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +13,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerShelf",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ReadLibrary, Scope::LibraryRead),
             parameters: &[
                 Parameter {
                     name: "query",
@@ -111,7 +114,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "bookDetail",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ReadLibrary, Scope::LibraryRead),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -147,7 +150,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "bookCover",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ReadLibrary, Scope::LibraryRead),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -197,7 +200,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "prepareBook",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -234,7 +237,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerBookDetail",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ReadLibrary, Scope::LibraryRead),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -271,7 +274,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The issue after this book in its series, offered at the end of a comic (#125): the library's series order, or the series and number its ComicInfo.xml gives when the library keeps the book on its own.",
             ),
-            public: false,
+            needs: Needs::Scoped(Permission::ReadLibrary, Scope::LibraryRead),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -307,7 +310,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerBookNotes",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Scoped(Permission::ReadOwn, Scope::NotesRead),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -339,7 +342,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerAddNote",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Scoped(Permission::ChangeOwn, Scope::NotesWrite),
                 parameters: &[
                     Parameter {
                         name: "id",
@@ -397,7 +400,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerBookLoans",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -428,7 +431,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerLendBook",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,

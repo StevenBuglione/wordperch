@@ -10,6 +10,14 @@ impl wordperch_intelligence_api::settings::SettingsCalls<wordperch_store::Sqlite
     for crate::Intelligence
 {
     #[inline]
+    fn claude_readers(db: &Connection) -> Result<bool> {
+        crate::settings::claude_readers(db)
+    }
+    #[inline]
+    fn codex_voice(db: &Connection) -> Result<Option<String>> {
+        crate::settings::codex_voice(db)
+    }
+    #[inline]
     fn codex_operator(db: &Connection) -> Result<Option<String>> {
         crate::settings::codex_operator(db)
     }

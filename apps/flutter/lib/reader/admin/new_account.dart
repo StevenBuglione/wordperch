@@ -1,36 +1,38 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/admin_door.dart';
 import '../../data/api.dart' show ApiFailure;
+import '../../data/wordperch_accounts.dart';
 import '../../domain/account_rules.dart';
-import '../../kit.dart';
 import '../../ui/haptics.dart';
-import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../password_field.dart';
 import '../phone_sign_in.dart';
 import '../settings/phone_rows.dart';
 import '../settings/route.dart';
 import '../setup/problem.dart';
+import '../setup/recovery_receipt.dart';
 import '../setup/step_page.dart';
 
 enum NewAccountResult { made, later, newCode }
+
+enum NewAccountReason { appointed, code, reader }
 
 Future<NewAccountResult> openNewAccount(
   BuildContext context,
   AdminDoor door,
   String name, {
-  bool afterCode = false,
+  NewAccountReason reason = NewAccountReason.appointed,
 }) async {
   final result = await Navigator.of(context).push<NewAccountResult>(
     SettingsDetail<NewAccountResult>(
       title: context.words.finishAccountTitle,
       sheet: staysInSettingsSheet(context),
       reduced: MediaQuery.disableAnimationsOf(context),
-      builder: (_) => NewAccountPage(door, name, afterCode: afterCode),
+      builder: (_) => NewAccountPage(door, name, reason: reason),
     ),
   );
   return result ?? NewAccountResult.later;
@@ -40,12 +42,13 @@ class NewAccountPage extends StatefulWidget {
   const NewAccountPage(
     this.door,
     this.name, {
-    this.afterCode = false,
+    this.reason = NewAccountReason.appointed,
     super.key,
   });
   final AdminDoor door;
   final String name;
-  final bool afterCode;
+  final NewAccountReason reason;
+  bool get afterCode => reason == NewAccountReason.code;
 
   @override
   State<NewAccountPage> createState() => _NewAccountPageState();
@@ -55,7 +58,7 @@ class _NewAccountPageState extends State<NewAccountPage> {
   late final name = TextEditingController(text: suggestedUsername(widget.name));
   final password = TextEditingController();
   String? problem, recovery;
-  bool busy = false, ended = false;
+  bool busy = false, ended = false, proven = false;
 
   @override
   void dispose() {
@@ -84,11 +87,15 @@ class _NewAccountPageState extends State<NewAccountPage> {
     String? code, failure;
     var already = false;
     try {
-      code = await widget.door.createAccount(
-        username,
-        password.text,
-        afterCode: widget.afterCode,
-      );
+      code = widget.reason == NewAccountReason.reader
+          ? await WordPerchAccounts(
+              widget.door.api,
+            ).finish(username, password.text)
+          : await widget.door.createAccount(
+              username,
+              password.text,
+              afterCode: widget.afterCode,
+            );
     } on ApiFailure catch (error) {
       if (const {
         'admin_not_appointed',
@@ -111,8 +118,9 @@ class _NewAccountPageState extends State<NewAccountPage> {
     if (!mounted) return;
     if (already) return leave(NewAccountResult.made);
     if (code != null) {
-      TextInput.finishAutofillContext();
-      password.clear();
+      setState(() => proven = true);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
       Haptics.commit();
     }
     setState(() {
@@ -130,15 +138,6 @@ class _NewAccountPageState extends State<NewAccountPage> {
     }
   }
 
-  Future<void> copy(String value) async {
-    try {
-      await Clipboard.setData(ClipboardData(text: value));
-      if (mounted) toast(context, context.words.setupCopied);
-    } on Object catch (_) {
-      if (mounted) toast(context, context.words.clientCouldnTCopyTheCode);
-    }
-  }
-
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !busy && recovery == null,
@@ -148,38 +147,16 @@ class _NewAccountPageState extends State<NewAccountPage> {
       }
     },
     child: switch (recovery) {
-      final code? => _receipt(context, code),
+      final code? => RecoveryReceipt(
+        name.text.trim(),
+        password.text,
+        code,
+        key: const ValueKey('receipt'),
+        saved: () => leave(NewAccountResult.made),
+      ),
       null => _form(context),
     },
   );
-
-  Widget _receipt(BuildContext context, String code) {
-    final w = context.words;
-    final username = name.text.trim();
-    return SetupStepPage(
-      key: const ValueKey('receipt'),
-      title: w.setupPhoneSaveCode,
-      about: w.setupPhoneSaveCodeAbout,
-      primary: w.setupPhoneSavedCode,
-      onPrimary: () => leave(NewAccountResult.made),
-      children: [
-        PhoneGroup([
-          PhoneRow(w.settingsUsername, value: username),
-          PhoneRow(
-            code,
-            subtitle: w.setupRecoveryCode,
-            disclosure: false,
-            onTap: () => copy('$username\n$code'),
-            trailing: WpGlyph(
-              Icons.content_copy,
-              size: 21,
-              color: Tones.of(context).accent,
-            ),
-          ),
-        ]),
-      ],
-    );
-  }
 
   Widget _form(BuildContext context) {
     final w = context.words;
@@ -188,8 +165,12 @@ class _NewAccountPageState extends State<NewAccountPage> {
     return SetupStepPage(
       key: const ValueKey('form'),
       title: w.finishAccountTitle,
-      about: w.finishAccountAbout,
-      back: () => leave(NewAccountResult.later),
+      about: widget.reason == NewAccountReason.reader
+          ? w.finishAccountReaderAbout
+          : w.finishAccountAbout,
+      back: widget.reason == NewAccountReason.reader
+          ? null
+          : () => leave(NewAccountResult.later),
       busy: busy,
       problem: problem,
       primary: again ? w.adminDoorUseCode : w.finishAccountCreate,
@@ -198,9 +179,13 @@ class _NewAccountPageState extends State<NewAccountPage> {
           : ready && !ended
           ? () => unawaited(submit())
           : null,
+      secondary: widget.reason == NewAccountReason.reader
+          ? w.finishAccountLater
+          : null,
+      onSecondary: () => leave(NewAccountResult.later),
       children: [
-        AutofillGroup(
-          onDisposeAction: AutofillContextAction.cancel,
+        LoginFields(
+          proven: proven,
           child: PhoneGroup([
             TextField(
               controller: name,
@@ -211,17 +196,12 @@ class _NewAccountPageState extends State<NewAccountPage> {
               decoration: phoneCredential(context, w.settingsUsername),
               onChanged: (_) => setState(() => problem = null),
             ),
-            TextField(
-              controller: password,
+            PasswordField(
+              password,
+              label: w.settingsPassword,
               enabled: !busy && !ended,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              autofillHints: const [AutofillHints.newPassword],
-              textInputAction: TextInputAction.go,
-              decoration: phoneCredential(context, w.settingsPassword),
               onChanged: (_) => setState(() => problem = null),
-              onSubmitted: (_) => unawaited(submit()),
+              onSubmitted: () => unawaited(submit()),
             ),
           ], footer: w.setupPhonePasswordRule),
         ),

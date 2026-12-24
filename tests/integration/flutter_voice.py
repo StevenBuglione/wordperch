@@ -7,7 +7,7 @@ import struct
 import tempfile
 import wave
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_reader import button, click, focus_field, open_reader, reading_server
 
 # Override capture before opening the reader. This is a deterministic device
@@ -148,7 +148,7 @@ def verify(engine, width, height):
             click(page, "Mute")
             expect(button(page, "Unmute")).to_be_visible()
             page.evaluate("device.say()")
-            assert commands[-1] == dict(type="mute") and len(pcm) == 3 and page.evaluate("device.stops") == 1
+            assert commands[-1] == dict(type="mute", why="reader") and len(pcm) == 3 and page.evaluate("device.stops") == 1
             click(page, "Text only")
             field = page.get_by_role("textbox").last
             focus_field(page, field)

@@ -98,6 +98,10 @@ fn shelf_and_font_ids_are_identifiers() {
         norm(&json!({"principal_id": "r", "name": "inbox.seenAt", "value": "1800000000"})),
         json!({"principal_id": "r", "name": "inbox.seenAt", "value": "<time>"})
     );
+    assert_eq!(
+        norm(&json!({"principal_id": "r", "name": "inbox.seenAt:phone", "value": "1800000000"})),
+        json!({"principal_id": "r", "name": "inbox.seenAt:phone", "value": "<time>"})
+    );
     for (seen, kept) in [
         ("127.0.0.1:36035", "127.0.0.1:<test port>"),
         ("speech.example.org:36035", "speech.example.org:36035"),

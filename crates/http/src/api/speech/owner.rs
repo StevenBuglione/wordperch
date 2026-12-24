@@ -10,7 +10,7 @@ use wordperch_speech_api::{Choices as _, Connect as _, KeyChange, Saved, Service
 use super::{opened, refused};
 use crate::Services;
 use crate::api::Api;
-use crate::api::account::{Call, Stop, no_content, ok, owner_session, trusted, untrusted};
+use crate::api::account::{Call, Stop, no_content, ok, sent_from_here};
 use crate::api::support::error;
 
 const MOST_VOICES: usize = 100;
@@ -36,16 +36,12 @@ async fn shown<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     }))
 }
 
-pub(super) async fn service<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner_session(api, parts).await?;
+pub(super) async fn service<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     shown(api).await
 }
 
 pub(super) async fn disconnect<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    owner_session(api, parts).await?;
+    sent_from_here(api, parts)?;
     api.db(|store| store.write(|tx| S::SpeechChoices::forget(tx))).await?;
     Ok(no_content())
 }
@@ -82,10 +78,7 @@ fn entered(change: &SpeechServiceChange, before: Option<&Saved>) -> Result<Servi
 }
 
 pub(super) async fn connect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    owner_session(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let change: SpeechServiceChange = call.json(65_536, "invalid_speech_service").await?;
     let before = saved(api).await?;
     let service = entered(&change, before.as_ref())?;

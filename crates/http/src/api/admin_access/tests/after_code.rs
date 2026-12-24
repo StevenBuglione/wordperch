@@ -127,7 +127,7 @@ async fn one_code_makes_a_reader_without_a_password_the_admin_for_good() {
     assert_eq!(opened.status, 200, "{}", opened.body);
     let shown = home
         .house
-        .call("GET", "admin/readers", &opened.cookie, Value::Null)
+        .call("GET", "admin/readers", &both(&home.phone, &opened.cookie), Value::Null)
         .await;
     assert_eq!(shown.status, 200);
 }
@@ -138,10 +138,10 @@ async fn a_code_links_once() {
     let owner = home.redeem(&home.phone, "c", false).await;
     let here = both(&home.phone, &owner);
     assert_eq!(home.link(&here, after_code()).await.status, 200);
-    assert_eq!(
-        home.house.call("DELETE", "admin/link", &here, Value::Null).await.status,
-        204
-    );
+    let shown = home.access(&home.phone).await;
+    assert_eq!((&shown["linked"], &shown["unclaimed"]), (&json!(true), &json!(false)));
+    let undone = home.house.call("DELETE", "admin/link", &here, Value::Null).await;
+    assert_eq!(undone.status, 204, "whoever holds the server's code may start over");
     assert_eq!(home.access(&here).await["afterCode"], false);
     home.refused(&here, after_code(), "admin_code_needed").await;
 }

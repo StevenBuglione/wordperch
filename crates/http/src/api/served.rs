@@ -80,9 +80,21 @@ pub(super) mod tests {
     use crate::api::{ApiConfig, Startup};
 
     pub(in crate::api) fn migrated(state: &Path) -> rusqlite::Connection {
+        static TEMPLATE: std::sync::LazyLock<Vec<u8>> = std::sync::LazyLock::new(|| {
+            let dir = tempfile::tempdir().unwrap();
+            drop(freshly_migrated(dir.path()));
+            std::fs::read(dir.path().join(wordperch_store::DATABASE_FILE)).unwrap()
+        });
+        let file = state.join(wordperch_store::DATABASE_FILE);
+        std::fs::write(&file, TEMPLATE.as_slice()).unwrap();
+        rusqlite::Connection::open(file).unwrap()
+    }
+
+    fn freshly_migrated(state: &Path) -> rusqlite::Connection {
         let db = rusqlite::Connection::open(state.join(wordperch_store::DATABASE_FILE)).unwrap();
         db.execute_batch(
-            "CREATE TABLE flyway_schema_history(installed_rank INT PRIMARY KEY, version TEXT, success BOOLEAN NOT NULL);",
+            "PRAGMA synchronous=OFF;
+             CREATE TABLE flyway_schema_history(installed_rank INT PRIMARY KEY, version TEXT, success BOOLEAN NOT NULL);",
         )
         .unwrap();
         for migration in wordperch_store::migrations() {
@@ -113,7 +125,6 @@ pub(super) mod tests {
             key_file: Some(key_file),
             kavita_url: kavita_url.map(str::to_owned),
             kavita_ca: None,
-            admit_readers: false,
             catalog_page_size: 30,
             boot: "b".repeat(16),
             push: crate::PushOptions::read(&|_| None, "").unwrap(),

@@ -1,4 +1,6 @@
-use super::{Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getNoteDrafts",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -37,7 +39,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "deleteNoteDraftsDraft",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "draft",
                 location: Location::Path,

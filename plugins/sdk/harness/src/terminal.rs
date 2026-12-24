@@ -37,6 +37,14 @@ enum Floor {
     Stopped,
 }
 
+#[derive(Debug, Default, PartialEq, Eq)]
+enum Reply {
+    #[default]
+    Voiced,
+    Awaited,
+    Written,
+}
+
 #[derive(Debug)]
 pub struct Call<T> {
     stage: Stage,
@@ -46,6 +54,9 @@ pub struct Call<T> {
     unheard: bool,
     answer: u32,
     said: String,
+    question: String,
+    reply: Reply,
+    speaking: bool,
     asked: bool,
     talker: PhantomData<T>,
 }
@@ -60,6 +71,9 @@ impl<T> Default for Call<T> {
             unheard: false,
             answer: 0,
             said: String::new(),
+            question: String::new(),
+            reply: Reply::default(),
+            speaking: false,
             asked: false,
             talker: PhantomData,
         }
@@ -81,6 +95,7 @@ impl<T: Talker> Call<T> {
             Input::Interrupt if self.stage == Stage::Talking => {
                 self.hushing += 1;
                 self.floor = Floor::Stopped;
+                (self.reply, self.speaking) = (Reply::Voiced, false);
                 replies.send(&json!({"do": "hush"}));
             }
             Input::Audio(_) | Input::Interrupt | Input::Text(_) | Input::Noticed(_) | Input::Returned(_) => {}
@@ -140,6 +155,15 @@ impl<T: Talker> Call<T> {
                 replies.push(Output::Question(false));
             }
             replies.send(&json!({"do": "press", "key": "start"}));
+        } else if self.stage == Stage::Talking && T::READY.contains(&state) && self.reply == Reply::Awaited {
+            self.reply = Reply::Voiced;
+            self.rests(replies);
+        }
+    }
+
+    fn rests(&mut self, replies: &mut Replies) {
+        if self.floor == Floor::Answering && !self.speaking && self.reply != Reply::Awaited {
+            self.whole(replies);
         }
     }
 
@@ -161,6 +185,11 @@ impl<T: Talker> Call<T> {
     }
 
     fn asks(&mut self, words: &str, replies: &mut Replies) {
+        if self.reply == Reply::Awaited && words == self.question {
+            return;
+        }
+        words.clone_into(&mut self.question);
+        self.reply = Reply::Awaited;
         if std::mem::take(&mut self.unheard) {
             return self.heard(words, true, replies);
         }
@@ -179,6 +208,7 @@ impl<T: Talker> Call<T> {
     }
 
     fn says(&mut self, words: &str, replies: &mut Replies) {
+        self.reply = Reply::Written;
         match self.floor {
             Floor::Stopped => return,
             Floor::Open | Floor::Asked => self.begins(),
@@ -200,19 +230,26 @@ impl<T: Talker> Call<T> {
     }
 
     fn speaking(&mut self, on: bool, replies: &mut Replies) {
+        self.speaking = on;
         if !on {
-            if self.floor == Floor::Answering {
-                self.whole(replies);
+            return self.rests(replies);
+        }
+        let goes_on = self.reply != Reply::Voiced;
+        if self.reply == Reply::Written {
+            self.reply = Reply::Voiced;
+        }
+        match self.floor {
+            Floor::Answering => return,
+            Floor::Answered if goes_on => {
+                self.floor = Floor::Answering;
+                return;
             }
-            return;
-        }
-        if self.floor == Floor::Answering {
-            return;
-        }
-        if self.floor != Floor::Asked {
-            self.turn += 1;
-            self.unheard = true;
-            self.heard("", false, replies);
+            Floor::Asked => {}
+            Floor::Open | Floor::Answered | Floor::Stopped => {
+                self.turn += 1;
+                self.unheard = true;
+                self.heard("", false, replies);
+            }
         }
         self.begins();
     }

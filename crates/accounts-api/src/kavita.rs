@@ -9,13 +9,6 @@ pub struct Account<'a> {
     pub created: &'a str,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct Admission<'a> {
-    pub invitation: Option<&'a str>,
-    pub owner: bool,
-    pub open: bool,
-}
-
 pub struct VerifiedLink<'a> {
     pub connection: &'a str,
     pub account: Account<'a>,
@@ -36,14 +29,6 @@ pub trait Kavita<D: Db> {
         link: VerifiedLink<'_>,
         now: i64,
     ) -> Result<(), D::Failure>;
-    fn sign_in(
-        tx: &D::Tx<'_>,
-        aead: &Aead,
-        key: &str,
-        account: &Account<'_>,
-        admission: Admission<'_>,
-        now: i64,
-    ) -> Result<String, D::Failure>;
     fn same_account(linked: &crate::upstream::Linked, account: &Account<'_>) -> bool;
     fn relink(
         tx: &D::Tx<'_>,

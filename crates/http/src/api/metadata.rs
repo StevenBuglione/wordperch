@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use wordperch_accounts_api::owner::Owner as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_study_api::bundle::Bundle as _;
 use wordperch_study_api::enrichments::Enrichments as _;
@@ -17,11 +16,11 @@ use wordperch_study_api::metadata::Zoned;
 use wordperch_study_api::{enrichments, grants};
 
 use super::Api;
-use super::account::{Call, Private, Stop, act, early, finish, library, ok, owner, token, trusted, untrusted};
+use super::account::{Call, Private, Stop, act, early, finish, library, ok, sent_from_here, token, trusted, untrusted};
 use super::book::{checked_edition, in_edition};
 use super::catalog::reader;
-use super::edition::permitted;
 use crate::Services;
+use crate::api::access::Token;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -174,10 +173,7 @@ async fn reader_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Ro
         Route::Batches | Route::Batch(_) | Route::Job(_) | Route::Schedules | Route::Schedule(_)
     );
     if change {
-        permitted(api, &call.parts, |p| p.metadata).await?;
-        if !trusted(api, &call.parts) {
-            return Err(untrusted());
-        }
+        sent_from_here(api, &call.parts)?;
     }
     let token = early(token(api, &call.parts, false).await)?;
     match route {
@@ -239,7 +235,7 @@ async fn reader_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Ro
 
 async fn no_provider<S: Services>(
     api: &Arc<Api<S>>,
-    token: Option<String>,
+    token: Option<Token>,
     provider: Option<String>,
 ) -> Result<Response, Stop> {
     api.db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), false, wordperch_store::now()))
@@ -261,7 +257,7 @@ fn zoned<T: serde::Serialize>(answer: Zoned<T>) -> Response {
 async fn schedule_route<S: Services>(
     api: &Arc<Api<S>>,
     call: &mut Call,
-    token: Option<String>,
+    token: Option<Token>,
     route: Route,
 ) -> Result<Response, Stop> {
     match route {
@@ -335,8 +331,7 @@ async fn owner_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Rou
     if change && !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    owner(api, &call.parts).await?;
-    let cookie = super::support::cookie(&call.parts.headers, super::keys::OWNER_COOKIE).map(str::to_owned);
+    let admitted = super::access::of(&call.parts)?.clone();
     match route {
         Route::AdminJobs => Ok(ok(&api.db(|store| store.read(S::StudyMetadata::admin_jobs)).await?)),
         Route::AdminJob { id, retry } => {
@@ -348,13 +343,13 @@ async fn owner_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Rou
         }
         Route::Curators => {
             served(api).await?;
-            Ok(ok(&curators(api, cookie, None).await?))
+            Ok(ok(&curators(api, admitted, None).await?))
         }
         Route::SetCurator(id) => {
             served(api).await?;
             checked(&id, "provider_reader_not_found")?;
             let change: grants::CuratorChange = call.json(2048, "invalid_enrichment_edit").await?;
-            Ok(ok(&curators(api, cookie, Some((id, change.curator))).await?.pop()))
+            Ok(ok(&curators(api, admitted, Some((id, change.curator))).await?.pop()))
         }
         Route::Fields(_)
         | Route::EditField { .. }
@@ -375,16 +370,14 @@ async fn owner_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Rou
 
 async fn curators<S: Services>(
     api: &Arc<Api<S>>,
-    cookie: Option<String>,
+    admitted: super::access::Admitted,
     change: Option<(String, bool)>,
 ) -> Result<Vec<grants::Curator>, Stop> {
     Ok(api
         .db(move |store| {
             store.write(|tx| {
                 let now = wordperch_store::now();
-                if S::AccountsOwner::for_session(tx, cookie.as_deref(), now)?.is_none() {
-                    return Err(Error::Failure("owner_required"));
-                }
+                admitted.still::<S>(tx)?;
                 let source = S::AccountsReader::active_connection(tx)?.ok_or(Error::Failure("source_changed"))?;
                 match change {
                     None => S::StudyGrants::curators(tx, &source),
@@ -397,7 +390,7 @@ async fn curators<S: Services>(
 
 async fn on_edition<S: Services, T: Send + 'static>(
     api: &Arc<Api<S>>,
-    token: Option<String>,
+    token: Option<Token>,
     edition: String,
     block: impl FnOnce(&rusqlite::Connection, &str, &str, i64) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<T, Stop> {
@@ -417,10 +410,7 @@ async fn fields_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Ro
             Ok(ok(&shown))
         }
         Route::EditField { edition, key } => {
-            permitted(api, &call.parts, |p| p.metadata).await?;
-            if !trusted(api, &call.parts) {
-                return Err(untrusted());
-            }
+            sent_from_here(api, &call.parts)?;
             let token = early(token(api, &call.parts, false).await)?;
             let edit: enrichments::Edit = call.json(16_384, "invalid_enrichment_edit").await?;
             if !is_uuid(&edit.operation_id) {
@@ -452,9 +442,7 @@ async fn fields_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Ro
 }
 
 async fn export<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
+    sent_from_here(api, &call.parts)?;
     let token = token(api, &call.parts, false).await?;
     let request: enrichments::Export = call.json(2048, "invalid_enrichment_export").await?;
     let edition = request.edition_id.clone();
@@ -476,10 +464,7 @@ async fn export<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
 const MAX_BUNDLE: usize = 4 * 1024 * 1024;
 
 async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    permitted(api, &call.parts, |p| p.upload).await?;
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
+    sent_from_here(api, &call.parts)?;
     let token = early(token(api, &call.parts, false).await)?;
     let audience = super::reading::param(&call.parts, "audience").unwrap_or_else(|| "private".into());
     let dry_run = super::reading::param(&call.parts, "dryRun").as_deref() != Some("false");

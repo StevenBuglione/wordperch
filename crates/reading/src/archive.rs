@@ -1,3 +1,7 @@
+mod pretty;
+
+pub use pretty::pretty;
+
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use wordperch_store::CachedReads as _;
@@ -26,6 +30,8 @@ pub struct Archive {
     pub goals: Option<Goals>,
     pub shelves: Vec<Shelf>,
     pub music: Vec<crate::music::Music>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notebook: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -306,6 +312,7 @@ pub fn archive<L: wordperch_reading_api::library::Library<wordperch_store::Sqlit
         goals,
         shelves: kept,
         music,
+        notebook: None,
     })
 }
 
@@ -588,12 +595,4 @@ fn goodreads_rows(db: &Connection, rows: &[(String, Shelved)]) -> rusqlite::Resu
         );
     }
     Ok(out)
-}
-
-pub fn pretty<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<String> {
-    let mut out = Vec::new();
-    let formatter = serde_json::ser::PrettyFormatter::with_indent(b"    ");
-    let mut serializer = serde_json::Serializer::with_formatter(&mut out, formatter);
-    value.serialize(&mut serializer)?;
-    Ok(String::from_utf8(out).unwrap_or_default())
 }

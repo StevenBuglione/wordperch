@@ -2,15 +2,16 @@ use std::sync::Arc;
 
 use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
 use wordperch_intelligence_api::preferences::PreferencesCalls as _;
-use wordperch_intelligence_api::providers::AccountStatus;
-use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
-use wordperch_intelligence_api::providers::routes::AccountRoute as _;
 use wordperch_intelligence_api::tasks::model::ModelChoice;
+use wordperch_providers_api::AccountStatus;
+use wordperch_providers_api::readers::ReaderProviders as _;
+use wordperch_providers_api::routes::AccountRoute as _;
 
 use super::super::Api;
 use super::super::account::Stop;
 use super::super::running;
 use crate::Services;
+use crate::hosts::AccountRoute;
 
 const AUTOMATIC: &str = "auto";
 const SOURCES_ONLY: &str = "source";
@@ -25,6 +26,30 @@ pub(in crate::api) async fn connected<S: Services>(
         .await?
         .settings;
     first_connected(api, reader, &settings.default_model, None).await
+}
+
+pub(in crate::api) async fn standing_account<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &str,
+    routes: &[Arc<AccountRoute<S>>],
+) -> Result<Option<String>, Stop> {
+    let user = reader.to_owned();
+    let settings = api
+        .db(move |store| store.read(|db| S::AiPreferences::read(db, &user)))
+        .await?
+        .settings;
+    let wanted = settings.default_model;
+    if wanted == SOURCES_ONLY {
+        return Ok(None);
+    }
+    for route in routes {
+        let chosen = wanted == AUTOMATIC || route.choice_id() == wanted;
+        let answers = route.tasks().iter().any(|task| task == "ask");
+        if chosen && answers && matches!(route.connections().status(reader).await, Ok(AccountStatus::Connected)) {
+            return Ok(Some(route.choice_id()));
+        }
+    }
+    Ok(None)
 }
 
 pub(in crate::api) async fn choice_for<S: Services>(

@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -12,7 +14,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Every plugin the owner can install, with nothing to add first: what ships beside the server, then each added registry. Installed ones carry their state, and an AI plugin its program's.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[
@@ -41,7 +43,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Removes an installed plugin. For an AI, signIns says whether readers' sign-ins to it stay on the server for a later install or are deleted.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[
                 Parameter {
                     name: "id",
@@ -90,7 +92,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Installs or updates one item, or starts a stopped install again. An AI plugin then downloads its vendor's program, prepares its sandbox and checks it; the item's progress has each step.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -150,7 +152,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "cancelMarketplaceItem",
             summary: None,
             description: Some("Stops an install that is under way. What was already working keeps working."),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -186,7 +188,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "getPluginUpdates",
                 summary: None,
                 description: Some("Updates for installed plugins and AI programs, and the latest changes"),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -211,7 +213,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Lets reviewed plugins and AI programs update themselves while nobody reads or chats, or stops that",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -241,7 +243,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "updateAllPlugins",
                 summary: None,
                 description: Some("Installs every update that asks for nothing new. The others wait for the owner."),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -269,7 +271,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "updatePlugin",
             summary: None,
             description: Some("Installs one update. A plugin that fails its check is put back as it was."),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[
                 Parameter {
                     name: "kind",
@@ -339,7 +341,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "postponePluginUpdate",
             summary: None,
             description: Some("Not now: stops asking about this version"),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[
                 Parameter {
                     name: "kind",
@@ -395,7 +397,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Returns to the version before the last update. The version left behind never installs itself again.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[
                 Parameter {
                     name: "kind",

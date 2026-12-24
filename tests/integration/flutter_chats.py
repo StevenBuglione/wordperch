@@ -1,13 +1,13 @@
 """Exercise the server's thread store. Only the disposable thread may change."""
 import re
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, expect_no_composer, open_reader, reading_server
 
 
 def verify(engine, width, height):
     errors = []
     with reading_server() as (wp, book), engine.launch() as browser:
-        _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, reader = wp.sign_in()
         base = "me/ai/threads"
         title = "Ferry crossing"
         thread, _ = wp.request(base, body=dict(mode="ask", book=book, title=title), session=reader)

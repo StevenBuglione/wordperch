@@ -4,19 +4,20 @@ use std::sync::{Arc, Weak};
 use rusqlite::Connection;
 use wordperch_harness_api::{EarlierMessage, Speaker};
 use wordperch_intelligence_api::assistant::models::Choice as _;
-use wordperch_intelligence_api::providers::BoxFuture;
-use wordperch_intelligence_api::providers::routes::AccountRoute as _;
-use wordperch_intelligence_api::providers::task::Turn;
 use wordperch_intelligence_api::rules::history::{History, recalled};
 use wordperch_intelligence_api::spaces::SpacesCalls as _;
 use wordperch_intelligence_api::tasks::model::ModelChoice;
 use wordperch_intelligence_api::tasks::store::Tasks as _;
 use wordperch_intelligence_api::threads::ThreadsCalls as _;
 use wordperch_intelligence_api::voice::session::{Backing, Question};
+use wordperch_providers_api::BoxFuture;
+use wordperch_providers_api::routes::AccountRoute as _;
+use wordperch_providers_api::task::Turn;
 use wordperch_store::Error;
 
 use crate::Services;
 use crate::api::Api;
+use crate::api::access::Token;
 use crate::api::account::Stop;
 use crate::api::ask::{Turned, aloud, choose};
 use crate::api::{catalog, running};
@@ -38,7 +39,7 @@ struct Said {
 
 struct Asking<S: Services> {
     api: Weak<Api<S>>,
-    token: String,
+    token: Token,
     reader: String,
     about: About,
     choice: ModelChoice,
@@ -74,12 +75,12 @@ fn why(stop: &Stop) -> String {
 
 pub(in crate::api) async fn helper<S: Services>(
     api: &Arc<Api<S>>,
-    token: &str,
+    token: &Token,
     about: About,
     picks: Vec<ModelChoice>,
     earlier: &[EarlierMessage],
 ) -> Option<Arc<dyn Backing>> {
-    let reader = catalog::reader(api, Some(token.to_owned()), false).await.ok()?;
+    let reader = catalog::reader(api, Some(token.clone()), false).await.ok()?;
     let routes = running::routes_for(api, &reader.grant.id).await.ok()?;
     let known = routes.iter().map(|route| ModelChoice::account(route.choice_id()));
     let who = reader.grant.id.clone();
@@ -105,7 +106,7 @@ pub(in crate::api) async fn helper<S: Services>(
             };
             return Some(Arc::new(Helper(Arc::new(Asking {
                 api: Arc::downgrade(api),
-                token: token.to_owned(),
+                token: token.clone(),
                 reader: reader.grant.id.clone(),
                 about,
                 choice,

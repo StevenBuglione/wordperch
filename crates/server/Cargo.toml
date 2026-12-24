@@ -40,11 +40,15 @@ wordperch-intelligence = { path = "../intelligence" }
 wordperch-intelligence-api = { path = "../intelligence-api" }
 wordperch-net = { path = "../net" }
 wordperch-notify = { path = "../notify" }
+wordperch-permissions = { path = "../permissions" }
 wordperch-plugins = { path = "../plugins" }
 wordperch-music = { path = "../music" }
+wordperch-notebook = { path = "../notebook" }
 wordperch-speech = { path = "../speech" }
 wordperch-store = { path = "../store" }
 zeroize = "1.9"
+wordperch-providers-api = { path = "../providers-api" }
+wordperch-providers = { path = "../providers" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
 wordperch-signals = { path = "../signals" }
@@ -64,6 +68,7 @@ rusqlite.workspace = true
 sha2 = "0.11"
 tempfile = "3"
 wordperch-content = { path = "../content" }
+wordperch-permissions-api = { path = "../permissions-api" }
 wordperch-plugins-api = { path = "../plugins-api" }
 wordperch-voice-api = { path = "../voice-api", features = ["contract"] }
 wordperch-testkit = { path = "../testkit", features = ["provider-contract"] }

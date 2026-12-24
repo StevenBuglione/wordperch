@@ -10,12 +10,12 @@ use wordperch_voice_api::{About, LiveTool, Payer};
 
 use super::{Talk, deny, helper};
 use crate::gate::{self, Record, Usage};
-use crate::harness::why;
 use crate::tasks::model::{Sent, Status, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start};
 use crate::voice::board::Board;
-use crate::voice::stage::{self, Book};
-use crate::voice::{asks as asks_for, context, instructions, work};
+use crate::voice::stage::{self, Book, Draws};
+use crate::voice::{Doing, asks as asks_for, context, instructions, work};
+use wordperch_providers_api::why::why;
 
 pub(super) const NOT_ALLOWED: &str = "voice_not_allowed";
 const ASKED: &str = "asked_permission";
@@ -36,17 +36,25 @@ fn functions() -> Vec<VoiceFunction> {
 pub(super) fn board(talk: &Talk) -> Arc<Board> {
     let read = talk.read.clone().filter(|_| talk.shows);
     let book = read.and_then(|read| Book::new(read, &talk.title, talk.ahead.clone()));
-    Arc::new(Board::new(book, talk.shows))
+    Arc::new(Board::new(book, talk.shows, talk.pages.clone()))
 }
 
 pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Conversation {
     let able = talk.agent.abilities();
     let voices = &able.voices;
     let asks = talk.backing.is_some() && able.functions;
-    let acts = talk.reading.tracked && talk.book.is_some();
+    let draws = match (shows, able.speaks_last) {
+        (false, _) => Draws::Never,
+        (true, false) => Draws::Often,
+        (true, true) => Draws::WhenAsked,
+    };
     let worked = || {
-        let (known, brief) = (talk.known.as_deref(), talk.brief.as_deref());
-        work((acts, shows), &talk.language, known, brief)
+        let doing = Doing {
+            acts: talk.reading.tracked && talk.book.is_some(),
+            draws,
+            pages: talk.pages.follows,
+        };
+        work(doing, &talk.language, talk.known.as_deref(), talk.brief.as_deref())
     };
     let mut said = if asks {
         asks_for(&offered, &talk.language)
@@ -55,14 +63,14 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
     } else {
         instructions(&offered, able.hands_off, &talk.language)
     };
-    let draws = able.functions && shows && !asks;
-    if draws {
-        said = format!("{said} {}", stage::HOW);
+    let calls = able.functions && shows && !asks;
+    if let Some(how) = draws.how().filter(|_| calls) {
+        said = format!("{said} {how}");
     }
     Conversation {
         functions: if asks {
             vec![helper::function()]
-        } else if draws {
+        } else if calls {
             functions()
         } else {
             Vec::new()

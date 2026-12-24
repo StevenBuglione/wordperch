@@ -1,15 +1,15 @@
 use std::sync::Arc;
-use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
-use wordperch_intelligence_api::providers::routes::AccountRoute as _;
 use wordperch_intelligence_api::study::settings::SettingsCalls as _;
+use wordperch_providers_api::readers::ReaderProviders as _;
+use wordperch_providers_api::routes::AccountRoute as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use serde_json::Value;
 use wordperch_intelligence_api::catalog::ModelOption;
-use wordperch_intelligence_api::providers::AccountStatus;
 use wordperch_intelligence_api::study::settings::Change;
+use wordperch_providers_api::AccountStatus;
 
 use wordperch_store::Error;
 
@@ -17,7 +17,6 @@ use super::{Api, Call, Private, Stop, act, early, json, private, reader, token, 
 use crate::Ports;
 use crate::Services;
 use crate::api::book::with_book;
-use crate::api::edition::permitted;
 use crate::api::reading::param;
 
 fn expected(parts: &Parts) -> Option<Vec<u8>> {
@@ -99,7 +98,6 @@ pub(super) async fn show<S: Services>(
 
 pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> (Private, Result<Response, Stop>) {
     let changed = async {
-        permitted(api, &call.parts, |p| p.intelligence).await?;
         if !trusted(api, &call.parts) {
             return Err(untrusted());
         }

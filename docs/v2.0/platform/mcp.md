@@ -76,7 +76,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   | Tool | Returns |
   | --- | --- |
   | `list_chapters` | The chapters reached, with names where the book has them, words read in each, and the book's chapter count |
-  | `get_chapter` | A chapter's read text, 12,000 characters a call, paged with `offset`. When the turn can't hold the page, the chapter's outline instead. |
+  | `get_chapter` | A chapter's read text, up to 12,000 characters a call, or less for a program that [cuts long results](harness-contract.md#keeping-tool-results-whole). `rest` lists the offsets of the other pieces, to ask for together. When the turn can't hold the page, the chapter's outline instead. |
   | `search_book` | Where words appear in read text, whole words only: as a phrase, or else passages holding all of them. Each match has its chapter, offset and a snippet. |
   | `xray` | A person or place as of the reader's place: mentions per chapter, who they appear with, and moments |
   | `recap` | Material for a recap of a chapter range: how each chapter opens and leaves off, and who is in it. The agent writes the recap. |
@@ -165,6 +165,12 @@ Typed and spoken requests use the same ones. Definitions: [`tools/acts.rs`](../.
 A chat page without a talk isn't connected to the reader yet, so its turns don't list them.
 
 The words are matched in English and Spanish. A request in another language gets `voice_action_not_asked`.
+
+### Writing in the notebook
+
+Turns in a chat and in a talk also list six tools for the reader's notebook. They work only when the reader's own words ask
+for it, like the tools above. They, their refusals and their languages are described in
+[the notebook](../intelligence/notebook.md#the-agents-tools). A reader's own `wpa_` token doesn't get them.
 
 ## Alternatives considered
 

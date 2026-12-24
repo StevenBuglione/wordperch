@@ -29,7 +29,7 @@ fn problem(message: &Value) -> &Value {
 }
 
 async fn rpc(world: &World, tool: &str) -> (u16, Value) {
-    use wordperch_intelligence_api::providers::turns::Turns as _;
+    use wordperch_providers_api::turns::Turns as _;
     let token = world.script.token.lock().unwrap().clone();
     let desk = super::super::super::super::ai_turns::Desk(std::sync::Arc::downgrade(&world.api));
     let message = json!({"jsonrpc": "2.0", "id": 9, "method": "tools/call",
@@ -229,7 +229,7 @@ pub(in crate::api) async fn reading_too_much() -> (World, String, Vec<Step>) {
     let thread = world.chat_about(ANN, Some("work-long")).await;
     let read = |offset: i32| Step::Call("get_chapter", json!({"chapter": 1, "offset": offset}));
     let mut asked: Vec<Step> = (0..31).map(|at| read((at % 3) * 12_000)).collect();
-    asked.extend([read(34_550), read(0), read(0)]);
+    asked.extend([read(35_240), read(0), read(0)]);
     asked.push(Step::Nothing);
     (world, thread, asked)
 }

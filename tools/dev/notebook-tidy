@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Measures what tidying the notebook costs and judges the notes, on the made-up books in tests/fixtures/notebook-tidy
+# (#330). It calls no model and needs no account: each session has a written answer that stands in for one.
+#
+#   tools/dev/notebook-tidy                           print the size of every request and answer
+#   tools/dev/notebook-tidy --requests DIR            also write each request to DIR/<book>-<session>.json
+#   tools/dev/notebook-tidy --answers DIR             judge a model's answers, DIR/<book>-<session>.json, where present
+#
+# The second table fills the chapters with shuffled words, for the size only. Requests are written as in the first.
+# Tokens are estimated at four bytes each, because no provider's counter runs here.
+#
+# A later session's request holds the notes the earlier answers made. For a live trial, which needs the owner's
+# approval, write the requests, answer the first session of each book, and run it again with both options.
+set -euo pipefail
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --requests) mkdir -p "$2"; WORDPERCH_TIDY_REQUESTS=$(realpath "$2"); export WORDPERCH_TIDY_REQUESTS; shift 2 ;;
+    --answers) WORDPERCH_TIDY_ANSWERS=$(realpath -e "$2"); export WORDPERCH_TIDY_ANSWERS; shift 2 ;;
+    -h | --help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$root"
+exec tools/dev/cargo nextest run -p wordperch-notebook --no-capture -E 'test(measuring)'

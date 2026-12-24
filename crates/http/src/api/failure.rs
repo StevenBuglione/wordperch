@@ -1,4 +1,4 @@
-use wordperch_intelligence_api::providers;
+use wordperch_providers_api as providers;
 
 pub(crate) fn failure_status(code: &str) -> Option<u16> {
     refusals(code)
@@ -9,6 +9,7 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
         .or_else(|| provider_conflicts(code))
         .or_else(|| refused_input(code))
         .or_else(|| music(code))
+        .or_else(|| notebook(code))
         .or_else(|| unreadable_books(code))
         .or_else(|| refused_requests(code))
         .or_else(|| unavailable(code))
@@ -25,6 +26,18 @@ fn a_providers_own(code: &str) -> Option<u16> {
         "sign_in_failed" | "sign_in_code_format" => 422,
         "busy" | "sign_in_busy" | "quota" => 429,
         "unavailable" | "failed" | "not_allowed" => 503,
+        _ => return None,
+    })
+}
+
+fn notebook(code: &str) -> Option<u16> {
+    Some(match code {
+        "notebook_written_by_reader" => 403,
+        "notebook_page_not_found" | "notebook_change_not_found" => 404,
+        "notebook_changed" | "notebook_full" | "notebook_page_full" => 409,
+        "invalid_notebook" | "invalid_notebook_block" | "notebook_too_many_operations" | "notebook_place_required" => {
+            422
+        }
         _ => return None,
     })
 }
@@ -60,7 +73,6 @@ fn refusals(code: &str) -> Option<u16> {
         | "agent_changes_off"
         | "passage_not_read"
         | "voice_owner_only"
-        | "ai_sign_in_on_tv"
         | "intelligence_book_private" => 403,
         _ => return None,
     })
@@ -127,6 +139,9 @@ fn missing(code: &str) -> Option<u16> {
 fn conflicts(code: &str) -> Option<u16> {
     Some(match code {
         "account_exists"
+        | "admin_account_protected"
+        | "last_sign_in_method"
+        | "library_account_in_use"
         | "device_notifications_off"
         | "invitation_limit"
         | "display_pairing_pending"
@@ -136,6 +151,7 @@ fn conflicts(code: &str) -> Option<u16> {
         | "enrichment_conflict"
         | "schedule_changed"
         | "metadata_job_not_retryable"
+        | "ai_task_not_retryable"
         | "metadata_job_fenced"
         | "screen_revision_changed"
         | "clarification_expired"
@@ -204,6 +220,8 @@ fn admin_conflicts(code: &str) -> Option<u16> {
     matches!(
         code,
         "admin_linked_elsewhere"
+            | "last_admin"
+            | "role_needs_sign_in"
             | "admin_needs_password"
             | "admin_code_needed"
             | "admin_not_appointed"

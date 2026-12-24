@@ -1,11 +1,12 @@
 use axum::http::Method;
 
+use super::access::Manner;
 use super::table::{intelligence, pages, segment};
 use super::{
     Api, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant, automations,
     backups, books, catalog, copies, covers, detail, diagnostics, home, jobs, library_setup, limit, marketplace, mcp,
-    metadata, music, opds, owner, plugins, push, readers, reading, reading_apps, signed_in, speech, study, study_ops,
-    updates, voice,
+    metadata, music, note_pages, opds, owner, plugins, push, readers, reading, reading_apps, signed_in, speech, study,
+    study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -17,6 +18,7 @@ pub(super) enum Route {
     SignIn(SignIn),
     SignedIn(signed_in::Route),
     AdminAccess(admin_access::Route),
+    NewPassword,
     Library(Library),
     Linked(Linked),
     Assisted(Assisted),
@@ -29,8 +31,8 @@ pub(super) enum Setup {
     Me,
     Logout,
     Capabilities,
-    KavitaSignIn,
-    Invite,
+    Retired,
+    LibrarySignIn,
     Progress,
     Change,
 }
@@ -68,7 +70,6 @@ pub(super) enum SignIn {
     Admin,
     AdminSave,
     AdminRemove,
-    AdminPassword,
     AdminGroups,
     Methods,
 }
@@ -103,6 +104,7 @@ pub(super) enum Linked {
     Agents(agents::Route),
     Speech(speech::Route),
     Music(music::Route),
+    NotePages(note_pages::Route),
     Backups(backups::Route),
     Copies(copies::Route),
     Alerts(alerts::Route),
@@ -131,6 +133,7 @@ impl Route {
             | Self::SignIn(_)
             | Self::SignedIn(_)
             | Self::AdminAccess(_)
+            | Self::NewPassword
             | Self::Library(_)
             | Self::Linked(_)
             | Self::Assisted(
@@ -151,26 +154,33 @@ impl Route {
         )
     }
 
-    pub(super) const fn mcp(&self) -> bool {
-        matches!(self, Self::Linked(Linked::Mcp(_)))
+    pub(super) const fn answers_for_itself(&self) -> bool {
+        self.mcp() || self.opds() || matches!(self, Self::Setup(Setup::Retired | Setup::LibrarySignIn))
     }
 
-    pub(super) const fn kavita_sign_in(&self) -> bool {
-        matches!(self, Self::Setup(Setup::KavitaSignIn))
+    pub(super) const fn manner(&self) -> Manner {
+        if matches!(self, Self::Assisted(Assisted::Voice(voice::Route::Live))) {
+            Manner::Socket
+        } else {
+            Manner::Request
+        }
+    }
+
+    pub(super) const fn mcp(&self) -> bool {
+        matches!(self, Self::Linked(Linked::Mcp(_)))
     }
 
     pub(super) const fn signs_in(&self) -> bool {
         matches!(
             self,
-            Self::Setup(Setup::KavitaSignIn)
-                | Self::SignIn(
-                    SignIn::OidcCallback
-                        | SignIn::Local(
-                            super::local::Route::Login
-                                | super::local::Route::Enroll
-                                | super::local::Route::Passkey(super::local::Passkey::Authenticate)
-                        )
-                )
+            Self::SignIn(
+                SignIn::OidcCallback
+                    | SignIn::Local(
+                        super::local::Route::Login
+                            | super::local::Route::Enroll
+                            | super::local::Route::Passkey(super::local::Passkey::Authenticate)
+                    )
+            )
         )
     }
 
@@ -193,25 +203,24 @@ impl Devices {
 }
 
 impl<S: Services> Api<S> {
-    pub(super) fn bucket(&self, route: &Route, signing_in: bool) -> Option<&limit::Bucket> {
+    pub(super) fn bucket(&self, route: &Route) -> Option<&limit::Bucket> {
         if route.paired() {
             Some(&self.pairing)
         } else if route.oidc() {
             Some(&self.oidc_limit)
-        } else if signing_in
-            || matches!(
-                route,
-                Route::SignIn(SignIn::Local(
-                    super::local::Route::Login
-                        | super::local::Route::Enroll
-                        | super::local::Route::Recover
-                        | super::local::Route::Passkey(_)
-                ))
-            )
-        {
+        } else if matches!(
+            route,
+            Route::SignIn(SignIn::Local(
+                super::local::Route::Login
+                    | super::local::Route::Enroll
+                    | super::local::Route::Finish
+                    | super::local::Route::Recover
+                    | super::local::Route::Passkey(_)
+            ))
+        ) {
             Some(&self.sign_in)
         } else if matches!(route, Route::AdminAccess(action) if action.proves())
-            || matches!(route, Route::SignedIn(signed_in::Route::EndOthers))
+            || matches!(route, Route::NewPassword | Route::SignedIn(signed_in::Route::EndOthers))
         {
             Some(&self.admin_access)
         } else if route.opds() {
@@ -279,6 +288,7 @@ fn fixed(method: &Method, local: &str) -> Option<Route> {
         (&Method::GET, "setup/status") => Route::Setup(Setup::Status),
         (&Method::POST, "setup/claim") => Route::Setup(Setup::Claim),
         (&Method::GET, "me") => Route::Setup(Setup::Me),
+        (&Method::POST, "me/password") => Route::NewPassword,
         (&Method::POST, "auth/logout") => Route::Setup(Setup::Logout),
         (&Method::GET, "capabilities") => Route::Setup(Setup::Capabilities),
         (&Method::POST, "pairings") => Route::Devices(Devices::PairingCreate),
@@ -307,8 +317,11 @@ fn fixed(method: &Method, local: &str) -> Option<Route> {
         (&Method::POST, "auth/wordperch") => Route::SignIn(SignIn::Local(super::local::Route::Login)),
         (&Method::POST, "auth/recover") => Route::SignIn(SignIn::Local(super::local::Route::Recover)),
         (&Method::POST, "auth/logout-all") => Route::SignIn(SignIn::Local(super::local::Route::Revoke)),
-        (&Method::POST, "auth/kavita") => Route::Setup(Setup::KavitaSignIn),
-        (&Method::POST, "admin/reader-invitations") => Route::Setup(Setup::Invite),
+        (&Method::POST, "me/account") => Route::SignIn(SignIn::Local(super::local::Route::Finish)),
+        (&Method::POST, "auth/kavita") => Route::Setup(Setup::LibrarySignIn),
+        (&Method::POST, "admin/reader-invitations") | (&Method::PUT, "admin/sign-in/password") => {
+            Route::Setup(Setup::Retired)
+        }
         (&Method::GET, "admin/setup") => Route::Setup(Setup::Progress),
         (&Method::POST, "admin/setup") => Route::Setup(Setup::Change),
         (&Method::POST, "admin/keys") => Route::Keys(Keys::AdminCreate),
@@ -321,7 +334,6 @@ fn fixed(method: &Method, local: &str) -> Option<Route> {
         (&Method::GET, "admin/sign-in") => Route::SignIn(SignIn::Admin),
         (&Method::PUT, "admin/sign-in") => Route::SignIn(SignIn::AdminSave),
         (&Method::DELETE, "admin/sign-in") => Route::SignIn(SignIn::AdminRemove),
-        (&Method::PUT, "admin/sign-in/password") => Route::SignIn(SignIn::AdminPassword),
         (&Method::PUT, "admin/sign-in/groups") => Route::SignIn(SignIn::AdminGroups),
         (&Method::GET, "auth/methods") => Route::SignIn(SignIn::Methods),
         _ => return None,
@@ -371,8 +383,14 @@ fn administered(method: &Method, local: &str) -> Found {
     if local.starts_with("me/push/") {
         return Found::of(push::route(method, local).map(|route| Route::Linked(Linked::Push(route))));
     }
+    if local == "me/notebook" || local.starts_with("me/notebook/") {
+        return Found::of(note_pages::route(method, local).map(|route| Route::Linked(Linked::NotePages(route))));
+    }
     if local.starts_with("me/automations") {
         return Found::of(automations::route(method, local).map(|route| Route::Linked(Linked::Automations(route))));
+    }
+    if *method == Method::PUT && local.starts_with("admin/readers/") && local.ends_with("/sign-in") {
+        return Found::Route(Route::Setup(Setup::Retired));
     }
     if let Some(route) = readers::route(method, local) {
         return Found::Route(Route::Library(Library::Readers(route)));

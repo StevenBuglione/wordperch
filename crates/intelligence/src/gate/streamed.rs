@@ -1,14 +1,14 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
-use wordperch_intelligence_api::providers::turns::Used;
 use wordperch_intelligence_api::rules::spaces::KeyFilter;
+use wordperch_providers_api::turns::Used;
 use wordperch_voice_api::LiveTools;
 
 use super::Guard;
-use crate::providers::TaskRequest;
 use crate::tasks::model::Part;
 use crate::tasks::store::Handle;
 use crate::tasks::wire::{Mode, text};
+use wordperch_providers_api::task::TaskRequest;
 
 pub(super) struct Streamed {
     task: Arc<Handle>,

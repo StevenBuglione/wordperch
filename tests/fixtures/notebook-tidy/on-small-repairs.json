@@ -1,0 +1,123 @@
+{
+ "title": "On Small Repairs",
+ "about": "nonfiction",
+ "chapters": [
+  [
+   "My grandmother kept a drawer of things that were nearly mended. There was a cup with its handle glued a little crooked, a watch that ran for an hour at a time, and a pair of spectacles held at the hinge with fuse wire. As a child I thought it was a drawer of failures. It took me thirty years to see that every object in it was in use.",
+   "We talk about repair as if it put things back. It hardly ever does. The mended cup is a different cup. You lift it by the bowl, because you remember the handle, and so does everyone who has been told. A repair adds a fact to a thing, and from then on you have to know the fact in order to use it. That is why other people's mended things are so hard to live with.",
+   "I think this is also why we throw so much away. It is said that we have lost the skill, and we have, but skill can be bought by the hour. What cannot be bought is the knowing. A new kettle asks nothing of you. A mended one asks you to remember that the lid sticks, and to tell your guests."
+  ],
+  [
+   "There is a kind of repair which hides itself, and I used to admire it most. The invisible darn and the matched veneer say that nothing happened here. I now think that they are slightly rude. The person who comes next will find the weak place in the only way that is left to them.",
+   "The honest repair shows. It says: this gave way once, and somebody thought it was worth an evening. I do not mean that it should be decorated. Gold in the cracks is another way of changing the subject. I mean only that the fuse wire was the right colour for fuse wire, and that my grandmother never once apologised for it."
+  ],
+  [
+   "When she died we divided the drawer. My brother took the watch. It still runs for an hour. He winds it when he cooks."
+  ]
+ ],
+ "sessions": [
+  {
+   "length": "short",
+   "upTo": 2,
+   "scraps": [
+    {
+     "chapter": 1,
+     "quote": "A repair adds a fact to a thing",
+     "note": ""
+    },
+    {
+     "chapter": 1,
+     "quote": "What cannot be bought is the knowing",
+     "note": "I never thought of it like that."
+    },
+    {
+     "chapter": 2,
+     "quote": "The honest repair shows",
+     "note": "But I like an invisible darn."
+    }
+   ],
+   "answer": {
+    "about": "nonfiction",
+    "notes": [
+     {
+      "page": "",
+      "title": "A repair adds a fact",
+      "kind": "idea",
+      "text": "Mending doesn't put a thing back. It adds something you have to know in order to use it.",
+      "replaces": "",
+      "scraps": [
+       "s1"
+      ],
+      "quote": "A repair adds a fact to a thing",
+      "links": []
+     },
+     {
+      "page": "",
+      "title": "Why we throw things away",
+      "kind": "idea",
+      "text": "Skill can be bought by the hour. Knowing how a mended thing behaves can't.",
+      "replaces": "",
+      "scraps": [
+       "s2"
+      ],
+      "quote": "What cannot be bought is the knowing",
+      "links": [
+       "n1"
+      ]
+     },
+     {
+      "page": "",
+      "title": "Honest repairs",
+      "kind": "idea",
+      "text": "A repair should show, so that the next person knows where the weak place is.",
+      "replaces": "",
+      "scraps": [
+       "s3"
+      ],
+      "quote": "The honest repair shows",
+      "links": [
+       "n1"
+      ]
+     },
+     {
+      "page": "n3",
+      "title": "",
+      "kind": "idea",
+      "text": "The reader still likes an invisible darn.",
+      "replaces": "",
+      "scraps": [
+       "s3"
+      ],
+      "quote": "",
+      "links": []
+     }
+    ],
+    "story": {
+     "title": "The argument so far",
+     "text": "A repair doesn't restore a thing. It adds a fact that its users have to know, and that knowledge is what people avoid when they buy new. Repairs should therefore show."
+    },
+    "ask": {
+     "text": "What do you own that only you know how to use?",
+     "page": "n1"
+    }
+   },
+   "expects": {
+    "covers": [
+     "fact",
+     "knowing",
+     "show"
+    ],
+    "never": [
+     "watch still",
+     "he cooks"
+    ],
+    "links": [
+     [
+      "Why we throw things away",
+      "A repair adds a fact"
+     ]
+    ]
+   }
+  }
+ ]
+}

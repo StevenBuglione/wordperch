@@ -21,30 +21,35 @@ assistant::asking::trait AskingCalls< D : Db , I : Hosts < D > >::fn record_ask 
 assistant::history::trait HistoryCalls< D : Db , I : Hosts < D > >
 assistant::history::trait HistoryCalls< D : Db , I : Hosts < D > >::fn clear_history (db : & D :: Conn , principal : & str) -> Result < () , D :: Failure >
 assistant::history::trait HistoryCalls< D : Db , I : Hosts < D > >::fn forget_operations (db : & D :: Conn , principal : & str , operations : & [String]) -> Result < () , D :: Failure >
-assistant::models::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Chat { pub title : String , pub question : String , pub history : History , pub about : Option < String > , pub known : Option < String > , pub passages : Vec < String > , pub aloud : Option < crate :: providers :: task :: Aloud > , }
+assistant::models::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Chat { pub title : String , pub question : String , pub history : History , pub about : Option < String > , pub known : Option < String > , pub passages : Vec < String > , pub aloud : Option < wordperch_providers_api :: task :: Aloud > , }
+assistant::models::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Filled { pub answer : Value , pub usage : Usage , }
+assistant::models::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Form { pub task : & 'static str , pub title : String , pub written : Written , pub passages : Vec < String > , pub operation : String , }
+assistant::models::const TIDY: & str
 assistant::models::impl < D : Db , I : Hosts < D > >Runner < '_ , D , I > : Clone
 assistant::models::impl < D : Db , I : Hosts < D > >Runner < '_ , D , I > : Copy
 assistant::models::impl < D : Db , I : Hosts < D > >Runner < '_ , D , I > : std :: fmt :: Debug
 assistant::models::impl < D : Db , I : Hosts < D > >Runner < '_ , D , I >::fn clone (& self) -> Self
 assistant::models::impl < D : Db , I : Hosts < D > >Runner < '_ , D , I >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 assistant::models::pub struct Runner < 'a , D : Db , I : Hosts < D > > { pub gated : crate :: gate :: Gated < 'a , D , I > , pub reader : & 'a str , pub book : Option < & 'a str > , }
-assistant::models::trait Choice< D : Db , I : Hosts < D > >
-assistant::models::trait Choice< D : Db , I : Hosts < D > >::fn gate (& self) -> & crate :: gate :: Choice
-assistant::models::trait Choice< D : Db , I : Hosts < D > >::fn model (& self) -> & str
-assistant::models::trait Choice< D : Db , I : Hosts < D > >::fn picking (self , reader : & str , picked : Option < & str >) -> Self
-assistant::models::trait Choice< D : Db , I : Hosts < D > >::fn profile (& self) -> String
-assistant::models::trait Choice< D : Db , I : Hosts < D > >::fn prose (& self) -> bool
-assistant::models::trait Choice< D : Db , I : Hosts < D > >::fn provider (& self) -> TaskProvider
-assistant::models::trait Choice< D : Db , I : Hosts < D > >::fn route (& self) -> & Arc < I :: AccountRoute >
-assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >
-assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn finish (pending : Pending , drafted : Result < AskDraft , D :: Failure > , strict : bool) -> Result < AskAnswer , D :: Failure >
-assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn looked_up (phase : impl FnOnce (Result < WordDraft , String >) -> Result < () , String > , reply : Result < WordDraft , D :: Failure > ,) -> Result < () , D :: Failure >
-assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn prose (pending : Pending , written : Result < Prose , D :: Failure >) -> Result < AskAnswer , D :: Failure >
-assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn recheck (db : & D :: Conn , reader : & str , book : Option < & str > , choice : Option < & I :: Choice >) -> Result < () , D :: Failure >
-assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn resolve (db : & D :: Conn , reader : & str , book : Option < & str > , task : & str , requested : Option < & str > , routes : & [Arc < I :: AccountRoute >] ,) -> Result < Option < I :: Choice > , D :: Failure >
-assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn run_answer < C : crate :: config :: Config < D > > (runner : & Runner < '_ , D , I > , choice : & I :: Choice , task : & str , brief : & crate :: rules :: ask :: Brief , subject : Option < & str > , operation : Option < & str > ,) -> impl Future < Output = Result < AskDraft , D :: Failure > > + Send
-assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn run_chat < C : crate :: config :: Config < D > > (runner : & Runner < '_ , D , I > , choice : & I :: Choice , chat : Chat , operation : Option < & str > ,) -> impl Future < Output = Result < Prose , D :: Failure > > + Send
-assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > >::fn run_word < C : crate :: config :: Config < D > > (runner : & Runner < '_ , D , I > , choice : & I :: Choice , word : & str , sentence : & str , language : Option < & str > , operation : Option < & str > ,) -> impl Future < Output = Result < WordDraft , D :: Failure > > + Send
+assistant::models::trait Choice< D : Db , P : wordperch_providers_api :: Hosts < D > >
+assistant::models::trait Choice< D : Db , P : wordperch_providers_api :: Hosts < D > >::fn gate (& self) -> & crate :: gate :: Choice
+assistant::models::trait Choice< D : Db , P : wordperch_providers_api :: Hosts < D > >::fn model (& self) -> & str
+assistant::models::trait Choice< D : Db , P : wordperch_providers_api :: Hosts < D > >::fn picking (self , reader : & str , picked : Option < & str >) -> Self
+assistant::models::trait Choice< D : Db , P : wordperch_providers_api :: Hosts < D > >::fn profile (& self) -> String
+assistant::models::trait Choice< D : Db , P : wordperch_providers_api :: Hosts < D > >::fn prose (& self) -> bool
+assistant::models::trait Choice< D : Db , P : wordperch_providers_api :: Hosts < D > >::fn provider (& self) -> TaskProvider
+assistant::models::trait Choice< D : Db , P : wordperch_providers_api :: Hosts < D > >::fn route (& self) -> & Arc < P :: AccountRoute >
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > , P : wordperch_providers_api :: Hosts < D > >
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > , P : wordperch_providers_api :: Hosts < D > >::fn finish (pending : Pending , drafted : Result < AskDraft , D :: Failure > , strict : bool) -> Result < AskAnswer , D :: Failure >
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > , P : wordperch_providers_api :: Hosts < D > >::fn looked_up (phase : impl FnOnce (Result < WordDraft , String >) -> Result < () , String > , reply : Result < WordDraft , D :: Failure > ,) -> Result < () , D :: Failure >
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > , P : wordperch_providers_api :: Hosts < D > >::fn prose (pending : Pending , written : Result < Prose , D :: Failure >) -> Result < AskAnswer , D :: Failure >
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > , P : wordperch_providers_api :: Hosts < D > >::fn recheck (db : & D :: Conn , reader : & str , book : Option < & str > , choice : Option < & Self :: Choice >) -> Result < () , D :: Failure >
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > , P : wordperch_providers_api :: Hosts < D > >::fn resolve (db : & D :: Conn , reader : & str , book : Option < & str > , task : & str , requested : Option < & str > , routes : & [Arc < P :: AccountRoute >] ,) -> Result < Option < Self :: Choice > , D :: Failure >
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > , P : wordperch_providers_api :: Hosts < D > >::fn run_answer < C : crate :: config :: Config < D > > (runner : & Runner < '_ , D , I > , choice : & Self :: Choice , task : & str , brief : & crate :: rules :: ask :: Brief , subject : Option < & str > , operation : Option < & str > ,) -> impl Future < Output = Result < AskDraft , D :: Failure > > + Send
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > , P : wordperch_providers_api :: Hosts < D > >::fn run_chat < C : crate :: config :: Config < D > > (runner : & Runner < '_ , D , I > , choice : & Self :: Choice , chat : Chat , operation : Option < & str > ,) -> impl Future < Output = Result < Prose , D :: Failure > > + Send
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > , P : wordperch_providers_api :: Hosts < D > >::fn run_form < C : crate :: config :: Config < D > > (runner : & Runner < '_ , D , I > , choice : & Self :: Choice , form : Form ,) -> impl Future < Output = Result < Filled , D :: Failure > > + Send
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > , P : wordperch_providers_api :: Hosts < D > >::fn run_word < C : crate :: config :: Config < D > > (runner : & Runner < '_ , D , I > , choice : & Self :: Choice , word : & str , sentence : & str , language : Option < & str > , operation : Option < & str > ,) -> impl Future < Output = Result < WordDraft , D :: Failure > > + Send
+assistant::models::trait ModelsCalls< D : Db , I : Hosts < D > , P : wordperch_providers_api :: Hosts < D > >::type type Choice : Choice < D , P > ;
 assistant::offer::# [derive (Debug , Clone , Copy)] pub struct Bound < 'a > { pub session : & 'a str , pub book : & 'a str , pub name : & 'a str , pub edition : & 'a str , pub href : & 'a str , pub end : i32 , pub profile : & 'a str , pub preferences : i64 , pub privacy : i64 , }
 assistant::offer::# [derive (Debug , Clone , PartialEq , Eq , serde :: Serialize , serde :: Deserialize)] # [serde (deny_unknown_fields)] pub struct Offer { pub model : String , pub proof : String , }
 assistant::offer::trait OfferCalls< D : Db , I : Hosts < D > >
@@ -54,6 +59,7 @@ assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >
 assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >::fn behind < C : Config < D > > (db : & D :: Conn , principal : & str , book : & str) -> Result < bool , D :: Failure >
 assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >::fn read_scope < C : Config < D > > (db : & D :: Conn , principal : & str , edition : & str , book : & str) -> Result < Scope , D :: Failure >
 assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >::fn recap < C : Config < D > > (db : & D :: Conn , principal : & str , book : & str) -> Result < RecapScopes , D :: Failure >
+assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >::fn unread (db : & D :: Conn , edition : & str , read : & BTreeMap < String , i32 >) -> Result < String , D :: Failure >
 assistant::turns::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Receipt { pub action : String , # [serde (default)] pub applied_wpm : Option < i32 > , # [serde (default)] pub chosen_series_id : Option < String > , # [serde (default)] pub chosen_edition_id : Option < String > , # [serde (default)] pub chosen_href : Option < String > , # [serde (default)] pub presentation_revision : Option < i32 > , # [serde (default)] pub cancelled : bool , }
 assistant::turns::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct TurnRequest { pub query : String , # [serde (default)] pub edition_id : Option < String > , # [serde (default)] pub href : String , # [serde (default)] pub offset : i32 , # [serde (default)] pub screen_revision : i32 , # [serde (default)] pub target_display_id : Option < String > , # [serde (default)] pub pending_turn_id : Option < String > , # [serde (default)] pub temporary_chapter_href : Option < String > , # [serde (default = "jeff")] pub assistant_name : String , # [serde (default)] pub operation_id : Option < String > , # [serde (default)] pub available_candidates : Vec < CandidateOption > , }
 assistant::turns::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct CandidateOption { pub option_id : String , pub ordinal : i32 , pub label : String , # [serde (default)] pub series_id : Option < String > , # [serde (default)] pub edition_id : Option < String > , # [serde (default)] pub href : Option < String > , # [serde (default)] pub requested_wpm : Option < i32 > , }
@@ -66,29 +72,24 @@ assistant::turns::trait TurnsCalls< D : Db , I : Hosts < D > >::fn run_turn < C 
 catalog::# [derive (Debug , Clone , Default , PartialEq , Eq , serde :: Deserialize)] # [serde (deny_unknown_fields)] pub struct Favorites { # [serde (default)] pub favorites : Vec < ModelChoice > , }
 catalog::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Models { pub accounts : Vec < ModelAccount > , pub defaults : Vec < (String , ModelChoice) > , pub favorites : Vec < ModelChoice > , pub recent : Vec < ModelChoice > , }
 catalog::# [derive (Debug , Clone , Default)] pub struct Inputs < 'a > { pub options : & 'a [ModelOption] , pub settings : Option < & 'a Preferences > , pub automatic : Option < & 'a str > , pub chosen : & 'a [(String , ModelChoice)] , pub recent : & 'a [ModelChoice] , pub choosers : & 'a [String] , pub listed : Option < & 'a HashMap < String , Vec < Model > > > , pub open_router : & 'a [Model] , }
-catalog::# [derive (Debug , Clone , PartialEq , Eq)] # [expect (clippy :: struct_excessive_bools , reason = "the model's features, as the menu lists them")] pub struct Model { pub id : String , pub label : String , pub hint : Option < String > , pub description : Option < String > , pub context : Option < i32 > , pub reasoning : bool , pub tools : bool , pub vision : bool , pub free : bool , pub price : Option < String > , pub section : Option < String > , }
 catalog::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ModelAccount { pub id : String , pub provider : String , pub label : String , pub monogram : String , pub account : Option < String > , pub cost_line : String , pub privacy_line : String , pub free : bool , pub models : Vec < Model > , }
-catalog::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ModelOption { pub id : String , pub label : String , pub service : String , pub destination : String , pub tasks : Vec < String > , pub status : String , pub billing : String , }
-catalog::const CHATGPT_CHOOSES: & str
 catalog::const PAID_OFF: & str
 catalog::fn account (option : & ModelOption) -> ModelAccount
-catalog::fn account_of (charge : & str) -> & 'static str
 catalog::fn capitalized (text : & str) -> String
 catalog::fn destination (recipient : & str) -> String
 catalog::fn hint (status : & str) -> Option < String >
 catalog::fn monogram (service : & str) -> String
 catalog::fn of (inputs : & Inputs < '_ >) -> Models
 catalog::fn open_router_account (option : & ModelOption , settings : & Preferences , listed : & [Model]) -> ModelAccount
-catalog::fn shown (model : & str) -> & str
 catalog::impl Favorites : Wire
 catalog::impl Favorites::fn wire (& self , mode : Mode) -> Value
 catalog::impl Model : Wire
-catalog::impl Model::fn named (id : & str , label : & str , free : bool , section : Option < & str >) -> Self
 catalog::impl Model::fn wire (& self , mode : Mode) -> Value
 catalog::impl ModelAccount : Wire
 catalog::impl ModelAccount::fn wire (& self , mode : Mode) -> Value
 catalog::impl Models : Wire
 catalog::impl Models::fn wire (& self , mode : Mode) -> Value
+catalog::pub use wordperch_providers_api :: catalog :: { CHATGPT_CHOOSES , Model , ModelOption , account_of , shown } ;
 catalog::trait OpenRouterList< D : Db , I : Hosts < D > >
 catalog::trait OpenRouterList< D : Db , I : Hosts < D > >::fn all (& self) -> impl Future < Output = Option < Vec < Model > > > + Send
 config::trait Config< D : Db >
@@ -119,10 +120,7 @@ contract::fn a_sweep_with_nothing_running_marks_nothing < D , I > (db : & D :: C
 contract::fn an_unknown_provider_is_refused < D , I > (db : & D :: Conn) -> Result < () , String > where D : Db , I : Hosts < D > + ConsentsCalls < D , I > , D :: Failure : Debug ,
 contract::fn spend_limits_follow_whether_the_provider_is_metered < D , I > (db : & D :: Conn) -> Result < () , String > where D : Db , I : Hosts < D > + ConsentsCalls < D , I > , D :: Failure : Debug ,
 gate::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Ticket { pub needs_confirmation : bool , pub confirmed : bool , }
-gate::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Usage { pub input_units : Option < i64 > , pub output_units : Option < i64 > , pub cost : Option < i64 > , pub currency : Option < String > , pub estimated : bool , pub reference : Option < String > , pub model : Option < String > , }
-gate::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outcome { Finished (Usage) , Rejected (Usage) , Reconciled (Usage) , Refused , Unsent , Unknown , }
 gate::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Choice { pub route : Route , pub model : String , pub preferences : i64 , pub book : i64 , pub task : String , }
-gate::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Route { pub id : String , pub charge : String , pub paid : bool , pub free_terms : bool , pub provider : TaskProvider , pub recipient : String , }
 gate::# [derive (Debug , Clone)] pub struct Call { pub reader : String , pub book : Option < String > , pub task : String , pub choice : Choice , pub operation : Option < String > , pub title : Option < String > , pub compares : Option < (String , Ticket) > , pub study : Option < Arc < dyn Dispatch > > , }
 gate::const DAY: i64
 gate::const MONTH: i64
@@ -143,19 +141,14 @@ gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >::fn quote (db : & D 
 gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >::fn report (db : & D :: Conn , reader : & str , id : & str , end : Option < (& str , i64) > , usage : & Usage ,) -> Result < bool , D :: Failure >
 gate::ledger::trait LedgerCalls< D : Db , I : Hosts < D > >::fn settle (db : & D :: Conn , reader : & str , id : & str , state : & str , now : i64) -> Result < bool , D :: Failure >
 gate::pub struct Gated < 'a , D : Db , I : Hosts < D > > { pub tasks : & 'a Arc < I :: Tasks > , pub current : Option < & 'a Arc < I :: Handle > > , pub link : Option < & 'a Link > , pub library : & 'a dyn Library < D > , pub runs : bool , }
-gate::trait Account< D : Db , I : Hosts < D > >
-gate::trait Account< D : Db , I : Hosts < D > >::fn run < 'a > (& 'a self , reader : & 'a str , request : TaskRequest , receipt : & 'a dyn Receipt < D , I > ,) -> Pin < Box < dyn Future < Output = Result < TaskResult , D :: Failure > > + Send + 'a > >
+gate::pub use wordperch_providers_api :: gate :: { Account , Outcome , Receipt , Route , Usage } ;
 gate::trait Dispatch
 gate::trait Dispatch::fn dispatch_now (& self)
+gate::trait Held< D : Db , I : Hosts < D > >
+gate::trait Held< D : Db , I : Hosts < D > >::fn task (& self) -> & Arc < I :: Handle >
 gate::trait Library< D : Db >
 gate::trait Library< D : Db >::fn book_title < 'a > (& 'a self , reader : & 'a str , book : & 'a str ,) -> Pin < Box < dyn Future < Output = Result < String , D :: Failure > > + Send + 'a > >
 gate::trait Library< D : Db >::fn evidence (& self , db : & D :: Conn) -> Result < () , D :: Failure >
-gate::trait Receipt< D : Db , I : Hosts < D > >
-gate::trait Receipt< D : Db , I : Hosts < D > >::fn ceiling (& self) -> Option < i64 >
-gate::trait Receipt< D : Db , I : Hosts < D > >::fn reference (& self , id : & str)
-gate::trait Receipt< D : Db , I : Hosts < D > >::fn sending (& self) -> Pin < Box < dyn Future < Output = Result < () , D :: Failure > > + Send + '_ > >
-gate::trait Receipt< D : Db , I : Hosts < D > >::fn settle (& self , outcome : Outcome)
-gate::trait Receipt< D : Db , I : Hosts < D > >::fn task (& self) -> & Arc < I :: Handle >
 generation::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Overflow ;
 generation::const MAX_REPLY: usize
 generation::const OVERFLOW: & str
@@ -177,144 +170,6 @@ preferences::impl Preferences::fn default () -> Self
 preferences::impl Preferences::fn encode (& self) -> String
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >::fn read (db : & D :: Conn , reader : & str) -> Result < Stored , D :: Failure >
-providers::# [derive (Debug , Clone , Copy , PartialEq , Eq , Hash)] pub enum Problem { SignedOut , Account , Cancelled , Unavailable , Failed , SignInFailed , SignInCodeFormat , SignInSetting , Unsupported , Credit , OutcomeUnknown , Quota , NotAllowed , }
-providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum AccountStatus { SignedOut , Connected , OtherAccount , }
-providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Disconnection { Removed , Unconfirmed , }
-providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Surface { Web , Phone , Tablet , Desktop , Tv , }
-providers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Capability { pub task : & 'static str , pub prose : bool , }
-providers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Declaration { pub id : Text , pub label : Text , pub recipient : Text , pub payer : Text , pub tasks : Vec < Capability > , pub cost : Text , pub data_handling : Text , pub monogram : Option < Text > , pub via : Option < Text > , }
-providers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Failure { pub problem : Problem , pub detail : Option < String > , }
-providers::accounts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Answer { Waiting , Given (bool) , Passed (bool) , Elsewhere , }
-providers::accounts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub version : String , pub vendor : String , pub points : Vec < String > , pub links : Vec < (String , String) > , pub label : String , pub about : String , pub reach : String , pub answer : Answer , }
-providers::accounts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct OwnerVoice { pub id : String , pub name : String , pub vendor : String , pub reason : String , pub points : Vec < String > , pub version : String , pub reader : Option < String > , }
-providers::accounts::impl < D : Db , I : Hosts < D > >Entry < D , I > : Clone
-providers::accounts::impl < D : Db , I : Hosts < D > >Entry < D , I > : std :: fmt :: Debug
-providers::accounts::impl < D : Db , I : Hosts < D > >Entry < D , I >::fn clone (& self) -> Self
-providers::accounts::impl < D : Db , I : Hosts < D > >Entry < D , I >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
-providers::accounts::pub struct Entry < D : Db , I : Hosts < D > > { pub id : Text , pub label : Text , pub domain : Text , pub connections : Arc < I :: ReaderProviders > , pub method : & 'static str , pub slot : Option < wordperch_accounts_api :: vault :: Slot > , pub not_for : NotForFn , pub harness : Option < Text > , pub cost : Option < Text > , pub data_handling : Option < Text > , }
-providers::accounts::pub type NotForFn = Arc < dyn Fn (& str) -> Option < & 'static str > + Send + Sync > ;
-providers::accounts::trait Accounts< D : Db , I : Hosts < D > >
-providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn allow_owner_voice (& self , id : & str , reader : & str , agreed : & str) -> Result < () , D :: Failure >
-providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn answer_question (& self , id : & str , reader : & str , owner : bool , version : & str , choice : bool ,) -> Result < () , D :: Failure >
-providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn end_owner_voice (& self , id : & str) -> Result < () , D :: Failure >
-providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn entries (& self) -> Result < Vec < Entry < D , I > > , D :: Failure >
-providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn get (& self , id : & str) -> Result < Entry < D , I > , D :: Failure >
-providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn owner_voices (& self) -> Result < Vec < OwnerVoice > , D :: Failure >
-providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn question (& self , id : & str , reader : & str , owner : bool) -> Result < Option < Asked > , D :: Failure >
-providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn routes (& self) -> Result < Vec < Arc < I :: AccountRoute > > , D :: Failure >
-providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn voices (& self) -> impl Future < Output = Vec < Arc < dyn VoiceAgent > > > + Send
-providers::accounts::trait Accounts< D : Db , I : Hosts < D > >::fn waiting_owner_voices (& self , reader : & str , owns : bool ,) -> impl Future < Output = Result < Vec < OwnerVoice > , D :: Failure > > + Send
-providers::codes::fn code (provider : & str , suffix : & str) -> & 'static str
-providers::codes::fn neutral (code : & str) -> Option < & 'static str >
-providers::codes::fn suffix (code : & str) -> Option < & 'static str >
-providers::codex::# [derive (Debug , Clone , Copy)] pub struct Times { pub prompt : Duration , pub sign_in : Duration , pub run : Duration , pub disconnect : Duration , pub unused : Duration , }
-providers::codex::impl Times : Default
-providers::codex::impl Times::fn default () -> Self
-providers::codex::trait CodexProvider< D : Db , I : Hosts < D > >
-providers::codex::trait CodexProvider< D : Db , I : Hosts < D > >::fn models (& self , reader : & str) -> Vec < (String , String) >
-providers::codex::trait CodexProvider< D : Db , I : Hosts < D > >::fn status < 'a > (& 'a self , reader : & 'a str ,) -> impl Future < Output = Result < crate :: providers :: AccountStatus , crate :: providers :: Failure > > + Send + 'a
-providers::impl AccountStatus::const fn wire (self) -> & 'static str
-providers::impl Declaration::fn task_names (& self) -> Vec < String >
-providers::impl Failure : std :: error :: Error
-providers::impl Failure : std :: fmt :: Display
-providers::impl Failure::const fn new (problem : Problem) -> Self
-providers::impl Failure::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
-providers::impl Failure::fn with (problem : Problem , detail : impl Into < String >) -> Self
-providers::impl Problem::const fn refusal (self) -> bool
-providers::impl Problem::const fn wire (self) -> & 'static str
-providers::impl Surface::fn of (header : Option < & str >) -> Self
-providers::pub type BoxFuture < 'a , T > = Pin < Box < dyn Future < Output = T > + Send + 'a > > ;
-providers::pub type Text = Cow < 'static , str > ;
-providers::pub use codes :: code ;
-providers::readers::# [derive (Clone , PartialEq , Eq)] pub struct Pending { pub id : String , pub authorize_url : String , pub domain : String , pub expires_at : i64 , pub user_code : Option < String > , }
-providers::readers::# [derive (Clone , PartialEq , Eq)] pub struct QrReference { pub reference : String , pub expires_at : i64 , }
-providers::readers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Agreement { NotGiven , Outdated , Given , }
-providers::readers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Disclosure { pub version : String , pub adults_only : bool , pub points : Vec < String > , pub manage : Option < String > , }
-providers::readers::impl Pending : std :: fmt :: Debug
-providers::readers::impl Pending::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
-providers::readers::impl QrReference : std :: fmt :: Debug
-providers::readers::impl QrReference::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn agree (& self , reader : & str , version : & str , adult : bool) -> Result < () , D :: Failure >
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn agreement (& self , reader : & str) -> Result < Agreement , D :: Failure >
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn begin (& self , reader : & str , surface : Surface) -> impl Future < Output = Result < Pending , D :: Failure > > + Send
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn cancel (& self , reader : & str)
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn cancel_sign_in (& self , reader : & str , flow : & str)
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn complete (& self , reader : & str , surface : Surface , flow : & str , code : & str ,) -> impl Future < Output = Result < AccountStatus , D :: Failure > > + Send
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn declaration (& self) -> & Declaration
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn disclosure (& self) -> Option < & Disclosure >
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn disconnect (& self , reader : & str) -> impl Future < Output = Result < bool , D :: Failure > > + Send
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn handoff (& self , reader : & str , surface : Surface) -> Result < QrReference , D :: Failure >
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn progress (& self , reader : & str , flow : & str) -> & 'static str
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn redeem (& self , reader : & str , surface : Surface , reference : & str ,) -> impl Future < Output = Result < Pending , D :: Failure > > + Send
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn run (& self , reader : & str , request : TaskRequest , receipt : & dyn Receipt < D , I > ,) -> impl Future < Output = Result < TaskResult , D :: Failure > > + Send
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn status (& self , reader : & str) -> impl Future < Output = Result < AccountStatus , D :: Failure > > + Send
-providers::readers::trait ReaderProviders< D : Db , I : Hosts < D > >::fn usage (& self , reader : & str , reference : & str) -> impl Future < Output = Option < Usage > > + Send
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn choice_id (& self) -> String
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn chooses_model (& self) -> bool
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn connections (& self) -> & Arc < I :: ReaderProviders >
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn declaration (& self) -> & Declaration
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn entry (& self) -> & crate :: providers :: accounts :: Entry < D , I >
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn free (& self) -> bool
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn gate (& self , reader : & str , model : & str) -> gate :: Route
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn id (& self) -> & str
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn learn_models (& self , reader : & str) -> impl Future < Output = () > + Send
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn models (& self , reader : & str) -> Vec < Model >
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn option (& self , state : & str) -> ModelOption
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn provider (& self , reader : & str , model : & str) -> TaskProvider
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn run (& self , reader : & str , request : TaskRequest , receipt : & dyn Receipt < D , I > ,) -> impl Future < Output = Result < TaskResult , D :: Failure > > + Send
-providers::routes::trait AccountRoute< D : Db , I : Hosts < D > >::fn tasks (& self) -> Vec < String >
-providers::task::# [derive (Clone)] pub struct TaskRequest { pub reader : String , pub task : String , pub passages : Vec < String > , pub language : String , pub model : Option < String > , pub locator : Option < String > , pub question : Option < String > , pub earlier : Vec < Turn > , pub left_out : usize , pub about : Option < String > , pub known : Option < String > , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub tools : Vec < String > , pub subject : Option < String > , pub word : Option < String > , pub translate_to : Option < String > , pub study : Option < StudySpec > , pub max_cost : Option < i64 > , pub prose : bool , pub aloud : Option < Aloud > , pub on_reference : TextFn , pub on_text : TextFn , pub on_reasoning : ReasoningFn , pub on_tool : ToolFn , pub progress : Option < ProgressFn > , }
-providers::task::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum AnswerForm { SummarySources , TrailSummary , Recall , Compare , TrailPractice , SourcesPractice , }
-providers::task::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Draft { Explanation { meaning : String , evidence : String , } , Question { question : String , quote : String , } , Summary { summary : String , quote : String , } , Answer { title : String , subtitle : String , facts : Vec < String > , because : String , citations : Vec < Citation > , follow_ups : Vec < String > , form : Option < AnswerForm > , } , Entity { name : String , role : String , description : String , facts : Vec < String > , citations : Vec < Citation > , } , Definition { part_of_speech : String , definition : String , translation : String , sentence : String , } , StudySet (Vec < StudyItem >) , Prose { text : String , reasoning : String , } , }
-providers::task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Citation { pub passage : i64 , pub label : String , }
-providers::task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct StudyItem { pub passage : i64 , pub kind : String , pub point : String , pub prompt : String , pub quote : String , }
-providers::task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct StudySpec { pub mode : String , pub count : i32 , pub lens : Option < String > , pub depth : Option < String > , pub focus : Vec < String > , }
-providers::task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct TaskResult { pub draft : Draft , pub usage : Usage , }
-providers::task::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Turn { pub by_reader : bool , pub model : Option < String > , pub text : String , }
-providers::task::# [derive (Debug , Clone)] pub struct Aloud { pub guide : String , pub tools : Arc < dyn wordperch_voice_api :: LiveTools > , }
-providers::task::fn check (request : & TaskRequest , draft : Draft) -> Result < Draft , Failure >
-providers::task::impl Aloud : Eq
-providers::task::impl Aloud : PartialEq
-providers::task::impl Aloud::fn eq (& self , other : & Self) -> bool
-providers::task::impl TaskRequest : std :: fmt :: Debug
-providers::task::impl TaskRequest::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
-providers::task::impl TaskRequest::fn new (reader : & str , task : & str , passages : Vec < String >) -> Self
-providers::task::impl TaskRequest::fn patience (& self , own : Duration) -> Duration
-providers::task::impl TaskRequest::fn turn (& self) -> ToolTurn
-providers::task::pub type ProgressFn = Arc < dyn Fn (& Draft) + Send + Sync > ;
-providers::task::pub type ReasoningFn = Arc < dyn Fn (& str , bool) + Send + Sync > ;
-providers::task::pub type TextFn = Arc < dyn Fn (& str) + Send + Sync > ;
-providers::trait AccountProvider
-providers::trait AccountProvider::fn begin_sign_in < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < Box < dyn SignIn > , Failure > >
-providers::trait AccountProvider::fn declaration (& self) -> & Declaration
-providers::trait AccountProvider::fn disconnect < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < Disconnection , Failure > >
-providers::trait AccountProvider::fn run (& self , request : task :: TaskRequest) -> BoxFuture < '_ , Result < task :: TaskResult , Failure > >
-providers::trait AccountProvider::fn status < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < AccountStatus , Failure > >
-providers::trait AccountProvider::fn usage < 'a > (& 'a self , _reader : & 'a str , _reference : & 'a str ,) -> BoxFuture < 'a , Result < Option < crate :: gate :: Usage > , Failure > >
-providers::trait SignIn
-providers::trait SignIn::fn authorize_url (& self) -> & str
-providers::trait SignIn::fn cancel (& self)
-providers::trait SignIn::fn domain (& self) -> & str
-providers::trait SignIn::fn finished (& self) -> Option < bool >
-providers::trait SignIn::fn prepare (& self , pasted : & str) -> Result < String , Failure >
-providers::trait SignIn::fn submit (& self , code : String) -> BoxFuture < '_ , Result < AccountStatus , Failure > >
-providers::trait SignIn::fn user_code (& self) -> Option < & str >
-providers::turns::# [derive (Clone , Default , PartialEq , Eq)] pub struct Opened { pub token : String , pub names : Vec < String > , }
-providers::turns::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Limit { Steps , Text , }
-providers::turns::# [derive (Debug , Clone , Default)] pub struct Turn { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub id : String , pub live : Option < Arc < dyn LiveTools > > , pub passage : Option < String > , pub spoken : bool , }
-providers::turns::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Used { pub call : ToolCall , pub spent : Option < Limit > , }
-providers::turns::const SERVER: & str
-providers::turns::const TURN_SECONDS: u64
-providers::turns::impl Opened : std :: fmt :: Debug
-providers::turns::impl Opened::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
-providers::turns::pub type ToolFn = Arc < dyn Fn (Used) + Send + Sync > ;
-providers::turns::trait Turns
-providers::turns::trait Turns::fn answer (& self , authorization : String , body : String) -> BoxFuture < 'static , (u16 , String) >
-providers::turns::trait Turns::fn close (& self , token : & str)
-providers::turns::trait Turns::fn open (& self , turn : Turn , used : ToolFn) -> Opened
-providers::turns::trait Turns::fn renew (& self , token : & str)
 rules::ahead::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Writing { # [default] Unreadable , Nothing , Latin , Other , WithoutCapitals , Chinese , Japanese , WithoutSpaces , }
 rules::ahead::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Word < 'a > { pub at : usize , pub said : & 'a str , pub opens : bool , }
 rules::ahead::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ahead { pub names : HashSet < String > , pub capital_nouns : bool , pub runs : Arc < HashSet < u64 > > , pub writing : Writing , }
@@ -357,9 +212,10 @@ rules::ask::pub use plan :: { Intent , Plan , PlannedQuiz , QuizItem , plan_pass
 rules::ask::pub use quiz :: { Challenge , SourceRequest , StudySource , challenges , study_sources } ;
 rules::ask::pub use search :: ask_passages ;
 rules::ask::pub use terms :: { Position , ask_position , ask_subjects , ask_terms } ;
+rules::book_tools::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Page { pub chars : i32 , pub bytes : Option < u32 > , }
 rules::book_tools::# [derive (Debug , Clone , PartialEq)] pub struct Told { pub json : Value , pub count : i32 , pub summary : String , }
 rules::book_tools::const UNTRUSTED: & str
-rules::book_tools::fn chapter (scope : & Scope , chapter : i32 , offset : i32 , page : i32 , room : i32) -> Result < Told , Failure >
+rules::book_tools::fn chapter (scope : & Scope , chapter : i32 , offset : i32 , page : Page , room : i32) -> Result < Told , Failure >
 rules::book_tools::fn chapters (scope : & Scope , total : i32) -> Result < Told , Failure >
 rules::book_tools::fn many (n : i32 , one : & str , several : & str) -> String
 rules::book_tools::fn size (json : & Value) -> i32
@@ -389,6 +245,9 @@ rules::names::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Hit { pub n
 rules::names::# [derive (Debug , Clone)] pub struct NameIndex { pub hits : Vec < Hit > , places : HashSet < String > , }
 rules::names::impl NameIndex::fn kind (& self , name : & str) -> & 'static str
 rules::names::impl NameIndex::fn new (passages : & [Passage]) -> Self
+rules::page_talk::fn answers_about_writing (asked : & str , question : & str , said : & str) -> bool
+rules::page_talk::fn asks_to_write (said : & str) -> bool
+rules::page_talk::fn writes_on_a_page (said : & str) -> bool
 rules::pages::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct ChapterSize { pub number : i32 , pub from : usize , pub size : usize , }
 rules::pages::# [derive (Debug , Clone , Default)] pub struct Pages { starts : Vec < usize > , chapters : BTreeMap < i32 , ChapterSize > , whole : usize , }
 rules::pages::# [derive (Debug , Clone , PartialEq)] pub struct Slice { pub chapter : i32 , pub at : f64 , pub much : f64 , }
@@ -518,7 +377,9 @@ settings::impl AiOptions::fn read (var : & impl Fn (& str) -> Option < String >)
 settings::impl Providers::fn read (var : & impl Fn (& str) -> Option < String >) -> Self
 settings::trait SettingsCalls< D : Db , I : Hosts < D > >
 settings::trait SettingsCalls< D : Db , I : Hosts < D > >::fn chosen_providers (db : & D :: Conn) -> Result < Vec < String > , D :: Failure >
+settings::trait SettingsCalls< D : Db , I : Hosts < D > >::fn claude_readers (db : & D :: Conn) -> Result < bool , D :: Failure >
 settings::trait SettingsCalls< D : Db , I : Hosts < D > >::fn codex_operator (db : & D :: Conn) -> Result < Option < String > , D :: Failure >
+settings::trait SettingsCalls< D : Db , I : Hosts < D > >::fn codex_voice (db : & D :: Conn) -> Result < Option < String > , D :: Failure >
 settings::trait SettingsCalls< D : Db , I : Hosts < D > >::fn read (db : & D :: Conn , providers : & Providers) -> Result < Body , D :: Failure >
 settings::trait SettingsCalls< D : Db , I : Hosts < D > >::fn reader_open_code (db : & D :: Conn) -> Result < ReaderOpenCode , D :: Failure >
 settings::trait SettingsCalls< D : Db , I : Hosts < D > >::fn write < C : Config < D > > (tx : & D :: Tx < '_ > , change : & Change , reader : Option < & str > , now : i64) -> Result < bool , D :: Failure >
@@ -529,6 +390,7 @@ spaces::# [derive (Debug , Clone , Copy)] pub struct Reading < 'a > { pub chat :
 spaces::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ledger { pub reader : String , pub thread : String , pub question : String , pub cites : Vec < Cite > , pub items : Vec < String > , pub kept : usize , pub used : Vec < Used > , }
 spaces::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Shelf { pub known : Vec < Known > , pub later : i64 , pub archived_chats : i64 , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Space { Book (String) , }
+spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub message : String , pub thread : String , pub text : String , pub chapter : Option < i64 > , pub created_at : i64 , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Cite { pub thread : String , pub message : String , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Fence { pub book : String , pub edition : String , pub section : i32 , pub offset : i32 , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Known { pub id : String , pub text : String , pub kind : String , pub by_reader : bool , pub created_at : i64 , pub updated_at : i64 , pub sources : Vec < Source > , }
@@ -562,8 +424,10 @@ spaces::impl Space::fn id (& self) -> & str
 spaces::impl Subject::const fn as_str (self) -> & 'static str
 spaces::pub type SharedLedger = Arc < Mutex < Ledger > > ;
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >
+spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn asked (db : & D :: Conn , reader : & str , book : & str , fence : Option < & Fence >) -> Result < Vec < Asked > , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn book_of_chat (db : & D :: Conn , reader : & str , thread : & str) -> Result < Option < String > , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn brief (db : & D :: Conn , space : & Space , fence : Option < & Fence > , ledger : & mut Ledger , now : i64 ,) -> Result < Option < String > , D :: Failure >
+spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn carried < C : Config < D > > (db : & D :: Conn , from : & Fence , edition : & str) -> Result < Option < (i32 , i32) > , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn chat_books (db : & D :: Conn , reader : & str) -> Result < Vec < String > , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn correct < C : Config < D > > (db : & D :: Conn , reader : & str , item : & str , text : & str , now : i64) -> Result < Known , D :: Failure >
 spaces::trait SpacesCalls< D : Db , I : Hosts < D > >::fn fence < C : Config < D > > (db : & D :: Conn , reader : & str , book : & str) -> Result < Option < Fence > , D :: Failure >
@@ -592,7 +456,7 @@ study::model::fn lines (items : Vec < StudyItem >) -> StudyDraft
 study::model::fn partial (task : & TaskRequest , draft : & Draft) -> Option < StudyDraft >
 study::model::fn task_request (reader : & str , request : & StudyRequest , sources : & [StudySource] , weak : & [String]) -> TaskRequest
 study::model::trait ModelCalls< D : Db , I : Hosts < D > >
-study::model::trait ModelCalls< D : Db , I : Hosts < D > >::fn written < C : Config < D > > (gated : & Gated < '_ , D , I > , account : & dyn Account < D , I > , call : Call , task : TaskRequest ,) -> impl Future < Output = Result < StudyDraft , D :: Failure > > + Send
+study::model::trait ModelCalls< D : Db , I : Hosts < D > >::fn written < C : Config < D > > (gated : & Gated < '_ , D , I > , account : & dyn Account < D > , call : Call , task : TaskRequest ,) -> impl Future < Output = Result < StudyDraft , D :: Failure > > + Send
 study::operations::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Owner < 'a > { pub reader : & 'a str , pub session : & 'a str , }
 study::operations::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct StudyCost { pub currency : Option < String > , pub estimate : Option < i64 > , pub ceiling : Option < i64 > , pub free : bool , }
 study::operations::# [derive (Debug , Clone , PartialEq , Eq , Hash , serde :: Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Save { pub operation_id : String , pub block : i32 , pub format : String , }
@@ -670,7 +534,6 @@ tasks::model::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct T
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Queue { pub position : i32 , pub reason : String , # [serde (default)] pub after_task : Option < String > , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Sent { # [serde (default)] pub passages : i32 , # [serde (default)] pub notes : i32 , pub destination : String , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Step { pub kind : StepKind , pub label : String , pub at : i64 , # [serde (default)] pub ended_at : Option < i64 > , # [serde (default)] pub done_label : Option < String > , # [serde (default)] pub count : Option < i32 > , }
-tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct TaskProvider { pub id : String , # [serde (deserialize_with = "known_label")] pub label : String , pub monogram : String , # [serde (default)] pub account : Option < String > , # [serde (default , deserialize_with = "known_model")] pub model : Option < String > , # [serde (default , deserialize_with = "known_carrier")] pub via : Option < String > , # [serde (default)] pub free : bool , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Hash , Deserialize)] # [serde (deny_unknown_fields)] pub struct ModelChoice { pub account : String , # [serde (default)] pub model : Option < String > , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Refusal { pub reason : String , pub code : String , pub message : String , pub book : Option < String > , pub used : Option < i32 > , pub limit : Option < i32 > , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Task { pub id : String , pub kind : TaskKind , pub status : Status , pub origin : Origin , pub title : String , pub book : Option < String > , pub book_title : Option < String > , pub thread : Option < String > , pub message : Option < String > , pub provider : Option < TaskProvider > , pub steps : Vec < Step > , pub started_at : i64 , pub finished_at : Option < i64 > , pub problem : Option < String > , pub error : Option < TaskError > , pub refusal : Option < Refusal > , pub stopped_by : Option < String > , pub cancellable : bool , pub mode : Option < String > , pub queue : Option < Queue > , pub sent : Option < Sent > , pub retryable : bool , pub summary : Option < String > , }
@@ -700,7 +563,6 @@ tasks::model::impl Tasks : Wire
 tasks::model::impl Tasks::fn wire (& self , mode : Mode) -> Value
 tasks::model::message::# [derive (Debug , Clone , PartialEq , Deserialize)] # [serde (tag = "type" , rename_all_fields = "camelCase")] pub enum Part { # [serde (rename = "text")] Text { text : String } , # [serde (rename = "citation")] Citation { label : String , # [serde (default)] chapter : Option < i32 > , # [serde (default)] quote : Option < String > , # [serde (default)] href : Option < String > , # [serde (default)] start : Option < i32 > , # [serde (default)] end : Option < i32 > , # [serde (default)] n : Option < i32 > , # [serde (default)] origin : Option < String > , # [serde (default)] thread : Option < String > , # [serde (default)] message_id : Option < String > , } , # [serde (rename = "openui")] OpenUi { program : String , # [serde (default)] components : Vec < String > , } , # [serde (rename = "action")] Action { action : Action } , # [serde (rename = "followups")] FollowUps { items : Vec < String > } , # [serde (rename = "card")] Card { kind : String , data : Value } , # [serde (rename = "problem")] Problem { code : String , message : String , # [serde (default)] retryable : bool , } , # [serde (rename = "reasoning")] Reasoning { text : String , # [serde (default)] seconds : Option < i32 > , # [serde (default)] state : ReasoningState , # [serde (default)] source : ReasoningSource , # [serde (default)] started_at : Option < i64 > , } , # [serde (rename = "tool_call")] ToolCall (ToolCall) , }
 tasks::model::message::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Action { pub id : String , pub contract : String , pub title : String , pub preview : String , pub confirm_label : String , # [serde (default = "proposed")] pub state : String , # [serde (default)] pub undo_until : Option < i64 > , # [serde (default)] pub result : Option < String > , }
-tasks::model::message::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct ToolCall { pub call_id : String , pub tool : String , pub label : String , # [serde (default)] pub input : String , # [serde (default)] pub state : ToolState , # [serde (default)] pub result : Option < String > , # [serde (default)] pub count : Option < i32 > , # [serde (default)] pub chars : Option < i32 > , # [serde (default)] pub seconds : Option < i32 > , }
 tasks::model::message::# [derive (Debug , Clone , PartialEq)] pub struct Message { pub id : String , pub thread : String , pub role : Role , pub parts : Vec < Part > , pub context : Vec < Context > , pub task : Option < String > , pub provider : Option < TaskProvider > , pub sent : Option < Sent > , pub elapsed_ms : Option < i64 > , pub scope : Option < Scope > , pub created_at : i64 , }
 tasks::model::message::impl Action : Wire
 tasks::model::message::impl Action::fn wire (& self , mode : Mode) -> Value
@@ -711,13 +573,15 @@ tasks::model::message::impl Part::fn searchable (& self) -> String
 tasks::model::message::impl Part::fn wire (& self , mode : Mode) -> Value
 tasks::model::message::impl ToolCall : Wire
 tasks::model::message::impl ToolCall::fn wire (& self , mode : Mode) -> Value
-tasks::model::pub use message :: { Action , Message , Part , ToolCall } ;
+tasks::model::pub use message :: { Action , Message , Part } ;
 tasks::model::pub use thread :: { Context , Event , Scope , SendResult , Thread , ThreadPage , Threads } ;
+tasks::model::pub use wordperch_providers_api :: gate :: TaskProvider ;
+tasks::model::pub use wordperch_providers_api :: turns :: { ToolCall , ToolState } ;
 tasks::model::thread::# [derive (Debug , Clone , Default , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Scope { # [serde (default)] pub up_to_chapter : Option < i32 > , }
 tasks::model::thread::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Threads { pub threads : Vec < Thread > , }
 tasks::model::thread::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Context { pub kind : String , pub label : String , # [serde (default)] pub book : Option < String > , # [serde (default)] pub up_to_chapter : Option < i32 > , # [serde (default)] pub quote : Option < String > , # [serde (default)] pub locator : Option < String > , }
 tasks::model::thread::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Thread { pub id : String , pub title : String , pub mode : String , pub book : Option < String > , pub book_title : Option < String > , pub pinned : bool , pub archived : bool , pub choice : Option < ModelChoice > , pub created_at : i64 , pub updated_at : i64 , pub preview : Option < String > , pub live_task : Option < String > , pub messages : i32 , pub later : bool , pub found : Option < String > , }
-tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub enum Event { Snapshot (Vec < Task >) , Changed (Box < Task >) , Step { id : String , step : Step , } , Text { id : String , delta : String , } , Reasoning { id : String , delta : String , source : ReasoningSource , } , Tool { id : String , call : ToolCall , } , Ping , Thread (Box < Thread >) , Message (Box < Message >) , Space (String) , }
+tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub enum Event { Snapshot (Vec < Task >) , Changed (Box < Task >) , Step { id : String , step : Step , } , Text { id : String , delta : String , } , Reasoning { id : String , delta : String , source : ReasoningSource , } , Tool { id : String , call : ToolCall , } , Ping , Thread (Box < Thread >) , Message (Box < Message >) , Space (String) , Notebook { page : String , revision : i64 , change : Option < String > , } , }
 tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub struct SendResult { pub message : Message , pub thread : Thread , pub task : String , }
 tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub struct ThreadPage { pub thread : Thread , pub messages : Vec < Message > , }
 tasks::model::thread::impl Context : Wire
@@ -737,7 +601,11 @@ tasks::model::thread::impl Threads::fn wire (& self , mode : Mode) -> Value
 tasks::problems::const BUDGET: & str
 tasks::problems::const BUSY: [& str ; 2]
 tasks::problems::const EMPTY: & str
-tasks::problems::const RETRYABLE: [& str ; 12]
+tasks::problems::const NOTES_CHANGED: & str
+tasks::problems::const NOTES_FULL: & str
+tasks::problems::const NOTES_MOVED_BACK: & str
+tasks::problems::const NOTES_UNUSABLE: & str
+tasks::problems::const RETRYABLE: [& str ; 15]
 tasks::problems::const STOPPED: & str
 tasks::problems::const UNUSABLE: & str
 tasks::problems::fn explained (mut task : Task) -> Task
@@ -800,11 +668,11 @@ threads::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields 
 threads::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct NewThread { pub mode : String , # [serde (default)] pub book : Option < String > , # [serde (default)] pub title : Option < String > , # [serde (default)] pub choice : Option < ModelChoice > , }
 threads::# [derive (Debug , Clone)] pub struct Question { pub thread : Thread , pub message : Message , pub earlier : Vec < Message > , pub choice : ModelChoice , pub operation : String , pub link : Link , }
 threads::# [derive (Debug , Clone)] pub struct Spoken { pub thread : Option < String > , pub book : Option < String > , pub book_title : Option < String > , pub choice : Option < ModelChoice > , pub message : Message , pub answers : Option < String > , pub depends : Option < crate :: spaces :: Mark > , }
-threads::const ACCOUNT_PREFIX: & str
 threads::const ANSWERED: [& str ; 3]
 threads::pub type AccountsOf < 'a , D , R > = & 'a dyn Fn (& < D as Db > :: Conn) -> Result < R , < D as Db > :: Failure > ;
 threads::pub type Answerer < D > = Arc < dyn Fn (Question) -> Pin < Box < dyn Future < Output = Result < Answer , < D as Db > :: Failure > > + Send > > + Send + Sync > ;
 threads::pub type SharedAccounts < D , R > = Arc < dyn Fn (& < D as Db > :: Conn) -> Result < R , < D as Db > :: Failure > + Send + Sync > ;
+threads::pub use wordperch_providers_api :: routes :: ACCOUNT_PREFIX ;
 threads::trait ReaderAccounts< D : Db , I : Hosts < D > >
 threads::trait ReaderAccounts< D : Db , I : Hosts < D > >::fn read (db : & D :: Conn , reader : & str , ids : Vec < String >) -> Result < Self , D :: Failure >
 threads::trait Threads< D : Db , I : Hosts < D > >
@@ -825,16 +693,11 @@ threads::trait ThreadsCalls< D : Db , I : Hosts < D > >::fn chosen (db : & D :: 
 threads::trait ThreadsCalls< D : Db , I : Hosts < D > >::fn messages (db : & D :: Conn , thread : & str) -> Result < Vec < Message > , D :: Failure >
 threads::trait ThreadsCalls< D : Db , I : Hosts < D > >::fn recent (db : & D :: Conn , reader : & str) -> Result < Vec < ModelChoice > , D :: Failure >
 trait Hosts< D : wordperch_core :: db :: Db >
-trait Hosts< D : wordperch_core :: db :: Db >::type type AccountRoute : providers :: routes :: AccountRoute < D , Self > + gate :: Account < D , Self > ;
-trait Hosts< D : wordperch_core :: db :: Db >::type type Accounts : providers :: accounts :: Accounts < D , Self > ;
 trait Hosts< D : wordperch_core :: db :: Db >::type type Cache : study :: cache :: Cache < D , Self > ;
-trait Hosts< D : wordperch_core :: db :: Db >::type type Choice : assistant :: models :: Choice < D , Self > ;
-trait Hosts< D : wordperch_core :: db :: Db >::type type CodexProvider : providers :: codex :: CodexProvider < D , Self > ;
 trait Hosts< D : wordperch_core :: db :: Db >::type type Handle : tasks :: store :: Handle < D , Self > ;
 trait Hosts< D : wordperch_core :: db :: Db >::type type OpenRouterList : catalog :: OpenRouterList < D , Self > ;
 trait Hosts< D : wordperch_core :: db :: Db >::type type Operations : study :: operations :: Operations < D , Self > ;
 trait Hosts< D : wordperch_core :: db :: Db >::type type ReaderAccounts : threads :: ReaderAccounts < D , Self > ;
-trait Hosts< D : wordperch_core :: db :: Db >::type type ReaderProviders : providers :: readers :: ReaderProviders < D , Self > ;
 trait Hosts< D : wordperch_core :: db :: Db >::type type Subscription : tasks :: store :: Subscription < D , Self > ;
 trait Hosts< D : wordperch_core :: db :: Db >::type type Tasks : tasks :: store :: Tasks < D , Self > ;
 trait Hosts< D : wordperch_core :: db :: Db >::type type Threads : threads :: Threads < D , Self > ;
@@ -854,10 +717,11 @@ usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn resolve (db : & D :: Con
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn set_privacy (db : & D :: Conn , reader : & str , book : & str , change : & Privacy) -> Result < Privacy , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn summary < C : Config < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < Summary , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn usage (db : & D :: Conn , reader : & str , now : i64) -> Result < Vec < Receipt > , D :: Failure >
+voice::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Pages { pub follows : bool , pub page : Option < String > , pub block : Option < String > , }
 voice::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Opening { Open (Open) , Denied (& 'static str , & 'static str) , Dropped , }
 voice::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Place { pub href : String , pub offset : i32 , }
 voice::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Receipt { pub id : String , pub book : String , pub kind : String , pub target : String , pub undone : bool , pub undoable : bool , }
-voice::# [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] # [derive (Debug , Clone , PartialEq , Eq)] pub struct Open { pub book : Option < String > , pub href : String , pub offset : i32 , pub until : Option < i32 > , pub spoken : bool , pub agent : Option < String > , pub language : String , pub actions : Vec < String > , pub numbered : bool , pub tracked : bool , pub live : bool , pub shows : bool , pub thinks : bool , pub saves : bool , pub thread : Option < String > , }
+voice::# [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] # [derive (Debug , Clone , PartialEq , Eq)] pub struct Open { pub book : Option < String > , pub href : String , pub offset : i32 , pub until : Option < i32 > , pub spoken : bool , pub agent : Option < String > , pub language : String , pub actions : Vec < String > , pub numbered : bool , pub tracked : bool , pub live : bool , pub shows : bool , pub thinks : bool , pub saves : bool , pub thread : Option < String > , pub pages : Pages , }
 voice::acts::# [derive (Clone , Default)] pub struct Floor (Open) ;
 voice::acts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Chapter { Numbered (u32) , Listed (u32) , Next , Previous , Start , }
 voice::acts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Kept { Note , Bookmark , }
@@ -890,6 +754,7 @@ voice::acts::trait Hands::fn book (& self) -> & str
 voice::acts::trait Hands::fn call (& self , call : Call) -> BoxFuture < 'static , Answer >
 voice::acts::trait Hands::fn turn (& self) -> u64
 voice::acts::trait Hands::fn wrote (& self , message : & str)
+voice::const AI_OFF: & str
 voice::const MAX_HREF: usize
 voice::const MAX_OFFSET: i32
 voice::const NONE: & str
@@ -904,14 +769,16 @@ voice::fn passage_words (code : & str) -> & 'static str
 voice::fn place_valid (href : & str , offset : i32) -> bool
 voice::fn string (object : & Map < String , Value > , name : & str) -> Option < String >
 voice::fn whole (object : & Map < String , Value > , name : & str) -> Option < i32 >
-voice::session::# [derive (Clone)] pub struct Reading { pub href : String , pub offset : i32 , pub until : Option < i32 > , pub tracked : bool , pub signed_in : std :: sync :: Arc < dyn Fn () -> bool + Send + Sync > , }
-voice::session::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Limits { pub max : i64 , pub idle : i64 , pub listen : i64 , }
+voice::impl Pages::fn read (object : & Map < String , Value > , follows : bool) -> Self
+voice::session::# [derive (Clone)] pub struct Reading { pub href : String , pub offset : i32 , pub until : Option < i32 > , pub tracked : bool , pub lost : std :: sync :: Arc < dyn Fn () -> Option < Lost > + Send + Sync > , }
+voice::session::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Lost { SignIn , Ai , }
+voice::session::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Limits { pub max : i64 , pub idle : i64 , pub listen : i64 , pub recheck : i64 , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Incoming { Text (String) , Binary (Vec < u8 >) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outgoing { Text (String) , Binary (Vec < u8 >) , Close (u16 , String) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Unheard { Limit (& 'static str) , Failed (Failure) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Trial { pub answer : String , pub spoken : bool , pub millis : u64 , }
 voice::session::# [derive (Debug , Clone)] pub struct Question { pub id : String , pub text : String , pub aloud : Aloud , pub over : std :: sync :: Arc < std :: sync :: atomic :: AtomicBool > , }
-voice::session::# [expect (clippy :: struct_excessive_bools , reason = "each flag is one independent thing the app asked for")] pub struct Talk < D : Db , I : Hosts < D > > { pub id : String , pub known : Option < String > , pub saves : Option < Saves < D , I > > , pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub backing : Option < std :: sync :: Arc < dyn Backing > > , pub reader : String , pub book : Option < String > , pub title : String , pub passage : String , pub read : Option < Scope > , pub brief : Option < String > , pub ahead : Ahead , pub thread : Option < String > , pub earlier : Vec < EarlierMessage > , pub model : Option < String > , pub shows : bool , pub thinks : bool , pub spoken : bool , pub language : String , pub voice : Option < String > , pub actions : Vec < String > , pub floor : Floor , pub numbered : bool , pub reading : Reading , pub live : bool , pub limits : Limits , }
+voice::session::# [expect (clippy :: struct_excessive_bools , reason = "each flag is one independent thing the app asked for")] pub struct Talk < D : Db , I : Hosts < D > > { pub id : String , pub known : Option < String > , pub saves : Option < Saves < D , I > > , pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub backing : Option < std :: sync :: Arc < dyn Backing > > , pub reader : String , pub book : Option < String > , pub title : String , pub passage : String , pub read : Option < Scope > , pub brief : Option < String > , pub ahead : Ahead , pub thread : Option < String > , pub earlier : Vec < EarlierMessage > , pub model : Option < String > , pub shows : bool , pub thinks : bool , pub spoken : bool , pub language : String , pub voice : Option < String > , pub actions : Vec < String > , pub floor : Floor , pub numbered : bool , pub reading : Reading , pub live : bool , pub pages : super :: Pages , pub limits : Limits , }
 voice::session::const INTERNAL: u16
 voice::session::const NORMAL: u16
 voice::session::const POLICY: u16
@@ -923,6 +790,8 @@ voice::session::impl < D : Db , I : Hosts < D > >Talk < D , I > : std :: fmt :: 
 voice::session::impl < D : Db , I : Hosts < D > >Talk < D , I >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 voice::session::impl Limits : Default
 voice::session::impl Limits::fn default () -> Self
+voice::session::impl Lost::const fn code (self) -> & 'static str
+voice::session::impl Lost::const fn words (self) -> & 'static str
 voice::session::impl Reading : std :: fmt :: Debug
 voice::session::impl Reading::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 voice::session::pub struct Sample < D : Db , I : Hosts < D > > { pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub reader : String , pub voice : Option < String > , pub language : String , }

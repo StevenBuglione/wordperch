@@ -14,6 +14,7 @@ pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_stor
     o: &Options,
     now: i64,
     names: &mut archive::Names<'_>,
+    pages: Vec<(String, String)>,
 ) -> Result<Vec<u8>> {
     let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
     let mut by_book: Vec<(String, Vec<String>)> = Vec::new();
@@ -60,9 +61,11 @@ pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_stor
         );
         entries.push((format!("{}/{title}.md", o.folder), text.into_bytes()));
     }
-    if by_book.is_empty() {
+    if by_book.is_empty() && pages.is_empty() {
         entries.push((format!("{}/README.md", o.folder), b"No notes to export yet.\n".to_vec()));
     }
+    let pages = pages.into_iter();
+    entries.extend(pages.map(|(file, text)| (format!("{}/Notebook/{file}.md", o.folder), text.into_bytes())));
     wordperch_core::zip::write(&entries, now).map_err(|_| Error::Internal("the export is too large"))
 }
 

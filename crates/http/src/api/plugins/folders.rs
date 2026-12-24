@@ -8,10 +8,10 @@ use wordperch_plugins_api::host::{Host as _, HostError};
 use wordperch_store::Error;
 
 use super::admin::host_failure;
-use super::{Plugins, owner_only, source_owner, source_request};
+use super::{Plugins, source_request};
 use crate::Services;
 use crate::api::Api;
-use crate::api::account::{Call, Stop};
+use crate::api::account::{Call, Stop, sent_from_here};
 use crate::api::support::{error, private_json};
 
 #[derive(Debug, Clone)]
@@ -68,10 +68,8 @@ pub(super) async fn serve<S: Services>(
     id: String,
     ask: Ask,
 ) -> Result<Response, Stop> {
-    if matches!(ask, Ask::List) {
-        owner_only(api, &call.parts).await?;
-    } else {
-        source_owner(api, &call.parts).await?;
+    if !matches!(ask, Ask::List) {
+        sent_from_here(api, &call.parts)?;
     }
     let plugin = id.clone();
     match ask {

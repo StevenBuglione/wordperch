@@ -12,7 +12,8 @@ use words::{Said, Word, words};
 
 pub(super) use ahead::ahead;
 pub(super) use book::Book;
-pub(super) use tools::{HOW, tools};
+pub use tools::Draws;
+pub(super) use tools::tools;
 
 mod ahead;
 mod asked;
@@ -170,6 +171,12 @@ impl Stage {
 
     fn surface(&self, id: &str) -> Option<&Surface> {
         self.surfaces.iter().find(|one| one.id == id)
+    }
+
+    pub(super) fn kept(&self, name: &str) -> Option<Value> {
+        let id = named(name).ok()?;
+        let surface = self.surface(&id).or_else(|| self.surface(name))?;
+        Some(surface.picture.event(&id, self.cue((0, 0)), None))
     }
 
     const fn cue(&self, (at, sound): (usize, usize)) -> Cue {

@@ -140,7 +140,7 @@ The proxy ships with the server ([#154](https://github.com/StevenBuglione/wordpe
 
 ## Claude on the runtime
 
-Claude runs only through `ClaudeContainers` (`wordperch_intelligence::providers::claude`, [#175](https://github.com/StevenBuglione/wordperch/issues/175)). The old command-line sandbox, its bind mounts and its host-side relay are gone.
+Claude runs only through `ClaudeContainers` (`wordperch_providers::claude`, [#175](https://github.com/StevenBuglione/wordperch/issues/175)). The old command-line sandbox, its bind mounts and its host-side relay are gone.
 
 - **Image.** The Claude recipe makes `localhost/wordperch-claude:<version>-<digest>` from scratch. It holds the verified binary at `/opt/claude/claude`, the glibc loader and libraries, the trust store and a `claude` user (`1000`, home `/tmp`). The image carries the binary's SHA-256 as a label. Before every run, `ClaudeContainers` checks that label against the verified install. An image name instead of a local image ID is refused.
 - **Sign-in.** Each reader's sign-in lives in their own volume at `/profile` (`CLAUDE_CONFIG_DIR`). A disconnect removes the volume only after Claude reports that it is signed out.

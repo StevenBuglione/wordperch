@@ -46,7 +46,10 @@ class StageRun extends ChangeNotifier {
       (reader?.text.isNotEmpty ?? false) && answer == null && !speaking;
   Thinking? get thinking {
     final asked = reader?.text.isNotEmpty ?? false;
-    return asked && talk.phase == LivePhase.thinking && talk.problem == null
+    final works = talk.state?.working ?? false;
+    return (asked || works) &&
+            talk.phase == LivePhase.thinking &&
+            talk.problem == null
         ? talk.state?.thinking
         : null;
   }

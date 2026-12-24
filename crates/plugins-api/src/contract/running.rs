@@ -100,9 +100,12 @@ where
     );
     let views: Vec<(&str, ViewSlot)> = contributions.views.iter().map(|v| (v.id.as_str(), v.slot)).collect();
     assert_eq!(views, [("greeting", ViewSlot::Home)]);
-    let reader = Caller::Reader(READER.into());
+    let reader = Caller::person(READER);
     assert_eq!(greet(&*running, &reader).await?, Ok(("Hello, Ada".into(), 1)));
-    assert_eq!(greet(&*running, &Caller::Owner).await?, Ok(("Hello, Ada".into(), 2)));
+    assert_eq!(
+        greet(&*running, &Caller::ServerCode).await?,
+        Ok(("Hello, Ada".into(), 2))
+    );
     let missing = running
         .handle(&reader, request(&reader, "nowhere", &[]), CALL_TIMEOUT)
         .await;
@@ -120,14 +123,14 @@ where
     let running = some("running", host.plugin(GREETER))?;
     let slow = running
         .handle(
-            &Caller::Owner,
-            request(&Caller::Owner, "slow", &[]),
+            &Caller::ServerCode,
+            request(&Caller::ServerCode, "slow", &[]),
             Duration::from_millis(200),
         )
         .await;
     assert_eq!(slow, Err(CallError::Timeout));
     assert_eq!(
-        greet(&*running, &Caller::Owner).await?,
+        greet(&*running, &Caller::ServerCode).await?,
         Ok(("Hello, Ada".into(), 1)),
         "the plugin answers again after a timeout"
     );
@@ -148,8 +151,8 @@ where
     )?;
     assert_eq!((counter.slot, counter.access), (ViewSlot::Settings, Access::Reader));
     let actions = counter.actions.clone();
-    let ann = Caller::Reader(READER.into());
-    let bob = Caller::Reader(OTHER.into());
+    let ann = Caller::person(READER);
+    let bob = Caller::person(OTHER);
     let first = shown(
         "render",
         running.render(&ann, "counter", asked(&ann), RENDER_TIMEOUT).await,
@@ -210,7 +213,10 @@ where
         language: Some("en".into()),
     };
     assert_eq!(running.lookup("nowhere", &query, LOOKUP_TIMEOUT).await, Ok(Vec::new()));
-    assert_eq!(running.ready(&Caller::Owner, "nobody", CALL_TIMEOUT).await, Ok(false));
+    assert_eq!(
+        running.ready(&Caller::ServerCode, "nobody", CALL_TIMEOUT).await,
+        Ok(false)
+    );
     host.close().await;
     Ok(())
 }

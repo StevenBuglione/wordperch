@@ -12,6 +12,7 @@ use wordperch_testkit::library::data::{OWNER, READER};
 use super::super::super::super::Api;
 use super::super::super::super::ai_accounts::Held;
 use super::super::super::super::ai_turns::Desk;
+use super::super::super::super::note_pages;
 use super::super::super::super::served::tests::api;
 use super::super::super::{route, serve};
 use super::script::{Script, Step, entry};
@@ -21,7 +22,7 @@ pub(in crate::api) const BOOK: &str = "work-lantern";
 pub(in crate::api) const OTHER_BOOK: &str = "work-river";
 pub(in crate::api) const ANN: &str = "r1";
 pub(in crate::api) const BOB: &str = "r2";
-const ORIGIN: &str = "https://books.test";
+pub(in crate::api) const ORIGIN: &str = "https://books.test";
 
 pub(in crate::api) struct World {
     pub(in crate::api) api: Arc<Api<Tested>>,
@@ -31,7 +32,7 @@ pub(in crate::api) struct World {
     _state: tempfile::TempDir,
 }
 
-fn cookie_of(reader: &str) -> String {
+pub(in crate::api) fn cookie_of(reader: &str) -> String {
     if reader == ANN { "A" } else { "B" }.repeat(43)
 }
 
@@ -76,6 +77,10 @@ fn seed(db: &Connection, base: &str, keys: [(&str, i64, &[u8]); 2]) {
 
 impl World {
     pub(in crate::api) fn new() -> Self {
+        Self::set_up(|_| ())
+    }
+
+    pub(in crate::api) fn set_up(change: impl FnOnce(&mut Api<Tested>)) -> Self {
         let state = tempfile::tempdir().unwrap();
         wordperch_store::migrate(state.path(), &state.path().join("assets")).unwrap();
         let db = Connection::open(state.path().join(wordperch_store::DATABASE_FILE)).unwrap();
@@ -95,6 +100,7 @@ impl World {
         server.config.intelligence.ai_providers = true;
         server.config.ai.providers.claude = true;
         server.config.origins = vec![ORIGIN.to_owned()];
+        change(&mut server);
         let script = Arc::<Script>::default();
         let api = Arc::new_cyclic(|weak: &Weak<Api<Tested>>| {
             let desk = Arc::new(Desk(Weak::clone(weak)));
@@ -189,8 +195,12 @@ impl World {
             .header(header::CONTENT_TYPE, "application/json")
             .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
             .unwrap();
-        let route = route(&method, local).unwrap_or_else(|| panic!("no route for {path}"));
-        let reply = Box::pin(serve(&self.api, request, route)).await.unwrap();
+        let reply = if let Some(page) = note_pages::route(&method, local) {
+            Box::pin(note_pages::serve(&self.api, request, page)).await.unwrap()
+        } else {
+            let route = route(&method, local).unwrap_or_else(|| panic!("no route for {path}"));
+            Box::pin(serve(&self.api, request, route)).await.unwrap()
+        };
         let status = reply.status().as_u16();
         let bytes = axum::body::to_bytes(reply.into_body(), usize::MAX).await.unwrap();
         (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))

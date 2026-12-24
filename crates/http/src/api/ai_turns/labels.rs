@@ -52,6 +52,16 @@ pub(super) fn label<S: Services>(event: &ToolEvent) -> String {
         "list_chats" | "search_chats" | "read_chat" => about("Looking through", "Looked through", "your other chats"),
         "remember" => either("Keeping something for next time", "Kept something for next time"),
         "forget" => either("Forgetting what you asked", "Forgot what you asked"),
+        "list_pages" => about("Looking through", "Looked through", "your notebook"),
+        "read_page" => about("Reading", "Read", "a page of your notebook"),
+        "write_page" => about(
+            "Writing",
+            "Wrote",
+            &short(event, "title").map_or_else(|| "a new page".to_owned(), |title| format!("“{title}”")),
+        ),
+        "change_page" => about("Writing on", "Wrote on", "your page"),
+        "link_pages" => about("Linking", "Linked", "two pages"),
+        "undo_page_change" => either("Undoing the last change", "Undid the last change"),
         PASSAGE_TOOL => about("Reading", "Read", "the passage"),
         other => S::McpTools::turn_title(other).to_owned(),
     }

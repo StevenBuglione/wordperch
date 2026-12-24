@@ -11,17 +11,22 @@ fn set(items: &[&str]) -> HashSet<String> {
 }
 
 pub fn storage_prefixes_keep_each_reader_apart() -> Result<(), String> {
-    assert_eq!(Caller::Owner.storage_prefix().as_deref(), Some("reader/owner/"));
+    assert_eq!(Caller::ServerCode.storage_prefix().as_deref(), Some("reader/owner/"));
     assert_eq!(
-        Caller::Reader(READER.into()).storage_prefix().as_deref(),
+        Caller::person(READER).storage_prefix().as_deref(),
         Some("reader/reader/")
+    );
+    assert_eq!(
+        Caller::administrator(READER).storage_prefix(),
+        Caller::person(READER).storage_prefix(),
+        "opening administration keeps a person's own storage"
     );
     assert_eq!(Caller::Plugin.storage_prefix(), None);
     let callers = [
-        Caller::Owner,
-        Caller::Reader(READER.into()),
-        Caller::Reader(OTHER.into()),
-        Caller::Reader(format!("{READER}2")),
+        Caller::ServerCode,
+        Caller::person(READER),
+        Caller::person(OTHER),
+        Caller::person(format!("{READER}2")),
     ];
     let prefixes: Vec<String> = callers.iter().filter_map(Caller::storage_prefix).collect();
     assert_eq!(prefixes.len(), callers.len());

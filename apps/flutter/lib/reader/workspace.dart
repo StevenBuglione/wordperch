@@ -43,6 +43,8 @@ import 'lock/scope.dart';
 import 'mini_player.dart';
 import 'nested_phone_bar.dart';
 import 'notebook.dart';
+import 'notebook/doors.dart';
+import 'notebook/stage.dart';
 import 'notebook_views.dart';
 import 'notes/writing.dart';
 import 'page_proposal.dart';
@@ -185,6 +187,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       return;
     }
     if (again && !search.searching) {
+      if (next == Destination.notebook && notebookFront()) return;
       if (climbs) climb(context);
       return;
     }
@@ -193,6 +196,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     } else {
       tab(next);
     }
+  }
+
+  bool notebookFront() {
+    if (!pagedNotes) return false;
+    final deep = olderNotes || highlights;
+    if (deep) showOlderNotes(false);
+    return notebookStage.currentState?.front() == true || deep;
   }
 
   void showNavigation(BuildContext source, {VoidCallback? leave}) {
@@ -271,8 +281,40 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   ReaderLocation? removedBook;
   bool inspectingNote = false, notebookBusy = false;
   final notebookKey = GlobalKey<NotebookPageState>();
+  final notebookStage = GlobalKey<NotebookStageState>();
+  bool olderNotes = false;
+  bool get pagedNotes => displayOf(context).mobile && !session.api.isDisplay;
+  bool wasPaged = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final paged = pagedNotes;
+    if (paged && !wasPaged && notebookKey.currentState?.expanded == true) {
+      olderNotes = true;
+    }
+    wasPaged = paged;
+  }
+
+  void showOlderNotes(bool show) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      olderNotes = show;
+      if (!show) highlights = inspectingNote = notebookBusy = false;
+    });
+    routes?.root(address(Destination.notebook));
+  }
+
+  void openKeptNote(String id) {
+    showOlderNotes(true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(notebookKey.currentState?.show(id));
+    });
+  }
+
   void openStudyNote({bool due = false, SavedTarget? saved}) {
     setHighlights(false);
+    setState(() => olderNotes = due || saved != null);
     tab(Destination.notebook);
     if (!due && saved == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1015,50 +1057,88 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           ? ActivityButton(session, openChat)
           : null,
     ),
-    Destination.notebook => NotebookViews(
-      highlightsFocus: session.api.isDisplay ? highlightsFocus : null,
-      highlights: highlights,
-      create: session.api.isDisplay || notebookBusy
-          ? null
-          : () => notebookKey.currentState?.createNote(),
-      inspect: inspectingNote && !highlights,
-      switchTo: setHighlights,
-      child: highlights
-          ? HighlightView(session, openHighlight, key: highlightView)
-          : NotebookPage(
-              session,
-              read: read,
-              key: notebookKey,
-              inspect: (value) {
-                if (mounted && value != inspectingNote) {
-                  setState(() => inspectingNote = value);
-                }
-              },
-              busy: (value) {
-                if (mounted && value != notebookBusy) {
-                  setState(() => notebookBusy = value);
-                }
-              },
-              library: () => tab(Destination.library),
-              hasBook: lastBook != null,
-              details: open,
-              visit: (book, href, quote) => read(
-                book,
-                href,
-                quote != null &&
-                        (session.api.isDisplay || phoneWriting(context))
-                    ? ReaderCitation(book.id, href, quote)
+    Destination.notebook =>
+      pagedNotes
+          ? NotebookStage(
+              NotesDoors(
+                session: session,
+                visit: visitPassage,
+                ask: widget.reader.canAsk
+                    ? (book, question) => unawaited(
+                        openChat(
+                          null,
+                          book: book,
+                          question: question,
+                          askNow: question != null,
+                        ),
+                      )
+                    : null,
+                library: () => tab(Destination.library),
+                live: widget.reader.canAsk && newChatOn(context)
+                    ? hub.live
                     : null,
               ),
-              ask: (book, question) => openChat(
-                null,
-                book: book,
-                question: question,
-                askNow: question != null,
-              ),
-            ),
-    ),
+              active: selected == Destination.notebook,
+              older: olderNotes || highlights,
+              showOlder: showOlderNotes,
+              openNote: openKeptNote,
+              notes: notebookViews(context),
+              key: notebookStage,
+            )
+          : notebookViews(context),
   };
+
+  void visitPassage(CatalogBook book, String href, String? quote) => unawaited(
+    read(
+      book,
+      href,
+      quote != null && (session.api.isDisplay || phoneWriting(context))
+          ? ReaderCitation(book.id, href, quote)
+          : null,
+    ),
+  );
+
+  Widget notebookViews(BuildContext context) => NotebookViews(
+    highlightsFocus: session.api.isDisplay ? highlightsFocus : null,
+    highlights: highlights,
+    create: session.api.isDisplay || notebookBusy
+        ? null
+        : () => notebookKey.currentState?.createNote(),
+    inspect: inspectingNote && !highlights,
+    switchTo: (value) {
+      olderNotes = pagedNotes;
+      setHighlights(value);
+    },
+    leave: pagedNotes ? () => showOlderNotes(false) : null,
+    child: highlights
+        ? HighlightView(session, openHighlight, key: highlightView)
+        : NotebookPage(
+            session,
+            read: read,
+            key: notebookKey,
+            inspect: (value) {
+              if (mounted && value != inspectingNote) {
+                setState(() => inspectingNote = value);
+              }
+            },
+            busy: (value) {
+              if (mounted && value != notebookBusy) {
+                setState(() => notebookBusy = value);
+              }
+            },
+            library: () => tab(Destination.library),
+            hasBook: lastBook != null,
+            details: open,
+            visit: visitPassage,
+            ask: (book, question) => openChat(
+              null,
+              book: book,
+              question: question,
+              askNow: question != null,
+            ),
+          ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
@@ -1191,7 +1271,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       return;
     }
     if (selected == Destination.notebook &&
-        notebookKey.currentState?.back() == true) {
+        (notebookKey.currentState?.back() == true ||
+            notebookStage.currentState?.back() == true)) {
       return;
     }
     tab(Destination.home);
