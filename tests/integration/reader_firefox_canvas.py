@@ -1,25 +1,29 @@
-"""Check that the web reader still draws on an antialiased canvas in Firefox (#362).
+"""Check that the web reader still draws on an antialiased canvas in Firefox on NVIDIA (#362).
 
     python3 tests/integration/reader_firefox_canvas.py [apps/flutter/build/reader]
 
 Glass copies the page out of the canvas to blur it. On NVIDIA under Linux, Firefox took 650 ms a copy until
 web_reader/flutter_bootstrap.js asked for an antialiased canvas. That relies on how Flutter opens its canvas, so an
-update could lose it without an error. The gate has no Firefox: Chromium says it is Firefox here, Flutter then takes the
-same path, and the page reports the canvas the reader really draws on. It measures no speed.
+update could lose it without an error. The gate has no Firefox: Chromium says it is Firefox on NVIDIA here, Flutter
+then takes the same path, and the page reports the canvas the reader really draws on. It measures no speed.
 """
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 import threading
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from reader_javascript import Host, Page, ROOT, WITHIN, browser
+from reader_javascript import ROOT, WITHIN, Host, Page, browser
 
 AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:159.0) Gecko/20100101 Firefox/159.0"
 REPORT = """<script>
 Object.defineProperty(Navigator.prototype, 'vendor', {get: () => ''});
+const ask = WebGL2RenderingContext.prototype.getParameter;
+WebGL2RenderingContext.prototype.getParameter = function (name) {
+  return name === this.RENDERER ? 'NVIDIA GeForce GTX 980, or similar' : ask.call(this, name);
+};
 for (const name of ['drawArrays', 'drawElements']) {
   for (const type of [WebGLRenderingContext, WebGL2RenderingContext]) {
     const draw = type.prototype[name], seen = new WeakSet();
@@ -94,9 +98,9 @@ def main():
                      + (Path(home) / "browser.log").read_text()[-2000:])
         plain = [it for it in host.canvases if not it["antialias"]]
         if plain:
-            sys.exit(f"reader_firefox_canvas: in Firefox the reader draws on {plain[0]}, which isn't antialiased. Glass "
-                     "then takes hundreds of milliseconds a frame on some computers. See flutter_bootstrap.js and #362.")
-        print(f"In Firefox the reader draws on an antialiased canvas: {host.canvases}")
+            sys.exit(f"reader_firefox_canvas: in Firefox on NVIDIA the reader draws on {plain[0]}, which isn't antialiased. "
+                     "Glass then takes hundreds of milliseconds a frame on some computers. See flutter_bootstrap.js and #362.")
+        print(f"In Firefox on NVIDIA the reader draws on an antialiased canvas: {host.canvases}")
 
 
 if __name__ == "__main__":
