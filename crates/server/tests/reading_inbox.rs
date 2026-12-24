@@ -112,7 +112,7 @@ fn read(db: &Connection, hidden: &[&str]) -> Inbox {
             .cloned()
             .collect())
     };
-    inbox::inbox::<wordperch_library::Library>(db, "ann", NOW, &mut visible).unwrap()
+    inbox::inbox::<wordperch_library::Library>(db, "ann", None, NOW, &mut visible).unwrap()
 }
 
 fn seed(db: &Connection) {

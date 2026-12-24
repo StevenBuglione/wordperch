@@ -5,6 +5,7 @@
 
 mod access;
 mod account;
+mod account_changes;
 mod admin_access;
 mod agents;
 mod ai;

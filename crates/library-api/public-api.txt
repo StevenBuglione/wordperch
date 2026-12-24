@@ -213,10 +213,13 @@ home::shelves::impl Row::fn plain (id : & 'static str , title : impl Into < Stri
 home::shelves::trait Shelves< D : Db >
 home::shelves::trait Shelves< D : Db >::fn curate (ask : & Ask < '_ >) -> Vec < Row >
 inbox::# [derive (Debug , Clone , Copy)] pub struct Post < 'a > { pub principal : & 'a str , pub kind : & 'a str , pub title : & 'a str , pub body : & 'a str , pub source : & 'a str , pub book : Option < & 'a str > , pub spoiler_chapter : Option < i32 > , }
+inbox::const ACCOUNT: & str
+inbox::const ACCOUNT_NEW_SECONDS: i64
 inbox::const SEEN: & str
+inbox::fn seen_on (device : & str) -> String
 inbox::trait Inbox< D : Db >
 inbox::trait Inbox< D : Db >::fn post (db : & D :: Conn , item : & Post < '_ > , now : i64) -> Result < () , D :: Failure >
-inbox::trait Inbox< D : Db >::fn seen (db : & D :: Conn , principal : & str , now : i64) -> Result < () , D :: Error >
+inbox::trait Inbox< D : Db >::fn seen (db : & D :: Conn , principal : & str , device : Option < & str > , now : i64) -> Result < () , D :: Error >
 loans::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Reason { Returned , Recalled , Expired , LenderLostAccess , LendingOff , }
 loans::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Loan { pub id : String , pub book : String , pub lender : String , pub borrower : String , pub due_at : i64 , pub renewed : bool , }
 loans::# [derive (Debug , Clone , Serialize)] pub struct Candidate { pub id : String , pub name : String , }

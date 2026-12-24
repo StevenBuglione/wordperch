@@ -202,6 +202,13 @@ impl Admitted {
         }
     }
 
+    pub(super) fn session(&self) -> Option<&str> {
+        match &self.shown {
+            Shown::App { session, .. } => session.as_deref(),
+            Shown::Tv(_) | Shown::Key { .. } => None,
+        }
+    }
+
     pub(super) fn by_server_code(&self) -> bool {
         self.who.administration == Administration::ServerCode
     }

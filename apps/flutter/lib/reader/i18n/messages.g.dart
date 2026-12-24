@@ -1803,6 +1803,7 @@ class ReaderStrings {
   String devicesReading(Object? v1) => _language == 'es' ? "Leyendo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ $v1 ŏñ⟧" : "Reading $v1";
   String get devicesReadingNow => _language == 'es' ? "Leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ ŏñ⟧" : "Reading";
   String get devicesRename => _language == 'es' ? "Cambiar nombre" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéñåɱé đéʋîçé ŏñé⟧" : "Rename device";
+  String get devicesSeeYours => _language == 'es' ? "Ver tus dispositivos" : kDebugMode && _language == 'en-XA' ? "⟦Šéé ýöûŕ đéʋîçéš ŏñé ţ⟧" : "See your devices";
   String devicesSignOutNamed(Object? v1) => _language == 'es' ? "¿Cerrar sesión en $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ öûţ $v1? ŏñé⟧" : "Sign out $v1?";
   String get devicesSignOutNote => _language == 'es' ? "Sus notificaciones se detienen ahora. Eliminará sus libros guardados la próxima vez que se conecte." : kDebugMode && _language == 'en-XA' ? "⟦Îţš ñöţîƒîçåţîöñš šţöþ ñöŵ. Îţ đéļéţéš îţš šåʋéđ ƀööķš ţĥé ñéхţ ţîɱé îţ çöññéçţš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "Its notifications stop now. It deletes its saved books the next time it connects.";
   String get devicesSignOutOthers => _language == 'es' ? "Cerrar sesión en los demás dispositivos" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ öûţ åļļ öţĥéŕ đéʋîçéš ŏñé ţŵŏ⟧" : "Sign out all other devices";
@@ -4052,11 +4053,14 @@ class ReaderStrings {
   String get readerThisPassage => _language == 'es' ? "Este pasaje" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš þåššåĝé ŏñé⟧" : "This passage";
   String get readerThisSection => _language == 'es' ? "esta sección" : kDebugMode && _language == 'en-XA' ? "⟦ţĥîš šéçţîöñ ŏñé⟧" : "this section";
   String get readerThree => _language == 'es' ? "Tres" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥŕéé ŏñ⟧" : "Three";
+  String readerTold(Object? v1) => _language == 'es' ? "Se avisará a $v1 de que lo has hecho tú." : kDebugMode && _language == 'en-XA' ? "⟦$v1 ŵîļļ ƀé ţöļđ ţĥåţ ýöû đîđ ţĥîš. ŏñé ţŵŏ ţĥ⟧" : "$v1 will be told that you did this.";
   String get readerTwo => _language == 'es' ? "Dos" : kDebugMode && _language == 'en-XA' ? "⟦Ţŵö ŏ⟧" : "Two";
   String get readerTwoSideBySide => _language == 'es' ? "Dos, una al lado de la otra" : kDebugMode && _language == 'en-XA' ? "⟦Ţŵö šîđé ƀý šîđé ŏñé ţ⟧" : "Two side by side";
   String get readerTypeface => _language == 'es' ? "Tipo de letra" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþéƒåçé ŏñ⟧" : "Typeface";
   String readerTypefaceNamed(Object? v1) => _language == 'es' ? "Tipo de letra $v1" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ţýþéƒåçé ŏñé⟧" : "$v1 typeface";
   String get readerUndo => _language == 'es' ? "Deshacer" : kDebugMode && _language == 'en-XA' ? "⟦Ûñđö ŏ⟧" : "Undo";
+  String readerUnlinkAsk(Object? v1) => _language == 'es' ? "¿Desvincular a $v1 del otro servicio de inicio de sesión?" : kDebugMode && _language == 'en-XA' ? "⟦Ûñļîñķ ţĥé öţĥéŕ šîĝñ-îñ šéŕʋîçé ƒŕöɱ $v1? ŏñé ţŵŏ ţĥŕé⟧" : "Unlink the other sign-in service from $v1?";
+  String get readerUnlinkNote => _language == 'es' ? "Ya no podrá iniciar sesión con él. Conserva sus libros, notas y progreso." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéý çåñ’ţ šîĝñ îñ ŵîţĥ îţ åñý ɱöŕé. Ţĥéîŕ ƀööķš, ñöţéš åñđ þŕöĝŕéšš šţåý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "They can’t sign in with it any more. Their books, notes and progress stay.";
   String get readerUseDefault => _language == 'es' ? "Usar el predeterminado" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé đéƒåûļţ ŏñé⟧" : "Use default";
   String get readerUseForEveryBook => _language == 'es' ? "Usar en todos los libros" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ƒöŕ éʋéŕý ƀööķ ŏñé ţ⟧" : "Use for every book";
   String get readerWordAsk => _language == 'es' ? "Preguntar" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ ŏ⟧" : "Ask";
