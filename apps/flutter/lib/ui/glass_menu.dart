@@ -1,10 +1,12 @@
 import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'growing_menu.dart';
+import 'hold_slide.dart';
 import 'menu_item.dart';
 import 'menu_look.dart';
 import 'menu_placement.dart';
@@ -403,11 +405,13 @@ class _PanelState extends State<GlassMenuPanel> {
         covers: widget.source != null,
       ),
       child: phone
-          ? GrowingMenu(
-              widget.animation,
-              start,
-              source: widget.source,
-              child: choices,
+          ? SlideArea(
+              child: GrowingMenu(
+                widget.animation,
+                start,
+                source: widget.source,
+                child: choices,
+              ),
             )
           : GlassMenuReveal(animation, child: choices),
     );
