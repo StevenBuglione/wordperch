@@ -3,14 +3,18 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/focus_design.dart';
 import '../../kit.dart';
-import '../artwork.dart';
+import '../display_options.dart';
 import '../library_session.dart';
+import '../reading_session.dart';
+import '../themes/dress.dart';
+import '../themes/light.dart';
 import 'palette.dart';
 
 class MobileFocusCanvas extends StatelessWidget {
   const MobileFocusCanvas(
     this.session,
-    this.book, {
+    this.book,
+    this.r, {
     required this.playing,
     this.turning = false,
     required this.child,
@@ -18,6 +22,7 @@ class MobileFocusCanvas extends StatelessWidget {
   });
   final LibrarySession session;
   final CatalogBook book;
+  final ReadingSession r;
   final bool playing, turning;
   final Widget child;
 
@@ -30,20 +35,23 @@ class MobileFocusCanvas extends StatelessWidget {
       builder: (context, contents) {
         if (!profile.loaded) return const ColoredBox(color: Colors.black);
         final c = profile.collection;
+        final page = PageTone.from(r.look);
         final paint = FocusPaint(
-          c.current,
-          font: profile.family,
+          c.dressed(focusDress(r.look, page)),
+          font: c.own ? profile.family : r.pageFamily,
           brightness: c.brightness,
           contrast:
               MediaQuery.highContrastOf(context) ||
               Tones.of(context) == Tones.contrast,
         );
         final cover =
+            !c.own ||
             paint.design.preset == FocusPreset.pure &&
-            paint.design.ink(FocusInk.background) == null;
+                paint.design.ink(FocusInk.background) == null;
         return PhoneFocusStyle(
           profile,
           paint,
+          covered: profile.covered,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -64,16 +72,11 @@ class MobileFocusCanvas extends StatelessWidget {
                             : 220,
                       ),
                       child: cover
-                          ? ToneScope(
-                              paint.contrast ? Tones.contrast : Tones.phoneDark,
-                              child: BookLight(
-                                session,
-                                book,
-                                const SizedBox.expand(),
-                                immersive: true,
-                                dim: .44,
-                                navigation: true,
-                              ),
+                          ? ThemeLight(
+                              session,
+                              book,
+                              c.own ? PageTone.night : page,
+                              contrast: paint.contrast,
                             )
                           : const SizedBox.shrink(),
                     ),

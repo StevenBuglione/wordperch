@@ -89,6 +89,32 @@ void main() {
       expect(() => other.set('session.cookies', 'abc'), throwsArgumentError);
     },
   );
+  test('a page turn keeps older choices and is remembered per book', () async {
+    final values = {'reader.layout@old': 'pages', 'reader.turn@odd': 'flip'};
+    Future<ReadingSettings> open(String id) => ReadingSettings.open(
+      id,
+      read: (keys) async => {
+        for (final k in keys)
+          if (values.containsKey(k)) k: values[k]!,
+      },
+      write: (delta) async =>
+          delta.forEach((k, v) => v == null ? values.remove(k) : values[k] = v),
+    );
+    expect((await open('new')).turn, PageTurn.scroll);
+    final old = await open('old');
+    expect(old.turn, PageTurn.slide);
+    for (final turn in PageTurn.values) {
+      old.chooseTurn(turn);
+      expect(old.turn, turn);
+      expect(old.paged, turn != PageTurn.scroll);
+    }
+    old.chooseTurn(PageTurn.curl);
+    await old.flush();
+    expect((await open('old')).turn, PageTurn.curl);
+    expect((await open('new')).turn, PageTurn.scroll);
+    values['reader.layout@odd'] = 'pages';
+    expect((await open('odd')).turn, PageTurn.slide);
+  });
   test(
     'private browsing and damaged preferences do not block reading',
     () async {

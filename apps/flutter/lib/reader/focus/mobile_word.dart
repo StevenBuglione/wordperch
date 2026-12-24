@@ -4,6 +4,7 @@ import 'dart:ui' show clampDouble;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/focus_design.dart';
+import '../../ui/motion.dart';
 import '../live/clear.dart';
 import '../live/orb.dart';
 import 'palette.dart';
@@ -71,7 +72,13 @@ class MobileWord extends StatelessWidget {
       phrase: phrase,
     );
 
-    return LayoutBuilder(
+    return AnimatedPadding(
+      padding: EdgeInsets.only(
+        bottom: PhoneFocusStyle.of(context)?.covered ?? 0,
+      ),
+      duration: motion(context, 420),
+      curve: curve,
+      child: LayoutBuilder(
       builder: (context, box) {
         final top = preview ? 0.0 : math.max(80.0, crown);
         final usual = preview
@@ -175,6 +182,6 @@ class MobileWord extends StatelessWidget {
           ],
         );
       },
-    );
+    ),);
   }
 }
