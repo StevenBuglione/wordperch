@@ -109,7 +109,7 @@ class Arrange extends StatelessWidget {
                   IconButton(
                     tooltip: 'Move ${entry.name} up',
                     onPressed: i == 0 ? null : () => move(-1),
-                    icon: const Icon(Icons.expand_less),
+                    icon: const WpGlyph(Icons.expand_less),
                   ),
                   IconButton(
                     tooltip: 'Move ${entry.name} down',

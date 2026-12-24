@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
 import '../data/api.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'settings/item.dart';
@@ -97,7 +98,7 @@ class _ProviderSignIn extends State<ProviderSignIn> {
       );
     }
     return ListTile(
-      leading: const Icon(Icons.login),
+      leading: const WpGlyph(Icons.login),
       title: Text('Sign in with $name'),
       subtitle: Semantics(liveRegion: true, child: Text(detail)),
       trailing: TextButton(

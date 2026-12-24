@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../motion.dart';
 import '../scene/scene_view.dart';
 import '../typography.dart';
+import '../wp_glyph.dart';
 import 'recap.dart';
 import 'shell.dart';
 import 'source.dart';
@@ -73,7 +74,7 @@ class PenFriend extends StatelessWidget {
                   Row(
                     spacing: 6,
                     children: [
-                      Icon(
+                      WpGlyph(
                         SourceKind.guess.icon,
                         size: 15,
                         color: SourceKind.guess.color,

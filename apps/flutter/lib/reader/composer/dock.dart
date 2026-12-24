@@ -198,8 +198,13 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
                     ),
                   AnimatedBuilder(
                     animation: Listenable.merge([sway, wide, desk.height]),
-                    builder: (context, _) =>
-                        _composer(context, side, width, keyboard),
+                    builder: (context, _) => _composer(
+                      context,
+                      side,
+                      width,
+                      box.maxHeight,
+                      keyboard,
+                    ),
                   ),
                 ],
               ),
@@ -240,6 +245,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     BuildContext context,
     double side,
     double width,
+    double room,
     bool keyboard,
   ) {
     final turn = sway.value;
@@ -278,6 +284,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
                       settled: focused || widget.alone
                           ? width
                           : width - PortraitDock.beside,
+                      room: room,
                       panel: panel,
                       talk: widget.talk,
                       live: widget.live,
