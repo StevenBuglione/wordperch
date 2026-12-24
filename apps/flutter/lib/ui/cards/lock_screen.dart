@@ -103,7 +103,7 @@ class LockScreen extends StatelessWidget {
                     onTap: picked >= 0
                         ? null
                         : () {
-                            Haptics.commit();
+                            Haptics.set();
                             pick(i);
                           },
                     child: AnimatedContainer(

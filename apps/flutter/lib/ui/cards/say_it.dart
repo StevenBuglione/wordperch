@@ -48,7 +48,6 @@ class _SayItSortState extends State<SayItSort> {
   void sort() {
     timer?.cancel();
     if (!mounted || sorted) return;
-    Haptics.commit();
     setState(() {
       heard = widget.pieces.length;
       sorted = true;
@@ -56,7 +55,7 @@ class _SayItSortState extends State<SayItSort> {
   }
 
   void decide(int i, bool keep) {
-    Haptics.press();
+    Haptics.set();
     setState(() {
       choice[i] = keep;
       slide[i] = 0;
