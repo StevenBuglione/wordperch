@@ -3,6 +3,7 @@ package com.wordperch.app;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.os.Bundle;
 import androidx.annotation.NonNull;
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
@@ -17,6 +18,12 @@ public class MainActivity extends FlutterActivity {
     private AudioBridge audio;
     private MusicBridge music;
     private ParagraphBridge paragraphs;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        findViewById(FLUTTER_VIEW_ID).setDefaultFocusHighlightEnabled(false);
+    }
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
