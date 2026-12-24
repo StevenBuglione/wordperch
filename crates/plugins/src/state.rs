@@ -40,7 +40,6 @@ fn now() -> i64 {
 }
 
 pub(crate) const PIN: &str = "providerDigest";
-const OWN_DATA: [&str; 3] = ["plugin_storage", "plugin_record", "plugin_folder"];
 
 pub fn granted_json(granted: &BTreeSet<String>) -> String {
     serde_json::to_string(granted).unwrap_or_else(|_| "[]".into())
@@ -118,11 +117,11 @@ pub fn delete(store: &Store, id: &str) -> Result<(), StoreError> {
     store.write(|db| {
         db.execute("DELETE FROM plugin_installation WHERE id = ?", [id])
             .map_err(from_sql)?;
-        for table in OWN_DATA {
-            db.execute(&format!("DELETE FROM {table} WHERE plugin_id = ?"), [id])
-                .map_err(from_sql)?;
-        }
-        Ok(())
+        db.execute("DELETE FROM plugin_storage WHERE plugin_id = ?", [id])
+            .and_then(|_| db.execute("DELETE FROM plugin_record WHERE plugin_id = ?", [id]))
+            .and_then(|_| db.execute("DELETE FROM plugin_folder WHERE plugin_id = ?", [id]))
+            .map(|_| ())
+            .map_err(from_sql)
     })
 }
 
@@ -132,13 +131,14 @@ pub(crate) fn keeps(store: &Store, id: &str) -> Result<bool, StoreError> {
         return Ok(true);
     }
     store.read(|db| {
-        for table in OWN_DATA {
-            let query = format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE plugin_id = ?)");
-            if db.query_row(&query, [id], |row| row.get(0)).map_err(from_sql)? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
+        db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM plugin_storage WHERE plugin_id = ?1)
+                 OR EXISTS(SELECT 1 FROM plugin_record WHERE plugin_id = ?1)
+                 OR EXISTS(SELECT 1 FROM plugin_folder WHERE plugin_id = ?1)",
+            [id],
+            |row| row.get(0),
+        )
+        .map_err(from_sql)
     })
 }
 
