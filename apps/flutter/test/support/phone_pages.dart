@@ -422,6 +422,11 @@ final phonePages = <PhonePage>[
     ['notebook'],
     then: ['This book on one page'],
   ),
+  _link(
+    'How your notes are kept',
+    ['notebook'],
+    then: ['How your notes are kept'],
+  ),
   _link('Searching the notebook', ['notebook'], then: ['Search your notebook']),
   _link('A new page', ['notebook'], then: ['New page']),
   _page('A page'),

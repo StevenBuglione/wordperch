@@ -244,7 +244,7 @@ void checkPageTops(
 final _frame = RegExp(
   r'(?<![\w.])(?:Scaffold|PreferencePage|PhoneSettingsPage|Subpage|MarketPage'
   r'|AccountPanel|_AccountPanel|ReachTop|PageTop|PhoneForm|SettingsHeading'
-  r'|UnderFloating|UnderHeading|studyPage)(?:\.\w+)?\(',
+  r'|UnderFloating|UnderHeading|studyPage|PageFrame)(?:\.\w+)?\(',
 );
 final _class = RegExp(
   r'^(?:\w+ )*class (\w+)(?:<[^{]*?>)?(?: extends State<(\w+))?',
