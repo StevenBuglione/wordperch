@@ -92,7 +92,12 @@ fn blank_to_none(value: Option<&str>) -> Option<&str> {
 
 fn identified_work(db: &Connection, connection: &str, isbn: &str) -> rusqlite::Result<Option<String>> {
     let works: Vec<String> = db
-        .prepare_cached("SELECT DISTINCT book_id FROM catalog_book WHERE isbn13=? LIMIT 2")?
+        .prepare_cached(
+            "SELECT DISTINCT b.book_id FROM catalog_book b LEFT JOIN catalog_series s
+                ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
+             WHERE b.isbn13=? AND NOT (b.connection_id='native-folders'
+                AND s.library_id IN (SELECT connection_id FROM library_member WHERE provider='added-private')) LIMIT 2",
+        )?
         .query_map([isbn], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     let [work] = works.as_slice() else { return Ok(None) };
@@ -253,7 +258,12 @@ pub fn store_books(
         .zip(books)
         .map(|(c, b)| (c.clone(), matching::isbn13(b.isbn.as_deref())))
         .collect();
-    let ids = book_ids(db, &series, &chapters, &isbns)?;
+    let private = crate::members::is_private(db, &listing.section)?;
+    let ids = if private {
+        book_ids(db, &series, &chapters, &HashMap::new())?
+    } else {
+        book_ids(db, &series, &chapters, &isbns)?
+    };
     let works = distinct(ids.iter().map(|(_, copy)| copy.work.clone()));
     let mut known = HashSet::new();
     for work in &works {
@@ -278,7 +288,11 @@ pub fn store_books(
     insert_books(db, &series, books, &chapters, &by_chapter, &isbns)?;
     if !first_sync {
         for work in works.iter().filter(|w| !known.contains(*w)) {
-            events::emit_to_all(db, events::BOOK_ADDED, work, work, now)?;
+            if private {
+                events::emit(db, events::added(principal, work), now)?;
+            } else {
+                events::emit_to_all(db, events::BOOK_ADDED, work, work, now)?;
+            }
         }
     }
     if !single {

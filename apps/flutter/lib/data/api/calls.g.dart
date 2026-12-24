@@ -250,6 +250,50 @@ final class ApiCalls {
     await api.call(Operation.orderReaderShelfBooks, path: {'id': id}, body: body.toJson(), reader: reader);
   }
 
+  Future<AddedBooks> addedBooks({String? reader}) async {
+    final reply = await api.call(Operation.addedBooks, reader: reader);
+    return _decode(() => AddedBooks.fromJson(_json(reply) as Json));
+  }
+
+  Future<AddedBook> announceBook({required AddedBookInput body, String? reader}) async {
+    final reply = await api.call(Operation.announceBook, body: body.toJson(), reader: reader);
+    return _decode(() => AddedBook.fromJson(_json(reply) as Json));
+  }
+
+  Future<AddedBook> addedBook({required String id, String? reader}) async {
+    final reply = await api.call(Operation.addedBook, path: {'id': id}, reader: reader);
+    return _decode(() => AddedBook.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> removeAddedBook({required String id, String? reader}) async {
+    await api.call(Operation.removeAddedBook, path: {'id': id}, reader: reader);
+  }
+
+  Future<AddedBook> sendBookPart({required String id, required int from, required Uint8List bytes, String? reader}) async {
+    final reply = await api.call(Operation.sendBookPart, path: {'id': id}, query: {'from': from.toString()}, archive: bytes, reader: reader);
+    return _decode(() => AddedBook.fromJson(_json(reply) as Json));
+  }
+
+  Future<AddedBook> shareAddedBook({required String id, required AddedBookAudienceInput body, String? reader}) async {
+    final reply = await api.call(Operation.shareAddedBook, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => AddedBook.fromJson(_json(reply) as Json));
+  }
+
+  Future<AddedBookDetails> addedBookDetails({required String id, String? reader}) async {
+    final reply = await api.call(Operation.addedBookDetails, path: {'id': id}, reader: reader);
+    return _decode(() => AddedBookDetails.fromJson(_json(reply) as Json));
+  }
+
+  Future<AddedBookDetails> editAddedBookDetail({required String id, required String field, required AddedBookDetailInput body, String? reader}) async {
+    final reply = await api.call(Operation.editAddedBookDetail, path: {'id': id, 'field': field}, body: body.toJson(), reader: reader);
+    return _decode(() => AddedBookDetails.fromJson(_json(reply) as Json));
+  }
+
+  Future<AddedBookDetails> restoreAddedBookDetail({required String id, required String field, String? reader}) async {
+    final reply = await api.call(Operation.restoreAddedBookDetail, path: {'id': id, 'field': field}, reader: reader);
+    return _decode(() => AddedBookDetails.fromJson(_json(reply) as Json));
+  }
+
   Future<ReaderFonts> readerFonts({String? reader}) async {
     final reply = await api.call(Operation.readerFonts, reader: reader);
     return _decode(() => ReaderFonts.fromJson(_json(reply) as Json));
@@ -2669,6 +2713,14 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.updateReaderShelf, 200) => ReaderShelf.fromJson(json as Json),
     (Operation.previewReaderShelf, 200) => ShelfPreview.fromJson(json as Json),
     (Operation.changeReaderShelfBooks, 200) => ReaderShelf.fromJson(json as Json),
+    (Operation.addedBooks, 200) => AddedBooks.fromJson(json as Json),
+    (Operation.announceBook, 200) => AddedBook.fromJson(json as Json),
+    (Operation.addedBook, 200) => AddedBook.fromJson(json as Json),
+    (Operation.sendBookPart, 200) => AddedBook.fromJson(json as Json),
+    (Operation.shareAddedBook, 200) => AddedBook.fromJson(json as Json),
+    (Operation.addedBookDetails, 200) => AddedBookDetails.fromJson(json as Json),
+    (Operation.editAddedBookDetail, 200) => AddedBookDetails.fromJson(json as Json),
+    (Operation.restoreAddedBookDetail, 200) => AddedBookDetails.fromJson(json as Json),
     (Operation.readerFonts, 200) => ReaderFonts.fromJson(json as Json),
     (Operation.addReaderFont, 200) => ReaderFont.fromJson(json as Json),
     (Operation.renameReaderFont, 200) => ReaderFonts.fromJson(json as Json),

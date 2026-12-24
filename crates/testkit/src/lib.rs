@@ -1,4 +1,5 @@
 pub mod apns;
+pub mod book;
 #[cfg(feature = "clock")]
 pub mod clock;
 pub mod engine;

@@ -199,7 +199,8 @@ pub fn current(db: &Connection, token: &str, now: i64) -> Result<Device> {
              LEFT JOIN library_active_source a ON a.connection_id=r.connection_id
              WHERE d.verifier=? AND d.expires_at>? AND ((r.active=1 AND a.connection_id IS NOT NULL)
              OR (EXISTS(SELECT 1 FROM reader_account WHERE principal_id=r.id)
-              AND EXISTS(SELECT 1 FROM library_member WHERE enabled=1 AND provider IN ('managed','folder'))))",
+              AND (EXISTS(SELECT 1 FROM library_member WHERE enabled=1 AND provider IN ('managed','folder','added'))
+                OR EXISTS(SELECT 1 FROM added_library WHERE owner_id=r.id))))",
             params![digest.as_slice(), now],
             |row| {
                 Ok(Device {

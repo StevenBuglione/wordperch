@@ -3,10 +3,10 @@ use axum::http::Method;
 use super::access::Manner;
 use super::table::{intelligence, pages, segment};
 use super::{
-    Api, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant, automations,
-    backups, books, catalog, copies, covers, detail, diagnostics, home, jobs, library_setup, limit, marketplace, mcp,
-    metadata, music, note_pages, opds, owner, plugins, push, readers, reading, reading_apps, signed_in, speech, study,
-    study_ops, updates, voice,
+    Api, account, adding, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant,
+    automations, backups, books, catalog, copies, covers, detail, diagnostics, home, jobs, library_setup, limit,
+    marketplace, mcp, metadata, music, note_pages, opds, owner, plugins, push, readers, reading, reading_apps,
+    signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -76,6 +76,7 @@ pub(super) enum SignIn {
 
 #[derive(Debug, Clone)]
 pub(super) enum Library {
+    Adding(adding::Route),
     Readers(readers::Route),
     Account(account::Route),
     Catalog(catalog::Route),
@@ -380,6 +381,9 @@ fn administered(method: &Method, local: &str) -> Found {
     if local.starts_with("admin/works/") || local.starts_with("admin/authors/") || local.starts_with("admin/libraries")
     {
         return Found::of(owner::route(method, local).map(|route| Route::Library(Library::Owner(route))));
+    }
+    if local.starts_with("me/added-books") {
+        return Found::of(adding::route(method, local).map(|route| Route::Library(Library::Adding(route))));
     }
     if local.starts_with("me/push/") {
         return Found::of(push::route(method, local).map(|route| Route::Linked(Linked::Push(route))));

@@ -1,12 +1,12 @@
 use crate::index;
 use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::io::AsyncReadExt as _;
 use wordperch_core::java::instant;
-use wordperch_folders_api::{Entry, Job, NativeProvider};
+use wordperch_folders_api::{Entry, Files, Job, Metadata, NativeProvider};
 use wordperch_library_provider_api::{
     BookListing, BookRef, Call, Capability, CatalogPage, ContentReceipt, ContentSink, Cover, LibraryCollection,
     LibraryFailure as Failure, LibraryInstallation, LibraryProvider, LibrarySection, LinkedAccount, PageRequest,
@@ -26,7 +26,7 @@ impl std::fmt::Debug for Provider {
 }
 struct Snapshot {
     store: Arc<Store>,
-    root: PathBuf,
+    files: Files,
     principal: String,
     sections: Vec<LibrarySection>,
     series: BTreeMap<String, Group>,
@@ -53,14 +53,14 @@ fn listing(entry: &Entry) -> BookListing {
         id: entry.id.clone(),
         title: Some(meta.title.clone()),
         title_name: Some(meta.title.clone()),
-        number: None,
+        number: meta.number,
         volume_name: None,
         range: None,
         special: false,
         pages: 0,
         pages_read: 0,
         last_read_at: None,
-        summary: None,
+        summary: meta.description.clone(),
         writers: meta
             .authors
             .iter()
@@ -71,7 +71,7 @@ fn listing(entry: &Entry) -> BookListing {
             .collect(),
         genres: vec![],
         age_rating: 0,
-        release_date: None,
+        release_date: meta.date.clone(),
         language: meta.language.clone(),
         isbn: meta.isbn.clone(),
         word_count: i64::try_from(meta.words).unwrap_or(i64::MAX),
@@ -128,11 +128,11 @@ impl NativeProvider<Sqlite> for Provider {
     fn open(
         db: &Connection,
         store: Arc<Store>,
-        root: PathBuf,
+        files: Files,
         principal: &str,
         allowed: &[LibrarySection],
     ) -> Result<Self> {
-        snapshot(db, store, root, principal, allowed)
+        snapshot(db, store, files, principal, allowed)
     }
     #[inline]
     fn listings(&self) -> Vec<SeriesListing> {
@@ -152,7 +152,7 @@ impl NativeProvider<Sqlite> for Provider {
 fn snapshot(
     db: &Connection,
     store: Arc<Store>,
-    root: PathBuf,
+    files: Files,
     principal: &str,
     allowed: &[LibrarySection],
 ) -> Result<Provider> {
@@ -176,14 +176,26 @@ fn snapshot(
             group.books.push(book);
         }
     }
+    for group in series.values_mut() {
+        group.books.sort_by(|a, b| in_order(&a.metadata, &b.metadata));
+    }
     Ok(Provider(Arc::new(Snapshot {
         store,
-        root,
+        files,
         principal: principal.to_owned(),
         sections: allowed.to_vec(),
         series,
         volumes,
     })))
+}
+
+fn in_order(a: &Metadata, b: &Metadata) -> Ordering {
+    match (a.number, b.number) {
+        (Some(a), Some(b)) => a.total_cmp(&b),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
+    }
 }
 
 fn page_rows<T>(mut rows: Vec<T>, page: PageRequest) -> (Vec<T>, bool) {
@@ -216,21 +228,10 @@ impl Provider {
         let connection = group.info.section.clone();
         let snap = Arc::clone(&self.0);
         let id = book.to_owned();
-        tokio::task::spawn_blocking(move || {
-            snap.store.read(|db| {
-                op(
-                    db,
-                    Job {
-                        root: &snap.root,
-                        connection: &connection,
-                    },
-                    &id,
-                )
-            })
-        })
-        .await
-        .map_err(|_| Failure::UNAVAILABLE)?
-        .map_err(|e| failure(&e))
+        tokio::task::spawn_blocking(move || snap.store.read(|db| op(db, snap.files.job(&connection), &id)))
+            .await
+            .map_err(|_| Failure::UNAVAILABLE)?
+            .map_err(|e| failure(&e))
     }
 
     async fn stream(

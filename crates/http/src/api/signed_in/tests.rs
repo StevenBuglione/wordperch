@@ -10,7 +10,7 @@ use wordperch_store::now;
 use crate::api::Api;
 use crate::api::served::tests::{api, migrated};
 
-const ORIGIN: &str = "https://reader.example.test";
+pub(in crate::api) const ORIGIN: &str = "https://reader.example.test";
 pub(in crate::api) const PASSWORD: &str = "A barge drifts along the canal";
 const SAFARI: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
 
