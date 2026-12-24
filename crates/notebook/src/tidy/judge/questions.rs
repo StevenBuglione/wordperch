@@ -143,7 +143,6 @@ impl Judge<'_> {
     pub(super) fn answers(&mut self, replies: &[Reply]) -> Judged<Option<String>> {
         let mut first: HashMap<Asked, String> = HashMap::new();
         for reply in replies {
-            let packet = self.packet;
             let asked = self.replied_to(&reply.question);
             let Some(asked) = asked.filter(|asked| !first.contains_key(asked)) else {
                 self.drop(QUESTION);
@@ -163,23 +162,26 @@ impl Judge<'_> {
             }
             self.answers += 1;
             let answer = said::line(&reply.answer);
-            match asked {
-                Asked::Before(at) => {
-                    if let Some(question) = packet.questions.get(at) {
-                        first.insert(asked, question.block.text.clone());
-                        self.answered(question, answer, &found)?;
-                    }
-                }
-                Asked::Now(scrap) => {
-                    first.insert(asked, self.their_question(scrap).unwrap_or_default());
-                    self.waiting.push(Settled { scrap, answer, found });
-                }
-            }
+            first.insert(asked, self.reply(asked, answer, found)?);
         }
         Ok(first
             .into_iter()
             .min_by_key(|(asked, _)| *asked)
             .map(|(_, question)| question))
+    }
+
+    fn reply(&mut self, asked: Asked, answer: String, found: Found) -> Judged<String> {
+        match asked {
+            Asked::Before(at) => {
+                let question = self.packet.questions.get(at).ok_or(QUESTION)?;
+                self.answered(question, answer, &found)?;
+                Ok(question.block.text.clone())
+            }
+            Asked::Now(scrap) => {
+                self.waiting.push(Settled { scrap, answer, found });
+                Ok(self.their_question(scrap).unwrap_or_default())
+            }
+        }
     }
 
     fn answered(&mut self, question: &OpenQuestion, text: String, found: &Found) -> Judged<()> {

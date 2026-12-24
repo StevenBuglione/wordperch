@@ -129,16 +129,17 @@ enum Mark {
 fn mark(before: Option<char>, c: char, after: Option<char>, open: &[(char, usize)]) -> Option<Mark> {
     let worded = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
     let spaced = |c: Option<char>| c.is_none_or(char::is_whitespace);
+    let quoting = open.iter().any(|(kind, _)| *kind == '"');
+    let inside_a_word = worded(before) && worded(after);
+    let begins = !worded(before) && !spaced(after) && (spaced(before) || worded(after));
     match c {
-        '\u{201c}' | '\u{201e}' | '\u{ab}' => Some(Mark::Opens('"')),
-        '\u{201d}' | '\u{bb}' => Some(Mark::Closes('"')),
+        '\'' | '\u{2019}' if inside_a_word => None,
         '\u{2018}' => Some(Mark::Opens('\'')),
-        '\'' | '\u{2019}' if worded(before) && worded(after) => None,
-        '\u{2019}' => Some(Mark::Closes('\'')),
-        '"' if open.iter().any(|(kind, _)| *kind == '"') => Some(Mark::Closes('"')),
-        '"' => Some(Mark::Opens('"')),
-        '\'' if !worded(before) && !spaced(after) && (spaced(before) || worded(after)) => Some(Mark::Opens('\'')),
-        '\'' => Some(Mark::Closes('\'')),
+        '\'' if begins => Some(Mark::Opens('\'')),
+        '\'' | '\u{2019}' => Some(Mark::Closes('\'')),
+        '\u{201d}' | '\u{bb}' => Some(Mark::Closes('"')),
+        '"' if quoting => Some(Mark::Closes('"')),
+        '"' | '\u{201c}' | '\u{201e}' | '\u{ab}' => Some(Mark::Opens('"')),
         _ => None,
     }
 }
