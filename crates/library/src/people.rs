@@ -1,24 +1,26 @@
 mod files;
 mod service;
-mod text;
+mod sources;
 
 use std::collections::HashMap;
 
 use rusqlite::{CachedStatement, Connection, OptionalExtension as _, Row, params};
 use wordperch_library_api::people::{
-    Biography, Choice, Details, Field, Kept, Kind, Origin, Person, Picture, Portrait, Size, Years,
+    BIOGRAPHY_LENGTH, Biography, Choice, Details, Field, Kept, Kind, Origin, Person, Picture, Portrait, Size, Years,
 };
 use wordperch_library_provider_api::PersonDetail;
 use wordperch_store::CachedReads as _;
 
 pub use files::Portraits;
-pub use text::plain;
+pub use sources::{
+    forget_source_portrait, keep_source_portrait, source_portraits, source_values, sources_said, writer_books, writers,
+};
 
 const ADMIN: &str = "admin";
 const LIBRARY: &str = "library";
 const FIRST_LIBRARY: &str = "Kavita";
 
-pub(crate) const PREFERRED: &str = "CASE origin WHEN 'admin' THEN 0 WHEN 'library' THEN 1 ELSE 2 END, origin";
+pub(crate) const PREFERRED: &str = "CASE origin WHEN 'admin' THEN 0 WHEN 'library' THEN 1 ELSE 2 END, place, origin";
 
 struct Known {
     field: String,
@@ -72,6 +74,10 @@ fn library_name(db: &Connection, connection: &str) -> rusqlite::Result<String> {
         )
         .optional()?;
     Ok(name.unwrap_or_else(|| FIRST_LIBRARY.to_owned()))
+}
+
+pub fn plain(text: &str) -> Option<String> {
+    wordperch_content::plain::plain(text, BIOGRAPHY_LENGTH)
 }
 
 pub fn details(db: &Connection, person: Person<'_>) -> rusqlite::Result<Details> {

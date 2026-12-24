@@ -1,9 +1,22 @@
 {
   "id": "openlibrary",
   "name": "Open Library",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "api": 2,
-  "description": "Suggests first publication year, subjects and page counts from openlibrary.org, and shows them on book details. Sends book titles and authors to openlibrary.org.",
+  "apiMinor": 8,
+  "description": "Suggests first publication year, subjects and page counts from openlibrary.org, and finds out which author wrote a book. Sends book titles, ISBNs and author names to openlibrary.org.",
   "author": "WordPerch",
-  "permissions": ["library:read", "network:openlibrary.org", "storage"]
+  "permissions": ["library:read", "network:openlibrary.org", "storage"],
+  "provides": [{ "contract": "facts", "version": 1 }],
+  "facts": {
+    "people": { "reads": ["openlibrary-author"], "finds": true, "supplies": ["years", "identifiers"] },
+    "perMinute": 60
+  },
+  "data": {
+    "sends": "Titles and ISBNs of your books and the names of their authors",
+    "to": "openlibrary.org",
+    "kept": "The plugin keeps search answers for 30 days on your server",
+    "paidBy": "NOBODY",
+    "signIn": "NONE"
+  }
 }

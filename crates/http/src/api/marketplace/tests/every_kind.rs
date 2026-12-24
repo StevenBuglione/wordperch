@@ -18,6 +18,7 @@ const fn example(kind: Kind) -> &'static str {
         Kind::Voice => "hello-talk",
         Kind::Music => "hello-music",
         Kind::BackupStorage => S3_STORAGE,
+        Kind::Facts => "wikipedia",
     }
 }
 
@@ -41,6 +42,7 @@ async fn works(world: &World, host: &Host, kind: Kind, id: &str) -> bool {
             };
             host.backup_storage(id, &place).is_ok()
         }
+        Kind::Facts => host.sources().iter().any(|one| one.introduction().id == id),
     }
 }
 

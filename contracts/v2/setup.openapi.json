@@ -8852,6 +8852,87 @@
         }
       }
     },
+    "/api/v2/admin/sources": {
+      "get": {
+        "operationId": "adminSources",
+        "summary": "The outside sources that are asked about authors and books, in order, and how far they are.",
+        "responses": {
+          "200": {
+            "description": "The sources whose plugins are on",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OutsideSources"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/sources/plugins/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The id of the plugin that asks the source.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "put": {
+        "operationId": "adminSourceSwitch",
+        "summary": "Turns a source's lookups on or off. Off hides what it said, and on brings it back.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OutsideSourceSwitch"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The sources as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OutsideSources"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/sources/{subject}": {
+      "parameters": [
+        {
+          "name": "subject",
+          "in": "path",
+          "required": true,
+          "description": "What the order is for.",
+          "schema": {"type": "string", "enum": ["people", "books"]}
+        }
+      ],
+      "put": {
+        "operationId": "adminSourcesOrder",
+        "summary": "Chooses which source comes first. What is shown changes at once, without asking anyone again.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OutsideSourceOrder"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The sources in their new order",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OutsideSources"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/ai/tasks": {
       "get": {
         "operationId": "listAdminAiTasks",
@@ -13809,7 +13890,39 @@
             "$ref": "#/components/schemas/AuthorPortrait",
             "description": "Left out when there is no picture that may be shown."
           },
-          "years": {"$ref": "#/components/schemas/AuthorYears", "description": "Left out when neither year is known."}
+          "years": {"$ref": "#/components/schemas/AuthorYears", "description": "Left out when neither year is known."},
+          "facts": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AuthorFacts"},
+            "description": "What outside sources add of their own, each under the source's name. Left out when there is nothing."
+          }
+        }
+      },
+      "AuthorFact": {
+        "type": "object",
+        "required": ["label", "values"],
+        "properties": {
+          "label": {"type": "string", "description": "What the fact is about, in the source's words, such as Awards."},
+          "values": {"type": "array", "items": {"$ref": "#/components/schemas/AuthorFactValue"}}
+        }
+      },
+      "AuthorFactValue": {
+        "type": "object",
+        "required": ["kind", "text"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["text", "number", "date", "link"]},
+          "text": {
+            "type": "string",
+            "description": "The value as plain text: a number in digits, a date as 1775, 1775-12 or 1775-12-16, and a link as an https address."
+          }
+        }
+      },
+      "AuthorFacts": {
+        "type": "object",
+        "required": ["source", "facts"],
+        "properties": {
+          "source": {"$ref": "#/components/schemas/AuthorSource"},
+          "facts": {"type": "array", "items": {"$ref": "#/components/schemas/AuthorFact"}}
         }
       },
       "AuthorPortrait": {
@@ -17379,6 +17492,72 @@
         "type": "object",
         "required": ["name"],
         "properties": {"name": {"type": "string", "description": "What the owner calls their identity provider"}}
+      },
+      "OutsideProgress": {
+        "type": "object",
+        "required": ["total", "waiting", "found"],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "How many authors may be looked up. One whose books are all private isn't.",
+            "minimum": 0
+          },
+          "waiting": {"type": "integer", "description": "How many of them are still to be looked up.", "minimum": 0},
+          "found": {"type": "integer", "description": "How many of them a source knows.", "minimum": 0}
+        }
+      },
+      "OutsideSource": {
+        "type": "object",
+        "required": ["id", "name", "on", "supplies"],
+        "properties": {
+          "id": {"type": "string", "description": "The id of the plugin that asks the source."},
+          "name": {"type": "string"},
+          "on": {
+            "type": "boolean",
+            "description": "Whether an admin has turned its lookups on. Until then it is asked nothing, even if its plugin is on."
+          },
+          "supplies": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "What it can say, such as biography, portrait or years."
+          }
+        }
+      },
+      "OutsideSourceOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["order"],
+        "properties": {
+          "order": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The ids of the sources, the first one first. A source that isn't named comes after those that are.",
+            "maxItems": 100
+          }
+        }
+      },
+      "OutsideSourceSwitch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["on"],
+        "properties": {"on": {"type": "boolean"}}
+      },
+      "OutsideSources": {
+        "type": "object",
+        "required": ["people", "books", "authors"],
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/OutsideSource"},
+            "description": "The sources that say something about a book's writer, the first one first."
+          },
+          "books": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/OutsideSource"},
+            "description": "The sources that say something about a book, the first one first."
+          },
+          "authors": {"$ref": "#/components/schemas/OutsideProgress"}
+        }
       },
       "Owner": {
         "type": "object",

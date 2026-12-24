@@ -46,6 +46,10 @@ Iterable<TextHit> findInBlock(String source, String query, int limit) sync* {
       if (space >= from && space < start) from = space;
       if (!validOffsets(text, from, start)) from++;
     }
+    if (to < stop) {
+      final space = text.lastIndexOf(' ', to);
+      if (space > end) to = space;
+    }
     if (!validOffsets(text, end, to)) to--;
     yield (
       before:

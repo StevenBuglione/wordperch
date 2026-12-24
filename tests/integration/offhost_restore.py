@@ -290,7 +290,7 @@ def server_env(install, state, assets, key, web, port):
             "WORDPERCH_PLUGINS_DIR": str(Path(state).parent / "plugins"), "WORDPERCH_KAVITA_URL": "",
             "WORDPERCH_SHELF_DIR": str(ROOT / "plugins/shelf"),
             "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
-            "WORDPERCH_UPDATE_CHECK": "off", "WORDPERCH_NIGHTLY_BACKUPS": "off",
+            "WORDPERCH_UPDATE_CHECK": "off", "WORDPERCH_OUTSIDE_SOURCES": "off", "WORDPERCH_NIGHTLY_BACKUPS": "off",
             "WORDPERCH_BASE_PATH": "", "WORDPERCH_WEB_DIR": str(web), "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
             "WORDPERCH_PORT": str(port), "WORDPERCH_LOCAL_PORT": str(port), "WORDPERCH_PUBLIC_ORIGIN": ""}
 

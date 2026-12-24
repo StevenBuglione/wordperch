@@ -41,15 +41,15 @@ async fn allows(server: &Arc<Api<crate::Tested>>, home: &Home, item: &Value) -> 
 async fn a_server_update_renews_a_plugin_that_asks_for_nothing_new() {
     let home = Home::new();
     from_an_older_release(&home, DETAILS, "1.9.0", OLD);
-    assert_eq!(updated(&home).await, "plugin openlibrary 2.0.1 is ACTIVE");
+    assert_eq!(updated(&home).await, "plugin openlibrary 2.1.0 is ACTIVE");
     assert_eq!(
         updated(&home).await,
-        "plugin openlibrary 2.0.1 is ACTIVE",
+        "plugin openlibrary 2.1.0 is ACTIVE",
         "twice is fine"
     );
     let server = home.server(Some(shelf()), None);
     let item = details(&server, &home).await;
-    assert_eq!((state(&item), &item["installed"]), ("INSTALLED", &json!("2.0.1")));
+    assert_eq!((state(&item), &item["installed"]), ("INSTALLED", &json!("2.1.0")));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -58,14 +58,14 @@ async fn a_server_update_leaves_a_plugin_that_asks_for_more_working_and_offers_i
     from_an_older_release(&home, DETAILS, "1.9.0", &without_storage());
     assert_eq!(
         updated(&home).await,
-        "Open Library 2.0.1 asks for more than you allowed. Version 1.9.0 keeps working. Review the update under Plugins."
+        "Open Library 2.1.0 asks for more than you allowed. Version 1.9.0 keeps working. Review the update under Plugins."
     );
     let server = home.server(Some(shelf()), None);
     let item = details(&server, &home).await;
     assert_eq!((state(&item), &item["installed"]), ("UPDATE", &json!("1.9.0")));
     assert_eq!(item["asks"], json!([KEEPS_DATA]));
     let item = allows(&server, &home, &item).await;
-    assert_eq!((state(&item), &item["installed"]), ("INSTALLED", &json!("2.0.1")));
+    assert_eq!((state(&item), &item["installed"]), ("INSTALLED", &json!("2.1.0")));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -90,7 +90,7 @@ async fn a_plugin_an_earlier_update_left_waiting_says_what_it_asks_and_one_press
     placed.set_modified(std::time::UNIX_EPOCH).unwrap();
     let server = home.server(Some(shelf()), None);
     let item = details(&server, &home).await;
-    assert_eq!((state(&item), &item["installed"]), ("NEEDS_APPROVAL", &json!("2.0.1")));
+    assert_eq!((state(&item), &item["installed"]), ("NEEDS_APPROVAL", &json!("2.1.0")));
     assert_eq!(item["asks"], json!([KEEPS_DATA]));
     let item = allows(&server, &home, &item).await;
     assert_eq!(state(&item), "INSTALLED");

@@ -10,7 +10,7 @@ use super::providers::PIN;
 use super::status::{Standing, blocker};
 use crate::harness::{Bounds, Refusal, Translator};
 use crate::library_provider::WasmLibraryProvider;
-use crate::manifest::{BACKGROUND_MUSIC, BACKUP_STORAGE, Manifest, MusicSpec, READING_ALOUD};
+use crate::manifest::{BACKGROUND_MUSIC, BACKUP_STORAGE, FACTS, Manifest, MusicSpec, READING_ALOUD};
 use crate::state::Record;
 
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -36,6 +36,7 @@ pub const IMPORTS: &[&str] = &[
     "folders",
     "audio-files",
     "storage-service",
+    "fact-types",
 ];
 pub const EXPORTS: &[&str] = &[
     "plugin",
@@ -245,6 +246,7 @@ fn check_provided(engine: &Engine, component: &Component, manifest: &Manifest) -
         let interfaces = match one.contract.as_str() {
             READING_ALOUD => vec![SPEECH],
             BACKUP_STORAGE => vec![BACKUP_STORAGE],
+            FACTS => vec![FACTS],
             BACKGROUND_MUSIC => manifest.music.iter().flat_map(MusicSpec::interfaces).collect(),
             other => {
                 return Err(invalid(format!(
@@ -402,6 +404,7 @@ mod tests {
                 "folders",
                 "audio-files",
                 "storage-service",
+                "fact-types",
             ],
             "a new import must not read the server's diagnostics"
         );

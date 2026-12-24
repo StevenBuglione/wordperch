@@ -77,6 +77,7 @@ pub(crate) struct Env {
     pub(crate) service: Option<Access>,
     pub(crate) room: Room,
     pub(crate) unfinished: AtomicBool,
+    pub(crate) withheld: Option<String>,
 }
 
 pub(crate) struct State {
@@ -161,7 +162,7 @@ impl clock::Host for State {
 
 impl settings::Host for State {
     fn get(&mut self, key: String) -> wasmtime::Result<Option<String>> {
-        if key.starts_with(RESERVED) {
+        if key.starts_with(RESERVED) || self.env.withheld.as_ref() == Some(&key) {
             return Ok(None);
         }
         let record = state::record(self.store(), &self.env.id).map_err(failed)?;

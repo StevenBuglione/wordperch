@@ -28,7 +28,7 @@ fn an_entry_says_what_the_package_says() {
     ] {
         assert_eq!(entry[field], manifest[from], "{field}");
     }
-    assert_eq!(entry["pluginApi"], json!({"min": "2.0"}));
+    assert_eq!(entry["pluginApi"], json!({"min": "2.8"}));
     assert_eq!(
         entry["package"],
         json!({"repository": "example/plugins/open-library", "digest": listed.digest, "size": package.len()})

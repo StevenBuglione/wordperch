@@ -160,6 +160,7 @@ impl Server {
             .env("WORDPERCH_SHELF_DIR", plugin::shelf_of(&self.program))
             .env("WORDPERCH_ALLOW_PRIVATE_HTTP", "true")
             .env("WORDPERCH_UPDATE_CHECK", "off")
+            .env("WORDPERCH_OUTSIDE_SOURCES", "off")
             .stderr(Stdio::inherit());
         for unset in [
             "WORDPERCH_PUBLIC_ORIGIN",
