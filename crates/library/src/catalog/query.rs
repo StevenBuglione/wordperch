@@ -46,6 +46,13 @@ pub fn parse(id: &str) -> Option<&str> {
 pub(crate) const JOINED: &str =
     "FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series";
 
+const JOINED_BY_ROW: &str = "FROM catalog_book b NOT INDEXED JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series";
+
+const WRITTEN_BY: &str = " AND b.rowid IN (SELECT a.rowid FROM catalog_writer w INDEXED BY catalog_writer_person
+        CROSS JOIN catalog_book a ON a.connection_id=w.connection_id AND a.upstream_series=w.upstream_series
+            AND a.upstream_chapter=w.upstream_chapter
+        WHERE w.connection_id=? AND w.person_id=?)";
+
 const BOOK_COLUMNS: &str = "
         b.book_id, b.title, b.upstream_series, b.upstream_chapter, b.number, b.position, b.summary, b.genres, b.release_year, b.language,
         b.isbn, b.word_count, b.pages, b.readable, b.added_at, s.name, s.book_count, s.library_id,
@@ -109,7 +116,7 @@ fn view_condition(this: &View, query: &Query) -> Option<Sql> {
     sql.text(&view_visible(this));
     if let Some(id) = &query.author {
         let (from, person) = view_parsed(this, id);
-        sql . add (" AND b.connection_id=? AND EXISTS (SELECT 1 FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter AND w.person_id=?)" , [Key :: Text (from) , Key :: Text (person)]) ;
+        sql.add(WRITTEN_BY, [Key::Text(from), Key::Text(person)]);
     }
     if let Some(id) = &query.series {
         let (from, series) = view_parsed(this, id);
@@ -172,8 +179,9 @@ fn view_condition(this: &View, query: &Query) -> Option<Sql> {
         sql.text(&preferred(this));
     } else {
         let inner = std::mem::take(&mut sql.text);
+        let joined = if query.author.is_some() { JOINED_BY_ROW } else { JOINED };
         sql.text = format!(
-            "b.rowid IN (SELECT rowid FROM (SELECT b.rowid AS rowid, row_number() OVER (PARTITION BY b.book_id ORDER BY {PREFERENCE}) AS rank {JOINED} WHERE {inner}) WHERE rank=1)"
+            "b.rowid IN (SELECT rowid FROM (SELECT b.rowid AS rowid, row_number() OVER (PARTITION BY b.book_id ORDER BY {PREFERENCE}) AS rank {joined} WHERE {inner}) WHERE rank=1)"
         );
     }
     Some(sql)
