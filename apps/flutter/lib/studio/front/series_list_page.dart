@@ -1,12 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../reader/page_top.dart';
-import '../../reader/phone_chrome.dart';
 import 'books.dart';
 import 'group_parts.dart';
 import 'groups.dart';
 import 'jackets.dart';
+import 'letter_rail.dart';
 import 'pieces.dart';
 
 class FrontSeriesList extends StatelessWidget {
@@ -16,7 +15,7 @@ class FrontSeriesList extends StatelessWidget {
   static Map<String, List<FrontSeries>> get _letters {
     final found = <String, List<FrontSeries>>{};
     for (final series in shelfSeries) {
-      final name = series.name.replaceFirst(RegExp('^(The|A|An) '), '');
+      final name = titleOrder(series.name);
       (found[name[0]] ??= []).add(series);
     }
     return Map.fromEntries(
@@ -27,38 +26,25 @@ class FrontSeriesList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Tones.of(context).canvas,
-    child: Stack(
-      children: [
-        ReachTop(
-          heading: const GroupTop(
-            'Series',
-            sorts: ['Name', 'Author', 'Most books'],
-          ),
-          (context, status) => ListView(
-            controller: scroll,
-            clipBehavior: Clip.none,
-            padding: EdgeInsets.only(
-              top: status,
-              bottom: PhoneChrome.clearanceOf(context) + 24,
-            ),
-            children: [
-              const ListTitle('Series', '338 on your shelf'),
-              const Heading('In progress'),
-              for (final series in openSeries) ...[_Open(series), gap(12)],
-              gap(14),
-              for (final MapEntry(:key, :value) in _letters.entries) ...[
-                Letter(key),
-                for (final (i, series) in value.indexed)
-                  _Row(series, last: i == value.length - 1),
-              ],
-            ],
-          ),
-        ),
-        PositionedDirectional(
-          end: 3,
-          top: 190,
-          child: ArrivingRail(scroll, after: 200),
-        ),
+    child: LetteredList(
+      heading: const GroupTop(
+        'Series',
+        sorts: ['Name', 'Author', 'Most books'],
+      ),
+      scroll: scroll,
+      railAfter: 200,
+      groups: {
+        for (final MapEntry(:key, :value) in _letters.entries)
+          key: [
+            for (final series in value)
+              _Row(series, last: series == value.last),
+          ],
+      },
+      lead: [
+        const ListTitle('Series', '338 on your shelf'),
+        const Heading('In progress'),
+        for (final series in openSeries) ...[_Open(series), gap(12)],
+        gap(14),
       ],
     ),
   );

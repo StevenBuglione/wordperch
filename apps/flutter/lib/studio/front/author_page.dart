@@ -1,14 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/portrait_place.dart';
 import '../../kit.dart';
 import '../../reader/page_top.dart';
 import '../../reader/phone_chrome.dart';
-import '../../ui/riding_title.dart';
+import 'about_sheet.dart';
+import 'author_hero.dart';
 import 'books.dart';
+import 'fact_strip.dart';
 import 'group_parts.dart';
 import 'groups.dart';
 import 'jackets.dart';
+import 'lives.dart';
+import 'long_shelf.dart';
 import 'pieces.dart';
+import 'portrait.dart';
 import 'resume_ways.dart';
 
 class FrontAuthorPage extends StatelessWidget {
@@ -16,30 +22,66 @@ class FrontAuthorPage extends StatelessWidget {
   final FrontAuthor author;
   final ScrollController? scroll;
 
+  Life? get _life => lives[author.name];
+  bool _pictured(BuildContext context) =>
+      _life?.portrait?.place == PortraitPlace.across &&
+      Portraits.of(context, _life?.portrait) != null;
+
+  Widget _biography(BuildContext context, Life life) => Padding(
+    padding: const EdgeInsets.fromLTRB(pageEdge, 24, pageEdge, 0),
+    child: AboutText(
+      life.text,
+      name: 'About ${author.name}',
+      open: () => showLife(context, author.name, life),
+    ),
+  );
+
   List<Widget> _sections(BuildContext context) {
-    final next = author.next;
-    if (author.books.length == 1) return [_OnlyBook(author.books.single)];
+    final only = author.books.length == 1 ? author.books.single : null;
+    final next = only == null ? author.next : ('On your shelf', only);
     final rest = [
       for (final book in author.alone)
         if (book != next?.$2) book,
     ];
     return [
-      if (next case (final why, final book)) _NextBook(why, book),
+      if (only != null && !_pictured(context))
+        _OnlyBook(only, small: Portraits.of(context, _life?.portrait) != null)
+      else if (next case (final why, final book))
+        _NextBook(why, book, compact: _life != null),
+      if (_life case final life? when life.text.isNotEmpty)
+        _biography(context, life),
+      if (only != null)
+        if (blurbs[only.title] case final words?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(pageEdge, 26, pageEdge, 0),
+            child: AboutText(
+              words,
+              heading: 'About the book',
+              name: 'About ${only.title}',
+              open: () => showBlurb(context, only.title, words, book: only),
+            ),
+          ),
+      if (AuthorFacts.of(author) case final facts when facts.length > 1) ...[
+        gap(24),
+        FactStrip(facts),
+      ],
       if (author.series.isNotEmpty) ...[
-        gap(38),
+        gap(36),
         const Heading('Series'),
         SeriesStacks(author.series),
       ],
       if (rest.isNotEmpty) ...[
-        gap(38),
-        Heading(
+        if (next != null || author.series.isNotEmpty) gap(36),
+        LongShelf(
           author.series.isEmpty && next == null
               ? 'Books'
               : author.series.isEmpty
               ? 'The other ${rest.length}'
               : 'Not in a series',
+          rest,
+          notes: author.shared,
+          wide: next == null && rest.length < 3,
         ),
-        TitledGrid(rest, notes: author.shared),
       ],
     ];
   }
@@ -49,33 +91,13 @@ class FrontAuthorPage extends StatelessWidget {
     heading: GroupTop(author.name),
     (context, status) => GroupWash(
       author.next?.$2 ?? author.books.first,
+      below: _pictured(context),
       child: ListView(
         controller: scroll,
         clipBehavior: Clip.none,
-        padding: EdgeInsets.only(
-          top: status,
-          bottom: PhoneChrome.clearanceOf(context) + 24,
-        ),
+        padding: EdgeInsets.only(bottom: PhoneChrome.clearanceOf(context) + 24),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(pageEdge, 12, pageEdge, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LargeTitle(
-                  MediaQuery.withClampedTextScaling(
-                    maxScaleFactor: 1.35,
-                    child: PersonName(
-                      author,
-                      author.name.length > 22 ? 36 : 42,
-                    ),
-                  ),
-                ),
-                gap(8),
-                text(_standing, 17, color: quietOnTint(context), tracking: -.3),
-              ],
-            ),
-          ),
+          AuthorOpening(author, _standing, status: status),
           ..._sections(context),
         ],
       ),
@@ -94,7 +116,8 @@ class FrontAuthorPage extends StatelessWidget {
 }
 
 class _NextBook extends StatelessWidget {
-  const _NextBook(this.why, this.book);
+  const _NextBook(this.why, this.book, {this.compact = false});
+  final bool compact;
   final String why;
   final FrontBook book;
 
@@ -112,7 +135,15 @@ class _NextBook extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: tall ? 12 : 18,
         children: [
-          CoverButton(book, tall ? 140 : 204),
+          if (!(tall && compact))
+            CoverButton(
+              book,
+              tall
+                  ? 140
+                  : compact
+                  ? 138
+                  : 204,
+            ),
           Flexible(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,11 +152,11 @@ class _NextBook extends StatelessWidget {
                 gap(4),
                 text(
                   book.title,
-                  22,
+                  compact ? 20 : 22,
                   weight: FontWeight.w700,
-                  tracking: -.55,
+                  tracking: -.5,
                   height: 1.12,
-                  lines: 4,
+                  lines: compact && !tall ? 2 : 4,
                 ),
                 gap(6),
                 text(
@@ -136,8 +167,11 @@ class _NextBook extends StatelessWidget {
                   color: quietOnTint(context),
                   tracking: -.2,
                 ),
-                if (reading) ...[gap(10), PlaceLine(book.percent)],
-                gap(14),
+                if (reading) ...[
+                  gap(compact ? 7 : 10),
+                  PlaceLine(book.percent),
+                ],
+                gap(compact ? 11 : 14),
                 HoldToChoose(
                   label: reading ? 'Resume' : 'Start reading',
                   height: 44,
@@ -152,14 +186,15 @@ class _NextBook extends StatelessWidget {
 }
 
 class _OnlyBook extends StatelessWidget {
-  const _OnlyBook(this.book);
+  const _OnlyBook(this.book, {this.small = false});
+  final bool small;
   final FrontBook book;
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
       gap(6),
-      CoverButton(book, 336),
+      CoverButton(book, small ? 236 : 336),
       gap(22),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -250,7 +285,13 @@ class SeriesStacks extends StatelessWidget {
 }
 
 class TitledGrid extends StatelessWidget {
-  const TitledGrid(this.books, {this.notes = const {}, super.key});
+  const TitledGrid(
+    this.books, {
+    this.notes = const {},
+    this.wide = false,
+    super.key,
+  });
+  final bool wide;
   final List<FrontBook> books;
   final Map<FrontBook, String> notes;
 
@@ -259,7 +300,7 @@ class TitledGrid extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: pageEdge),
     child: LayoutBuilder(
       builder: (context, box) {
-        final across = largeText(context) ? 2 : 3;
+        final across = largeText(context) || wide ? 2 : 3;
         final cell = (box.maxWidth - 18 * (across - 1)) / across;
         return Column(
           spacing: 24,
@@ -279,6 +320,10 @@ class TitledGrid extends StatelessWidget {
     ),
   );
 
+  String _note(FrontBook book) =>
+      notes[book] ??
+      (book.state == Shelved.finished ? 'Finished' : spell(book.minutes));
+
   Widget _cell(BuildContext context, FrontBook book, double cell) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -291,13 +336,10 @@ class TitledGrid extends StatelessWidget {
       ),
       gap(9),
       text(book.title, 15, lines: 3, tracking: -.2, height: 1.2),
-      gap(2),
-      text(
-        notes[book] ??
-            (book.state == Shelved.finished ? 'Finished' : spell(book.minutes)),
-        13,
-        color: quiet(context),
-      ),
+      if (_note(book) case final note when note.isNotEmpty) ...[
+        gap(2),
+        text(note, 13, color: quiet(context)),
+      ],
     ],
   );
 }

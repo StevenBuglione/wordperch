@@ -13,16 +13,25 @@ class FrontBook {
     this.percent = 0,
     this.genre = 'Fiction',
     this.state = Shelved.unread,
+    this.rating,
+    this.finishedOn,
   });
+  final String? rating, finishedOn;
   final String title, author, genre;
   final String? art;
   final Jacket jacket;
   final int minutes, percent;
   final int? left;
   final Shelved state;
+  bool get timed => minutes > 0;
 }
 
-String spell(int minutes) => minutes < 60
+String titleOrder(String title) =>
+    title.replaceFirst(RegExp('^(The|An|A) '), '');
+
+String spell(int minutes) => minutes == 0
+    ? ''
+    : minutes < 60
     ? '$minutes min'
     : minutes % 60 == 0
     ? '${minutes ~/ 60} hr'
@@ -44,6 +53,8 @@ const lastLight = FrontBook(
   art: 'assets/library-review.jpg#0',
   genre: 'Mystery',
   state: Shelved.finished,
+  rating: 'Loved',
+  finishedOn: '2 December',
 );
 const orchard = FrontBook(
   'Orchard',
@@ -282,4 +293,10 @@ const frontBooks = [
   gatsby,
   awakening,
   dorian,
+];
+
+const borrowers = [
+  FrontBook('Meditations', 'Marcus Aurelius', jacket: Jacket.clipArt),
+  FrontBook('The Prince', 'Niccolò Machiavelli', jacket: Jacket.clipArt),
+  FrontBook('Candide', 'Voltaire', jacket: Jacket.clipArt),
 ];
