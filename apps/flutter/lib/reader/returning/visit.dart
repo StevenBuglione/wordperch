@@ -43,8 +43,8 @@ class ReturnVisit extends ChangeNotifier {
 
   bool get _fresh => switch (_about) {
     final about? =>
-      about.chapter == r.place.chapter &&
-          (about.offset - r.place.offset).abs() < _near,
+      about.chapter == r.stopped.place.chapter &&
+          (about.offset - r.stopped.place.offset).abs() < _near,
     null => false,
   };
 
@@ -98,7 +98,7 @@ class ReturnVisit extends ChangeNotifier {
   }
 
   Future<bool> _look() async {
-    final about = r.place;
+    final about = r.stopped.place;
     try {
       final found = await source.look(book);
       if (_closed) return false;

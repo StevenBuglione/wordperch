@@ -74,6 +74,50 @@ pub struct AuthorDetail {
     #[wire(optional, description = "Left out when neither year is known.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub years: Option<AuthorYears>,
+    #[wire(
+        optional,
+        description = "What outside sources add of their own, each under the source's name. Left out when there is nothing."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facts: Option<Vec<AuthorFacts>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorFacts {
+    pub source: AuthorSource,
+    pub facts: Vec<AuthorFact>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorFact {
+    #[wire(description = "What the fact is about, in the source's words, such as Awards.")]
+    pub label: String,
+    pub values: Vec<AuthorFactValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorFactValue {
+    pub kind: AuthorFactKind,
+    #[wire(
+        description = "The value as plain text: a number in digits, a date as 1775, 1775-12 or 1775-12-16, and a link as an https address."
+    )]
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum AuthorFactKind {
+    #[serde(rename = "text")]
+    Text,
+    #[serde(rename = "number")]
+    Number,
+    #[serde(rename = "date")]
+    Date,
+    #[serde(rename = "link")]
+    Link,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

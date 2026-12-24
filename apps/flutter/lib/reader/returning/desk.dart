@@ -63,8 +63,8 @@ class ReturnDesk extends ChangeNotifier {
       (purpose) => start((
         purpose: purpose,
         place: (
-          href: r.edition.chapters[r.place.chapter],
-          offset: r.place.offset,
+          href: r.edition.chapters[r.stopped.place.chapter],
+          offset: r.stopped.place.offset,
         ),
       )),
       remembers: _purposes.contains(VoicePurpose.remember),
@@ -92,7 +92,7 @@ class ReturnDesk extends ChangeNotifier {
           context.words.catchUpReadOn,
           () => turned.currentState?.turn(),
         )
-      : switch (visit.r.further) {
+      : switch (visit.r.stopped.further) {
           final there? => _further(context, there),
           null => null,
         };
@@ -109,13 +109,13 @@ class ReturnDesk extends ChangeNotifier {
 
   Future<void> _go(BuildContext context) async {
     try {
-      await visit.r.goFurther();
+      await visit.r.stopped.goFurther();
     } on Object catch (error) {
       if (context.mounted) toast(context, humanError(error));
     }
   }
 
-  void resumed() => unawaited(visit.r.lookElsewhere());
+  void resumed() => unawaited(visit.r.stopped.lookElsewhere());
 
   @override
   void dispose() {

@@ -88,16 +88,17 @@ class PageText extends StatelessWidget {
   final Map<CustomSemanticsAction, VoidCallback>? named;
 
   @override
-  Widget build(BuildContext context) => switch (r.stopIn(href ?? r.href)) {
-    final stop? when stop >= start && stop < end => StopMark(
-      layout,
-      start: start,
-      end: end,
-      stop: stop,
-      child: _text(context),
-    ),
-    _ => _text(context),
-  };
+  Widget build(BuildContext context) =>
+      switch (r.stopped.within(href ?? r.href)) {
+        final stop? when stop >= start && stop < end => StopMark(
+          layout,
+          start: start,
+          end: end,
+          stop: stop,
+          child: _text(context),
+        ),
+        _ => _text(context),
+      };
 
   Widget _text(BuildContext context) => SizedBox(
     width: double.infinity,

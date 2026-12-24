@@ -27,7 +27,7 @@ void main() {
   ) async {
     final returns = SampleReturns(away: const Duration(hours: 14));
     await returning(tester, returns, (tour, r) async {
-      expect(r.lookingBack, isFalse);
+      expect(r.stopped.lookingBack, isFalse);
       expect(leaf, findsNothing);
       expect(mark, findsNothing);
       await hold(tester, tour);
@@ -40,7 +40,7 @@ void main() {
       'asks once', (tester) async {
     final returns = SampleReturns(away: const Duration(days: 5));
     await returning(tester, returns, (tour, r) async {
-      expect(r.lookingBack, isTrue);
+      expect(r.stopped.lookingBack, isTrue);
       expect(leaf, findsNothing);
       expect(mark, findsOneWidget);
       expect(returns.asked, isEmpty);
@@ -77,7 +77,7 @@ void main() {
       await tour.settle(60);
       expect(leaf, findsNothing);
       expect(mark, findsOneWidget);
-      expect(r.lookingBack, isTrue);
+      expect(r.stopped.lookingBack, isTrue);
     });
   });
 
@@ -85,14 +85,14 @@ void main() {
       'there without moving the saved place', (tester) async {
     final returns = SampleReturns(away: const Duration(days: 43));
     await returning(tester, returns, (tour, r) async {
-      final kept = r.place;
+      final kept = r.stopped.place;
       await tester.tap(find.text('Who took the first map?'));
       await tour.settle(20);
       await tester.tap(find.textContaining('Nobody spoke on the way back.'));
       await tour.settle(60);
       expect(leaf, findsNothing);
       expect(r.href, 'g');
-      expect(r.place, kept);
+      expect(r.stopped.place, kept);
     });
   });
 

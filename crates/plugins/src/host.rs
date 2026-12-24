@@ -33,6 +33,7 @@ mod manage;
 pub mod package;
 mod providers;
 pub(crate) mod registry;
+mod sources;
 mod status;
 mod storages;
 mod versions;
@@ -389,8 +390,9 @@ impl Host {
             .instantiate_pre(approved.component())
             .and_then(WordperchPluginPre::new)
             .map_err(|error| format!("{error:#}").lines().next().unwrap_or("").to_owned());
-        let started = match prepared.and_then(|pre| Ok((pre, service?))) {
-            Ok((pre, service)) => {
+        let prepared = prepared.and_then(|pre| Ok((pre, service?, self.source(approved)?)));
+        let started = match prepared {
+            Ok((pre, service, facts)) => {
                 let aloud = manifest.provides(READING_ALOUD).then(|| ReadsAloud {
                     destination: destination(service.as_ref(), record),
                     data: data(manifest),
@@ -408,6 +410,7 @@ impl Host {
                     service,
                     room: crate::records::Room::default(),
                     unfinished: AtomicBool::new(false),
+                    withheld: sources::withheld(manifest),
                 });
                 Running::start(Start {
                     env,
@@ -420,6 +423,7 @@ impl Host {
                     limits: self.0.options.limits,
                     aloud,
                     music,
+                    facts,
                 })
                 .await
             }

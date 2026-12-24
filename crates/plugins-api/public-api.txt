@@ -61,6 +61,7 @@ host::trait Host< D : Db >::fn install (& self , bytes : Arc < [u8] >) -> impl F
 host::trait Host< D : Db >::fn library_provider (& self , id : & str , base : & str , ca : Option < & std :: path :: Path > ,) -> impl Future < Output = Option < Self :: Provider > > + Send
 host::trait Host< D : Db >::fn list (& self) -> Result < Vec < PluginInfo > , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn look_again (& self , id : & str) -> Result < () , HostError < D :: Failure > >
+host::trait Host< D : Db >::fn looks_up (& self , id : & str) -> Vec < String >
 host::trait Host< D : Db >::fn music (& self , reader : & str) -> Vec < PluginPlayer >
 host::trait Host< D : Db >::fn next_change (& self , seen : Option < u64 >) -> NextChange
 host::trait Host< D : Db >::fn open (folder : PathBuf , services : Self :: Services) -> Result < Self , HostError < D :: Failure > >
@@ -71,6 +72,7 @@ host::trait Host< D : Db >::fn running (& self) -> Vec < Arc < Self :: Running >
 host::trait Host< D : Db >::fn services (store : Arc < D :: Store > , library : Option < Arc < dyn Library > > , folders : Lent ,) -> Result < Self :: Services , String >
 host::trait Host< D : Db >::fn set_developer (& self , on : bool) -> impl Future < Output = Result < () , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn set_enabled (& self , id : & str , enabled : bool ,) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
+host::trait Host< D : Db >::fn sources (& self) -> Vec < Arc < dyn FactSource > >
 host::trait Host< D : Db >::fn speakers (& self) -> Vec < PluginSpeaker >
 host::trait Host< D : Db >::fn uninstall (& self , id : & str , keep_data : bool) -> impl Future < Output = Result < bool , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn voice_format (& self , id : & str) -> Option < VoiceFormat >

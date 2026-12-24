@@ -34,7 +34,13 @@ pub(crate) mod settings {
     use super::current;
 
     pub(crate) fn get(key: &str) -> Option<String> {
-        current(|state| state.settings.get(key).cloned())
+        current(|state| {
+            let withheld = state.manifest.facts.as_ref().and_then(|facts| facts.key.as_ref());
+            if withheld.is_some_and(|withheld| withheld.setting == key) {
+                return None;
+            }
+            state.settings.get(key).cloned()
+        })
     }
 }
 

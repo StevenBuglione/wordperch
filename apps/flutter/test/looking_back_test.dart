@@ -116,25 +116,25 @@ const _days = Duration(days: 5);
 void main() {
   test('after a few days a book opens at an earlier paragraph', () async {
     final r = await _Server(away: _days).open();
-    expect(r.lookingBack, isTrue);
+    expect(r.stopped.lookingBack, isTrue);
     expect(r.section, 1);
     expect(r.offset, lessThan(_stop));
     expect(r.offset, greaterThan(_stop - 900));
     expect(r.text.substring(0, r.offset), endsWith('\n\n'));
-    expect(r.place, (chapter: 1, offset: _stop));
+    expect(r.stopped.place, (chapter: 1, offset: _stop));
   });
 
   test('after one night it opens where the reader stopped', () async {
     final r = await _Server(away: const Duration(hours: 14)).open();
-    expect(r.lookingBack, isFalse);
+    expect(r.stopped.lookingBack, isFalse);
     expect(r.offset, _stop);
   });
 
   test('a finished book and a chosen place open just there', () async {
     final done = await _Server(away: _days, status: 'finished').open();
-    expect((done.lookingBack, done.offset), (false, _stop));
+    expect((done.stopped.lookingBack, done.offset), (false, _stop));
     final chosen = await _Server(away: _days).open('b#12');
-    expect((chosen.lookingBack, chosen.offset), (false, 12));
+    expect((chosen.stopped.lookingBack, chosen.offset), (false, 12));
   });
 
   test('nothing is saved until the reader is past the old place', () async {
@@ -147,7 +147,7 @@ void main() {
     expect(await r.save(), isTrue);
     expect(server.saves, isEmpty);
     await r.load(1, _stop + 400);
-    expect(r.lookingBack, isFalse);
+    expect(r.stopped.lookingBack, isFalse);
     expect(await r.save(), isTrue);
     expect(server.saves.single['offset'], _stop + 400);
   });
@@ -178,15 +178,15 @@ void main() {
   test('a place further on is offered, and taken only when asked', () async {
     final server = _Server(away: const Duration(hours: 14));
     final r = await server.open();
-    await r.lookElsewhere();
-    expect(r.further, isNull);
+    await r.stopped.lookElsewhere();
+    expect(r.stopped.further, isNull);
     server.elsewhere = {'href': 'b', 'offset': _stop + 2000, 'revision': 7};
-    await r.lookElsewhere();
-    expect(r.further?.offset, _stop + 2000);
+    await r.stopped.lookElsewhere();
+    expect(r.stopped.further?.offset, _stop + 2000);
     expect(r.offset, _stop);
-    await r.goFurther();
+    await r.stopped.goFurther();
     expect(r.offset, _stop + 2000);
-    expect(r.further, isNull);
+    expect(r.stopped.further, isNull);
     r.seek(_stop + 2100);
     expect(await r.save(), isTrue);
     expect(server.saves.single['offset'], _stop + 2100);
@@ -196,16 +196,16 @@ void main() {
     final server = _Server(away: const Duration(hours: 14));
     final r = await server.open();
     server.elsewhere = {'href': 'a', 'offset': 10, 'revision': 7};
-    await r.lookElsewhere();
-    expect(r.further, isNull);
+    await r.stopped.lookElsewhere();
+    expect(r.stopped.further, isNull);
   });
 
   test('reading past the place found elsewhere takes the offer away', () async {
     final server = _Server(away: const Duration(hours: 14));
     final r = await server.open();
     server.elsewhere = {'href': 'b', 'offset': _stop + 2000, 'revision': 7};
-    await r.lookElsewhere();
+    await r.stopped.lookElsewhere();
     r.seek(_stop + 1900);
-    expect(r.further, isNull);
+    expect(r.stopped.further, isNull);
   });
 }

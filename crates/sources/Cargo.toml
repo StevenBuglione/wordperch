@@ -1,0 +1,25 @@
+[package]
+name = "wordperch-sources"
+description = "The sources domain."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+rusqlite.workspace = true
+serde_json.workspace = true
+wordperch-content = { path = "../content" }
+wordperch-sources-api = { path = "../sources-api" }
+wordperch-store = { path = "../store" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+wordperch-sources-api = { path = "../sources-api", features = ["contract"] }

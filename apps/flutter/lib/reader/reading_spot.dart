@@ -23,7 +23,7 @@ class ReadingSpot {
   final ({String href, int offset})? left;
 
   factory ReadingSpot.saved(CatalogBook book, ReadingSession r) {
-    final fraction = r.placeFraction, place = r.place;
+    final fraction = r.stopped.fraction, place = r.stopped.place;
     return ReadingSpot(
       book,
       r.focus
