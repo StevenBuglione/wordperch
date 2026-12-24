@@ -200,6 +200,19 @@ On a phone, connecting to a server and signing in are one page in `lib/reader/pe
 - **Scan QR code** reads the links WordPerch already makes: the reader's address, `/reader/#/setup?code=…` and `/reader/#/join?invite=…`. `scannedCode` in `lib/native/installation.dart` accepts those and nothing else, over https only. The app then asks that server for its state, so a code never carries it. A new server gets its own step before anything is remembered or created.
 - The iPhone camera is `CodeScanner.swift`, which uses AVFoundation and looks for QR codes only. It runs from the tap on the button until a code is found, the page closes or the app leaves the screen. Other devices report no scanner and hide the button. The iPhone simulator has no camera: start the app with `WORDPERCH_SCAN` set to a link, and the scanner finds that link after two seconds. Device builds leave this out.
 
+## The reading controls on a phone
+
+Focus, Listen and Page share four glass circles on an upright phone: Close, Bookmark, the view button and More. Tablets, wide browser windows, the TV and a phone held sideways keep their own bars.
+
+- `CornersHost` (`lib/reader/corners/host.dart`) sits above the view in `ReadingPage`. It keeps the same widget tree in all three views, so the view button's motion carries on while the page behind it changes. Don't wrap it differently for one view.
+- `CornerRoom` (`corners/room.dart`) is the only place that knows where the circles are. The text's top and bottom room, the scrubber and the first-time line all read it.
+- `ViewButton` splits into two more circles. `DropSplit` in `lib/domain` holds the shapes, and one `GlassPane` draws them all so that they join and part as one piece of glass. The names come out only after the circles have parted. The owner approved this timing and order on 2026-12-24, so change them only to fix a fault.
+- The corners take their light or dark glass from the page's theme, and in Focus from the same colours as the canvas.
+- In Focus, tapping plays and pauses, a sideways swipe moves by a sentence, dragging up or down changes the speed, and holding pauses until the finger lifts. Screen readers get the same actions by name.
+- `Reach` blocks touches on hidden circles but leaves them to screen readers and switch control.
+
+`test/view_split_test.dart` and `test/reading_controls_test.dart` cover these.
+
 ## The book page on a phone
 
 The Page view is measured from Apple Books on iOS 27.2 at 402 by 874 points. Tablet, desktop web and TV keep their own page.
