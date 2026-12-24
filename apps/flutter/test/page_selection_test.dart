@@ -1,0 +1,101 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/reading_settings.dart';
+import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/page_turner.dart';
+import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/studio/sample_novel.dart';
+
+import 'support/phone_tour.dart';
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+
+  for (final turn in ['slide', 'curl', 'fade', 'scroll']) {
+    testWidgets('Words can be picked and highlighted with $turn', (
+      tester,
+    ) async {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      await PhoneTour.run(
+        tester,
+        (tour) async {
+          await tour.show(ReadingPage(tour.session, tour.book, null));
+          await tour.settle(40);
+          await tester.tapAt(const Offset(200, 430));
+          await tour.settle(40);
+          final body = find.byType(PageBody);
+          final r = tester.widget<PageBody>(body).reader;
+          final page = r.pages.current!.page(1000);
+          r.seek(page.start);
+          await tour.settle(40);
+          final start = r.offset;
+
+          EditableTextState held() => tester
+              .stateList<EditableTextState>(find.byType(EditableText))
+              .firstWhere((e) => !e.textEditingValue.selection.isCollapsed);
+
+          await tester.longPressAt(const Offset(180, 420));
+          await tour.settle(20);
+          final value = held().textEditingValue;
+          final chosen = value.selection.textInside(value.text);
+          expect(chosen.trim(), isNotEmpty);
+          expect(r.offset, start);
+
+          for (var i = 0; i < 4 && find.text('Copy').evaluate().isEmpty; i++) {
+            await tester.tap(find.byTooltip('More').last);
+            await tour.settle(20);
+          }
+          await tester.tap(find.text('Copy'));
+          await tour.settle(20);
+          expect(copied.last, chosen.replaceAll('\u00ad', ''));
+          final from = r.text.indexOf(copied.last, start);
+
+          await tester.longPressAt(const Offset(180, 420));
+          await tour.settle(20);
+          await tester.tap(find.text('Highlight'));
+          await tour.settle(40);
+          expect(r.offset, start);
+          final mark = r.markup!.overlap(start, start + 700)!;
+          expect(r.text.substring(mark.start, mark.end), copied.last);
+          expect(mark.start, greaterThanOrEqualTo(from));
+
+          if (turn == 'scroll') return;
+          await tester.tapAt(const Offset(200, 300));
+          await tour.settle(40);
+          final turner = tester.state<PageTurnerState>(find.byType(PageTurner));
+          turner.turn(next: true);
+          await tour.settle(40);
+          expect(r.offset, greaterThan(start));
+          turner.turn(next: false);
+          await tour.settle(40);
+          expect(r.offset, start);
+          for (final other in PageTurn.values) {
+            r.restyle((look) => look.chooseTurn(other));
+            await tour.settle(40);
+            expect(
+              r.pages.current!.indexOf(r.offset),
+              r.pages.current!.indexOf(start),
+              reason: other.name,
+            );
+          }
+        },
+        screen: const Size(402, 874),
+        novel: SampleNovel(),
+        settings: {
+          'reader.turn': turn,
+          'reader.layout': turn == 'scroll' ? 'scroll' : 'pages',
+        },
+      );
+    });
+  }
+}

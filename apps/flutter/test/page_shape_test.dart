@@ -158,4 +158,71 @@ void main() {
       }
     });
   }
+
+  for (final hyphens in [true, false]) {
+    test('no word is cut at the largest text, hyphens $hyphens', () {
+      const text =
+          'The Crossing\n\nMara was extraordinarily quiet, incomprehensibly '
+          'so, and Jory muttered Rindfleischetikettierung under the boards.'
+          '\n\nAcross the river the lighthousekeeper waited.';
+      const spacing = (
+        gap: 0.0,
+        indent: 1.42,
+        dropCaps: false,
+        hyphens: true,
+        justify: false,
+      );
+      const scaler = TextScaler.linear(3.12);
+      final shape = PageShape(
+        source: text,
+        style: const TextStyle(
+          fontFamily: 'Newsreader',
+          fontSize: 21,
+          height: 1.38,
+        ),
+        scaler: scaler,
+        width: 322,
+        spacing: hyphens ? spacing : _plain(spacing),
+        language: HyphenLanguage.english,
+        markup: ChapterStyle(text, const [
+          {'kind': 'heading', 'level': 1, 'start': 0, 'end': 12},
+        ]),
+      );
+      final breaks = shape.hyphens(0, text.length);
+      final run = ParagraphRun.shaped(shape, 0, text.length, hyphens: breaks);
+      final painter = TextPainter(
+        text: run.span,
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout(maxWidth: 322);
+      addTearDown(painter.dispose);
+      final letter = RegExp(r'\p{L}', unicode: true);
+      var at = 0;
+      for (final line in painter.computeLineMetrics()) {
+        expect(line.width, lessThanOrEqualTo(322));
+        final end = painter.getLineBoundary(TextPosition(offset: at)).end;
+        final place = run.sourceIndex(end);
+        if (place > 0 &&
+            place < text.length &&
+            letter.hasMatch(text[place - 1]) &&
+            letter.hasMatch(text[place])) {
+          expect(breaks, contains(place), reason: text.substring(0, place));
+        }
+        at = end;
+        final shown = painter.plainText;
+        while (at < shown.length && ' \n'.contains(shown[at])) {
+          at++;
+        }
+      }
+      expect(breaks.where((at) => at < 13), isEmpty);
+    });
+  }
 }
+
+PageSpacing _plain(PageSpacing of) => (
+  gap: of.gap,
+  indent: of.indent,
+  dropCaps: of.dropCaps,
+  hyphens: false,
+  justify: of.justify,
+);

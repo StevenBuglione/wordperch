@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
+import '../domain/curl_shape.dart';
 import '../domain/turn_motion.dart';
 import '../ui/haptics.dart';
 import '../ui/motion.dart';
@@ -158,8 +159,9 @@ class PageTurnerState extends State<PageTurner> with TickerProviderStateMixin {
     _back ??= widget.beside(next: false);
   }
 
-  double _reach(double at) =>
-      _style == PageTurn.curl && at >= 0 ? 2 * _width : _width;
+  double _reach(double at) => _style != PageTurn.curl
+      ? _width
+      : _width * CurlShape.full * (at >= 0 ? 2 : 1);
 
   void _down(DragDownDetails details) {
     if (_asked) return;
@@ -348,7 +350,7 @@ class _SheetState extends State<_Sheet> {
             }
           : 0.0;
       _curl
-        ..turn = turned.clamp(0.0, 1.0)
+        ..turn = turned.clamp(0.0, 1.0) * CurlShape.full
         ..grip = widget.grip()
         ..mirrored = widget.mirrored
         ..back = _underside(widget.paper);

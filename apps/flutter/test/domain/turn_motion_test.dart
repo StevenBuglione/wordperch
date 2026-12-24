@@ -67,8 +67,13 @@ void main() {
 
   test('A page that is fully turned has left the screen', () {
     for (final grip in [0.0, .5, 1.0]) {
-      final shape = CurlShape(width: 402, height: 874, turn: 1, grip: grip);
-      expect(shape.tilt, 0);
+      final shape = CurlShape(
+        width: 402,
+        height: 874,
+        turn: CurlShape.full,
+        grip: grip,
+      );
+      expect((shape.tilt, shape.shade), (0, 0));
       expect(shape.axis + shape.radius, lessThan(0));
     }
   });

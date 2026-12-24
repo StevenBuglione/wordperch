@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 class CurlShape {
-  const CurlShape._(this.axis, this.tilt, this.radius);
+  const CurlShape._(this.axis, this.tilt, this.radius, this.shade);
 
   factory CurlShape({
     required double width,
@@ -11,7 +11,7 @@ class CurlShape {
   }) {
     final pulled = 2 * width * turn;
     final opened = _smooth(pulled / (width * .5));
-    final lean = (grip - .5) * _lean * opened * (1 - turn);
+    final lean = (grip - .5) * _lean * opened * (1 - turn / full);
     final radius =
         math.min(_widest, width * _roll) *
         (.35 + .65 * _smooth(pulled / (width * .7)));
@@ -21,11 +21,13 @@ class CurlShape {
       (width + height * grip * lean) * along - lifted,
       lean,
       radius,
+      1 - _smooth((turn / full - .8) / .2),
     );
   }
 
+  static const full = .95;
   static const _lean = .8, _widest = 52.0, _roll = .115;
-  final double axis, tilt, radius;
+  final double axis, tilt, radius, shade;
 
   double edgeAt(double width, double height, double grip) {
     final along = 1 / math.sqrt(1 + tilt * tilt);
