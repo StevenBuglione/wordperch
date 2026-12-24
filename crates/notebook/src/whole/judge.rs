@@ -106,10 +106,7 @@ pub(super) fn judged(whole: &Whole, answer: &Value) -> Judged<Option<Tidying>> {
 
 fn target(whole: &Whole, steps: &mut Steps) -> Judged<(Target, Option<String>)> {
     let Some(page) = &whole.page else {
-        let target = Target {
-            page: wordperch_store::uuid().map_err(|_| NO_ID)?,
-            title: whole.title.clone(),
-        };
+        let target = Target::new(wordperch_store::uuid().map_err(|_| NO_ID)?, whole.title.clone());
         steps.make(&target, BOOK, &whole.book);
         return Ok((target, None));
     };
@@ -117,10 +114,7 @@ fn target(whole: &Whole, steps: &mut Steps) -> Judged<(Target, Option<String>)> 
     let ours = page.blocks.iter().filter(|block| !block.by_reader);
     ours.for_each(|block| steps.remove(&page.id, &block.id));
     let kept = page.blocks.iter().rfind(|block| block.by_reader);
-    let target = Target {
-        page: page.id.clone(),
-        title: page.title.clone(),
-    };
+    let target = Target::new(page.id.clone(), page.title.clone());
     Ok((target, kept.map(|block| block.id.clone())))
 }
 
@@ -391,6 +385,7 @@ impl<'a> Judge<'a> {
             considered: Vec::new(),
             about: answer.about.name().to_owned(),
             asked: false,
+            dropped: Vec::new(),
         })
     }
 }
