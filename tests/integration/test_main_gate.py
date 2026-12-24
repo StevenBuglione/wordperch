@@ -32,8 +32,8 @@ class MainGateTests(unittest.TestCase):
         self.write("tools/dev/flutter-gate", (ROOT / "tools/dev/flutter-gate").read_text())
         self.write("tools/dev/remote", """#!/usr/bin/env bash
 set -eu
-[[ "$*" == 'run fixture -- '* ]]
-shift 3
+[[ "$*" == 'run fixture --back apps/flutter/build/reader -- '* ]]
+shift 5
 echo "$*" >>../commands
 if [[ ${SIMULATE:-} == truncated ]]; then echo "BUILD SUCCESSFUL"; exit 0; fi
 exec "$@"
@@ -100,7 +100,7 @@ fi
         steps = (self.home / "steps").read_text().splitlines()
         run = sorted(["rust-conformance-build", "rust-check", "rust-ship", "review", "native", "reader",
                       "rust-conformance-run", "rust-perf-run", "rust-large-run", "rust-server-run", "files",
-                      "files--clone"])
+                      "files--browser", "files--clone"])
         self.assertEqual([sorted(steps[:len(run)]), sorted(steps[len(run):])], [run, run])
 
     def test_a_commit_without_the_flutter_checks_stops_the_gate(self):
@@ -123,6 +123,8 @@ fi
         self.assertTrue((self.home / "main-gate.log").read_text().splitlines()[-1].endswith("| flutter"))
         self.verify("files--clone", "FAIL")
         self.assertTrue((self.home / "main-gate.log").read_text().splitlines()[-1].endswith("| clone"))
+        self.verify("files--browser", "FAIL")
+        self.assertTrue((self.home / "main-gate.log").read_text().splitlines()[-1].endswith("| browser"))
 
     def test_a_commit_from_before_the_test_files_check_still_passes_its_own_gate(self):
         (self.source / "tools/dev/test-files").unlink()

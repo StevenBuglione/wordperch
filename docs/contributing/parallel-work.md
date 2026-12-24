@@ -39,6 +39,7 @@ One gate checks `main`, so task lanes don't each run the full suite.
 - **After pushing,** don't rerun the full suite. `tools/dev/main-gate` runs it once for each new `main` commit on a builder:
   - It runs `tools/dev/flutter-gate` on the builder. This requires Flutter 3.50.3 on the builder’s path or in `~/.cache/wordperch/flutter-review/sdk/bin`, plus the Android SDK, JDK 17, Git, Python and rsync. Install it on a builder with `tools/dev/remote run <machine> -- python3 tools/dev/builder-setup --flutter`, which checks Google's published SHA-256. It runs its independent checks side by side in lanes (Rust, Flutter review then Android and the checks of a built server, the web reader, the comparison of two Rust servers, and the Python, Node and Go tests), and prints how long each step took. Run the command locally first to check the server, contract tests, Dart formatting, generated files, analysis, Flutter tests and fresh web and unsigned Android packages. No signing or device installation runs here.
   - Beside the builder, the gate's own clone runs the few tests a builder can't, such as those that read the Git history (`tools/dev/test-files run --clone`). A failure there is named `clone` in the log.
+  - The gate also copies the builder's web reader back and opens its JavaScript build in Chromium (`tools/dev/test-files run --browser`), because the builders have no browser. Safari before 26.2 and browsers without WebGL run that build, and its whole numbers are JavaScript's: `1 << 32` is 0 there. A failure is named `browser`. It needs Chromium or Chrome on the path, or `CHROME_BIN`.
   - No test file is left out quietly. `tools/dev/test-files` finds and runs every `test_*.py`, `*.test.mjs` and Go test. Any other test file must be in [tests/gate.toml](../../tests/gate.toml), which says what runs it or why the gate doesn't: a browser, a device, a container engine. `tools/dev/test-files check` fails on a file that is in neither, in under a second. A skipped test is named with its reason. One is skipped by load: the delay a terminal program's sound device adds can only fail on a machine that isn't too busy to judge it.
   - results: one line per commit in `~/.cache/wordperch/main-gate.log`. A household update of a commit the gate passed skips that suite and only builds and smoke-tests the packages.
 - **When the gate fails,** the lane whose commit broke it fixes forward at once, and the other lanes keep going. Household updates take only commits the gate passed.
@@ -93,6 +94,32 @@ tools/dev/remote run builder -- tools/dev/flutter-review check
 - **iPhone builds** on the Mac reuse each other's work across worktrees, and a new worktree starts from the last build. See [Fast iPhone builds](ios-builds.md), which also covers clearing old folders there.
 - **Credentials stay at home.** Don't put Kavita keys, provider credentials or household files on a builder.
 - **Room to build.** `run` refuses a machine whose home has less than `min_free_gb` free (25 GB by default). A build keeps several gigabytes of Rust, Flutter and Gradle caches, and a full disk breaks whatever else the machine runs.
+
+### Limits on a builder
+
+A single test that never stops asking for memory once made a builder unreachable for everyone. So on Linux `tools/dev/remote` runs every job, tests included, under limits that systemd enforces:
+
+- **One job** gets at most 60% of the machine's memory and no swap. Set `job_memory` in the inventory to change it.
+- **All WordPerch jobs together** get at most 85%, so the machine always keeps enough to answer you.
+- **Time.** A job is stopped after three hours. Set `job_minutes` to change it.
+
+At the memory limit, the kernel stops the largest process, which is normally the runaway test. That can take a few minutes, and `tools/dev/cargo` then tries the test once more with the standard compiler. The rest of the job carries on, that test fails, and the output ends with `Stopped at the memory limit`. A machine that can't set these limits refuses the job. It needs systemd 253 or later and a user session. A Mac has no systemd, so its jobs run without them.
+
+### Keep the Mac for iPhone and iPad builds
+
+A Mac is the only machine that can build the iPhone and iPad app, so give it the `ios` role and not `build`. `tools/dev/remote` then refuses to send it server, plugin, web or Android builds. Build those on another machine, and copy a finished web reader or server to the Mac if a test there needs one.
+
+### Build on your own computer too
+
+List this computer in the inventory with `local = true`, and `tools/dev/remote run here -- COMMAND` queues jobs on it like on any builder. Each job runs in a copy of the worktree under `dir`, so put that on a disk with plenty of room. `slots`, `job_cpus` and `job_memory` keep the rest of the machine free, and the jobs give way to your own programs whenever the processor is busy.
+
+The jobs run in Bubblewrap without your session, Podman, Docker or the folders you list in `hide`. That matters if you also read with WordPerch here: a server started by a test removes its user's WordPerch containers, and without the sandbox that includes your own server's. Work that needs containers or `systemd-run` goes to another builder.
+
+Anything you start without `remote` has none of this. Limit a test you don't trust yet yourself:
+
+```bash
+systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 timeout 150 tools/dev/cargo test -p <crate>
+```
 
 ### Add a Linux builder
 
