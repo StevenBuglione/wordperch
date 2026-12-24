@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 157] = [
+const AS_IN_THE_BACKUP: [&str; 158] = [
     "agent_activity",
     "ai_book_hidden",
     "ai_book_policy",
@@ -76,6 +76,7 @@ const AS_IN_THE_BACKUP: [&str; 157] = [
     "folder_entry",
     "folder_pending",
     "folder_source",
+    "highlight_day",
     "home_book_tags",
     "home_date",
     "home_edition",

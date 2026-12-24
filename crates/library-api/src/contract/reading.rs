@@ -2,10 +2,11 @@ use std::fmt::Debug;
 
 use wordperch_core::db::Db;
 
-use super::{BOOK, EDITION, HREF, INACTIVE, NOW, OTHER, READER, TITLE, held, nothing, refused, some};
+use super::{BOOK, EDITION, HREF, INACTIVE, NOW, OTHER, READER, TITLE, empty, held, nothing, refused, some};
 use crate::ReaderEdition;
 use crate::bookmarks::{self, Bookmarks};
-use crate::highlights::{ExportRequest, Filter, Highlights};
+use crate::highlights::{DAYS_UNTIL_OLDER, ExportRequest, Filter, Highlights};
+use crate::home::date::Date;
 use crate::notes::{self, Notes};
 
 const DRAFT: &str = "00000000-0000-4000-8000-000000000001";
@@ -329,6 +330,51 @@ where
             ),
         )?;
     }
+    Ok(())
+}
+
+pub fn an_older_highlight_comes_back_once<D, L>(db: &D::Conn) -> Result<(), String>
+where
+    D: Db,
+    D::Error: Debug,
+    D::Failure: Debug,
+    L: Notes<D> + Highlights<D>,
+{
+    three_highlights::<D, L>(db)?;
+    let later = NOW + 86_400 * DAYS_UNTIL_OLDER + 2;
+    let day = |after| Date::at(later, 0).after(after);
+    let older = |now, after| held("older", <L as Highlights<D>>::older(db, READER, now, day(after)));
+    let kept = |after| {
+        held(
+            "brought back",
+            <L as Highlights<D>>::brought_back(db, READER, day(after)),
+        )
+    };
+    let bring = |after, note: Option<&str>| {
+        held(
+            "bring back",
+            <L as Highlights<D>>::bring_back(db, READER, day(after), note),
+        )
+    };
+    let first = older(later, 0)?;
+    let [one, two] = first.as_slice() else {
+        return Err(format!("the third is not 60 days old yet: {first:?}"));
+    };
+    assert_eq!((one.start, one.quote.as_str(), one.is_placed), (0, "lantern", true));
+    assert_eq!(kept(0)?, None);
+    bring(0, Some(&one.id))?;
+    bring(0, Some(&two.id))?;
+    assert_eq!(kept(0)?, Some(Some(one.clone())), "the day keeps its first");
+    assert_eq!(older(later, 59)?, [two.clone()]);
+    assert_eq!(older(later, DAYS_UNTIL_OLDER)?, first);
+    bring(1, None)?;
+    assert_eq!(kept(1)?, Some(None));
+    empty(
+        "another reader",
+        &held("older", <L as Highlights<D>>::older(db, OTHER, later, day(0)))?,
+    );
+    bring(1 + 2 * DAYS_UNTIL_OLDER, None)?;
+    assert_eq!(kept(0)?, None, "a day long past is forgotten");
     Ok(())
 }
 

@@ -346,6 +346,7 @@ where
     empty("no groups", &groups(Grouping::Author, Some(&[]))?);
     let briefs = held("briefs", <L as QueryCalls<D>>::view_briefs(synced, db, &[second, BOOK]))?;
     let brief = Brief {
+        series: "1".to_owned(),
         title: "Harbour Lights 2".to_owned(),
         author: Some("Ana Ruiz".to_owned()),
     };

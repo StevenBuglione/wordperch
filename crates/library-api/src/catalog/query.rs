@@ -165,6 +165,7 @@ pub struct Group {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Brief {
+    pub series: String,
     pub title: String,
     pub author: Option<String>,
 }

@@ -1,3 +1,4 @@
+mod older;
 mod service;
 
 use std::fmt::Write as _;
@@ -7,6 +8,8 @@ use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
 use wordperch_core::{java, utf16};
 pub use wordperch_library_api::highlights::{BookCount, ExportRequest, Filter, Highlight, Page};
 use wordperch_store::{Error, Result};
+
+pub use older::{bring_back, brought_back, older};
 
 pub const PAGE: usize = 50;
 const MOST: i64 = 50_000;

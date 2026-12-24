@@ -134,6 +134,22 @@ pub struct Shelf {
     pub books: Vec<Book>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BroughtBack {
+    pub id: String,
+    pub quote: String,
+    pub book_id: String,
+    pub book_title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chapter: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub href: Option<String>,
+    pub created_at: i64,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Home {
@@ -149,6 +165,8 @@ pub struct Home {
     pub catch_up: Vec<CatchUp>,
     pub passage: Option<Passage>,
     pub shelves: Vec<Shelf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub highlight: Option<BroughtBack>,
     pub library_offline: bool,
     pub no_library: bool,
 }

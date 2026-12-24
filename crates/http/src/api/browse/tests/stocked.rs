@@ -111,7 +111,7 @@ impl Stocked {
             params![reader, book, at],
         );
         self.run(
-            "INSERT INTO reader_finish_event(principal_id,book_id,at,source) VALUES(?,?,?,'mark')",
+            "INSERT OR IGNORE INTO reader_finish_event(principal_id,book_id,at,source) VALUES(?,?,?,'mark')",
             params![reader, book, at],
         );
     }

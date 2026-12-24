@@ -172,6 +172,7 @@
     {"type":"table","name":"folder_entry","tbl_name":"folder_entry","sql":"CREATE TABLE folder_entry (\n    id TEXT PRIMARY KEY NOT NULL,\n    connection_id TEXT NOT NULL REFERENCES folder_source(connection_id) ON DELETE CASCADE,\n    path TEXT NOT NULL,\n    stamp TEXT NOT NULL,\n    digest TEXT NOT NULL,\n    metadata TEXT NOT NULL,\n    correction TEXT,\n    added_at INTEGER NOT NULL,\n    changed_at INTEGER NOT NULL,\n    missing_since INTEGER\n)"},
     {"type":"table","name":"folder_pending","tbl_name":"folder_pending","sql":"CREATE TABLE folder_pending (\n    connection_id TEXT NOT NULL REFERENCES folder_source(connection_id) ON DELETE CASCADE,\n    path TEXT NOT NULL,\n    stamp TEXT NOT NULL,\n    failure TEXT,\n    PRIMARY KEY(connection_id,path)\n)"},
     {"type":"table","name":"folder_source","tbl_name":"folder_source","sql":"CREATE TABLE folder_source (\n    connection_id TEXT PRIMARY KEY NOT NULL REFERENCES library_member(connection_id) ON DELETE CASCADE,\n    directory TEXT NOT NULL UNIQUE,\n    writable INTEGER NOT NULL CHECK (writable IN (0,1)),\n    device TEXT NOT NULL,\n    scanned_at INTEGER,\n    failure TEXT\n)"},
+    {"type":"table","name":"highlight_day","tbl_name":"highlight_day","sql":"CREATE TABLE highlight_day (\n    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,\n    day INTEGER NOT NULL,\n    note_id TEXT,\n    PRIMARY KEY (principal_id, day)\n) STRICT, WITHOUT ROWID"},
     {"type":"table","name":"home_book_tags","tbl_name":"home_book_tags","sql":"CREATE TABLE home_book_tags (\n    book_id TEXT PRIMARY KEY,\n    tags TEXT NOT NULL,\n    source_sha256 TEXT NOT NULL,\n    tagged_at INTEGER NOT NULL\n)"},
     {"type":"table","name":"home_date","tbl_name":"home_date","sql":"CREATE TABLE home_date (\n    id TEXT PRIMARY KEY,\n    title TEXT NOT NULL,\n    starts TEXT NOT NULL,\n    ends TEXT NOT NULL,\n    words TEXT NOT NULL,\n    created_at INTEGER NOT NULL\n)"},
     {"type":"table","name":"home_edition","tbl_name":"home_edition","sql":"CREATE TABLE home_edition (\n    day TEXT PRIMARY KEY,\n    source TEXT NOT NULL CHECK (source IN ('rules', 'model')),\n    body TEXT NOT NULL,\n    created_at INTEGER NOT NULL\n)"},
@@ -465,6 +466,6 @@
     {"version":"124","sha256":"6d670ef4216903a97deec32be25fa64dcbabeaa4a942412b4a2b26215f99461f"},
     {"version":"125","sha256":"474225b7dbd9d977b4a8b9e1337327bc9088d29270fb05020b583f23191fc3f1"},
     {"version":"126","sha256":"89d0430a86d248efaa6dfa700925842b1c1eb114d3a41063ac463e47e697cf59"},
-    {"version":"132","sha256":"99d7bc46e657a90af236716fb3cdda302d3fee0f0ab6be164a00cc93f2ef1dd0"}
+    {"version":"132","sha256":"8f6bf825e76e1a209bd8a5aac476b5d80487f08784f2cff6440099300beb942c"}
   ]
 }

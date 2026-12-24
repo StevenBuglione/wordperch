@@ -199,6 +199,10 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         &["cover_check"],
     ),
     (
+        "which older highlight Home showed on which day; without it another one is chosen",
+        &["highlight_day"],
+    ),
+    (
         "which prepared originals are on disk and when each was last read, reconciled with the files",
         &["offline_original"],
     ),

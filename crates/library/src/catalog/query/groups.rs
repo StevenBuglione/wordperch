@@ -116,7 +116,8 @@ pub fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Re
     for chunk in books.chunks(500) {
         let sql = format!(
             "SELECT b.book_id, b.title, (SELECT w.name FROM catalog_writer w WHERE w.connection_id=b.connection_id
-                 AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1)
+                 AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1),
+                 b.connection_id, b.upstream_series
              {JOINED} WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}",
             view_visible(this),
             marks(chunk.len())
@@ -125,6 +126,7 @@ pub fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Re
         let mut rows = statement.query(rusqlite::params_from_iter(chunk))?;
         while let Some(row) = rows.next()? {
             let brief = Brief {
+                series: scoped(row.get_ref(3)?.as_str()?, row.get_ref(4)?.as_str()?),
                 title: row.get(1)?,
                 author: row.get(2)?,
             };

@@ -61,6 +61,7 @@ fn offline_page<S: Services>(db: &Connection, reader: &Reader, originals: &Path)
         catch_up: Vec::new(),
         passage: None,
         shelves: Vec::new(),
+        highlight: None,
         library_offline: true,
         no_library: false,
     };

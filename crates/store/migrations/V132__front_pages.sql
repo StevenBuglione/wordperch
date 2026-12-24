@@ -24,3 +24,12 @@ CREATE TABLE reader_original_cover (
     at INTEGER NOT NULL,
     PRIMARY KEY (principal_id, book_id)
 ) STRICT, WITHOUT ROWID;
+
+-- The older highlight Home brought back on a day, so it stays the same all day and isn't repeated within 60 days. A day
+-- without a note is one on which none was fit to show.
+CREATE TABLE highlight_day (
+    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,
+    day INTEGER NOT NULL,
+    note_id TEXT,
+    PRIMARY KEY (principal_id, day)
+) STRICT, WITHOUT ROWID;
