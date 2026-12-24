@@ -37,7 +37,8 @@ adding::impl Reason::const fn worth_a_retry (self) -> bool
 adding::impl Reason::fn named (name : & str) -> Option < Self >
 adding::impl State::const fn name (self) -> & 'static str
 adding::impl State::fn named (name : & str) -> Option < Self >
-adding::pub struct Check < 'a , D : Db > { pub sections : & 'a [String] , pub elsewhere : & 'a dyn Fn (& D :: Conn , & str) -> Result < Option < String > , D :: Failure > , pub library : & 'a Library < 'a , D > , }
+adding::pub struct Check < 'a , D : Db > { pub sections : & 'a [String] , pub elsewhere : & 'a Elsewhere < 'a , D > , pub library : & 'a Library < 'a , D > , }
+adding::pub type Elsewhere < 'a , D > = dyn Fn (& < D as Db > :: Conn , & str) -> Result < Option < String > , < D as Db > :: Failure > + 'a ;
 adding::pub type Library < 'a , D > = dyn Fn (& < D as Db > :: Conn , Audience) -> Result < String , < D as Db > :: Failure > + 'a ;
 adding::trait Adding< D : Db >
 adding::trait Adding< D : Db >::fn announce (db : & D :: Conn , at : At < '_ > , file : Announcement < '_ > , there : Option < & There > , free : u64 ,) -> Result < Added , D :: Failure >

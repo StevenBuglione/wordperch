@@ -200,9 +200,11 @@ pub struct Edit<'a> {
     pub now: i64,
 }
 
+pub type Elsewhere<'a, D> = dyn Fn(&<D as Db>::Conn, &str) -> Result<Option<String>, <D as Db>::Failure> + 'a;
+
 pub struct Check<'a, D: Db> {
     pub sections: &'a [String],
-    pub elsewhere: &'a dyn Fn(&D::Conn, &str) -> Result<Option<String>, D::Failure>,
+    pub elsewhere: &'a Elsewhere<'a, D>,
     pub library: &'a Library<'a, D>,
 }
 

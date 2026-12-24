@@ -31,7 +31,7 @@ pub(super) const DISPLAY_COOKIE: &str = "wordperch-display";
 pub(super) const OWNER_COOKIE: &str = "wordperch-owner";
 const TICKET: usize = 43;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 enum Shown {
     App {
         session: Option<String>,
@@ -42,6 +42,16 @@ enum Shown {
         principal: Option<String>,
         scopes: Vec<Scope>,
     },
+}
+
+impl std::fmt::Debug for Shown {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::App { .. } => "App",
+            Self::Tv(_) => "Tv",
+            Self::Key { .. } => "Key",
+        })
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -226,17 +236,15 @@ impl Admitted {
     }
 
     pub(super) fn may_share<S: Services>(&self, shared: Option<&str>) -> bool {
-        let sees_what_is_shared = self.who.person.as_ref().is_some_and(|person| {
-            person.libraries.as_deref().is_none_or(|allowed| {
-                shared.is_some_and(|id| {
-                    !S::AccountsUpstream::scoped_sections(
-                        Some(allowed),
-                        wordperch_folders_api::NATIVE,
-                        &[id.to_owned()],
-                    )
-                    .is_empty()
-                })
-            })
+        let in_reach = |allowed: &[String], id: &str| {
+            let id = [id.to_owned()];
+            !S::AccountsUpstream::scoped_sections(Some(allowed), wordperch_folders_api::NATIVE, &id).is_empty()
+        };
+        let person = self.who.person.as_ref();
+        let sees_what_is_shared = person.is_some_and(|person| match (&person.libraries, shared) {
+            (None, _) => true,
+            (Some(allowed), Some(id)) => in_reach(allowed, id),
+            (Some(_), None) => false,
         });
         let allowed = self.may::<S>(Permission::Upload) && self.may::<S>(Permission::EditDetails);
         sees_what_is_shared && (allowed || self.is_an_admin())

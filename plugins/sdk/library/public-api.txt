@@ -9,6 +9,7 @@ contract::pub use reading :: { a_book_arrives_whole , a_book_that_cannot_be_sent
 contract::pub use wordperch_plugin :: contract :: { Checked , Finding } ;
 macro export
 macro library_contract
+pub use bindings :: exports :: wordperch :: plugin :: library_people :: PersonDetail ;
 pub use bindings :: wordperch :: plugin :: library_types :: { AgeLimit , BookListing , BookRef , Capability , CatalogPage , Change , ChangePage , ContentReceipt , CoverImage , LibraryCollection , LibraryInstallation , LibrarySection , LinkedAccount , ListItem , Person , ProgressLocator , ReadingList , SeriesDescription , SeriesFilter , SeriesListing , SeriesPage , SeriesRef , } ;
 pub use failure :: Failure ;
 pub use library :: { Library , Page } ;

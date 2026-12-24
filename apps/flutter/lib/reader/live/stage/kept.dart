@@ -27,22 +27,30 @@ String keptSource(BuildContext context, Json moment) {
   };
 }
 
+void openKept(
+  BuildContext context,
+  List<Json> moments,
+  CoverTint? colors,
+  int at,
+) => unawaited(
+  Navigator.of(context, rootNavigator: true).push(
+    PageRouteBuilder<void>(
+      transitionDuration: motion(context, 320),
+      reverseTransitionDuration: motion(context, 220),
+      pageBuilder: (_, _, _) => _KeptPages(moments, colors, at),
+      transitionsBuilder: (_, shown, _, child) =>
+          FadeTransition(opacity: shown, child: child),
+    ),
+  ),
+);
+
 class KeptMoments extends StatelessWidget {
   const KeptMoments(this.moments, this.colors, {super.key});
   final List<Json> moments;
   final CoverTint? colors;
 
-  void _open(BuildContext context, int at) => unawaited(
-    Navigator.of(context, rootNavigator: true).push(
-      PageRouteBuilder<void>(
-        transitionDuration: motion(context, 320),
-        reverseTransitionDuration: motion(context, 220),
-        pageBuilder: (_, _, _) => _KeptPages(moments, colors, at),
-        transitionsBuilder: (_, shown, _, child) =>
-            FadeTransition(opacity: shown, child: child),
-      ),
-    ),
-  );
+  void _open(BuildContext context, int at) =>
+      openKept(context, moments, colors, at);
 
   @override
   Widget build(BuildContext context) {

@@ -103,6 +103,10 @@ pub struct HomeBook {
     #[serde(default)]
     #[wire(optional, nullable, minimum = 1)]
     pub chapter: Option<i64>,
+    #[wire(description = "The name of the chapter the reader is in, from the book's own table of contents.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, max_length = 200)]
+    pub chapter_title: Option<String>,
     #[serde(default)]
     #[wire(optional, nullable, minimum = 0)]
     pub chapters: Option<i64>,

@@ -26,7 +26,7 @@ b4d1688f09bf13b9b47bcb56c750b0416efa79ba20fd81bebd33fb25eb01d3b2  ../samples/hel
 a5f551e609c9961d7315316a199a0bf63191ee56c0b1cfb1e83d9718fb5be640  ../samples/hello-voice/hello-voice.wasm
 733ba5a7e7c3c4770b15d3f865616f8eb2b2a6d10bb7a31f345b28ef4d91dcf6  ../stump/wordperch-stump.wasm
 ec2e3c3de287dd4d6bcd87822ddb18f25ccba2ebf5018b59773a13a1c2c27e18  ../s3-storage/s3-storage.wasm
-5d5ef8749953849e2dcbfe864d7668850ab7042d46c59d5dd9fe9a8d256e99c5  ../kavita/wordperch-kavita.wasm
+7620ce0ff32d1d72846679d9d06c9413476dbb4c0840a9bb63650ccf76283c6e  ../kavita/wordperch-kavita.wasm
 ebbc15e2064edb84cf44cc06e0449ffc2d5925b17048b8d349a4e43fbd93b5fa  ../music-files/wordperch-music-files.wasm
 5c9f022fb96c475e8b198d6b81ebccb8a2f71572c582c9d4c7204c2b1bc66289  ../harnesses/opencode/wordperch-opencode.wasm
 eadceffd37878c5df3a437e7f035f6ed1fe306c70fde1f6a767a86b2ad391b72  ../harnesses/codex/wordperch-codex.wasm

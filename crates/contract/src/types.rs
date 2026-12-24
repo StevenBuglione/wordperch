@@ -74,16 +74,20 @@ pub use auth::{
     AccountEnrollment, AccountFinish, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode,
     NewPasswordRequest, OidcMethod, PasskeyChallenge, PasskeyFinish, PasskeyPassword, SignInMethods,
 };
-pub use authors::{Author, AuthorDetail, Authors};
+pub use authors::{
+    AdminAuthor, Author, AuthorBiography, AuthorBiographyText, AuthorChoice, AuthorChoices, AuthorDetail,
+    AuthorPortrait, AuthorSource, AuthorSourceKind, AuthorYears, Authors,
+};
 pub use books::{
     AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab, AskTabEntriesItem,
     BookAbout, BookDetail, BookEnrichment, BookLoans, BookSeries, CatalogProgress, Challenge, ChapterDebrief,
-    DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy,
-    ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes, ReadingCopy,
-    ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook, ShelfBookStatus,
-    ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave, StudySaveFormat,
-    StudySource, Suggestion, SuggestionFields, Suggestions, TrialChoice, WordLocation, WordLookup, WordMoment,
-    WordRequest, XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson,
+    ContentsEntry, DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot,
+    PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes,
+    ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook,
+    ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave,
+    StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions, TrialChoice, WordLocation, WordLookup,
+    WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer,
+    XrayPerson,
 };
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
@@ -181,7 +185,7 @@ pub use providers::ProviderDescriptor;
 pub use reader::ReaderCapabilities;
 pub use release::ServerRelease;
 pub use search::{PersonResult, PersonResultKind, SearchResults};
-pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups};
+pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups, SeriesSummaryOf};
 pub use setup::{ClaimRequest, SetupStatus, SetupStatusState};
 pub use showcase::Showcase;
 pub use signed_in::{
@@ -227,16 +231,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
 
 fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<AcceptSuggestions>();
-    registry.include::<FolderSource>();
-    registry.include::<FolderUpload>();
-    registry.include::<FolderFile>();
-    registry.include::<FolderScan>();
-    registry.include::<FolderIdentifier>();
-    registry.include::<FolderMetadata>();
-    registry.include::<FolderEntry>();
-    registry.include::<FolderEdit>();
-    registry.include::<FolderPatch>();
-    registry.include::<FolderDone>();
+    folders::include(registry);
     registry.include::<AdminAiTasks>();
     registry.include::<AdminCredential>();
     registry.include::<AdminDevice>();
@@ -511,6 +506,7 @@ fn register_re_to_sa(registry: &mut crate::wire::Registry) {
 fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<SearchResults>();
     registry.include::<SectionInfo>();
+    registry.include::<ContentsEntry>();
     registry.include::<SeriesDetail>();
     registry.include::<SeriesGroup>();
     registry.include::<SeriesGroups>();

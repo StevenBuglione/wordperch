@@ -219,7 +219,7 @@ mod tests {
             source_of(&after, "title"),
             Some(&Source::Person(Some("bea".to_owned())))
         );
-        assert!(after.metadata.authors.is_empty());
+        assert_eq!(after.metadata.authors, Vec::<String>::new());
         assert_eq!(resolve(&sources(), &edits), before);
     }
 

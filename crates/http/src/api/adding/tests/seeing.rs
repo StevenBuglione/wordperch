@@ -60,6 +60,19 @@ impl Home {
         ]
     }
 
+    async fn hides(&self, who: &str, item: &Value) {
+        let (id, book) = (text(item, "id"), text(&item["book"], "id"));
+        let asked = ["", "/detail", "/cover", "/notes"].map(|path| format!("books/{book}{path}"));
+        let own = ["", "/details"].map(|path| format!("{PATH}/{id}{path}"));
+        for path in asked.iter().chain(&own) {
+            let reply = self.ask(who, "GET", path, Value::Null).await;
+            assert_eq!(reply.status, 404, "{path}: {}", reply.body);
+        }
+        let opened = self.ask(who, "POST", &format!("books/{book}/prepare"), json!({})).await;
+        assert_eq!(opened.status, 404, "{}", opened.body);
+        assert_eq!(self.show(who, item, "everyone").await.status, 404);
+    }
+
     async fn first(&self, who: &str, list: &str) -> String {
         let found = self.get(who, list).await;
         text(&found[list][0], "id").replace('/', "%2F")
@@ -103,22 +116,8 @@ async fn a_private_book_changes_nothing_for_anyone_else() {
     assert_eq!(home.sees(&home.ada, &more).await, ada);
 
     for item in &private {
-        let (item_id, book) = (text(item, "id"), text(&item["book"], "id"));
-        for who in [&home.carl, &home.ada] {
-            for path in ["", "/detail", "/cover", "/notes"] {
-                let reply = home.ask(who, "GET", &format!("books/{book}{path}"), Value::Null).await;
-                assert_eq!(reply.status, 404, "{path}: {}", reply.body);
-            }
-            let opened = home.ask(who, "POST", &format!("books/{book}/prepare"), json!({})).await;
-            assert_eq!(opened.status, 404, "{}", opened.body);
-            for path in ["", "/details"] {
-                let reply = home
-                    .ask(who, "GET", &format!("{PATH}/{item_id}{path}"), Value::Null)
-                    .await;
-                assert_eq!(reply.status, 404);
-            }
-            assert_eq!(home.show(who, item, "everyone").await.status, 404);
-        }
+        home.hides(&home.carl, item).await;
+        home.hides(&home.ada, item).await;
     }
 
     let known = json!({ "key": "carl-00001", "name": "b.epub", "bytes": two.len(), "sha256": digest(&two) });
@@ -158,7 +157,7 @@ async fn sharing_and_taking_back_keep_the_book_and_its_place() {
     assert_eq!(home.kept(&book).await[1..], mine[1..]);
     let back = home.show(&home.bea, &item, "private").await;
     assert_eq!((back.status, text(&back.body["book"], "id")), (200, book.as_str()));
-    assert!(home.titles(&home.carl).await.is_empty());
+    assert_eq!(home.titles(&home.carl).await, Vec::<String>::new());
     let theirs = home.ask(&home.carl, "GET", &format!("books/{book}"), Value::Null).await;
     assert_eq!(theirs.status, 404);
     assert_eq!(home.kept(&book).await, mine);

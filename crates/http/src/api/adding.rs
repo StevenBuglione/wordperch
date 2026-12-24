@@ -2,6 +2,7 @@ mod checking;
 mod details;
 mod shown;
 #[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
 
 use std::sync::Arc;

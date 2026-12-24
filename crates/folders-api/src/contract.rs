@@ -21,11 +21,14 @@ pub fn nothing_is_added_yet<D: Db, T: Adding<D>>(db: &D::Conn) -> Result<(), Str
 where
     D::Failure: Debug,
 {
-    assert!(held("waiting", T::waiting(db))?.is_empty());
+    assert_eq!(held("waiting", T::waiting(db))?, []);
     assert!(held("kept", T::kept(db))?.is_empty());
     assert!(held("shared library", T::library(db, None))?.is_none());
     assert!(held("own library", T::library(db, Some("someone")))?.is_none());
-    assert!(held("own sections", T::own_sections(db, "someone"))?.is_empty());
+    assert_eq!(
+        held("own sections", T::own_sections(db, "someone"))?,
+        Vec::<String>::new()
+    );
     assert!(held("nothing to forget", T::forget(db, "someone", 1))?.is_none());
     assert!(held("no metadata", T::metadata(db, "unknown"))?.is_none());
     Ok(())

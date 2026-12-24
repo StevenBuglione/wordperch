@@ -7,10 +7,11 @@ use wordperch_accounts_api::household::Household as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_folders_api::adding::Adding as _;
 use wordperch_library_api::catalog::states::States as _;
-use wordperch_library_api::offline::Offline as _;
+use wordperch_library_api::offline::{Candidate, Offline as _};
 use wordperch_reading_api::edition::Edition as _;
 use wordperch_store::{Error, now};
 
+use super::files::Dirs;
 use super::lock;
 
 fn continuing<S: Services>(db: &Connection, connection: &str) -> wordperch_store::Result<HashSet<String>> {
@@ -41,6 +42,15 @@ fn cap<S: Services>(db: &Connection) -> wordperch_store::Result<i64> {
     Ok(gb * 1_000_000_000)
 }
 
+fn let_go<S: Services>(db: &Connection, dirs: &Dirs, original: &Candidate) -> wordperch_store::Result<()> {
+    let kept = S::Adding::kept(db)?.contains(&original.sha256);
+    if !kept && S::LibraryOffline::evict(db, original, now())? {
+        drop(std::fs::remove_file(dirs.original::<S>(&original.sha256)));
+        drop(std::fs::remove_file(dirs.converted(&original.sha256)));
+    }
+    Ok(())
+}
+
 pub(in crate::api) async fn evict<S: Services>(api: &Arc<Api<S>>, keep: Option<&str>) {
     let _one = api.prepare.evicting.lock().await;
     let (state, keep) = (Arc::clone(api), keep.map(str::to_owned));
@@ -65,14 +75,7 @@ pub(in crate::api) async fn evict<S: Services>(api: &Arc<Api<S>>, keep: Option<&
                 }
                 let _guard = lock(&state.prepare.originals_lock);
                 total -= candidate.bytes;
-                store.write(|tx| {
-                    let kept = S::Adding::kept(tx)?.contains(&candidate.sha256);
-                    if !kept && S::LibraryOffline::evict(tx, &candidate, now())? {
-                        drop(std::fs::remove_file(dirs.original::<S>(&candidate.sha256)));
-                        drop(std::fs::remove_file(dirs.converted(&candidate.sha256)));
-                    }
-                    Ok::<_, Error>(())
-                })?;
+                store.write(|tx| let_go::<S>(tx, dirs, &candidate))?;
             }
             Ok(())
         })

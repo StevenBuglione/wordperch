@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::upkeep::ServerBackups;
 use crate::wire::Wire;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BackupStorageChange {
     #[wire(description = "The S3 service's address, such as https://s3.example.com. https:// may be left out.")]
@@ -23,6 +23,12 @@ pub struct BackupStorageChange {
         description = "The access key's secret. Left out keeps the saved one; a new address, bucket or key ID needs it again. It is never sent back."
     )]
     pub secret: Option<String>,
+}
+
+impl std::fmt::Debug for BackupStorageChange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BackupStorageChange").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -93,7 +99,7 @@ pub struct BackupStorage {
     pub gone_at: Option<i64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BackupStorageSaved {
     #[wire(
@@ -105,6 +111,12 @@ pub struct BackupStorageSaved {
     pub backups: ServerBackups,
 }
 
+impl std::fmt::Debug for BackupStorageSaved {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BackupStorageSaved").finish_non_exhaustive()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RecoveryKeyConfirmation {
@@ -112,7 +124,7 @@ pub struct RecoveryKeyConfirmation {
     pub end: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BackupCopySearch {
     #[wire(description = "Where the copies are. Left out, the server looks in the storage it copies to.")]
@@ -121,6 +133,12 @@ pub struct BackupCopySearch {
     pub storage: Option<BackupStorageChange>,
     #[wire(description = "Spaces, dashes and small letters don't matter. It is used for this request and not kept.")]
     pub recovery_key: String,
+}
+
+impl std::fmt::Debug for BackupCopySearch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BackupCopySearch").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -149,7 +167,7 @@ pub struct BackupCopies {
     pub copies: Vec<BackupCopy>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BackupCopyRestore {
     #[wire(description = "Where the copies are. Left out, the server looks in the storage it copies to.")]
@@ -159,6 +177,12 @@ pub struct BackupCopyRestore {
     pub recovery_key: String,
     #[wire(description = "A copy from the list")]
     pub copy: String,
+}
+
+impl std::fmt::Debug for BackupCopyRestore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BackupCopyRestore").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

@@ -239,5 +239,5 @@ async fn losing_upload_stops_adding_and_nothing_else() {
         )
         .await;
     assert_eq!(gone.status, 204);
-    assert!(home.titles(&home.bea).await.is_empty());
+    assert_eq!(home.titles(&home.bea).await, Vec::<String>::new());
 }

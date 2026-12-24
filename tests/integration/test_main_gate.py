@@ -32,6 +32,7 @@ class MainGateTests(unittest.TestCase):
         self.write("tools/dev/flutter-gate", (ROOT / "tools/dev/flutter-gate").read_text())
         self.write("tools/dev/remote", """#!/usr/bin/env bash
 set -eu
+if [[ "$*" == 'run fixture -- tools/dev/rust-gate coverage' ]]; then shift 3; exec "$@"; fi
 [[ "$*" == 'run fixture --back apps/flutter/build/reader -- '* ]]
 shift 5
 echo "$*" >>../commands
@@ -48,6 +49,13 @@ exec "$@"
 set -eu
 echo "rust${1:+-$1}" >>../steps
 if [[ ${SIMULATE:-} == rust${1:+-$1} ]]; then exit 1; fi
+if [[ ${1:-} == coverage ]]; then
+  case ${SIMULATE:-} in
+    no-nix) echo 'COVERAGE NOT MEASURED: this machine has no Nix' ;;
+    silent) ;;
+    *) echo 'coverage: 33 crates at or above their floors' ;;
+  esac
+fi
 """)
         # The tests outside Cargo and Flutter: on the builder, and in the gate's own clone.
         self.write("tools/dev/test-files", """#!/usr/bin/env bash
@@ -130,6 +138,41 @@ fi
         self.assertTrue((self.home / "main-gate.log").read_text().splitlines()[-1].endswith("| clone"))
         self.verify("files--browser", "FAIL")
         self.assertTrue((self.home / "main-gate.log").read_text().splitlines()[-1].endswith("| browser"))
+
+    def coverage_runs(self):
+        return (self.home / "steps").read_text().splitlines().count("rust-coverage")
+
+    def last_line(self):
+        return (self.home / "main-gate.log").read_text().splitlines()[-1]
+
+    def test_the_coverage_floors_are_checked_once_a_day(self):
+        self.write("tools/dev/coverage", "")
+        self.verify()
+        self.verify()
+        self.assertEqual(1, self.coverage_runs())
+        yesterday = (self.home / "main-gate-coverage").stat().st_mtime - 25 * 3600
+        os.utime(self.home / "main-gate-coverage", (yesterday, yesterday))
+        self.verify()
+        self.assertEqual(2, self.coverage_runs())
+
+    def test_a_coverage_drop_fails_each_commit_until_the_floors_hold(self):
+        self.write("tools/dev/coverage", "")
+        for _ in range(2):
+            self.verify("rust-coverage", "FAIL")
+            self.assertTrue(self.last_line().endswith("| coverage"))
+        self.verify("silent", "FAIL")
+        self.assertEqual(3, self.coverage_runs())
+        self.verify()
+        self.verify()
+        self.assertEqual(4, self.coverage_runs())
+
+    def test_coverage_waits_for_a_commit_that_passes_and_a_machine_that_measures(self):
+        self.write("tools/dev/coverage", "")
+        self.verify("review", "FAIL")
+        self.assertEqual(0, self.coverage_runs())
+        self.verify("no-nix")
+        self.verify()
+        self.assertEqual(2, self.coverage_runs())
 
     def test_a_full_disk_at_the_last_copy_is_named(self):
         self.verify("full", "FAIL")

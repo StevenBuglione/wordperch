@@ -336,7 +336,7 @@ async fn catalog_shelf<S: Services>(
     Ok(Some(Shelf { next_cursor, ..shelf }))
 }
 
-async fn detail_reader<S: Services>(
+pub(in crate::api) async fn detail_reader<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
     display: bool,
@@ -475,4 +475,4 @@ pub(super) async fn next_in_series<S: Services>(api: &Arc<Api<S>>, reader: &Read
 
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
-mod tests;
+pub(in crate::api) mod tests;

@@ -16,14 +16,15 @@ const FILE: &str = "file";
 const SHAPE: i64 = 1;
 const INVALID: Error = Error::Failure("invalid_metadata");
 
+fn names(authors: &[String]) -> Option<Value> {
+    (!authors.is_empty()).then(|| Value::from(authors))
+}
+
 fn file_fields(read: &Metadata) -> BTreeMap<String, Value> {
     let text = |value: &Option<String>| value.clone().map(Value::from);
     [
         ("title", Some(Value::from(read.title.clone()))),
-        (
-            "authors",
-            Some(Value::from(read.authors.clone())).filter(|_| !read.authors.is_empty()),
-        ),
+        ("authors", names(&read.authors)),
         ("series", text(&read.series)),
         ("number", read.number.map(Value::from)),
         ("description", text(&read.description)),
@@ -137,12 +138,11 @@ fn valid(field: &str, value: &Value) -> bool {
             .is_some_and(|text| !text.trim().is_empty() && text.len() <= 512 && !text.chars().any(char::is_control))
     };
     match (field, value) {
-        ("title", value) => line(value),
         ("authors", Value::Array(names)) => (1..=16).contains(&names.len()) && names.iter().all(line),
         ("number", Value::Number(number)) => number.as_f64().is_some_and(|n| (0.0..=100_000.0).contains(&n)),
         ("description", Value::String(text)) => !text.trim().is_empty() && text.len() <= 32_768,
         ("authors" | "number" | "description" | "series" | "date" | "language" | "publisher", Value::Null) => true,
-        ("series" | "date" | "language" | "publisher", value) => line(value),
+        ("title" | "series" | "date" | "language" | "publisher", value) => line(value),
         _ => false,
     }
 }
@@ -205,13 +205,8 @@ pub(crate) fn correct(
     let changes = correction.map(|c| {
         [
             ("title", Value::from(c.title.clone())),
-            (
-                "authors",
-                Some(Value::from(c.authors.clone()))
-                    .filter(|_| !c.authors.is_empty())
-                    .unwrap_or_default(),
-            ),
-            ("series", c.series.clone().map(Value::from).unwrap_or_default()),
+            ("authors", names(&c.authors).unwrap_or(Value::Null)),
+            ("series", c.series.clone().map_or(Value::Null, Value::from)),
         ]
     });
     match changes {

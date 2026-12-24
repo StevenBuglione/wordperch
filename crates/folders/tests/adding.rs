@@ -68,10 +68,11 @@ impl Shelf {
 }
 
 fn refused(result: Result<Added, Error>) -> &'static str {
-    match result {
-        Err(Error::Failure(code)) => code,
-        other => panic!("{other:?}"),
-    }
+    let refusal = result.unwrap_err();
+    let Error::Failure(code) = refusal else {
+        unreachable!("{refusal:?}");
+    };
+    code
 }
 
 #[test]

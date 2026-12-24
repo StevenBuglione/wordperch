@@ -86,7 +86,7 @@ async fn a_removed_book_added_again_is_the_same_book() {
     let item = home.add(&home.bea, "road.epub", &lantern()).await;
     home.edit(&home.bea, &item, "title", json!("The Lamp Road")).await;
     home.remove(&home.bea, &item).await;
-    assert!(home.titles(&home.bea).await.is_empty());
+    assert_eq!(home.titles(&home.bea).await, Vec::<String>::new());
     assert_eq!(home.get(&home.bea, PATH).await["items"], json!([]));
     let again = home.add(&home.bea, "road.epub", &lantern()).await;
     assert_eq!(again["state"], "added", "{again}");
@@ -109,7 +109,9 @@ async fn a_removed_books_file_goes_a_day_later_unless_someone_has_it() {
     tidy(&home.house.server).await;
     assert_eq!(home.originals(), 1, "a day to change one's mind");
     home.house.db.execute(due, []).unwrap();
-    assert!(home.titles(&home.carl).await.is_empty() && home.titles(&home.bea).await.is_empty());
+    for who in [&home.bea, &home.carl] {
+        assert_eq!(home.titles(who).await, Vec::<String>::new());
+    }
     tidy(&home.house.server).await;
     assert_eq!(home.originals(), 0);
 }

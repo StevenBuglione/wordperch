@@ -1,7 +1,7 @@
 use wordperch_library_provider_api::{
     BookListing, BookRef, Call, Capability, CatalogPage, ContentReceipt, ContentSink, Cover, LibraryCollection,
     LibraryFailure, LibraryInstallation, LibraryProvider, LibrarySection, LinkedAccount, PageRequest, Person,
-    ProgressLocator, ReadingList, ReadingListItem, SeriesFilter, SeriesMetadata, SeriesPage, SeriesRef,
+    PersonDetail, ProgressLocator, ReadingList, ReadingListItem, SeriesFilter, SeriesMetadata, SeriesPage, SeriesRef,
 };
 
 use crate::browse::Filter;
@@ -131,6 +131,20 @@ impl LibraryProvider for KavitaLibraryProvider {
 
     fn authors<'a>(&'a self, link: &'a str) -> Call<'a, Vec<Person>> {
         call(self.client.writers(link))
+    }
+
+    fn people<'a>(&'a self, link: &'a str) -> Call<'a, Vec<PersonDetail>> {
+        call(self.client.people(link))
+    }
+
+    fn portrait<'a>(&'a self, link: &'a str, person: &'a str) -> Call<'a, Cover> {
+        call(async move {
+            let portrait = self.client.portrait(link, person).await?;
+            Ok(Cover {
+                content_type: portrait.content_type.to_owned(),
+                bytes: portrait.bytes,
+            })
+        })
     }
 
     fn collections<'a>(&'a self, link: &'a str) -> Call<'a, Vec<LibraryCollection>> {

@@ -50,10 +50,16 @@ pub struct List {
     pub libraries: Vec<Library>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Serialize)]
 pub struct Created {
     pub key: Key,
     pub secret: String,
+}
+
+impl std::fmt::Debug for Created {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Created").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

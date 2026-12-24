@@ -25,6 +25,7 @@ import 'studio/music/steps.dart';
 import 'studio/sample_devices.dart';
 import 'studio/sample_plugins.dart';
 import 'studio/speech.dart';
+import 'studio/symbol_review.dart';
 import 'studio/voice.dart';
 import 'ui/adaptive.dart';
 import 'ui/clock_ink.dart';
@@ -107,6 +108,8 @@ Future<void> _start() async {
     );
     final child = scene == 'components'
         ? Components(style)
+        : scene == 'symbols'
+        ? SymbolReview(style, step: query['step'])
         : ReaderApplication(
             library.open(tv: active.value.couch),
             style: style,

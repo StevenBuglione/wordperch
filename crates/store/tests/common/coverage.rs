@@ -199,6 +199,10 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "what is known about a writer, for every reader alike: the library's and the sources' words are fetched again, and what an admin chose comes back with the backup",
+        &["person_detail", "person_portrait"],
+    ),
+    (
         "which prepared originals are on disk and when each was last read, reconciled with the files",
         &["offline_original"],
     ),

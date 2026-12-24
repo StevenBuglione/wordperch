@@ -15,7 +15,7 @@ use crate::java::uri::{Uri, url_decode_units};
 use crate::xml::{self, Xml};
 
 const CONTAINER_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:container";
-const OPF_NS: &str = "http://www.idpf.org/2007/opf";
+pub(super) const OPF_NS: &str = "http://www.idpf.org/2007/opf";
 const DC_NS: &str = "http://purl.org/dc/elements/1.1/";
 const MAX_ENTRIES: usize = 4096;
 const MAX_SPINE: usize = 2048;
@@ -46,12 +46,12 @@ struct Package {
     metadata: Metadata,
 }
 
-fn read_xml<T>(book: &mut Book, path: &str, read: impl FnOnce(&Xml<'_, '_>) -> T) -> Result<T, Failure> {
+pub(super) fn read_xml<T>(book: &mut Book, path: &str, read: impl FnOnce(&Xml<'_, '_>) -> T) -> Result<T, Failure> {
     let bytes = book.text(path)?;
     xml::with_document(&bytes, read).map_err(|e| invalid(format!("bad XML: {e}")))
 }
 
-fn rootfile(book: &mut Book) -> Result<String, Failure> {
+pub(super) fn rootfile(book: &mut Book) -> Result<String, Failure> {
     let root = read_xml(book, "META-INF/container.xml", |doc| {
         doc.elements_by_tag_name_ns(CONTAINER_NS, "rootfile")
             .next()
@@ -139,7 +139,7 @@ fn escape_href(href: &str) -> String {
     out
 }
 
-fn spine_path(opf_path: &str, raw: &str) -> Result<(String, String), Failure> {
+pub(super) fn spine_path(opf_path: &str, raw: &str) -> Result<(String, String), Failure> {
     let uri = Uri::parse(&escape_href(raw)).map_err(|e| invalid(format!("bad href: {e}")))?;
     if uri.scheme.is_some() || uri.raw_authority.is_some() || uri.raw_query.is_some() || uri.raw_fragment.is_some() {
         return Err(invalid(format!("href {raw} has a scheme, query or fragment")));

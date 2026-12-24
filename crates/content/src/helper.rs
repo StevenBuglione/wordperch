@@ -34,6 +34,9 @@ pub enum Job {
     PdfRead {
         path: PathBuf,
     },
+    PdfOutline {
+        path: PathBuf,
+    },
     PdfWords {
         path: PathBuf,
         page: u32,
@@ -64,6 +67,11 @@ pub enum Job {
         size: u32,
         output: PathBuf,
     },
+    Portrait {
+        from: PathBuf,
+        small: PathBuf,
+        large: PathBuf,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -82,10 +90,17 @@ pub enum JobResult {
         library: String,
     },
     Pdf(crate::pdf::PdfSource),
+    PdfOutline {
+        marks: Vec<crate::contents::PageMark>,
+    },
     PdfPage(crate::pdf::DrawnPage),
     Comic(crate::comic::ComicBook),
     ComicPage(crate::pdf::DrawnPage),
     Audio(crate::audio::Answer),
+    Portrait {
+        width: u32,
+        height: u32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

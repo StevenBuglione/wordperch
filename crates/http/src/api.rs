@@ -24,6 +24,7 @@ mod books;
 mod browse;
 mod catalog;
 mod catalog_sync;
+mod chapter_names;
 mod compress;
 mod copies;
 mod covers;
@@ -55,6 +56,7 @@ mod note_pages;
 mod oidc;
 mod opds;
 mod owner;
+mod people;
 mod plugins;
 pub use plugins::install_stopped as install_plugin;
 mod prepare;
@@ -202,6 +204,7 @@ pub struct Api<S: Services> {
     copies: copies::State,
     alerts: alerts::State,
     home: home::State,
+    people: people::State,
     diagnostics: diagnostics::State<S::TelemetryRecords>,
     started: std::time::Instant,
     services: std::marker::PhantomData<fn() -> S>,
@@ -259,6 +262,7 @@ impl<S: Services> Api<S> {
             copies: copies::State::default(),
             alerts: alerts::State::default(),
             home: home::State::default(),
+            people: people::State::default(),
             started: std::time::Instant::now(),
             services: std::marker::PhantomData,
         }

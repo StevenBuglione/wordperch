@@ -4,7 +4,7 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wordperch_playground/reader/chat/answer_text.dart';
+import 'package:wordperch_playground/reader/answers/answer.dart';
 import 'package:wordperch_playground/reader/chats/stage.dart';
 import 'package:wordperch_playground/reader/composer/desk.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
@@ -216,7 +216,7 @@ void main() {
       expect(find.byType(ThinkingTrail), findsNothing);
       await chat.pass(15000);
       expect(find.byType(ThinkingLine), findsNothing);
-      expect(find.byType(AnswerText), findsOneWidget);
+      expect(find.byType(ClearAnswer), findsOneWidget);
     });
   });
 
@@ -248,7 +248,7 @@ void main() {
       await chat.pass(6000);
       expect(chat.line, 'Thought for 5 s · Read chapter 1');
       expect(chat.words('The model didn’t answer'), findsOneWidget);
-      expect(find.text('Ask again'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
       await chat.open();
       expect(find.text('Read chapter 1'), findsOneWidget);
     });

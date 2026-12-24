@@ -4,6 +4,7 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
     refusals(code)
         .or_else(|| missing(code))
         .or_else(|| conflicts(code))
+        .or_else(|| adding_conflicts(code))
         .or_else(|| admin_conflicts(code))
         .or_else(|| voice_conflicts(code))
         .or_else(|| provider_conflicts(code))
@@ -108,6 +109,7 @@ fn missing(code: &str) -> Option<u16> {
         | "audio_ticket_invalid"
         | "series_not_found"
         | "author_not_found"
+        | "portrait_not_found"
         | "note_not_found"
         | "note_revision_not_found"
         | "suggestion_not_found"
@@ -136,6 +138,14 @@ fn missing(code: &str) -> Option<u16> {
         | "ai_provider_not_found" => 404,
         _ => return None,
     })
+}
+
+fn adding_conflicts(code: &str) -> Option<u16> {
+    matches!(
+        code,
+        "added_library_fixed" | "book_already_shared" | "book_joined" | "too_many_uploads" | "upload_moved"
+    )
+    .then_some(409)
 }
 
 fn conflicts(code: &str) -> Option<u16> {
@@ -201,11 +211,6 @@ fn conflicts(code: &str) -> Option<u16> {
         | "scan_unavailable"
         | "folder_changed"
         | "library_exists"
-        | "added_library_fixed"
-        | "book_already_shared"
-        | "book_joined"
-        | "too_many_uploads"
-        | "upload_moved"
         | "file_exists"
         | "folder_unavailable"
         | "first_library_fixed"
@@ -355,6 +360,7 @@ fn refused_requests(code: &str) -> Option<u16> {
         | "invalid_archive"
         | "invalid_catalog_query"
         | "invalid_completion"
+        | "invalid_biography"
         | "invalid_library"
         | "library_read_only"
         | "invalid_library_path"
@@ -370,6 +376,7 @@ fn refused_requests(code: &str) -> Option<u16> {
         | "font_unreadable"
         | "font_collection"
         | "invalid_font_name"
+        | "invalid_portrait"
         | "invalid_shelf"
         | "invalid_shelf_order"
         | "invalid_automation"

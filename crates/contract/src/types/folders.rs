@@ -1,4 +1,4 @@
-use crate::wire::Wire;
+use crate::wire::{Registry, Wire};
 use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -98,4 +98,17 @@ pub struct FolderPatch {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FolderDone {
     pub ok: bool,
+}
+
+pub(super) fn include(registry: &mut Registry) {
+    registry.include::<FolderSource>();
+    registry.include::<FolderUpload>();
+    registry.include::<FolderFile>();
+    registry.include::<FolderScan>();
+    registry.include::<FolderIdentifier>();
+    registry.include::<FolderMetadata>();
+    registry.include::<FolderEntry>();
+    registry.include::<FolderEdit>();
+    registry.include::<FolderPatch>();
+    registry.include::<FolderDone>();
 }

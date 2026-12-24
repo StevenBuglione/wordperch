@@ -47,9 +47,10 @@ pub(super) fn open(path: &Path) -> Result<File> {
 }
 
 fn failed(error: &std::io::Error) -> Error {
-    match error.kind() {
-        ErrorKind::StorageFull | ErrorKind::QuotaExceeded => NO_SPACE,
-        _ => LOST,
+    if matches!(error.kind(), ErrorKind::StorageFull | ErrorKind::QuotaExceeded) {
+        NO_SPACE
+    } else {
+        LOST
     }
 }
 

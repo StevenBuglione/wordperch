@@ -11,6 +11,7 @@ use wordperch_core::numeric::{Approx, Saturate};
 pub use archive::{Archive, ReadEntry, Visit, bounded, open};
 pub use info::{ComicInfo, comic_info};
 
+use crate::contents::PageMark;
 use crate::helper::{Helper, HelperError, Job, JobResult, Reply};
 use crate::java::chars::compare_to_ignore_case;
 use crate::java::collections::hash_map_order;
@@ -407,6 +408,8 @@ pub fn read(helper: &Helper, path: &Path, extract: Option<&Path>) -> Result<Comi
                 JobResult::Comic(book) => Ok(book),
                 JobResult::Echo { .. }
                 | JobResult::Audio(_)
+                | JobResult::PdfOutline { .. }
+                | JobResult::Portrait { .. }
                 | JobResult::Limits { .. }
                 | JobResult::Pdfium { .. }
                 | JobResult::Pdf(_)
@@ -416,6 +419,28 @@ pub fn read(helper: &Helper, path: &Path, extract: Option<&Path>) -> Result<Comi
         }
         kind @ (Kind::Zip | Kind::SevenZip) => read_archive(open(path, kind)?.as_mut(), extract),
     }
+}
+
+pub fn marks(helper: &Helper, path: &Path) -> Result<Vec<PageMark>, ComicError> {
+    let info = match kind(path).ok_or_else(ComicError::invalid)? {
+        Kind::Rar => read(helper, path, None)?.info,
+        kind @ (Kind::Zip | Kind::SevenZip) => {
+            let mut info = ComicInfo::default();
+            open(path, kind)?.each(&is_comic_info, &mut |name, read| {
+                if is_comic_info(name) {
+                    info = comic_info(&read()?);
+                }
+                Ok(())
+            })?;
+            info
+        }
+    };
+    let mark = |(page, title)| PageMark {
+        title,
+        parent: None,
+        page: Some(page),
+    };
+    Ok(info.bookmarks.into_iter().map(mark).collect())
 }
 
 pub fn render(
@@ -438,6 +463,8 @@ pub fn render(
         JobResult::ComicPage(drawn) => Ok(drawn),
         JobResult::Echo { .. }
         | JobResult::Audio(_)
+        | JobResult::PdfOutline { .. }
+        | JobResult::Portrait { .. }
         | JobResult::Limits { .. }
         | JobResult::Pdfium { .. }
         | JobResult::Pdf(_)

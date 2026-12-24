@@ -1,6 +1,6 @@
-use wordperch_signals::Label;
 use wordperch_signals::event::SLOW;
 use wordperch_signals::record::{Field, Record, Severity};
+use wordperch_signals::{Label, device};
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Trouble {
@@ -41,11 +41,19 @@ fn frames(record: &Record) -> bool {
     named(record, "wordperch.frames.slow").is_some_and(|slow| slow != "0")
 }
 
+fn counted_under_reader(record: &Record) -> bool {
+    record.kind() == Label::new("device_frames")
+        && named(record, "app.screen.name").is_some_and(|screen| device::part_of_reader(&screen))
+}
+
 fn limit(record: &Record) -> Option<String> {
     named(record, "wordperch.outcome").filter(|outcome| LIMITS.contains(&outcome.as_str()))
 }
 
 pub(crate) fn trouble(record: &Record) -> Trouble {
+    if counted_under_reader(record) {
+        return Trouble::default();
+    }
     let refused = named(record, "wordperch.outcome").as_deref() == Some("refused");
     if refused && record.kind() == Label::new("agent_tool") {
         return Trouble::default();

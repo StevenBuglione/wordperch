@@ -1,5 +1,6 @@
 use wordperch_library_api::catalog::states::States as _;
 pub(super) mod access;
+pub(in crate::api) mod contents;
 mod copies;
 mod eviction;
 mod files;
@@ -80,7 +81,6 @@ struct Verified {
     text_version: String,
 }
 
-#[derive(Debug)]
 pub(in crate::api) struct State {
     pub(in crate::api) dirs: Dirs,
     pub(in crate::api) helper: Option<Helper>,
@@ -91,7 +91,14 @@ pub(in crate::api) struct State {
     evicting: tokio::sync::Mutex<()>,
     prefetching: Mutex<HashSet<String>>,
     pub(in crate::api) pages: pages::Caches,
+    contents: contents::Kept,
     tickets: Mutex<HashMap<String, (Reader, String, i64)>>,
+}
+
+impl std::fmt::Debug for State {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("State").finish_non_exhaustive()
+    }
 }
 
 impl State {
@@ -107,6 +114,7 @@ impl State {
             evicting: tokio::sync::Mutex::default(),
             prefetching: Mutex::default(),
             pages: pages::Caches::default(),
+            contents: contents::Kept::default(),
             tickets: Mutex::default(),
         }
     }
@@ -197,6 +205,7 @@ pub(in crate::api) async fn prepare<S: Services>(
         prefetch(api, reader, book);
     }
     if fresh {
+        contents::of_edition(api, &copy.edition_id).await;
         let (api, keep) = (Arc::clone(api), copy.source_sha256.clone());
         tokio::spawn(async move { evict(&api, Some(&keep)).await });
     }
@@ -569,4 +578,17 @@ pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::State;
+
+    #[test]
+    fn printing_the_prepared_books_never_shows_a_download_ticket() {
+        let state = State::new(std::path::PathBuf::from("staging"));
+        for printed in [format!("{state:?}"), format!("{state:#?}")] {
+            assert!(!printed.contains("tickets"), "{printed}");
+        }
+    }
 }

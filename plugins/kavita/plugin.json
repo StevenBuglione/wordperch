@@ -1,7 +1,7 @@
 {
     "id": "wordperch-kavita",
     "name": "Kavita",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "api": 2,
     "apiMinor": 1,
     "description": "Connect a Kavita 0.9.1.4 library with reader-scoped access.",
