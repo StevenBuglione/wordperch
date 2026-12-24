@@ -2,6 +2,7 @@ mod answer;
 mod listening;
 mod pace;
 mod socket;
+mod starting;
 mod talk;
 mod why;
 
@@ -20,6 +21,8 @@ use zeroize::Zeroizing;
 use crate::providers::lines::{Lines, Stop};
 pub use answer::{Answer, Listener, Quiet, account, answer, listed};
 pub use listening::Listening;
+use starting::Watch;
+pub use starting::with_known_refusals;
 pub use talk::Talk;
 pub use why::{form, supply, warn_of_the_image, why};
 
@@ -95,6 +98,7 @@ pub struct Running {
     session: Box<dyn Session>,
     guard: Guard,
     lines: mpsc::Receiver<Heard>,
+    watch: Option<Watch>,
     last: Option<String>,
     maker: Seen,
     ended: bool,
@@ -166,14 +170,19 @@ impl Running {
                 .with_functions(talk.functions.iter().map(|tool| tool.parameters.as_str())),
             Operation::Account | Operation::Models(_) => guard,
         };
-        Self::begin(
+        let terminal = loaded.spec.terminal.as_ref();
+        let terminal = terminal.filter(|_| matches!(operation, Operation::Conversation(_)));
+        let watch = terminal.map(|terminal| Watch::new(&loaded.id, terminal));
+        let (mut running, outputs) = Self::begin(
             (loaded.harness.as_ref(), maker),
             guard,
             Pipe::Program(program),
             lines,
             operation,
         )
-        .await
+        .await?;
+        running.watch = watch;
+        Ok((running, outputs))
     }
 
     pub async fn dialled(
@@ -219,6 +228,7 @@ impl Running {
             session,
             guard,
             lines,
+            watch: None,
             last: None,
             maker,
             ended: false,
@@ -236,11 +246,25 @@ impl Running {
     }
 
     pub async fn heard(&mut self) -> Result<Input, Failure> {
-        match self.lines.recv().await {
-            Some(Heard::Line(line)) => Ok(Input::Line(line)),
-            Some(Heard::TooMuch) => Err(Failure::new(Problem::Failed, "wrote too much")),
-            Some(Heard::Lost(failure)) => Err(failure),
-            None => Ok(Input::Exited(self.pipe.exited().await)),
+        loop {
+            let limit = self.watch.as_ref().and_then(Watch::limit);
+            let heard = match limit {
+                Some(limit) => tokio::time::timeout_at(limit, self.lines.recv()).await,
+                None => Ok(self.lines.recv().await),
+            };
+            let line = match heard {
+                Ok(Some(Heard::Line(line))) => match &mut self.watch {
+                    Some(watch) => watch.sees(line),
+                    None => Some(line),
+                },
+                Ok(Some(Heard::TooMuch)) => return Err(Failure::new(Problem::Failed, "wrote too much")),
+                Ok(Some(Heard::Lost(failure))) => return Err(failure),
+                Ok(None) => return Ok(Input::Exited(self.pipe.exited().await)),
+                Err(_) => self.watch.as_mut().and_then(Watch::lasted),
+            };
+            if let Some(line) = line {
+                return Ok(Input::Line(line));
+            }
         }
     }
 
@@ -291,6 +315,9 @@ impl Running {
         let Some(text) = self.guard.allowed(text) else {
             return false;
         };
+        if let Some(watch) = &mut self.watch {
+            watch.wrote(&text);
+        }
         self.pipe.write(&text).await;
         true
     }

@@ -29,6 +29,9 @@ pub(super) enum First {
     Settled,
     Changed,
     Unknown,
+    SignsIn,
+    SignedOut,
+    KeepsSigningIn,
 }
 
 #[derive(Default)]
