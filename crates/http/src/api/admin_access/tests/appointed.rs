@@ -223,7 +223,7 @@ async fn kavita_books_stay_open_and_a_rejected_key_no_longer_signs_the_phone_out
     let linked = upstream::of_grant(&tx, &grant).unwrap();
     upstream::key_rejected(&tx, &linked, now()).unwrap();
     tx.commit().unwrap();
-    assert!(sources().is_empty());
+    assert_eq!(sources(), Vec::<String>::new());
     let me = home.house.call("GET", "me", &home.phone, Value::Null).await;
     assert_eq!((me.status, &me.body["libraryAvailable"]), (200, &json!(false)));
     assert_eq!(home.access(&home.phone).await["trusted"], true);
