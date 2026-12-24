@@ -6,6 +6,7 @@ import '../../data/api.dart' show ApiFailure;
 import '../../data/music_shelf.dart';
 import '../../domain/music.dart';
 import '../../kit.dart';
+import '../../ui/hint_ink.dart';
 import '../../ui/reader_segments.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
@@ -579,7 +580,7 @@ class _SearchField extends StatelessWidget {
         fillColor: preferenceSurface(context, elevated: true),
         isDense: true,
         hintText: context.words.musicSearch,
-        hintStyle: type(17, color: tones.secondary, tracking: -.2),
+        hintStyle: type(17, color: hintInk(context), tracking: -.2),
         hintMaxLines: 1,
         prefixIcon: WpGlyph(Icons.search, size: 21, color: tones.secondary),
         prefixIconConstraints: const BoxConstraints(

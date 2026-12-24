@@ -53,6 +53,11 @@ enum Tones {
   Color get notice => this == phoneDark ? const Color(0xffffbf66) : accent;
   Color get coverCaption =>
       this == phoneDark ? const Color(0xffc8c8ce) : secondary;
+  Color get phoneHint => switch (this) {
+    paper => const Color(0xff4f4a43),
+    phoneDark => const Color(0xffb4b4bc),
+    _ => secondary,
+  };
   Color get danger => switch (this) {
     paper => const Color(0xffba1a1a),
     contrast => ink,

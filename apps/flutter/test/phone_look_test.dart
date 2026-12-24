@@ -8,6 +8,7 @@ import 'package:wordperch_playground/ui/tokens.dart';
 import 'package:wordperch_playground/ui/tones.dart';
 import 'package:wordperch_playground/ui/typography.dart';
 
+import 'support/hint_ink.dart';
 import 'support/page_look.dart';
 import 'support/page_measure.dart';
 import 'support/phone_pages.dart';
@@ -92,27 +93,22 @@ void main() {
   SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
 
-  group('Sizes, corners, reds and edges come from the kit', () {
+  group('Sizes, corners, reds, edges and hints come from the kit', () {
     for (final page in phonePages) {
       testWidgets(page.name, (tester) async {
-        await PhoneTour.run(
+        var hints = 0;
+        Future<void> visit(
+          Future<void> Function(PhoneTour tour) body, {
+          String appearance = 'DARK',
+        }) => PhoneTour.run(
           tester,
           (tour) async {
             await page.open(tour);
-            final strays = {..._strays(PageLook(tester).found)};
-            final position = PageMeasure(tester).position;
-            for (var i = 0; i < 8 && position != null; i++) {
-              if (!position.maxScrollExtent.isFinite) break;
-              if (position.pixels >= position.maxScrollExtent) break;
-              position.jumpTo(
-                math.min(position.pixels + 600, position.maxScrollExtent),
-              );
-              await tour.settle(3);
-              strays.addAll(_strays(PageLook(tester).found));
-            }
-            expect(strays, isEmpty, reason: strays.join('\n'));
+            hints = await checkHints(tour, page.name);
+            await body(tour);
           },
           screen: const Size(402, 874),
+          appearance: appearance,
           state: page.state,
           signedOut: page.signedOut,
           welcomed: page.welcomed,
@@ -121,6 +117,22 @@ void main() {
           replies: page.replies,
           music: page.sampleMusic,
         );
+
+        await visit((tour) async {
+          final strays = {..._strays(PageLook(tester).found)};
+          final position = PageMeasure(tester).position;
+          for (var i = 0; i < 8 && position != null; i++) {
+            if (!position.maxScrollExtent.isFinite) break;
+            if (position.pixels >= position.maxScrollExtent) break;
+            position.jumpTo(
+              math.min(position.pixels + 600, position.maxScrollExtent),
+            );
+            await tour.settle(3);
+            strays.addAll(_strays(PageLook(tester).found));
+          }
+          expect(strays, isEmpty, reason: strays.join('\n'));
+        });
+        if (hints > 0) await visit((_) async {}, appearance: 'PAPER');
       });
     }
   });

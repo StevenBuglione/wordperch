@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/hint_ink.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 
@@ -62,7 +63,7 @@ class LiveField extends StatelessWidget {
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   hintText: context.words.composerTypeInstead,
-                  hintStyle: type(17, color: tone.secondary),
+                  hintStyle: type(17, color: hintInk(context)),
                 ),
               ),
             ),

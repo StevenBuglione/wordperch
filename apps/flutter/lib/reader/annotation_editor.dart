@@ -387,7 +387,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                 hintText: format == EntryFormat.flashcard
                     ? context.words.studyFieldQuestion
                     : context.words.studyFieldIdea,
-                hintStyle: TextStyle(color: Tones.of(context).secondary),
               ),
             ),
           ),
@@ -559,9 +558,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                                         ),
                                         decoration: InputDecoration(
                                           hintText: format.hint(context.words),
-                                          hintStyle: TextStyle(
-                                            color: Tones.of(context).secondary,
-                                          ),
                                         ),
                                       ),
                                     ),
