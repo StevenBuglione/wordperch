@@ -347,6 +347,7 @@ fn mint(world: &Space, book: Option<&str>, thread: &str, turn: &str) -> String {
         thread: Some(thread.to_owned()),
         turn: turn.to_owned(),
         live: None,
+        drawing: None,
         passage: book.map(|_| "Riverside Tales: Zyra walked past.".to_owned()),
         spoken: false,
         acts: book.is_some(),

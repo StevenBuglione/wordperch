@@ -150,6 +150,18 @@ pub(in crate::voice) fn tools(spoken: bool) -> Vec<LiveTool> {
     ]
 }
 
+pub(super) fn written() -> LiveTool {
+    let description = "Draws a picture to stand in your written answer, only from what the reader has read. Call it before you \
+write. It gives you the key that says where the picture goes. The same name again replaces that picture.";
+    LiveTool {
+        name: "show",
+        title: "Drew a picture",
+        description: description.to_owned(),
+        schema: schema(&show(false), &["picture", "kind"]),
+        changes: true,
+    }
+}
+
 pub(super) fn fields(arguments: &str) -> Result<Map<String, Value>, Unmet> {
     let wrong = || unmet("invalid_picture", "That call is too large or isn't an object.");
     let read = (arguments.len() <= LONGEST_CALL).then(|| serde_json::from_str(arguments).ok());

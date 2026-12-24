@@ -303,7 +303,11 @@ class ProseSetter {
     final wanted = _plain(said);
     if (wanted.length < 8) return null;
     for (final source in prose.sources) {
-      final page = [source.before, source.quote, source.after].nonNulls;
+      final page = [
+        source.before,
+        source.onPage ?? source.quote,
+        source.after,
+      ].nonNulls;
       if (_plain(page.join(' ')).contains(wanted)) return source;
     }
     return null;

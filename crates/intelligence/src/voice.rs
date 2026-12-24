@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use rusqlite::Connection;
 use wordperch_store::{Error, Result};
 
@@ -5,6 +7,7 @@ use crate::assistant;
 use wordperch_intelligence_api::rules::brief::{Near, joined};
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::voice::Place;
+use wordperch_intelligence_api::voice::pictures::{Loads, Sketches};
 use wordperch_intelligence_api::voice::session::Ahead;
 use wordperch_providers_api::task::KNOWN;
 
@@ -206,6 +209,10 @@ pub fn near<C: crate::Config>(
     };
     let chapters = places::chapters::<C>(db, edition)?;
     Ok(Some(Near { at, chapters }))
+}
+
+pub fn sketches(loads: Loads) -> Arc<dyn Sketches> {
+    Arc::new(stage::Writing::new(loads))
 }
 
 pub fn ahead<C: crate::Config>(db: &Connection, reader: &str, edition: &str) -> Result<Ahead> {
