@@ -42,6 +42,8 @@
     <string name="adding_remove_ask">Remove “%1$s”?</string>
     <string name="adding_remove_yours">It leaves your library. Add the same file again and your place and notes come back.</string>
     <string name="adding_remove_shared">It goes away for everyone. Add the same file again and your place and notes come back.</string>
+    <string name="adding_profile_body">Your notes, reading history, private summaries, schedules and paired TVs are removed. You’re signed out everywhere. Your Kavita account stays as it is. Books only you can see are deleted.</string>
+    <string name="adding_profile_shared">Books you shared stay in the library.</string>
     <string name="adding_ask_book">Is it one of these?</string>
     <string name="adding_ask_series">Where does it belong?</string>
     <string name="adding_ask_author">Is %1$s one of these?</string>

@@ -42,6 +42,8 @@
     <string name="adding_remove_ask">¿Quitar “%1$s”?</string>
     <string name="adding_remove_yours">Saldrá de tu biblioteca. Si añades el mismo archivo otra vez, recuperas tu página y tus notas.</string>
     <string name="adding_remove_shared">Desaparecerá para todos. Si añades el mismo archivo otra vez, recuperas tu página y tus notas.</string>
+    <string name="adding_profile_body">Se eliminan tus notas, tu historial de lectura, tus resúmenes privados, tus programaciones y tus TV vinculadas. Se cierra tu sesión en todas partes. Tu cuenta de Kavita se queda como está. Los libros que solo tú puedes ver se eliminan.</string>
+    <string name="adding_profile_shared">Los libros que compartiste se quedan en la biblioteca.</string>
     <string name="adding_ask_book">¿Es uno de estos?</string>
     <string name="adding_ask_series">¿Dónde va?</string>
     <string name="adding_ask_author">¿Es %1$s alguien de aquí?</string>
