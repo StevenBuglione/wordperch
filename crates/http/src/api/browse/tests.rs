@@ -1,3 +1,4 @@
+mod covers;
 mod facts;
 mod linked;
 mod stocked;

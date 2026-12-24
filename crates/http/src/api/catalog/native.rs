@@ -40,7 +40,7 @@ pub(super) async fn open<S: Services>(
 ) -> std::result::Result<Upstream<S::KavitaClient>, Stop> {
     let state = Arc::clone(api);
     let (grant, asking) = (reader.grant.clone(), reader.asking.clone());
-    let (snapshot, sections, can_download) = api
+    let (snapshot, sections, can_download, projected) = api
         .db(move |store| {
             let mut held = state
                 .folders
@@ -60,7 +60,7 @@ pub(super) async fn open<S: Services>(
                 Ok((sections, granted.download))
             })?;
             if let Some(hit) = held.iter().find(|hit| hit.principal == *p && hit.sections == sections) {
-                return Ok((hit.snapshot.clone(), sections, can_download));
+                return Ok((hit.snapshot.clone(), sections, can_download, false));
             }
             let snapshot = store.write(|tx| -> Result<_> {
                 let snapshot = S::FolderProvider::open(
@@ -82,9 +82,15 @@ pub(super) async fn open<S: Services>(
                 sections: sections.clone(),
                 snapshot: snapshot.clone(),
             });
-            Ok((snapshot, sections, can_download))
+            Ok((snapshot, sections, can_download, true))
         })
         .await?;
+    if projected {
+        let ids: Vec<String> = sections.iter().map(|section| section.id.clone()).collect();
+        let principal = &reader.grant.id;
+        let view = crate::api::cover_checks::view_of(NATIVE, principal, &ids, None);
+        crate::api::cover_checks::queue(api, NATIVE, principal, view).await;
+    }
     Ok(Upstream {
         source: reader.clone(),
         others: Vec::new(),

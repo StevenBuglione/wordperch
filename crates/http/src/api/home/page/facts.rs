@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use rusqlite::Connection;
+use wordperch_library_api::cover_checks::CoverChecks as _;
 use wordperch_library_api::home::cinema::Home;
 use wordperch_reading_api::marks::MarksCalls as _;
 
@@ -16,6 +17,11 @@ pub(super) fn with_facts<S: Services>(
     let ids: HashSet<String> = home.each_book().map(|book| book.id.clone()).collect();
     let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
     let verdicts = S::ReadingMarks::verdicts(db, principal, &ids)?;
+    for (id, state) in S::LibraryCoverChecks::cover_states(db, principal, &ids)? {
+        for book in home.each_book().filter(|book| book.id == id) {
+            book.cover_state = Some(state.name());
+        }
+    }
     if verdicts.is_empty() {
         return Ok(home);
     }

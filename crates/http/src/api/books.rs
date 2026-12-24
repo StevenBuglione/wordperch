@@ -5,6 +5,7 @@ use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::bookmarks::Bookmarks as _;
+use wordperch_library_api::cover_checks::CoverChecks as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_reading_api::feedback::Feedback as _;
 use wordperch_reading_api::marks::MarksCalls as _;
@@ -46,6 +47,7 @@ pub(super) enum Route {
     Loans(String),
     Lend(String),
     Mark { display: bool, book: String },
+    ChooseCover(String),
     StartOver { display: bool, book: String },
     Finish,
     Feedback { display: bool },
@@ -86,6 +88,7 @@ fn mine(method: &Method, rest: &str, display: bool) -> Option<Route> {
     let book = super::segment(book)?;
     Some(match (method, action) {
         (&Method::PUT, "marks") => Route::Mark { display, book },
+        (&Method::PUT, "cover") if !display => Route::ChooseCover(book),
         (&Method::POST, "start-over") => Route::StartOver { display, book },
         (&Method::POST, "lists") if !display => Route::AddToList(book),
         (&Method::DELETE, list) if !display => Route::RemoveFromList {
@@ -110,6 +113,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Loans(book) => (Private::Before, book_loans(api, &c.parts, book).await),
         Route::Lend(book) => (Private::Before, lend(api, c, book).await),
         Route::Mark { display, book } => (Private::Before, mark(api, c, display, book).await),
+        Route::ChooseCover(book) => (Private::Before, choose_cover(api, c, book).await),
         Route::StartOver { display, book } => (Private::After, start_over(api, &c.parts, display, book).await),
         Route::Finish => (Private::Before, change_finish(api, c).await),
         Route::Feedback { display } => (Private::Before, send_feedback(api, c, display).await),
@@ -328,6 +332,34 @@ async fn mark<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool, bo
     })
     .await?;
     Ok(ok(&marked))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CoverChoice {
+    original: bool,
+}
+
+async fn choose_cover<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
+    if !trusted(api, &call.parts) {
+        return Err(untrusted());
+    }
+    early(id_in(&book, 1..=64, "book_not_found"))?;
+    let choice: CoverChoice = call.json(1_000, "invalid_preferences").await?;
+    let token = token(api, &call.parts, false).await?;
+    let reader = reader(api, token.clone(), false).await?;
+    with_book(api, &reader, &book).await?;
+    act(api, token, false, true, move |db, g, now| {
+        Ok(S::LibraryCoverChecks::choose_cover(
+            db,
+            &g.id,
+            &book,
+            choice.original,
+            now,
+        )?)
+    })
+    .await?;
+    Ok(no_content())
 }
 
 async fn start_over<S: Services>(

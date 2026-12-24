@@ -195,6 +195,10 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "what the server saw when it looked at the library's covers; it can look again",
+        &["cover_check"],
+    ),
+    (
         "which prepared originals are on disk and when each was last read, reconciled with the files",
         &["offline_original"],
     ),

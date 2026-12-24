@@ -173,17 +173,13 @@ fn embedded(path: &Path) -> Option<Vec<u8>> {
     best.map(|picture| picture.data.into_vec())
 }
 
-fn whole(path: &Path) -> Option<Vec<u8>> {
+pub(crate) fn whole(path: &Path) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
     let read = File::open(path).ok()?.take(LARGEST_COVER + 1).read_to_end(&mut bytes);
     (u64::try_from(read.ok()?).ok()? <= LARGEST_COVER).then_some(bytes)
 }
 
-fn draw(from: &CoverIn, size: u32, output: &Path) -> Option<()> {
-    let bytes = match from {
-        CoverIn::Song(path) => embedded(path),
-        CoverIn::Picture(path) => whole(path),
-    }?;
+pub(crate) fn opened(bytes: Vec<u8>) -> Option<image::DynamicImage> {
     let reader = ImageReader::new(std::io::Cursor::new(bytes));
     let mut reader = reader.with_guessed_format().ok()?;
     let mut limits = Limits::default();
@@ -191,7 +187,14 @@ fn draw(from: &CoverIn, size: u32, output: &Path) -> Option<()> {
     limits.max_image_height = Some(LARGEST_SIDE);
     limits.max_alloc = Some(256 << 20);
     reader.limits(limits);
-    let picture = reader.decode().ok()?;
+    reader.decode().ok()
+}
+
+fn draw(from: &CoverIn, size: u32, output: &Path) -> Option<()> {
+    let picture = opened(match from {
+        CoverIn::Song(path) => embedded(path),
+        CoverIn::Picture(path) => whole(path),
+    }?)?;
     let picture = if picture.width() > size || picture.height() > size {
         picture.resize(size, size, FilterType::Triangle)
     } else {

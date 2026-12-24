@@ -1,5 +1,6 @@
 mod audio;
 mod comic;
+mod cover;
 mod pdf;
 
 use std::io::{Read, Write};
@@ -69,6 +70,7 @@ fn run(job: Job) -> Reply {
         } => comic::render(&path, page, width, extracted.as_deref(), &output),
         Job::AudioTags { files } => audio::tags(&files),
         Job::AudioCover { from, size, output } => audio::cover(&from, size, &output),
+        Job::CoverCheck { path } => cover::checked(&path),
     }
 }
 
@@ -89,6 +91,7 @@ fn serve() -> Result<Reply, String> {
     let code = match &request.job {
         Job::ComicRead { .. } | Job::ComicRender { .. } => "invalid_comic",
         Job::AudioTags { .. } | Job::AudioCover { .. } => "invalid_audio",
+        Job::CoverCheck { .. } => "invalid_cover",
         Job::Echo { .. }
         | Job::Limits
         | Job::Pdfium

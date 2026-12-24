@@ -110,13 +110,14 @@ const BY_BOOK: [&str; 10] = [
     "notebook_page",
 ];
 
-const BY_BOOK_AFTER: [&str; 13] = [
+const BY_BOOK_AFTER: [&str; 14] = [
     "reader_open_edition",
     "reader_book_mark",
     "reading_app_download",
     "agent_activity",
     "offline_access",
     "reader_book_rating",
+    "reader_original_cover",
     "reader_finish_event",
     "reader_reading_time",
     "reader_inbox_item",
@@ -181,7 +182,7 @@ pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::S
     Ok(())
 }
 
-const PERSONAL: [&str; 89] = [
+const PERSONAL: [&str; 90] = [
     "development_mode",
     "admin_account",
     "ai_forgotten",
@@ -233,6 +234,7 @@ const PERSONAL: [&str; 89] = [
     "reader_preference",
     "reader_book_mark",
     "reader_book_rating",
+    "reader_original_cover",
     "push_device",
     "reader_inbox_item",
     "reader_finish_event",

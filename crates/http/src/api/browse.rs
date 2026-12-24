@@ -159,6 +159,8 @@ pub(super) struct ShelfBook {
     rating: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     finished_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cover_state: Option<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -226,6 +228,7 @@ pub(super) fn shelf_book(book: &Book, libraries: &[(String, String)], state: Opt
         words: Some(book.word_count).filter(|words| *words > 0),
         rating: None,
         finished_at: None,
+        cover_state: None,
     }
 }
 

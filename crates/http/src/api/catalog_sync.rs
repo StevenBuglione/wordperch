@@ -161,7 +161,11 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
         api.home.catalog_changed();
     }
     match synced {
-        Ok(()) => Ok(()),
+        Ok(()) => {
+            let view = super::cover_checks::view_of(connection, &principal, &libraries, limit);
+            super::cover_checks::queue(api, connection, &principal, view).await;
+            Ok(())
+        }
         Err(SyncStop::Superseded) => {
             let (c, p, subject) = (connection.to_owned(), principal.clone(), run.subject.clone());
             drop(

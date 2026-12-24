@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod covers;
 pub mod household;
 pub mod reading;
 pub mod shelves;
@@ -79,6 +80,10 @@ macro_rules! library_contract {
             catalog::a_catalog_sync_starts_stops_and_finishes);
         $crate::library_contract!(@check $db, $library, $fresh,
             catalog::a_synced_catalog_is_searched_by_writer_and_spelling);
+        $crate::library_contract!(@check $db, $library, $fresh,
+            covers::a_cover_is_checked_once_until_its_file_changes);
+        $crate::library_contract!(@check $db, $library, $fresh,
+            covers::a_replaced_cover_is_brought_back_for_one_reader);
         $crate::library_contract!(@check $db, $library, $fresh,
             household::a_loan_is_renewed_once_and_ends_its_offline_grant);
         $crate::library_contract!(@check $db, $library, $fresh,

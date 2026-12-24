@@ -407,6 +407,7 @@ pub fn read(helper: &Helper, path: &Path, extract: Option<&Path>) -> Result<Comi
                 JobResult::Comic(book) => Ok(book),
                 JobResult::Echo { .. }
                 | JobResult::Audio(_)
+                | JobResult::Cover(_)
                 | JobResult::Limits { .. }
                 | JobResult::Pdfium { .. }
                 | JobResult::Pdf(_)
@@ -438,6 +439,7 @@ pub fn render(
         JobResult::ComicPage(drawn) => Ok(drawn),
         JobResult::Echo { .. }
         | JobResult::Audio(_)
+        | JobResult::Cover(_)
         | JobResult::Limits { .. }
         | JobResult::Pdfium { .. }
         | JobResult::Pdf(_)

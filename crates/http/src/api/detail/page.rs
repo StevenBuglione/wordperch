@@ -24,6 +24,7 @@ use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Query};
 use wordperch_library_api::catalog::states;
 use wordperch_library_api::catalog::states::Summary;
+use wordperch_library_api::cover_checks::CoverChecks as _;
 use wordperch_library_api::shelves::JavaDouble;
 use wordperch_store::{Error, now};
 
@@ -63,6 +64,8 @@ pub(in crate::api) struct CinemaBook {
     rating: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     finished_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cover_state: Option<&'static str>,
 }
 
 #[derive(Debug, Serialize)]
@@ -377,6 +380,9 @@ fn page<S: Services>(
         book.rating = verdict.rating;
         book.finished_at = verdict.finished_at.filter(|_| finished);
     }
+    book.cover_state = S::LibraryCoverChecks::cover_states(tx, p, &[id])?
+        .get(id)
+        .map(|state| state.name());
     let mut detail = load_book_detail::<S>(tx, p, book, opened.can_read)?;
     detail.about.clone_from(&opened.about);
     Ok(detail)
@@ -440,6 +446,7 @@ fn cinema_book(id: &str, title: &str, library: &str, summary: Option<&Summary>, 
         note: None,
         rating: None,
         finished_at: None,
+        cover_state: None,
     }
 }
 

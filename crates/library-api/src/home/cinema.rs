@@ -59,6 +59,8 @@ pub struct Book {
     pub rating: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover_state: Option<&'static str>,
 }
 
 impl Book {
@@ -83,6 +85,7 @@ impl Book {
             note: None,
             rating: None,
             finished_at: None,
+            cover_state: None,
         }
     }
 

@@ -195,6 +195,7 @@ pub fn read(helper: &Helper, path: &Path) -> Result<PdfBook, PdfError> {
         JobResult::Pdf(source) => build(&source),
         JobResult::Echo { .. }
         | JobResult::Audio(_)
+        | JobResult::Cover(_)
         | JobResult::Limits { .. }
         | JobResult::Pdfium { .. }
         | JobResult::PdfPage(_)
@@ -212,6 +213,7 @@ pub fn read_words(helper: &Helper, path: &Path, page: usize) -> Result<BTreeMap<
         JobResult::Pdf(source) => words(&source, page),
         JobResult::Echo { .. }
         | JobResult::Audio(_)
+        | JobResult::Cover(_)
         | JobResult::Limits { .. }
         | JobResult::Pdfium { .. }
         | JobResult::PdfPage(_)
@@ -239,6 +241,7 @@ pub fn render(
         JobResult::PdfPage(drawn) => Ok(drawn),
         JobResult::Echo { .. }
         | JobResult::Audio(_)
+        | JobResult::Cover(_)
         | JobResult::Limits { .. }
         | JobResult::Pdfium { .. }
         | JobResult::Pdf(_)

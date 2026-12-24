@@ -78,8 +78,8 @@ pub use authors::{Author, AuthorDetail, Authors};
 pub use books::{
     AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab, AskTabEntriesItem,
     BookAbout, BookAuthor, BookDetail, BookEnrichment, BookLoans, BookSeries, CatalogProgress, Challenge,
-    ChapterDebrief, CoverBook, CoverState, DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue, NoteReview,
-    NoteReviews, NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote,
+    ChapterDebrief, CoverBook, CoverChoice, CoverState, DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue,
+    NoteReview, NoteReviews, NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote,
     ReaderNoteInput, ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo,
     Shelf, ShelfBook, ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord,
     StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions,
@@ -316,6 +316,7 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<ConsentTerms>();
     registry.include::<ContainerEngine>();
     registry.include::<CoverBook>();
+    registry.include::<CoverChoice>();
     registry.include::<CreateMetadataBatchRequest>();
     registry.include::<CreateMetadataScheduleRequest>();
     registry.include::<CredentialInput>();

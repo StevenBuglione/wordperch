@@ -490,4 +490,8 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             r#"INSERT INTO notebook_change_page VALUES('change-1','page-tide',0,1,'{"made":true}'),('change-1','page-kay',1,1,'{"made":true}'),('change-2','page-tide',0,2,'{"title":{}}')"#,
         ],
     ),
+    (
+        132,
+        &["INSERT INTO reader_original_cover VALUES('alice','harbor',1700005200)"],
+    ),
 ];

@@ -270,13 +270,23 @@ Prefetching the next book and evicting originals within the owner's cap run afte
 
   If one of these ever needs to change what a book reads as, `wp-comic-2` would make the new reading a new edition, as `wp-pdf-text-2` did.
 
+## Covers that aren't covers
+
+The `cover_check` job looks at every cover once and says in `coverState` when the app should draw one instead. Nothing is ever written to a book or to the library, and the cover route keeps serving the library's own picture.
+
+- **What it finds.** `none`: the library has no cover for the book. `replaced`: the picture is a page of printed text, an empty sheet, or one stock picture that at least three authors' books share. A field left out means the cover is fine or not checked yet.
+- **It prefers to miss a bad cover.** An empty sheet has to be paper from edge to edge with nothing drawn on it, so a white cover with a pale title stays. Volumes of one series, editions by one author and covers made from a template may look alike. The rules are in `crates/content/src/cover.rs`, and `tests/fixtures/covers` holds pictures they must get right.
+- **Where it runs.** The content helper decodes each picture and reads it at 192 × 288. A picture that can't be decoded counts as fine. A failed request is never taken for a missing cover: only the library saying the cover isn't there counts, and only once the same run has read another cover. A book without a cover is asked about again after a week.
+- **The reader has the last word.** `PUT /me/books/{id}/cover` with `{"original": true}` keeps the library's cover for that reader on all their devices (`original`), and `false` undoes it. It is kept in `reader_original_cover`, which a backup and a rollback carry.
+- **When a file changes.** Serving a cover compares it with the one checked. A different picture is checked again on the spot.
+
 ## Background services
 
 ### The job queue
 
 `crates/jobs` holds the queue's statements (`claim`, `report`, `finish`, `release`, `recover`, `submit`, `submit_unless_finished`), the owner's and readers' views (`GET /admin/jobs`, `GET /jobs`, a TV's `GET /display/jobs`) and the controls (`pause`, `resume`, `cancel`, `up`, `down`).
 
-- **Kinds** (`kinds::Registered`): `backup` (one lane), `pdf_pages` (one lane), `notebook_tidy` (one lane) and `catalog_sync` (eight lanes) while a library is served. A new kind goes in that table with its lanes, whether it pauses, and its advice.
+- **Kinds** (`kinds::Registered`): `backup` (one lane), `pdf_pages` (one lane), `cover_check` (one lane), `notebook_tidy` (one lane) and `catalog_sync` (eight lanes) while a library is served. A new kind goes in that table with its lanes, whether it pauses, and its advice.
 - **A control changes only the row.** Pausing or cancelling a running job clears its run token; the run sees that at its next report and stops.
 - **At start**, interrupted runs are put back up to their attempt limit. Finished jobs are deleted after a week and failures after a month, at start and hourly.
 - **The minute sweep**: expired study jobs deleted, stopped runs failed or blocked, AI receipts still open after 15 minutes ended `unknown`, and ended receipts older than 30 days deleted.

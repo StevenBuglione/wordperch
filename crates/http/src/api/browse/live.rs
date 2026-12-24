@@ -337,6 +337,7 @@ fn cards<S: Services>(
                 words: None,
                 rating: None,
                 finished_at: None,
+                cover_state: None,
                 id,
             }
         })

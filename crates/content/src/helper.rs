@@ -64,6 +64,9 @@ pub enum Job {
         size: u32,
         output: PathBuf,
     },
+    CoverCheck {
+        path: PathBuf,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -86,6 +89,7 @@ pub enum JobResult {
     Comic(crate::comic::ComicBook),
     ComicPage(crate::pdf::DrawnPage),
     Audio(crate::audio::Answer),
+    Cover(crate::cover::Checked),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

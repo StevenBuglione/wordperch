@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 155] = [
+const AS_IN_THE_BACKUP: [&str; 157] = [
     "agent_activity",
     "ai_book_hidden",
     "ai_book_policy",
@@ -66,6 +66,7 @@ const AS_IN_THE_BACKUP: [&str; 155] = [
     "catalog_writer",
     "checkpoint_recovery",
     "confirmed_reading_range",
+    "cover_check",
     "credential_audit",
     "dictation_intake",
     "edition_metadata",
@@ -164,6 +165,7 @@ const AS_IN_THE_BACKUP: [&str; 155] = [
     "reader_note_revision",
     "reader_oidc_identity",
     "reader_open_edition",
+    "reader_original_cover",
     "reader_preference",
     "reader_reading_goal",
     "reader_reading_time",
