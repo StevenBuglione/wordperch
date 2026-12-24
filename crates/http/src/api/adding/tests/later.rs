@@ -49,6 +49,41 @@ impl Home {
         seen
     }
 
+    async fn never_says(&self, who: &str, foreign: &[&str]) {
+        for (path, body) in self.lists(who).await {
+            let body = body.to_string();
+            let told = foreign.iter().find(|word| body.contains(**word));
+            assert_eq!(told, None, "{path}: {body}");
+        }
+    }
+
+    async fn has_no(&self, who: &str, item: &Value) {
+        let path = format!("{PATH}/{}", text(item, "id"));
+        for (method, rest) in [("GET", ""), ("GET", "/details"), ("POST", "/undo"), ("DELETE", "")] {
+            let reply = self.ask(who, method, &format!("{path}{rest}"), Value::Null).await;
+            assert_eq!(reply.status, 404, "{method} {rest}: {}", reply.body);
+        }
+    }
+
+    async fn opens_for_one(&self, own: &Own<'_>) {
+        let page = format!("editions/{}/markup?href=one.xhtml", own.edition);
+        for who in [&self.ada, &self.bea, &self.carl] {
+            let expected = if who == own.who { 200 } else { 404 };
+            assert_eq!(self.ask(who, "GET", &page, Value::Null).await.status, expected);
+        }
+    }
+
+    async fn keeps(&self, own: &Own<'_>) {
+        let now = self.fitted(own.who, &own.item).await;
+        assert_eq!((&now["state"], &now["audience"]), (&json!("added"), &json!("private")));
+        assert_eq!(self.found(own.who, "iron").await, 1);
+        assert_eq!(self.file_of(own.who, &own.edition).await, own.file);
+        for book in [&own.item["book"], &now["book"]] {
+            self.opens(own.who, text(book, "id")).await;
+        }
+        self.opens_for_one(own).await;
+    }
+
     async fn lengths(&self, who: &str) -> Vec<(&'static str, Vec<Option<usize>>)> {
         let count = |body: &Value| ["books", "series", "authors"].map(|list| body[list].as_array().map(Vec::len));
         let lists = self.lists(who).await;
@@ -135,16 +170,10 @@ async fn private_copies_change_nothing_for_others_when_the_library_reports_the_b
     reported_later(&home, &shared).await;
     reported_later(&plain, &alone).await;
 
-    for (who, foreign) in [
-        (&home.ada, vec!["beas", "carls", "Harbour"]),
-        (&home.bea, vec!["carls"]),
-        (&home.carl, vec!["beas", "Harbour"]),
-    ] {
-        for (path, body) in home.lists(who).await {
-            for word in &foreign {
-                assert!(!body.to_string().contains(word), "{path} says {word}: {body}");
-            }
-        }
+    home.never_says(&home.ada, &["beas", "carls", "Harbour"]).await;
+    home.never_says(&home.bea, &["carls"]).await;
+    home.never_says(&home.carl, &["beas", "Harbour"]).await;
+    for who in [&home.ada, &home.bea, &home.carl] {
         assert_eq!(home.found(who, "iron").await, 1);
     }
     assert_eq!(
@@ -153,26 +182,11 @@ async fn private_copies_change_nothing_for_others_when_the_library_reports_the_b
         "the admin's lists are as long as without the private copies"
     );
 
-    let mine = [(&home.bea, vec![&hers, &unsure]), (&home.carl, vec![&his])];
-    for (at, (who, own)) in mine.iter().enumerate() {
-        let listed = home.get(who, PATH).await;
-        assert_eq!(listed["items"].as_array().unwrap().len(), own.len());
-        for item in mine
-            .iter()
-            .enumerate()
-            .filter(|(other, _)| *other != at)
-            .flat_map(|(_, (_, theirs))| theirs)
-        {
-            for path in ["", "/details"] {
-                let path = format!("{PATH}/{}{path}", text(item, "id"));
-                assert_eq!(home.ask(who, "GET", &path, Value::Null).await.status, 404);
-            }
-            for (method, path) in [("POST", "undo"), ("DELETE", "")] {
-                let path = format!("{PATH}/{}/{path}", text(item, "id"));
-                let path = path.trim_end_matches('/');
-                assert_eq!(home.ask(who, method, path, Value::Null).await.status, 404);
-            }
-        }
+    for (who, own) in [(&home.bea, 2), (&home.carl, 1)] {
+        assert_eq!(home.get(who, PATH).await["items"].as_array().unwrap().len(), own);
+    }
+    for (who, item) in [(&home.bea, &his), (&home.carl, &hers), (&home.carl, &unsure)] {
+        home.has_no(who, item).await;
     }
     let still = home.get(&home.bea, &format!("{PATH}/{}", text(&unsure, "id"))).await;
     assert_eq!(still["question"], unsure["question"], "her question stays hers");
@@ -218,26 +232,26 @@ async fn removing_the_shared_copy_after_a_later_sync_leaves_the_private_ones_alo
     }
     let shared = reported_later(&home, &shared).await;
 
-    let path = format!("admin/shared-books/{}", text(&shared["book"], "id"));
-    assert_eq!(home.get(&home.ada, &path).await["stays"], true);
-    assert_eq!(home.ask(&home.bea, "DELETE", &path, Value::Null).await.status, 403);
-    assert_eq!(home.ask(&home.ada, "DELETE", &path, Value::Null).await.status, 204);
+    let id = text(&shared["book"], "id");
+    let (page, path) = (format!("books/{id}/detail"), format!("admin/shared-books/{id}"));
+    assert_eq!(home.get(&home.ada, &page).await["shared"], true);
+    assert_eq!(home.get(&home.bea, &page).await["shared"], Value::Null);
+    for (who, method) in [
+        (&home.ada, "GET"),
+        (&home.ada, "DELETE"),
+        (&home.bea, "GET"),
+        (&home.bea, "DELETE"),
+    ] {
+        assert_eq!(home.ask(who, method, &path, Value::Null).await.status, 403);
+    }
+    let opened = format!("{}; {}", home.ada, home.house.owner);
+    assert_eq!(home.get(&opened, &path).await["stays"], true);
+    assert_eq!(home.ask(&opened, "DELETE", &path, Value::Null).await.status, 204);
+    assert_eq!(home.get(&home.ada, &page).await["shared"], Value::Null);
     for _ in 0..2 {
         linked::sync(&home.house, &[&home.ada, &home.bea]).await;
-        for own in [&hers, &his] {
-            let now = home.fitted(own.who, &own.item).await;
-            assert_eq!((&now["state"], &now["audience"]), (&json!("added"), &json!("private")));
-            assert_eq!(home.found(own.who, "iron").await, 1);
-            assert_eq!(home.file_of(own.who, &own.edition).await, own.file);
-            for book in [&own.item["book"], &now["book"]] {
-                home.opens(own.who, text(book, "id")).await;
-            }
-            for other in [&home.ada, &home.bea, &home.carl] {
-                let page = format!("editions/{}/markup?href=one.xhtml", own.edition);
-                let expected = if other == own.who { 200 } else { 404 };
-                assert_eq!(home.ask(other, "GET", &page, Value::Null).await.status, expected);
-            }
-        }
+        home.keeps(&hers).await;
+        home.keeps(&his).await;
         assert_eq!(home.quotes(&home.bea, &book).await, 1, "her note stays");
         let still = home
             .get(&home.bea, &format!("editions/{}/progress", hers.edition))

@@ -14748,6 +14748,10 @@
           "series": {
             "oneOf": [{"$ref": "#/components/schemas/BookSeries"}, {"type": "null"}],
             "description": "The series the book is part of, when it holds several books, with each of them."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Someone added this book and shared it, so an admin can remove it from the library. Only an admin is told."
           }
         }
       },

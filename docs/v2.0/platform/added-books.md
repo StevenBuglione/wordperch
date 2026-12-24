@@ -43,10 +43,11 @@ After a book is added, fixed rules compare it with the books its reader may see:
 - If it isn't clear, the book gets one question with up to four candidates. It never gets a second one, and it can be read meanwhile.
 - A series that belongs to a library stays as that library has it. `copy_series` only says that a copy is shown there.
 - When a book joins another file of the same book, it takes the id of the one that was there first. Its own id keeps working, and undo gives it back.
+- Several people's copies can hang on the same book. When one of them leaves, by undo or because it is removed, the others stay where they are, and the ids they were saved under keep working.
 - A private book is placed for its owner alone. Sharing it takes the placement off and places it again against what everyone may see.
 - After a library sync, added books are compared again with what the library now has. Only a clear match changes anything.
 
-An admin can remove a book someone shared with `DELETE /api/v2/admin/shared-books/{id}`. Private books aren't found there.
+An admin can remove a book someone shared with `DELETE /api/v2/admin/shared-books/{id}`. Private books aren't found there. The request needs administration to be open. `GET /api/v2/books/{id}/detail` answers `shared` to an admin when a book can be removed this way, and to nobody else.
 
 ## Backups
 

@@ -6386,6 +6386,7 @@ final class BookDetail {
     required this.notes,
     this.about,
     this.series,
+    this.shared,
   });
 
   factory BookDetail.fromJson(Json json) => BookDetail(
@@ -6397,6 +6398,7 @@ final class BookDetail {
     notes: switch (json['notes']) { final v? => [for (final e in v as List) HomeNote.fromJson(e as Json)], _ => throw const FormatException('notes') },
     about: switch (json['about']) { null => null, final v => BookAbout.fromJson(v as Json) },
     series: switch (json['series']) { null => null, final v => BookSeries.fromJson(v as Json) },
+    shared: switch (json['shared']) { null => null, final v => v as bool },
   );
 
   final HomeBook book;
@@ -6407,6 +6409,7 @@ final class BookDetail {
   final List<HomeNote> notes;
   final BookAbout? about;
   final BookSeries? series;
+  final bool? shared;
 
   Json toJson() => {
     'book': book.toJson(),
@@ -6417,6 +6420,7 @@ final class BookDetail {
     'notes': [for (final e in notes) e.toJson()],
     if (about != null) 'about': about!.toJson(),
     if (series != null) 'series': series!.toJson(),
+    if (shared != null) 'shared': shared!,
   };
 }
 
