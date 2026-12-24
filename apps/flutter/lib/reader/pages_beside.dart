@@ -11,13 +11,18 @@ class PagesBeside extends ChangeNotifier {
 
   final _ready = <int, PageLayout>{};
   String? _format;
+  (int, PageLayout, bool, String?)? _asked;
   int _turn = 0;
   bool _closed = false;
 
   PageLayout? operator [](int section) => _ready[section];
 
-  Future<void> follow(PageLayout here) async {
-    final r = pages.r, section = r.section, turn = ++_turn;
+  Future<void> follow(PageLayout here, {bool flowing = false}) async {
+    final r = pages.r, section = r.section;
+    final asked = (section, here, flowing, pages.format);
+    if (_asked == asked) return;
+    _asked = asked;
+    final turn = ++_turn;
     if (_format != pages.format) _ready.clear();
     _format = pages.format;
     _ready
@@ -25,13 +30,16 @@ class PagesBeside extends ChangeNotifier {
       ..[section] = here;
     bool current() => !_closed && turn == _turn;
     for (final at in [section + 1, section - 1]) {
-      if (at < 0 || at >= r.edition.chapters.length || _ready[at] != null) {
-        continue;
-      }
+      if (at < 0 || at >= r.edition.chapters.length) continue;
+      final held = _ready[at];
+      if (held != null && (at > section || _whole(held, flowing))) continue;
       try {
-        final layout = await pages.layoutOf(at);
+        final layout = held ?? await pages.layoutOf(at);
         if (layout == null || !current()) return;
-        if (at < section && !await pages.finish(layout, current)) return;
+        if (at < section &&
+            !await pages.finish(layout, current, lines: flowing)) {
+          return;
+        }
         _ready[at] = layout;
         notifyListeners();
       } on Object {
@@ -39,6 +47,9 @@ class PagesBeside extends ChangeNotifier {
       }
     }
   }
+
+  bool _whole(PageLayout layout, bool flowing) =>
+      layout.counted && (!flowing || layout.geometry.complete);
 
   @override
   void dispose() {

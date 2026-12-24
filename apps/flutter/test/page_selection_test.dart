@@ -3,8 +3,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
+import 'package:wordperch_playground/reader/book_turner.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
-import 'package:wordperch_playground/reader/page_turner.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
 
@@ -95,7 +95,7 @@ void main() {
           if (turn == 'scroll') return;
           await tester.tapAt(const Offset(200, 300));
           await tour.settle(40);
-          final turner = tester.state<PageTurnerState>(find.byType(PageTurner));
+          final turner = tester.state<BookTurnerState>(find.byType(BookTurner));
           turner.turn(next: true);
           await tour.settle(40);
           expect(r.offset, greaterThan(start));

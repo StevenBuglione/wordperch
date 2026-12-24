@@ -3791,8 +3791,10 @@ class ReaderStrings {
   String get readerPageLast => _language == 'es' ? "Última página del capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ļåšţ þåĝé îñ çĥåþţéŕ ŏñé ţŵ⟧" : "Last page in chapter";
   String get readerPageLayout => _language == 'es' ? "Diseño" : kDebugMode && _language == 'en-XA' ? "⟦Ļåýöûţ ŏñ⟧" : "Layout";
   String get readerPageLeft => _language == 'es' ? "Queda 1 página del capítulo" : kDebugMode && _language == 'en-XA' ? "⟦1 þåĝé ļéƒţ îñ çĥåþţéŕ ŏñé ţŵŏ⟧" : "1 page left in chapter";
+  String get readerPageNext => _language == 'es' ? "Página siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ þåĝé ŏñé⟧" : "Next page";
   String readerPageNumber(Object? v1) => _language == 'es' ? "Página $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þåĝé $v1 ŏñ⟧" : "Page $v1";
   String readerPagePlace(Object? v1, Object? v2) => _language == 'es' ? "$v1 de $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2 ŏ⟧" : "$v1 of $v2";
+  String get readerPagePrevious => _language == 'es' ? "Página anterior" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûš þåĝé ŏñé⟧" : "Previous page";
   String get readerPageScrubber => _language == 'es' ? "Página del libro" : kDebugMode && _language == 'en-XA' ? "⟦Þåĝé îñ ţĥé ƀööķ ŏñé ţ⟧" : "Page in the book";
   String readerPagedOpenNote(Object? v1) => _language == 'es' ? "Abrir nota $v1" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ñöţé $v1 ŏñé⟧" : "Open note $v1";
   String readerPagedPageOf(Object? v1, Object? v2) => _language == 'es' ? "Página $v1 de $v2 en este capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Þåĝé $v1 öƒ $v2 îñ ţĥîš çĥåþţéŕ ŏñé ţŵŏ⟧" : "Page $v1 of $v2 in this chapter";
