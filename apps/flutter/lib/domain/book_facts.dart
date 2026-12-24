@@ -1,6 +1,6 @@
 import 'arrival.dart' show volume;
 
-enum FactOrigin { file, person, source }
+enum FactOrigin { file, person, library, source }
 
 class BookFact {
   const BookFact(

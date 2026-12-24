@@ -269,6 +269,76 @@ void main() {
     });
   });
 
+  testWidgets('one offer is asked about in the singular', (tester) async {
+    const one = BookQuestion('q3', QuestionAbout.author, [
+      BookChoice('Jo Park', 'Jo Park', books: 1),
+    ], subject: 'J. Park');
+    final door = AddingStandIn(
+      landings: const {
+        'hours.epub': Landing(
+          title: 'Small Hours',
+          authors: ['Nora Vale', 'J. Park'],
+          question: one,
+        ),
+      },
+    );
+    await _visit(tester, door, (visit) async {
+      await visit.pick(['hours.epub']);
+      expect(find.text('Is this J. Park?'), findsOneWidget);
+      expect(find.text('Small Hours, by Nora Vale, J. Park'), findsOneWidget);
+      await visit.tour.tap('Someone else');
+      await visit.tour.settle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'J. Park',
+      );
+    });
+  });
+
+  testWidgets('two series of one name differ by their books', (tester) async {
+    const twins = BookQuestion('q4', QuestionAbout.series, [
+      BookChoice('s1', 'The Harbour Novels', number: 7, books: 5),
+      BookChoice('s2', 'The Harbour Novels', number: 7, books: 1),
+    ]);
+    final door = AddingStandIn(
+      landings: const {'quay.epub': Landing(question: twins)},
+    );
+    await _visit(tester, door, (visit) async {
+      await visit.pick(['quay.epub']);
+      expect(find.text('5 books'), findsOneWidget);
+      expect(find.text('1 book'), findsOneWidget);
+      expect(find.text('As book 7'), findsNothing);
+    });
+  });
+
+  testWidgets('a book that was refused isn’t offered again', (tester) async {
+    final refused = FrontServer.shelf(30).first;
+    final question = BookQuestion('q5', QuestionAbout.book, [
+      BookChoice('${refused['id']}', '${refused['title']}'),
+    ]);
+    final door = AddingStandIn(
+      landings: {
+        'again.epub': Landing(title: '${refused['title']}', question: question),
+      },
+    );
+    await _visit(tester, door, (visit) async {
+      await visit.pick(['again.epub']);
+      expect(find.text('Is it this one?'), findsOneWidget);
+      await visit.tour.tap('A different book');
+      await visit.tour.settle();
+      expect(find.text('Which book is it?'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(QuestionBody),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Text && widget.data == refused['title'],
+          ),
+        ),
+        findsNothing,
+      );
+    });
+  });
+
   testWidgets('a swiped question waits in the book’s details', (tester) async {
     final door = AddingStandIn(
       landings: const {

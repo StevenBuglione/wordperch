@@ -20,9 +20,12 @@ class ReaderStrings {
   String accountSignsInAs(Object? v1) => _language == 'es' ? "Cuenta de WordPerch: $v1" : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ åççöûñţ: $v1 ŏñé ţŵ⟧" : "WordPerch account: $v1";
   String get addingAlreadyShared => _language == 'es' ? "Este libro ya está disponible para todos." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ƀööķ îš åļŕéåđý ţĥéŕé ƒöŕ éʋéŕýöñé. ŏñé ţŵŏ ţĥŕé⟧" : "This book is already there for everyone.";
   String get addingAlreadyThere => _language == 'es' ? "Ya estaba en tu estante. No se añadió nada." : kDebugMode && _language == 'en-XA' ? "⟦Åļŕéåđý öñ ýöûŕ šĥéļƒ. Ñöţĥîñĝ ŵåš åđđéđ. ŏñé ţŵŏ ţĥŕé⟧" : "Already on your shelf. Nothing was added.";
+  String get addingAnotherBook => _language == 'es' ? "Es otro libro" : kDebugMode && _language == 'en-XA' ? "⟦Å đîƒƒéŕéñţ ƀööķ ŏñé ţ⟧" : "A different book";
   String addingAsBook(Object? v1) => _language == 'es' ? "Como libro $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åš ƀööķ $v1 ŏñ⟧" : "As book $v1";
   String addingAskAuthor(Object? v1) => _language == 'es' ? "¿Es $v1 alguien de aquí?" : kDebugMode && _language == 'en-XA' ? "⟦Îš $v1 öñé öƒ ţĥéšé? ŏñé ţ⟧" : "Is $v1 one of these?";
   String get addingAskBook => _language == 'es' ? "¿Es uno de estos?" : kDebugMode && _language == 'en-XA' ? "⟦Îš îţ öñé öƒ ţĥéšé? ŏñé ţŵ⟧" : "Is it one of these?";
+  String addingAskOneAuthor(Object? v1) => _language == 'es' ? "¿Es esta persona $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Îš ţĥîš $v1? ŏñé⟧" : "Is this $v1?";
+  String get addingAskOneBook => _language == 'es' ? "¿Es este?" : kDebugMode && _language == 'en-XA' ? "⟦Îš îţ ţĥîš öñé? ŏñé⟧" : "Is it this one?";
   String get addingAskSeries => _language == 'es' ? "¿Dónde va?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé đöéš îţ ƀéļöñĝ? ŏñé ţŵ⟧" : "Where does it belong?";
   String get addingAuthorsLines => _language == 'es' ? "¿Varios autores? Uno por línea." : kDebugMode && _language == 'en-XA' ? "⟦Šéʋéŕåļ åûţĥöŕš? Öñé öñ éåçĥ ļîñé. ŏñé ţŵŏ ţĥ⟧" : "Several authors? One on each line.";
   String get addingAway => _language == 'es' ? "No se puede llegar a tu servidor. Esto seguirá solo." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ šéŕʋéŕ îš öûţ öƒ ŕéåçĥ. Ţĥîš ĝöéš öñ ƀý îţšéļƒ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Your server is out of reach. This goes on by itself.";
@@ -32,6 +35,7 @@ class ReaderStrings {
   String get addingBatch => _language == 'es' ? "Libros que estás añadiendo" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķš ýöû’ŕé åđđîñĝ ŏñé ţŵ⟧" : "Books you’re adding";
   String addingBatchAdded(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 libro añadido" : "$v1 libros añadidos") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ƀööķ åđđéđ ŏñé⟧" : "⟦$v1 ƀööķš åđđéđ ŏñé⟧") : (count == 1 ? "$v1 book added" : "$v1 books added");
   String addingBatchAdding(int count, Object? v1) => _language == 'es' ? (count == 1 ? "Añadiendo $v1 libro" : "Añadiendo $v1 libros") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦Åđđîñĝ $v1 ƀööķ ŏñé⟧" : "⟦Åđđîñĝ $v1 ƀööķš ŏñé⟧") : (count == 1 ? "Adding $v1 book" : "Adding $v1 books");
+  String get addingBatchFirst => _language == 'es' ? "El primero está en camino." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ƒîŕšţ öñé îš öñ îţš ŵåý. ŏñé ţŵŏ⟧" : "The first one is on its way.";
   String get addingBatchNone => _language == 'es' ? "No se añadió nada" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ ŵåš åđđéđ ŏñé ţ⟧" : "Nothing was added";
   String get addingBatchOnShelf => _language == 'es' ? "En tu estante" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ýöûŕ šĥéļƒ ŏñé⟧" : "On your shelf";
   String addingBatchQuestions(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 tiene una pregunta" : "$v1 tienen una pregunta") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ĥåš å ǫûéšţîöñ ŏñé⟧" : "⟦$v1 ĥåʋé å ǫûéšţîöñ ŏñé ţ⟧") : (count == 1 ? "$v1 has a question" : "$v1 have a question");
@@ -64,6 +68,7 @@ class ReaderStrings {
   String get addingFindBookWhere => _language == 'es' ? "Busca entre tus libros." : kDebugMode && _language == 'en-XA' ? "⟦Ļööķ åɱöñĝ ýöûŕ ƀööķš. ŏñé ţŵŏ⟧" : "Look among your books.";
   String get addingFindNothing => _language == 'es' ? "No hay nada parecido en tu biblioteca." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ îñ ýöûŕ ļîƀŕåŕý ɱåţçĥéš. ŏñé ţŵŏ ţĥ⟧" : "Nothing in your library matches.";
   String get addingFromFile => _language == 'es' ? "Del archivo" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ ţĥé ƒîļé ŏñé⟧" : "From the file";
+  String get addingFromLibrary => _language == 'es' ? "De tu biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ ýöûŕ ļîƀŕåŕý ŏñé ţ⟧" : "From your library";
   String get addingFromSomeone => _language == 'es' ? "Cambiado en WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝéđ îñ ŴöŕđÞéŕçĥ ŏñé ţŵ⟧" : "Changed in WordPerch";
   String addingFromSource(Object? v1) => _language == 'es' ? "De $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ $v1 ŏñ⟧" : "From $v1";
   String get addingFromYou => _language == 'es' ? "Cambiado por ti" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝéđ ƀý ýöû ŏñé⟧" : "Changed by you";
@@ -79,6 +84,7 @@ class ReaderStrings {
   String get addingOnlyYouSee => _language == 'es' ? "Solo tú puedes verlo" : kDebugMode && _language == 'en-XA' ? "⟦Öñļý ýöû çåñ šéé îţ ŏñé ţŵ⟧" : "Only you can see it";
   String addingOtherFile(Object? v1) => _language == 'es' ? "Ese es otro archivo. Elige $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ’š å đîƒƒéŕéñţ ƒîļé. Çĥööšé $v1. ŏñé ţŵŏ ţĥ⟧" : "That’s a different file. Choose $v1.";
   String get addingProblemChanged => _language == 'es' ? "El archivo cambió por el camino. Añádelo de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ƒîļé çĥåñĝéđ öñ ţĥé ŵåý. Åđđ îţ åĝåîñ. ŏñé ţŵŏ ţĥŕéé⟧" : "The file changed on the way. Add it again.";
+  String get addingProblemChapterTooLong => _language == 'es' ? "Un capítulo es demasiado largo para abrirlo en WordPerch." : kDebugMode && _language == 'en-XA' ? "⟦Öñé çĥåþţéŕ îš ţöö ļöñĝ ƒöŕ ŴöŕđÞéŕçĥ ţö öþéñ. ŏñé ţŵŏ ţĥŕéé⟧" : "One chapter is too long for WordPerch to open.";
   String get addingProblemDamaged => _language == 'es' ? "El archivo está dañado. Descárgalo y añádelo de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ƒîļé îš đåɱåĝéđ. Đöŵñļöåđ îţ åĝåîñ, ţĥéñ åđđ îţ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "The file is damaged. Download it again, then add it again.";
   String get addingProblemEmpty => _language == 'es' ? "El archivo está vacío." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ƒîļé îš éɱþţý. ŏñé ţ⟧" : "The file is empty.";
   String get addingProblemNoSpace => _language == 'es' ? "A tu servidor no le queda espacio." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ šéŕʋéŕ ĥåš ñö ŕööɱ ļéƒţ. ŏñé ţŵŏ ţ⟧" : "Your server has no room left.";
@@ -93,11 +99,15 @@ class ReaderStrings {
   String get addingQuestionWaits => _language == 'es' ? "Hay una pregunta pendiente" : kDebugMode && _language == 'en-XA' ? "⟦Å ǫûéšţîöñ îš ŵåîţîñĝ ŏñé ţŵ⟧" : "A question is waiting";
   String get addingReadNow => _language == 'es' ? "Leer ahora" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ îţ ñöŵ ŏñé⟧" : "Read it now";
   String get addingRemove => _language == 'es' ? "Quitar de la biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé ƒŕöɱ ļîƀŕåŕý ŏñé ţŵ⟧" : "Remove from library";
+  String get addingRemoveAll => _language == 'es' ? "Desaparece para todos. Si se añade el mismo archivo, vuelven el punto de lectura y las notas de cada persona." : kDebugMode && _language == 'en-XA' ? "⟦Îţ ĝöéš åŵåý ƒöŕ éʋéŕýöñé. Åđđ ţĥé šåɱé ƒîļé åĝåîñ åñđ éʋéŕýöñé’š þļåçé åñđ ñöţéš çöɱé ƀåçķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "It goes away for everyone. Add the same file again and everyone’s place and notes come back.";
   String addingRemoveAsk(Object? v1) => _language == 'es' ? "¿Quitar “$v1”?" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé “$v1”? ŏñé⟧" : "Remove “$v1”?";
+  String get addingRemoveReason => _language == 'es' ? "Quitar un libro compartido" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé å šĥåŕéđ ƀööķ ŏñé ţŵ⟧" : "Remove a shared book";
   String get addingRemoveShared => _language == 'es' ? "Desaparecerá para todos. Si añades el mismo archivo otra vez, recuperas tu página y tus notas." : kDebugMode && _language == 'en-XA' ? "⟦Îţ ĝöéš åŵåý ƒöŕ éʋéŕýöñé. Åđđ ţĥé šåɱé ƒîļé åĝåîñ åñđ ýöûŕ þļåçé åñđ ñöţéš çöɱé ƀåçķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧" : "It goes away for everyone. Add the same file again and your place and notes come back.";
+  String get addingRemoveStays => _language == 'es' ? "El archivo compartido desaparece para todos. El libro se queda, porque también está en otra biblioteca." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé šĥåŕéđ ƒîļé ĝöéš åŵåý ƒöŕ éʋéŕýöñé. Ţĥé ƀööķ šţåýš, ƀéçåûšé åñöţĥéŕ ļîƀŕåŕý ĥåš îţ ţöö. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "The shared file goes away for everyone. The book stays, because another library has it too.";
   String get addingRemoveYours => _language == 'es' ? "Saldrá de tu biblioteca. Si añades el mismo archivo otra vez, recuperas tu página y tus notas." : kDebugMode && _language == 'en-XA' ? "⟦Îţ ļéåʋéš ýöûŕ ļîƀŕåŕý. Åđđ ţĥé šåɱé ƒîļé åĝåîñ åñđ ýöûŕ þļåçé åñđ ñöţéš çöɱé ƀåçķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "It leaves your library. Add the same file again and your place and notes come back.";
   String addingSentOf(Object? v1, Object? v2) => _language == 'es' ? "$v1 de $v2 MB" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2 ṀƁ ŏñ⟧" : "$v1 of $v2 MB";
   String get addingShare => _language == 'es' ? "Compartir con todos" : kDebugMode && _language == 'en-XA' ? "⟦Šĥåŕé ŵîţĥ éʋéŕýöñé ŏñé ţŵ⟧" : "Share with everyone";
+  String addingSharedBy(Object? v1) => _language == 'es' ? "Lo compartió $v1." : kDebugMode && _language == 'en-XA' ? "⟦$v1 šĥåŕéđ îţ. ŏñé⟧" : "$v1 shared it.";
   String get addingSomeoneElse => _language == 'es' ? "Otra persona" : kDebugMode && _language == 'en-XA' ? "⟦Šöɱéöñé éļšé ŏñé⟧" : "Someone else";
   String get addingStays => _language == 'es' ? "Lo que escribas se queda, aunque se vuelva a buscar el libro." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ýöû ţýþé šţåýš, éʋéñ ŵĥéñ ţĥé ƀööķ îš ļööķéđ ûþ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "What you type stays, even when the book is looked up again.";
   String get addingStop => _language == 'es' ? "Dejar de añadir" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ åđđîñĝ ŏñé⟧" : "Stop adding";

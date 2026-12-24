@@ -62,10 +62,20 @@ class ServerAdding implements AddingDoor {
     String question, {
     String? candidate,
     String? chosen,
-  }) => read(id);
+  }) async => arrivalOf(
+    await _calls.answerAddedBook(
+      id: id,
+      body: AddedBookAnswer(
+        question: question,
+        candidate: candidate,
+        chosen: chosen,
+      ),
+    ),
+  );
 
   @override
-  Future<Arrival> undo(String id) => read(id);
+  Future<Arrival> undo(String id) async =>
+      arrivalOf(await _calls.undoAddedBook(id: id));
 
   @override
   Future<BookFacts> facts(String id) async =>
@@ -105,6 +115,7 @@ Arrival arrivalOf(AddedBook item) => Arrival(
     AddedBookReason.protected => ArrivalProblem.protected,
     AddedBookReason.damaged => ArrivalProblem.damaged,
     AddedBookReason.empty => ArrivalProblem.empty,
+    AddedBookReason.chapterTooLong => ArrivalProblem.chapterTooLong,
     AddedBookReason.changed => ArrivalProblem.changed,
     AddedBookReason.noSpace => ArrivalProblem.noSpace,
     AddedBookReason.server => ArrivalProblem.server,
@@ -123,7 +134,52 @@ Arrival arrivalOf(AddedBook item) => Arrival(
       cover: book.cover,
     ),
   },
+  fit: switch (item.fitted) {
+    null => null,
+    final fitted => ArrivalFit([
+      for (final change in fitted.changes) ?_change(change),
+    ], undo: fitted.undo),
+  },
+  question: switch (item.question) {
+    null => null,
+    final asked => BookQuestion(
+      asked.id,
+      switch (asked.about) {
+        AddedBookAbout.book => QuestionAbout.book,
+        AddedBookAbout.series => QuestionAbout.series,
+        AddedBookAbout.author => QuestionAbout.author,
+      },
+      [
+        for (final one in asked.candidates)
+          BookChoice(
+            one.id,
+            one.name_,
+            authors: one.authors,
+            books: one.books,
+            number: one.number,
+            cover: one.cover,
+          ),
+      ],
+      subject: asked.subject,
+    ),
+  },
 );
+
+FitChange? _change(AddedBookChange change) => switch (change) {
+  AddedBookChange(kind: AddedBookChangeKind.author, :final to?) => FitChange(
+    FitKind.author,
+    to,
+  ),
+  AddedBookChange(
+    kind: AddedBookChangeKind.series,
+    :final series?,
+    :final number,
+  ) =>
+    FitChange(FitKind.series, series.name_, id: series.id, number: number),
+  AddedBookChange(kind: AddedBookChangeKind.edition, of: final book?) =>
+    FitChange(FitKind.edition, book.title, id: book.id),
+  _ => null,
+};
 
 BookFacts factsOf(AddedBookDetails found) => BookFacts(
   [
@@ -151,6 +207,7 @@ BookFact _fact(
   origin: switch (source.kind) {
     AddedBookDetailSourceKind.file => FactOrigin.file,
     AddedBookDetailSourceKind.person => FactOrigin.person,
+    AddedBookDetailSourceKind.library => FactOrigin.library,
     AddedBookDetailSourceKind.source => FactOrigin.source,
   },
   source: source.id,

@@ -7,7 +7,6 @@ import '../../data/catalog.dart';
 import '../../domain/arrival.dart';
 import '../../kit.dart';
 import '../../ui/reader_sheet.dart';
-import '../front/authors_list.dart' show WrittenName;
 import '../front/parts.dart';
 import '../front/seated_cover.dart';
 import '../i18n/language.dart';
@@ -75,8 +74,10 @@ class _QuestionBodyState extends State<QuestionBody> {
             _Find(
               widget.desk,
               question.about,
-              question.about == QuestionAbout.author ? book.author : book.title,
-              book.id,
+              question.about == QuestionAbout.series
+                  ? book.title
+                  : widget.arrival.subject,
+              {book.id, for (final choice in question.choices) choice.id},
               (id) => unawaited(_answer(chosen: id)),
             )
           else
@@ -88,7 +89,7 @@ class _QuestionBodyState extends State<QuestionBody> {
             if (searching)
               Pill(words.addingLeaveIt, () => unawaited(_answer()))
             else
-              Pill(noneOf(words, question.about), _none),
+              Pill(noneOf(words, question), _none),
             if (!widget.inBook)
               Pill(
                 words.addingReadNow,
@@ -148,7 +149,7 @@ class _Choices extends StatelessWidget {
         spacing: 14,
         children: [
           for (final choice in all)
-            _Offer(desk, choice, question.about, () => take(choice), 96, true),
+            _Offer(desk, choice, question, () => take(choice), 96, true),
         ],
       );
     }
@@ -166,7 +167,7 @@ class _Choices extends StatelessWidget {
                 child: _Offer(
                   desk,
                   choice,
-                  question.about,
+                  question,
                   () => take(choice),
                   wide.clamp(60.0, 92.0),
                   false,
@@ -183,20 +184,24 @@ class _Offer extends StatelessWidget {
   const _Offer(
     this.desk,
     this.choice,
-    this.about,
+    this.question,
     this.take,
     this.width,
     this.wide,
   );
   final AddingDesk desk;
   final BookChoice choice;
-  final QuestionAbout about;
+  final BookQuestion question;
   final VoidCallback take;
   final double width;
   final bool wide;
 
+  QuestionAbout get about => question.about;
+
   String _note(BuildContext context) {
-    final number = choice.number;
+    final number = question.twice(choice) && choice.books != null
+        ? null
+        : choice.number;
     if (about == QuestionAbout.series && number != null) {
       return context.words.addingAsBook(volume(number));
     }
@@ -218,21 +223,16 @@ class _Offer extends StatelessWidget {
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        about == QuestionAbout.author
-            ? WrittenName(choice.name, PhoneText.body.size, lines: 2)
-            : text(
-                choice.name,
-                about == QuestionAbout.book
-                    ? PhoneText.second.size
-                    : PhoneText.body.size,
-                book: about == QuestionAbout.book,
-                weight: about == QuestionAbout.book
-                    ? FontWeight.w500
-                    : FontWeight.w600,
-                tracking: -.2,
-                height: 1.18,
-                lines: 2,
-              ),
+        text(
+          choice.name,
+          about == QuestionAbout.book
+              ? PhoneText.second.size
+              : PhoneText.body.size,
+          weight: FontWeight.w600,
+          tracking: -.2,
+          height: 1.18,
+          lines: 2,
+        ),
         if (note.isNotEmpty) ...[
           gap(2),
           text(
@@ -272,10 +272,11 @@ class _Offer extends StatelessWidget {
 typedef _Hit = ({String id, String name, String note, CoverRef cover});
 
 class _Find extends StatefulWidget {
-  const _Find(this.desk, this.about, this.typed, this.own, this.take);
+  const _Find(this.desk, this.about, this.typed, this.known, this.take);
   final AddingDesk desk;
   final QuestionAbout about;
-  final String typed, own;
+  final String typed;
+  final Set<String> known;
   final ValueChanged<String> take;
 
   @override
@@ -327,26 +328,29 @@ class _FindState extends State<_Find> {
 
   List<_Hit> _hits(Matches all) => [
     if (authors)
-      for (final one in all.groups.where((g) => g.type == GroupType.author))
-        (
-          id: one.id,
-          name: one.name,
-          note: bookCount(context, one.count ?? 0),
-          cover:
-              one.covers.firstOrNull ??
-              CoverRef(id: one.id, title: one.name, drawn: true),
-        )
-    else
-      for (final book in {
-        for (final book in [?all.top, ...all.books]) book.id: book,
-      }.values)
-        if (book.id != widget.own)
+      for (final one in all.groups)
+        if (one.type == GroupType.author &&
+            !widget.known.contains(one.id) &&
+            !widget.known.contains(one.name))
           (
-            id: book.id,
-            name: book.title,
-            note: book.author ?? '',
-            cover: CoverRef.of(book),
-          ),
+            id: one.id,
+            name: one.name,
+            note: bookCount(context, one.count ?? 0),
+            cover:
+                one.covers.firstOrNull ??
+                CoverRef(id: one.id, title: one.name, drawn: true),
+          )
+        else
+          for (final book in {
+            for (final book in [?all.top, ...all.books]) book.id: book,
+          }.values)
+            if (!widget.known.contains(book.id))
+              (
+                id: book.id,
+                name: book.title,
+                note: book.author ?? '',
+                cover: CoverRef.of(book),
+              ),
   ].take(6).toList();
 
   @override
@@ -405,7 +409,14 @@ class _FindState extends State<_Find> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                WrittenName(hit.name, PhoneText.body.size, lines: 2),
+                text(
+                  hit.name,
+                  PhoneText.body.size,
+                  weight: FontWeight.w500,
+                  tracking: -.35,
+                  height: 1.18,
+                  lines: 2,
+                ),
                 if (hit.note.isNotEmpty)
                   Builder(
                     builder: (context) => text(
