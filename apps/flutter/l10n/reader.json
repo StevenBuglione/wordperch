@@ -2063,6 +2063,14 @@
     "en": "Connect a voice service or add a voice agent plugin. Then every reader can choose from here.",
     "es": "Conecta un servicio de voz o añade un complemento de agente de voz. Después, cada lector podrá elegir aquí."
   },
+  "talkSends": {
+    "en": "When you talk, your voice and passages you’ve read go to %1$s.",
+    "es": "Cuando hablas, tu voz y pasajes que ya leíste se envían a %1$s."
+  },
+  "talkService": {
+    "en": "Voice service",
+    "es": "Servicio de voz"
+  },
   "talkThisServer": {
     "en": "On this server",
     "es": "En este servidor"

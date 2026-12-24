@@ -402,7 +402,9 @@ setting.
 - The palette has 28 pairs. A voice's id picks where to start looking, and the first free pair that differs enough from
   the voice before it is taken. No two voices of a service share a pair, and the answer depends only on the service's
   list of voices, so every device agrees.
-- A voice added at the end of the list leaves the others as they were. One added in the middle can move some of them.
+- A voice added at the end of the list leaves the others as they were. One added in the middle can move some of them, so
+  add new ones at the end. The owner approved the pairs and the shipped voices' colors on December 23, 2026, and
+  `test/voice_colors_test.dart` pins both.
 - A service with more than 28 voices gets new combinations of the same colors.
 - `marin`, and a service that names no voice, get teal and gold.
 

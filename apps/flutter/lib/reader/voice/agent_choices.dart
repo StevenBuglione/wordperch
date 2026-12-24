@@ -208,6 +208,11 @@ class _AgentsState extends State<AgentChoices> {
       ? PhoneGroup(rows, title: title, footer: note, elevated: widget.talking)
       : OptionGroup(rows, title: title, note: note);
 
+  String? company(VoiceAgentInfo agent) => switch (agent.provider) {
+    null => context.words.talkThisServer,
+    final from => from == agent.name_ ? null : from,
+  };
+
   Widget line(VoiceAgentInfo agent, {required bool chosen}) {
     final w = context.words;
     final step = agent.turnOn != null
@@ -229,7 +234,7 @@ class _AgentsState extends State<AgentChoices> {
           ? agent.reason ?? w.studyVoiceAccountDenied(agent.name_)
           : agent.allowed == false
           ? w.talkNeedsConsent(agent.destination)
-          : null,
+          : company(agent),
       leading: AgentTile(agent),
       disclosure: false,
       selected: chosen,
@@ -267,7 +272,10 @@ class _AgentsState extends State<AgentChoices> {
         CallSound.busy.value ? w.voicePickAfterCall : w.voicePickSwipe,
       if (sounds && !asks && agent.paidBy == PluginPayer.reader)
         w.voicePickPlan,
-      w.voiceGoes(agent.destination),
+      if (widget.talking)
+        w.voiceGoes(agent.destination)
+      else
+        w.talkSends(agent.destination),
       if (agent.kept case final kept?) w.voiceKept(kept),
       if (agent.paidBy == PluginPayer.owner) w.listenServerPaidOwner,
       if (agent.paidBy == PluginPayer.reader && asks) w.voicePaidReader,
@@ -334,9 +342,6 @@ class _AgentsState extends State<AgentChoices> {
       if (agent.id == shown) open = agent;
     }
     final single = widget.talking && offer.agents.length == 1;
-    final agents = widget.voices
-        ? <String?, List<VoiceAgentInfo>>{}
-        : offer.byProvider;
     return AbsorbPointer(
       absorbing: busy,
       child: AnimatedOpacity(
@@ -350,13 +355,11 @@ class _AgentsState extends State<AgentChoices> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: text(open.name_, 18, bold: true),
               )
-            else
-              for (final MapEntry(key: provider, value: agents)
-                  in agents.entries)
-                group([
-                  for (final agent in agents)
-                    line(agent, chosen: agent.id == (open?.id ?? current?.id)),
-                ], title: provider ?? w.talkThisServer),
+            else if (!widget.voices)
+              group([
+                for (final agent in offer.agents)
+                  line(agent, chosen: agent.id == (open?.id ?? current?.id)),
+              ], title: w.talkService),
             if (open != null) ...details(open),
           ],
         ),

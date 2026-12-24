@@ -42,14 +42,6 @@ extension UsableVoices on VoiceAgents {
   OwnerVoice? get waiting =>
       agents.map((agent) => agent.turnOn).nonNulls.firstOrNull;
 
-  Map<String?, List<VoiceAgentInfo>> get byProvider {
-    final groups = <String?, List<VoiceAgentInfo>>{};
-    for (final agent in agents) {
-      (groups[agent.provider] ??= []).add(agent);
-    }
-    return groups;
-  }
-
   List<VoiceAgentInfo> get ready => [
     for (final agent in agents)
       if (agent.problem == null) agent,
