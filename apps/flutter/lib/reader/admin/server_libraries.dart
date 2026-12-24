@@ -95,7 +95,7 @@ class _Shelves extends StatelessWidget {
       _adding(context),
       ..._files(context),
       LendingSwitch(api),
-      _kavita(context),
+      if (connected) _moving(context),
     ],
   );
 
@@ -157,34 +157,58 @@ class _Shelves extends StatelessWidget {
     Json? named(String id) =>
         kinds.where((kind) => kind['id'] == id).firstOrNull;
     final managed = named('managed'), folder = named('folder');
-    return SettingsGroup(title: w.ownerLibraryAdd, [
-      if (managed != null)
-        _kind(
-          context,
-          managed,
-          w.ownerLibraryOwn,
-          w.ownerLibraryOwnNote,
-          LibrarySource.own,
-        ),
-      if (folder != null)
-        _kind(
-          context,
-          folder,
-          w.ownerLibraryFolder,
-          w.ownerLibraryFolderNote,
-          LibrarySource.folder,
-        ),
-      for (final kind in kinds)
-        if (kind != managed && kind != folder)
+    return SettingsGroup(
+      title: w.ownerLibraryAdd,
+      footer: connected ? null : w.ownerLibraryMain,
+      [
+        if (managed != null)
           _kind(
             context,
-            kind,
-            kind['name'] as String,
-            w.ownerLibraryServerNote(kind['name'] as String),
-            LibrarySource.server,
+            managed,
+            w.ownerLibraryOwn,
+            w.ownerLibraryOwnNote,
+            LibrarySource.own,
           ),
-    ]);
+        if (folder != null)
+          _kind(
+            context,
+            folder,
+            w.ownerLibraryFolder,
+            w.ownerLibraryFolderNote,
+            LibrarySource.folder,
+          ),
+        for (final kind in kinds)
+          if (kind != managed &&
+              kind != folder &&
+              (connected || kind['id'] != 'kavita'))
+            _kind(
+              context,
+              kind,
+              kind['name'] as String,
+              w.ownerLibraryServerNote(kind['name'] as String),
+              LibrarySource.server,
+            ),
+        if (!connected) _mainKavita(context),
+      ],
+    );
   }
+
+  Widget _mainKavita(BuildContext context) => _source(
+    context,
+    'Kavita',
+    context.words.ownerLibraryServerNote('Kavita'),
+    const LibraryTile(LibrarySource.server, 'kavita'),
+    home.busy ? null : () => _connection(context),
+  );
+
+  void _connection(BuildContext context) => unawaited(
+    changes.kavita(
+      context,
+      connected ? page : home,
+      connected,
+      libraryNeed(kinds.where((kind) => kind['id'] == 'kavita').firstOrNull),
+    ),
+  );
 
   Widget _kind(
     BuildContext context,
@@ -192,9 +216,12 @@ class _Shelves extends StatelessWidget {
     String title,
     String note,
     LibrarySource source,
-  ) {
-    final w = context.words;
-    final add = page.busy
+  ) => _source(
+    context,
+    title,
+    note,
+    LibraryTile(source, '${kind['id']}'.replaceFirst('wasm:', '')),
+    page.busy
         ? null
         : () => unawaited(
             changes.add(
@@ -203,7 +230,17 @@ class _Shelves extends StatelessWidget {
               kind,
               title: source == LibrarySource.server ? null : title,
             ),
-          );
+          ),
+  );
+
+  Widget _source(
+    BuildContext context,
+    String title,
+    String note,
+    Widget tile,
+    VoidCallback? add,
+  ) {
+    final w = context.words;
     return Semantics(
       label: '${w.ownerLibraryAddButton}, $title',
       hint: note,
@@ -214,7 +251,7 @@ class _Shelves extends StatelessWidget {
       child: SettingsLine(
         title,
         detail: note,
-        leading: LibraryTile(source, '${kind['id']}'.replaceFirst('wasm:', '')),
+        leading: tile,
         trailing: MarketCapsule(
           w.ownerLibraryAddButton,
           add,
@@ -254,24 +291,12 @@ class _Shelves extends StatelessWidget {
     return [if (lines.isNotEmpty) SettingsGroup(lines)];
   }
 
-  Widget _kavita(BuildContext context) {
-    final w = context.words;
-    final need = libraryNeed(
-      kinds.where((kind) => kind['id'] == 'kavita').firstOrNull,
-    );
-    return SettingsGroup(
-      footer: connected ? w.ownerLibraryMoveNote : w.ownerLibraryMain,
-      [
+  Widget _moving(BuildContext context) =>
+      SettingsGroup(footer: context.words.ownerLibraryMoveNote, [
         SettingsLine(
-          connected ? w.ownerLibraryMove : w.adminConnectKavita,
-          leading: connected
-              ? const PlainTile(WpSymbol.history, _grey)
-              : const LibraryTile(LibrarySource.server, 'kavita'),
-          open: () => unawaited(
-            changes.kavita(context, connected ? page : home, connected, need),
-          ),
+          context.words.ownerLibraryMove,
+          leading: const PlainTile(WpSymbol.history, _grey),
+          open: () => _connection(context),
         ),
-      ],
-    );
-  }
+      ]);
 }

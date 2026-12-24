@@ -38,6 +38,10 @@ const _inside = {
 
 const _said = {
   'Add Kavita': ['Kavita', 'Books from a Kavita server'],
+  'Connect Kavita': [
+    'Kavita',
+    'Kavita becomes your main library, listed first.',
+  ],
   'Add Stump': ['Stump', 'Books from a Stump server'],
   'Add WordPerch': ['Your own files', 'Upload them here'],
   'Add Read-only folder': [
@@ -114,6 +118,11 @@ const _did = {
   'Attic': ('Attic', 'Attic'),
 };
 
+const _firstKavita = {
+  'Add Kavita': ('Add, Kavita', 'Connect Kavita'),
+  'Connect Kavita': ('Add, Kavita', 'Connect Kavita'),
+};
+
 PageInventory _before(String name) => PageInventory.fromJson(
   (jsonDecode(File('test/fixtures/server_page_before.json').readAsStringSync())
           as Json)[name]
@@ -146,12 +155,16 @@ void main() {
       final semantics = tester.ensureSemantics();
       final before = _before(scenario.name);
       final inside = _inside[scenario.name] ?? const [];
+      final did = {
+        ..._did,
+        if (before.actions.containsKey('Connect Kavita')) ..._firstKavita,
+      };
       final now = await scenario
           .within(inside)
           .read(
             tester,
             only: {
-              for (final name in before.actions.keys) _did[name]?.$1 ?? name,
+              for (final name in before.actions.keys) did[name]?.$1 ?? name,
             },
           );
       expect(
@@ -161,11 +174,11 @@ void main() {
             ...(_said[fact] ?? [fact]),
         }),
       );
-      for (final MapEntry(key: name, value: did) in before.actions.entries) {
+      for (final MapEntry(key: name, value: old) in before.actions.entries) {
         if (_onlyOpenedOrClosedAPart.contains(name)) continue;
-        final (newName, opens) = _did[name] ?? (name, did.opens);
+        final (newName, opens) = did[name] ?? (name, old.opens);
         final after = now.actions[newName];
-        expect(after?.calls, did.calls, reason: name);
+        expect(after?.calls, old.calls, reason: name);
         expect(
           after?.opens,
           (opens ?? inside.first).replaceFirst(
@@ -234,6 +247,43 @@ void main() {
       await tour.tap('Attic');
       expect(find.textContaining('when it last answered'), findsNothing);
       expect(find.textContaining(RegExp(r'\d books?')), findsNothing);
+    });
+  });
+
+  testWidgets('the first Kavita becomes the main library', (tester) async {
+    await visit(
+      tester,
+      _named('nothing yet'),
+      more: {'POST admin/connection': <String, Object>{}},
+      (tour) async {
+        expect(find.text('Kavita'), findsOneWidget);
+        expect(find.text('Connect Kavita'), findsNothing);
+        expect(find.text('Move to another Kavita'), findsNothing);
+        expect(
+          find.text('Kavita becomes your main library, listed first.'),
+          findsOneWidget,
+        );
+        await tour.tap('Kavita');
+        expect(find.text('Connect Kavita'), findsOneWidget);
+        expect(find.text('Library name'), findsNothing);
+      },
+    );
+  });
+
+  testWidgets('with a main library, Kavita adds another one', (tester) async {
+    await visit(tester, _named('three that answer'), (tour) async {
+      expect(find.text('Connect Kavita'), findsNothing);
+      expect(find.text('Move to another Kavita'), findsOneWidget);
+      expect(
+        find.text('Kavita becomes your main library, listed first.'),
+        findsNothing,
+      );
+      await tester.tap(
+        find.widgetWithText(SettingsLine, 'Books from a Kavita server'),
+      );
+      await tour.settle();
+      expect(find.text('Add Kavita'), findsOneWidget);
+      expect(find.text('Library name'), findsOneWidget);
     });
   });
 
