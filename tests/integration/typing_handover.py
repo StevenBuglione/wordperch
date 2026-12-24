@@ -1,7 +1,7 @@
-"""Check that a field keeps every key typed before Flutter takes it over, with an intercepted, empty origin.
+"""Check that a field keeps every key typed before Flutter listens to it, with an intercepted, empty origin.
 
-With a screen reader's tree on, the browser focuses a field first and Flutter writes its old text back a
-moment later. This page plays that part of Flutter, so the test needs no server and no built reader.
+This page plays Flutter's part: it attaches its listener late, then writes the field's old text back. So the
+test needs no server and no built reader. flutter_typing.py checks the same with the reader.
 """
 import argparse
 import os
@@ -17,19 +17,25 @@ PAGE = """<title>Typing test</title>
 <input id="field" data-semantics-role="text-field"><textarea id="note" data-semantics-role="text-field"></textarea>
 <input id="other" data-semantics-role="text-field"><input id="plain">
 <script>
-  const told = {};
-  function takeOver(id, text) {
-    const field = document.getElementById(id);
-    let last = text;
-    const changed = () => { if (field.value !== last) told[id] = last = field.value; };
-    field.addEventListener('input', changed);
-    field.value = text;
-    field.setSelectionRange(text.length, text.length);
-  }
+  const told = {}, sets = {};
   function write(id, text) {
     const field = document.getElementById(id);
     field.value = text;
     field.setSelectionRange(text.length, text.length);
+  }
+  function listen(id, text) {
+    const field = document.getElementById(id);
+    let last = text;
+    sets[id] = () => { if (field.value !== last) told[id] = last = field.value; };
+    field.addEventListener('input', sets[id]);
+  }
+  function leave(id) { document.getElementById(id).removeEventListener('input', sets[id]); }
+  function takeOver(id, text) { listen(id, text); write(id, text); }
+  function compose(id, name, text) {
+    const field = document.getElementById(id);
+    if (name === 'input') Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, text);
+    field.dispatchEvent(name === 'input' ? new InputEvent('input', {bubbles: true, isComposing: true})
+      : new CompositionEvent(name, {bubbles: true, data: text}));
   }
 </script>"""
 
@@ -43,28 +49,24 @@ def fresh(browser):
     return page
 
 
-def held(page, name):
-    page.wait_for_timeout(80)
+def held(page, name="field"):
+    page.wait_for_timeout(60)
     return page.evaluate("id => [document.getElementById(id).value, told[id] ?? null]", name)
 
 
-def check(browser):
-    page = fresh(browser)
+def same(found, wanted, what):
+    assert found == wanted, f"{what}: {found}, not {wanted}"
+
+
+def early_keys(browser):
     for name in ("field", "note"):
+        page = fresh(browser)
         page.click(f"#{name}")
         page.keyboard.type("made")
+        page.evaluate("id => write(id, '')", name)
         page.evaluate("id => takeOver(id, '')", name)
         page.keyboard.type(" up")
-        assert held(page, name) == ["made up", "made up"], held(page, name)
-        page.evaluate("id => write(id, '')", name)
-        assert held(page, name) == ["made up", "made up"], "a second old text"
-
-    page = fresh(browser)
-    page.click("#field")
-    page.keyboard.type("early")
-    page.evaluate("takeOver('field', 'early'); told.field = null")
-    page.evaluate("write('field', 'Early')")
-    assert held(page, "field")[0] == "Early", "Flutter's own correction stays"
+        same(held(page, name), ["made up", "made up"], "keys on both sides of the takeover")
 
     page = fresh(browser)
     page.evaluate("write('field', 'old')")
@@ -72,7 +74,7 @@ def check(browser):
     page.keyboard.press("Control+a")
     page.keyboard.type("new")
     page.evaluate("takeOver('field', 'old')")
-    assert held(page, "field") == ["new", "new"], "typed over the old text"
+    same(held(page), ["new", "new"], "typed over the old text")
 
     page = fresh(browser)
     page.click("#field")
@@ -82,28 +84,117 @@ def check(browser):
         field.dispatchEvent(new Event('input', {bubbles: true}));
         takeOver('field', '');
     }""")
-    assert held(page, "field") == ["from a manager", "from a manager"], "a password manager's fill"
+    same(held(page), ["from a manager", "from a manager"], "a password manager's fill")
 
-    for leave in ("Enter", "other", "wait"):
+    page = fresh(browser)
+    page.click("#field")
+    page.keyboard.type("sent")
+    page.keyboard.press("Enter")
+    page.evaluate("takeOver('field', '')")
+    same(held(page), ["sent", "sent"], "Enter before Flutter listens loses nothing")
+
+
+def deleting(browser):
+    page = fresh(browser)
+    page.evaluate("write('field', 'olden')")
+    page.click("#field")
+    page.keyboard.press("End")
+    page.keyboard.press("Backspace")
+    page.keyboard.press("Backspace")
+    page.evaluate("takeOver('field', 'olden')")
+    same(held(page), ["old", "old"], "letters deleted at once stay deleted")
+
+    page = fresh(browser)
+    page.click("#field")
+    page.keyboard.type("ab")
+    page.keyboard.press("Backspace")
+    page.keyboard.press("Backspace")
+    page.evaluate("takeOver('field', '')")
+    same(held(page)[0], "", "everything typed was deleted again")
+
+
+def on_purpose(browser):
+    for text, what in (("", "cleared after sending"), ("Sent", "changed by the app"), ("mad", "cut short by the app")):
         page = fresh(browser)
         page.click("#field")
-        page.keyboard.type("sent")
-        page.evaluate("takeOver('field', 'sent')")
-        if leave == "Enter":
-            page.keyboard.press("Enter")
-        elif leave == "other":
-            page.click("#other")
-        else:
-            page.wait_for_timeout(3200)
-        page.evaluate("write('field', '')")
-        assert held(page, "field")[0] == "", f"cleared after {leave}"
-        assert page.evaluate("!Object.hasOwn(document.getElementById('field'), 'value')"), leave
+        page.keyboard.type("made")
+        page.evaluate("takeOver('field', '')")
+        same(held(page), ["made", "made"], what)
+        page.evaluate("text => write('field', text)", text)
+        same(held(page)[0], text, what)
+        same(page.evaluate("Object.hasOwn(document.getElementById('field'), 'value')"), False, "the watch is over")
+
+    page = fresh(browser)
+    page.click("#field")
+    page.evaluate("takeOver('field', '')")
+    page.keyboard.type("query")
+    page.evaluate("write('field', '')")
+    same(held(page)[0], "", "a search cleared at once")
 
     page = fresh(browser)
     page.click("#plain")
     page.keyboard.type("x")
     page.evaluate("write('plain', '')")
-    assert held(page, "plain")[0] == "", "other fields are left alone"
+    same(held(page, "plain")[0], "", "other fields are left alone")
+
+
+def composing(browser):
+    page = fresh(browser)
+    page.click("#field")
+    page.evaluate("""() => {
+        compose('field', 'compositionstart', '');
+        compose('field', 'input', 'に');
+        takeOver('field', '');
+    }""")
+    same(held(page), ["に", None], "a word being composed isn't interrupted")
+    page.evaluate("() => { compose('field', 'input', 'にほ'); }")
+    same(held(page), ["にほ", "にほ"], "the composed text goes on")
+    page.evaluate("() => { compose('field', 'input', '日本'); compose('field', 'compositionend', '日本'); }")
+    same(held(page), ["日本", "日本"], "the composed word is whole")
+
+    page = fresh(browser)
+    page.click("#field")
+    page.evaluate("""() => {
+        compose('field', 'compositionstart', '');
+        compose('field', 'input', '´');
+        compose('field', 'input', 'é');
+        compose('field', 'compositionend', 'é');
+        takeOver('field', '');
+    }""")
+    same(held(page), ["é", "é"], "an accent")
+
+
+def moving_on(browser):
+    page = fresh(browser)
+    page.click("#field")
+    page.keyboard.type("ada")
+    page.focus("#other")
+    page.keyboard.type("secret")
+    page.evaluate("takeOver('other', '')")
+    same(held(page, "other"), ["secret", "secret"], "the second field has its own text")
+    page.evaluate("takeOver('field', '')")
+    same(held(page, "field"), ["", None], "the first field takes no part in it")
+    same(held(page, "other"), ["secret", "secret"], "nothing moved between the fields")
+
+    page = fresh(browser)
+    page.click("#field")
+    page.keyboard.type("a")
+    page.evaluate("takeOver('field', '')")
+    page.evaluate("leave('field')")
+    page.focus("#other")
+    page.focus("#field")
+    page.keyboard.type("b")
+    page.evaluate("takeOver('field', 'a')")
+    same(held(page)[0], page.evaluate("told.field"), "a field that is entered again")
+    assert sorted(held(page)[0]) == ["a", "b"], held(page)
+
+    page = fresh(browser)
+    page.click("#field")
+    page.keyboard.type("kept nowhere")
+    page.evaluate("document.activeElement.blur()")
+    page.wait_for_timeout(30)
+    same(page.evaluate("Object.hasOwn(document.getElementById('field'), 'value')"), False, "leaving ends the watch")
+    same(page.evaluate("[localStorage.length, sessionStorage.length]"), [0, 0], "nothing is stored")
 
 
 if __name__ == "__main__":
@@ -118,5 +209,6 @@ if __name__ == "__main__":
             options = dict(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
                            args=["--disable-background-networking"])
         with getattr(play, args.engine).launch(**options) as browser:
-            check(browser)
-    print(args.engine, "every early key kept, corrections and cleared fields respected")
+            for check in (early_keys, deleting, on_purpose, composing, moving_on):
+                check(browser)
+    print(args.engine, "early keys, deleting, clearing, composing and moving between fields passed")

@@ -133,6 +133,7 @@ files = [
   "tests/integration/flutter_startup.py",
   "tests/integration/flutter_study.py",
   "tests/integration/flutter_suggestion_retry.py",
+  "tests/integration/flutter_typing.py",
   "tests/integration/flutter_usage.py",
   "tests/integration/flutter_vault.py",
   "tests/integration/flutter_version.py",

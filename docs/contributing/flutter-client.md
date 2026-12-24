@@ -614,9 +614,18 @@ Browser tabs share one IndexedDB coordination database, sequence marker and Web 
 
 Run `python3 tests/integration/queue_visibility.py` after assembling this revision of the release reader. It stresses two tabs under Web Locks, IndexedDB alone, a combination of both and an insecure test origin. It checks that closing the lock holder releases its turn, a different browser context sees no data and a stale sequence cannot overwrite newer work. The counter is synthetic. Run again with `--engine webkit` and `--engine firefox`.
 
-Run `python3 tests/integration/typing_handover.py`, then again with `--engine webkit`, after changing `web_reader/typing.js`. With a screen reader on, the browser focuses a field before Flutter takes it over, and Flutter then writes the old text back. The script keeps what was typed or filled in until Flutter has it. The test plays Flutter's part, so it needs no server and no built reader.
-
 `flutter_queues.py` interrupts a grade, checks the saved fields, reloads and checks the server acknowledgement. It then interrupts a note and changes it in a second session. The test compares both versions and checks the revision on the conditional write. Run it against disposable data only. Downloads and offline book positions need separate checks.
+
+### Typing with a screen reader on
+
+With a screen reader's tree on, each text field is a real input that the browser focuses at once. Flutter 3.50.3 starts to listen a few frames later and then writes the field's old text back. On a busy computer that erased the first letters in 40 of 400 tries at a person's speed, up to 0.6 seconds after focus, and about half of what a password manager filled in. Without the tree Flutter makes the input itself, and nothing was lost in 400 tries.
+
+`web_reader/typing.js` refuses that one write and tells Flutter what the field holds. It watches a single field from focus until Flutter listens, the field loses focus or 3 seconds pass. The typed text can be a password. What is typed stays in the field. The script remembers only the text from before the focus, in memory, to recognise that write, and drops it when the watch ends. It never stores, logs or sends anything. Writes after Flutter listens always go through, so the app can clear or change a field.
+
+- `python3 tests/integration/typing_handover.py` plays Flutter's part, with no server or built reader. It covers early keys, deleting, clearing on purpose, composing accents and Japanese, and moving between fields.
+- `python3 tests/integration/flutter_typing.py` types into the reader's sign-in page with and without the script.
+
+Run both in Chromium and with `--engine webkit` after changing the script and on every Flutter upgrade. `flutter_typing.py` fails when nothing is lost without the script: then remove `typing.js` and both tests. `test_typing_workaround.py` runs in the gate and fails when the pinned Flutter version changes, until the version in `typing.js` says it was tested again.
 
 ### Reading appearance and bookmarks
 

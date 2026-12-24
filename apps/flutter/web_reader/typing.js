@@ -1,50 +1,83 @@
-// With a screen reader's tree on, the browser focuses a field before Flutter takes it over.
-// Flutter then writes the field's old text back, which erased the first letters typed.
-// Until it has caught up, keep what was typed and hand it over again.
+// Works around Flutter 3.50.3. See "Typing with a screen reader on" in docs/contributing/flutter-client.md.
+// With a screen reader's tree on, the browser focuses a field before Flutter listens to it, and Flutter
+// then writes the field's old text back over what was typed. Until Flutter listens, it can't have the
+// typed text, so that write is refused and Flutter is told what the field holds.
+// The text may be a password: what is typed stays in the field. Only the text from before the focus is
+// remembered, in memory, to recognise that write, and it is dropped when the watch ends. Nothing is stored or logged.
 (() => {
-  const settling = 3000, again = [50, 150, 300, 600, 1000, 1500, 2000, 2900];
-  let watched = null, end = () => {};
+  const longest = 3000, listening = new WeakMap(), target = EventTarget.prototype;
+  let watched = null, taken = () => {}, end = () => {};
+
+  function follow(field) {
+    if (listening.has(field)) return;
+    listening.set(field, 0);
+    field.addEventListener = (type, ...rest) => {
+      target.addEventListener.call(field, type, ...rest);
+      if (type !== 'input') return;
+      listening.set(field, listening.get(field) + 1);
+      if (field === watched?.field) taken();
+    };
+    field.removeEventListener = (type, ...rest) => {
+      target.removeEventListener.call(field, type, ...rest);
+      if (type === 'input') listening.set(field, Math.max(0, listening.get(field) - 1));
+    };
+  }
+
   function watch(field) {
-    watched = field;
-    const start = field.value, own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value');
-    let typed = false, composing = false, kept = false;
-    const hand = () => {
-      if (typed && !composing && document.activeElement === field) field.dispatchEvent(new Event('input', {bubbles: true}));
+    const kind = Object.getPrototypeOf(field), own = Object.getOwnPropertyDescriptor(kind, 'value');
+    const held = () => own.get.call(field), events = ['input', 'compositionstart', 'compositionend'];
+    let before = held(), typed = false, composing = false, refused = false, ready = false;
+    const mine = watched = {field};
+    const finish = () => {
+      if (mine !== watched) return;
+      end();
+      if (typed && document.activeElement === field) field.dispatchEvent(new Event('input', {bubbles: true}));
     };
     const heard = event => {
-      if (event.type === 'input') typed ||= event.isTrusted || own.get.call(field) !== start;
-      else composing = event.type !== 'compositionend';
+      if (event.type === 'input') typed = true;
+      else composing = event.type === 'compositionstart';
+      if (ready) setTimeout(finish);
     };
-    const events = ['input', 'compositionstart', 'compositionend'];
-    for (const name of events) field.addEventListener(name, heard, true);
+    for (const name of events) target.addEventListener.call(field, name, heard, true);
     Object.defineProperty(field, 'value', {
       configurable: true,
-      get() { return own.get.call(field); },
+      get: held,
       set(text) {
-        kept = typed && text === start && own.get.call(field) !== start;
-        if (kept) queueMicrotask(hand); else own.set.call(field, text);
+        refused = typed && text === before && held() !== before;
+        if (!refused) own.set.call(field, text);
       },
     });
     field.setSelectionRange = (...range) => {
-      if (!kept) Object.getPrototypeOf(field).setSelectionRange.apply(field, range);
-      kept = false;
+      if (!refused) kind.setSelectionRange.apply(field, range);
+      refused = false;
     };
-    const timers = [...again.map(wait => setTimeout(hand, wait)), setTimeout(() => end(), settling)];
+    const timer = setTimeout(() => end(), longest);
+    taken = () => {
+      ready = true;
+      if (!composing) queueMicrotask(finish);
+    };
     end = () => {
-      end = () => {};
       watched = null;
-      timers.forEach(clearTimeout);
-      for (const name of events) field.removeEventListener(name, heard, true);
+      before = '';
+      taken = end = () => {};
+      clearTimeout(timer);
+      for (const name of events) target.removeEventListener.call(field, name, heard, true);
       delete field.value;
       delete field.setSelectionRange;
     };
   }
+
   addEventListener('focusin', event => {
     const field = event.composedPath()[0];
-    if (field === watched) return;
+    if (field === watched?.field) return;
     end();
-    if (field?.dataset?.semanticsRole === 'text-field') watch(field);
+    if (field?.dataset?.semanticsRole !== 'text-field') return;
+    follow(field);
+    if (!listening.get(field)) watch(field);
   }, true);
-  addEventListener('keydown', event => { if (['Enter', 'Escape', 'Tab'].includes(event.key)) end(); }, true);
-  addEventListener('pointerdown', event => { if (event.composedPath()[0] !== watched) end(); }, true);
+  addEventListener('focusout', event => {
+    const left = watched;
+    if (event.composedPath()[0] !== left?.field) return;
+    setTimeout(() => { if (left === watched && document.activeElement !== left.field) end(); });
+  }, true);
 })();
