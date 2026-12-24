@@ -27,10 +27,16 @@ pub struct List {
     pub passwords: Vec<Password>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Created {
     pub password: Password,
     pub secret: String,
+}
+
+impl std::fmt::Debug for Created {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Created").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, Copy)]

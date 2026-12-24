@@ -11,17 +11,29 @@ pub struct CredentialSlot<'a> {
     pub reader_linked: bool,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct Entry<'a> {
     pub slot: CredentialSlot<'a>,
     pub secret: &'a str,
     pub label: Option<&'a str>,
 }
 
-#[derive(Debug, Clone, Copy)]
+impl std::fmt::Debug for Entry<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Entry").finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, Copy)]
 pub struct Swap<'a> {
     pub expected: &'a str,
     pub secret: &'a str,
+}
+
+impl std::fmt::Debug for Swap<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Swap").finish_non_exhaustive()
+    }
 }
 
 pub type Slot = CredentialSlot<'static>;

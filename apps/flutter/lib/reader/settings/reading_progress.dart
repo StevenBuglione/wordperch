@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/activity.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 
@@ -110,7 +111,7 @@ class ReadingProgress extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 4),
-                Icon(
+                WpGlyph(
                   Icons.arrow_forward_ios_rounded,
                   size: 16,
                   color: tone.secondary,
@@ -231,7 +232,7 @@ class _Completion extends StatelessWidget {
       1,
       curve: Curves.easeInOut,
     ).transform(phase);
-    final glyph = Icon(
+    final glyph = WpGlyph(
       Icons.check_rounded,
       size: size * .72,
       color: Tones.of(context) == Tones.contrast ? Colors.black : Colors.white,

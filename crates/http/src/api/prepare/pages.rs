@@ -56,6 +56,20 @@ impl Layout {
         })
     }
 
+    pub(super) fn places(&self) -> Vec<(String, usize)> {
+        let value: Value = serde_json::from_str(&self.json).unwrap_or_default();
+        let offsets = value.get("pages").and_then(Value::as_array);
+        let offset = |page: usize| offsets?.get(page)?.get("offset")?.as_u64();
+        self.pages
+            .iter()
+            .enumerate()
+            .map(|(page, href)| {
+                let offset = offset(page).and_then(|o| usize::try_from(o).ok());
+                (href.clone(), offset.unwrap_or(0))
+            })
+            .collect()
+    }
+
     fn version(&self) -> u32 {
         if self.comic { comic::PAGES_VERSION } else { 2 }
     }
@@ -76,14 +90,14 @@ impl Layout {
 }
 
 #[derive(Debug)]
-struct Lru<V> {
+pub(super) struct Lru<V> {
     cap: usize,
     tick: u64,
     entries: HashMap<String, (u64, V)>,
 }
 
 impl<V: Clone> Lru<V> {
-    fn new(cap: usize) -> Self {
+    pub(super) fn new(cap: usize) -> Self {
         Self {
             cap,
             tick: 0,
@@ -91,7 +105,7 @@ impl<V: Clone> Lru<V> {
         }
     }
 
-    fn get(&mut self, key: &str) -> Option<V> {
+    pub(super) fn get(&mut self, key: &str) -> Option<V> {
         self.tick += 1;
         let tick = self.tick;
         self.entries.get_mut(key).map(|(used, value)| {
@@ -100,7 +114,7 @@ impl<V: Clone> Lru<V> {
         })
     }
 
-    fn put(&mut self, key: String, value: V) {
+    pub(super) fn put(&mut self, key: String, value: V) {
         self.tick += 1;
         self.entries.insert(key, (self.tick, value));
         if self.entries.len() > self.cap
@@ -159,7 +173,7 @@ fn layout_file(comic: bool) -> &'static str {
 
 const COMIC_LAYOUT_FILE: &str = "layout-1.json";
 
-fn helper<S: Services>(api: &Api<S>) -> Result<&wordperch_content::helper::Helper, Unread> {
+pub(super) fn helper<S: Services>(api: &Api<S>) -> Result<&wordperch_content::helper::Helper, Unread> {
     api.prepare
         .helper
         .as_ref()

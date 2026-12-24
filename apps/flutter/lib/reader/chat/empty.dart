@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../ask_controller.dart';
 import '../i18n/language.dart';
@@ -97,7 +98,7 @@ class EmptyChat extends StatelessWidget {
                               ),
                             ),
                             gap(12),
-                            Icon(
+                            WpGlyph(
                               Icons.add_rounded,
                               size: tv ? 30 : 21,
                               color: Tones.of(context).secondary,

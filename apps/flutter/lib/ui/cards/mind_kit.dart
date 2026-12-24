@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../motion.dart';
 import '../typography.dart';
+import '../wp_glyph.dart';
 import 'page.dart';
 import 'shell.dart';
 
@@ -189,7 +190,7 @@ class RoundTap extends StatelessWidget {
           shape: BoxShape.circle,
           color: (color ?? Colors.white).withValues(alpha: .16),
         ),
-        child: Icon(icon, size: 23, color: color ?? Colors.white),
+        child: WpGlyph(icon, size: 23, color: color ?? Colors.white),
       ),
     ),
   );
