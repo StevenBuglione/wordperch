@@ -221,6 +221,13 @@ fn manifests(folder: &Path) -> Vec<PathBuf> {
     found
 }
 
+fn holds_a_file(folder: &Path) -> bool {
+    let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    entries
+        .map(|entry| entry.path())
+        .any(|path| !path.is_dir() || holds_a_file(&path))
+}
+
 fn read(path: &Path) -> Option<Value> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
@@ -250,7 +257,8 @@ fn off_the_shelf(plugins: &Path) -> Vec<String> {
     let mut wrong = Vec::new();
     for entry in std::fs::read_dir(plugins).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !entry.path().is_dir() || name == "target" || NOT_PLUGINS.contains(&name.as_str()) {
+        let tooling = name == "target" || NOT_PLUGINS.contains(&name.as_str());
+        if tooling || !entry.path().is_dir() || !holds_a_file(&entry.path()) {
             continue;
         }
         let made = manifests(&entry.path());
@@ -288,16 +296,19 @@ fn a_plugin_left_off_the_shelf_is_found() {
     write("kept/plugin.json", r#"{"id": "kept"}"#);
     write("kept/kept.wasm", "");
     write("samples/hello/plugin.json", r#"{"id": "hello"}"#);
+    std::fs::create_dir_all(folder.join("testing/src")).expect("an empty leftover");
     assert_eq!(off_the_shelf(&folder), Vec::<String>::new());
     write("hidden/deep/plugin.json", r#"{"id": "hidden"}"#);
     write("gone/plugin.json", r#"{"id": "gone"}"#);
     write("notes/readme.txt", "");
+    write("tests/deep/readme.txt", "");
     let found: BTreeSet<String> = off_the_shelf(&folder).into_iter().collect();
     std::fs::remove_dir_all(&folder).expect("removed");
     let expected = [
         "plugins/gone/plugin.json isn't on the shelf",
         "plugins/hidden/deep/plugin.json isn't on the shelf",
         "plugins/notes holds no plugin",
+        "plugins/tests holds no plugin",
     ];
     assert_eq!(found, expected.map(str::to_owned).into());
 }
