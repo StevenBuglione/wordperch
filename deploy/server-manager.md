@@ -72,6 +72,18 @@ You can close the terminal during an update. If the computer loses power, WordPe
 
 You need free space for the new version and a few copies of the database. WordPerch checks before it begins.
 
+### Update from your phone
+
+Keep the files you get in one folder and tell WordPerch about it once:
+
+```
+wordperch updates --from ~/wordperch-updates
+```
+
+An admin then finds new versions in the app under **Your server → Updates**, with what's new in them, and can go back there too. WordPerch counts only files signed with a key you trust.
+
+WordPerch also updates by itself at night, when nobody is reading or listening and nothing is running. If a version doesn't work, the one before stays, and the app tells the admin. You can turn this off on the same page. `wordperch updates --by-hand` stops both.
+
 ## Go back
 
 ```sh

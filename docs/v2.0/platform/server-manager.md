@@ -1,6 +1,6 @@
 # The server manager
 
-WordPerch installs, updates, goes back and uninstalls through one program, the manager ([#343](https://github.com/StevenBuglione/wordperch/issues/343), part 1 of [#342](https://github.com/StevenBuglione/wordperch/issues/342)). People and agents use it as the `wordperch` command. The phone's Update button ([#346](https://github.com/StevenBuglione/wordperch/issues/346)) and a desktop app ([#348](https://github.com/StevenBuglione/wordperch/issues/348)) will call the same library. This page records how it works and why. [Install and update WordPerch](../../../deploy/server-manager.md) is the guide for people.
+WordPerch installs, updates, goes back and uninstalls through one program, the manager ([#343](https://github.com/StevenBuglione/wordperch/issues/343), part 1 of [#342](https://github.com/StevenBuglione/wordperch/issues/342)). People and agents use it as the `wordperch` command. The app's [Updates page](#from-the-app) ([#346](https://github.com/StevenBuglione/wordperch/issues/346)) asks it for the same changes, and a desktop app ([#348](https://github.com/StevenBuglione/wordperch/issues/348)) will call the same library. This page records how it works and why. [Install and update WordPerch](../../../deploy/server-manager.md) is the guide for people.
 
 ## The bundle
 
@@ -93,9 +93,10 @@ Everything is in one folder, `~/.local/share/wordperch`, readable only by its ow
 | `backups/` | One backup from just before each of the last updates |
 | `kept/` | What was written after a backup that the server went back to |
 | `address/` | The choice of a secure address, its two private sockets and the sealed Tailscale sign-in. It isn't in backups or in the copy an update is tried on |
+| `updates/` | The app's request to the manager, the manager's account of what is offered and running, and the choice about updates at night |
 | `settings.env` | Optional `WORDPERCH_*` settings, one per line |
 
-Four user units run it: `wordperch.service` is the server, `wordperch-update.service` carries out a change, and `wordperch-address.service` holds the secure address. `wordperch-address.path` starts that last one when the server leaves the file `address/wanted`, and stops with the server. Their first line names the installation's folder, and the manager never writes over or removes a unit without it. An update writes the new version's units once it is running. A user service needs lingering to start with the computer. The manager turns it on. Debian 12 and Ubuntu 24.04 allow that without a password. Fedora 45's cloud image refuses, so the result says so and gives the command for an administrator.
+Six user units run it: `wordperch.service` is the server, `wordperch-update.service` carries out a change, and `wordperch-address.service` holds the secure address. `wordperch-address.path` starts that last one when the server leaves the file `address/wanted`, and stops with the server. `wordperch-request.path` and `wordperch-request.service` do the same for [requests from the app](#from-the-app). Their first line names the installation's folder, and the manager never writes over or removes a unit without it. An update writes the new version's units once it is running. A user service needs lingering to start with the computer. The manager turns it on. Debian 12 and Ubuntu 24.04 allow that without a password. Fedora 45's cloud image refuses, so the result says so and gives the command for an administrator.
 
 ## An update
 
@@ -144,11 +145,45 @@ If the older release can open the database, only the program changes and everyth
 
 If the older version doesn't become ready, the rollback is undone: the newer database comes back from `kept/` and the newer version runs again. After a rollback that worked, the newer release is removed and there is nothing further to go back to.
 
-The version gone back from is recorded, so an automatic update won't choose it again.
+The version gone back from is recorded, so an [update at night](#at-night) won't choose it again.
 
 A version that becomes ready and fails later isn't gone back from by itself. `wordperch rollback` does that.
 
 AI sign-ins live in the person's own Podman volumes. No step touches them, or the key in the state folder that their names come from.
+
+## From the app
+
+An admin updates and goes back in the app, under **Your server → Updates**. The server can't replace itself, so it asks the manager. The two share the folder `updates/`:
+
+| File | Written by | What it holds |
+| --- | --- | --- |
+| `request.json` | The server | One request: look for a newer version, update to a named release, or go back to a named release |
+| `state.json` | The manager | The release on offer with what's new in it, the release it can go back to, and the change that is running or ended last |
+| `automatic.json` | The server | Whether updates at night are on. They are, unless someone turned them off |
+
+`wordperch-request.path` starts `wordperch-request.service` when `request.json` appears. That runs the manager, which reads the request once, deletes it and answers in `state.json`. The state outlives the server's restart, so the app picks the progress up again when the new version answers.
+
+**What a request can say.** A release's name, whether it was made at night, and an ID. Any other field is refused, so there is no way to pass a file, an address, a command or `--unsigned`. The manager also refuses a request that is a link, belongs to someone else or is larger than 1 KB. For an update it looks for that name among the bundles in the folder the admin chose with `wordperch updates --from`. It counts only plain `.tar` files signed with a key this installation trusts, made for this computer, newer than what runs and able to open its database. Then it takes the same steps as `wordperch update`, which check everything again. The server and the manager run as the same user, so this isn't a wall against someone who already controls that account. It limits what the server can be tricked into asking for.
+
+**Who can ask.** Starting an update, going back and the switch need the permission to manage the server, through an admin's session that was confirmed recently, from the app or this server's own page. An API key isn't enough. The app sends the version number it showed, and the server refuses it with `version_changed` if that is no longer the one on offer.
+
+**Without a folder**, `state.json` says there is no source. The page then shows how to update by hand, and an admin can still go back.
+
+### At night
+
+Between one and six in the morning, the server's time, the server asks for the version on offer by itself. It waits until all of this is true:
+
+- Nobody has read for 45 minutes and no AI answer is running or ended in that time.
+- No voice call, music, spoken text or download is open, and none ended in the last 45 minutes. Nothing is being uploaded.
+- No job is queued or running, which covers backups, library syncs and preparing books. No encrypted copy is on its way, no backup is being restored and no plugin is being updated.
+
+It looks every ten minutes. An app that is open but idle doesn't hold it up.
+
+If the new version doesn't work, the old one keeps running or comes back, as with any update. The manager notes that release as one that failed here. It refuses it for later requests made at night, and the admin gets an alert, `update_failed`, that opens Updates. A release someone went back from is treated the same way. An admin can still start either one, and a newer release clears neither note but is tried in its place. Too little disk space or a cut in the power says nothing about the version, so the server tries again, once a night.
+
+### Apps from before and after
+
+The phone and TV apps update on their own schedule, so either side can be the newer one. The server keeps the `v2` API's existing requests and answers across updates, and a newer app reads an answer without the newer fields. It then shows the version alone, without the button. An older app ignores alerts it has no words for. Where a request had to go, the server answers 410 with `app_update_required`, and the app says to update it. During the restart an open app keeps its page and tries again, and what someone reads or writes meanwhile waits on the device. The web reader comes with the server and loads its new version by itself.
 
 ## Removing things
 
