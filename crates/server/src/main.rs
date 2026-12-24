@@ -124,12 +124,12 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         Some(dir) => std::path::absolute(dir)?,
         None => state.join("backups"),
     };
-    let music = match var("WORDPERCH_MUSIC_DIR") {
+    let shared = match var("WORDPERCH_SHARED_DIR").or_else(|| var("WORDPERCH_MUSIC_DIR")) {
         Some(dir) => std::path::absolute(dir)?,
         None => state.join("music-files"),
     };
     Ok(ApiConfig {
-        music,
+        shared,
         state,
         assets,
         backups,

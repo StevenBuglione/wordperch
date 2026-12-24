@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::Value;
 use wordperch_intelligence::Intelligence;
 use wordperch_plugins::Host;
+use wordperch_plugins_api::folders::Lent;
 use wordperch_plugins_api::host::Host as Hosted;
 use wordperch_store::Store;
 use wordperch_testkit::engine::{Program, Reaction, Transcript};
@@ -69,7 +70,7 @@ pub(crate) async fn endpoint(server: &VoiceServer, key: Option<&str>) -> Arc<dyn
 
 pub(crate) fn host(store: &Arc<Store>, folder: &Path) -> Host {
     wordperch_plugins::reviewed::set_developer(store, true).unwrap();
-    let services = <Host as Hosted<_>>::services(Arc::clone(store), None).unwrap();
+    let services = <Host as Hosted<_>>::services(Arc::clone(store), None, Lent::default()).unwrap();
     <Host as Hosted<_>>::open(folder.join("plugins"), services).unwrap()
 }
 

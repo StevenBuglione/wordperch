@@ -1,48 +1,13 @@
 mod access;
-mod files;
-mod index;
-mod playlist;
-mod reader;
-mod scan;
-mod source;
-#[cfg(test)]
-mod tests;
-
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::Duration;
 
 use rusqlite::{Connection, Transaction};
-use wordperch_music_api::{Overview, Place, Report, Source};
-use wordperch_store::{Result, Sqlite, Store};
+use wordperch_music_api::Place;
+use wordperch_store::{Result, Sqlite};
 
 use workspace_hack as _;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Music;
-
-impl wordperch_music_api::Folders<Sqlite> for Music {
-    #[inline]
-    fn overview(db: &Connection, root: &Path) -> Result<Overview> {
-        index::overview(db, root)
-    }
-    #[inline]
-    fn choose(tx: &Transaction<'_>, root: &Path, directory: &str, now: i64) -> Result<String> {
-        index::choose(tx, root, directory, now)
-    }
-    #[inline]
-    fn remove(tx: &Transaction<'_>, id: &str) -> Result<bool> {
-        index::remove(tx, id)
-    }
-    #[inline]
-    fn scan(store: &Store, root: &Path, budget: Duration, now: i64) -> Result<Report> {
-        scan::run(store, &reader::Sandboxed, root, budget, now)
-    }
-    #[inline]
-    fn source(store: Arc<Store>, root: PathBuf) -> Arc<dyn Source> {
-        Arc::new(source::OwnMusic::new(store, root, Arc::new(reader::Sandboxed)))
-    }
-}
 
 impl wordperch_music_api::Access<Sqlite> for Music {
     #[inline]

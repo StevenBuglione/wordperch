@@ -2110,6 +2110,25 @@ final class ApiCalls {
     return _decode(() => PluginInfo.fromJson(_json(reply) as Json));
   }
 
+  Future<PluginFolders> getAdminPluginFolders({required String id, String? reader}) async {
+    final reply = await api.call(Operation.getAdminPluginFolders, path: {'id': id}, reader: reader);
+    return _decode(() => PluginFolders.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginFolders> addAdminPluginFolder({required String id, required PluginFolderChoice body, String? reader}) async {
+    final reply = await api.call(Operation.addAdminPluginFolder, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => PluginFolders.fromJson(_json(reply) as Json));
+  }
+
+  Future<PluginFolders> removeAdminPluginFolder({required String id, required String folder, String? reader}) async {
+    final reply = await api.call(Operation.removeAdminPluginFolder, path: {'id': id, 'folder': folder}, reader: reader);
+    return _decode(() => PluginFolders.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> lookAdminPluginFolders({required String id, String? reader}) async {
+    await api.call(Operation.lookAdminPluginFolders, path: {'id': id}, reader: reader);
+  }
+
   Future<Marketplace> getMarketplace({String? reader}) async {
     final reply = await api.call(Operation.getMarketplace, reader: reader);
     return _decode(() => Marketplace.fromJson(_json(reply) as Json));
@@ -2229,20 +2248,6 @@ final class ApiCalls {
   Future<AdminMusic> getAdminMusic({String? reader}) async {
     final reply = await api.call(Operation.getAdminMusic, reader: reader);
     return _decode(() => AdminMusic.fromJson(_json(reply) as Json));
-  }
-
-  Future<AdminMusic> addAdminMusicFolder({required MusicFolderChoice body, String? reader}) async {
-    final reply = await api.call(Operation.addAdminMusicFolder, body: body.toJson(), reader: reader);
-    return _decode(() => AdminMusic.fromJson(_json(reply) as Json));
-  }
-
-  Future<AdminMusic> removeAdminMusicFolder({required String folder, String? reader}) async {
-    final reply = await api.call(Operation.removeAdminMusicFolder, path: {'folder': folder}, reader: reader);
-    return _decode(() => AdminMusic.fromJson(_json(reply) as Json));
-  }
-
-  Future<void> scanAdminMusic({String? reader}) async {
-    await api.call(Operation.scanAdminMusic, reader: reader);
   }
 
   Future<AdminMusic> setAdminMusicReaders({required String source, required MusicReaders body, String? reader}) async {
@@ -2875,6 +2880,9 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminPluginEnable, 200) => PluginInfo.fromJson(json as Json),
     (Operation.adminPluginDisable, 200) => PluginInfo.fromJson(json as Json),
     (Operation.adminPluginSettings, 200) => PluginInfo.fromJson(json as Json),
+    (Operation.getAdminPluginFolders, 200) => PluginFolders.fromJson(json as Json),
+    (Operation.addAdminPluginFolder, 200) => PluginFolders.fromJson(json as Json),
+    (Operation.removeAdminPluginFolder, 200) => PluginFolders.fromJson(json as Json),
     (Operation.getMarketplace, 200) => Marketplace.fromJson(json as Json),
     (Operation.getMarketplaceItem, 202) => MarketplaceItem.fromJson(json as Json),
     (Operation.cancelMarketplaceItem, 200) => MarketplaceItem.fromJson(json as Json),
@@ -2896,8 +2904,6 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.setMeSpeechSpeaker, 200) => SpeechSpeakers.fromJson(json as Json),
     (Operation.getMeSpeechVoices, 200) => SpeechVoices.fromJson(json as Json),
     (Operation.getAdminMusic, 200) => AdminMusic.fromJson(json as Json),
-    (Operation.addAdminMusicFolder, 200) => AdminMusic.fromJson(json as Json),
-    (Operation.removeAdminMusicFolder, 200) => AdminMusic.fromJson(json as Json),
     (Operation.setAdminMusicReaders, 200) => AdminMusic.fromJson(json as Json),
     (Operation.getMeMusic, 200) => MusicSources.fromJson(json as Json),
     (Operation.getMeMusicItems, 200) => MusicPage.fromJson(json as Json),

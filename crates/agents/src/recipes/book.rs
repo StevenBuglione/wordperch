@@ -345,6 +345,10 @@ impl Recipes {
         (self.trust.supplied)()
     }
 
+    pub fn brought_by_a_plugin(&self, id: &str) -> bool {
+        self.supplied().iter().any(|one| one.program.id == id)
+    }
+
     pub fn trusts(&self, signed: &SignedRecipe) -> bool {
         if plugin_key(&signed.key) {
             return self.supplied().iter().any(|one| one.key() == signed.key);

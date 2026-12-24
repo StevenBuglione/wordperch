@@ -51,6 +51,7 @@ fn store() -> (tempfile::TempDir, Arc<Store>) {
 enum Act {
     Answer(Draft),
     Fail(Problem),
+    Refuse(&'static str),
     NamedThenFail(Problem),
     Hang,
 }
@@ -122,6 +123,7 @@ impl AccountProvider for Scripted {
             match act {
                 Act::Answer(draft) => Ok(TaskResult { draft, usage: usage(7) }),
                 Act::Fail(problem) => Err(Failure::new(problem)),
+                Act::Refuse(why) => Err(Failure::with(Problem::Unavailable, why)),
                 Act::NamedThenFail(problem) => {
                     (request.on_reference)("gen-1");
                     Err(Failure::new(problem))
@@ -288,6 +290,66 @@ async fn a_task_settles_its_receipt_as_it_ended() {
         "intelligence_limit_daily"
     );
     assert_eq!(receipt.log(), Vec::<String>::new());
+}
+
+#[derive(Clone, Default)]
+struct Warnings(Arc<Mutex<Vec<String>>>);
+
+impl tracing::field::Visit for Warnings {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        let mut said = self.0.lock().unwrap();
+        said.push(format!("{field}={value:?}"));
+    }
+}
+
+impl tracing::Subscriber for Warnings {
+    fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+        *metadata.level() == tracing::Level::WARN
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        event.record(&mut self.clone());
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+#[tokio::test]
+async fn a_question_refused_over_the_programs_image_is_logged_once_and_named_in_telemetry() {
+    let (_dir, handle) = handle();
+    let untrusted = "The image was built from a recipe this server no longer trusts";
+    let warnings = Warnings::default();
+    let _listening = tracing::subscriber::set_default(warnings.clone());
+    for (detail, name) in [
+        (untrusted, "image_untrusted"),
+        ("The image is no longer on this server", "image_missing"),
+        ("is signed out", "signed_out"),
+    ] {
+        let (_, readers) = scripted(Act::Refuse(detail), None);
+        let receipt = Recorded::new(Arc::clone(&handle));
+        let trace = wordperch_signals::Trace::fresh();
+        let asked = trace
+            .clone()
+            .within(|| wordperch_signals::carry(readers.run("ann", request("explain"), &receipt)));
+        assert_eq!(code(asked.await), "openrouter_unavailable");
+        assert_eq!(trace.why().unwrap().reason.as_str(), name);
+    }
+    let said = warnings.0.lock().unwrap().clone();
+    let named = |field: &str| {
+        said.iter()
+            .filter(|one| one.starts_with(field))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(named("program="), [r#"program="openrouter""#; 2], "{said:?}");
+    assert_eq!(
+        named("reason="),
+        [r#"reason="image_untrusted""#, r#"reason="image_missing""#]
+    );
 }
 
 #[tokio::test]

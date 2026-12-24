@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use wordperch_agents::updates::Outcome;
+use wordperch_agents::host::AgentHost;
+use wordperch_agents::updates::{Outcome, Repair};
 use wordperch_contract::types::{MarketplaceGet, PluginChangeHow, PluginUpdate, PluginUpdateKind};
 use wordperch_plugins_api::market::{Changed, Market as _};
 use wordperch_plugins_api::registry::Error as Refusal;
@@ -16,6 +17,7 @@ use crate::api::marketplace::{Plugins, refused};
 
 const STILL_WORKS: &str = "The version you have still works.";
 const CANCELLED: &str = "The update was cancelled.";
+const UNFINISHED: &str = "The update didn't finish.";
 
 pub(in crate::api::marketplace) fn said(why: &Refusal<Error>) -> String {
     match why {
@@ -48,11 +50,31 @@ impl Program {
             End::Done(Outcome::WaitingForIdle) => Self::Waits,
             End::Done(Outcome::Unchanged | Outcome::Failed) => Self::Same,
             End::Failed(why) => {
-                let why = why.unwrap_or_else(|| "The update didn't finish.".to_owned());
+                let why = why.unwrap_or_else(|| UNFINISHED.to_owned());
                 Self::Failed(format!("{why} {STILL_WORKS}"))
             }
             End::Lost => Self::Failed(format!("The update stopped. {STILL_WORKS}")),
         }
+    }
+}
+
+async fn repaired(host: &AgentHost, program: &str) -> Result<(), String> {
+    let record = match host.images.repair(program).await {
+        Repair::Unneeded | Repair::Repaired => return Ok(()),
+        Repair::Cancelled => return Err(CANCELLED.to_owned()),
+        Repair::NotAllowed => return Err(UNFINISHED.to_owned()),
+        Repair::Failed(record) => record,
+    };
+    tracing::warn!(program, reasons = ?record.reasons, "an AI program could not be prepared for its plugin");
+    let vendor = host.recipes.program(program).map(|known| known.vendor.to_string());
+    let why = items::why(&record, vendor.as_deref().unwrap_or("the vendor"));
+    Err(why.unwrap_or_else(|| UNFINISHED.to_owned()))
+}
+
+async fn mended(host: &AgentHost, program: &str) -> Program {
+    match repaired(host, program).await {
+        Ok(()) => Program::Updated,
+        Err(why) => Program::after(End::Failed(Some(why))),
     }
 }
 
@@ -65,7 +87,11 @@ struct Turn<'a, S: Services> {
 }
 
 impl<S: Services> Turn<'_, S> {
-    fn note(&self) {
+    async fn note(&self) {
+        let host = crate::api::agents::current(self.api).await;
+        if host.recipes.brought_by_a_plugin(&self.program.id) {
+            return;
+        }
         let change = Changed {
             kind: PluginUpdateKind::Program,
             id: self.program.id.clone(),
@@ -86,7 +112,7 @@ impl<S: Services> Turn<'_, S> {
                 problem = why.message(),
                 "an AI program could not return to the version its plugin runs"
             );
-            self.note();
+            self.note().await;
         }
     }
 
@@ -115,7 +141,7 @@ impl<S: Services> Turn<'_, S> {
             return Some(why);
         }
         if updated {
-            self.note();
+            self.note().await;
         }
         None
     }
@@ -124,18 +150,26 @@ impl<S: Services> Turn<'_, S> {
         let why = match ended {
             Program::Failed(why) => why,
             Program::Updated => {
-                self.note();
+                self.note().await;
                 return None;
             }
             Program::Same | Program::Waits => return None,
         };
+        self.undo_the_plugin(plugin).await;
+        Some(why)
+    }
+
+    async fn undo_the_plugin(&self, plugin: &PluginUpdate) {
         let kind = PluginUpdateKind::Plugin;
         let undone = self.market.go_back(&plugin.id).await;
         let undone = undone.and_then(|_| self.market.decide(kind, &plugin.id, &plugin.to, None));
         if let Err(why) = undone {
             tracing::warn!(?why, "a plugin could not return to the version its program runs");
         }
-        Some(why)
+        let host = crate::api::agents::current(self.api).await;
+        if let Err(why) = repaired(&host, &self.program.id).await {
+            tracing::warn!(why, "an AI program could not return to the version its plugin runs");
+        }
     }
 
     fn end(&self, problem: Option<String>) {
@@ -172,7 +206,9 @@ async fn ask<S: Services>(
     };
     let before = programs.host.images.last().get(&program.id).map(|record| record.at);
     let kind = PluginUpdateKind::Program;
+    let mending = program.asks.is_empty() && programs.host.images.outlived_its_plugin(&program.id);
     let started = match plugins.market.decide(kind, &program.id, &program.to, None) {
+        Ok(()) if mending => Ok(()),
         Ok(()) => install::request(programs, &program.id, terms).await,
         Err(why) => Err(refused(why)),
     };
@@ -180,7 +216,7 @@ async fn ask<S: Services>(
         api.updating.end(&program.id, number, None);
         return Err(stop);
     }
-    let (api, market) = (Arc::clone(api), plugins.market.clone());
+    let (api, market, host) = (Arc::clone(api), plugins.market.clone(), Arc::clone(&programs.host));
     tokio::spawn(async move {
         let turn = Turn {
             api: &api,
@@ -189,7 +225,11 @@ async fn ask<S: Services>(
             number,
             how: PluginChangeHow::Owner,
         };
-        let ended = Program::after(install::settled(&api, &program.id, before).await);
+        let ended = if mending {
+            mended(&host, &program.id).await
+        } else {
+            Program::after(install::settled(&api, &program.id, before).await)
+        };
         if api.updating.superseded(&program.id, number) {
             return;
         }
@@ -240,7 +280,9 @@ pub(super) async fn both<S: Services>(
     let updated = plugins.market.get(&plugin.id, wanted.unwrap_or(&plain), how).await;
     updated.map_err(Refused::Plugin)?;
     let brought = brought(api, plugins, row).await.map_err(Refused::Other)?;
-    let Some((programs, program)) = brought.filter(|(_, program)| program.asks.is_empty()) else {
+    let agreed =
+        |program: &PluginUpdate| program.asks.is_empty() || (terms.is_some() && program.terms.as_deref() == terms);
+    let Some((programs, program)) = brought.filter(|(_, program)| agreed(program)) else {
         return Ok(());
     };
     let order = Order::PluginDone(plugin.clone());
@@ -275,6 +317,9 @@ pub(super) enum Night {
 }
 
 async fn idle(programs: &Programs, program: &PluginUpdate) -> Program {
+    if programs.host.images.outlived_its_plugin(&program.id) {
+        return mended(&programs.host, &program.id).await;
+    }
     match programs.host.images.update_idle(&program.id).await {
         Some(Outcome::Updated) => Program::Updated,
         Some(Outcome::WaitingForIdle) => Program::Waits,
@@ -305,9 +350,13 @@ async fn plugin_at_night<S: Services>(
         return Ok(Night::Failed);
     }
     let brought = brought(api, plugins, row).await?;
-    let Some((programs, program)) = brought.filter(|(_, program)| program.automatic) else {
+    let Some((programs, program)) = brought else {
         return Ok(Night::Done);
     };
+    let left_behind = programs.host.images.outlived_its_plugin(&program.id);
+    if !program.automatic && !left_behind {
+        return Ok(Night::Done);
+    }
     let Some(number) = api.updating.begin(&program.id, row) else {
         return Ok(Night::Done);
     };
@@ -318,6 +367,11 @@ async fn plugin_at_night<S: Services>(
         number,
         how,
     };
+    if !program.automatic {
+        turn.undo_the_plugin(plugin).await;
+        turn.end(None);
+        return Ok(Night::Failed);
+    }
     let problem = turn.or_undo_the_plugin(plugin, idle(&programs, &program).await).await;
     let night = night_after(problem.as_ref());
     turn.end(problem);
@@ -360,4 +414,15 @@ pub(super) async fn at_night<S: Services>(
     let night = left.unwrap_or_else(|| night_after(problem.as_ref()));
     turn.end(problem);
     Ok(night)
+}
+
+pub(super) fn after_going_back<S: Services>(api: &Arc<Api<S>>, host: Arc<AgentHost>, row: &Row, program: String) {
+    let Some(number) = api.updating.begin(&program, row) else {
+        return;
+    };
+    let api = Arc::clone(api);
+    tokio::spawn(async move {
+        let problem = repaired(&host, &program).await.err();
+        api.updating.end(&program, number, problem);
+    });
 }

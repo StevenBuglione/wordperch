@@ -3791,6 +3791,10 @@
     "en": "Went back to %1$s",
     "es": "Se volvió a %1$s"
   },
+  "marketAddedByServer": {
+    "en": "Added by a server update, with the choices you had already made",
+    "es": "Añadido con una actualización del servidor, con lo que ya habías elegido"
+  },
   "marketUpdatedBySelf": {
     "en": "Updated overnight",
     "es": "Actualizado por la noche"

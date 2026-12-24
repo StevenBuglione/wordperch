@@ -16,8 +16,7 @@ mod voice;
 
 pub use backup::{BackupStorageSpec, FOLDER as BACKUP_FOLDER, StorageSigning, Turn};
 pub use declared::{
-    BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD,
-    SERVICE, ServiceSpec, SignIn, VOICE_AGENT,
+    BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FOLDERS, FoldersSpec, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT,
 };
 
 pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};
@@ -47,7 +46,7 @@ pub const EVENT_KINDS: [&str; 6] = [
     "book.added",
 ];
 
-pub const FIELDS: [&str; 17] = [
+pub const FIELDS: [&str; 18] = [
     "id",
     "name",
     "version",
@@ -64,6 +63,7 @@ pub const FIELDS: [&str; 17] = [
     "harness",
     "voice",
     "music",
+    "folders",
     "backupStorage",
 ];
 
@@ -98,6 +98,8 @@ pub struct Manifest {
     pub voice: Option<VoiceSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub music: Option<MusicSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folders: Option<FoldersSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backup_storage: Option<BackupStorageSpec>,
 }
@@ -190,6 +192,7 @@ impl Manifest {
             harness: self.harness.as_ref(),
             voice: self.voice.as_ref(),
             music: self.music.as_ref(),
+            folders: self.folders.as_ref(),
             backup_storage: self.backup_storage.as_ref(),
             settings: &settings,
         };
@@ -315,6 +318,7 @@ pub fn known_permission(permission: &str) -> bool {
         "library:provide",
         "library:write",
         SERVICE,
+        FOLDERS,
     ]
     .contains(&permission)
     {

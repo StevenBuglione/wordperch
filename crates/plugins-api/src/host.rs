@@ -9,6 +9,7 @@ use wordperch_music_api::Source;
 use wordperch_speech_api::Speaker;
 pub use wordperch_voice_api::{Dial, Line, Payer, Pending as VoicePending, Plugged, VoiceFormat};
 
+use crate::folders::{Lent, Overview};
 use crate::library::Library;
 use crate::running::Running;
 
@@ -54,6 +55,8 @@ pub struct PluginPlayer {
     pub source: Arc<dyn Source>,
 }
 
+pub type NextChange = std::pin::Pin<Box<dyn Future<Output = Option<u64>> + Send>>;
+
 pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     type Running: Running;
     type Provider: wordperch_library_provider_api::LibraryProvider + Clone + std::fmt::Debug + 'static;
@@ -70,13 +73,19 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     ) -> impl Future<Output = Option<Self::Provider>> + Send;
     type Services: Send + 'static;
 
-    fn services(store: Arc<D::Store>, library: Option<Arc<dyn Library>>) -> Result<Self::Services, String>;
+    fn services(
+        store: Arc<D::Store>,
+        library: Option<Arc<dyn Library>>,
+        folders: Lent,
+    ) -> Result<Self::Services, String>;
 
     fn open(folder: PathBuf, services: Self::Services) -> Result<Self, HostError<D::Failure>>;
 
     fn reconcile(&self) -> impl Future<Output = Result<Vec<PluginInfo>, HostError<D::Failure>>> + Send;
 
     fn watch(&self);
+
+    fn next_change(&self, seen: Option<u64>) -> NextChange;
 
     fn close(&self) -> impl Future<Output = ()> + Send;
 
@@ -111,6 +120,14 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     ) -> impl Future<Output = Result<PluginInfo, HostError<D::Failure>>> + Send;
 
     fn uninstall(&self, id: &str, keep_data: bool) -> impl Future<Output = Result<bool, HostError<D::Failure>>> + Send;
+
+    fn folders(&self, id: &str) -> Result<Option<Overview>, HostError<D::Failure>>;
+
+    fn choose_folder(&self, id: &str, directory: &str) -> Result<(), HostError<D::Failure>>;
+
+    fn remove_folder(&self, id: &str, folder: &str) -> Result<(), HostError<D::Failure>>;
+
+    fn look_again(&self, id: &str) -> Result<(), HostError<D::Failure>>;
 
     fn running(&self) -> Vec<Arc<Self::Running>>;
 

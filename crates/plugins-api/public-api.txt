@@ -33,30 +33,40 @@ contract::values::fn storage_prefixes_keep_each_reader_apart () -> Result < () ,
 contract::views::fn interactive_parts_name_declared_actions () -> Result < () , String >
 contract::views::fn trees_past_the_limits_are_judged () -> Result < () , String >
 contract::views::fn trees_round_trip_and_keep_within_the_limits () -> Result < () , String >
+folders::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Lent { pub root : PathBuf , pub never : Vec < PathBuf > , }
+folders::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Overview { pub label : String , pub help : String , pub folders : Vec < Folder > , pub available : Vec < String > , pub reachable : bool , }
+folders::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Folder { pub id : String , pub directory : String , pub ready : u32 , pub waiting : u32 , pub unreadable : u32 , pub looked_at : Option < i64 > , pub problem : Option < String > , }
+folders::const MOST_FOLDERS: usize
 host::# [derive (Debug , Clone , PartialEq , Eq , thiserror :: Error)] # [error ("{0}")] pub struct InvalidPlugin (pub String) ;
 host::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Inspected { pub id : String , pub sha256 : String , }
 host::# [derive (Debug , Clone)] pub struct PluginPlayer { pub id : String , pub name : String , pub destination : String , pub data : Option < PluginData > , pub source : Arc < dyn Source > , }
 host::# [derive (Debug , Clone)] pub struct PluginSpeaker { pub id : String , pub name : String , pub destination : String , pub data : Option < PluginData > , pub speaker : Arc < dyn Speaker > , }
 host::# [derive (Debug , thiserror :: Error)] pub enum HostError < F > { # [error ("no such plugin")] NotFound , # [error ("{0}")] Invalid (String) , # [error (transparent)] Package (# [from] InvalidPlugin) , # [error (transparent)] Store (F) , # [error ("the plugins folder: {0}")] Io (# [from] std :: io :: Error) , }
+host::pub type NextChange = std :: pin :: Pin < Box < dyn Future < Output = Option < u64 > > + Send > > ;
 host::pub use wordperch_voice_api :: { Dial , Line , Payer , Pending as VoicePending , Plugged , VoiceFormat } ;
 host::trait Host< D : Db >
 host::trait Host< D : Db >::fn approve (& self , id : & str , permissions : & [String] ,) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn backup_storage (& self , place : & Place) -> impl Future < Output = Result < Arc < dyn Storage > , Failure > > + Send
 host::trait Host< D : Db >::fn bundled_library (& self , base : & str , ca : Option < & std :: path :: Path > ,) -> impl Future < Output = Option < Self :: Provider > > + Send
+host::trait Host< D : Db >::fn choose_folder (& self , id : & str , directory : & str) -> Result < () , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn close (& self) -> impl Future < Output = () > + Send
 host::trait Host< D : Db >::fn configure (& self , id : & str , values : & [(String , String)] ,) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn developer (& self) -> Result < PluginDeveloper , HostError < D :: Failure > >
+host::trait Host< D : Db >::fn folders (& self , id : & str) -> Result < Option < Overview > , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn info (& self , id : & str) -> Result < Option < PluginInfo > , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn inspect (& self , bytes : Arc < [u8] >) -> impl Future < Output = Result < Inspected , InvalidPlugin > > + Send
 host::trait Host< D : Db >::fn install (& self , bytes : Arc < [u8] >) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn library_provider (& self , id : & str , base : & str , ca : Option < & std :: path :: Path > ,) -> impl Future < Output = Option < Self :: Provider > > + Send
 host::trait Host< D : Db >::fn list (& self) -> Result < Vec < PluginInfo > , HostError < D :: Failure > >
+host::trait Host< D : Db >::fn look_again (& self , id : & str) -> Result < () , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn music (& self , reader : & str) -> Vec < PluginPlayer >
+host::trait Host< D : Db >::fn next_change (& self , seen : Option < u64 >) -> NextChange
 host::trait Host< D : Db >::fn open (folder : PathBuf , services : Self :: Services) -> Result < Self , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn plugin (& self , id : & str) -> Option < Arc < Self :: Running > >
 host::trait Host< D : Db >::fn reconcile (& self) -> impl Future < Output = Result < Vec < PluginInfo > , HostError < D :: Failure > > > + Send
+host::trait Host< D : Db >::fn remove_folder (& self , id : & str , folder : & str) -> Result < () , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn running (& self) -> Vec < Arc < Self :: Running > >
-host::trait Host< D : Db >::fn services (store : Arc < D :: Store > , library : Option < Arc < dyn Library > >) -> Result < Self :: Services , String >
+host::trait Host< D : Db >::fn services (store : Arc < D :: Store > , library : Option < Arc < dyn Library > > , folders : Lent ,) -> Result < Self :: Services , String >
 host::trait Host< D : Db >::fn set_developer (& self , on : bool) -> impl Future < Output = Result < () , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn set_enabled (& self , id : & str , enabled : bool ,) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn speakers (& self) -> Vec < PluginSpeaker >
@@ -84,6 +94,7 @@ market::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Setup { pub plugi
 market::# [derive (Debug , Clone , PartialEq)] pub struct Offer { pub item : MarketplaceItem , pub program : Option < String > , }
 market::trait Market< D : Db >
 market::trait Market< D : Db >::fn adopt (& self , programs : & [String]) -> impl Future < Output = Result < Vec < String > , Error < D :: Failure > > > + Send
+market::trait Market< D : Db >::fn adopt_waiting (& self) -> impl Future < Output = Result < Vec < String > , Error < D :: Failure > > > + Send
 market::trait Market< D : Db >::fn automatic (& self) -> Result < bool , Error < D :: Failure > >
 market::trait Market< D : Db >::fn connectors (& self) -> Result < Vec < Connector > , Error < D :: Failure > >
 market::trait Market< D : Db >::fn decide (& self , kind : PluginUpdateKind , id : & str , version : & str , decision : Option < Decision > ,) -> Result < () , Error < D :: Failure > >

@@ -250,6 +250,12 @@ impl Market {
         })
     }
 
+    fn new_terms(&self, plugin: &str, next: Option<&MarketplaceProgram>) -> Option<String> {
+        let running = self.host.manifest_of(plugin)?.harness?.supply?;
+        let next = &next?.terms;
+        (running.terms != *next).then(|| next.clone())
+    }
+
     pub async fn updates(&self) -> Result<Vec<PluginUpdate>, Error> {
         let kind = PluginUpdateKind::Plugin;
         let mut out = Vec::new();
@@ -264,6 +270,7 @@ impl Market {
             };
             let decision = self.decision(kind, &item.id, &key)?;
             let rejected = decision == Some(Decision::Rejected);
+            let terms = self.new_terms(&item.id, item.program.as_ref());
             out.push(PluginUpdate {
                 kind,
                 id: item.id,
@@ -275,7 +282,7 @@ impl Market {
                 automatic: item.reviewed && item.asks.is_empty() && !rejected,
                 permissions: item.permissions,
                 asks: item.asks,
-                terms: None,
+                terms,
                 rejected,
                 later: decision == Some(Decision::Later),
                 progress: None,

@@ -1,0 +1,16 @@
+[package]
+name = "wordperch-sample-hello-folder"
+description = "The Hello Folder sample: plays the songs in the folders the owner chooses, the smallest plugin that reads folders."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wordperch-plugin.workspace = true
+
+[lints]
+workspace = true

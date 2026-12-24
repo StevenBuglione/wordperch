@@ -8802,6 +8802,78 @@
         }
       }
     },
+    "/api/v2/admin/plugins/{id}/folders": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "operationId": "getAdminPluginFolders",
+        "description": "The folders a plugin with `folders:read` may read, and what it found in them.",
+        "responses": {
+          "200": {
+            "description": "The plugin's folders",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginFolders"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "addAdminPluginFolder",
+        "description": "Lets the plugin read a folder inside the shared folder. It can never change anything in it. It is read in the background.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginFolderChoice"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The plugin's folders",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginFolders"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/plugins/{id}/folders/{folder}": {
+      "parameters": [
+        {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+        {"name": "folder", "in": "path", "required": true, "schema": {"type": "string"}}
+      ],
+      "delete": {
+        "operationId": "removeAdminPluginFolder",
+        "description": "Stops the plugin reading the folder at once. The files are kept.",
+        "responses": {
+          "200": {
+            "description": "The plugin's folders",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginFolders"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/plugins/{id}/look": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "post": {
+        "operationId": "lookAdminPluginFolders",
+        "description": "Asks the plugin to look for changes in its folders now.",
+        "responses": {
+          "202": {"description": "The plugin was asked"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/marketplace": {
       "get": {
         "operationId": "getMarketplace",
@@ -9286,67 +9358,12 @@
     "/api/v2/admin/music": {
       "get": {
         "operationId": "getAdminMusic",
-        "description": "The folders WordPerch plays music from, and who may listen to each source.",
+        "description": "The plugins that play music, who may listen to each, and the folders they read.",
         "responses": {
           "200": {
             "description": "The owner's music",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminMusic"}}}
           },
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/admin/music/folders": {
-      "post": {
-        "operationId": "addAdminMusicFolder",
-        "description": "Chooses a folder inside the music folder. Nothing in it is ever changed. It is read in the background.",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicFolderChoice"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "The owner's music",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminMusic"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/admin/music/folders/{folder}": {
-      "parameters": [
-        {
-          "name": "folder",
-          "in": "path",
-          "required": true,
-          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
-        }
-      ],
-      "delete": {
-        "operationId": "removeAdminMusicFolder",
-        "description": "Forgets the folder. The files and what readers chose are kept.",
-        "responses": {
-          "200": {
-            "description": "The owner's music",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminMusic"}}}
-          },
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/admin/music/scan": {
-      "post": {
-        "operationId": "scanAdminMusic",
-        "description": "Looks for changes now instead of within a minute.",
-        "responses": {
-          "202": {"description": "The scan starts"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"}
         }
@@ -11080,31 +11097,29 @@
       },
       "AdminMusic": {
         "type": "object",
-        "required": ["reachable", "folders", "available", "sources"],
+        "required": ["sources"],
         "properties": {
-          "reachable": {
-            "type": "boolean",
-            "description": "Whether the server can see the folder its music is mounted in"
-          },
-          "folders": {"type": "array", "items": {"$ref": "#/components/schemas/MusicFolder"}},
-          "available": {
+          "sources": {
             "type": "array",
-            "items": {"type": "string"},
-            "description": "Folders inside the music folder that can still be chosen"
-          },
-          "sources": {"type": "array", "items": {"$ref": "#/components/schemas/AdminMusicSource"}}
+            "items": {"$ref": "#/components/schemas/AdminMusicSource"},
+            "description": "The installed plugins that play music"
+          }
         }
       },
       "AdminMusicSource": {
         "type": "object",
         "required": ["id", "name", "readers"],
         "properties": {
-          "id": {"type": "string"},
+          "id": {"type": "string", "description": "The plugin's id"},
           "name": {"type": "string"},
           "readers": {
             "type": "array",
             "items": {"type": "string"},
             "description": "The readers who may use it. Nobody may until the owner says so."
+          },
+          "folders": {
+            "$ref": "#/components/schemas/PluginFolders",
+            "description": "The folders it reads; absent for a plugin that reads none"
           }
         }
       },
@@ -15056,35 +15071,6 @@
           "genre": {"type": "string"}
         }
       },
-      "MusicFolder": {
-        "type": "object",
-        "required": ["id", "directory", "tracks", "playlists", "unplayable", "waiting", "skipped"],
-        "properties": {
-          "id": {"type": "string"},
-          "directory": {"type": "string"},
-          "tracks": {"type": "integer"},
-          "playlists": {"type": "integer"},
-          "unplayable": {
-            "type": "integer",
-            "description": "Music files that are damaged or in a format WordPerch can't play"
-          },
-          "waiting": {"type": "integer", "description": "Files found but not read yet"},
-          "skipped": {"type": "integer", "description": "Links, and files too odd or too many to use"},
-          "scannedAt": {"type": "integer", "format": "int64"},
-          "failure": {"type": "string", "description": "Why the last scan stopped early; what it knew before is kept"}
-        }
-      },
-      "MusicFolderChoice": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["directory"],
-        "properties": {
-          "directory": {
-            "type": "string",
-            "description": "One of the available folders, or empty for the whole music folder"
-          }
-        }
-      },
       "MusicFollowed": {
         "type": "object",
         "required": ["changed", "started"],
@@ -15152,11 +15138,11 @@
         "type": "object",
         "required": ["id", "name", "destination", "paidBy", "can"],
         "properties": {
-          "id": {"type": "string", "description": "server is the owner's own music files; anything else is a plugin"},
+          "id": {"type": "string", "description": "The plugin's id"},
           "name": {"type": "string"},
           "destination": {
             "type": "string",
-            "description": "The host names the source talks to, separated by commas; empty for the owner's own files"
+            "description": "The host names the source talks to, separated by commas; empty when it talks to none"
           },
           "kept": {
             "type": "string",
@@ -15548,6 +15534,51 @@
         "additionalProperties": false,
         "required": ["on"],
         "properties": {"on": {"type": "boolean"}}
+      },
+      "PluginFolder": {
+        "type": "object",
+        "required": ["id", "directory", "ready", "waiting", "unreadable"],
+        "properties": {
+          "id": {"type": "string"},
+          "directory": {
+            "type": "string",
+            "description": "Its name inside the shared folder; empty for the whole shared folder"
+          },
+          "ready": {"type": "integer", "description": "Files the plugin can use"},
+          "waiting": {"type": "integer", "description": "Files found but not read yet"},
+          "unreadable": {"type": "integer", "description": "Files that are damaged or in a format the plugin can't use"},
+          "lookedAt": {"type": "integer", "format": "int64"},
+          "problem": {
+            "type": "string",
+            "description": "Why the plugin's last look stopped early: folder_unavailable, folder_empty, folder_too_large or reader_unavailable. What it knew before is kept."
+          }
+        }
+      },
+      "PluginFolderChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["directory"],
+        "properties": {
+          "directory": {
+            "type": "string",
+            "description": "One of the available folders, or empty for the whole shared folder"
+          }
+        }
+      },
+      "PluginFolders": {
+        "type": "object",
+        "required": ["label", "folders", "available", "reachable"],
+        "properties": {
+          "label": {"type": "string", "description": "What the plugin calls them, such as Music folders"},
+          "help": {"type": "string"},
+          "folders": {"type": "array", "items": {"$ref": "#/components/schemas/PluginFolder"}},
+          "available": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Folders inside the shared folder that can still be chosen"
+          },
+          "reachable": {"type": "boolean", "description": "Whether the server can see the shared folder"}
+        }
       },
       "PluginInfo": {
         "type": "object",

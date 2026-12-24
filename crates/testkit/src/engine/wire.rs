@@ -147,7 +147,7 @@ fn play(
                 command: attach.command.clone(),
                 bytes: line.clone(),
             });
-            let program = state.programs.0.get(&attach.image).cloned();
+            let program = state.programs.of(&attach.image);
             let spec = state.containers.get(&attach.container).cloned();
             let gone = spec.is_none() || state.killed.contains(&attach.container);
             (gone, program.zip(spec))
