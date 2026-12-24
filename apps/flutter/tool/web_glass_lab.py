@@ -21,6 +21,28 @@ from playwright.sync_api import sync_playwright
 
 WEB = Path(__file__).resolve().parents[1] / "build/web-glass"
 HOOKS = """
+for (const name of ['instantiate', 'instantiateStreaming']) {
+  const old = WebAssembly[name];
+  WebAssembly[name] = async function(...a) {
+    const out = await old.apply(this, a);
+    const made = (out.instance || out).exports;
+    if (made?.skwasm_getLiveObjectCounts) {
+      window.engine = made;
+      window.shared = Object.values(a[1] || {}).flatMap(m => Object.values(m)).find(v => v instanceof WebAssembly.Memory);
+    }
+    return out;
+  };
+}
+window.alive = () => {
+  const names = {17: 'image', 18: 'paint', 20: 'picture', 22: 'shader'};
+  const memory = window.engine && (window.shared || Object.values(engine).find(v => v instanceof WebAssembly.Memory));
+  if (!memory) return window.engine ? 'no memory ' + Object.keys(engine).filter(k => /alloc|stack/i.test(k)).join() : 'no engine';
+  const at = window.place ||= engine.malloc(128);
+  engine.skwasm_getLiveObjectCounts(at);
+  const all = new Uint32Array(memory.buffer, at, 28);
+  const out = Object.fromEntries(Object.entries(names).map(([i, n]) => [n, all[i]]));
+  return out;
+};
 window.gl = {reads: 0, readBytes: 0, readMs: 0, uploads: 0, uploadBytes: 0};
 for (const type of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
   if (!type) continue;
@@ -82,6 +104,8 @@ class Files(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.startswith("/cover/"):
+            if "slow=1" in self.headers.get("Referer", ""):
+                time.sleep(0.4 + int(self.path[7:-4]) % 6 * 0.4)
             data = cover(int(self.path[7:-4]))
             self.send_response(200)
             self.send_header("Content-Type", "image/jpeg")
@@ -113,7 +137,7 @@ class Files(SimpleHTTPRequestHandler):
 
 def launch(pw, name, uncapped):
     if name == "chromium":
-        args = ["--ignore-gpu-blocklist", "--enable-gpu", "--use-angle=gl-egl", "--enable-precise-memory-info"]
+        args = ["--ignore-gpu-blocklist", "--enable-gpu", "--use-angle=gl-egl", "--enable-precise-memory-info", "--js-flags=--expose-gc"]
         if uncapped:
             args += ["--disable-gpu-vsync", "--disable-frame-rate-limit"]
         return pw.chromium.launch(executable_path=os.environ.get("CHROME_BIN", "/run/current-system/sw/bin/chromium"),
@@ -167,7 +191,7 @@ def visit(browser, port, size, ratio, ask, shot=None, wait=None):
         page.goto(f"http://localhost:{port}/?{urlencode(ask)}")
         page.wait_for_selector("flutter-view, flt-glass-pane", state="attached", timeout=30000)
         if shot:
-            page.wait_for_timeout(2500)
+            page.wait_for_timeout(6000)
             page.screenshot(path=shot)
             out = {"shot": shot}
         else:
@@ -182,7 +206,11 @@ def visit(browser, port, size, ratio, ask, shot=None, wait=None):
                     out = json.loads(found[-1][4:])
                     break
                 if "watch" in ask and _ % 40 == 20:
-                    samples.append(memory())
+                    if "gc" in ask:
+                        page.evaluate("gc()")
+                        page.wait_for_timeout(300)
+                    samples.append({**memory(), "heapMB": page.evaluate(
+                        "Math.round((performance.memory?.usedJSHeapSize || 0) / 1e6)"), "alive": page.evaluate("alive()")})
                 page.wait_for_timeout(250)
             out["memory"] = samples
         out["card"] = page.evaluate(CARD)

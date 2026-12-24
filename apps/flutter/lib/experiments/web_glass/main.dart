@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../ui/glass_capture.dart';
@@ -13,6 +14,12 @@ Future<void> main() async {
   final ask = Uri.base.queryParameters;
   final route = GlassRoute.values.byName(ask['route'] ?? 'capture');
   final speed = double.parse(ask['speed'] ?? '0');
+  if (ask['cache'] case final limit?) {
+    await SystemChannels.skia.invokeMethod<void>(
+      'Skia.setResourceCacheMaxBytes',
+      int.parse(limit) * 1024 * 1024,
+    );
+  }
   final covers = await paintCovers(24);
   if (route == GlassRoute.capture) await CaptureGlass.prepare();
   runApp(

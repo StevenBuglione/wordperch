@@ -106,6 +106,7 @@ class CapturedGlassLayer extends Layer {
   late final _shader = program.fragmentShader();
   ui.Picture? _picture;
   ui.Image? _behind;
+  List<ui.Picture> _flattened = const [];
   Rect _area = Rect.zero;
   List<Object> _seen = const [], _placed = const [];
   static bool _capturing = false;
@@ -197,15 +198,25 @@ class CapturedGlassLayer extends Layer {
     final kept = _behind;
     if (kept != null && area == _area && listEquals(seen, _seen)) return kept;
     CaptureGlass.spent.start();
-    final image = _capture(chain, area);
+    final (image, flattened) = _capture(chain, area);
     CaptureGlass.spent.stop();
     CaptureGlass.captures++;
     CaptureGlass.capturedPixels += image.width * image.height;
-    kept?.dispose();
+    _release();
     _behind = image;
+    _flattened = flattened;
     _area = area;
     _seen = seen;
     return image;
+  }
+
+  void _release() {
+    _behind?.dispose();
+    _behind = null;
+    for (final picture in _flattened) {
+      picture.dispose();
+    }
+    _flattened = const [];
   }
 
   List<Object> _sources(List<ContainerLayer> chain) {
@@ -257,7 +268,7 @@ class CapturedGlassLayer extends Layer {
     );
   }
 
-  ui.Image _capture(List<ContainerLayer> chain, Rect area) {
+  (ui.Image, List<ui.Picture>) _capture(List<ContainerLayer> chain, Rect area) {
     final opened = <ui.EngineLayer>[];
     final builder = ui.SceneBuilder();
     _capturing = true;
@@ -287,9 +298,19 @@ class CapturedGlassLayer extends Layer {
       builder.pop();
     }
     final scene = builder.build();
+    final announce = ui.Picture.onCreate;
+    final flattened = <ui.Picture>[];
+    ui.Picture.onCreate = (picture) {
+      announce?.call(picture);
+      flattened.add(picture);
+    };
     try {
-      return scene.toImageSync(area.width.toInt(), area.height.toInt());
+      return (
+        scene.toImageSync(area.width.toInt(), area.height.toInt()),
+        flattened,
+      );
     } finally {
+      ui.Picture.onCreate = announce;
       scene.dispose();
       for (final layer in opened) {
         layer.dispose();
@@ -348,7 +369,7 @@ class CapturedGlassLayer extends Layer {
   @override
   void dispose() {
     _picture?.dispose();
-    _behind?.dispose();
+    _release();
     _shader.dispose();
     super.dispose();
   }
