@@ -1,5 +1,19 @@
 import 'dart:math' as math;
 
+enum Sight { showing, above, below }
+
+Sight sightOf({
+  required double top,
+  required double bottom,
+  required double clearTop,
+  required double clearBottom,
+}) {
+  if (top < clearTop - 1) return Sight.above;
+  final tall = bottom - top > clearBottom - clearTop;
+  final shown = tall ? top < clearTop + 1 : bottom <= clearBottom + 1;
+  return shown ? Sight.showing : Sight.below;
+}
+
 double restingOffset({
   required double offset,
   required double most,

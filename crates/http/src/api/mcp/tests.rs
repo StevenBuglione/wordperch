@@ -2,7 +2,9 @@ use std::sync::Mutex;
 
 use serde_json::{Value, json};
 use wordperch_mcp_api::tools::Tool;
-use wordperch_mcp_api::turn::{Live, LivePages, OpenPage, Said, Soon, ToolEvent, TurnBudget, TurnFor, Unmet, Wrote};
+use wordperch_mcp_api::turn::{
+    Live, LivePages, OpenPage, Said, Sight, Soon, ToolEvent, TurnBudget, TurnFor, Unmet, Wrote,
+};
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::READER;
 
@@ -425,8 +427,8 @@ impl LivePages for NoPages {
         Box::pin(std::future::ready(Said::default()))
     }
 
-    fn wrote(&self, _: Wrote) -> Soon<bool> {
-        Box::pin(std::future::ready(false))
+    fn wrote(&self, _: Wrote) -> Soon<Sight> {
+        Box::pin(std::future::ready(Sight::Unknown))
     }
 
     fn picture(&self, _: &str) -> Option<String> {

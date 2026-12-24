@@ -186,6 +186,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       return;
     }
     if (again && !search.searching) {
+      if (next == Destination.notebook && notebookFront()) return;
       if (climbs) climb(context);
       return;
     }
@@ -194,6 +195,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     } else {
       tab(next);
     }
+  }
+
+  bool notebookFront() {
+    if (!pagedNotes) return false;
+    final deep = olderNotes || highlights;
+    if (deep) showOlderNotes(false);
+    return notebookStage.currentState?.front() == true || deep;
   }
 
   void showNavigation(BuildContext source, {VoidCallback? leave}) {

@@ -95,10 +95,19 @@ pub struct Said {
     pub question: String,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Sight {
+    #[default]
+    Unknown,
+    Showing,
+    Above,
+    Below,
+}
+
 pub trait LivePages: Send + Sync {
     fn open(&self) -> Option<OpenPage>;
     fn said(&self) -> Soon<Said>;
-    fn wrote(&self, wrote: Wrote) -> Soon<bool>;
+    fn wrote(&self, wrote: Wrote) -> Soon<Sight>;
     fn picture(&self, name: &str) -> Option<String>;
 }
 

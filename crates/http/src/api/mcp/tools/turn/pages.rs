@@ -11,7 +11,7 @@ use wordperch_intelligence_api::rules::page_talk;
 use wordperch_intelligence_api::tasks::model::{Message, Role};
 use wordperch_mcp_api::rpc::Arguments;
 use wordperch_mcp_api::tools::PAGE_KINDS;
-use wordperch_mcp_api::turn::{OpenPage, TurnGrant, Wrote};
+use wordperch_mcp_api::turn::{OpenPage, Sight, TurnGrant, Wrote};
 use wordperch_notebook_api::{Notebook as _, Outcome, Search, Tweak, Wish, Writing};
 use wordperch_store::{Error, now_millis, uuid};
 
@@ -30,6 +30,10 @@ const LISTED: usize = 30;
 const PAGE_CHARS: i32 = 24_000;
 const UNDO_WITHIN: i64 = 24 * 60 * 60 * 1_000;
 const EARLIER: usize = 12;
+const BELOW: &str = "Further down the page, out of sight: the reader is busy with another part, so it stayed there. \
+Say it is further down, never that it is showing.";
+const ABOVE: &str = "Further up the page, out of sight: the reader is busy with another part, so it stayed there. \
+Say it is further up, never that it is showing.";
 const PRIVATE_PAGE: &str = "intelligence_book_private";
 const NO_PAGE: &str = "notebook_page_not_found";
 const NOT_ASKED: &str = "notebook_not_asked";
@@ -390,10 +394,13 @@ async fn write<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, wish: Wish) ->
     api.pages_changed(&grant.reader, Some(&done.change), done.touched.clone());
     seen(grant, &done.page);
     let card = &done.page.page;
-    let on_screen = shown(grant, &card.id, &done.change, card.revision).await;
+    let sight = shown(grant, &card.id, &done.change, card.revision).await;
     let mut told = card_told(grant, card);
     told.put("done", true);
-    told.put("onScreen", on_screen);
+    told.put("onScreen", sight == Sight::Showing);
+    if let Some(place) = away(sight) {
+        told.put("where", place);
+    }
     let fresh = done.page.blocks.iter().filter(|block| block.revision > done.base);
     let lines: Vec<Value> = fresh.map(|block| line_json(grant, &done.page, block)).collect();
     told.put("linesNow", lines);
@@ -464,9 +471,17 @@ fn clashed(grant: &TurnGrant, clash: &NotePageConflict, page: &NotePage) -> Answ
     }
 }
 
-async fn shown(grant: &TurnGrant, page: &str, change: &str, revision: i64) -> bool {
+const fn away(sight: Sight) -> Option<&'static str> {
+    match sight {
+        Sight::Below => Some(BELOW),
+        Sight::Above => Some(ABOVE),
+        Sight::Showing | Sight::Unknown => None,
+    }
+}
+
+async fn shown(grant: &TurnGrant, page: &str, change: &str, revision: i64) -> Sight {
     let Some(live) = &grant.live else {
-        return false;
+        return Sight::Unknown;
     };
     let wrote = Wrote {
         page: page.to_owned(),
@@ -503,9 +518,9 @@ async fn undo<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, args: &Argument
         .iter()
         .find(|(page, _)| open.as_ref() == Some(page))
         .or(back.first());
-    let on_screen = match here {
+    let sight = match here {
         Some((page, revision)) => shown(grant, page, &undone.change.id, *revision).await,
-        None => false,
+        None => Sight::Unknown,
     };
     for page in &readable {
         seen(grant, page);
@@ -524,22 +539,25 @@ async fn undo<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, args: &Argument
         .iter()
         .map(|page| card_told(grant, &page.page).into())
         .collect();
+    let mut told = Told(Map::new());
+    told.put("undone", true);
+    told.put("onScreen", sight == Sight::Showing);
+    if let Some(place) = away(sight) {
+        told.put("where", place);
+    }
+    told.put("pages", pages);
+    told.put("pagesRemoved", undone.removed.len());
+    let whole = left.is_empty();
+    told.put("leftAlone", left);
+    told.put("untrusted", UNTRUSTED);
     Ok(Answer {
-        summary: if left.is_empty() {
+        summary: if whole {
             "Undone"
         } else {
             "Undone, except what you changed since"
         }
         .to_owned(),
-        json: json!({
-            "undone": true,
-            "onScreen": on_screen,
-            "pages": pages,
-            "pagesRemoved": undone.removed.len(),
-            "leftAlone": left,
-            "untrusted": UNTRUSTED,
-        })
-        .to_string(),
+        json: Value::from(told).to_string(),
         count: None,
     })
 }

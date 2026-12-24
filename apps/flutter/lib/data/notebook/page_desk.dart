@@ -25,6 +25,7 @@ class PageDesk extends ChangeNotifier {
   final _open = <PageWriter>{};
   Timer? _telling;
   bool _closed = false;
+  Future<bool>? _greeted;
   NotebookHome? _home;
   final _journals = <String, Journal>{};
 
@@ -35,6 +36,11 @@ class PageDesk extends ChangeNotifier {
   Future<NotebookHome> home() async => _home = await remote.home();
   Future<Journal> journal(String book) async =>
       _journals[book] = await remote.journal(book);
+
+  Future<bool> greet() {
+    if (_greeted != null) return Future.value(false);
+    return _greeted = store.firstTime();
+  }
 
   Future<void> resume() async {
     for (final id in await store.unsent()) {

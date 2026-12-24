@@ -10,7 +10,9 @@ import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/notebook/page_desk.dart';
 import 'package:wordperch_playground/data/notebook/page_store.dart';
 import 'package:wordperch_playground/domain/notebook/block.dart';
+import 'package:wordperch_playground/domain/notebook/clear_view.dart';
 import 'package:wordperch_playground/domain/notebook/note_page.dart';
+import 'package:wordperch_playground/domain/notebook/steps.dart';
 import 'package:wordperch_playground/reader/composer/desk.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
@@ -101,15 +103,22 @@ void main() {
     );
     await t.pump(const Duration(seconds: 1));
 
-    Future<void> shows(String change, int revision, String words) async {
-      var said = false;
+    Future<Sight?> lands(String change, int revision) async {
+      Sight? sight;
       unawaited(
-        live.note.shows('p', change, revision).then((shown) => said = shown),
+        live.note.shows('p', change, revision).then((seen) => sight = seen),
       );
-      for (var i = 0; i < 200 && !said; i++) {
+      for (var i = 0; i < 200 && sight == null; i++) {
         await t.pump(const Duration(milliseconds: 16));
       }
-      expect(said, isTrue);
+      return sight;
+    }
+
+    double placeOf(String words) =>
+        t.getRect(find.text(words, findRichText: true).first).top;
+
+    Future<void> shows(String change, int revision, String words) async {
+      expect(await lands(change, revision), Sight.showing);
       final line = t.getRect(find.text(words, findRichText: true).first);
       expect(line.top, greaterThanOrEqualTo(60), reason: words);
       expect(line.bottom, lessThanOrEqualTo(844 - 104), reason: words);
@@ -135,6 +144,46 @@ void main() {
       ...remote.pages['p']!.blocks,
     ]);
     await shows('c2', 3, 'Written at the top');
+
+    const held = 'Line 3 of what is already here';
+    await t.pump(const Duration(seconds: 6));
+    await t.tapAt(t.getCenter(find.text(held, findRichText: true).first));
+    await t.pump(const Duration(milliseconds: 600));
+    const nearby = 'Line 4 of what is already here';
+    final still = placeOf(nearby);
+    remote.elsewhere('p', [
+      ...remote.pages['p']!.blocks,
+      const PageBlock(id: 'three', text: 'Written below', byAgent: true),
+    ]);
+    expect(await lands('c3', 4), Sight.below, reason: 'the reader is typing');
+    await t.pump(const Duration(seconds: 1));
+    expect(placeOf(nearby), still, reason: 'the page never jumps');
+    expect(find.text('Added below'), findsOneWidget);
+    await t.tap(find.text('Added below'));
+    for (var i = 0; i < 120; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+    }
+    expect(placeOf('Written below'), inInclusiveRange(60, 740));
+    expect(find.text('Added below'), findsNothing);
+
+    await t.pump(const Duration(seconds: 3));
+    final finger = await t.startGesture(const Offset(200, 300));
+    await finger.moveBy(const Offset(0, 30));
+    await finger.moveBy(const Offset(0, 60));
+    await t.pump();
+    remote.elsewhere('p', [
+      const PageBlock(id: 'four', text: 'Written above', byAgent: true),
+      ...remote.pages['p']!.blocks,
+    ]);
+    expect(await lands('c4', 5), Sight.above, reason: 'they are scrolling');
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Added above'), findsOneWidget);
+    await finger.up();
+    await t.pump(const Duration(seconds: 3));
+    final writing = pages.open('p')..act(const [RemoveBlock('four')]);
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(const Duration(milliseconds: 600));
+    pages.close(writing);
 
     await t.pumpWidget(const SizedBox());
     pages.close(writer);

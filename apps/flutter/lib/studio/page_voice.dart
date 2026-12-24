@@ -20,6 +20,7 @@ class PageVoice {
   String? _page, _block, _change;
   int _turn = 0, _answer = 0, _wrote = 0;
   Completer<void>? _painted;
+  String? _away;
   bool _listens = false, _talking = false;
 
   static const _script = 3;
@@ -61,6 +62,7 @@ class PageVoice {
         }
         _block = block;
       case 'painted':
+        _away = sent['outOfSight'] as String?;
         if (!(_painted?.isCompleted ?? true)) _painted!.complete();
       case 'listen':
         _listens = true;
@@ -178,10 +180,16 @@ class PageVoice {
     }
     if (!_talking) return;
     final answer = ++_answer;
+    final told = switch (_away) {
+      'below' => 'I added it further down the page.',
+      'above' => 'I added it further up the page.',
+      _ => turn.answer,
+    };
+    _away = null;
     _say({'type': 'speaking', 'answer': answer});
-    final long = turn.answer.length * 62;
+    final long = told.length * 62;
     _tell(_hum(long));
-    final words = turn.answer.split(' ');
+    final words = told.split(' ');
     for (final (i, word) in words.indexed) {
       _in(
         i * 90,
@@ -197,7 +205,7 @@ class PageVoice {
       () => _say({
         'type': 'answer',
         'answer': answer,
-        'text': turn.answer,
+        'text': told,
         'final': true,
       }),
     );

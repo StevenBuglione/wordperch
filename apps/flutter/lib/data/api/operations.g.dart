@@ -114,22 +114,49 @@ enum Operation {
   capabilities('GET', '/api/v2/capabilities'),
   listProviders('GET', '/api/v2/providers'),
   readEditionEnrichments('GET', '/api/v2/editions/{edition}/enrichments'),
-  editEditionEnrichment('PATCH', '/api/v2/editions/{edition}/enrichments/{field}'),
+  editEditionEnrichment(
+    'PATCH',
+    '/api/v2/editions/{edition}/enrichments/{field}',
+  ),
   readWebSharedPlayback('GET', '/api/v2/editions/{edition}/shared-reading'),
   startSharedPlayback('POST', '/api/v2/editions/{edition}/shared-reading'),
   stopSharedPlayback('DELETE', '/api/v2/editions/{edition}/shared-reading'),
   readWebSharedText('GET', '/api/v2/editions/{edition}/shared-reading/text'),
-  commandWebSharedPlayback('POST', '/api/v2/editions/{edition}/shared-reading/commands'),
+  commandWebSharedPlayback(
+    'POST',
+    '/api/v2/editions/{edition}/shared-reading/commands',
+  ),
   shareReadingWord('POST', '/api/v2/editions/{edition}/display'),
   updateDisplayWord('PUT', '/api/v2/editions/{edition}/display'),
-  exportCheckpointRecovery('POST', '/api/v2/editions/{edition}/checkpoint-recovery/export'),
-  previewCheckpointRecovery('POST', '/api/v2/editions/{edition}/checkpoint-recovery/preview'),
-  restoreCheckpointRecovery('POST', '/api/v2/editions/{edition}/checkpoint-recovery/restore'),
+  exportCheckpointRecovery(
+    'POST',
+    '/api/v2/editions/{edition}/checkpoint-recovery/export',
+  ),
+  previewCheckpointRecovery(
+    'POST',
+    '/api/v2/editions/{edition}/checkpoint-recovery/preview',
+  ),
+  restoreCheckpointRecovery(
+    'POST',
+    '/api/v2/editions/{edition}/checkpoint-recovery/restore',
+  ),
   getPublicationMetadata('GET', '/api/v2/editions/{edition}/publication'),
-  exportPublicationMetadata('GET', '/api/v2/editions/{edition}/publication/export'),
-  studyNoteHistory('GET', '/api/v2/editions/{edition}/study-notes/{note}/history'),
-  changeStudyNote('POST', '/api/v2/editions/{edition}/study-notes/{note}/revisions'),
-  downloadStudyNoteMarkdown('GET', '/api/v2/editions/{edition}/study-notes/{note}/markdown'),
+  exportPublicationMetadata(
+    'GET',
+    '/api/v2/editions/{edition}/publication/export',
+  ),
+  studyNoteHistory(
+    'GET',
+    '/api/v2/editions/{edition}/study-notes/{note}/history',
+  ),
+  changeStudyNote(
+    'POST',
+    '/api/v2/editions/{edition}/study-notes/{note}/revisions',
+  ),
+  downloadStudyNoteMarkdown(
+    'GET',
+    '/api/v2/editions/{edition}/study-notes/{note}/markdown',
+  ),
   listStudyNotes('GET', '/api/v2/editions/{edition}/study-notes'),
   saveStudyNote('POST', '/api/v2/editions/{edition}/study-notes'),
   latestStudyJob('GET', '/api/v2/editions/{edition}/study-jobs'),
@@ -138,7 +165,10 @@ enum Operation {
   readEvidence('GET', '/api/v2/editions/{edition}/read-ranges'),
   acknowledgeReading('POST', '/api/v2/editions/{edition}/read-ranges'),
   startReadingWriter('POST', '/api/v2/editions/{edition}/read-ranges/writer'),
-  releaseReadingWriter('DELETE', '/api/v2/editions/{edition}/read-ranges/writer/{epoch}'),
+  releaseReadingWriter(
+    'DELETE',
+    '/api/v2/editions/{edition}/read-ranges/writer/{epoch}',
+  ),
   getCheckpoint('GET', '/api/v2/editions/{edition}/progress'),
   saveCheckpoint('PUT', '/api/v2/editions/{edition}/progress'),
   readingManifest('GET', '/api/v2/editions/{edition}/manifest'),
@@ -150,7 +180,10 @@ enum Operation {
   readBlock('GET', '/api/v2/editions/{edition}/blocks/{id}'),
   readerChapterMarkup('GET', '/api/v2/editions/{edition}/markup'),
   readerBookImage('GET', '/api/v2/editions/{edition}/image'),
-  getEditionsEditionReadRangesReach('GET', '/api/v2/editions/{edition}/read-ranges/reach'),
+  getEditionsEditionReadRangesReach(
+    'GET',
+    '/api/v2/editions/{edition}/read-ranges/reach',
+  ),
   getCompletedChapters('GET', '/api/v2/editions/{edition}/chapters'),
   completeChapter('POST', '/api/v2/editions/{edition}/chapters/complete'),
   createMetadataBatch('POST', '/api/v2/metadata/batches'),
@@ -206,12 +239,21 @@ enum Operation {
   displayAddBookmark('POST', '/api/v2/display/books/{id}/bookmarks'),
   displayDeleteBookmark('DELETE', '/api/v2/display/bookmarks/{bookmark}'),
   displayRecapScopes('GET', '/api/v2/display/books/{id}/recap-scopes'),
-  displayStudyPrepare('POST', '/api/v2/display/books/{id}/intelligence/prepare'),
+  displayStudyPrepare(
+    'POST',
+    '/api/v2/display/books/{id}/intelligence/prepare',
+  ),
   displaySaveParagraph('POST', '/api/v2/display/books/{id}/intelligence/save'),
-  displayStudyRestore('POST', '/api/v2/display/books/{id}/intelligence/restore'),
+  displayStudyRestore(
+    'POST',
+    '/api/v2/display/books/{id}/intelligence/restore',
+  ),
   displayStudyRun('POST', '/api/v2/display/books/{id}/intelligence/run'),
   displayStudyStatus('GET', '/api/v2/display/intelligence/operations/{id}'),
-  displayStudyCancel('POST', '/api/v2/display/intelligence/operations/{id}/cancel'),
+  displayStudyCancel(
+    'POST',
+    '/api/v2/display/intelligence/operations/{id}/cancel',
+  ),
   displaySpeech('GET', '/api/v2/display/me/speech'),
   displaySpeechVoices('GET', '/api/v2/display/me/speech/{speaker}/voices'),
   displayReadSpeech('POST', '/api/v2/display/me/speech/{speaker}/readings'),
@@ -251,7 +293,10 @@ enum Operation {
   displayStartOver('POST', '/api/v2/display/me/books/{id}/start-over'),
   displayXray('GET', '/api/v2/display/books/{id}/xray'),
   displayXrayPerson('GET', '/api/v2/display/books/{id}/xray/person'),
-  displayRequestXrayDescription('POST', '/api/v2/display/books/{id}/xray/person'),
+  displayRequestXrayDescription(
+    'POST',
+    '/api/v2/display/books/{id}/xray/person',
+  ),
   displayReadingLists('GET', '/api/v2/display/me/lists'),
   displayReadingList('GET', '/api/v2/display/me/lists/{list}'),
   displayReorderUpNext('PUT', '/api/v2/display/me/up-next'),
@@ -260,24 +305,63 @@ enum Operation {
   displayNextIssue('GET', '/api/v2/display/books/{id}/next-issue'),
   displayBookNotes('GET', '/api/v2/display/books/{id}/notes'),
   postDisplayBooksIdNotes('POST', '/api/v2/display/books/{id}/notes'),
-  postDisplayBooksIdNoteDrafts('POST', '/api/v2/display/books/{id}/note-drafts'),
-  postDisplayBooksIdReadToPlace('POST', '/api/v2/display/books/{id}/read-to-place'),
+  postDisplayBooksIdNoteDrafts(
+    'POST',
+    '/api/v2/display/books/{id}/note-drafts',
+  ),
+  postDisplayBooksIdReadToPlace(
+    'POST',
+    '/api/v2/display/books/{id}/read-to-place',
+  ),
   postDisplayBooksIdOpen('POST', '/api/v2/display/books/{id}/open'),
-  getDisplayEditionsEditionSection('GET', '/api/v2/display/editions/{edition}/section'),
-  putDisplayEditionsEditionProgress('PUT', '/api/v2/display/editions/{edition}/progress'),
-  getDisplayEditionsEditionProgress('GET', '/api/v2/display/editions/{edition}/progress'),
-  getDisplayEditionsEditionReadRangesReach('GET', '/api/v2/display/editions/{edition}/read-ranges/reach'),
-  postDisplayEditionsEditionReadRanges('POST', '/api/v2/display/editions/{edition}/read-ranges'),
-  postDisplayEditionsEditionReadRangesWriter('POST', '/api/v2/display/editions/{edition}/read-ranges/writer'),
-  deleteDisplayEditionsEditionReadRangesWriterEpoch('DELETE', '/api/v2/display/editions/{edition}/read-ranges/writer/{epoch}'),
+  getDisplayEditionsEditionSection(
+    'GET',
+    '/api/v2/display/editions/{edition}/section',
+  ),
+  putDisplayEditionsEditionProgress(
+    'PUT',
+    '/api/v2/display/editions/{edition}/progress',
+  ),
+  getDisplayEditionsEditionProgress(
+    'GET',
+    '/api/v2/display/editions/{edition}/progress',
+  ),
+  getDisplayEditionsEditionReadRangesReach(
+    'GET',
+    '/api/v2/display/editions/{edition}/read-ranges/reach',
+  ),
+  postDisplayEditionsEditionReadRanges(
+    'POST',
+    '/api/v2/display/editions/{edition}/read-ranges',
+  ),
+  postDisplayEditionsEditionReadRangesWriter(
+    'POST',
+    '/api/v2/display/editions/{edition}/read-ranges/writer',
+  ),
+  deleteDisplayEditionsEditionReadRangesWriterEpoch(
+    'DELETE',
+    '/api/v2/display/editions/{edition}/read-ranges/writer/{epoch}',
+  ),
   putDisplayNow('PUT', '/api/v2/display/now'),
-  getDisplayCompletedChapters('GET', '/api/v2/display/editions/{edition}/chapters'),
-  displayCompleteChapter('POST', '/api/v2/display/editions/{edition}/chapters/complete'),
+  getDisplayCompletedChapters(
+    'GET',
+    '/api/v2/display/editions/{edition}/chapters',
+  ),
+  displayCompleteChapter(
+    'POST',
+    '/api/v2/display/editions/{edition}/chapters/complete',
+  ),
   displayChapterDebrief('GET', '/api/v2/display/books/{id}/debrief'),
   displayPdfLayout('GET', '/api/v2/display/editions/{edition}/pages'),
-  displayPdfWords('GET', '/api/v2/display/editions/{edition}/pages/{page}/words'),
+  displayPdfWords(
+    'GET',
+    '/api/v2/display/editions/{edition}/pages/{page}/words',
+  ),
   displayPdfPage('GET', '/api/v2/display/editions/{edition}/pages/{page}'),
-  displayReaderChapterMarkup('GET', '/api/v2/display/editions/{edition}/markup'),
+  displayReaderChapterMarkup(
+    'GET',
+    '/api/v2/display/editions/{edition}/markup',
+  ),
   displayReaderBookImage('GET', '/api/v2/display/editions/{edition}/image'),
   listDisplays('GET', '/api/v2/devices'),
   revokeDisplay('DELETE', '/api/v2/devices/{id}'),
@@ -303,7 +387,10 @@ enum Operation {
   signOutMyDevice('DELETE', '/api/v2/me/devices/{id}'),
   testMyDevice('POST', '/api/v2/me/devices/{id}/test'),
   adminReaderDevices('GET', '/api/v2/admin/readers/{id}/devices'),
-  adminSignOutReaderDevice('DELETE', '/api/v2/admin/readers/{id}/devices/{device}'),
+  adminSignOutReaderDevice(
+    'DELETE',
+    '/api/v2/admin/readers/{id}/devices/{device}',
+  ),
   adminAccess('GET', '/api/v2/me/admin'),
   createAdminAccount('POST', '/api/v2/me/admin/account'),
   openAdmin('POST', '/api/v2/me/admin/open'),
@@ -349,7 +436,10 @@ enum Operation {
   listProviderGrants('GET', '/api/v2/admin/local-provider/grants'),
   changeProviderGrant('PUT', '/api/v2/admin/local-provider/grants/{id}'),
   previewSourceReplacement('POST', '/api/v2/admin/library/replacement/preview'),
-  activateSourceReplacement('POST', '/api/v2/admin/library/replacement/activate'),
+  activateSourceReplacement(
+    'POST',
+    '/api/v2/admin/library/replacement/activate',
+  ),
   setupProgress('GET', '/api/v2/admin/setup'),
   changeSetup('POST', '/api/v2/admin/setup'),
   inviteReader('POST', '/api/v2/admin/reader-invitations'),
@@ -377,17 +467,32 @@ enum Operation {
   adminOverview('GET', '/api/v2/admin/overview'),
   adminAgentRuntime('GET', '/api/v2/admin/agent-runtime'),
   adminUpdateAgentImage('POST', '/api/v2/admin/agent-runtime/{program}/update'),
-  adminRollBackAgentImage('POST', '/api/v2/admin/agent-runtime/{program}/rollback'),
-  adminSetAgentRecipeRegistry('PUT', '/api/v2/admin/agent-runtime/recipe-registry'),
-  adminForgetAgentRecipeRegistry('DELETE', '/api/v2/admin/agent-runtime/recipe-registry'),
-  adminApproveAgentDownload('PUT', '/api/v2/admin/agent-runtime/{program}/downloads'),
+  adminRollBackAgentImage(
+    'POST',
+    '/api/v2/admin/agent-runtime/{program}/rollback',
+  ),
+  adminSetAgentRecipeRegistry(
+    'PUT',
+    '/api/v2/admin/agent-runtime/recipe-registry',
+  ),
+  adminForgetAgentRecipeRegistry(
+    'DELETE',
+    '/api/v2/admin/agent-runtime/recipe-registry',
+  ),
+  adminApproveAgentDownload(
+    'PUT',
+    '/api/v2/admin/agent-runtime/{program}/downloads',
+  ),
   adminReaders('GET', '/api/v2/admin/readers'),
   adminIntelligenceUsage('GET', '/api/v2/admin/intelligence/usage'),
   adminReaderPermissions('GET', '/api/v2/admin/readers/{id}/permissions'),
   changeAdminReaderPermissions('PUT', '/api/v2/admin/readers/{id}/permissions'),
   useGroupPermissions('DELETE', '/api/v2/admin/readers/{id}/permissions'),
   setReaderSignInEmail('PUT', '/api/v2/admin/readers/{id}/sign-in'),
-  unlinkReaderProviderAccount('DELETE', '/api/v2/admin/readers/{id}/sign-in/oidc'),
+  unlinkReaderProviderAccount(
+    'DELETE',
+    '/api/v2/admin/readers/{id}/sign-in/oidc',
+  ),
   adminSignIn('GET', '/api/v2/admin/sign-in'),
   setAdminSignIn('PUT', '/api/v2/admin/sign-in'),
   removeAdminSignIn('DELETE', '/api/v2/admin/sign-in'),
@@ -423,8 +528,14 @@ enum Operation {
   getAdminCuratorGrants('GET', '/api/v2/admin/curator-grants'),
   putAdminCuratorGrantsId('PUT', '/api/v2/admin/curator-grants/{id}'),
   getAdminMetadataJobs('GET', '/api/v2/admin/metadata/jobs'),
-  postAdminMetadataJobsIdCancel('POST', '/api/v2/admin/metadata/jobs/{id}/cancel'),
-  postAdminMetadataJobsIdRetry('POST', '/api/v2/admin/metadata/jobs/{id}/retry'),
+  postAdminMetadataJobsIdCancel(
+    'POST',
+    '/api/v2/admin/metadata/jobs/{id}/cancel',
+  ),
+  postAdminMetadataJobsIdRetry(
+    'POST',
+    '/api/v2/admin/metadata/jobs/{id}/retry',
+  ),
   getAdminPlugins('GET', '/api/v2/admin/plugins'),
   adminInstallPlugin('POST', '/api/v2/admin/plugins'),
   setPluginDeveloper('PUT', '/api/v2/admin/plugin-developer'),
@@ -432,8 +543,14 @@ enum Operation {
   pluginRegistriesList('GET', '/api/v2/admin/plugin-registries'),
   pluginRegistryAdd('POST', '/api/v2/admin/plugin-registries'),
   pluginRegistryRemove('DELETE', '/api/v2/admin/plugin-registries/{registry}'),
-  pluginRegistryListing('GET', '/api/v2/admin/plugin-registries/{registry}/listing'),
-  pluginRegistryInstall('POST', '/api/v2/admin/plugin-registries/{registry}/install'),
+  pluginRegistryListing(
+    'GET',
+    '/api/v2/admin/plugin-registries/{registry}/listing',
+  ),
+  pluginRegistryInstall(
+    'POST',
+    '/api/v2/admin/plugin-registries/{registry}/install',
+  ),
   adminPluginApprove('POST', '/api/v2/admin/plugins/{id}/approve'),
   adminPluginEnable('POST', '/api/v2/admin/plugins/{id}/enable'),
   adminPluginDisable('POST', '/api/v2/admin/plugins/{id}/disable'),
@@ -446,7 +563,10 @@ enum Operation {
   setPluginUpdates('PUT', '/api/v2/admin/plugin-updates'),
   updateAllPlugins('POST', '/api/v2/admin/plugin-updates'),
   updatePlugin('POST', '/api/v2/admin/plugin-updates/{kind}/{id}/update'),
-  postponePluginUpdate('POST', '/api/v2/admin/plugin-updates/{kind}/{id}/later'),
+  postponePluginUpdate(
+    'POST',
+    '/api/v2/admin/plugin-updates/{kind}/{id}/later',
+  ),
   goBackPluginUpdate('POST', '/api/v2/admin/plugin-updates/{kind}/{id}/back'),
   readerHome('GET', '/api/v2/home'),
   readerAuthors('GET', '/api/v2/authors'),
@@ -505,7 +625,10 @@ enum Operation {
   postNotesNoteLeave('POST', '/api/v2/notes/{note}/leave'),
   getNotesSuggestions('GET', '/api/v2/notes/suggestions'),
   postNotesSuggestionsAccept('POST', '/api/v2/notes/suggestions/accept'),
-  postNotesSuggestionsSuggestionSkip('POST', '/api/v2/notes/suggestions/{suggestion}/skip'),
+  postNotesSuggestionsSuggestionSkip(
+    'POST',
+    '/api/v2/notes/suggestions/{suggestion}/skip',
+  ),
   getNotesNoteRevisions('GET', '/api/v2/notes/{note}/revisions'),
   postNotesNoteRestore('POST', '/api/v2/notes/{note}/restore'),
   readerGradeCard('POST', '/api/v2/notebook/review'),
@@ -547,7 +670,8 @@ enum WebSocketRoute {
 }
 
 Operation forDisplay(Operation operation) {
-  if (operation.path == '/api/v2/display' || operation.path.startsWith('/api/v2/display/')) {
+  if (operation.path == '/api/v2/display' ||
+      operation.path.startsWith('/api/v2/display/')) {
     return operation;
   }
   return switch (operation) {
@@ -593,16 +717,20 @@ Operation forDisplay(Operation operation) {
     Operation.readerReadingList => Operation.displayReadingList,
     Operation.readerReorderUpNext => Operation.displayReorderUpNext,
     Operation.listCredentials => Operation.listDisplayCredentials,
-    Operation.acknowledgeReading => Operation.postDisplayEditionsEditionReadRanges,
-    Operation.startReadingWriter => Operation.postDisplayEditionsEditionReadRangesWriter,
-    Operation.releaseReadingWriter => Operation.deleteDisplayEditionsEditionReadRangesWriterEpoch,
+    Operation.acknowledgeReading =>
+      Operation.postDisplayEditionsEditionReadRanges,
+    Operation.startReadingWriter =>
+      Operation.postDisplayEditionsEditionReadRangesWriter,
+    Operation.releaseReadingWriter =>
+      Operation.deleteDisplayEditionsEditionReadRangesWriterEpoch,
     Operation.getCheckpoint => Operation.getDisplayEditionsEditionProgress,
     Operation.readerPdfLayout => Operation.displayPdfLayout,
     Operation.readerPdfPage => Operation.displayPdfPage,
     Operation.readerPdfWords => Operation.displayPdfWords,
     Operation.readerChapterMarkup => Operation.displayReaderChapterMarkup,
     Operation.readerBookImage => Operation.displayReaderBookImage,
-    Operation.getEditionsEditionReadRangesReach => Operation.getDisplayEditionsEditionReadRangesReach,
+    Operation.getEditionsEditionReadRangesReach =>
+      Operation.getDisplayEditionsEditionReadRangesReach,
     Operation.getCompletedChapters => Operation.getDisplayCompletedChapters,
     Operation.completeChapter => Operation.displayCompleteChapter,
     Operation.reportDiagnostics => Operation.displayReportDiagnostics,
@@ -623,7 +751,8 @@ Operation forDisplay(Operation operation) {
     Operation.readerAsk => Operation.displayAsk,
     Operation.readerXray => Operation.displayXray,
     Operation.readerXrayPerson => Operation.displayXrayPerson,
-    Operation.readerRequestXrayDescription => Operation.displayRequestXrayDescription,
+    Operation.readerRequestXrayDescription =>
+      Operation.displayRequestXrayDescription,
     Operation.postBooksIdReadToPlace => Operation.postDisplayBooksIdReadToPlace,
     Operation.getBooksIdDebrief => Operation.displayChapterDebrief,
     Operation.readerHome => Operation.displayHome,
@@ -653,7 +782,9 @@ Operation? operationFor(String method, String path) {
     if (template.length != segments.length) continue;
     var matches = true;
     for (var i = 0; i < template.length && matches; i++) {
-      matches = template[i].startsWith('{') ? segments[i].isNotEmpty : template[i] == segments[i];
+      matches = template[i].startsWith('{')
+          ? segments[i].isNotEmpty
+          : template[i] == segments[i];
     }
     if (matches) return operation;
   }

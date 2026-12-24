@@ -67,11 +67,20 @@ async fn asks(spoken: &Spoken, tool: &'static str, arguments: Value) -> Value {
 
 impl Spoken {
     async fn writes(&mut self, tool: &'static str, arguments: Value) -> (Value, Value) {
+        self.lands(tool, arguments, json!({})).await
+    }
+
+    async fn lands(&mut self, tool: &'static str, arguments: Value, place: Value) -> (Value, Value) {
         let writing = self.calls(tool, &arguments);
         let wrote = self.until("wrote").await.pop().unwrap();
         tokio::time::sleep(Duration::from_millis(50)).await;
         assert!(!writing.is_finished(), "the agent waits until it is on screen");
-        self.app(json!({"type": "painted", "number": wrote["number"]})).await;
+        let mut painted = json!({"type": "painted", "number": wrote["number"]});
+        painted
+            .as_object_mut()
+            .unwrap()
+            .extend(place.as_object().unwrap().clone());
+        self.app(painted).await;
         (wrote, writing.await.unwrap()["structuredContent"].clone())
     }
 }
@@ -112,6 +121,32 @@ async fn what_the_reader_says_is_on_the_open_page_before_the_agent_says_so_and_c
     let (_, undone) = spoken.writes("undo_page_change", json!({})).await;
     assert_eq!((&undone["undone"], &undone["leftAlone"]), (&json!(true), &json!([])));
     assert_eq!(texts(&spoken), ["Mara is hiding something."]);
+}
+
+#[tokio::test]
+async fn the_agent_is_told_when_a_note_landed_where_the_reader_is_not_looking() {
+    let mut spoken = on_the_page().await;
+    spoken.reader_says("I think Mara already knew about the lantern.").await;
+    spoken.agent(WorkState::Started).await;
+    let write = json!({"changes": [{"do": "add", "text": "Mara already knew about the lantern."}]});
+    let (_, told) = spoken
+        .lands("change_page", write.clone(), json!({"outOfSight": "below"}))
+        .await;
+    assert_eq!((&told["done"], &told["onScreen"]), (&json!(true), &json!(false)));
+    let place = told["where"].as_str().unwrap();
+    assert!(place.starts_with("Further down the page"), "{place}");
+
+    let (_, told) = spoken.writes("change_page", write).await;
+    assert_eq!((&told["onScreen"], told.get("where")), (&json!(true), None));
+    spoken.agent(WorkState::Finished).await;
+
+    spoken.reader_says("Undo that.").await;
+    spoken.agent(WorkState::Started).await;
+    let (_, undone) = spoken
+        .lands("undo_page_change", json!({}), json!({"outOfSight": "above"}))
+        .await;
+    assert_eq!((&undone["undone"], &undone["onScreen"]), (&json!(true), &json!(false)));
+    assert!(undone["where"].as_str().unwrap().starts_with("Further up the page"));
 }
 
 #[tokio::test]

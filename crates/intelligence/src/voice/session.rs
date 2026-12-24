@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use tokio::sync::{mpsc, watch};
 use wordperch_harness_api::{Input, Outcome, Output, Problem, Questions, WorkState};
 use wordperch_signals::{Trace, current};
-use wordperch_voice_api::{About, Behind, Talking};
+use wordperch_voice_api::{About, Behind, Sight, Talking};
 
 use acting::Acting;
 use answers::Answers;
@@ -385,7 +385,13 @@ impl Live<'_> {
             }
             Some("painted") => {
                 if let Some(number) = whole(&message, "number").and_then(|n| u32::try_from(n).ok()) {
-                    self.board.painted(number);
+                    let sight = match string(&message, "outOfSight").as_deref() {
+                        None => Sight::Showing,
+                        Some("above") => Sight::Above,
+                        Some("below") => Sight::Below,
+                        Some(_) => Sight::Unknown,
+                    };
+                    self.board.painted(number, sight);
                 }
             }
             Some("replies") => self.spoken = string(&message, "mode").as_deref() != Some("text"),

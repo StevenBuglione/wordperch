@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 pub use messages::{VoiceClientMessage, VoiceServerMessage};
 pub use open::VoiceOpen;
-pub use pages::{VoicePage, VoicePainted, VoiceWrote};
+pub use pages::{VoiceOutOfSight, VoicePage, VoicePainted, VoiceWrote};
 
 use super::{AiPart, AiPartSource};
 use crate::wire::{Value, Wire};

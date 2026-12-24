@@ -8,7 +8,7 @@ use wordperch_harness_api::{Input, VoiceFunction, WorkState};
 use wordperch_intelligence_api::providers::task::Aloud;
 use wordperch_intelligence_api::voice::session::{Backing, Question};
 use wordperch_signals::Trace;
-use wordperch_voice_api::{Asked, LiveTool, LiveTools, OpenPage, Pending, Said, Unmet, Wrote};
+use wordperch_voice_api::{Asked, LiveTool, LiveTools, OpenPage, Pending, Said, Sight, Unmet, Wrote};
 
 use crate::voice::board::Board;
 use crate::voice::{Doing, work};
@@ -63,7 +63,7 @@ impl LiveTools for Turn {
         self.board.said()
     }
 
-    fn wrote(&self, wrote: Wrote) -> Pending<'static, bool> {
+    fn wrote(&self, wrote: Wrote) -> Pending<'static, Sight> {
         self.board.wrote(wrote)
     }
 

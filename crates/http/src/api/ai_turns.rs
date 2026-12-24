@@ -7,7 +7,7 @@ use wordperch_intelligence_api::tasks::model::{ToolCall, ToolState};
 use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::tools::{Offers, Tool, Tools as _};
 use wordperch_mcp_api::turn::{
-    self, Asked, Live, LivePages, OpenPage, Said, Soon, ToolEvent, TurnBudget, TurnFor, Unmet, Wrote,
+    self, Asked, Live, LivePages, OpenPage, Said, Sight, Soon, ToolEvent, TurnBudget, TurnFor, Unmet, Wrote,
 };
 use wordperch_voice_api::LiveTools;
 
@@ -64,11 +64,19 @@ impl LivePages for OnScreen {
         })
     }
 
-    fn wrote(&self, wrote: Wrote) -> Soon<bool> {
-        self.0.wrote(wordperch_voice_api::Wrote {
+    fn wrote(&self, wrote: Wrote) -> Soon<Sight> {
+        let seen = self.0.wrote(wordperch_voice_api::Wrote {
             page: wrote.page,
             change: wrote.change,
             revision: wrote.revision,
+        });
+        Box::pin(async move {
+            match seen.await {
+                wordperch_voice_api::Sight::Unknown => Sight::Unknown,
+                wordperch_voice_api::Sight::Showing => Sight::Showing,
+                wordperch_voice_api::Sight::Above => Sight::Above,
+                wordperch_voice_api::Sight::Below => Sight::Below,
+            }
         })
     }
 

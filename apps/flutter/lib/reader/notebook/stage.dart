@@ -80,6 +80,13 @@ class NotebookStageState extends State<NotebookStage> {
     return false;
   }
 
+  bool front() {
+    final deep = book != null || search.open;
+    if (search.open) search.stop();
+    if (book != null) setState(() => book = null);
+    return deep;
+  }
+
   void write([String? about]) =>
       unawaited(openNotePage(context, widget.doors, book: about ?? book?.book));
 

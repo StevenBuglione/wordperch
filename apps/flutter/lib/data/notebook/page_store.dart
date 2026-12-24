@@ -12,6 +12,7 @@ class PageStore {
   final QueueStore? store;
   final String owner;
 
+  late final _hint = 'notebook.hint.$owner';
   late final _index = 'notebook.unsent.$owner';
   String _base(String id) => 'notebook.page.$owner.$id';
   String _steps(String id) => 'notebook.steps.$owner.$id';
@@ -28,6 +29,19 @@ class PageStore {
     } on FormatException {
       return null;
     }
+  }
+
+  Future<bool> firstTime() async {
+    var first = store == null;
+    try {
+      await store?.access([_hint], (bucket) {
+        first = bucket[_hint] == null;
+        bucket[_hint] = 'seen';
+      });
+    } on Object catch (_) {
+      return false;
+    }
+    return first;
   }
 
   Future<List<String>> unsent() async {

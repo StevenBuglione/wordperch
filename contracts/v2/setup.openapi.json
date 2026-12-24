@@ -19305,6 +19305,11 @@
           }
         }
       },
+      "VoiceOutOfSight": {
+        "type": "string",
+        "description": "Which way the reader has to scroll to see a change.",
+        "enum": ["above", "below"]
+      },
       "VoiceOutcome": {
         "type": "object",
         "description": "What became of an action. `done`: the reader app moved, paused or started. `saved`: stored and read back. `already`: that bookmark was there. `undone`, `dismissed`: nothing is kept. `edge`: already at the `first` or `last` passage or chapter. `failed`: nothing happened, with a safe code as the reason.",
@@ -19335,9 +19340,16 @@
       },
       "VoicePainted": {
         "type": "object",
-        "description": "The `wrote` with this number, and every one before it, is on screen.",
+        "description": "The `wrote` with this number, and every one before it, is on the page.",
         "required": ["type", "number"],
-        "properties": {"type": {"type": "string", "const": "painted"}, "number": {"type": "integer"}}
+        "properties": {
+          "type": {"type": "string", "const": "painted"},
+          "number": {"type": "integer"},
+          "outOfSight": {
+            "$ref": "#/components/schemas/VoiceOutOfSight",
+            "description": "Where this one is when the reader can't see it, because they were typing or scrolling and the page stayed where it was. Absent when it is on screen. The agent then says where it is and not that it is showing."
+          }
+        }
       },
       "VoicePerformed": {
         "type": "object",
@@ -19665,7 +19677,7 @@
       },
       "VoiceWrote": {
         "type": "object",
-        "description": "The agent changed a notebook page, or undid such a change. The app reads the page again if it is open and answers with `painted` once it is on screen. The agent says it is done only then.",
+        "description": "The agent changed a notebook page, or undid such a change. The app reads the page again if it is open and answers with `painted` once it is drawn. The agent says it is done only then.",
         "required": ["type", "number", "page", "change", "revision"],
         "properties": {
           "type": {"type": "string", "const": "wrote"},

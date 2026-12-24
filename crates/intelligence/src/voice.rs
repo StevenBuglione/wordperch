@@ -71,7 +71,8 @@ const PAGES: &str = "The reader can have a page of their notebook open while the
 page: read it with read_page before anything else, and \"this\" or \"that line\" is the line it says they have chosen. When they \
 tell you something for the page, write it there at once with change_page. Put it where it belongs, in clear sentences that keep \
 what they meant, under a short heading when there is enough for one, and tidy what is already there only when they ask. They \
-watch the page as you write, so never read it back: say in a few words what you did, and only once the tool says it is done. \
+watch the page as you write, so never read it back: say in a few words what you did, and only once the tool says it is done. When the \
+tool says it is further down or up the page, tell them that, and don't say they can see it. \
 Then you may ask one short question about something the notes leave open. When they only ask you something, answer it and \
 write nothing.";
 const CHATS: &str = "The part below about the reader's chats is a record of other chats with this same reader about this \

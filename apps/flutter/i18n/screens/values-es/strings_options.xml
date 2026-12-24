@@ -283,8 +283,8 @@
     <string name="options_privacy_verify_failed">No se pudo verificar la privacidad. Comprueba tu conexión.</string>
     <string name="options_privacy_keep_private">Mantener este libro privado</string>
     <string name="options_privacy_confirm">¿Volver a permitir la IA personal para este libro? Cambiar este ajuste no envía nada.</string>
-    <string name="options_privacy_on_note">En tu perfil, para este libro solo están disponibles las fuentes y los modelos de este servidor.</string>
-    <string name="options_privacy_off_note">Actívalo para bloquear la IA personal para este libro en todos tus dispositivos.</string>
+    <string name="options_privacy_on_note">En tu perfil, para este libro solo están disponibles las fuentes y los modelos de este servidor. Las notas que WordPerch ordenó a partir de él ya no están. Las escritas en un chat o hablando siguen aquí, pero la IA no puede verlas.</string>
+    <string name="options_privacy_off_note">Actívalo para bloquear la IA personal para este libro en todos tus dispositivos. Se eliminarán las notas que WordPerch ordenó a partir de él. Las escritas en un chat o hablando se quedan, pero la IA no puede verlas.</string>
     <string name="options_privacy_use_usual">Usar los ajustes habituales</string>
     <string name="options_privacy_check">Comprobar la privacidad</string>
     <string name="options_privacy_checking">Comprobando la privacidad…</string>

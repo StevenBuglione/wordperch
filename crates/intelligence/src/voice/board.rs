@@ -7,7 +7,7 @@ use tokio::sync::{Notify, watch};
 use wordperch_core::utf16;
 use wordperch_harness_api::{Input, WorkState};
 use wordperch_intelligence_api::voice::Pages;
-use wordperch_voice_api::{Asked, LiveTool, LiveTools, OpenPage, Pending, Said, Talking, Unmet, Wrote};
+use wordperch_voice_api::{Asked, LiveTool, LiveTools, OpenPage, Pending, Said, Sight, Talking, Unmet, Wrote};
 
 use words::Words;
 
@@ -23,6 +23,19 @@ const OPENED: &str = "The reader has just opened a page of their notebook. The a
 const CLOSED: &str = "The reader has just left the page of their notebook.";
 const MOST_TURNS: u32 = 60;
 const WORK: [&str; 3] = ["show", "thinking", "step"];
+
+#[derive(Debug, Default)]
+struct Painted {
+    last: u32,
+    away: Vec<(u32, Sight)>,
+}
+
+impl Painted {
+    fn sight(&self, number: u32) -> Sight {
+        let away = self.away.iter().find(|(known, _)| *known == number);
+        away.map_or(Sight::Showing, |(_, sight)| *sight)
+    }
+}
 
 #[derive(Debug)]
 struct State {
@@ -44,7 +57,7 @@ pub(super) struct Board {
     words: watch::Sender<Words>,
     pages: Mutex<Pages>,
     wrote: AtomicU32,
-    painted: watch::Sender<u32>,
+    painted: watch::Sender<Painted>,
     pub(super) tools: Tools,
 }
 
@@ -73,7 +86,7 @@ impl Board {
             words: watch::Sender::new(Words::default()),
             pages: Mutex::new(pages),
             wrote: AtomicU32::new(0),
-            painted: watch::Sender::new(0),
+            painted: watch::Sender::new(Painted::default()),
             tools: Tools::default(),
         }
     }
@@ -101,11 +114,19 @@ impl Board {
         }
     }
 
-    pub(super) fn painted(&self, number: u32) {
-        self.painted.send_if_modified(|last| {
-            let newer = number > *last;
-            *last = number.max(*last);
-            newer
+    pub(super) fn painted(&self, number: u32, sight: Sight) {
+        if number > self.wrote.load(Ordering::Acquire) {
+            return;
+        }
+        self.painted.send_if_modified(|painted| {
+            if number <= painted.last {
+                return false;
+            }
+            painted.last = number;
+            if sight != Sight::Showing {
+                painted.away.push((number, sight));
+            }
+            true
         });
     }
 
@@ -324,13 +345,13 @@ impl LiveTools for Board {
         })
     }
 
-    fn wrote(&self, wrote: Wrote) -> Pending<'static, bool> {
+    fn wrote(&self, wrote: Wrote) -> Pending<'static, Sight> {
         let (follows, open) = {
             let pages = self.pages();
             (pages.follows, pages.page.clone())
         };
         if !follows {
-            return Box::pin(async { false });
+            return Box::pin(async { Sight::Unknown });
         }
         let number = self.wrote.fetch_add(1, Ordering::AcqRel) + 1;
         let here = open.as_ref() == Some(&wrote.page);
@@ -339,8 +360,11 @@ impl LiveTools for Board {
         self.change(|state| state.frames.push(frame));
         let mut painted = self.painted.subscribe();
         Box::pin(async move {
-            let seen = painted.wait_for(|last| *last >= number);
-            here && matches!(tokio::time::timeout(PAINTING, seen).await, Ok(Ok(_)))
+            let seen = painted.wait_for(|painted| painted.last >= number);
+            match tokio::time::timeout(PAINTING, seen).await {
+                Ok(Ok(painted)) if here => painted.sight(number),
+                _ => Sight::Unknown,
+            }
         })
     }
 

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/api.dart' show Json;
 import '../../data/voice_agents.dart';
 import '../../data/voice_wire.dart';
+import '../../domain/notebook/clear_view.dart';
 import '../../domain/stage_event.dart';
 import '../../domain/thinking.dart';
 import '../../domain/voice_playback.dart';
@@ -207,13 +208,21 @@ class Conversation extends ChangeNotifier implements StageFeed {
   void _paint(VoiceWrote wrote) {
     final mine = _session;
     _painting = _painting.then((_) async {
-      var shown = false;
+      Sight? sight;
       try {
-        shown =
-            await _note?.shows(wrote.page, wrote.change, wrote.revision) ??
-            false;
+        sight = await _note?.shows(wrote.page, wrote.change, wrote.revision);
       } on Object catch (_) {}
-      if (shown && mine == _session) _send(VoicePainted(number: wrote.number));
+      if (sight == null || mine != _session) return;
+      _send(
+        VoicePainted(
+          number: wrote.number,
+          outOfSight: switch (sight) {
+            Sight.showing => null,
+            Sight.above => VoiceOutOfSight.above,
+            Sight.below => VoiceOutOfSight.below,
+          },
+        ),
+      );
     });
   }
 

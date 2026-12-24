@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../../domain/notebook/clear_view.dart';
+
 typedef NoteSpot = ({String page, String? block});
 
 class OpenNote extends ChangeNotifier {
@@ -7,7 +9,7 @@ class OpenNote extends ChangeNotifier {
   final Future<bool> Function(String page, String change, int revision) _reach;
   NoteSpot? _at;
   bool _closed = false;
-  Future<void> Function()? settled;
+  Future<Sight?> Function()? settled;
 
   NoteSpot? get at => _at;
 
@@ -30,11 +32,11 @@ class OpenNote extends ChangeNotifier {
     turn(null);
   }
 
-  Future<bool> shows(String page, String change, int revision) async {
-    if (!await _reach(page, change, revision)) return false;
+  Future<Sight?> shows(String page, String change, int revision) async {
+    if (!await _reach(page, change, revision)) return null;
     WidgetsBinding.instance.ensureVisualUpdate();
     await WidgetsBinding.instance.endOfFrame;
-    if (_at?.page == page) await settled?.call();
-    return true;
+    final settled = _at?.page == page ? this.settled : null;
+    return settled == null ? Sight.showing : await settled();
   }
 }

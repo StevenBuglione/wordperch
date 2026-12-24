@@ -17,12 +17,17 @@ class WordsArrival {
     required this.style,
     this.align = TextAlign.start,
     this.light,
+    this.floor,
   });
   final String said;
   final Rect from;
   final TextStyle style;
   final TextAlign align;
   final Offset? light;
+  final double? floor;
+
+  double get rise =>
+      floor == null ? 0 : math.max<double>(0, from.bottom - floor!);
 }
 
 class SpokenLine extends StatefulWidget {
@@ -431,7 +436,7 @@ class _RenderLanding extends RenderBox {
 }
 
 abstract final class _Air {
-  static const warmth = .55;
+  static const warmth = .55, rising = .2;
   static const path = Cubic(.45, .05, .2, 1);
 }
 
@@ -448,7 +453,9 @@ class _InAir extends CustomPainter {
     final note = flight.note(landing.size.width), said = flight.said;
     final now = flight.now;
     final spoken = _Batch(), written = _Batch();
-    final start = flight.arrival.from.topLeft;
+    final arrival = flight.arrival;
+    final risen = Curves.easeOut.transform(_through(now, 0, _Air.rising));
+    final start = arrival.from.topLeft - Offset(0, arrival.rise * risen);
     for (final word in flight.score.unused) {
       final gone = _through(now, .04 + word * .012, .4);
       if (gone >= 1) continue;
@@ -474,7 +481,10 @@ class _InAir extends CustomPainter {
       final hump = math.sin(eased * math.pi);
       final side = Offset(-way.dy, way.dx) / math.max(1, way.distance);
       final bend = (i.isEven ? 1 : -1) * (12 + (i * 7) % 17) + 8;
-      final centre = from + way * eased + side * (bend * hump);
+      final path = from + way * eased + side * (bend * hump);
+      final centre = arrival.floor == null
+          ? path
+          : Offset(path.dx, math.min(path.dy, math.max(from.dy, to.dy)));
       final grown = (ui.lerpDouble(ratio, 1, eased)! + .1 * hump).clamp(
         .2,
         4.0,

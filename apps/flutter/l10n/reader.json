@@ -5463,6 +5463,26 @@
     "en": "Just this line. What should I change?",
     "es": "Solo esta línea. ¿Qué cambio?"
   },
+  "pagesFirstHint": {
+    "en": "Tap a line to change it, or tap me to talk.",
+    "es": "Toca una línea para cambiarla, o tócame a mí para hablar."
+  },
+  "pagesAddedBelow": {
+    "en": "Added below",
+    "es": "Añadido abajo"
+  },
+  "pagesAddedAbove": {
+    "en": "Added above",
+    "es": "Añadido arriba"
+  },
+  "pagesChangedBelow": {
+    "en": "Changed below",
+    "es": "Cambiado abajo"
+  },
+  "pagesChangedAbove": {
+    "en": "Changed above",
+    "es": "Cambiado arriba"
+  },
   "pagesTalkAbout": {
     "en": "Let’s talk about my notes on “%1$s”.",
     "es": "Hablemos de mis notas sobre «%1$s»."

@@ -43,6 +43,15 @@ pub struct Wrote {
     pub revision: i64,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Sight {
+    #[default]
+    Unknown,
+    Showing,
+    Above,
+    Below,
+}
+
 pub trait LiveTools: std::fmt::Debug + Send + Sync {
     fn offered(&self) -> Vec<LiveTool>;
     fn call(&self, name: &str, arguments: &str) -> Result<String, Unmet>;
@@ -58,8 +67,8 @@ pub trait LiveTools: std::fmt::Debug + Send + Sync {
     fn said(&self) -> Pending<'static, Said> {
         Box::pin(async { Said::default() })
     }
-    fn wrote(&self, _wrote: Wrote) -> Pending<'static, bool> {
-        Box::pin(async { false })
+    fn wrote(&self, _wrote: Wrote) -> Pending<'static, Sight> {
+        Box::pin(async { Sight::Unknown })
     }
     fn picture(&self, _name: &str) -> Option<String> {
         None

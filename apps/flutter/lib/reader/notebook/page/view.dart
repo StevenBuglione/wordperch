@@ -50,6 +50,8 @@ enum _Move {
 
 enum _More { redo, ask, delete }
 
+typedef _Missed = ({Sight sight, bool added});
+
 Future<void> openNotePage(
   BuildContext context,
   NotesDoors doors, {
@@ -115,7 +117,12 @@ class NotePageViewState extends State<NotePageView>
   String? asked;
   NotePage? _shown;
   late int _arrivals;
-  Completer<void>? _settling;
+  Completer<Sight?>? _settling;
+  Future<void> _turns = Future.value();
+  final _unseen = <String, bool>{};
+  _Missed? _missed;
+  bool _gliding = false, _greeted = false, _hinting = false;
+  int _hand = 0;
   Timer? _still;
   DateTime _scrolled = DateTime(0);
   bool _calling = false;
@@ -151,7 +158,7 @@ class NotePageViewState extends State<NotePageView>
     WidgetsBinding.instance.removeObserver(this);
     live?.note.leave(writer.id);
     _still?.cancel();
-    _settled();
+    _settling = null;
     writer.removeListener(_changed);
     scroll.dispose();
     pen.dispose();
@@ -221,27 +228,79 @@ class NotePageViewState extends State<NotePageView>
     _still = Timer(const Duration(seconds: 5), () {
       if (mounted) setState(_landing.clear);
     });
-    _settled();
-    _settling = Completer<void>();
+    final settling = _settling = Completer<Sight?>();
     final anchor = _anchor(next);
     final before = scroll.hasClients ? scroll.offset : 0.0;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    final ids = [for (final block in fresh) block.id];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && anchor != null) _steady(anchor);
-      if (mounted && watches) {
-        await _bring([for (final block in fresh) block.id], before: before);
-      }
-      _settled();
+      _turns = _turns.then((_) async {
+        if (mounted && watches) await _bring(ids, before: before, yields: true);
+        settling.complete(mounted ? _landed(ids, was, watches) : null);
+      });
     });
   }
 
-  void _settled() {
-    final settling = _settling;
-    _settling = null;
-    if (settling != null && !settling.isCompleted) settling.complete();
+  Sight _landed(List<String> ids, NotePage was, bool watched) {
+    if (!scroll.hasClients) return Sight.showing;
+    var sight = Sight.showing;
+    for (final id in watched ? ids.take(1) : ids) {
+      final at = _sightOf(id);
+      if (at == Sight.showing) continue;
+      if (sight == Sight.showing) sight = at;
+      _unseen[id] = was.block(id) == null;
+    }
+    _look();
+    return sight;
+  }
+
+  Sight _sightOf(String id) {
+    final box = _boxOf(id);
+    if (box != null) {
+      final top = box.localToGlobal(Offset.zero).dy;
+      return sightOf(
+        top: top,
+        bottom: top + box.size.height,
+        clearTop: _clearTop - _Appear.rise,
+        clearBottom: _clearBottom + _Appear.rise,
+      );
+    }
+    final now = page;
+    final built = now?.blocks.indexWhere((block) => _boxOf(block.id) != null);
+    if (now == null || built == null || built < 0) return Sight.below;
+    return now.at(id) < built ? Sight.above : Sight.below;
+  }
+
+  void _look() {
+    if (!mounted || _unseen.isEmpty && _missed == null) return;
+    _unseen.removeWhere(
+      (id, _) => page?.block(id) == null || _sightOf(id) == Sight.showing,
+    );
+    final first = _unseen.entries.firstOrNull;
+    final next = first == null
+        ? null
+        : (sight: _sightOf(first.key), added: first.value);
+    if (next != _missed) setState(() => _missed = next);
+  }
+
+  void _visitMissed() {
+    final ids = [
+      for (final block in page?.blocks ?? <PageBlock>[])
+        if (_unseen.containsKey(block.id)) block.id,
+    ];
+    Haptics.press();
+    if (typing) _done();
+    setState(() {
+      _unseen.clear();
+      _missed = null;
+    });
+    if (ids.isNotEmpty) unawaited(_bring(ids));
   }
 
   bool get _reading =>
-      scroll.hasClients && scroll.position.isScrollingNotifier.value ||
+      scroll.hasClients &&
+          !_gliding &&
+          scroll.position.isScrollingNotifier.value ||
       DateTime.now().difference(_scrolled) < const Duration(seconds: 2);
 
   static String? _written(String said, NotePage was, List<PageBlock> fresh) {
@@ -313,16 +372,23 @@ class NotePageViewState extends State<NotePageView>
     return view.size.height - covered;
   }
 
-  Future<void> _bring(List<String> ids, {double? before}) async {
-    if (!scroll.hasClients) return;
+  Future<void> _bring(
+    List<String> ids, {
+    double? before,
+    bool yields = false,
+  }) async {
+    if (!scroll.hasClients || yields && (typing || _reading)) return;
+    final hand = _hand;
     final first = ids.firstOrNull;
     if (first == null) {
-      if ((before ?? 0) > scroll.position.maxScrollExtent) await _rest(null);
+      if ((before ?? 0) > scroll.position.maxScrollExtent) {
+        await _rest(null, hand);
+      }
       return;
     }
     final start = scroll.offset;
-    await _reachLine(first);
-    if (!mounted || !scroll.hasClients) return;
+    await _reachLine(first, hand);
+    if (!mounted || !scroll.hasClients || hand != _hand) return;
     final box = _boxOf(first);
     if (box == null) return;
     final from = box.localToGlobal(Offset.zero).dy + scroll.offset;
@@ -334,13 +400,14 @@ class NotePageViewState extends State<NotePageView>
           next.localToGlobal(Offset.zero).dy + scroll.offset + next.size.height;
       if (end - from <= _clearBottom - _clearTop) to = math.max(to, end);
     }
-    await _rest((top: from, bottom: to), start);
+    await _rest((top: from, bottom: to), hand, start);
   }
 
-  Future<void> _reachLine(String id) async {
+  Future<void> _reachLine(String id, int hand) async {
     for (var tries = 0; tries < 12; tries++) {
       final now = page;
       if (!mounted || now == null || !scroll.hasClients) return;
+      if (hand != _hand) return;
       if (_boxOf(id) != null) return;
       final at = now.at(id);
       final built = [
@@ -369,27 +436,38 @@ class NotePageViewState extends State<NotePageView>
     }
   }
 
-  Future<void> _rest(({double top, double bottom})? show, [double? start]) =>
-      _glide(
-        restingOffset(
-          offset: start ?? scroll.offset,
-          most: scroll.position.maxScrollExtent,
-          clearTop: _clearTop,
-          clearBottom: _clearBottom,
-          tops: [
-            for (final block in page?.blocks ?? <PageBlock>[])
-              if (_boxOf(block.id) case final box?)
-                box.localToGlobal(Offset.zero).dy + scroll.offset,
-          ],
-          show: show,
-        ),
-      );
+  Future<void> _rest(
+    ({double top, double bottom})? show,
+    int hand, [
+    double? start,
+  ]) async {
+    if (hand != _hand) return;
+    await _glide(
+      restingOffset(
+        offset: start ?? scroll.offset,
+        most: scroll.position.maxScrollExtent,
+        clearTop: _clearTop,
+        clearBottom: _clearBottom,
+        tops: [
+          for (final block in page?.blocks ?? <PageBlock>[])
+            if (_boxOf(block.id) case final box?)
+              box.localToGlobal(Offset.zero).dy + scroll.offset,
+        ],
+        show: show,
+      ),
+    );
+  }
 
   Future<void> _glide(double to) async {
     if ((to - scroll.offset).abs() < 1) return;
     final time = motion(context, 360);
     if (time == Duration.zero) return scroll.jumpTo(to);
-    await scroll.animateTo(to, duration: time, curve: curve);
+    _gliding = true;
+    try {
+      await scroll.animateTo(to, duration: time, curve: curve);
+    } finally {
+      _gliding = false;
+    }
   }
 
   Future<void> _clearForWords(String? line) async {
@@ -407,7 +485,8 @@ class NotePageViewState extends State<NotePageView>
     if (note == null || !mounted) return;
     if (ModalRoute.of(context)?.isCurrent == false) return;
     note
-      ..settled = (() => _settling?.future ?? Future<void>.value())
+      ..settled = (() =>
+          _settling?.future ?? Future<Sight?>.value(Sight.showing))
       ..turn(
         writer.born && page != null
             ? (page: writer.id, block: block?.id ?? asked)
@@ -419,6 +498,7 @@ class NotePageViewState extends State<NotePageView>
     final live = this.live;
     if (live == null) return;
     Haptics.press();
+    _learned();
     final line = switch (block) {
       final held? when held.typed && held.text.trim().isEmpty => null,
       final held => held?.id,
@@ -450,6 +530,26 @@ class NotePageViewState extends State<NotePageView>
     }
   }
 
+  void _greet() {
+    final live = this.live;
+    if (_greeted || live == null || !live.reachable || live.active) return;
+    if (typing || !writer.born || (page?.blocks.isEmpty ?? true)) return;
+    _greeted = true;
+    unawaited(
+      widget.doors.session.pages.greet().then((first) {
+        if (first && mounted && !typing && !live.active) {
+          setState(() => _hinting = true);
+        }
+      }),
+    );
+  }
+
+  void _learned() {
+    if (_hinting) setState(() => _hinting = false);
+    _greeted = true;
+    unawaited(widget.doors.session.pages.greet());
+  }
+
   static bool _same(List<String> a, List<String> b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -471,6 +571,8 @@ class NotePageViewState extends State<NotePageView>
   }
 
   void _writeTitle([int? caret]) {
+    _hand++;
+    if (_hinting) _learned();
     _sweep(_title);
     final title = page?.title ?? '';
     pen.load(title, const [], caret: caret, guarded: guarded);
@@ -483,6 +585,8 @@ class NotePageViewState extends State<NotePageView>
     final next = page?.block(id);
     if (next == null) return;
     asked = null;
+    _hand++;
+    if (_hinting) _learned();
     if (current != id) _sweep(id);
     writer.hold(next.typed ? id : null);
     if (next.typed) {
@@ -533,6 +637,7 @@ class NotePageViewState extends State<NotePageView>
   }
 
   void _typed(String words) {
+    _learned();
     if (current == _title) return writer.rename(words);
     final now = block;
     if (now == null) return;
@@ -1210,6 +1315,8 @@ class NotePageViewState extends State<NotePageView>
 
   void _start(int index) {
     Haptics.press();
+    _hand++;
+    _learned();
     final id = page!.blocks[index].id;
     focus.unfocus();
     writer.hold(null);
@@ -1256,7 +1363,10 @@ class NotePageViewState extends State<NotePageView>
     final w = context.words;
     pen.link = look.accent;
     final top = edge.top + 8;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _turnNote());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _turnNote();
+      if (mounted) _greet();
+    });
     return PopScope(
       onPopInvokedWithResult: (left, _) {
         if (left) focus.unfocus();
@@ -1280,9 +1390,15 @@ class NotePageViewState extends State<NotePageView>
                 GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   onTap: _below,
-                  child: NotificationListener<UserScrollNotification>(
-                    onNotification: (_) {
-                      _scrolled = DateTime.now();
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: (moved) {
+                      if (moved.depth != 0) return false;
+                      if (moved is UserScrollNotification) {
+                        _hand++;
+                        _scrolled = DateTime.now();
+                      } else if (moved is ScrollEndNotification) {
+                        _look();
+                      }
                       return false;
                     },
                     child: CustomScrollView(
@@ -1403,6 +1519,20 @@ class NotePageViewState extends State<NotePageView>
                 typing: typing,
                 tools: typing && current != _title,
                 chosen: asked != null,
+                hint: _hinting,
+                missed: switch (_missed) {
+                  null => null,
+                  (sight: final sight, added: final added) => (
+                    label: switch ((sight, added)) {
+                      (Sight.above, true) => w.pagesAddedAbove,
+                      (Sight.above, false) => w.pagesChangedAbove,
+                      (_, true) => w.pagesAddedBelow,
+                      (_, false) => w.pagesChangedBelow,
+                    },
+                    up: sight == Sight.above,
+                    go: _visitMissed,
+                  ),
+                },
               ),
           ],
         ),
@@ -1649,6 +1779,7 @@ class NotePageViewState extends State<NotePageView>
 class _Appear extends StatelessWidget {
   const _Appear({required this.child, super.key});
   final Widget child;
+  static const rise = 10.0;
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
@@ -1658,7 +1789,10 @@ class _Appear extends StatelessWidget {
     child: child,
     builder: (context, t, child) => Opacity(
       opacity: t,
-      child: Transform.translate(offset: Offset(0, 10 * (1 - t)), child: child),
+      child: Transform.translate(
+        offset: Offset(0, rise * (1 - t)),
+        child: child,
+      ),
     ),
   );
 }

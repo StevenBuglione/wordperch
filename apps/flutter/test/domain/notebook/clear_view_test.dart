@@ -46,4 +46,15 @@ void main() {
   test('a page that got short enough goes back to its title', () {
     expect(rest(500, most: 0, tops: [160]), 0);
   });
+
+  test('a line counts as showing only when all of it is in the clear', () {
+    Sight at(double top, double bottom) =>
+        sightOf(top: top, bottom: bottom, clearTop: 60, clearBottom: 700);
+    expect(at(60, 90), Sight.showing);
+    expect(at(670, 700), Sight.showing);
+    expect(at(40, 70), Sight.above);
+    expect(at(690, 720), Sight.below, reason: 'behind the spoken words');
+    expect(at(60, 900), Sight.showing, reason: 'taller than the screen');
+    expect(at(300, 1100), Sight.below, reason: 'only its start is showing');
+  });
 }
