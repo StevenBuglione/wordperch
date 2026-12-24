@@ -14,6 +14,7 @@ class ReaderStrings {
   String get accessNoLibrary => _language == 'es' ? "Sin acceso a la biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ļîƀŕåŕý åççéšš ŏñé ţ⟧" : "No library access";
   String get accessPairStep => _language == 'es' ? "Inicia sesión en WordPerch en tu teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ îñ ţö ŴöŕđÞéŕçĥ öñ ýöûŕ þĥöñé ŏñé ţŵŏ ţĥ⟧" : "Sign in to WordPerch on your phone";
   String get accessPersonalAccount => _language == 'es' ? "Tu cuenta de WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ŴöŕđÞéŕçĥ åççöûñţ ŏñé ţŵŏ⟧" : "Your WordPerch account";
+  String get accessReadyAddBooks => _language == 'es' ? "Tu cuenta está lista. Añade libros para empezar a leer." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ åççöûñţ îš ŕéåđý. Åđđ ƀööķš ţö šţåŕţ ŕéåđîñĝ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Your account is ready. Add books to start reading.";
   String accountSignsInAs(Object? v1) => _language == 'es' ? "Cuenta de WordPerch: $v1" : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ åççöûñţ: $v1 ŏñé ţŵ⟧" : "WordPerch account: $v1";
   String get adminAddALibrary => _language == 'es' ? "Añadir una biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ļîƀŕåŕý ŏñé⟧" : "Add a library";
   String get adminAddARegistry => _language == 'es' ? "Añadir un registro" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ŕéĝîšţŕý ŏñé⟧" : "Add a registry";

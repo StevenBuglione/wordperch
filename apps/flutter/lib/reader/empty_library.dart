@@ -132,7 +132,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                         ConnectionState.done when owner && phone =>
                           words.setupPhoneContinueAbout,
                         ConnectionState.done when owner =>
-                          'Your account is ready. Add books or invite readers from Administration.',
+                          words.accessReadyAddBooks,
                         ConnectionState.done when hasMembers || kavita =>
                           words.accessLibraryReady,
                         ConnectionState.done => words.accessLibraryMissing,

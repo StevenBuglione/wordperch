@@ -9,11 +9,14 @@ from flutter_contract import reading_server
 from kavita_contract import PASSPHRASE
 
 
+# An upright phone adds the mode in use to the button's name. Other layouts don't.
+READING_MODE = re.compile("^Reading mode( (Page|Focus|Listen))?$")
+
+
 def button(page, name):
-    """A button by its whole name. The controls name the mode in use too, as in "Reading mode Page", and the
-    account button counts what is new."""
+    """A button by its whole name. The account button counts what is new."""
     if name == "Reading mode":
-        return page.get_by_role("button", name=re.compile("^Reading mode( |$)")).first
+        return page.get_by_role("button", name=READING_MODE).first
     if name == "Account":
         return page.get_by_role("button", name=re.compile("^Account( Inbox, .*)?$")).first
     return page.get_by_role("button", name=name, exact=True).first

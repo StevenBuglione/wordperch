@@ -1439,6 +1439,10 @@
     "en": "Books will appear here when they’re added to your library.",
     "es": "Los libros aparecerán aquí cuando se añadan a tu biblioteca."
   },
+  "accessReadyAddBooks": {
+    "en": "Your account is ready. Add books to start reading.",
+    "es": "Tu cuenta está lista. Añade libros para empezar a leer."
+  },
   "rsvpThemes": {
     "en": "Themes & Settings",
     "es": "Temas y ajustes"
