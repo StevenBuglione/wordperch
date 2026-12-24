@@ -94,6 +94,7 @@ void main() {
   testWidgets('one touch on a note pins it', (tester) async {
     await PhoneTour.run(tester, screen: _screen, (tour) async {
       await tour.tap('Notebook');
+      await tour.tap('All highlights and notes');
       final row = find
           .descendant(
             of: find.byType(NoteList),
@@ -120,6 +121,7 @@ void main() {
   ) async {
     await PhoneTour.run(tester, screen: _screen, (tour) async {
       await tour.tap('Notebook');
+      await tour.tap('All highlights and notes');
       await tour.tap('Highlights');
       final row = find.byType(Passage).hitTestable().first;
       final words = _words(tester, row);

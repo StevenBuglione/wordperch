@@ -19,6 +19,7 @@ import 'mode_transition.dart';
 import 'music/dock.dart';
 import 'music/picker.dart';
 import 'page_room.dart';
+import 'passage_shade.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
 import 'xray.dart';
@@ -227,6 +228,8 @@ class _ListeningStage extends State<ListeningStage> {
               );
         return Stack(
           children: [
+            if (cornered)
+              Positioned.fill(child: PassageShade(p.r, shown: mode)),
             Positioned.fill(
               child: ListeningLayout(
                 body: body,
