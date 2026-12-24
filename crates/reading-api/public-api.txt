@@ -100,7 +100,7 @@ inbox::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_
 inbox::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Inbox { pub items : Vec < Item > , pub unread : usize , }
 inbox::pub type Visible < 'a , E > = dyn FnMut (& [String]) -> Result < HashSet < String > , E > + 'a ;
 inbox::trait InboxCalls< D : Db >
-inbox::trait InboxCalls< D : Db >::fn inbox (db : & D :: Conn , principal : & str , now : i64 , visible : & mut Visible < '_ , D :: Failure > ,) -> Result < Inbox , D :: Failure >
+inbox::trait InboxCalls< D : Db >::fn inbox (db : & D :: Conn , principal : & str , device : Option < & str > , now : i64 , visible : & mut Visible < '_ , D :: Failure > ,) -> Result < Inbox , D :: Failure >
 library::trait Library< D : Db >
 library::trait Library< D : Db >::fn book_title (db : & D :: Conn , book : & str) -> Result < String , D :: Error >
 library::trait Library< D : Db >::fn catalog_ready (db : & D :: Conn , principal : & str , connection : & str) -> Result < bool , D :: Error >
