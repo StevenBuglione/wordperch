@@ -17,7 +17,7 @@ from time import monotonic, sleep
 
 from browser import expect, sync_playwright
 from flutter_home import SIZES
-from flutter_reader import accessible, button, older_notes, reading_modes, reading_server
+from flutter_reader import accessible, button, find_all_books, older_notes, reading_modes, reading_server
 from flutter_startup import sample
 
 
@@ -106,7 +106,8 @@ def journey(browser, context, origin, size):
     page = enter("library")
     if width < 600:
         # A phone's Library opens on its shelves. The whole grid is one step in.
-        tap(button(page, "Books"))
+        expect(button(page, "Sort and view")).to_be_visible(timeout=15000)
+        tap(find_all_books(page)[0])
     book = button(page, "The Lantern")
     expect(book).to_be_in_viewport(timeout=15000)
     page.wait_for_timeout(600)

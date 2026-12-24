@@ -19,7 +19,27 @@ def button(page, name):
         return page.get_by_role("button", name=READING_MODE).first
     if name == "Account":
         return page.get_by_role("button", name=re.compile(r"^Account( \d+ new)?$")).first
+    if name == "The Lantern":
+        # A phone's shelves say the author and how much is read after the title.
+        return page.get_by_role("button", name=re.compile(r"^The Lantern(, .*)?$")).first
     return page.get_by_role("button", name=name, exact=True).first
+
+
+ALL_BOOKS = re.compile(r"^All [\d,.]+ books")
+
+
+def find_all_books(page):
+    """Scrolls a phone's Library to the heading that opens every book. Returns the turns of the wheel it took."""
+    heading = page.get_by_role("button", name=ALL_BOOKS).first
+    size = page.viewport_size
+    page.mouse.move(size["width"] * .5, size["height"] * .5)
+    for turns in range(40):
+        box = heading.bounding_box() if heading.count() else None
+        if box and box["y"] + box["height"] < size["height"] * .7:
+            return heading, turns
+        page.mouse.wheel(0, 240)
+        page.wait_for_timeout(80)
+    raise AssertionError("Library has no heading for all of its books")
 
 
 def speed(page, wpm):
