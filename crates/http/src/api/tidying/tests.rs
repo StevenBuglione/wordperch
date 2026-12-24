@@ -18,6 +18,11 @@ use super::super::reader_data::forgotten;
 use super::{KIND, QUIET, round, spawn};
 use crate::{Ports, Services, Tested};
 
+mod limits;
+mod trial;
+mod tries;
+mod whole;
+
 const HOUR: i64 = 60 * 60;
 
 struct Session {
@@ -227,7 +232,7 @@ async fn a_chat_after_reading_waits_too_and_its_question_is_a_scrap() {
     session.passes(QUIET).await;
     let asked = session.world.script.asked.lock().unwrap()[0].whole.clone();
     assert!(
-        asked.contains("The reader asked: Why does the lantern swing?"),
+        asked.contains(r#"They asked: \"Why does the lantern swing?\""#),
         "{asked}"
     );
 }
@@ -299,6 +304,47 @@ async fn ai_off_and_a_limit_already_reached_send_nothing_and_fail_nowhere() {
         );
         assert_eq!(session.waiting().await, 2, "the scraps still collect");
     }
+}
+
+fn keep_notes(session: &Session, on: bool) {
+    let settings = if on { "{}" } else { r#"{"keepNotes":false}"# };
+    session
+        .world
+        .db
+        .execute(
+            "INSERT INTO ai_preference VALUES(?1,1,?2)
+             ON CONFLICT(principal_id) DO UPDATE SET revision=revision+1,settings=excluded.settings",
+            params![ANN, settings],
+        )
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_reader_who_keeps_their_own_notes_has_nothing_sent() {
+    let session = Session::new();
+    keep_notes(&session, false);
+    session.passes(0).await;
+    assert_eq!(
+        (session.sent(), session.jobs("failed"), session.titles().len()),
+        (0, 0, 0)
+    );
+    assert_eq!(session.waiting().await, 2, "the scraps still collect");
+    keep_notes(&session, true);
+    session.will(vec![Step::Fill(answer())]);
+    session.passes(60).await;
+    assert_eq!((session.sent(), session.titles().len()), (1, 3), "turned on again");
+}
+
+#[tokio::test]
+async fn turning_it_off_while_the_model_writes_takes_nothing_from_it() {
+    let session = Session::new();
+    session.will(vec![Step::OwnNotes, Step::Fill(answer())]);
+    session.passes(0).await;
+    assert_eq!(
+        (session.sent(), session.titles().len(), session.jobs("failed")),
+        (1, 0, 0)
+    );
+    assert_eq!(newest(&session).await["status"], "refused");
 }
 
 #[tokio::test]
@@ -424,9 +470,10 @@ async fn a_restart_after_filing_files_nothing_more() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn it_is_off_until_the_server_is_told_otherwise() {
+async fn it_keeps_a_readers_notes_unless_they_turned_it_off() {
     for on in [false, true] {
-        let session = Session::on(World::set_up(|server| server.config.intelligence.tidying = on));
+        let session = Session::new();
+        keep_notes(&session, on);
         session.will(vec![Step::Fill(answer())]);
         jobs::spawn(&session.world.api);
         spawn(&session.world.api);
@@ -494,64 +541,4 @@ async fn ended(session: &Session, id: &str) -> Value {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     panic!("the task never ended");
-}
-
-fn with_tidying() -> Session {
-    Session::on(World::set_up(|server| server.config.intelligence.tidying = true))
-}
-
-#[tokio::test]
-async fn a_failed_tidying_says_why_and_can_be_tried_again_once_per_try() {
-    let session = with_tidying();
-    let mut ahead = answer();
-    ahead["story"]["text"] = json!("It ends badly for Corvane.");
-    session.will(vec![Step::Fill(ahead)]);
-    session.passes(0).await;
-    let failed = newest(&session).await;
-    assert_eq!((&failed["status"], &failed["kind"]), (&json!("failed"), &json!("tidy")));
-    let said = failed["error"]["message"].as_str().unwrap();
-    assert!(said.contains("nothing was added to your notebook"), "{said}");
-    assert_eq!(failed["retryable"], true);
-    let id = failed["id"].as_str().unwrap();
-    session.stopped(ANN, "e1", 5);
-    session.will(vec![Step::Fill(answer())]);
-    let (status, trying) = again(&session, ANN, id).await;
-    assert_eq!((status, &trying["title"]), (200, &failed["title"]), "{trying}");
-    let next = trying["id"].as_str().unwrap();
-    let (_, same) = again(&session, ANN, id).await;
-    assert_eq!(same["id"], next, "two taps are one try");
-    let done = ended(&session, next).await;
-    assert_eq!(done["status"], "done", "{done}");
-    assert_eq!((session.sent(), session.titles().len()), (2, 3));
-    assert_eq!(session.waiting().await, 0);
-}
-
-#[tokio::test]
-async fn only_the_readers_own_failed_tidying_can_be_tried_again() {
-    let session = with_tidying();
-    session.will(vec![Step::Fill(answer())]);
-    session.passes(0).await;
-    let done = newest(&session).await["id"].as_str().unwrap().to_owned();
-    let (status, refused) = again(&session, ANN, &done).await;
-    assert_eq!((status, &refused["code"]), (409, &json!("ai_task_not_retryable")));
-    assert_eq!(again(&session, BOB, &done).await.0, 404);
-    assert_eq!(again(&session, ANN, "nothing").await.0, 404);
-}
-
-#[tokio::test]
-async fn trying_again_after_the_book_was_made_private_sends_nothing() {
-    let session = with_tidying();
-    session.will(vec![say(&["I would rather not."])]);
-    session.passes(0).await;
-    let failed = newest(&session).await["id"].as_str().unwrap().to_owned();
-    let hide =
-        format!("INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('{ANN}','{BOOK}',1,1)");
-    session.world.db.execute_batch(&hide).unwrap();
-    let (status, refused) = again(&session, ANN, &failed).await;
-    assert_eq!(
-        (status, &refused["code"]),
-        (409, &json!("ai_task_not_retryable")),
-        "{refused}"
-    );
-    assert_eq!(session.sent(), 1);
 }

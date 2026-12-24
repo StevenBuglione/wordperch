@@ -15,7 +15,7 @@ Map<String, Object?> _book(int id, Map<String, Object?> more) => {
 };
 
 final _started = _book(1, {'startedIn': 'Kavita'});
-final _estimated = _book(2, {'estimate': true});
+final _estimated = _book(2, {'estimate': true, 'chapterWordsLeft': 2400});
 
 Future<void> _phone(
   WidgetTester tester,
@@ -57,6 +57,7 @@ void main() {
     );
     await _phone(tester, server, (tour) async {
       expect(find.text('About 16% read'), findsWidgets);
+      expect(find.textContaining('to go'), findsNothing);
       expect(find.byType(PlaceLine), findsWidgets);
     });
   });

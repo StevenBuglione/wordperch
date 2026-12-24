@@ -264,7 +264,13 @@ class PhoneCollectionHeading extends StatelessWidget {
           ],
           if (group.summary case final String about when about.isNotEmpty) ...[
             gap(18),
-            text(about, 19, book: true, height: 1.45, phone: PhoneText.body),
+            text(
+              about,
+              19,
+              book: !displayOf(context).mobile,
+              height: 1.45,
+              phone: PhoneText.body,
+            ),
           ],
         ],
       ),
@@ -318,6 +324,7 @@ class _Jackets extends StatelessWidget {
                   others[i],
                   height * (i < 2 ? .88 : .74),
                   lifted: true,
+                  cut: CoverCut.whole,
                 ),
               ),
             ),
@@ -329,7 +336,13 @@ class _Jackets extends StatelessWidget {
             CoverLift(
               linkedJacket(
                 context,
-                BookCover(session, focus, height, lifted: true),
+                BookCover(
+                  session,
+                  focus,
+                  height,
+                  lifted: true,
+                  cut: CoverCut.whole,
+                ),
               ),
             ),
           ),

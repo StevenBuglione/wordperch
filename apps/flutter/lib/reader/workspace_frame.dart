@@ -12,6 +12,7 @@ import 'library_session.dart';
 import 'phone_bar.dart';
 import 'phone_chrome.dart';
 import 'portrait_dock.dart';
+import 'step_aside.dart';
 
 class WorkspaceFrame extends StatelessWidget {
   const WorkspaceFrame({
@@ -32,6 +33,7 @@ class WorkspaceFrame extends StatelessWidget {
     required this.sidebar,
     required this.toggleSidebar,
     this.player,
+    this.aside,
     this.chatBar,
   });
   final LibrarySession session;
@@ -41,6 +43,7 @@ class WorkspaceFrame extends StatelessWidget {
   final bool expandedNote, searching, sidebar;
   final Widget nav, body, account, activity;
   final Widget Function(double)? player;
+  final PlayerAside? aside;
   final Widget Function(Widget? Function(ValueNotifier<double> fold) dock)?
   chatBar;
   final VoidCallback search, back, leaveSearch, toggleSidebar;
@@ -217,6 +220,7 @@ class WorkspaceFrame extends StatelessWidget {
                             back: leaveSearch,
                             player: playing,
                             fold: fold,
+                            aside: aside,
                           ),
                   ),
                 )
@@ -245,6 +249,7 @@ class WorkspaceFrame extends StatelessWidget {
                               search: search,
                               back: leaveSearch,
                               player: playing,
+                              aside: aside,
                             )
                           : playing!(0),
                     ),

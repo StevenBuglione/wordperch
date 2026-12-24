@@ -6,6 +6,7 @@ import '../domain/reading_pace.dart';
 import 'book_labels.dart';
 import 'book_standing.dart';
 import 'chapter_name.dart';
+import 'front/cover_faces.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listening_dock.dart';
@@ -41,6 +42,8 @@ class HeldBook {
     required Listenable this.changes,
   }) : detail = null,
        moves = const {HeldMove.about, HeldMove.contents};
+
+  double? get shape => CoverFaces.shapeOf(session, book);
 
   factory HeldBook.spot(
     LibrarySession session,

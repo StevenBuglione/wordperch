@@ -43,7 +43,7 @@ class AccessibilityPage extends StatelessWidget {
           padding: const EdgeInsets.only(top: 26, bottom: 14),
           child: Semantics(
             header: true,
-            child: text(title, 24, book: true, phone: PhoneText.heading),
+            child: text(title, 24, label: true, phone: PhoneText.heading),
           ),
         ),
         ...rows,

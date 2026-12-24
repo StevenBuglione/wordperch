@@ -267,7 +267,7 @@ class CoverButton extends StatelessWidget {
     linkedCover(
       context,
       book.id,
-      SeatedCover(session, CoverRef.of(book), height),
+      SeatedCover(session, CoverRef.of(book), height, framed: true),
     ),
     radius: UiCorner.small,
   );

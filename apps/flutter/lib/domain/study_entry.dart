@@ -1,3 +1,5 @@
+import 'note_markup.dart';
+
 enum EntryFormat { note, reflection, flashcard }
 
 typedef NoteWords = ({String front, String back});
@@ -25,7 +27,7 @@ String noteText(String body) {
 
 String withoutGaps(String text) => text.replaceAll(RegExp(r'\s*\n\s*'), '\n');
 
-String notePiece(String body) => withoutGaps(noteText(body));
+String notePiece(String body) => previewed(withoutGaps(noteText(body)));
 
 class StudyEntry {
   const StudyEntry(this.format, this.front, {this.back = '', this.suffix = ''});

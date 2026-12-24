@@ -131,7 +131,8 @@ class _LifeStory extends StatelessWidget {
       author.name,
       PhoneText.title.size,
       room: pageRoom(context, beside + 8),
-      book: true,
+      weight: FontWeight.w700,
+      tracking: -.85,
       height: 1.1,
     );
     return Column(

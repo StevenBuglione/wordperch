@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/menu_drop.dart';
+import '../domain/menu_rise.dart';
 import '../domain/submenu_step.dart';
 import 'access_scope.dart';
 import 'adaptive.dart';
@@ -53,6 +54,7 @@ MenuRoute<T> menuRoute<T>(
   required Color barrier,
   MenuSource? source,
   bool grows = false,
+  bool held = false,
 }) {
   final phone = displayOf(context).mobile;
   final still = MediaQuery.disableAnimationsOf(context);
@@ -66,13 +68,21 @@ MenuRoute<T> menuRoute<T>(
         ? usual
         : still
         ? crossfade
+        : held
+        ? MenuRise.opens.time
         : MenuDrop.opens.time,
     closing: !phone
         ? usual
         : still
         ? crossfade
+        : held
+        ? MenuRise.closes.time
         : MenuDrop.closes.time,
-    motion: grows && phone && !still
+    motion: !phone || still
+        ? null
+        : held
+        ? MenuMotion.held()
+        : grows
         ? MenuMotion(
             joined:
                 !AccessScope.opaque(context) && GlassBend.ready.value != null,
@@ -91,6 +101,7 @@ Future<T?> openMenu<T>(
   MenuSource? source,
   Listenable? leaving,
   bool grows = false,
+  bool held = false,
 }) {
   if (displayOf(context).mobile) Haptics.open();
   final route = menuRoute<T>(
@@ -100,6 +111,7 @@ Future<T?> openMenu<T>(
     barrier: barrier,
     source: source,
     grows: grows,
+    held: held,
   );
   final navigator = Navigator.of(context);
   void leave() {
@@ -118,6 +130,7 @@ Future<T?> openMenu<T>(
 abstract interface class MenuStage {
   ProxyAnimation get behind;
   double? get leaves;
+  bool get held;
   Rect placeIn(RenderBox overlay);
   Rect buttonIn(RenderBox overlay);
 
@@ -170,6 +183,9 @@ class _GrowingMenuState extends State<GrowingMenu>
 
   @override
   double? get leaves => _motion?.leaves;
+
+  @override
+  bool get held => _motion?.held ?? false;
 
   @override
   Rect placeIn(RenderBox overlay) => switch (_box()) {
@@ -234,7 +250,9 @@ class _GrowingMenuState extends State<GrowingMenu>
       MenuRoute(:final motion) => motion,
       _ => null,
     };
-    if (_motion?.taken ?? false) _frame = _fills;
+    if (_motion case final motion? when motion.taken || motion.held) {
+      _frame = _fills;
+    }
     if (!_moves || MediaQuery.accessibleNavigationOf(context)) {
       _frame = _fills;
       _spoken = true;
@@ -315,7 +333,7 @@ class _GrowingMenuState extends State<GrowingMenu>
   DropPose _pose(Size size) {
     if (_motion case final motion?) {
       return motion.pose((
-        button: _button(size),
+        button: motion.held ? widget.start.button : _button(size),
         menu: Offset.zero & size,
         joined: motion.joined && widget.source != null,
       ));

@@ -509,4 +509,13 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         130,
         &["INSERT INTO reader_original_cover VALUES('alice','harbor',1700005200)"],
     ),
+    (
+        131,
+        &[
+            "INSERT INTO notebook_way VALUES('alice','questions',1700005200000)",
+            "INSERT INTO notebook_rule VALUES('rule-1','alice',NULL,'Write long notes','reader',1,1700005200000,1700005200000),('rule-2','alice','harbor','Keep notes short','agent',2,1700005300000,1700005300000)",
+            "INSERT INTO notebook_rule_clash VALUES('rule-1','rule-2')",
+            r#"INSERT INTO notebook_trial VALUES('alice','trial-1','page-tide',2,'harbor','rule-2',NULL,'[{"block":"b1","text":"The tide keeps it."}]','{"book":"harbor","edition":"harbor-e","section":0,"offset":40}','turn-1',1700005400000)"#,
+        ],
+    ),
 ];

@@ -2,7 +2,9 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/notebook/pages_remote.dart';
 import 'package:wordperch_playground/domain/notebook/block.dart';
 import 'package:wordperch_playground/domain/notebook/journal.dart';
+import 'package:wordperch_playground/domain/notebook/kept_way.dart';
 import 'package:wordperch_playground/domain/notebook/note_page.dart';
+import 'package:wordperch_playground/domain/notebook_visuals/note_sheet.dart';
 
 class FakePages implements PagesRemote {
   final pages = <String, NotePage>{};
@@ -26,6 +28,12 @@ class FakePages implements PagesRemote {
       card: page.card.having({'revision': page.revision + 1}),
       blocks: blocks,
     );
+  }
+
+  @override
+  Future<Json> onePage(String book, String operation) async {
+    _reach();
+    return {'id': operation, 'status': 'done'};
   }
 
   @override
@@ -132,4 +140,26 @@ class FakePages implements PagesRemote {
   @override
   Future<Journal> journal(String book, {String? before}) async =>
       Journal(book: book);
+  @override
+  Future<KeptWay> way() async => const KeptWay();
+  @override
+  Future<KeptWay> chooseLayout(SheetLayout layout) async =>
+      KeptWay(layout: layout);
+  @override
+  Future<KeptWay> addRule(RuleWish rule) => way();
+  @override
+  Future<KeptWay> changeRule(RuleWish rule) => way();
+  @override
+  Future<KeptWay> removeRule(String rule) => way();
+  @override
+  Future<Json> tryWay(
+    String page,
+    String operation, {
+    String? rule,
+    SheetLayout? layout,
+  }) async => {'id': operation, 'status': 'done'};
+  @override
+  Future<KeptWay> leaveTrial() => way();
+  @override
+  Future<KeptTrying> keepTrial() async => (way: await way(), change: null);
 }

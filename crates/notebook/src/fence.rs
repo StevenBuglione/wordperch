@@ -138,5 +138,6 @@ pub(crate) fn readable<P: Ports<Sqlite>>(db: &Connection, reader: &str, id: &str
         blocks: shown.iter().map(Block::wire).collect(),
         links,
         linked_from,
+        shown_as: whole.shown_as,
     })
 }

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../data/reading_settings.dart';
+import '../../domain/cover_shape.dart';
 import '../../kit.dart';
 import '../../ui/text_ruler.dart';
 import '../../ui/whole_words.dart';
@@ -21,7 +22,6 @@ import 'parts.dart';
 import 'reading_button.dart';
 import 'reading_length.dart';
 import 'resume_watch.dart';
-import 'seated_cover.dart';
 
 String? _toGo(BuildContext context, int? minutes) => switch (minutes) {
   null => null,
@@ -148,7 +148,7 @@ class HomeOpening extends StatelessWidget {
                   builder: (context, face, _) => ConstrainedBox(
                     constraints: _underCover(
                       context,
-                      SeatedCover.measure(face, height, null).width,
+                      CoverShape.whole(face?.shape, height).width,
                     ),
                     child: IntrinsicWidth(
                       child: Column(

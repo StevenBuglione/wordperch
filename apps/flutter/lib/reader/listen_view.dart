@@ -195,7 +195,7 @@ class _ListenView extends State<ListenView>
                           child: text(
                             context.words.readerListenEndOfBook,
                             24,
-                            book: true,
+                            label: true,
                             phone: PhoneText.heading,
                           ),
                         )

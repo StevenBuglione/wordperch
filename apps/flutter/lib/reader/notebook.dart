@@ -5,34 +5,24 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
 import '../data/catalog.dart';
-import '../data/note_changes.dart';
 import '../domain/note_facts.dart';
 import '../domain/proposal/local.dart';
 import '../domain/study_shortcuts.dart';
 import 'components.dart';
 import 'device_style.dart';
-import 'export_page.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'note_browser.dart';
-import 'note_handoff.dart';
 import 'note_list.dart';
-import 'note_review.dart';
-import 'note_suggestions.dart';
 import 'notebook_index.dart';
-import 'notes/create.dart';
+import 'notes/choosing.dart';
 import 'notes/detail.dart';
 import 'notes/empty.dart';
-import 'notes/existing.dart';
+import 'notes/errands.dart';
 import 'notes/hold.dart';
-import 'notes/passage_review.dart';
-import 'notes/practice.dart';
-import 'notes/proposal/page.dart';
 import 'notes/suggestion_preview.dart';
 import 'notes/toolbar.dart';
 import 'notes/workspace.dart';
-import 'notes/writing.dart';
-import 'settings/heading.dart';
 import 'shelves.dart';
 
 class NotebookPage extends StatefulWidget {
@@ -59,54 +49,28 @@ class NotebookPage extends StatefulWidget {
   State<NotebookPage> createState() => NotebookPageState();
 }
 
-class NotebookPageState extends State<NotebookPage> {
+class NotebookPageState extends State<NotebookPage>
+    with NotesChoosing<NotebookPage>, NotesErrands<NotebookPage> {
+  @override
   late final index = NotebookIndex(widget.session.notebook);
+  @override
   final search = TextEditingController();
   final find = FocusNode(debugLabel: 'Find notes');
+  @override
+  LibrarySession get session => widget.session;
+  @override
+  NotesWays get ways => (
+    read: widget.read,
+    details: widget.details,
+    visit: widget.visit,
+    ask: widget.ask,
+  );
+  @override
   String? selected;
   ({String id, GlobalKey tabs}) reading = (id: '', tabs: GlobalKey());
   bool hideList = false;
   bool browsing = false;
   bool _inspect = false, _busy = false;
-  Set<String>? chosen;
-  void choose(Json item) {
-    final n = index.catalog.byId[item['id']];
-    final selection = chosen;
-    if (selection == null || n == null || !selectable(n)) return;
-    setState(() {
-      if (!selection.remove(n.id)) selection.add(n.id);
-    });
-  }
-
-  Future<void> suggest() async {
-    final ids = chosen;
-    if (display || displayOf(context).couch || ids == null || ids.isEmpty) {
-      return;
-    }
-    final selection = NoteSelection(
-      ids.map((id) => index.catalog.byId[id]).nonNulls,
-      index.catalog,
-    );
-    if (selection.notes.isEmpty) {
-      setState(() => chosen = null);
-      return;
-    }
-    setState(() => chosen = null);
-    var attempted = false;
-    await showPage<bool>(
-      context,
-      Builder(
-        builder: (c) => ProposalPage(
-          selection,
-          NoteChanges(widget.session.notes),
-          (n) => route(n, from: c),
-          onRun: () => attempted = true,
-        ),
-      ),
-    );
-    if (attempted && mounted) widget.session.refresh();
-  }
-
   void updateChrome(bool value) {
     if (value == _inspect) return;
     _inspect = value;
@@ -124,8 +88,8 @@ class NotebookPageState extends State<NotebookPage> {
   }
 
   SavedTarget? shortcutTarget;
-  bool opening = false, expanded = false;
-  bool get display => widget.session.api.isDisplay;
+  @override
+  bool expanded = false;
   @override
   void initState() {
     super.initState();
@@ -155,6 +119,7 @@ class NotebookPageState extends State<NotebookPage> {
     }
   }
 
+  @override
   void refresh() {
     _suggestionCount = null;
     index.reset();
@@ -227,6 +192,7 @@ class NotebookPageState extends State<NotebookPage> {
     if (found != null) select(found);
   }
 
+  @override
   void select(Json item, {SavedTarget? expected}) {
     if (!mounted) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -270,6 +236,7 @@ class NotebookPageState extends State<NotebookPage> {
     return true;
   }
 
+  @override
   void link(Json other) {
     if (!index.visible.any((n) => n['id'] == other['id'])) {
       search.clear();
@@ -277,183 +244,6 @@ class NotebookPageState extends State<NotebookPage> {
       index.query('');
     }
     select(other);
-  }
-
-  Future<void> route(
-    Json n, {
-    bool ask = false,
-    String? question,
-    BuildContext? from,
-  }) async {
-    final id = n['bookId'] as String?;
-    if (opening || id == null) return;
-    if (!ask && n['placement'] == 'review') {
-      if (!display) await open(n);
-      return;
-    }
-    setState(() => opening = true);
-    try {
-      final book = CatalogBook.fromJson(
-        (await widget.session.catalog.details(id))['book'] as Json,
-      );
-      if (!mounted || book.id != id) return;
-      if (from != null) {
-        if (!from.mounted || ModalRoute.isCurrentOf(from) != true) return;
-      } else if (!TickerMode.valuesOf(context).enabled) {
-        return;
-      }
-      final href = anchoredElsewhere(n) ? null : n['href'] as String?;
-      if (ask) {
-        widget.ask?.call(book, question);
-      } else if (href != null) {
-        widget.visit?.call(book, href, n['quote'] as String?);
-      } else {
-        widget.details?.call(book);
-      }
-    } on Object catch (e) {
-      if (mounted) toast(context, humanError(e));
-    } finally {
-      if (mounted) setState(() => opening = false);
-    }
-  }
-
-  Future<void> createNote() async {
-    if (display || opening) return;
-    CatalogBook? read;
-    String? id;
-    final saved = await showWriting(
-      context,
-      CreateNote(
-        widget.session,
-        index,
-        index.exportBook,
-        (v) => id = v,
-        (book) => read = book,
-      ),
-    );
-    if (!mounted) return;
-    if (read != null) widget.read?.call(read!);
-    if (saved == true && id != null) {
-      search.clear();
-      index.narrow(NoteFilter.all, null);
-      index.query('');
-      if (widget.session.notes.queue?.contains(id!) != true) {
-        widget.session.refresh();
-      }
-      select({'id': id});
-    }
-  }
-
-  Future<void> tool(String choice) async {
-    final repo = widget.session.notebook;
-    if (choice == 'select') {
-      setState(() {
-        chosen = {};
-        expanded = false;
-      });
-      return;
-    }
-    if (choice == 'stop') {
-      setState(() => chosen = null);
-      return;
-    }
-    if (choice == 'suggest') return suggest();
-    if (choice == 'reload') {
-      refresh();
-      return;
-    }
-    final style = StyleScope.of(context);
-    if (choice == 'compactNotes' || choice == 'connections') {
-      style?.change(
-        (s) => s.setChrome(
-          s.chrome.change(
-            choice,
-            !s.chrome.enabled(choice, fallback: choice == 'connections'),
-          ),
-        ),
-      );
-      return;
-    }
-    if (NoteOrder.values.any((v) => v.name == choice)) {
-      final name = choice.toUpperCase();
-      setState(() => index.order = NoteOrder.parse(name));
-      style?.change((s) => s.setChrome(s.chrome.change('noteOrder', name)));
-      return;
-    }
-    if (choice == 'export' && !display) {
-      final id = index.exportBook;
-      if (index.book != null && id == null) return;
-      await openPreference<void>(
-        context,
-        ExportPage(widget.session.api, book: id, title: index.book),
-        location: const ReaderLocation(['export'], 'Export'),
-      );
-      return;
-    }
-    if (choice == 'review' || choice == 'practice') {
-      await index.load(all: true);
-      if (!mounted) return;
-      if (index.error != null || index.more) {
-        toast(context, context.words.clientStillLoadingYourCardsTryAgainIn);
-        return;
-      }
-    }
-    if (choice == 'practice') {
-      if (index.visible.isEmpty) return;
-      final next = await showPage<Json>(context, PracticeNotes(index.visible));
-      if (mounted && next != null) link(next);
-      return;
-    }
-    final page = switch (choice) {
-      'review' => CardRound(repo, index.due),
-      'suggestions' => NoteSuggestions(repo, fromNotebook: true),
-      _ => Drafts(widget.session.notes),
-    };
-    await showPage<void>(
-      context,
-      page,
-      location: choice == 'suggestions'
-          ? const ReaderLocation(['note-suggestions'], 'Suggestions')
-          : null,
-    );
-    if (mounted) widget.session.refresh();
-  }
-
-  Future<void> open(
-    Json item, {
-    SavedTarget? expected,
-    bool history = false,
-  }) async {
-    if (opening) return;
-    setState(() => selected = item['id'] as String);
-    final book = item['bookId'] as String?;
-    if (book == null || display) return;
-    if (item['placement'] == 'review') {
-      await showPage<void>(
-        context,
-        PassageReview(widget.session.notebook, book: book),
-        location: ReaderLocation(['place-notes', book], 'Place notes'),
-      );
-      if (mounted) widget.session.refresh();
-      return;
-    }
-    setState(() => opening = true);
-    Json? next;
-    try {
-      next = await editExistingNote(
-        context,
-        widget.session,
-        index,
-        item,
-        expected: expected,
-        history: history,
-      );
-    } on Object catch (e) {
-      if (mounted) toast(context, humanError(e));
-    } finally {
-      if (mounted) setState(() => opening = false);
-    }
-    if (mounted && next != null) await open(next);
   }
 
   @override
@@ -588,7 +378,7 @@ class NotebookPageState extends State<NotebookPage> {
                       hold: _hold,
                       select:
                           d.readerChrome && !display && !tv && chosen == null
-                          ? _startWith
+                          ? startWith
                           : null,
                       leading: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -603,15 +393,6 @@ class NotebookPageState extends State<NotebookPage> {
       );
     },
   );
-
-  void _startWith(Json entry) {
-    final note = index.catalog.byId[entry['id']];
-    if (note == null || !selectable(note)) return;
-    setState(() {
-      chosen = {note.id};
-      expanded = false;
-    });
-  }
 
   ({VoidCallback? edit, VoidCallback? history, VoidCallback? read}) _deeds(
     Json item,
@@ -643,7 +424,7 @@ class NotebookPageState extends State<NotebookPage> {
       history: history,
       edit: edit,
       read: read,
-      select: selectable(facts) ? () => _startWith(item) : null,
+      select: selectable(facts) ? () => startWith(item) : null,
     );
   }
 

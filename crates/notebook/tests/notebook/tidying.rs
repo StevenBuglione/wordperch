@@ -18,7 +18,7 @@ fn told(bench: &Bench) {
     }
 }
 
-fn scrap(bench: &Bench, id: &str, section: i32, quote: &str, body: &str) {
+pub(crate) fn scrap(bench: &Bench, id: &str, section: i32, quote: &str, body: &str) {
     let created = (START / 1_000) + i64::from(section);
     let note = json!({"id": id, "bookId": "tide", "href": format!("s{section}"), "start": 0, "end": 10,
         "quote": quote, "body": body, "chapter": section, "createdAt": created, "updatedAt": created});
@@ -49,7 +49,7 @@ pub(crate) fn note(page: &str, title: &str, kind: &str, text: &str, scraps: &[&s
         "quote": "", "links": []})
 }
 
-fn with(mut note: Value, field: &str, value: Value) -> Value {
+pub(crate) fn with(mut note: Value, field: &str, value: Value) -> Value {
     note[field] = value;
     note
 }
@@ -73,6 +73,7 @@ pub(crate) fn tidy(bench: &Bench, packet: &Packet, answer: &Value) -> Result<Not
     let tidying = Notebook::judged(packet, answer)?.unwrap();
     match Notebook::tidy::<Shelf>(&bench.db, "ann", packet, &tidying, bench.now()).unwrap() {
         Tidied::Applied(applied) => Ok(applied.change),
+        Tidied::Shown => Err("only shown"),
         Tidied::Refused(code) => Err(code),
     }
 }
@@ -124,7 +125,7 @@ fn a_sessions_scraps_become_linked_notes_filed_by_kind_with_one_line_and_one_que
     let rope = titled(&pages, "The missing rope");
     assert_eq!(rope.links.len(), 1, "one link to Mara");
     assert_eq!(rope.links[0].page, mara.page.id);
-    assert_eq!(mara.linked_from.len(), 1);
+    assert_eq!(mara.linked_from.len(), 2, "the story names her too");
     let every: Vec<_> = pages.iter().flat_map(|page| &page.blocks).collect();
     assert!(every.iter().all(|block| block.author == NoteAuthor::Agent));
     assert_eq!(left(&bench), 0);
@@ -227,7 +228,6 @@ fn but(field: &str, value: Value) -> Value {
 }
 
 fn untrue() -> Vec<Refusal> {
-    let answer = json!({"question": "q1", "answer": "Yes.", "quote": "lit the lamp"});
     vec![
         ("nonsense", "tidy_unreadable", json!({"hello": "there"})),
         (
@@ -261,14 +261,14 @@ fn untrue() -> Vec<Refusal> {
             but("title", json!("Ilse Brandt")),
         ),
         (
-            "too many notes",
-            "tidy_too_much",
-            json!({"about": "fiction", "notes": vec![plain(); 10]}),
+            "words the reader never wrote",
+            "tidy_quote_not_read",
+            but("text", json!("You wrote \"she will wait forever\" beside the lamp.")),
         ),
         (
-            "an answer to no question",
+            "far too many notes",
             "tidy_too_much",
-            json!({"about": "fiction", "notes": [], "answers": [answer]}),
+            json!({"about": "fiction", "notes": vec![plain(); 61]}),
         ),
     ]
 }
@@ -277,11 +277,15 @@ fn misplaced() -> Vec<Refusal> {
     let essay = format!("{}.", "Mara waits and waits ".repeat(30));
     vec![
         ("a page that isn't there", "tidy_no_such_page", but("page", json!("p7"))),
-        ("a link to nothing", "tidy_no_such_page", but("links", json!(["n44"]))),
         (
             "a page by its id",
             "tidy_no_such_page",
-            but("links", json!(["my-page-other"])),
+            but("page", json!("my-page-other")),
+        ),
+        (
+            "the page of a later note",
+            "tidy_no_such_page",
+            but("page", json!("n9")),
         ),
         (
             "a scrap that isn't there",
@@ -306,23 +310,94 @@ fn misplaced() -> Vec<Refusal> {
             "tidy_block_not_its_own",
             but("replaces", json!("b1")),
         ),
+        (
+            "a number nobody gave",
+            "tidy_fact_not_in_the_book",
+            but("text", json!("Mara has kept the lamp lit for forty years.")),
+        ),
     ]
 }
 
+fn and_good_ones(answer: &Value) -> Value {
+    let mut mixed = first_answer();
+    let more = answer["notes"].as_array().cloned().unwrap_or_default();
+    mixed["notes"].as_array_mut().unwrap().extend(more);
+    mixed
+}
+
+pub(crate) fn line(packet: &Packet, words: &str) -> String {
+    let prompt = Notebook::asking(packet).prompt;
+    let line = prompt.lines().find(|line| line.contains(words)).unwrap();
+    line.split_whitespace().next().unwrap().to_owned()
+}
+
+pub(crate) fn dropped(packet: &Packet, answer: &Value) -> Vec<&'static str> {
+    Notebook::judged(packet, answer).unwrap().unwrap().dropped
+}
+
 #[test]
-fn one_broken_rule_refuses_the_whole_answer_and_the_scraps_wait() {
+fn an_answer_that_could_mislead_is_refused_whole_and_the_scraps_wait() {
     let bench = session();
     let packet = packet(&bench).unwrap();
-    for (what, code, answer) in untrue().into_iter().chain(misplaced()) {
+    for (what, code, answer) in untrue() {
         assert_eq!(Notebook::judged(&packet, &answer), Err(code), "{what}");
-        let mut mixed = first_answer();
-        let bad = answer["notes"].as_array().cloned().unwrap_or_default();
-        if code != "tidy_too_much" && !bad.is_empty() {
-            mixed["notes"].as_array_mut().unwrap().extend(bad);
-            assert!(Notebook::judged(&packet, &mixed).is_err(), "{what} among good notes");
+        if answer["notes"].is_array() {
+            assert!(
+                Notebook::judged(&packet, &and_good_ones(&answer)).is_err(),
+                "{what} among good notes"
+            );
         }
     }
     assert_eq!((pages(&bench).len(), left(&bench)), (0, 3));
+}
+
+#[test]
+fn a_note_that_cant_be_used_is_left_out_with_its_reason_and_the_rest_are_kept() {
+    for (what, code, answer) in misplaced() {
+        let bench = session();
+        let packet = packet(&bench).unwrap();
+        assert_eq!(Notebook::judged(&packet, &answer), Err(code), "{what}, on its own");
+        let mixed = and_good_ones(&answer);
+        assert_eq!(dropped(&packet, &mixed), [code], "{what}");
+        tidy(&bench, &packet, &mixed).unwrap();
+        assert_eq!((pages(&bench).len(), left(&bench)), (4, 0), "{what}");
+    }
+}
+
+#[test]
+fn notes_that_lean_on_one_left_out_keep_their_page_and_lose_only_the_link() {
+    let bench = session();
+    let packet = packet(&bench).unwrap();
+    let answer = json!({"about": "fiction", "notes": [
+        note("", "Tobias", "person", "Old Tobias talks about the storm.", &[]),
+        note("n1", "", "person", "He blames the storm for the rope.", &["s2"]),
+        note("", "Nobody", "person", "Somebody stands about.", &[]),
+        with(plain(), "links", json!(["n3", "n44"])),
+    ]});
+    let two = "tidy_no_such_scrap";
+    assert_eq!(
+        dropped(&packet, &answer),
+        [two, two, "tidy_no_such_page", "tidy_no_such_page"]
+    );
+    tidy(&bench, &packet, &answer).unwrap();
+    let pages = pages(&bench);
+    let titles: Vec<&str> = pages.iter().map(|page| page.page.title.as_str()).collect();
+    assert_eq!(titles, ["Mara", "Tobias"], "no page is left empty");
+    assert_eq!(bench.texts(&pages[1].page.id), ["He blames the storm for the rope."]);
+}
+
+#[test]
+fn a_long_answer_keeps_its_first_few_notes() {
+    let bench = session();
+    let packet = packet(&bench).unwrap();
+    let many: Vec<Value> = (0..7)
+        .map(|at| note("", &format!("Page {at}"), "idea", "Mara keeps the lamp lit.", &["s1"]))
+        .collect();
+    let answer = json!({"about": "fiction", "notes": many});
+    assert_eq!(dropped(&packet, &answer), ["tidy_too_much"; 3]);
+    tidy(&bench, &packet, &answer).unwrap();
+    assert_eq!(pages(&bench).len(), 4);
+    assert!(Notebook::asking(&packet).instructions.contains("At most 4 notes."));
 }
 
 #[test]
@@ -365,29 +440,6 @@ fn the_readers_own_words_stay_as_they_are_whatever_the_model_asks_for() {
 }
 
 #[test]
-fn a_story_the_reader_rewrote_is_added_to_and_not_replaced() {
-    let bench = session();
-    tidy(&bench, &packet(&bench).unwrap(), &first_answer()).unwrap();
-    let story = titled(&pages(&bench), "The story so far").clone();
-    let mine = json!({"type": "change", "block": story.blocks[0].id, "text": "Mara waits. That is all."});
-    bench.edit(&story.page.id, &[mine]);
-    next_session(&bench);
-    let packet = packet(&bench).unwrap();
-    assert!(matches!(packet.story, StorySoFar::Theirs { .. }));
-    let answer = json!({"about": "fiction", "notes": [],
-        "story": {"title": "", "text": "Then a letter told her he had gone on purpose."}});
-    tidy(&bench, &packet, &answer).unwrap();
-    let texts = bench.texts(&story.page.id);
-    assert_eq!(
-        texts,
-        [
-            "Mara waits. That is all.",
-            "Then a letter told her he had gone on purpose."
-        ]
-    );
-}
-
-#[test]
 fn an_answer_that_comes_after_things_changed_leaves_the_notebook_alone() {
     let bench = session();
     let first = packet(&bench).unwrap();
@@ -416,15 +468,9 @@ fn a_block_the_reader_took_over_meanwhile_is_not_overwritten() {
     next_session(&bench);
     let packet = packet(&bench).unwrap();
     let mara = packet.pages.iter().position(|page| page.title == "Mara").unwrap();
-    let block = packet
-        .pages
-        .iter()
-        .take(mara)
-        .map(|page| page.blocks.len())
-        .sum::<usize>()
-        + 1;
+    let block = line(&packet, "out of loyalty");
     let better = note(&format!("p{}", mara + 1), "", "idea", "Mara was lied to.", &["s1"]);
-    let answer = json!({"about": "fiction", "notes": [with(better, "replaces", json!(format!("b{block}")))]});
+    let answer = json!({"about": "fiction", "notes": [with(better, "replaces", json!(block))]});
     let (page, held) = (&packet.pages[mara].id, &packet.pages[mara].blocks[0].id);
     bench.edit(page, &[json!({"type": "change", "block": held, "text": "Mine now."})]);
     assert_eq!(tidy(&bench, &packet, &answer), Err("notebook_written_by_reader"));
@@ -464,9 +510,9 @@ fn the_request_holds_what_was_read_and_nothing_ahead_and_marks_it_all_as_informa
     assert!(
         asking
             .prompt
-            .contains("s1 (note, chapter 1) The book: \"lit the lamp\" The reader wrote: She can't")
+            .contains("s1 (note, chapter 1) The book: \"lit the lamp\" They wrote: \"She can't")
     );
-    assert!(asking.prompt.contains("The reader asked: Why did her brother leave?"));
+    assert!(asking.prompt.contains("They asked: \"Why did her brother leave?\""));
     assert!(
         !asking.prompt.contains("\n# New rules"),
         "a scrap can't start a section"
