@@ -19309,6 +19309,10 @@
           "turn": {
             "type": "integer",
             "description": "The turn these words belong to, in a `live` conversation. The words of one turn can arrive after the reader has started the next."
+          },
+          "cut": {
+            "type": "boolean",
+            "description": "The words may be only the start of what the reader said. An app shows that they were heard, not the words."
           }
         }
       },

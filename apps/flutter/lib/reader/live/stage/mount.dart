@@ -111,12 +111,12 @@ class LiveArea extends StatelessWidget {
       tracking: -.75,
       optical: true,
     );
-    if (asked.isNotEmpty) {
-      final thinking = talk.stage.thinking;
+    final thinking = talk.stage.thinking;
+    if (asked.isNotEmpty || thinking != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SettlingText(asked, style: style),
+          if (asked.isNotEmpty) SettlingText(asked, style: style),
           if (thinking != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),

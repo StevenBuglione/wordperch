@@ -15,6 +15,7 @@ mod tests {
             spoken: false,
             acts: false,
             chats: false,
+            result_bytes: None,
         }
     }
 

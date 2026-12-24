@@ -4,14 +4,20 @@ use super::super::names::NameIndex;
 use super::super::scope::Scope;
 use super::super::text::int;
 use super::super::xray::tally;
-use super::{Told, UNTRUSTED, chapter_text, cut, place, put, put_title, slice, start_near};
+use super::{Told, UNTRUSTED, at_most, chapter_text, cut, place, put, put_title, slice, start_near};
 use wordperch_core::reading::{Failure, at};
 
 const EXCERPT: i32 = 360;
 const LEAST: i32 = 40;
 const USUAL_ROOM: i32 = 60_000;
 
-pub fn recap(scope: &Scope, from: Option<i32>, to: Option<i32>, room: i32) -> Result<Told, Failure> {
+pub fn recap(
+    scope: &Scope,
+    from: Option<i32>,
+    to: Option<i32>,
+    room: i32,
+    bytes: Option<u32>,
+) -> Result<Told, Failure> {
     let up_to = place(scope)?;
     let first = from.unwrap_or(1);
     let last = to.unwrap_or(up_to).min(up_to);
@@ -24,7 +30,8 @@ pub fn recap(scope: &Scope, from: Option<i32>, to: Option<i32>, room: i32) -> Re
     let range: Vec<i32> = (first..=last)
         .filter(|n| scope.passages.iter().any(|p| p.chapter == *n))
         .collect();
-    let excerpt = excerpt(int(range.len()), room)?;
+    let usual = bytes.map_or(USUAL_ROOM, |bytes| USUAL_ROOM.min(int(at_most(bytes)) / 10 * 9));
+    let excerpt = excerpt(int(range.len()), room, usual)?;
     let index = NameIndex::new(&scope.passages);
     let listed: Vec<Value> = range
         .iter()
@@ -41,9 +48,9 @@ pub fn recap(scope: &Scope, from: Option<i32>, to: Option<i32>, room: i32) -> Re
     })
 }
 
-fn excerpt(chapters: i32, room: i32) -> Result<usize, Failure> {
+fn excerpt(chapters: i32, room: i32, usual: i32) -> Result<usize, Failure> {
     let share = |room: i32| (room - 300) / (chapters * 2 + 1) - 80;
-    let each = share(room.min(USUAL_ROOM)).max(share(room).min(LEAST)).min(EXCERPT);
+    let each = share(room.min(usual)).max(share(room).min(LEAST)).min(EXCERPT);
     if each < LEAST {
         return Err(Failure("turn_budget_used"));
     }

@@ -104,6 +104,77 @@ fn words_that_come_late_join_the_turn_they_belong_to() {
 }
 
 #[test]
+fn saying_that_it_looks_is_not_the_end_of_the_answer() {
+    let mut bench = talking();
+    let looks = json!({"type": "PLANNER_RESPONSE", "content": "Checking chapter four.",
+        "tool_calls": [{"name": "mcp_wordperch_get_chapter"}]});
+    for line in [
+        speaking(true),
+        wrote("USER_INPUT", "Where is the key?"),
+        speaking(false),
+        json!({"event": "transcript", "line": looks.to_string()}),
+        wrote("USER_INPUT", "Where is the key?"),
+        speaking(true),
+        speaking(false),
+    ] {
+        bench.line(&line);
+    }
+    let asked = [('?', 1, "", false), ('?', 1, "Where is the key?", true)];
+    assert_eq!(words(&bench), asked, "it still looks, and was asked once");
+    bench.line(&wrote("PLANNER_RESPONSE", "By the river."));
+    bench.line(&speaking(true));
+    bench.line(&json!({"event": "sound", "pcm": "AQI="}));
+    assert!(matches!(bench.outputs.last(), Some(Output::Audio(sound)) if sound.answer == 1));
+    bench.line(&speaking(false));
+    assert_eq!(
+        words(&bench)[2..],
+        [('!', 1, "By the river.", false), ('!', 1, "By the river.", true)]
+    );
+}
+
+#[test]
+fn an_answer_written_while_it_still_says_that_it_looks_is_spoken_as_that_answer() {
+    let mut bench = talking();
+    for line in [
+        wrote("USER_INPUT", "Where is the key?"),
+        speaking(true),
+        wrote("PLANNER_RESPONSE", "By the river."),
+        speaking(false),
+        speaking(true),
+        speaking(false),
+        speaking(true),
+    ] {
+        bench.line(&line);
+    }
+    let whole = ('!', 1, "By the river.", true);
+    assert_eq!(
+        words(&bench),
+        [
+            ('?', 1, "Where is the key?", true),
+            ('!', 1, "By the river.", false),
+            whole,
+            whole,
+            ('?', 2, "", false)
+        ]
+    );
+}
+
+#[test]
+fn a_question_the_program_gives_up_on_ends_when_it_rests() {
+    let mut bench = talking();
+    for line in [
+        state("working"),
+        wrote("USER_INPUT", "Where is the key?"),
+        speaking(true),
+        speaking(false),
+        state("idle"),
+    ] {
+        bench.line(&line);
+    }
+    assert_eq!(words(&bench), [('?', 1, "Where is the key?", true), ('!', 1, "", true)]);
+}
+
+#[test]
 fn noise_and_its_own_pauses_are_not_finished_questions() {
     let mut bench = talking();
     for line in [

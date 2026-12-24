@@ -185,6 +185,7 @@ impl CodexVoice {
             passage: None,
             spoken: true,
             bare: false,
+            result_bytes: None,
         };
         let used = sharing(&turn);
         let desk = self.provider.0.hosting.desk.take_turn(PROVIDER, turn, used).await;

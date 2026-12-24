@@ -30,6 +30,8 @@ const REFUSED: &str = "refused";
 const READER_SOUND: &str = "first sound from the reader";
 const PROGRAM_SOUND: &str = "first sound from the program";
 const WORDS: &str = "first words written";
+const MODEL: &str = "model";
+const LONGEST_MODEL: usize = 60;
 
 const SENTENCES: [(&str, &str); 7] = [
     ("Voice is not available for this account or plan.", "account_or_plan"),
@@ -226,6 +228,18 @@ impl Watch {
         })
     }
 
+    fn model(&mut self, line: &str) -> Option<String> {
+        if self.told_once.contains(&MODEL) {
+            return None;
+        }
+        let step: Value = serde_json::from_str(line).ok()?;
+        let model = step.get("model")?.as_str().filter(|name| {
+            let known = |b: u8| b.is_ascii_alphanumeric() || b"-_.".contains(&b);
+            (1..=LONGEST_MODEL).contains(&name.len()) && name.bytes().all(known)
+        })?;
+        self.once(MODEL).map(|step| format!("{step} {model}"))
+    }
+
     fn tool<'a>(&'a self, name: &'a str) -> &'a str {
         if self.tools.iter().any(|known| known == name) {
             name
@@ -247,7 +261,7 @@ impl Watch {
             "tool" if !answered => "speaker opened".to_owned(),
             "refused" => format!("tool {} refused", plain(&event.tool)),
             "speaking" if event.on => return self.once(PROGRAM_SOUND),
-            "transcript" => return self.once(WORDS),
+            "transcript" => return self.once(WORDS).or_else(|| self.model(&event.line)),
             "failed" if event.why == REFUSED => format!("failed refused {}", refusal(&event.line)),
             "failed" if event.why == CHANGED => format!("failed {CHANGED} {}", names(&event.line)),
             "guarded" => "tools are guarded".to_owned(),
@@ -360,6 +374,9 @@ mod tests {
             json!({"event": "tool", "tool": "paplay"}),
             json!({"event": "refused", "tool": "sh", "why": "Ada"}),
             json!({"event": "transcript", "line": "Ada"}),
+            json!({"event": "transcript", "line": r#"{"model": "reader@example.com", "content": "Ada"}"#}),
+            json!({"event": "transcript", "line": r#"{"model": "sample-4.1-low", "content": "Ada"}"#}),
+            json!({"event": "transcript", "line": r#"{"model": "sample-4.1-high", "content": "Ada"}"#}),
             json!({"event": "speaking", "on": true}),
             json!({"event": "state", "state": "tool_use"}),
             json!({"event": "failed", "why": "refused", "line": "Voice is not available in your location."}),
@@ -386,6 +403,7 @@ mod tests {
                 "speaker opened",
                 "tool sh refused",
                 "first words written",
+                "model sample-4.1-low",
                 "first sound from the program",
                 "failed refused location",
                 "failed refused other_words",

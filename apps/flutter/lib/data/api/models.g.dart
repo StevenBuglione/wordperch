@@ -20260,6 +20260,7 @@ final class VoiceHeard extends VoiceServerMessage {
     required this.text,
     required this.final_,
     this.turn,
+    this.cut,
   });
 
   factory VoiceHeard.fromJson(Json json) => json['type'] != 'heard'
@@ -20268,11 +20269,13 @@ final class VoiceHeard extends VoiceServerMessage {
     text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
     final_: switch (json['final']) { final v? => v as bool, _ => throw const FormatException('final') },
     turn: switch (json['turn']) { null => null, final v => (v as num).toInt() },
+    cut: switch (json['cut']) { null => null, final v => v as bool },
   );
 
   final String text;
   final bool final_;
   final int? turn;
+  final bool? cut;
 
   @override
   Json toJson() => {
@@ -20280,6 +20283,7 @@ final class VoiceHeard extends VoiceServerMessage {
     'text': text,
     'final': final_,
     if (turn != null) 'turn': turn!,
+    if (cut != null) 'cut': cut!,
   };
 }
 

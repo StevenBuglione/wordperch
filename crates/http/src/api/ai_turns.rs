@@ -201,6 +201,7 @@ impl<S: Services> Turns for Desk<S> {
             spoken: turn.spoken,
             acts,
             chats,
+            result_bytes: turn.result_bytes,
         };
         let listener = Box::new(move |event: ToolEvent| {
             if let Some((tools, chapter)) = tools.as_ref().zip(chapter(&event)) {

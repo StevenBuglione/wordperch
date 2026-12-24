@@ -646,7 +646,12 @@ class Conversation extends ChangeNotifier implements StageFeed {
     _enter(_microphone ? TalkPhase.listening : TalkPhase.thinking);
   }
 
-  void _heardLive(String text, int turn, {required bool done}) {
+  void _heardLive(
+    String text,
+    int turn, {
+    required bool done,
+    bool cut = false,
+  }) {
     if (!_holding) return;
     missed = false;
     final current = turn == _turn;
@@ -661,7 +666,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
     final start = (_starts.remove(turn) ?? lines.length).clamp(0, lines.length);
     final answered = playing || lines.length > start;
     if (words.isNotEmpty) {
-      lines.insert(start, (reader: true, text: words, stopped: false));
+      final shown = cut ? '' : words;
+      lines.insert(start, (reader: true, text: shown, stopped: false));
       _starts.updateAll((later, at) => later > turn ? at + 1 : at);
     }
     if (!current) {
@@ -755,6 +761,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
         _finished();
       } else if (answering) {
         _quality?.runsOut(_sounding);
+        if (working && !_partial) {
+          _linger.keep(LivePhase.speaking, _pause, _publish);
+        }
         _enter(TalkPhase.answering);
       } else {
         notifyListeners();
@@ -848,9 +857,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
         notifyListeners();
       case VoiceSpeech(:final turn, :final answer):
         _spoke(turn, answer);
-      case VoiceHeard(:final text, final_: final done, :final turn):
+      case VoiceHeard(:final text, final_: final done, :final turn, :final cut):
         if (_live) {
-          _heardLive(text, turn ?? _turn, done: done);
+          _heardLive(text, turn ?? _turn, done: done, cut: cut == true);
         } else if (_stopping == 0) {
           _heard(text, done: done);
         }

@@ -23,6 +23,7 @@ mod trial;
 
 pub use sample::{Sample, sample};
 pub use session::{Incoming, Outgoing, Talk, Wire, deny, talk};
+pub use stage::Draws;
 pub use trial::trial;
 pub use wordperch_intelligence_api::voice::parse;
 pub use wordperch_intelligence_api::voice::string;
@@ -133,17 +134,22 @@ fn described(action: &str) -> String {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Doing {
     pub acts: bool,
-    pub shows: bool,
+    pub draws: Draws,
     pub pages: bool,
 }
 
 pub fn work(doing: Doing, language: &str, known: Option<&str>, brief: Option<&str>) -> String {
     let (look, follows) = (if brief.is_some() { FIRST } else { LOOK }, tongue::follows(language));
     let start = format!("{WORK} {look} {RULES} {follows}");
-    let more = [(doing.acts, ACTS), (doing.shows, stage::HOW), (doing.pages, PAGES)]
+    let more = [
+        doing.acts.then(|| ACTS.to_owned()),
+        doing.draws.how(),
+        doing.pages.then(|| PAGES.to_owned()),
+    ];
+    let mut work = more
         .into_iter()
-        .filter(|(on, _)| *on);
-    let mut work = more.fold(start, |all, (_, words)| format!("{all} {words}"));
+        .flatten()
+        .fold(start, |all, words| format!("{all} {words}"));
     if let Some(known) = known {
         work = format!("{work} {CHATS}\n\n# {KNOWN}\n\n{known}");
     }
@@ -225,7 +231,7 @@ mod tests {
 
     const ALL: Doing = Doing {
         acts: true,
-        shows: true,
+        draws: Draws::Often,
         pages: true,
     };
 
@@ -360,7 +366,10 @@ mod tests {
             ]);
         }
         for brief in [None, Some("第一章")] {
-            told.extend([true, false].map(|shows| work(Doing { shows, ..ALL }, language, Some("k1: 日本語で"), brief)));
+            told.extend(
+                [Draws::Often, Draws::Never, Draws::WhenAsked]
+                    .map(|draws| work(Doing { draws, ..ALL }, language, Some("k1: 日本語で"), brief)),
+            );
         }
         told
     }
@@ -396,7 +405,7 @@ mod tests {
     fn an_asked_for_picture_shows_what_was_asked_for() {
         let told = work(
             Doing {
-                shows: true,
+                draws: Draws::Often,
                 ..Doing::default()
             },
             "en",
@@ -409,6 +418,17 @@ mod tests {
         assert!(told.contains("in the language you're answering in"));
         let plain = work(Doing::default(), "en", None, None);
         assert!(!plain.contains("the picture shows"), "no stage, no pictures");
+        let last = work(
+            Doing {
+                draws: Draws::WhenAsked,
+                ..Doing::default()
+            },
+            "en",
+            None,
+            None,
+        );
+        assert!(last.contains("Answer in words as soon as you can") && last.contains("the picture shows exactly that"));
+        assert!(!last.contains("Draw it before you answer") && !last.contains("For most answers"));
     }
 
     #[test]
