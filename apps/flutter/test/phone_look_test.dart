@@ -74,7 +74,7 @@ const _drawnCorners = {
   'lib/reader/front/seated_cover.dart': 'a cover',
   'lib/reader/cover_wall.dart': 'a cover',
   'lib/reader/note_list.dart': 'a cover',
-  'lib/reader/notebook/page/line.dart': 'a cover',
+  'lib/reader/notebook/page_cover.dart': 'a cover',
   'lib/reader/search_groups.dart': 'a cover',
   'lib/reader/music/cover.dart': 'an album cover',
   'lib/reader/music/rows.dart': 'an album cover',

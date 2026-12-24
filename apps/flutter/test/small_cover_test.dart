@@ -13,6 +13,7 @@ import 'package:wordperch_playground/reader/composer/chips.dart';
 import 'package:wordperch_playground/reader/front/seated_cover.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/note_list.dart';
+import 'package:wordperch_playground/reader/notebook/page_cover.dart';
 import 'package:wordperch_playground/reader/shelf_cover.dart';
 import 'package:wordperch_playground/ui/tones.dart';
 
@@ -62,6 +63,9 @@ Map<String, Widget> _covers(LibrarySession session) => {
     48,
   ),
   'a chip': CoverThumb(session, 'a', 36),
+  'the Notebook': PageCover(session, 'a', _book.title, 208),
+  'a journal': PageCover(session, 'a', _book.title, 104),
+  'a page’s passage': PageCover(session, 'a', _book.title, 28, radius: 4),
 };
 
 void main() {
