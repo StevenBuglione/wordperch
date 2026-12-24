@@ -28,6 +28,7 @@ class ChatHub {
     this.session, {
     this.opened,
     this.read,
+    this.listen,
     this.resumes = false,
     this.page,
   }) {
@@ -42,6 +43,7 @@ class ChatHub {
   final LibrarySession session;
   final ValueChanged<String>? opened;
   final ReadAt? read;
+  final ValueChanged<CatalogBook>? listen;
   final OpenBook? page;
   PagePassage? _passage;
   ChatAttachment? _quoted;
@@ -57,6 +59,7 @@ class ChatHub {
   late final live = LiveTalk(
     desk,
     read: read,
+    listen: listen,
     page: page == null ? null : _talkPage,
     ended: page?.talked,
     cutOff: (listening) => offerListening(context, listening.carryOn),
@@ -145,6 +148,14 @@ class ChatHub {
     }
     if (!desk.placed) await desk.settled;
     if (context.mounted) live.start(context, reason: reason);
+  }
+
+  Future<void> talkAbout(CatalogBook book, TalkReason reason) async {
+    if (live.on.value) return live.expand();
+    if (!live.reachable) await live.settled();
+    if (!context.mounted) return;
+    if (!live.reachable) return toast(context, live.whyNot(context.words));
+    live.startAbout(context, book, reason);
   }
 
   Future<void> ask({

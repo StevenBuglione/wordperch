@@ -8,6 +8,8 @@
     <string name="catch_up_about_ideas">Where you are, what to have in mind and what’s still open</string>
     <string name="catch_up_say">Say “Catch me up”</string>
     <string name="catch_up_say_first">Say what you remember</string>
+    <string name="catch_up_further">Go to Chapter %1$d, from another device</string>
+    <string name="catch_up_further_named">Go to Chapter %1$d, from %2$s</string>
     <string name="catch_up_open">Still open</string>
     <string name="catch_up_present">In this scene</string>
     <string name="catch_up_ideas">Good to have in mind</string>

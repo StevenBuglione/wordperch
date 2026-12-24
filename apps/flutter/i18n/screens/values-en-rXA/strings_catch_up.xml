@@ -8,6 +8,8 @@
     <string name="catch_up_about_ideas">⟦Ŵĥéŕé ýöû åŕé, ŵĥåţ ţö ĥåʋé îñ ɱîñđ åñđ ŵĥåţ’š šţîļļ öþéñ ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="catch_up_say">⟦Šåý “Çåţçĥ ɱé ûþ” ŏñé ţ⟧</string>
     <string name="catch_up_say_first">⟦Šåý ŵĥåţ ýöû ŕéɱéɱƀéŕ ŏñé ţŵ⟧</string>
+    <string name="catch_up_further">⟦Ĝö ţö Çĥåþţéŕ %1$d, ƒŕöɱ åñöţĥéŕ đéʋîçé ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="catch_up_further_named">⟦Ĝö ţö Çĥåþţéŕ %1$d, ƒŕöɱ %2$s ŏñé ţŵ⟧</string>
     <string name="catch_up_open">⟦Šţîļļ öþéñ ŏñé⟧</string>
     <string name="catch_up_present">⟦Îñ ţĥîš šçéñé ŏñé⟧</string>
     <string name="catch_up_ideas">⟦Ĝööđ ţö ĥåʋé îñ ɱîñđ ŏñé ţŵ⟧</string>

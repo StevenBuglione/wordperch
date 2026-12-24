@@ -7,6 +7,8 @@
     <string name="catch_up_about_ideas">Dónde estás, qué conviene tener presente y qué sigue abierto</string>
     <string name="catch_up_say">Di «Ponme al día»</string>
     <string name="catch_up_say_first">Di lo que recuerdas</string>
+    <string name="catch_up_further">Ir al capítulo %1$d, desde otro dispositivo</string>
+    <string name="catch_up_further_named">Ir al capítulo %1$d, desde %2$s</string>
     <string name="catch_up_open">Sigue abierto</string>
     <string name="catch_up_present">En esta escena</string>
     <string name="catch_up_ideas">Conviene tenerlo presente</string>

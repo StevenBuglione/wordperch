@@ -1,3 +1,4 @@
+import '../domain/returning.dart';
 import '../domain/wire_values.dart' show items;
 import 'api.dart';
 import 'api/calls.g.dart';
@@ -92,6 +93,7 @@ class Discovery {
   final int? passageChapter;
   late final List<CatalogBook> upNext, titles, reading;
   late final CatalogBook? featured, askBook;
+  HomeReturn? returning;
   final groups = <String, List<BookRow>>{};
 
   static Future<Discovery> load(Api api) async => Discovery(

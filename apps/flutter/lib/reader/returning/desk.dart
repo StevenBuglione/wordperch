@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/api/calls.g.dart';
 import '../../data/catalog.dart';
 import '../../data/catch_ups.dart';
+import '../../data/progress.dart' show Checkpoint;
 import '../../data/voice_wire.dart' show VoicePurpose;
 import '../../ui/catch_up/read_on.dart';
 import '../../ui/catch_up/turned.dart';
+import '../components.dart';
+import '../corners/capsule.dart';
 import '../front/cover_faces.dart';
 import '../held_catch_up.dart';
 import '../i18n/language.dart';
@@ -16,6 +18,7 @@ import '../live/talk.dart' show TalkReason;
 import '../reading_session.dart';
 import 'talk.dart';
 import 'visit.dart';
+import 'voices.dart';
 import 'words.dart';
 
 class ReturnDesk extends ChangeNotifier {
@@ -49,14 +52,12 @@ class ReturnDesk extends ChangeNotifier {
   final ReturnVisit visit;
   final turned = GlobalKey<TurnedLeafState>();
   late final _face = CoverFaces.of(session).watch(CoverRef.of(book));
-  Set<String> _purposes = const {};
+  Set<VoicePurpose> _purposes = const {};
   bool _closed = false;
 
   HSLColor? get hue => _face.value?.hue;
-  bool _can(VoicePurpose purpose) => _purposes.contains(purpose.wire);
-
   ReturnTalk? talk(ValueChanged<TalkReason> start) {
-    if (!_can(VoicePurpose.catchUp)) return null;
+    if (!_purposes.contains(VoicePurpose.catchUp)) return null;
     final r = visit.r;
     return ReturnTalk(
       (purpose) => start((
@@ -66,20 +67,15 @@ class ReturnDesk extends ChangeNotifier {
           offset: r.place.offset,
         ),
       )),
-      remembers: _can(VoicePurpose.remember),
+      remembers: _purposes.contains(VoicePurpose.remember),
     );
   }
 
   Future<void> _voices() async {
-    if (!session.reader.canAsk) return;
-    try {
-      final found = await ApiCalls(
-        session.api,
-      ).getVoiceAvailability(book: book.id, reader: session.reader.id);
-      if (_closed) return;
-      _purposes = {...?found.purposes};
-      notifyListeners();
-    } on Object catch (_) {}
+    final found = await purposesFor(session, book.id);
+    if (_closed || found.isEmpty) return;
+    _purposes = found;
+    notifyListeners();
   }
 
   HeldCatchUp? held(BuildContext context) {
@@ -96,7 +92,30 @@ class ReturnDesk extends ChangeNotifier {
           context.words.catchUpReadOn,
           () => turned.currentState?.turn(),
         )
-      : null;
+      : switch (visit.r.further) {
+          final there? => _further(context, there),
+          null => null,
+        };
+
+  Widget? _further(BuildContext context, Checkpoint there) {
+    final r = visit.r, words = context.words;
+    final chapter = r.chapter(there.href);
+    if (chapter == null) return null;
+    return QuietCapsule(switch (there.device) {
+      final device? => words.catchUpFurtherNamed(chapter, device),
+      null => words.catchUpFurther(chapter),
+    }, tap: () => unawaited(_go(context)));
+  }
+
+  Future<void> _go(BuildContext context) async {
+    try {
+      await visit.r.goFurther();
+    } on Object catch (error) {
+      if (context.mounted) toast(context, humanError(error));
+    }
+  }
+
+  void resumed() => unawaited(visit.r.lookElsewhere());
 
   @override
   void dispose() {

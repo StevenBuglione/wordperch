@@ -30,3 +30,33 @@ class BookReturn {
   bool get askable =>
       answer == CatchUpAnswer.unasked || answer == CatchUpAnswer.failed;
 }
+
+typedef StoppedAt = ({String href, int offset, int? chapter});
+
+class HomeReturn {
+  const HomeReturn({
+    required this.stopped,
+    this.lastRead,
+    this.read = Duration.zero,
+    this.again = false,
+    this.sentence,
+  });
+  final StoppedAt stopped;
+  final DateTime? lastRead;
+  final Duration read;
+  final bool again;
+  final String? sentence;
+
+  Duration awayAt(DateTime now) => switch (lastRead) {
+    final last? when now.isAfter(last) => now.difference(last),
+    _ => Duration.zero,
+  };
+
+  bool showsAt(DateTime now) =>
+      ReturnToBook(
+        away: awayAt(now),
+        read: read,
+        opening: again ? BookOpening.reread : BookOpening.resumed,
+      ).size ==
+      CatchUpSize.leaf;
+}

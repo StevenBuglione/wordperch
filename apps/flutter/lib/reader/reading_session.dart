@@ -163,6 +163,7 @@ class ReadingSession extends ChangeNotifier {
 
   void _follow() {
     final spot = _kept;
+    if (_further case final there? when !_beyond(there)) _further = null;
     if (spot == null || _closed) return;
     final now = spot.turnedTo((chapter: section, offset: offset));
     _kept = now.held ? now : null;
@@ -811,10 +812,12 @@ class ReadingSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const _apart = 400;
+
   bool ahead(Checkpoint checkpoint) {
     final there = edition.chapters.indexOf(checkpoint.href);
     return there > section ||
-        there == section && checkpoint.offset > offset + 400;
+        there == section && checkpoint.offset > offset + _apart;
   }
 
   Future<bool> save() async {
@@ -861,6 +864,34 @@ class ReadingSession extends ChangeNotifier {
     }
     if (ok && place == (href: href, offset: offset)) changed = false;
     return ok;
+  }
+
+  Checkpoint? _further;
+  Checkpoint? get further => _further;
+
+  bool _beyond(Checkpoint checkpoint) {
+    final at = place, there = edition.chapters.indexOf(checkpoint.href);
+    return there > at.chapter ||
+        there == at.chapter && checkpoint.offset > at.offset + _apart;
+  }
+
+  Future<void> lookElsewhere() async {
+    if (editions.saved != null || editions.api.isDisplay) return;
+    try {
+      final found = await journal.elsewhere();
+      if (_closed) return;
+      _further = found != null && _beyond(found) ? found : null;
+      notifyListeners();
+    } on ApiFailure catch (_) {}
+  }
+
+  Future<void> goFurther() async {
+    final there = _further;
+    if (there == null) return;
+    _further = null;
+    _kept = null;
+    journal.take(there);
+    await useRemote();
   }
 
   Future<void> useRemote() async {

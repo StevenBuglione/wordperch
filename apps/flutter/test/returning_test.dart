@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/returning.dart';
 import 'package:wordperch_playground/reader/corners/place_pill.dart';
 import 'package:wordperch_playground/reader/held_card.dart';
+import 'package:wordperch_playground/reader/live/stage.dart';
 import 'package:wordperch_playground/reader/returning/stop_mark.dart';
+
 import 'package:wordperch_playground/ui/catch_up/leaf.dart';
 
 import 'support/phone_tour.dart';
@@ -91,6 +93,23 @@ void main() {
       expect(leaf, findsNothing);
       expect(r.href, 'g');
       expect(r.place, kept);
+    });
+  });
+
+  testWidgets('talking starts from the loose page, which then leaves', (
+    tester,
+  ) async {
+    final returns = SampleReturns(away: const Duration(days: 43));
+    await returning(tester, returns, (tour, r) async {
+      await tester.longPress(find.text('Talk me back in'));
+      await tour.settle(20);
+      expect(find.text('Let me try first'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tour.settle(20);
+      await tour.tap('Talk me back in');
+      await tour.settle(90);
+      expect(find.byType(LiveStage), findsOneWidget);
+      expect(leaf, findsNothing);
     });
   });
 

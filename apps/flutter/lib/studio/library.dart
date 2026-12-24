@@ -566,6 +566,10 @@ class StudioLibrary {
       return jsonReply({
         'account': 'Studio · simulated audio',
         'available': !tv && state != 'restricted',
+        if (!tv && query['book'] != null) ...{
+          'purposes': ['catchUp', 'remember'],
+          'speaksFirst': true,
+        },
       });
     }
     final body = r.body.isNotEmpty && r.body.startsWith('{')

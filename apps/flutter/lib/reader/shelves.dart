@@ -40,6 +40,7 @@ class DiscoveryView extends StatelessWidget {
     this.ask, {
     required this.listen,
     required this.passage,
+    this.talk,
     this.resume,
     this.listeningBook,
     this.scroll,
@@ -51,6 +52,7 @@ class DiscoveryView extends StatelessWidget {
   final OpenStudyNote notebook;
   final AskFromBook ask;
   final OpenPassage passage;
+  final TalkAbout? talk;
   final FocusNode? resume;
   final String? listeningBook;
   final ScrollController? scroll;
@@ -106,6 +108,7 @@ class DiscoveryView extends StatelessWidget {
         listen: listen,
         library: library,
         passage: passage,
+        talk: talk,
         refresh: refresh,
         scroll: scroll,
       );

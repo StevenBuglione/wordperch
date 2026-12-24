@@ -61,13 +61,21 @@ typedef _Face = ({
 class LiveTalk extends ChangeNotifier
     with WidgetsBindingObserver
     implements Speaks {
-  LiveTalk(this.desk, {this.read, this.page, this.ended, this.cutOff}) {
+  LiveTalk(
+    this.desk, {
+    this.read,
+    this.listen,
+    this.page,
+    this.ended,
+    this.cutOff,
+  }) {
     desk.chat.addListener(_look);
     buttonShown.addListener(_offered);
     unawaited(findVoices());
   }
   final ChatDesk desk;
   final ReadAt? read;
+  final ValueChanged<CatalogBook>? listen;
   final TalkPage? Function()? page;
   final ValueChanged<VoiceDeeds?>? ended;
   final ValueChanged<Speaks>? cutOff;
@@ -308,6 +316,19 @@ class LiveTalk extends ChangeNotifier
     _begin(context, about, same ? (now?['id'] as String?) : null, onPage: true);
   }
 
+  void startAbout(BuildContext context, CatalogBook about, TalkReason reason) {
+    if (on.value) return expand();
+    if (!reachable) return;
+    final now = desk.chat.thread;
+    final same = now?['book'] == about.id;
+    _begin(
+      context,
+      about,
+      same ? (now?['id'] as String?) : null,
+      reason: reason,
+    );
+  }
+
   void _begin(
     BuildContext context,
     CatalogBook? about,
@@ -415,9 +436,13 @@ class LiveTalk extends ChangeNotifier
   }
 
   void _finished(VoicePlace? readsFrom) {
-    final hands = deeds?.hands;
+    final hands = deeds?.hands, about = book;
     unawaited(end());
-    if (readsFrom == null || hands == null) return;
+    if (readsFrom == null) return;
+    if (hands is! SessionHands) {
+      if (about != null) listen?.call(about);
+      return;
+    }
     unawaited(_readOn(hands, (href: readsFrom.href, offset: readsFrom.offset)));
   }
 

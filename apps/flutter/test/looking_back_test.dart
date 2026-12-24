@@ -22,6 +22,7 @@ class _Server {
   final Duration away;
   final String status;
   final saves = <Json>[];
+  Json? elsewhere;
 
   late final Json entry = {
     'id': 'harbor',
@@ -68,6 +69,7 @@ class _Server {
       if (path.endsWith('/manifest')) return json(manifest);
       if (path.endsWith('/progress')) {
         if (request.method == 'GET') {
+          if (elsewhere case final place?) return json(place);
           return json({
             'href': 'b',
             'offset': _stop,
@@ -171,5 +173,39 @@ void main() {
     expect(elsewhere.chapter, 2);
     expect(elsewhere.percent, spot.percent);
     expect(elsewhere.ready, isNull);
+  });
+
+  test('a place further on is offered, and taken only when asked', () async {
+    final server = _Server(away: const Duration(hours: 14));
+    final r = await server.open();
+    await r.lookElsewhere();
+    expect(r.further, isNull);
+    server.elsewhere = {'href': 'b', 'offset': _stop + 2000, 'revision': 7};
+    await r.lookElsewhere();
+    expect(r.further?.offset, _stop + 2000);
+    expect(r.offset, _stop);
+    await r.goFurther();
+    expect(r.offset, _stop + 2000);
+    expect(r.further, isNull);
+    r.seek(_stop + 2100);
+    expect(await r.save(), isTrue);
+    expect(server.saves.single['offset'], _stop + 2100);
+  });
+
+  test('an earlier place elsewhere is not offered', () async {
+    final server = _Server(away: const Duration(hours: 14));
+    final r = await server.open();
+    server.elsewhere = {'href': 'a', 'offset': 10, 'revision': 7};
+    await r.lookElsewhere();
+    expect(r.further, isNull);
+  });
+
+  test('reading past the place found elsewhere takes the offer away', () async {
+    final server = _Server(away: const Duration(hours: 14));
+    final r = await server.open();
+    server.elsewhere = {'href': 'b', 'offset': _stop + 2000, 'revision': 7};
+    await r.lookElsewhere();
+    r.seek(_stop + 1900);
+    expect(r.further, isNull);
   });
 }
