@@ -5,6 +5,7 @@ open a book and read through the same web calls as the app. The machine's own cl
 let an admin's confirmation run out. The server looks a minute after it starts, so each night begins with a start.
 """
 import json
+import shlex
 import time
 from uuid import uuid4
 
@@ -16,17 +17,18 @@ HOUR = 3600
 LOOKS = 100
 
 
-def call(machine, jar, method, path, body=None):
+def call(machine, jar, method, path, body=None, headers=()):
     cookies = f"-b {jar} -c {jar}" if jar else ""
+    more = " ".join(f"-H {shlex.quote(header)}" for header in headers)
     text = machine.run(f"umask 077; curl -s {cookies} -X {method} -H 'Origin: {ORIGIN}' "
-                       f"-H 'Content-Type: application/json' -w '\\n%{{http_code}}' -d @- {API}{path}",
+                       f"-H 'Content-Type: application/json' {more} -w '\\n%{{http_code}}' -d @- {API}{path}",
                        stdin="" if body is None else json.dumps(body))
     answer, status = text.rsplit("\n", 1)
     return int(status), json.loads(answer) if answer.startswith(("{", "[")) else {}
 
 
-def done(machine, jar, method, path, body=None):
-    status, answer = call(machine, jar, method, path, body)
+def done(machine, jar, method, path, body=None, headers=()):
+    status, answer = call(machine, jar, method, path, body, headers)
     assert 200 <= status < 300, (path, status, answer)
     return answer
 

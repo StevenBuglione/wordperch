@@ -8,9 +8,10 @@ a quarter of an hour on each system.
 """
 import shlex
 import time
+from uuid import uuid4
 
 import server_setup
-from server_nights import done, opens_book
+from server_nights import call, done, opens_book
 
 FOLDER = "/home/ada/.local/share/wordperch"
 MARKER = "SELECT count(*) FROM sqlite_master WHERE name='machine_test_marker'"
@@ -29,11 +30,12 @@ class Reader:
         self.machine, self.wp = machine, wp
         self.edition = opens_book(machine, wp, "jar")
         self.block = max(self.call("GET", "manifest")["blocks"], key=lambda block: block["end"] - block["start"])
+        self.name = done(machine, "jar", "GET", "me")["id"]
         self.page = self.text()
         self.kept = self.files()
 
-    def call(self, method, path, body=None):
-        return done(self.machine, "jar", method, f"{self.edition}/{path}", body)
+    def call(self, method, path, body=None, headers=()):
+        return done(self.machine, "jar", method, f"{self.edition}/{path}", body, headers)
 
     def text(self):
         return self.call("GET", f"blocks/{self.block['id']}")["text"]
@@ -42,7 +44,11 @@ class Reader:
         return self.machine.run(f"sha256sum Novels/orchard.epub {FOLDER}/data/key.tink")
 
     def reads_to(self, place):
-        self.call("PUT", "progress", {"href": self.block["href"], "offset": place})
+        status, saved = call(self.machine, "jar", "GET", f"{self.edition}/progress")
+        revision = saved["revision"] if status == 200 else 0
+        self.call("PUT", "progress", {"href": self.block["href"], "offset": place},
+                  (f"WordPerch-Reader: {self.name}", f"Idempotency-Key: {uuid4()}",
+                   f'If-Match: "{revision}"' if revision else "If-None-Match: *"))
 
     def finds(self, build, place, newer_database):
         status = self.wp.status()
