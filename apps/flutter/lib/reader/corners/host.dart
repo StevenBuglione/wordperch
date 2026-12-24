@@ -163,7 +163,6 @@ class CornersHost extends StatelessWidget {
       mark: () => unawaited(_mark(context)),
       reveal: way == ReadingWay.page ? acts.reveal : null,
       top: top,
-      covered: returning?.visit.leaf ?? false,
       tall: way != ReadingWay.listen,
       bottom: returning?.foot(context) ?? bottom,
       edge: way == ReadingWay.page ? PageScrubber(r) : null,
