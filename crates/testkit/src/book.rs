@@ -2,6 +2,18 @@ use crate::library::Zip;
 
 #[must_use]
 pub fn epub(metadata: &str, text: &str) -> Vec<u8> {
+    package(metadata, "", text).finish()
+}
+
+#[must_use]
+pub fn illustrated(metadata: &str, text: &str) -> Vec<u8> {
+    let cover = r#"<item id="cover" href="cover.gif" media-type="image/gif" properties="cover-image"/>"#;
+    let mut zip = package(metadata, cover, text);
+    zip.entry("cover.gif", "GIF89a a lantern");
+    zip.finish()
+}
+
+fn package(metadata: &str, items: &str, text: &str) -> Zip {
     let mut zip = Zip::default();
     zip.entry("mimetype", "application/epub+zip");
     zip.entry(
@@ -11,7 +23,7 @@ pub fn epub(metadata: &str, text: &str) -> Vec<u8> {
     zip.entry(
         "book.opf",
         &format!(
-            r#"<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">{metadata}</metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/></spine></package>"#
+            r#"<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">{metadata}</metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/>{items}</manifest><spine><itemref idref="one"/></spine></package>"#
         ),
     );
     zip.entry(
@@ -20,7 +32,7 @@ pub fn epub(metadata: &str, text: &str) -> Vec<u8> {
             r#"<html xmlns="http://www.w3.org/1999/xhtml"><head><title>One</title></head><body><h1>One</h1><p>{text}</p></body></html>"#
         ),
     );
-    zip.finish()
+    zip
 }
 
 #[must_use]

@@ -5,13 +5,15 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use wordperch_accounts_api::household::Household as _;
 use wordperch_accounts_api::reader::Reader as _;
-use wordperch_folders_api::adding::Adding as _;
+use wordperch_folders_api::adding::{Adding as _, Leaving};
 use wordperch_library_api::catalog::states::States as _;
 use wordperch_library_api::offline::{Candidate, Offline as _};
+use wordperch_library_api::showcase::Covers as _;
 use wordperch_reading_api::edition::Edition as _;
+use wordperch_reading_api::forget::Forget as _;
 use wordperch_store::{Error, now};
 
-use super::files::Dirs;
+use super::files::{Dirs, absent};
 use super::lock;
 
 fn continuing<S: Services>(db: &Connection, connection: &str) -> wordperch_store::Result<HashSet<String>> {
@@ -40,6 +42,28 @@ fn cap<S: Services>(db: &Connection) -> wordperch_store::Result<i64> {
         .filter(|gb| [1, 2, 5, 10, 20, 50, 100].contains(gb))
         .unwrap_or(5);
     Ok(gb * 1_000_000_000)
+}
+
+pub(in crate::api) fn clear<S: Services>(
+    api: &Api<S>,
+    db: &Connection,
+    leaving: Leaving<'_>,
+) -> wordperch_store::Result<()> {
+    S::ReadingForget::let_text_go(db, leaving.digest)?;
+    lock(&api.prepare.verified).retain(|_, verified| verified.digest != leaving.digest);
+    let covers = leaving
+        .books
+        .iter()
+        .try_for_each(|book| S::LibraryShowcase::forget(&api.config.assets, book));
+    let dirs = &api.prepare.dirs;
+    let files = if leaving.file {
+        absent(&dirs.converted(leaving.digest)).and_then(|()| absent(&dirs.pages(leaving.digest)))
+    } else {
+        Ok(())
+    };
+    covers
+        .and(files)
+        .map_err(|_| Error::Internal("what was kept from a removed book could not be deleted"))
 }
 
 fn let_go<S: Services>(db: &Connection, dirs: &Dirs, original: &Candidate) -> wordperch_store::Result<()> {

@@ -115,6 +115,7 @@ copies::trait Copies< D : Db >::fn first_of (db : & D :: Conn , connection : & s
 copies::trait Copies< D : Db >::fn listed (db : & D :: Conn , connection : & str , chapter : & str) -> Result < Option < (String , String) > , D :: Error >
 copies::trait Copies< D : Db >::fn of (db : & D :: Conn , connection : & str , work : & str) -> Result < Option < Copy > , D :: Error >
 copies::trait Copies< D : Db >::fn open_to_all (db : & D :: Conn , book : & str) -> Result < Option < String > , D :: Error >
+copies::trait Copies< D : Db >::fn private (db : & D :: Conn , work : & str) -> Result < bool , D :: Error >
 events::# [derive (Debug , Clone , Copy)] pub struct Event < 'a > { pub principal : & 'a str , pub kind : & 'a str , pub subject : & 'a str , pub book : & 'a str , pub data : & 'a str , }
 events::const BOOK_FINISHED: & str
 events::const CHAPTER_COMPLETED: & str
@@ -412,6 +413,7 @@ shelves::trait Shelves< D : Db >::fn rules_valid (this : & Rules) -> bool
 shelves::trait Shelves< D : Db >::fn update (db : & D :: Conn , principal : & str , id : & str , input : & Input , now : i64) -> Result < Shelf , D :: Failure >
 showcase::trait Covers
 showcase::trait Covers::fn cover (& self , slot : i32) -> Result < Option < (String , Vec < u8 >) > , String >
+showcase::trait Covers::fn forget (assets : & Path , book : & str) -> std :: io :: Result < () >
 showcase::trait Covers::fn new (assets : & Path , connection : & str) -> Self
 showcase::trait Covers::fn remember (& self , book : & str , content_type : & str , bytes : & [u8]) -> std :: io :: Result < () >
 showcase::trait Covers::fn slots (& self) -> Vec < i32 >
