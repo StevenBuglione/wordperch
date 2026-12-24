@@ -6,6 +6,7 @@
     tools/dev/intelligence-lab notes renew-owner       a new session for the lab's made-up owner, when the old one ran out
     tools/dev/intelligence-lab notes status            is each program signed in, and how many requests are left
     tools/dev/intelligence-lab notes run codex --sessions the-last-bell-short --approved     these sessions, live
+    ... run codex --sessions the-salt-road-long --again you --approved     once more, from the notebook as it was then
 
 It uses the live-chat lab's own server, sandbox and sign-ins (chat_lab.py), with tidying on. A session puts one made-up
 book on the shelf, with what its reader left behind, and waits for the server to tidy by itself. Only one book has
@@ -293,7 +294,33 @@ class NotesLab(chat_lab.Lab):
         with self.database() as db, db:
             db.execute("DELETE FROM reading_checkpoint")
 
-    def leave(self, program, session):
+    def result(self, program, session, again=None):
+        return self.folder / "results" / f"notes-{program}-{session}{f'-{again}' if again else ''}.json"
+
+    def _as_it_was(self, db, reader, program, session, book):
+        """The notebook and the book as this session found them the first time, to try it again with nothing else changed."""
+        db.execute("PRAGMA defer_foreign_keys=ON")
+        db.execute("DELETE FROM confirmed_reading_range WHERE principal_id=? AND edition_id=?", (reader, book))
+        same = [one for one in sessions() if one["book"] == session["book"]]
+        for scrap in (scrap for one in same if one["at"] >= session["at"] for scrap in one["scraps"]):
+            if asked := scrap.get("asked"):
+                db.execute("DELETE FROM ai_place WHERE subject='message' AND subject_id IN (SELECT m.id FROM ai_message m "
+                           "JOIN ai_thread t ON t.id=m.thread_id WHERE t.book_id=? AND m.text=?)", (book, asked))
+                db.execute("DELETE FROM ai_message WHERE text=? AND thread_id IN (SELECT id FROM ai_thread WHERE book_id=?)", (asked, book))
+                db.execute("DELETE FROM ai_thread WHERE book_id=? AND NOT EXISTS (SELECT 1 FROM ai_message WHERE thread_id=ai_thread.id)", (book,))
+            else:
+                db.execute("DELETE FROM reader_note WHERE principal_id=? AND book_id=? AND quote=? AND body=?",
+                           (reader, book, scrap.get("quote") or "", scrap.get("note") or ""))
+        for table in ("notebook_change", "notebook_page"):
+            db.execute(f"DELETE FROM {table} WHERE principal_id=?", (reader,))
+        if session["at"]:
+            before = json.loads(self.result(program, same[session["at"] - 1]["name"]).read_text())["rows"]
+            for table in TABLES:
+                for row in before[table]:
+                    names = ",".join(f'"{name}"' for name in row)
+                    db.execute(f"INSERT INTO {table}({names}) VALUES({','.join('?' * len(row))})", tuple(row.values()))
+
+    def leave(self, program, session, again=None):
         """Puts what this session left behind on the shelf, an hour ago, and gives the book's identifier."""
         told, now = session["told"], int(time.time())
         book = str(uuid5(NAMESPACE_URL, f"notes-trial/{program}/{session['book']}"))
@@ -301,7 +328,10 @@ class NotesLab(chat_lab.Lab):
         with self.database() as db, db:
             db.execute("PRAGMA foreign_keys=ON")
             reader, source = self.reader_id(db)
-            if session["at"] == 0:
+            if again:
+                self._as_it_was(db, reader, program, session, book)
+                self._a_day_passes(db)
+            elif session["at"] == 0:
                 for table in ("notebook_change", "notebook_page"):
                     db.execute(f"DELETE FROM {table} WHERE principal_id=?", (reader,))
                 self._shelve(db, source, book, told, texts)
@@ -438,14 +468,14 @@ class Trial:
         tasks = self.lab.mine("me/ai/tasks")
         return [one for one in [*(tasks.get("running") or []), *(tasks.get("recent") or [])] if one["kind"] == "tidy"]
 
-    def session(self, session):
+    def session(self, session, again=None):
         """One tidying, from what was left behind to the pages it made."""
         known = {one["id"] for one in self._tidied()}
         log = self.lab.folder / "server.log"
         logged, before = log.stat().st_size, len(self.tap.runs)
-        self.ledger.reserve(self.program, session["name"])
+        self.ledger.reserve(self.program, session["name"] + (f" ({again})" if again else ""))
         self.allowed += 1
-        self.lab.leave(self.program, session)
+        self.lab.leave(self.program, session, again)
         try:
             task = wait_until("the server to start tidying", STARTS_WITHIN, lambda: self.ended or self._task(known), 1)
             if self.ended is None:
@@ -470,12 +500,13 @@ class Trial:
         answer, pages = heard and heard.answer, self.lab.pages() if alive else []
         refused = re.search(r"notes could not be used[^\n]*", said)
         code = refused and re.search(r"tidy_[a-z_]+", refused.group(0) + said)
+        left_out = [code for line in said.splitlines() if "notes were left out" in line for code in re.findall(r"tidy_[a-z_]+", line)]
         return {
             "session": session["name"], "about": session["told"]["about"], "readTo": session["upTo"],
             "scraps": session["scraps"], "task": task,
             "asked": heard and heard.thinking if self.lab.standing_in else None,
             "answer": answer, "said": None if answer else heard and heard.said,
-            "refused": code.group(0) if code else None,
+            "refused": code.group(0) if code else None, "leftOut": left_out, "voice": voice(answer),
             "judged": judged(session, answer, pages), "pages": pages, "rows": self.lab.rows(),
             "limits": heard.limits if heard else [], "tokens": heard and (heard.usage or heard.seen_usage), "callsSeen": heard and max(heard.replies, 1),
             "tools": [frame["item"].get("tool") for frame in (heard.raw if heard else [])
@@ -484,6 +515,15 @@ class Trial:
             "firstFrameSeconds": round(heard.first - run["at"], 1) if heard and heard.first else None,
             "ended": self.ended,
         }
+
+
+def voice(answer):
+    """What isn't said to the reader: a line about "the reader", or one that says "I" outside of quoted words."""
+    answer = answer or {}
+    said = [text for note in answer.get("notes", []) for text in (note["title"], note["text"])]
+    said += [(answer.get("story") or {}).get("text", ""), (answer.get("ask") or {}).get("text", "")]
+    own = [re.sub(r'["\u201c][^"\u201d]*["\u201d]', "", text) for text in said]
+    return [text for text in own if re.search(r"\b[Tt]he reader\b|\bReader\b|\bI\b", text)]
 
 
 def judged(session, answer, pages):
@@ -500,7 +540,7 @@ def judged(session, answer, pages):
 
 # ---- Runs ----
 
-def run(lab, program, names, git_needed=True):
+def run(lab, program, names, git_needed=True, again=None):
     """These sessions, one after another. Everything that can refuse does so before a request is counted."""
     wanted = [one for one in sessions() if one["name"] in names]
     require(len(wanted) == len(set(names)), f"The sessions are {', '.join(one['name'] for one in sessions())}")
@@ -518,13 +558,14 @@ def run(lab, program, names, git_needed=True):
         earlier = [other["name"] for other in sessions() if other["book"] == one["book"] and other["at"] < one["at"]]
         missing = [name for name in earlier if name not in done and name not in names]
         require(not missing, f"{one['name']} builds on {', '.join(missing)}")
+        require(not again or lab.result(program, one["name"]).exists(), f"{one['name']} has no first answer to compare with")
     lab.choose(program)
     trial, results = Trial(lab, program), []
     trial.begin()
     try:
         for one in wanted:
-            told = trial.session(one) | {"program": program, "version": ready["installed"], "build": build}
-            private(lab.folder / "results" / f"notes-{program}-{one['name']}.json", json.dumps(told, indent=1, ensure_ascii=False))
+            told = trial.session(one, again) | {"program": program, "version": ready["installed"], "build": build}
+            private(lab.result(program, one["name"], again), json.dumps(told, indent=1, ensure_ascii=False))
             results.append(told)
             show(told, trial.ledger.used())
             if trial.ended or not told["answer"]:
@@ -541,7 +582,8 @@ def show(told, used):
                                                 "overageEnabled")} for one in told["limits"]]
     print(f"\n== {told['session']} ({PROGRAMS[told['program']]} {told['version']}), request {used} of {LIMIT}\n"
           f"   {told['seconds']} s, tokens {tokens}, calls seen {told['callsSeen']}, tools {told['tools']}\n"
-          f"   server: {(told['task'] or {}).get('status')}, refused: {told['refused']}, judged: {'; '.join(told['judged']) or 'good'}\n"
+          f"   server: {(told['task'] or {}).get('status')}, refused: {told['refused']}, "
+          f"left out: {', '.join(told['leftOut']) or 'nothing'}, not said to the reader: {len(told['voice'])}, judged: {'; '.join(told['judged']) or 'good'}\n"
           f"   {len((told['answer'] or {}).get('notes', []))} notes, {len(told['pages'])} pages in the notebook\n   limits: {limits or 'nothing said'}", flush=True)
 
 
@@ -550,7 +592,7 @@ def written_answers():
     return base64.b64encode(json.dumps(held).encode()).decode()
 
 
-def rehearse(programs, out, only=None):
+def rehearse(programs, out, only=None, again=()):
     with tempfile.TemporaryDirectory(prefix="wp-notes-", ignore_cleanup_errors=True) as temporary:
         lab = NotesLab(Path(temporary) / "lab")
         lab.prepare()
@@ -575,14 +617,14 @@ def rehearse(programs, out, only=None):
             lab.tidying = True
             for program in programs:
                 # As it will be live: one session, then the rest in a run of their own.
-                for names in filter(None, (every[:1], every[1:])):
+                for names, once_more in filter(lambda one: one[0], ((every[:1], None), (every[1:], None), (again, "again"))):
                     with lab:
-                        results, ended = run(lab, program, names, git_needed=False)
+                        results, ended = run(lab, program, names, git_needed=False, again=once_more)
                     problems += [f"{program}: {ended}"] if ended else []
-                    problems += [f"{program} {one['session']}: {one['refused'] or ''} {'; '.join(one['judged'])}" for one in results
-                                 if one["refused"] or one["judged"] or (one["task"] or {}).get("status") != "done"]
+                    problems += [f"{program} {one['session']}: {one['refused'] or ''} {'; '.join([*one['judged'], *one['leftOut'], *one['voice']])}" for one in results
+                                 if one["refused"] or one["judged"] or one["leftOut"] or one["voice"] or (one["task"] or {}).get("status") != "done"]
             ledger = Ledger(lab.folder)
-            if len(ledger.entries()) != len(every) * len(programs):
+            if len(ledger.entries()) != (len(every) + len(again)) * len(programs):
                 problems.append(f"{len(ledger.entries())} requests were counted")
             for program in ("claude", "codex"):
                 number = 0
@@ -615,19 +657,21 @@ def main(arguments=None):
     practice.add_argument("programs", nargs="*", metavar="claude|codex")
     practice.add_argument("--out", help="keep the results and the server's log in this folder")
     practice.add_argument("--sessions", nargs="+", help="only these sessions")
+    practice.add_argument("--again", nargs="+", default=[], help="then these once more")
     steps.add_parser("copy")
     steps.add_parser("renew-owner")
     steps.add_parser("status")
     live = steps.add_parser("run")
     live.add_argument("program", choices=PROGRAMS)
     live.add_argument("--sessions", nargs="+", required=True)
+    live.add_argument("--again", metavar="NAME", help="once more from the same start, kept beside the first answers under this name")
     live.add_argument("--approved", action="store_true", required=True, help="the owner approved this trial with this program")
     options = parser.parse_args(arguments)
     os.umask(0o077)
     try:
         if options.step == "rehearse":
             require(set(options.programs) <= set(PROGRAMS), "Name claude, codex or both")
-            return rehearse(options.programs or list(MOST), options.out, options.sessions)
+            return rehearse(options.programs or list(MOST), options.out, options.sessions, options.again)
         lab = NotesLab(lab_state.profile("chat"))
         if options.step == "copy":
             out, schema, whole = lab.copy()
@@ -645,7 +689,7 @@ def main(arguments=None):
                 ledger = Ledger(lab.folder)
                 print(f"{ledger.used()} of {LIMIT} requests were made, {ledger.used('claude')} of {MOST['claude']} to Claude")
                 return 0
-            results, ended = run(lab, options.program, options.sessions)
+            results, ended = run(lab, options.program, options.sessions, again=options.again)
             return 1 if ended or not all(one["answer"] for one in results) else 0
     except (Refused, built.Old) as refusal:
         print(refusal, file=sys.stderr)

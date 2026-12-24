@@ -116,6 +116,17 @@ class Counting(TestCase):
         self.assertEqual((heard.trial.more, heard.answer), (1, {"notes": []}))
 
 
+class Voice(TestCase):
+    def test_a_note_speaks_to_the_reader_and_quotes_them_as_they_wrote(self):
+        def found(text):
+            return notes_lab.voice({"notes": [{"title": "", "text": text}], "ask": {"text": "What would you do?", "page": "n1"}})
+        for text in ("The reader wonders if it is kindness.", "I know how that feels.", "Reader prefers the darn."):
+            self.assertEqual(len(found(text)), 1, text)
+        for text in ("You see this as kindness.", 'You wrote "I had to put the book down here."', "In the city, readers wait."):
+            self.assertEqual(found(text), [], text)
+        self.assertEqual(notes_lab.voice(None), [])
+
+
 class Books(TestCase):
     def test_eight_sessions_and_each_mark_is_in_its_chapter(self):
         self.assertEqual(len(notes_lab.sessions()), 8)
