@@ -62,6 +62,30 @@ void main() {
     expect(ServerAlert.setAside({'alerts': <Json>[]}), isEmpty);
   });
 
+  test('an app that never heard of a kind of alert shows and counts none', () {
+    final newer = {
+      'id': 'plugin_failed:music',
+      'kind': 'plugin_failed',
+      'name': 'Music',
+      'action': 'open_something_new',
+      'since': 5,
+      'more': {'anything': true},
+    };
+    final data = {
+      'alerts': [newer],
+      'setAside': [newer],
+    };
+    expect(ServerAlert.all(data), isEmpty);
+    expect(ServerAlert.setAside(data), isEmpty);
+    final mixed = {
+      'alerts': [
+        newer,
+        {'id': 'disk_full:', 'kind': 'disk_full', 'since': 5},
+      ],
+    };
+    expect(ServerAlert.all(mixed).map((alert) => alert.kind), ['disk_full']);
+  });
+
   test('sizes are short and round the way people read them', () {
     expect(
       [
