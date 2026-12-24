@@ -150,8 +150,15 @@ impl Found {
         for folder in &self.folders {
             fs::remove_dir(folder).map_err(|error| crate::failed("delete a folder", &error))?;
         }
-        Ok(())
+        let gone = self.folders.last().or(self.files.last());
+        gone.map_or(Ok(()), |path| reach_the_disk(path))
+            .map_err(|error| crate::failed("make a deletion last", &error))
     }
+}
+
+fn reach_the_disk(gone: &Path) -> io::Result<()> {
+    let left = gone.ancestors().skip(1).find_map(|folder| fs::File::open(folder).ok());
+    left.map_or(Ok(()), |folder| Ok(rustix::fs::syncfs(folder)?))
 }
 
 fn absolute(link: &Path, target: &Path) -> PathBuf {

@@ -126,7 +126,7 @@ AI sign-ins live in the person's own Podman volumes. No step touches them, or th
 
 ## Removing things
 
-The manager deletes only what `installation.json` or a release's manifest says it made. Before deleting anything it looks at everything, and refuses the whole request when it finds a link, a file of another owner, another file system, a path outside its folder or, in a release, a file the manifest doesn't name. Links are never followed. The only sockets it deletes are the two in `address/`.
+The manager deletes only what `installation.json` or a release's manifest says it made. A deletion reaches the disk before the record that leaves it out, because after a power cut Btrfs can bring back a deleted folder and still have the newer record. Before deleting anything it looks at everything, and refuses the whole request when it finds a link, a file of another owner, another file system, a path outside its folder or, in a release, a file the manifest doesn't name. Links are never followed. The only sockets it deletes are the two in `address/`.
 
 `uninstall` removes the programs, units and command, and keeps `data`, `backups`, `kept`, `address` and `settings.env`. Installing again adopts them. `uninstall --delete-data` lists what would go with its size and needs the folder's name typed, or `--confirm` with the same name when there is no terminal. It first signs the server out of the owner's Tailscale account, and says so when it couldn't.
 
@@ -212,6 +212,6 @@ A setup that isn't finished ends with status 8.
 - [`crates/manager`](../../../crates/manager): the work. It prints nothing, reads no terminal and never exits. `tests/manager.rs` in the architecture crate keeps it that way. Everything outside the installation's folder goes through its `Host` trait: systemd, the server's commands and the readiness check. Tests run every step against a stand-in host with real databases.
 - [`crates/manager-cli`](../../../crates/manager-cli): the `wordperch-manager` program: arguments, words and exit statuses.
 
-`tests/integration/server_manager.py` runs real bundles in virtual machines made from the distributions' own cloud images, with no internet and no administrator rights. It kills the update service and cuts the power at each step of an update, breaks the server in the ways `doctor` knows, and runs `setup` from nothing. On December 24, 2026 all of it passed on Debian 12, Ubuntu 24.04 and Fedora 45, all x86-64.
+`tests/integration/server_manager.py` runs real bundles in virtual machines made from the distributions' own cloud images, with no internet and no administrator rights. It kills the update service and cuts the power at each step of an update, breaks the server in the ways `doctor` knows, and runs `setup` from nothing. On December 24, 2026 all of it passed on Debian 12, Ubuntu 24.04 and Fedora 45, all x86-64. `--address-only` runs just the part about the secure address: the real program under its real unit, on a computer that can't reach Tailscale.
 
 The library installs from a file on this computer. Releases from GitHub ([#347](https://github.com/StevenBuglione/wordperch/issues/347)) will fetch that file first, and everything after it is the same.

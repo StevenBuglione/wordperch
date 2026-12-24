@@ -37,7 +37,7 @@ def address_part(state):
 
 
 def turned_on(machine, wp, words=""):
-    state = setup(machine, wp, f"{words} --tailscale my-devices --books later")
+    state = setup(machine, wp, f"{words} --tailscale my-devices")
     assert address_part(state) == "later", state
     assert state["address"].startswith("http://127.0.0.1"), state
     assert any("Tailscale" in note["message"] and "this computer" in note["message"] for note in state["notes"]), state
@@ -51,8 +51,10 @@ def confined(machine):
     assert unit["NRestarts"] == "0", unit
     process = f"/proc/{unit['MainPID']}"
     assert machine.run(f"readlink {process}/exe").strip().endswith("/libexec/wordperch/wordperch-address")
-    names = {line.split("=", 1)[0] for line in machine.run(f"tr '\\0' '\\n' < {process}/environ").splitlines()}
-    assert not names & {"HOME", "PATH", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"}, names
+    variables = machine.run(f"tr '\\0' '\\n' < {process}/environ").splitlines()
+    given = dict(line.split("=", 1) for line in variables)
+    assert set(given) == {"PATH", "SSL_CERT_FILE", "WORDPERCH_ADDRESS_DIR"} and not given["PATH"], given
+    machine.run(f"test -s '{given['SSL_CERT_FILE']}'")
     status = machine.run(f"cat {process}/status")
     assert "NoNewPrivs:\t1" in status and "Seccomp:\t2" in status, status
     listening = machine.run(f"ss -Hltnp | grep pid={unit['MainPID']}, || true")
@@ -88,7 +90,7 @@ def check(machine, wp):
     assert wp.ask("rollback")["outcome"] == "wentBack"
     until(machine, HOLDER, "active")
 
-    setup(machine, wp, "--tailscale off --books later")
+    setup(machine, wp, "--tailscale off")
     until(machine, HOLDER, "inactive")
     machine.run(READY)
     machine.cut_power()
@@ -97,6 +99,6 @@ def check(machine, wp):
 
     turned_on(machine, wp)
     assert wp.ask("uninstall --delete-data --confirm wordperch", timeout=400)["outcome"] == "uninstalled"
-    machine.run(f"test ! -e {FOLDER} && ! ls ~/.config/systemd/user | grep -q wordperch && ! pgrep -u ada -f wordperch-address")
+    machine.run(f"test ! -e {FOLDER} && ! ls ~/.config/systemd/user | grep -q wordperch && ! pgrep -u ada -f [w]ordperch-address")
     wp.command = "./wordperch"
     assert wp.status()["installed"] is False
