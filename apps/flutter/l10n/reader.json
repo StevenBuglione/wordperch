@@ -5794,5 +5794,13 @@
   "readerPageScrubber": {
     "en": "Page in the book",
     "es": "Página del libro"
+  },
+  "readerContentsBookmarksHint": {
+    "en": "Tap the bookmark in the top corner to keep a page.",
+    "es": "Toca el marcador de la esquina superior para guardar una página."
+  },
+  "readerContentsHighlightsHint": {
+    "en": "Hold a passage while you read to highlight it.",
+    "es": "Mantén pulsado un pasaje mientras lees para resaltarlo."
   }
 }

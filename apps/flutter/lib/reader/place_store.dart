@@ -59,6 +59,14 @@ class Places extends ChangeNotifier {
     });
   }
 
+  Future<void> remove(Bookmark mark) => _run(() async {
+    await store.remove(mark);
+    items = [
+      for (final item in items)
+        if (item.id != mark.id) item,
+    ];
+  });
+
   Future<bool> keep(String href, int offset, String text) async {
     bool kept() => items.any((b) => b.href == href && b.offset == offset);
     if (kept()) return true;
