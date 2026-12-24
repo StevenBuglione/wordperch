@@ -15,13 +15,13 @@ class GlassShape {
     this.radius, {
     this.presence = 1,
     this.frost = 1,
-    this.heavy = false,
+    this.body,
   });
   final Rect box;
   final double radius, presence, frost;
-  final bool heavy;
+  final double? body;
 
-  double get share => heavy ? 1 : GlassTone.largeness(box.shortestSide);
+  double get largeness => body ?? GlassTone.largeness(box.shortestSide);
 
   (double, double) get corner {
     if (radius <= 0) return (0, 2);
@@ -276,7 +276,7 @@ class BentGlassLayer extends BackdropShaderLayer {
     if (pass != GlassPass.wash) return 0;
     var most = 0.0;
     for (final shape in shapes) {
-      final share = shape.share;
+      final share = shape.largeness;
       most = math.max(
         most,
         shape.frost * GlassTone.blurOf(look.small, look.large, share),
@@ -354,7 +354,7 @@ class BentGlassLayer extends BackdropShaderLayer {
     });
     each((shape) {
       final (reach, curve) = shape.corner;
-      final share = shape.share;
+      final share = shape.largeness;
       put(share, shape.presence, reach, curve);
     });
     void both((double, double, double, double) Function(GlassTone tone) of) {

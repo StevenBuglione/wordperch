@@ -24,6 +24,7 @@ Widget action(
   double? size,
   Color? tint,
   bool arrow = false,
+  bool menu = false,
   FocusNode? focusNode,
   BoxDecoration? surface,
 }) {
@@ -32,6 +33,7 @@ Widget action(
   return Press(
     name,
     run,
+    menu: menu,
     feel: primary || prominent,
     Builder(
       builder: (c) {
@@ -125,6 +127,7 @@ Widget circle(
   bool first = false,
   Color? tint,
   BoxDecoration? surface,
+  bool menu = false,
 }) => action(
   name,
   icon,
@@ -136,6 +139,7 @@ Widget circle(
   first: first,
   tint: tint,
   surface: surface,
+  menu: menu,
 );
 
 Future<void> sheet(BuildContext context, String title, Widget child) {

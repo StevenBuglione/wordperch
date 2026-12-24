@@ -196,7 +196,7 @@ class _GlassSurfaceState extends State<GlassSurface>
           GlassShape(
             now,
             radius * now.shortestSide / rest.shortestSide,
-            heavy: widget.heavy,
+            body: widget.heavy ? 1 : null,
           ),
         ];
       },

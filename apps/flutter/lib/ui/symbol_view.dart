@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'label_weight.dart';
 import 'motion.dart';
 import 'symbol_pen.dart';
 import 'symbol_pose.dart';
@@ -13,14 +14,14 @@ class SymbolView extends StatefulWidget {
     this.symbol, {
     this.size = 24,
     this.color,
-    this.weight = SymbolWeight.medium,
+    this.weight,
     this.label,
     super.key,
   });
   final WpSymbol symbol;
   final double size;
   final Color? color;
-  final SymbolWeight weight;
+  final SymbolWeight? weight;
   final String? label;
 
   @override
@@ -80,14 +81,14 @@ class SymbolMorph extends StatelessWidget {
     this.progress, {
     this.size = 24,
     this.color,
-    this.weight = SymbolWeight.medium,
+    this.weight,
     super.key,
   });
   final WpSymbol from, to;
   final Animation<double> progress;
   final double size;
   final Color? color;
-  final SymbolWeight weight;
+  final SymbolWeight? weight;
 
   @override
   Widget build(BuildContext context) => _SymbolFrame(
@@ -111,7 +112,7 @@ Color _ink(BuildContext context, Color? color) => color == null
 class _SymbolFrame extends StatelessWidget {
   const _SymbolFrame({required this.size, required this.painter, this.label});
   final double size;
-  final CustomPainter painter;
+  final SymbolPaint painter;
   final String? label;
 
   @override
@@ -120,18 +121,18 @@ class _SymbolFrame extends StatelessWidget {
     child: Center(
       widthFactor: 1,
       heightFactor: 1,
-      child: CustomPaint(size: Size.square(size), painter: painter),
+      child: SymbolCanvas(size: Size.square(size), painter: painter),
     ),
   );
 }
 
-class SymbolPainter extends CustomPainter {
+class SymbolPainter extends SymbolPaint {
   SymbolPainter({
     required this.from,
     required this.to,
     required this.progress,
     required this.color,
-    required this.weight,
+    super.weight,
     required this.grow,
     this.start,
   }) : super(repaint: progress);
@@ -139,14 +140,13 @@ class SymbolPainter extends CustomPainter {
   final SymbolPose? start;
   final Animation<double> progress;
   final Color color;
-  final SymbolWeight weight;
   final bool grow;
 
   @override
   void paint(Canvas canvas, Size size) {
     final t = progress.value;
     if (from == to || (t - 1).abs() < .0005) {
-      to.paint(canvas, size, color, weight: weight);
+      to.paint(canvas, size, color, weight: drawn);
       return;
     }
     final before = start, after = SymbolPose.of(to);
@@ -156,7 +156,7 @@ class SymbolPainter extends CustomPainter {
         size,
         color,
         before.toward(after, t).parts(),
-        weight.stroke(size.width),
+        drawn.stroke(size.width),
       );
       return;
     }
@@ -176,7 +176,7 @@ class SymbolPainter extends CustomPainter {
       canvas,
       size,
       color.withValues(alpha: color.a * shown),
-      weight: weight,
+      weight: drawn,
     );
     canvas.restore();
   }

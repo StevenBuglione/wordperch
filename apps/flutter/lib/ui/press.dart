@@ -4,6 +4,7 @@ import 'access_scope.dart';
 import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'haptics.dart';
+import 'hold_menu.dart';
 import 'motion.dart';
 import 'tokens.dart';
 import 'tones.dart';
@@ -16,6 +17,7 @@ class Press extends StatefulWidget {
     super.key,
     this.first = false,
     this.onLongPress,
+    this.held,
     this.radius = 100,
     this.focusNode,
     this.focusChanged,
@@ -23,17 +25,18 @@ class Press extends StatefulWidget {
     this.grow = true,
     this.pointerFeedback = true,
     this.feel = false,
+    this.menu = false,
   });
   final String name;
   final Widget child;
   final VoidCallback run;
-  final VoidCallback? onLongPress;
+  final VoidCallback? onLongPress, held;
   final FocusNode? focusNode;
   final ValueChanged<bool>? focusChanged;
   final bool solidFocus;
   final bool grow;
   final bool pointerFeedback;
-  final bool feel;
+  final bool feel, menu;
   final double radius;
   final bool first;
   @override
@@ -43,6 +46,7 @@ class Press extends StatefulWidget {
 class _PressState extends State<Press> {
   bool focus = false, over = false, down = false;
   bool _focused = false;
+
   Object? _activate(Intent _) {
     widget.run();
     return null;
@@ -62,7 +66,7 @@ class _PressState extends State<Press> {
       label: widget.name,
       excludeSemantics: true,
       onTap: widget.run,
-      onLongPress: widget.onLongPress,
+      onLongPress: widget.onLongPress ?? widget.held,
       child: FocusableActionDetector(
         focusNode: widget.focusNode,
         autofocus: widget.first,
@@ -97,45 +101,47 @@ class _PressState extends State<Press> {
             onInvoke: _activate,
           ),
         },
-        child: GestureDetector(
-          onTap: _tapped,
-          onLongPress: widget.onLongPress,
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (_) => setState(() => down = true),
-          onTapCancel: () => setState(() => down = false),
-          onTapUp: (_) => setState(() => down = false),
-          child: AnimatedScale(
-            scale: down && widget.pointerFeedback && !onGlass
-                ? UiScale.pressed
-                : focus && tv && widget.grow
-                ? UiScale.focused
-                : over && widget.grow && widget.pointerFeedback
-                ? UiScale.hovered
-                : 1,
-            curve: curve,
-            duration: motion(context, UiMotion.press),
-            child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                color: over && widget.pointerFeedback
-                    ? const Color(0x11ffffff)
-                    : null,
-                borderRadius: BorderRadius.circular(widget.radius),
-                border:
-                    focus &&
-                        (!widget.solidFocus ||
-                            AccessScope.of(context)?.boldRing == true)
-                    ? Border.all(
-                        color: Tones.of(context).accent,
-                        width: AccessScope.of(context)?.boldRing == true
-                            ? (tv ? 5 : 4)
-                            : tv && widget.grow
-                            ? 4
-                            : 2,
-                      )
-                    : null,
+        child: HoldMenu(
+          open: widget.onLongPress ?? (widget.menu ? widget.run : null),
+          child: GestureDetector(
+            onTap: _tapped,
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => setState(() => down = true),
+            onTapCancel: () => setState(() => down = false),
+            onTapUp: (_) => setState(() => down = false),
+            child: AnimatedScale(
+              scale: down && widget.pointerFeedback && !onGlass
+                  ? UiScale.pressed
+                  : focus && tv && widget.grow
+                  ? UiScale.focused
+                  : over && widget.grow && widget.pointerFeedback
+                  ? UiScale.hovered
+                  : 1,
+              curve: curve,
+              duration: motion(context, UiMotion.press),
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  color: over && widget.pointerFeedback
+                      ? const Color(0x11ffffff)
+                      : null,
+                  borderRadius: BorderRadius.circular(widget.radius),
+                  border:
+                      focus &&
+                          (!widget.solidFocus ||
+                              AccessScope.of(context)?.boldRing == true)
+                      ? Border.all(
+                          color: Tones.of(context).accent,
+                          width: AccessScope.of(context)?.boldRing == true
+                              ? (tv ? 5 : 4)
+                              : tv && widget.grow
+                              ? 4
+                              : 2,
+                        )
+                      : null,
+                ),
+                child: widget.child,
               ),
-              child: widget.child,
             ),
           ),
         ),

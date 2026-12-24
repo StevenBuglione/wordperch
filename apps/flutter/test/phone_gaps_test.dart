@@ -119,7 +119,7 @@ void main() {
             }
 
             await tour.tap('More');
-            await tour.tap('Display');
+            await tour.tap('Themes & Settings');
             final tray = find.byType(ThemesSheet);
             follows('Customize');
             expect(
@@ -137,6 +137,7 @@ void main() {
             await tour.settle(20);
 
             await _bars(tour);
+            await tour.tap('More');
             await tour.tap('Contents');
             follows('The last ferry');
             await tester.binding.handlePopRoute();

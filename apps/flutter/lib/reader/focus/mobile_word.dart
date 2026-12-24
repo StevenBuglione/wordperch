@@ -72,11 +72,15 @@ class MobileWord extends StatelessWidget {
       phrase: phrase,
     );
 
-    final covered = PhoneFocusStyle.of(context)?.covered ?? 0;
+    final sheet = PhoneFocusStyle.of(context)?.covered ?? 0;
+    final covered = landscape ? 0.0 : sheet;
     final uncovered = covered == 0;
     final taken = uncovered ? this.taken : 0.0;
     return AnimatedPadding(
-      padding: EdgeInsets.only(bottom: covered),
+      padding: EdgeInsetsDirectional.only(
+        bottom: covered,
+        end: landscape ? sheet : 0,
+      ),
       duration: motion(context, 420),
       curve: curve,
       child: LayoutBuilder(

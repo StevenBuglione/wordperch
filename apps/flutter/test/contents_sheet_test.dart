@@ -1,0 +1,298 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/bookmarks.dart';
+import 'package:wordperch_playground/data/notes.dart';
+import 'package:wordperch_playground/reader/annotation_editor.dart';
+import 'package:wordperch_playground/reader/contents/rows.dart';
+import 'package:wordperch_playground/reader/contents/sheet.dart';
+import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/reader/reading_session.dart';
+import 'package:wordperch_playground/studio/sample_novel.dart';
+
+import 'support/phone_tour.dart';
+
+const _river = 'Only the river had changed.';
+const _tide = 'The tide had turned, and the boat knew it before they did.';
+
+List<String> _rows(WidgetTester tester) => [
+  for (final row in tester.widgetList<PlaceRow>(find.byType(PlaceRow)))
+    row.entry.quote,
+];
+
+class _Reading {
+  _Reading(this.tour, this.r, this.deleted, this.notes, this.marks);
+  final PhoneTour tour;
+  final ReadingSession r;
+  final List<String> deleted;
+  final List<Annotation> notes;
+  final Bookmark marks;
+  bool about = false;
+
+  WidgetTester get tester => tour.tester;
+
+  Future<void> contents([String? tab]) async {
+    await tester.tapAt(const Offset(350, 822));
+    await tour.settle(12);
+    await tour.tap('Contents');
+    if (tab != null) await tour.tap(tab);
+  }
+
+  Future<List<Annotation>> stored() => r.notes.all('test');
+  Future<List<Bookmark>> kept() => Bookmarks(tour.api, 'test').list();
+
+  Future<void> hold(String words) async {
+    final finger = await tester.startGesture(
+      tester.getCenter(find.textContaining(words).last),
+    );
+    await tour.settle(8);
+    await finger.up();
+    await tour.settle(10);
+  }
+}
+
+Future<void> _read(
+  WidgetTester tester,
+  Future<void> Function(_Reading read) body, {
+  SampleNovel? novel,
+}) async {
+  final deleted = <String>[];
+  final book = novel ?? SampleNovel();
+  late _Reading reading;
+  await PhoneTour.run(
+    tester,
+    (tour) async {
+      final notes = [
+        for (final (section, quote, body) in const [
+          (1, _river, 'Compare with the pilot.'),
+          (4, _tide, ''),
+        ])
+          if (novel == null)
+            await tour.session.notes.create(
+              'test',
+              href: 'abcdefghi'[section],
+              text: book.text(book.titles[section]),
+              start: book.text(book.titles[section]).indexOf(quote),
+              end:
+                  book.text(book.titles[section]).indexOf(quote) + quote.length,
+              body: body,
+              chapter: section + 1,
+            ),
+      ];
+      final far = book.text(book.titles[7]);
+      final mark = await Bookmarks(
+        tour.api,
+        'test',
+      ).add('h', far.length ~/ 2, far);
+      await tour.show(
+        ReadingPage(
+          tour.session,
+          tour.book,
+          null,
+          about: () => reading.about = true,
+        ),
+      );
+      await tour.settle(60);
+      final r = tester.widget<PageBody>(find.byType(PageBody)).reader;
+      reading = _Reading(tour, r, deleted, notes, mark);
+      await body(reading);
+    },
+    screen: const Size(402, 874),
+    novel: book,
+    settings: const {'reader.turn': 'slide', 'reader.layout': 'pages'},
+    replies: _Deletes(deleted),
+  );
+}
+
+class _Deletes extends MapBaseReplies {
+  _Deletes(this.seen);
+  final List<String> seen;
+
+  @override
+  Object? operator [](Object? key) {
+    final path = key! as String;
+    if (!path.startsWith('DELETE ')) return null;
+    seen.add(path);
+    return () => null as http.Response?;
+  }
+}
+
+abstract class MapBaseReplies implements Map<String, Object> {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+
+  testWidgets('The title opens About the book', (tester) async {
+    await _read(tester, (read) async {
+      await read.contents();
+      await read.tour.tapStarting('${read.r.edition.title}, ');
+      expect(find.byType(ContentsSheet), findsNothing);
+      expect(read.about, isTrue);
+    });
+  });
+
+  testWidgets('A place opens on the page beside it and offers the way back', (
+    tester,
+  ) async {
+    await _read(tester, (read) async {
+      await read.contents('Bookmarks');
+      final row = tester.widget<PlaceRow>(find.byType(PlaceRow).first);
+      final page = row.entry.page;
+      expect(page, isNotNull);
+      await read.tour.tapStarting(row.entry.quote.substring(0, 20));
+      await read.tour.settle(20);
+      expect(find.byType(ContentsSheet), findsNothing);
+      expect(read.r.section, 7);
+      expect('${read.r.numbered.number}', page);
+      expect(find.text('Back to page 1'), findsOneWidget);
+      await read.tour.tap('Back to page 1');
+      await read.tour.settle(20);
+      expect(read.r.numbered.number, 1);
+    });
+  });
+
+  testWidgets('A highlight opens on the page beside it', (tester) async {
+    await _read(tester, (read) async {
+      await read.contents('Highlights');
+      final row = tester
+          .widgetList<PlaceRow>(find.byType(PlaceRow))
+          .firstWhere((row) => row.entry.quote == _tide);
+      expect(row.entry.page, isNotNull);
+      row.entry.open!();
+      await read.tour.settle(30);
+      expect(read.r.section, 4);
+      expect('${read.r.numbered.number}', row.entry.page);
+    });
+  });
+
+  testWidgets('Undo leaves a highlight, its note and its place untouched', (
+    tester,
+  ) async {
+    await _read(tester, (read) async {
+      final before = (await read.stored()).firstWhere((n) => n.quote == _river);
+      await read.contents('Highlights');
+      await read.hold(_river);
+      await read.tour.tap('Delete');
+      expect(_rows(tester), isNot(contains(_river)));
+      expect(find.text('Highlight deleted'), findsOneWidget);
+      await read.tour.tap('Undo');
+      expect(_rows(tester), contains(_river));
+      await read.tour.settle(80);
+      expect(read.deleted, isEmpty);
+      final after = (await read.stored()).firstWhere((n) => n.quote == _river);
+      expect(
+        (after.id, after.body, after.href, after.start, after.end),
+        (before.id, before.body, before.href, before.start, before.end),
+      );
+      expect(after.revision, before.revision);
+    });
+  });
+
+  testWidgets('A deleted highlight goes once the notice has passed', (
+    tester,
+  ) async {
+    await _read(tester, (read) async {
+      await read.contents('Highlights');
+      await read.hold(_river);
+      await read.tour.tap('Delete');
+      expect(read.deleted, isEmpty);
+      await read.tour.settle(60);
+      expect(find.text('Highlight deleted'), findsNothing);
+      expect(read.deleted, hasLength(1));
+      expect((await read.stored()).where((n) => n.quote == _river), isEmpty);
+    });
+  });
+
+  testWidgets('Undo keeps a bookmark, and closing the sheet lets it go', (
+    tester,
+  ) async {
+    await _read(tester, (read) async {
+      await read.contents('Bookmarks');
+      final quote = tester.widget<PlaceRow>(find.byType(PlaceRow)).entry.quote;
+      Future<void> delete() async {
+        await read.hold(quote.substring(0, 20));
+        await read.tour.tap('Delete');
+        expect(find.byType(PlaceRow), findsNothing);
+        expect(find.text('Bookmark deleted'), findsOneWidget);
+      }
+
+      await delete();
+      await read.tour.tap('Undo');
+      expect(find.byType(PlaceRow), findsOneWidget);
+      expect(read.deleted, isEmpty);
+      expect((await read.kept()).single.id, read.marks.id);
+      await delete();
+      await read.tour.tap('Close');
+      expect(read.deleted, ['DELETE bookmarks/${read.marks.id}']);
+      expect(await read.kept(), isEmpty);
+    });
+  });
+
+  testWidgets('A note is edited from its highlight', (tester) async {
+    await _read(tester, (read) async {
+      await read.contents('Highlights');
+      await read.hold(_river);
+      await read.tour.tap('Edit note');
+      final editor = find.byType(AnnotationEditor);
+      expect(editor, findsOneWidget);
+      await tester.enterText(
+        find
+            .descendant(of: editor, matching: find.byType(EditableText))
+            .hitTestable()
+            .last,
+        'He was wrong about the tide.',
+      );
+      await read.tour.settle(4);
+      await read.tour.tap('Save');
+      await read.tour.settle(10);
+      expect(editor, findsNothing);
+      expect(find.textContaining('He was wrong'), findsOneWidget);
+      expect(find.byType(ContentsSheet), findsOneWidget);
+    });
+  });
+
+  testWidgets('Holding the bookmark corner opens the bookmarks', (
+    tester,
+  ) async {
+    await _read(tester, (read) async {
+      final finger = await tester.startGesture(const Offset(362, 84));
+      await read.tour.settle(8);
+      await finger.up();
+      await read.tour.settle(10);
+      expect(
+        tester.widget<ContentsSheet>(find.byType(ContentsSheet)).tab,
+        ContentsTab.bookmarks,
+      );
+      expect(find.byType(PlaceRow), findsOneWidget);
+    });
+  });
+
+  testWidgets('A long book opens at its chapter, with nested ones indented', (
+    tester,
+  ) async {
+    final novel = SampleNovel.long();
+    await _read(tester, (read) async {
+      await read.r.load(70, 0);
+      await read.tour.settle(20);
+      await read.contents();
+      final here = find.byWidgetPredicate(
+        (row) => row is ChapterRow && row.current,
+      );
+      expect(here.hitTestable(), findsOneWidget);
+      final chapter = tester.getTopLeft(
+        find.descendant(of: here, matching: find.byType(Text)).first,
+      );
+      final list = tester.state<ScrollableState>(
+        find.ancestor(of: here, matching: find.byType(Scrollable)).first,
+      );
+      list.position.jumpTo(list.position.pixels - 13 * 49);
+      await read.tour.settle(4);
+      final part = tester.getTopLeft(find.text('Part 3: The Sea'));
+      expect(chapter.dx, greaterThan(part.dx));
+    }, novel: novel);
+  });
+}

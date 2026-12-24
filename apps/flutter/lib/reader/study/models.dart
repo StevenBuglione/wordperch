@@ -249,6 +249,7 @@ class _StudyModelsState extends State<StudyModels> {
                     explain,
                     flat: true,
                     arrow: true,
+                    menu: true,
                   );
           },
         );

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/hold_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import 'phone_switch.dart';
@@ -148,9 +149,11 @@ class PhoneRow extends StatelessWidget {
     this.selected,
     this.tint,
     this.valueColor,
+    this.menu = false,
     super.key,
   });
   final String title;
+  final bool menu;
   final String? value, subtitle;
   final Widget? leading, trailing, below;
   final VoidCallback? onTap;
@@ -211,48 +214,51 @@ class PhoneRow extends StatelessWidget {
       container: onTap != null,
       selected: selected,
       button: onTap == null ? null : true,
-      child: InkWell(
-        onTap: onTap,
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: tone.ink.withValues(alpha: .1),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 52),
-          padding: EdgeInsetsDirectional.fromSTEB(
-            inset ? 20 : 0,
-            emphasis
-                ? 16
-                : trailing is PhoneSwitch
-                ? 7
-                : 9,
-            !inset
-                ? 0
-                : forward
-                ? 14
-                : 18,
-            emphasis
-                ? 16
-                : trailing is PhoneSwitch
-                ? 7
-                : 9,
-          ),
-          child: Row(
-            children: [
-              if (leading != null) ...[leading!, const SizedBox(width: 14)],
-              Expanded(child: content),
-              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
-              if (forward) ...[
-                const SizedBox(width: 5),
-                ExcludeSemantics(
-                  child: WpGlyph(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 18,
-                    color: tone.ink.withValues(
-                      alpha: tone == Tones.contrast ? .85 : .33,
+      child: HoldMenu(
+        open: menu ? onTap : null,
+        child: InkWell(
+          onTap: onTap,
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: tone.ink.withValues(alpha: .1),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              inset ? 20 : 0,
+              emphasis
+                  ? 16
+                  : trailing is PhoneSwitch
+                  ? 7
+                  : 9,
+              !inset
+                  ? 0
+                  : forward
+                  ? 14
+                  : 18,
+              emphasis
+                  ? 16
+                  : trailing is PhoneSwitch
+                  ? 7
+                  : 9,
+            ),
+            child: Row(
+              children: [
+                if (leading != null) ...[leading!, const SizedBox(width: 14)],
+                Expanded(child: content),
+                if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+                if (forward) ...[
+                  const SizedBox(width: 5),
+                  ExcludeSemantics(
+                    child: WpGlyph(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 18,
+                      color: tone.ink.withValues(
+                        alpha: tone == Tones.contrast ? .85 : .33,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

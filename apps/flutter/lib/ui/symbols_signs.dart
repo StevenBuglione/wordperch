@@ -19,7 +19,7 @@ void drawArrowDown(SymbolPen pen) => _arrow(pen, 180);
 void drawArrowLeft(SymbolPen pen) => _arrow(pen, 270);
 
 void drawArrowUpCircle(SymbolPen pen) => pen
-  ..ring(12, 12, 8.8)
+  ..ring(12, 12, 8.3)
   ..line(12, 16.2, 12, 8)
   ..shape(const [(8.4, 11.3, 0), (12, 7.7, .3), (15.6, 11.3, 0)], open: true);
 
@@ -49,7 +49,7 @@ void drawRefresh(SymbolPen pen) => pen
   ..shape(const [(17.7, 2.4, 0), (17.7, 6.2, .3), (13.9, 6.2, 0)], open: true);
 
 void drawHistory(SymbolPen pen) => pen
-  ..arc(12.4, 12, 8.6, -160, 312)
+  ..arc(12.4, 12, 8.3, -160, 312)
   ..shape(const [(3.3, 4.4, 0), (4.1, 9.2, .3), (8.9, 8.4, 0)], open: true)
   ..shape(const [
     (12.4, 7.2, 0),
@@ -58,20 +58,20 @@ void drawHistory(SymbolPen pen) => pen
   ], open: true);
 
 void drawClock(SymbolPen pen) => pen
-  ..ring(12, 12, 8.8)
+  ..ring(12, 12, 8.3)
   ..shape(const [(12, 6.8, 0), (12, 12.2, .3), (15.6, 14.3, 0)], open: true);
 
-void drawProgress(SymbolPen pen) => pen.arc(12, 12, 8.8, -90, 270);
+void drawProgress(SymbolPen pen) => pen.arc(12, 12, 8.3, -90, 270);
 
-void drawCircle(SymbolPen pen) => pen.ring(12, 12, 8.8);
-void drawCircleFilled(SymbolPen pen) => pen.dot(12, 12, 9.7);
+void drawCircle(SymbolPen pen) => pen.ring(12, 12, 8.3);
+void drawCircleFilled(SymbolPen pen) => pen.dot(12, 12, 9.05);
 
 void drawRadioOn(SymbolPen pen) => pen
-  ..ring(12, 12, 8.8)
+  ..ring(12, 12, 8.3)
   ..dot(12, 12, 4.9);
 
 void _disc(SymbolPen pen, bool filled) =>
-    filled ? pen.dot(12, 12, 9.7) : pen.ring(12, 12, 8.8);
+    filled ? pen.dot(12, 12, 9.05) : pen.ring(12, 12, 8.3);
 
 void _on(SymbolPen pen, bool filled, String commands) => pen.add(
   decodeVector([commands]),
@@ -96,8 +96,8 @@ void _alert(SymbolPen pen, bool filled) {
 
 void _info(SymbolPen pen, bool filled) {
   _disc(pen, filled);
-  _on(pen, filled, 'M10.6 11.2H12.2V16.6M10.2 16.6H14.2');
-  _dotOn(pen, filled, 12, 7.6);
+  _on(pen, filled, 'M12 11.3V16');
+  _dotOn(pen, filled, 12, 7.9);
 }
 
 void _help(SymbolPen pen, bool filled) {
@@ -125,11 +125,11 @@ void drawClear(SymbolPen pen) {
 }
 
 void drawRemove(SymbolPen pen) => pen
-  ..ring(12, 12, 8.8)
+  ..ring(12, 12, 8.3)
   ..line(8, 12, 16, 12);
 
 void drawAdd(SymbolPen pen) => pen
-  ..ring(12, 12, 8.8)
+  ..ring(12, 12, 8.3)
   ..line(8, 12, 16, 12)
   ..line(12, 8, 12, 16);
 
@@ -302,11 +302,14 @@ void drawStop(SymbolPen pen) =>
     pen.box(6.2, 6.2, 17.8, 17.8, 1.8, ink: SymbolInk.solid);
 
 void drawPauseMarks(SymbolPen pen) => pen
-  ..line(4, 6, 20, 6)
-  ..line(4, 12, 9, 12)
-  ..line(4, 18, 9, 18)
-  ..line(14.2, 12, 14.2, 18)
-  ..line(18.8, 12, 18.8, 18);
+  ..trace(comma, ink: SymbolInk.flat)
+  ..line(15.1, 7.7, 15.1, 16.3, weight: 1.6)
+  ..line(19.9, 7.7, 19.9, 16.3, weight: 1.6);
+
+const comma =
+    'M3.6 11.4A3.3 3.3 0 1 1 10.2 11.8C10.2 15.6 8.4 18.5 5.2 20.1'
+    'C4.6 20.4 4 19.7 4.5 19.2C5.9 17.8 6.7 16.4 6.9 14.7'
+    'A3.3 3.3 0 0 1 3.6 11.4Z';
 
 void drawBody(SymbolPen pen) => pen
   ..ring(12, 12, 9)

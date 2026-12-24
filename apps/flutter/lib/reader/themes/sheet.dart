@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/reading_settings.dart';
 import '../../domain/page_theme.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/reading_tray.dart' show readingResize;
@@ -27,10 +28,13 @@ Future<void> showThemes(
   ReadingSession r,
 ) async {
   final profile = session.focusProfile;
+  if (r.focus) r.pause();
   await showReaderSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
-    constraints: const BoxConstraints(maxWidth: 540),
+    constraints: BoxConstraints(
+      maxWidth: displayOf(context).short ? double.infinity : 540,
+    ),
     showsBehind: true,
     builder: (_) => ThemesSheet(r, profile),
   );
@@ -62,7 +66,9 @@ class _ThemesSheetState extends State<ThemesSheet> {
     if (ModalRoute.of(context)?.animation?.status == AnimationStatus.reverse) {
       return;
     }
-    widget.profile.covered = _panel.currentContext?.size?.height ?? 0;
+    final size = _panel.currentContext?.size;
+    widget.profile.covered =
+        (displayOf(context).short ? size?.width : size?.height) ?? 0;
   });
 
   void _show({required bool customize}) =>
@@ -83,15 +89,33 @@ class _ThemesSheetState extends State<ThemesSheet> {
             onPopInvokedWithResult: (popped, _) {
               if (!popped) _show(customize: false);
             },
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-              child: _surface(context, page, tone),
-            ),
+            child: _placed(context),
           ),
         ),
       );
     },
   );
+
+  Widget _placed(BuildContext context) {
+    const edges = EdgeInsets.fromLTRB(8, 4, 8, 8);
+    if (!displayOf(context).short) {
+      return Padding(padding: edges, child: _surface());
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: () => Navigator.pop(context),
+      child: Align(
+        alignment: AlignmentDirectional.bottomEnd,
+        heightFactor: 1,
+        child: GestureDetector(
+          excludeFromSemantics: true,
+          onTap: () {},
+          child: Container(width: 376, padding: edges, child: _surface()),
+        ),
+      ),
+    );
+  }
 
   ({Color paper, Color ink}) _page(BuildContext context) {
     final look = widget.r.look, page = PageTone.from(look);
@@ -104,61 +128,39 @@ class _ThemesSheetState extends State<ThemesSheet> {
     return (paper: colors.background, ink: colors.ink);
   }
 
-  Widget _surface(
-    BuildContext context,
-    ({Color paper, Color ink}) page,
-    Tones tone,
-  ) {
-    final light = tone == Tones.paper;
-    final raised = tone == Tones.contrast
-        ? tone.raised
-        : Color.alphaBlend(
-            page.ink.withValues(alpha: light ? .055 : .085),
-            page.paper,
-          );
-    return AnimatedContainer(
-      duration: motion(context, 220),
-      clipBehavior: Clip.antiAlias,
-      decoration: ShapeDecoration(
-        color: raised,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(UiCorner.floating),
-          side: BorderSide(color: tone.ink.withValues(alpha: .1), width: .6),
-        ),
-        shadows: const [
-          BoxShadow(
-            color: Color(0x33000000),
-            blurRadius: 32,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: readingResize(
-          motion(context, 320),
-          child: NotificationListener<SizeChangedLayoutNotification>(
-            onNotification: (_) {
-              _measure();
-              return true;
-            },
-            child: SizeChangedLayoutNotifier(
-              child: KeyedSubtree(
-                key: _panel,
-                child: Builder(builder: _body),
-              ),
+  Widget _surface() => GlassSurface(
+    radius: UiCorner.floating,
+    child: Material(
+      type: MaterialType.transparency,
+      child: readingResize(
+        motion(context, 320),
+        child: NotificationListener<SizeChangedLayoutNotification>(
+          onNotification: (_) {
+            _measure();
+            return true;
+          },
+          child: SizeChangedLayoutNotifier(
+            child: KeyedSubtree(
+              key: _panel,
+              child: Builder(builder: _body),
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 
   Widget _body(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height;
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: height * (customizing && !_largeText(context) ? .57 : .62),
+        maxHeight:
+            height *
+            (displayOf(context).short
+                ? 1
+                : customizing && !_largeText(context)
+                ? .57
+                : .62),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -219,46 +221,60 @@ class _ThemesSheetState extends State<ThemesSheet> {
   }
 
   Widget _choices(BuildContext context) {
-    final w = context.words, r = widget.r;
+    final r = widget.r;
     final copies = r.focus
         ? widget.profile.collection.copies.toList()
         : const <Never>[];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (r.edition.layout == 'pdf') OriginalPages(r),
+    final controls = [
+      if (r.listening)
+        BrightnessRow(edit, beside: _shade(context))
+      else ...[
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 10,
           children: [
             Expanded(child: SizeButtons(edit)),
-            if (!r.focus && !r.listening) _turn(context),
+            if (!r.focus) _turn(context),
             _shade(context),
           ],
         ),
         gap(8),
         BrightnessRow(edit),
-        gap(8),
-        ThemeTiles(edit),
-        if (copies.isNotEmpty) ...[gap(10), SavedLooks(edit, copies)],
-        gap(14),
-        Press(
-          w.rsvpCustomize,
-          () => _show(customize: true),
-          Container(
-            constraints: const BoxConstraints(minHeight: 50),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: ShapeDecoration(
-              color: themeFill(context),
-              shape: const StadiumBorder(),
-            ),
-            child: text(w.rsvpCustomize, 17, bold: true, tracking: -.3),
-          ),
-          feel: true,
-          grow: false,
-        ),
       ],
+    ];
+    final themes = [
+      ThemeTiles(edit),
+      if (copies.isNotEmpty) ...[gap(10), SavedLooks(edit, copies)],
+    ];
+    final more = [
+      if (!r.listening) ...[gap(14), _customize(context)],
+    ];
+    final original = r.edition.layout == 'pdf' ? OriginalPages(r) : null;
+    return _stack([?original, ...controls, gap(8), ...themes, ...more]);
+  }
+
+  Widget _stack(List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: children,
+  );
+
+  Widget _customize(BuildContext context) {
+    final w = context.words;
+    return Press(
+      w.rsvpCustomize,
+      () => _show(customize: true),
+      Container(
+        constraints: const BoxConstraints(minHeight: 50),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: ShapeDecoration(
+          color: themeFill(context),
+          shape: const StadiumBorder(),
+        ),
+        child: text(w.rsvpCustomize, 17, bold: true, tracking: -.3),
+      ),
+      feel: true,
+      grow: false,
     );
   }
 
@@ -288,7 +304,12 @@ class _ThemesSheetState extends State<ThemesSheet> {
           origin: AlignmentDirectional.bottomEnd,
           items: [
             for (final turn in PageTurn.values)
-              GlassMenuItem(turn, name(turn), null, checked: turn == now),
+              GlassMenuItem(turn, name(turn), switch (turn) {
+                PageTurn.slide => Icons.view_carousel_outlined,
+                PageTurn.curl => Icons.note_outlined,
+                PageTurn.fade => Icons.gradient,
+                PageTurn.scroll => Icons.swipe_vertical_outlined,
+              }, checked: turn == now),
           ],
         );
         if (next != null && mounted) edit.chooseTurn(next);
@@ -314,12 +335,11 @@ class _ThemesSheetState extends State<ThemesSheet> {
           origin: AlignmentDirectional.bottomEnd,
           items: [
             for (final shade in PageShade.values)
-              GlassMenuItem(
-                shade,
-                shadeName(w, shade),
-                null,
-                checked: shade == now,
-              ),
+              GlassMenuItem(shade, shadeName(w, shade), switch (shade) {
+                PageShade.light => Icons.light_mode_outlined,
+                PageShade.dark => Icons.dark_mode_outlined,
+                PageShade.match => Icons.contrast,
+              }, checked: shade == now),
           ],
         );
         if (next != null && mounted) edit.chooseShade(next);

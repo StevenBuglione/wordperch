@@ -1,25 +1,22 @@
 import 'symbol_pen.dart';
 
 void drawVoice(SymbolPen pen) => pen
-  ..ring(9.2, 8.2, 3.7)
-  ..trace(
-    'M2.7 18.9C2.7 16.2 5.5 14.8 9.2 14.8S15.7 16.2 15.7 18.9'
-    'Q15.7 20.4 14.2 20.4H4.2Q2.7 20.4 2.7 18.9Z',
-  )
-  ..arc(9.2, 8.2, 7.2, -30, 60)
-  ..arc(9.2, 8.2, 11, -31, 62);
+  ..ring(8.4, 8.4, 3.2)
+  ..trace('M2.8 19C2.8 16.2 4.9 14.6 8.4 14.6S14 16.2 14 19')
+  ..arc(8.4, 8.4, 7.4, -32, 64)
+  ..arc(8.4, 8.4, 11.2, -32, 64);
 
 void drawReadAloud(SymbolPen pen) => pen
   ..shape(const [
-    (2.9, 9.2, 1.2),
-    (6.3, 9.2, .8),
-    (11.4, 4.9, .9),
-    (11.4, 19.1, .9),
-    (6.3, 14.8, .8),
-    (2.9, 14.8, 1.2),
+    (3.2, 9.4, 1.2),
+    (6.6, 9.4, .8),
+    (11.2, 5.4, .9),
+    (11.2, 18.6, .9),
+    (6.6, 14.6, .8),
+    (3.2, 14.6, 1.2),
   ])
-  ..arc(11, 12, 5.2, -36, 72)
-  ..arc(11, 12, 9.2, -40, 80);
+  ..arc(10.6, 12, 5.2, -36, 72)
+  ..arc(10.6, 12, 9, -38, 76);
 
 void drawBrightness(SymbolPen pen) {
   pen.ring(12, 12, 3.5);
@@ -36,18 +33,28 @@ void drawLight(SymbolPen pen) {
 }
 
 void drawMatch(SymbolPen pen) => pen
-  ..ring(12, 12, 8.7)
-  ..trace('M12 3.3A8.7 8.7 0 0 1 12 20.7Z', ink: SymbolInk.flat);
+  ..ring(12, 12, 8.3)
+  ..trace('M12 3.7A8.3 8.3 0 0 1 12 20.3Z', ink: SymbolInk.flat);
 
-void drawTurnSlide(SymbolPen pen) => pen
-  ..box(7.2, 4.2, 16.8, 19.8, 2.4)
-  ..line(3.2, 6.6, 3.2, 17.4)
-  ..line(20.8, 6.6, 20.8, 17.4);
+void _page(SymbolPen pen) => pen.box(5.4, 3.2, 18.6, 20.8, 2.8);
 
-void drawTurnScroll(SymbolPen pen) => pen
-  ..box(5.2, 7.2, 18.8, 16.8, 2.4)
-  ..line(7.6, 3.2, 16.4, 3.2)
-  ..line(7.6, 20.8, 16.4, 20.8);
+void _bothWays(SymbolPen pen, double reach) {
+  pen.line(12 - reach, 12, 12 + reach, 12);
+  for (final way in const [-1, 1]) {
+    final tip = 12 + way * (reach + .2), back = tip - way * 2.2;
+    pen.shape([(back, 9.8, 0), (tip, 12, .3), (back, 14.2, 0)], open: true);
+  }
+}
+
+void drawTurnSlide(SymbolPen pen) {
+  _page(pen);
+  _bothWays(pen, 3.7);
+}
+
+void drawTurnScroll(SymbolPen pen) {
+  _page(pen);
+  pen.turned(90, 12, 12, () => _bothWays(pen, 5.1));
+}
 
 void drawTurnCurl(SymbolPen pen) => pen
   ..trace(
@@ -60,14 +67,16 @@ void drawTurnCurl(SymbolPen pen) => pen
   );
 
 void drawTurnFade(SymbolPen pen) {
-  pen.trace('M12 3.2H8.2Q5.4 3.2 5.4 6V18Q5.4 20.8 8.2 20.8H12');
-  final fading = decodeVector([
-    'M12 3.2H15.8Q18.6 3.2 18.6 6V18Q18.6 20.8 15.8 20.8H12',
+  pen.box(3.8, 6, 14.8, 21, 2.6);
+  final leaving = decodeVector([
+    'M10.2 3H17.6Q20.2 3 20.2 5.6V15.4Q20.2 18 17.8 18',
   ]).computeMetrics().first;
   const count = 8;
-  for (var i = 1; i < count; i++) {
-    final at = fading.getTangentForOffset(fading.length * i / count)!.position;
-    pen.dot(at.dx, at.dy, .91);
+  for (var i = 0; i <= count; i++) {
+    final at = leaving
+        .getTangentForOffset(leaving.length * i / count)!
+        .position;
+    pen.dot(at.dx, at.dy, .85);
   }
 }
 
@@ -93,11 +102,9 @@ void drawDownload(SymbolPen pen) => pen
   ..trace('M3.8 15.6V17.4Q3.8 20.4 6.8 20.4H17.2Q20.2 20.4 20.2 17.4V15.6');
 
 void drawDelete(SymbolPen pen) => pen
-  ..line(4, 6.5, 20, 6.5)
-  ..trace('M8.9 6.5V5.4Q8.9 3 11.3 3H12.7Q15.1 3 15.1 5.4V6.5')
-  ..trace('M5.8 6.5L6.6 18.4Q6.8 21 9.4 21H14.6Q17.2 21 17.4 18.4L18.2 6.5')
-  ..line(10, 10.4, 10.2, 17)
-  ..line(14, 10.4, 13.8, 17);
+  ..line(4.4, 6.8, 19.6, 6.8)
+  ..trace('M9.2 6.8V5.7Q9.2 3.7 11.2 3.7H12.8Q14.8 3.7 14.8 5.7V6.8')
+  ..trace('M6.2 6.8L7 18.1Q7.2 20.4 9.5 20.4H14.5Q16.8 20.4 17 18.1L17.8 6.8');
 
 void drawEdit(SymbolPen pen) => pen.turned(
   45,
@@ -105,20 +112,18 @@ void drawEdit(SymbolPen pen) => pen.turned(
   12,
   () => pen
     ..shape(const [
-      (9.4, .6, 2),
-      (14.6, .6, 2),
-      (14.6, 18, .7),
-      (12, 23.2, .8),
-      (9.4, 18, .7),
+      (9.8, 1.6, 1.8),
+      (14.2, 1.6, 1.8),
+      (14.2, 17.8, .6),
+      (12, 22.4, .7),
+      (9.8, 17.8, .6),
     ])
-    ..line(9.4, 4.8, 14.6, 4.8),
+    ..line(9.8, 5.4, 14.2, 5.4),
 );
 
 void drawCopy(SymbolPen pen) => pen
-  ..box(8.4, 8.4, 20.6, 20.6, 3)
-  ..trace(
-    'M5.5 15.6Q3.4 15.3 3.4 12.6V6.4Q3.4 3.4 6.4 3.4H12.6Q15.3 3.4 15.6 5.5',
-  );
+  ..box(9, 9, 20, 20, 2.8)
+  ..trace('M6.2 14.9Q4 14.7 4 12.4V6.6Q4 4 6.6 4H12.4Q14.7 4 14.9 6.2');
 
 void drawCheck(SymbolPen pen) => pen.shape(const [
   (4.7, 12.8, 0),

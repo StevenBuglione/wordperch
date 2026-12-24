@@ -287,7 +287,7 @@ class OriginalPages extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    leading: const Icon(Icons.picture_as_pdf_outlined),
+    leading: const WpGlyph(Icons.picture_as_pdf_outlined),
     title: Text(context.words.clientOriginalPages),
     trailing: const WpGlyph(Icons.chevron_right),
     onTap: () async {

@@ -9,6 +9,7 @@ import '../../domain/music.dart';
 import '../../kit.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
+import '../../ui/hold_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -294,14 +295,17 @@ class _ChaptersPageState extends State<ChaptersPage> {
             for (final (i, chapter) in choices.chapters.indexed)
               Builder(
                 key: rows[i],
-                builder: (anchor) => _Chapter(
-                  desk,
-                  i + 1,
-                  chapter.title ?? w.libraryChapter(i + 1),
-                  own(i),
-                  selected: selecting ? chosen.contains(i) : null,
-                  last: i == count - 1,
-                  tap: () => selecting ? toggle(i) : choose(anchor, i),
+                builder: (anchor) => HoldMenu(
+                  open: selecting ? null : () => choose(anchor, i),
+                  child: _Chapter(
+                    desk,
+                    i + 1,
+                    chapter.title ?? w.libraryChapter(i + 1),
+                    own(i),
+                    selected: selecting ? chosen.contains(i) : null,
+                    last: i == count - 1,
+                    tap: () => selecting ? toggle(i) : choose(anchor, i),
+                  ),
                 ),
               ),
           ],

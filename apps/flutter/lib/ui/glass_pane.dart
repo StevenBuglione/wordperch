@@ -64,6 +64,8 @@ class GlassGroup extends StatefulWidget {
   const GlassGroup({required this.child, super.key});
   final Widget child;
 
+  static Widget leave({required Widget child}) => _Cluster(null, child: child);
+
   static GlassCluster? _of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_Cluster>()?.cluster;
 
@@ -86,7 +88,7 @@ class _GlassGroupState extends State<GlassGroup> {
 
 class _Cluster extends InheritedWidget {
   const _Cluster(this.cluster, {required super.child});
-  final GlassCluster cluster;
+  final GlassCluster? cluster;
 
   @override
   bool updateShouldNotify(_Cluster old) => old.cluster != cluster;
@@ -151,7 +153,7 @@ class _RenderGround extends RenderProxyBox {
             shape.radius * scale,
             presence: shape.presence,
             frost: shape.frost,
-            heavy: shape.heavy,
+            body: shape.body,
           ),
         );
       }
@@ -255,7 +257,7 @@ class RenderGlass extends RenderProxyBox {
             shape.radius.clamp(0, shape.box.shortestSide / 2),
             presence: shape.presence * presence,
             frost: shape.frost,
-            heavy: shape.heavy,
+            body: shape.body,
           ),
     ];
   }
@@ -496,7 +498,7 @@ class _GlassPainter {
     BackdropKey? backdrop,
   ) {
     for (final (i, shape) in shapes.indexed) {
-      final tone = shape.share > .5 ? look.large : look.small;
+      final tone = shape.largeness > .5 ? look.large : look.small;
       final edge = shape.outline(offset);
       GlassShadow.paint(
         context.canvas,
