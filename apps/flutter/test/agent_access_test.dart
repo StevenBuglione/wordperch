@@ -81,6 +81,13 @@ void main() {
           expect(tester.takeException(), isNull);
           if (_pictures != null) {
             await tour.photograph('$_pictures/agent-$name.png');
+            await tester.scrollUntilVisible(
+              find.text('Don’t let it in'),
+              300,
+              scrollable: find.byType(Scrollable).last,
+            );
+            await tour.settle(2);
+            await tour.photograph('$_pictures/agent-end-$name.png');
           }
         },
       );
