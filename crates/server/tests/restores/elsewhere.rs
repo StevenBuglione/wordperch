@@ -86,14 +86,15 @@ impl Server {
     }
 
     pub(super) fn fetched(&self) -> Value {
+        let mut left = Value::Null;
         self.until("the copy is fetched", || {
             self.try_ask("GET", "admin/backups", Some(&self.owner), None)
                 .is_some_and(|reply| {
-                    reply.status == 200
-                        && (reply.body["fetching"].is_null() || !reply.body["fetching"]["reason"].is_null())
+                    left = reply.body["fetching"].clone();
+                    reply.status == 200 && (left.is_null() || !left["reason"].is_null())
                 })
         });
-        self.as_owner("GET", "admin/backups").body["fetching"].clone()
+        left
     }
 
     fn facts(&self) -> Facts {
