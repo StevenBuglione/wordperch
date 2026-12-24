@@ -1,7 +1,8 @@
 """Type into the sign-in page the moment a field has focus, with a screen reader's tree on.
 
-Every key must reach Flutter with typing.js. Without it keys must still be lost: once they aren't, Flutter
-has fixed its side and typing.js can go. Run it on each Flutter upgrade, in Chromium and WebKit.
+While the field keeps focus until Flutter listens to it, every key must arrive with typing.js. Without it keys must
+still be lost: once they aren't, Flutter has fixed its side and typing.js can go. Run it on each Flutter upgrade, in
+Chromium and WebKit.
 """
 from pathlib import Path
 import sys
@@ -65,8 +66,7 @@ def attempt(page, way, number, sent):
         page.keyboard.press("Tab")
         page.wait_for_timeout(100)
     else:
-        if way in ("person", "fill"):
-            page.wait_for_timeout({"person": 300, "fill": 1000}[way])
+        page.wait_for_timeout(300 if way == "person" else 1000)
         secret.focus()
     page.keyboard.press("Control+a")
     enter(page, way, password)

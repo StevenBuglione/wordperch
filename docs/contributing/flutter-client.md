@@ -618,7 +618,7 @@ Run `python3 tests/integration/queue_visibility.py` after assembling this revisi
 
 ### Typing with a screen reader on
 
-With a screen reader's tree on, each text field is a real input that the browser focuses at once. Flutter 3.50.3 starts to listen a few frames later and then writes the field's old text back. On a busy computer that erased the first letters of about one try in ten at a person's speed in Chromium, up to 0.6 seconds after focus, and about half of what a password manager filled in. TYPED_WEBKIT Without the tree Flutter makes the input itself, and nothing was lost.
+With a screen reader's tree on, each text field is a real input that the browser focuses at once. Flutter 3.50.3 starts to listen a few frames later and then writes the field's old text back. On a busy computer that erased the first letters of about one try in ten at a person's speed in Chromium, up to 0.6 seconds after focus, and about half of what a password manager filled in. In Playwright's WebKit 27.2 it erased them in nearly every try. Without the tree Flutter makes the input itself, and nothing was lost.
 
 `web_reader/typing.js` refuses that one write and tells Flutter what the field holds. It watches a single field from focus until Flutter listens, the field loses focus or 3 seconds pass. The typed text can be a password. What is typed stays in the field. The script remembers only the text from before the focus, in memory, to recognise that write, and drops it when the watch ends. It never stores, logs or sends anything. Writes after Flutter listens always go through, so the app can clear or change a field. One case stays open: text filled into a field that loses focus again before Flutter listens to it. Flutter never opens that field, so it keeps its old text.
 
