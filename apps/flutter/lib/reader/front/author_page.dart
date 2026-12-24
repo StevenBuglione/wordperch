@@ -16,6 +16,7 @@ import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../shelves.dart';
 import 'about_sheet.dart';
+import 'author_desk.dart';
 import 'author_hero.dart';
 import 'author_shelf.dart';
 import 'fact_strip.dart';
@@ -35,7 +36,9 @@ class AuthorFace extends StatelessWidget {
   final BookAction open;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AuthorDesk(session, author, _page);
+
+  Widget _page(BuildContext context, AuthorChanges? changes) {
     final shelf = AuthorShelf(author, readingOrder: session.readingOrder);
     final next = shelf.next((book) => readingMinutes(context, book));
     return AuthorPortraitWatch(
@@ -60,8 +63,9 @@ class AuthorFace extends StatelessWidget {
                 portrait,
                 _standing(context, shelf),
                 status: status,
+                changes: changes,
               ),
-              ..._sections(context, shelf, next, portrait.place),
+              ..._sections(context, shelf, next, portrait.place, changes),
             ],
           ),
         ),
@@ -74,6 +78,7 @@ class AuthorFace extends StatelessWidget {
     AuthorShelf shelf,
     AuthorNext? next,
     PortraitPlace portrait,
+    AuthorChanges? changes,
   ) {
     final words = context.words;
     final biography = author.biography;
@@ -102,7 +107,8 @@ class AuthorFace extends StatelessWidget {
           child: AboutText(
             biography.text,
             name: words.readerAboutTitle(author.name),
-            open: () => unawaited(showLife(context, session, author)),
+            open: () =>
+                unawaited(showLife(context, session, author, changes: changes)),
           ),
         ),
       if (facts.length > 1) ...[gap(24), FactStrip(facts)],

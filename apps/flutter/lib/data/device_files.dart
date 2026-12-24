@@ -5,9 +5,14 @@ import 'package:file_picker/file_picker.dart';
 
 import '../domain/wire_values.dart' show ApiFailure;
 
-Future<List<PlatformFile>> chooseDeviceFiles({bool several = false}) async {
+Future<List<PlatformFile>> chooseDeviceFiles({
+  bool several = false,
+  bool pictures = false,
+}) async {
   final result = await FilePicker.platform.pickFiles(
     allowMultiple: several,
+    type: pictures ? FileType.image : FileType.any,
+    compressionQuality: pictures && Platform.isIOS ? 90 : 0,
     withReadStream: true,
   );
   return result?.files ?? const [];
