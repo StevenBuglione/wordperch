@@ -58,6 +58,7 @@ import 'reading_session.dart';
 import 'reading_spot.dart';
 import 'reading_still.dart';
 import 'reading_tools.dart';
+import 'themes/air.dart';
 import 'tv_page.dart';
 import 'tv_places.dart';
 import 'voice/deeds.dart';
@@ -1066,15 +1067,20 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     Widget focusDock({ValueChanged<BuildContext>? display}) =>
         dock(display: display, speaks: display != null);
 
-    Widget mode(Widget child) => ReadingModeTransition(
-      key: ObjectKey(r),
-      mode: r.listening
-          ? ReadingWay.listen
-          : r.focus
-          ? ReadingWay.focus
-          : ReadingWay.page,
-      enabled: d.mobile && !d.short,
-      child: child,
+    Widget mode(Widget child) => PageAir(
+      r,
+      widget.session.focusProfile,
+      dims: d.mobile,
+      child: ReadingModeTransition(
+        key: ObjectKey(r),
+        mode: r.listening
+            ? ReadingWay.listen
+            : r.focus
+            ? ReadingWay.focus
+            : ReadingWay.page,
+        enabled: d.mobile && !d.short,
+        child: child,
+      ),
     );
     Widget pullToClose(Widget child) => PlayerPull(
       enabled: d.mobile,
