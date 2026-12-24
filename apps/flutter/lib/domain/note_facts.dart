@@ -123,7 +123,7 @@ class NoteFacts {
   }
 
   bool get _named => note['kind'] == 'study' && title.isNotEmpty;
-  late final name = _named ? title : _opening(brief);
+  late final name = _named ? title : _opening(brief.trim().split('\n').first);
   late final place = [
     if (!_named && location.isNotEmpty) location,
     if (book.isNotEmpty) book,

@@ -54,6 +54,11 @@ void main() {
     expect(note.place, 'The Lantern');
   });
 
+  test('a note of several lines is named by the first', () {
+    const body = 'The missing bridge\nA map can be out of date.';
+    expect(_note('note', body: body).name, 'The missing bridge');
+  });
+
   test('a long note is named by its first words', () {
     final spaced = _note('note', body: 'lantern ' * 60).name;
     expect(spaced.length, lessThanOrEqualTo(141));
