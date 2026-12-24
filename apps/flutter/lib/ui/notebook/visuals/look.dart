@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../tokens.dart';
 import '../../access_scope.dart';
 import '../../cover_tint.dart';
+import '../../tokens.dart';
 import '../../tones.dart';
 import '../../typography.dart';
 
