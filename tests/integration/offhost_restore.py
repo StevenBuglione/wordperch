@@ -111,6 +111,14 @@ class WordPerch:
             value = json.loads(data) if data else None
             return value, (response.headers.get("Set-Cookie") or "").split(";", 1)[0]
 
+    def add_plugin(self, plugin, session):
+        items = self.request("admin/marketplace", session=session)[0]["items"]
+        item = next(item for item in items if item["id"] == plugin)
+        if item["state"] != "INSTALLED":
+            body = {"version": item["version"], "permissions": item["permissions"]}
+            item, _ = self.request(f"admin/marketplace/{plugin}/get", body=body, session=session, status=202)
+        assert item["state"] == "INSTALLED", item
+
     def books(self, session):
         until = time.monotonic() + 60
         while True:
@@ -359,6 +367,7 @@ def build_source(work, bundle, kavita_port, media_path):
         wp = WordPerch(port)
         wp.wait(server)
         _, owner = wp.request("setup/claim", body={"code": code, "name": "Rehearsal owner"}, status=201)
+        wp.add_plugin("wordperch-kavita", owner)
         library, _ = wp.request("admin/library", body={"origin": origin, "authKey": keys["alice"]}, session=owner)
         assert library["configured"], library
         refused, _ = wp.request("auth/kavita", body={"key": keys["carol"]}, status=403)

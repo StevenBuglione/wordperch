@@ -123,7 +123,7 @@ unmodified program a terminal and a sound device, and exchanges JSON lines with 
 
 | Field | Meaning |
 | --- | --- |
-| `keys` | The only text that can be typed, by name. `start` and `stop` are required. No message can carry other text. |
+| `keys` | The only text that can be typed, by name. `start` and `stop` are required. No message can carry other text. Only `start` may hold Enter: WordPerch types Escape for `stop` and drops any other key with Enter, because Enter can approve a prompt. |
 | `status` | The command the program runs when its state changes, and where that JSON has the state, version, permission question and transcript path. Nothing else in it leaves the container. |
 | `phrases` | Exact words on the screen, only for what the status doesn't say: voice started, stopped or refused |
 | `pages` | Screens the program may show before it's ready, such as a welcome page, with their exact words and the one key that ends each. At most one has a `box`, which belongs to [`supply.question`](#a-question-the-vendor-asks). |
@@ -134,6 +134,25 @@ unmodified program a terminal and a sound device, and exchanges JSON lines with 
 The version in the status must be the one in `supply`. Another version ends the conversation. While the program speaks,
 its microphone is silent. The reader interrupts by tapping. A program that asks for a permission is stopped, because
 nobody can answer it.
+
+**A state a start passes through.** A program may report `authenticating` for a moment at every start, while it reads its
+saved sign-in. The server, not the plugin, decides when that means signed out, because a translator has no clock. It keeps
+the state from the translator and passes it on only when it has lasted 15 seconds, or when the program never gets ready
+while it is in it. The installed helper gives up after `patienceSeconds` of a still screen, which can come first. During a
+talk the state ends nothing by itself: the translator hears of it when voice ends. Any other unknown state is waited for
+in the same way as before, until the helper gives up. A plugin may list `authenticating` as signed out.
+
+**The pause before a key.** The server waits three seconds after the program is ready before it presses `start`. A program
+may learn only after its sign-in whether the account has live voice, and an earlier command could be refused.
+
+**What the log shows.** Every start writes its steps to the server's log with the seconds since the program started, as
+`a step of a terminal's voice`: each state, page, key press, voice on, microphone and speaker opened, the reader's first
+sound, the first words and the program's first sound. A failure is the last step. Only names are written, never the
+program's report, its screen or the conversation. A state that isn't a plain name is logged as `unnamed`.
+
+The server adds the refusals it knows to the manifest's `phrases.refused` and logs them as `failed refused` with a name:
+`account_or_plan`, `location`, `live_mode_unavailable`, `no_language_server`, `microphone`, `speaker` or `conversation_not_started`. They are
+`SENTENCES` in `crates/intelligence/src/harness/starting.rs`. A plugin can list its own, which are logged as `other_words`.
 
 The SDK's `Call<T: Talker>` is the translator for this format. A plugin adds only what the program's states and
 transcript lines mean.
@@ -162,6 +181,12 @@ The helper then answers the program's page with exactly that answer. It checks t
 checks that nothing else changed and that the button has the focus, and reads the box again right before it presses the
 button. If any of this can't be confirmed, or a screen isn't in `pages`, the start ends within seconds. The reader gets a
 plain message, and the server's log gets the page's name and the check that failed, never what the screen showed.
+
+A button with the focus may lose its brackets: Antigravity shows `[Done]` as ` Done ` in reverse. So the server tells the
+helper to look for `button` and `others` by the word inside the brackets. If the focus can't be confirmed, a newer helper
+also reports what each key changed, and the server logs it as `after down box-changed other-signed`. The names are `box`,
+`other` and `button`, with `gone`, `changed` or `signed`. An installed program keeps the helper its image was built with
+([#365](https://github.com/StevenBuglione/wordperch/issues/365)), so an older one logs only the failed check.
 
 | State | Meaning |
 | --- | --- |

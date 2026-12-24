@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use wordperch_contract::types::{
-    MarketplaceCategory, MarketplaceItem, MarketplaceProgram, MarketplaceState, PluginInfo, PluginStatus, PluginUpdate,
-    PluginUpdateKind,
+    MarketplaceCategory, MarketplaceItem, MarketplaceProgram, MarketplaceState, PluginInfo, PluginNeed, PluginStatus,
+    PluginUpdate, PluginUpdateKind,
 };
 use wordperch_plugins_api::market::{Decision, Offer, Offers};
 
@@ -10,12 +10,13 @@ use super::{Market, blocked, mark};
 use crate::blocks::Blocks;
 use crate::host::data;
 use crate::host::registry::failure;
-use crate::manifest::{AGENT_HARNESS, Manifest, VOICE_AGENT};
+use crate::kinds;
+use crate::manifest::{AGENT_HARNESS, LIBRARY, Manifest, VOICE_AGENT};
 use crate::registry::{Error, Offered, compare_versions};
-use crate::shelf::Shelved;
+use crate::shelf::{Shelved, known};
+use crate::state;
 
 pub(super) const ICON: &str = "plugin";
-const LIBRARY: &str = "library";
 
 fn category(manifest: &Manifest) -> MarketplaceCategory {
     if manifest.provides(AGENT_HARNESS) {
@@ -29,7 +30,7 @@ fn category(manifest: &Manifest) -> MarketplaceCategory {
     }
 }
 
-const fn state(status: PluginStatus) -> MarketplaceState {
+const fn shown(status: PluginStatus) -> MarketplaceState {
     match status {
         PluginStatus::Active => MarketplaceState::Installed,
         PluginStatus::AwaitingApproval => MarketplaceState::NeedsApproval,
@@ -41,7 +42,7 @@ const fn state(status: PluginStatus) -> MarketplaceState {
 
 fn standing(info: &PluginInfo) -> (MarketplaceState, Option<String>) {
     info.blocked.clone().map_or_else(
-        || (state(info.status), info.problem.clone()),
+        || (shown(info.status), info.problem.clone()),
         |why| (MarketplaceState::Blocked, Some(why)),
     )
 }
@@ -89,6 +90,9 @@ fn shelf_item(shelved: &Shelved) -> MarketplaceItem {
         gets: entry.gets.clone(),
         know: entry.know.clone(),
         sees: entry.sees.clone(),
+        stops: Some(kinds::stops(manifest)),
+        keeps: None,
+        missing: None,
         data: data(manifest),
         permissions: manifest.permissions.clone(),
         reviewed: true,
@@ -116,6 +120,9 @@ fn installed_item(info: &PluginInfo, manifest: &Manifest) -> MarketplaceItem {
         gets: Vec::new(),
         know: Vec::new(),
         sees: Vec::new(),
+        stops: Some(kinds::stops(manifest)),
+        keeps: None,
+        missing: None,
         data: data(manifest),
         permissions: manifest.permissions.clone(),
         reviewed: info.reviewed == Some(true),
@@ -143,6 +150,9 @@ fn listed(offered: &Offered) -> MarketplaceItem {
         gets: Vec::new(),
         know: Vec::new(),
         sees: Vec::new(),
+        stops: None,
+        keeps: None,
+        missing: None,
         data: None,
         permissions: entry.permissions.clone(),
         reviewed: offered.reviewed,
@@ -158,6 +168,18 @@ fn listed(offered: &Offered) -> MarketplaceItem {
 impl Market {
     pub(super) fn icon(&self, id: &str) -> String {
         self.shelf.entry(id).map_or_else(|| ICON.to_owned(), |entry| entry.icon)
+    }
+
+    pub fn need(&self, id: &str) -> Result<Option<PluginNeed>, Error> {
+        let info = self.host.info(id).map_err(failure)?;
+        let (state, problem) = info.as_ref().map_or_else(|| self.absent(id), standing);
+        let name = self.shelf.entry(id).or_else(|| known(id)).map(|entry| entry.name);
+        Ok((state != MarketplaceState::Installed).then(|| PluginNeed {
+            id: id.to_owned(),
+            name: name.or(info.map(|info| info.name)).unwrap_or_else(|| id.to_owned()),
+            state,
+            problem,
+        }))
     }
 
     fn installed(&self) -> Result<BTreeMap<String, (PluginInfo, Manifest)>, Error> {
@@ -228,6 +250,7 @@ impl Market {
             if let Some((info, manifest)) = installed.get(&item.id).filter(|_| mine) {
                 item.category = category(manifest);
                 item.data = data(manifest);
+                item.stops = Some(kinds::stops(manifest));
                 program = self.host.program_of(&item.id);
                 self.overlay_listed(&mut item, info, offered)?;
                 installed.remove(&item.id);
@@ -244,6 +267,16 @@ impl Market {
                 item: installed_item(info, manifest),
             });
         }
+        for Offer { item, .. } in offers.iter_mut().filter(|offer| offer.item.installed.is_some()) {
+            item.keeps = state::keeps(&self.store, &item.id)?.then_some(true);
+            if item.state == MarketplaceState::NeedsApproval
+                && item.asks.is_empty()
+                && let Some(manifest) = self.host.manifest_of(&item.id)
+            {
+                item.asks = self.host.asked(&manifest).map_err(failure)?;
+            }
+        }
+        self.add_missing(&mut offers)?;
         Ok(Offers {
             offers,
             unread: all.unread,

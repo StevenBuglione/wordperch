@@ -3,7 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{OptionalExtension, params};
 use serde_json::{Map, Value};
-use wordperch_store::{Store, StoreError};
+use wordperch_store::{CachedReads as _, Store, StoreError};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
@@ -39,6 +39,8 @@ fn now() -> i64 {
         .map_or(0, |elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
 }
 
+pub(crate) const PIN: &str = "providerDigest";
+
 pub fn granted_json(granted: &BTreeSet<String>) -> String {
     serde_json::to_string(granted).unwrap_or_else(|_| "[]".into())
 }
@@ -57,7 +59,7 @@ fn from_sql(error: rusqlite::Error) -> StoreError {
 
 pub fn record(store: &Store, id: &str) -> Result<Option<Record>, StoreError> {
     let row = store.read(|db| {
-        db.query_row(
+        db.query_row_cached(
             "SELECT enabled, granted_json, settings_json, reviewed_sha256 FROM plugin_installation WHERE id = ?",
             [id],
             |row| {
@@ -115,10 +117,45 @@ pub fn delete(store: &Store, id: &str) -> Result<(), StoreError> {
     store.write(|db| {
         db.execute("DELETE FROM plugin_installation WHERE id = ?", [id])
             .map_err(from_sql)?;
-        for table in ["plugin_storage", "plugin_record", "plugin_folder"] {
-            db.execute(&format!("DELETE FROM {table} WHERE plugin_id = ?"), [id])
-                .map_err(from_sql)?;
-        }
+        db.execute("DELETE FROM plugin_storage WHERE plugin_id = ?", [id])
+            .and_then(|_| db.execute("DELETE FROM plugin_record WHERE plugin_id = ?", [id]))
+            .and_then(|_| db.execute("DELETE FROM plugin_folder WHERE plugin_id = ?", [id]))
+            .map(|_| ())
+            .map_err(from_sql)
+    })
+}
+
+pub(crate) fn keeps(store: &Store, id: &str) -> Result<bool, StoreError> {
+    let set = record(store, id)?.is_some_and(|record| record.settings.iter().any(|(key, _)| key != PIN));
+    if set {
+        return Ok(true);
+    }
+    store.read(|db| {
+        db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM plugin_storage WHERE plugin_id = ?1)
+                 OR EXISTS(SELECT 1 FROM plugin_record WHERE plugin_id = ?1)
+                 OR EXISTS(SELECT 1 FROM plugin_folder WHERE plugin_id = ?1)",
+            [id],
+            |row| row.get(0),
+        )
+        .map_err(from_sql)
+    })
+}
+
+pub(crate) fn turned_on(store: &Store) -> Result<Vec<String>, StoreError> {
+    store.read(|db| {
+        let mut statement = db
+            .prepare("SELECT id FROM plugin_installation WHERE enabled = 1 ORDER BY id")
+            .map_err(from_sql)?;
+        let rows = statement.query_map([], |row| row.get(0)).map_err(from_sql)?;
+        rows.collect::<Result<Vec<String>, _>>().map_err(from_sql)
+    })
+}
+
+pub(crate) fn turn_off(store: &Store, id: &str) -> Result<(), StoreError> {
+    store.write(|db| {
+        db.execute("UPDATE plugin_installation SET enabled = 0 WHERE id = ?", [id])
+            .map_err(from_sql)?;
         Ok(())
     })
 }

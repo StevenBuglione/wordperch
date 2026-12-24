@@ -9,7 +9,8 @@ use wordperch_testkit::voice::checks::WORDS;
 use wordperch_testkit::voice::{KEY, VoiceServer};
 
 use super::annotations::{pair_tv, signed_out};
-use super::plugins::owner;
+use super::music::quietly;
+use super::plugins::{install, owner, remove};
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, Client, Frame, Reply, Talk};
 use crate::json::Lookup as _;
@@ -22,6 +23,7 @@ const READY: &str = "/api/v2/me/voice/ready";
 const AGENTS: &str = "/api/v2/me/voice/agents";
 const AGENT: &str = "/api/v2/me/voice/agents/server";
 const DONE: &str = "/api/v2/me/voice/actions";
+const PLUGIN: &str = "wordperch-realtime";
 const SERVICE: &str = "/api/v2/admin/voice";
 const SAMPLE: &str = "/api/v2/me/voice/agents/server/sample";
 const FIRST: &str = "/api/v2/admin/voice/first";
@@ -171,7 +173,23 @@ const fn asking(send: &[Frame]) -> Talk<'_> {
     }
 }
 
+fn with_the_plugin(cx: &Context<'_>, run: fn(&Context<'_>) -> anyhow::Result<()>) -> anyhow::Result<()> {
+    let client = cx.client.unrecorded()?;
+    let quiet = quietly(cx, &client);
+    install(&quiet, PLUGIN, PLUGIN, &["network:service", "text:read"])?;
+    let done = run(cx);
+    remove(&quiet, PLUGIN)?;
+    done
+}
+
 fn ownership(cx: &Context<'_>) -> anyhow::Result<()> {
+    let service = json!({"address": "ws://127.0.0.1:9", "key": "synthetic"});
+    let without = cx.client.put(As::Cookie(&owner(cx)), SERVICE, &service)?;
+    refused(&without, 409, "voice_plugin_needed")?;
+    with_the_plugin(cx, chosen_by_the_owner)
+}
+
+fn chosen_by_the_owner(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = owner(cx);
     let owner = As::Cookie(&owner);
     let service = json!({"address": "ws://127.0.0.1:9", "key": "synthetic"});
@@ -285,6 +303,10 @@ impl Booth<'_> {
 }
 
 fn talking(cx: &Context<'_>) -> anyhow::Result<()> {
+    with_the_plugin(cx, talked)
+}
+
+fn talked(cx: &Context<'_>) -> anyhow::Result<()> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(1)
         .enable_all()

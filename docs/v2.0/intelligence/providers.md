@@ -397,14 +397,16 @@ On December 22, 2026 the owner decided that WordPerch may start Antigravity's vo
 * WordPerch keeps the program's default color.
 * The second page has "help improve Antigravity" **ticked** in advance. WordPerch asks the owner in the app instead, with the switch off, and links to Google's terms and privacy policy. It then makes the page match that answer. See [how it checks the page](../platform/harness-contract.md#a-question-the-vendor-asks).
 * The choice applies everywhere the owner uses Antigravity, and the app says so beside the switch. If the page doesn't appear, the account already has an answer, and the app says it's managed in their Google Antigravity settings.
-* Only the ticked page has been seen. How it looks unticked, how a selected button looks and what comes after it are unknown. If they differ from what WordPerch expects, voice doesn't start.
+* Both pages were recorded on December 24, 2026 from the real 1.5.29 in a sandbox, with no network and an invented sign-in. An empty box is `[ ]`. A selected button loses its brackets, turns to reverse colors and gets a `>` in front. After **Done** the program goes straight to its prompt and reports `idle`. A second start shows neither page.
+* Live mode also depends on settings Google sends after the sign-in. Without a network the program always answers "Live mode isn't available in this session." The first real call has to show whether the settings arrive before WordPerch types the command.
+* Without a network the program couldn't pass the choice on to Google, and still didn't ask again. Whether Google's side has the choice after a call that ends early is unproven.
 * Google documents no separate voice consent for the CLI. If one appears, it's an unknown screen and voice stops there.
 
 **Where this goes beyond the interfaces Google's terms name.** The terms permit "supported interfaces" and name ACP, headless mode, MCP servers, rules and hooks as examples. They don't mention any of these:
 
 | What WordPerch does | Why it's needed |
 | --- | --- |
-| Types `/voice live` and `/voice stop` into the terminal. No other text can be typed. | No other interface starts voice. |
+| Types `/voice live` into the terminal, and Escape to stop. No other text can be typed. | No other interface starts voice. |
 | Answers the color page and the terms page with Enter and arrow keys, as the owner chose in the app | No setting answers them, and nobody can reach the terminal. |
 | Reads the terminal's progress signal and three exact phrases from the screen | The documented status line doesn't say whether voice is on. |
 | Stands in for `parec` and `paplay`, so the sound comes from the reader's phone | The container has no sound card. |
@@ -415,6 +417,8 @@ On December 22, 2026 the owner decided that WordPerch may start Antigravity's vo
 These parts use documented interfaces: the settings file, the status line, `AGY_CLI_OSC94`, MCP servers, permission rules and `GEMINI.md`. In its interactive mode the program has no switch to turn off telemetry for one run, as it has for ACP. The container's egress list leaves out the telemetry host.
 
 **Tools.** The interactive session gets the same WordPerch address, token, permission rules and book as a chat turn. `read_passage` gives it the passage on the reader's screen, so no book text is typed into the terminal. Offline, the signed-out program connected to the tools and listed them in interactive mode. Whether it calls them while talking is unproven.
+
+**Stopping never approves anything.** The program's permission prompts start on "Yes", so Enter allows whatever is asked for. On December 24, 2026 the real 1.5.29 was given a prompt for a shell command in a sandbox, with no network and an invented sign-in. Typing `/voice stop` and Enter approved it. Escape cancelled it, and the program then ended when it was told to quit. So the server replaces the plugin's `stop` key with Escape before the helper reads it, and drops every key but `start` that holds Enter. This also protects a program image built before the change. Two tests hold it: `no_key_after_the_start_can_confirm_what_the_program_asks` for the keys, and `TestAStopNeverApprovesAShellCommandTheProgramAsksFor` for a prompt that is open while the call ends.
 
 **What a new version could break.** The command, the two first pages, the three phrases, the status line's field names, the transcript's fields and the sound tools' names. The plugin accepts only the pinned version. If the program doesn't answer within 10 seconds, the conversation ends with a plain message.
 

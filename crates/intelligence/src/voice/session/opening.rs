@@ -17,6 +17,7 @@ use crate::voice::board::Board;
 use crate::voice::stage::{self, Book};
 use crate::voice::{asks as asks_for, context, instructions, work};
 
+const NOT_RECOGNIZED: &str = "voice_not_recognized";
 const LIMIT: &str = "You've reached your AI limit for now.";
 
 fn functions() -> Vec<VoiceFunction> {
@@ -141,7 +142,7 @@ pub(super) async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, (fai
     unopened(talk, (failure, trace), sign_in.is_some());
     match sign_in {
         Some(words) => deny(socket, "signed_out", words).await,
-        None => deny(socket, about.codes.unavailable, &unstarted(about, failure)).await,
+        None => deny(socket, denial(about, failure), &unstarted(about, failure)).await,
     }
 }
 
@@ -174,6 +175,14 @@ fn unopened(talk: &Talk, (failure, trace): (&Failure, Trace), signed_out: bool) 
         passages: 0,
         notes: 0,
     });
+}
+
+fn denial(about: &About, failure: &Failure) -> &'static str {
+    if failure.problem == Problem::Unsupported {
+        NOT_RECOGNIZED
+    } else {
+        about.codes.unavailable
+    }
 }
 
 fn unstarted(about: &About, failure: &Failure) -> String {

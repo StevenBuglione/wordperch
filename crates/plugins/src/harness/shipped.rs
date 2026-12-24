@@ -1,43 +1,95 @@
-use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
-use tokio::sync::{Mutex, OnceCell};
+use tokio::sync::OnceCell;
+use wordperch_contract::types::PluginChangeHow;
 use wordperch_harness_api::{Fault, Harness as _, HarnessSpec, Harnesses, Loaded, OperationKind, Pending, Supplied};
-use wordperch_plugins_api::host::VoiceFormat;
+use wordperch_store::{DATABASE_FILE, Store};
 
-use super::{Bounds, Translator};
-use crate::host::Host;
+use super::Translator;
+use crate::host::{Host, Options};
+use crate::imports::Services;
 use crate::manifest::Manifest;
-use crate::package;
 use crate::shelf::Shelf;
+
+#[derive(Debug)]
+struct Scratch {
+    folder: PathBuf,
+    host: Host,
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        drop(std::fs::remove_dir_all(&self.folder));
+    }
+}
+
+fn scratch() -> Option<Scratch> {
+    let folder = std::env::temp_dir().join(format!("wordperch-shelf-{}", wordperch_store::uuid().ok()?));
+    std::fs::create_dir_all(&folder).ok()?;
+    let opened = || {
+        wordperch_store::migrate(&folder, &folder.join("assets")).ok()?;
+        let store = Store::open(folder.join(DATABASE_FILE)).ok()?;
+        let services = Services::new(Arc::new(store)).ok()?;
+        Host::new(folder.join("plugins"), services, Options::default()).ok()
+    };
+    let host = opened();
+    if host.is_none() {
+        drop(std::fs::remove_dir_all(&folder));
+    }
+    Some(Scratch { host: host?, folder })
+}
 
 #[derive(Debug)]
 pub struct Shelved {
     shelf: Shelf,
-    loaded: Mutex<HashMap<String, Arc<Loaded>>>,
+    scratch: OnceCell<Scratch>,
 }
 
 impl Shelved {
-    pub fn new(shelf: Shelf) -> Self {
+    pub const fn new(shelf: Shelf) -> Self {
         Self {
             shelf,
-            loaded: Mutex::default(),
+            scratch: OnceCell::const_new(),
         }
     }
 
-    async fn load(&self, program: &str) -> Result<Arc<Loaded>, Fault> {
+    async fn host(&self) -> Result<&Host, Fault> {
+        let made = || async { tokio::task::spawn_blocking(scratch).await.ok().flatten() };
+        let scratch = self
+            .scratch
+            .get_or_try_init(|| async { made().await.ok_or(Fault::Unloaded) });
+        scratch.await.map(|scratch| &scratch.host)
+    }
+
+    async fn install(&self, host: &Host, program: &str) -> Result<(), Fault> {
         let (stock, wanted) = (self.shelf.clone(), program.to_owned());
-        let read = tokio::task::spawn_blocking(move || {
+        let find = move || {
             let packages = stock.packages().ok()?;
-            let shelved = packages.into_iter().find(|one| one.connects() == Some(&wanted))?;
-            let engine = crate::engine::engine().ok()?;
-            let mut package = package::read(&engine, &shelved.bytes, false).ok()?;
-            let spec = package.manifest.harness.take()?;
-            let translator = Translator::of(engine, &package.component, Bounds::default()).ok()?;
-            Some((package.manifest, spec, translator))
-        });
-        let (manifest, spec, translator) = read.await.ok().flatten().ok_or(Fault::Unloaded)?;
-        loaded(manifest, spec, translator).await
+            packages.into_iter().find(|one| one.connects() == Some(&wanted))
+        };
+        let shelved = tokio::task::spawn_blocking(find).await.ok().flatten();
+        let shelved = shelved.ok_or(Fault::Unloaded)?;
+        let installed = host.replace(
+            Arc::clone(&shelved.bytes),
+            &shelved.manifest.permissions,
+            true,
+            PluginChangeHow::Owner,
+        );
+        installed.await.map(drop).map_err(|_| Fault::Unloaded)
+    }
+}
+
+impl Harnesses for Shelved {
+    fn find<'a>(&'a self, program: &'a str) -> Pending<'a, Arc<Loaded>> {
+        Box::pin(async move {
+            let host = self.host().await?;
+            if let Ok(ready) = host.harness(program).await {
+                return Ok(ready);
+            }
+            Box::pin(self.install(host, program)).await?;
+            host.harness(program).await
+        })
     }
 }
 
@@ -70,20 +122,6 @@ pub(crate) async fn loaded(
     }))
 }
 
-impl Harnesses for Shelved {
-    fn find<'a>(&'a self, program: &'a str) -> Pending<'a, Arc<Loaded>> {
-        Box::pin(async move {
-            let mut held = self.loaded.lock().await;
-            if let Some(ready) = held.get(program) {
-                return Ok(Arc::clone(ready));
-            }
-            let ready = self.load(program).await?;
-            held.insert(program.to_owned(), Arc::clone(&ready));
-            Ok(ready)
-        })
-    }
-}
-
 #[derive(Debug)]
 pub struct Installed {
     host: Option<Host>,
@@ -112,31 +150,4 @@ impl Harnesses for Installed {
     fn connected(&self) -> Option<Vec<String>> {
         Some(self.host.as_ref().map_or_default(Host::connected_programs))
     }
-}
-
-const REALTIME: &[u8] = include_bytes!("../../../../plugins/voice-agents/realtime/wordperch-realtime.wasm");
-static FORMAT: OnceCell<VoiceFormat> = OnceCell::const_new();
-
-fn format() -> Option<VoiceFormat> {
-    let engine = crate::engine::engine().ok()?;
-    let package = package::read(&engine, REALTIME, false).ok()?;
-    let spec = package.manifest.voice?;
-    if !crate::reviewed::shipped(&package.sha256) {
-        return None;
-    }
-    let translator = Translator::of(engine, &package.component, Bounds::default()).ok()?;
-    Some(VoiceFormat {
-        plugin: package.manifest.id,
-        version: package.manifest.version,
-        harness: Arc::new(translator),
-        spec,
-    })
-}
-
-pub async fn realtime() -> Option<VoiceFormat> {
-    let loading = || async {
-        let format = tokio::task::spawn_blocking(format).await;
-        format.ok().flatten().ok_or(())
-    };
-    FORMAT.get_or_try_init(loading).await.ok().cloned()
 }

@@ -270,7 +270,7 @@ class _ListeningBarState extends State<_ListeningBar>
         row: Rect.lerp(row, PortraitDock.tucked, tucked)!.deflate(18 * gone),
         full: width - PortraitDock.lift,
         search: writing > 0 ? null : PortraitDock.search(width, t),
-        folded: 1 - (1 - PortraitDock.shrink(t)) * (1 - tucked),
+        folded: 1 - (1 - PortraitDock.gather(t)) * (1 - tucked),
         presence: 1 - gone,
         melt: math.max(PortraitDock.melt(t), PortraitDock.melt(writing)),
       );
@@ -319,7 +319,7 @@ class _ListeningBarState extends State<_ListeningBar>
                             child: GlassFade(
                               left,
                               child: player(
-                                PortraitDock.shrink(t).clamp(0.0, 1.0),
+                                PortraitDock.narrow(t).clamp(0.0, 1.0),
                               ),
                             ),
                           ),
@@ -370,9 +370,7 @@ class _DockCircle extends StatelessWidget {
         child: Center(
           child: NavigationMark(
             button.icon,
-            button.selected
-                ? tabTint(Tones.of(context))
-                : Tones.of(context).ink,
+            button.selected ? chosenTabColor(context) : Tones.of(context).ink,
             25,
           ),
         ),

@@ -1,8 +1,11 @@
 #[path = "../../../../testkit/tests/vendor/mod.rs"]
 mod vendor;
 
+mod every_kind;
 mod flow;
+mod parts;
 mod removal;
+pub(in crate::api) mod shelf;
 mod trial;
 mod updates;
 mod upgrade;
@@ -93,7 +96,7 @@ impl Home {
         host: Option<Arc<AgentHost>>,
         turned_on: &[&str],
     ) -> Arc<Api<crate::Tested>> {
-        let mut server = api(self.state.path(), true, Some("https://kavita.example.test/"));
+        let mut server = api(self.state.path(), true, None);
         server.config.origins.push(ORIGIN.to_owned());
         server.config.plugins.folder = self.state.path().join("plugins");
         server.config.plugins.shelf = ShelfSource {

@@ -41,6 +41,7 @@ import 'backup_pages.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'phone_tour.dart';
+import 'plugin_pages.dart';
 
 class PhonePage {
   const PhonePage(
@@ -651,6 +652,7 @@ final phonePages = <PhonePage>[
   _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
   ...backupPages,
+  ...pluginPages,
   _server('Messages', 'feedback'),
   _music('Music on the server', (t) => t.visit(['admin', 'music'])),
   _music('Add a music folder', (t) async {

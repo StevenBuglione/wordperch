@@ -80,9 +80,9 @@ class Prune(TestCase):
         self.prune("--now", RUST_BUILD_MAX_GB=str(9 / 1024))
         self.assertEqual({"older", "newer"}, self.left())
 
-    def test_past_the_limit_folders_used_in_the_last_hours_stay(self):
-        self.folder("old", hours=4, megabytes=2)
-        self.folder("recent", hours=2, megabytes=2)
+    def test_past_the_limit_folders_used_in_the_last_hour_stay(self):
+        self.folder("old", hours=1.2, megabytes=2)
+        self.folder("recent", hours=0.8, megabytes=2)
         self.prune("--now", RUST_BUILD_MAX_GB="0.0001")
         self.assertEqual({"recent"}, self.left())
 

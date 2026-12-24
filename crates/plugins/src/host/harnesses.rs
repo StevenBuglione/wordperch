@@ -3,9 +3,9 @@ use std::sync::Arc;
 use wordperch_contract::types::PluginProgram;
 use wordperch_harness_api::{Fault, HarnessSpec, Loaded, Supplied, Supply, Voiced};
 
-use super::providers::PIN;
-use super::{Host, Package, blocker, lock, state};
-use crate::harness::{Bounds, Translator, loaded};
+use super::package::{Approved, Package};
+use super::{Host, lock};
+use crate::harness::loaded;
 use crate::manifest::Payer;
 
 pub(super) const NO_PROGRAM: &str =
@@ -73,45 +73,39 @@ fn supplied(package: &Package, reviewed: bool) -> Option<Supplied> {
     })
 }
 
-struct Approved {
+struct Connected {
     program: String,
     supplied: Option<Supplied>,
-    package: Package,
+    approved: Arc<Approved>,
 }
 
 impl Host {
-    fn approved_harnesses(&self) -> Vec<Approved> {
-        let Ok(standing) = self.standing() else {
-            return Vec::new();
-        };
-        let known: Vec<Package> = lock(&self.0.shared)
+    fn approved_harnesses(&self) -> Vec<Connected> {
+        let known: Vec<String> = lock(&self.0.shared)
             .known
             .iter()
             .filter_map(super::Entry::package)
             .filter(|package| package.manifest.harness.is_some())
-            .cloned()
+            .map(|package| package.manifest.id.clone())
             .collect();
         known
-            .into_iter()
-            .filter_map(|package| {
-                let record = state::record(&self.0.services.store, &package.manifest.id).ok()??;
-                let current = record.setting(PIN) == Some(package.sha256.as_str());
-                if !current || blocker(&package, Some(&record), &standing).is_some() {
-                    return None;
-                }
-                let reviewed = super::status::reviewed(&package, Some(&record));
-                let supplied = supplied(&package, reviewed);
+            .iter()
+            .filter_map(|id| {
+                let approved = self.approved(id).ok()?;
+                let package = approved.package();
+                let reviewed = super::status::reviewed(package, Some(approved.record()));
+                let supplied = supplied(package, reviewed);
                 let program = match &supplied {
                     Some(supplied) => supplied.id.clone(),
-                    None if reviewed && describes_no_program(&package) => {
+                    None if reviewed && describes_no_program(package) => {
                         package.manifest.harness.as_ref()?.program.clone()
                     }
                     None => return None,
                 };
-                Some(Approved {
+                Some(Connected {
                     program,
                     supplied,
-                    package,
+                    approved,
                 })
             })
             .collect()
@@ -120,24 +114,24 @@ impl Host {
     pub fn supplied_programs(&self) -> Vec<Arc<Supplied>> {
         self.approved_harnesses()
             .into_iter()
-            .filter_map(|approved| approved.supplied.map(Arc::new))
+            .filter_map(|connected| connected.supplied.map(Arc::new))
             .collect()
     }
 
     pub fn connected_programs(&self) -> Vec<String> {
         self.approved_harnesses()
             .into_iter()
-            .filter(|approved| approved.supplied.is_none())
-            .map(|approved| approved.program)
+            .filter(|connected| connected.supplied.is_none())
+            .map(|connected| connected.program)
             .collect()
     }
 
     pub fn connected(&self) -> Vec<(String, String, String)> {
         self.approved_harnesses()
             .into_iter()
-            .map(|approved| {
-                let manifest = approved.package.manifest;
-                (manifest.id, manifest.name, approved.program)
+            .map(|connected| {
+                let manifest = connected.approved.manifest();
+                (manifest.id.clone(), manifest.name.clone(), connected.program)
             })
             .collect()
     }
@@ -149,23 +143,22 @@ impl Host {
     }
 
     pub async fn harness(&self, program: &str) -> Result<Arc<Loaded>, Fault> {
-        let approved = self.approved_harnesses();
-        let digests: Vec<String> = approved.iter().map(|one| one.package.sha256.clone()).collect();
-        let Approved { package, .. } = approved
-            .into_iter()
-            .find(|approved| approved.program == program)
-            .ok_or(Fault::Unloaded)?;
+        let connected = self.approved_harnesses();
+        let digest = |one: &Connected| one.approved.package().sha256.clone();
+        let digests: Vec<String> = connected.iter().map(digest).collect();
+        let wanted = connected.into_iter().find(|one| one.program == program);
+        let approved = wanted.ok_or(Fault::Unloaded)?.approved;
+        let sha256 = &approved.package().sha256;
         let mut held = self.0.harnesses.lock().await;
         held.retain(|digest, _| digests.contains(digest));
-        if let Some(kept) = held.get(&package.sha256) {
+        if let Some(kept) = held.get(sha256) {
             return Ok(Arc::clone(kept));
         }
-        let mut manifest = package.manifest;
+        let mut manifest = approved.manifest().clone();
         let spec = manifest.harness.take().ok_or(Fault::Unloaded)?;
-        let translator = Translator::of(self.0.engine.clone(), &package.component, Bounds::default())
-            .map_err(|_| Fault::Unloaded)?;
+        let translator = approved.translator(&self.0.engine).map_err(|_| Fault::Unloaded)?;
         let ready = loaded(manifest, spec, translator).await?;
-        held.insert(package.sha256, Arc::clone(&ready));
+        held.insert(sha256.clone(), Arc::clone(&ready));
         Ok(ready)
     }
 }

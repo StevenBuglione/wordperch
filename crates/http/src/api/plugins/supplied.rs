@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use wordperch_plugins_api::host::{Host as _, Plugged, PluginPlayer, PluginSpeaker, VoiceFormat};
+use wordperch_plugins_api::host::{Host as _, Plugged, PluginPlayer, PluginSpeaker, VOICE_SERVICE, VoiceFormat};
 use wordperch_plugins_api::registry::Registries as _;
 
 use super::blocking;
@@ -45,5 +45,5 @@ pub(in crate::api) async fn voices<S: Services>(api: &Arc<Api<S>>, reader: Optio
 }
 
 pub(in crate::api) async fn voice_format<S: Services>(api: &Arc<Api<S>>) -> Option<VoiceFormat> {
-    api.running_plugins().await?.host.voice_format().await
+    api.running_plugins().await?.host.voice_format(VOICE_SERVICE)
 }

@@ -14,6 +14,7 @@ use wordperch_backup_storage_api::Choices as _;
 use wordperch_contract::types as t;
 use wordperch_jobs_api::backup::{self, Origin, Plan, Saved};
 use wordperch_jobs_api::{Backup as _, Queue as _, ServerJob};
+use wordperch_plugins_api::host::S3_STORAGE;
 use wordperch_store::replace::{self, Phase, Restoration, Status};
 use wordperch_store::{Error, Store, now};
 
@@ -95,6 +96,10 @@ pub(super) struct Listing {
     restore: Option<t::RestoreStatus>,
     storage: Option<t::BackupStorage>,
     fetching: Option<t::CopyFetch>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    storage_plugin: Option<t::PluginNeed>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    storage_lost: Option<bool>,
 }
 
 pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
@@ -137,11 +142,18 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>) -> Result<Listing, St
     let directory = api.config.backups.clone();
     let state = api.config.state.clone();
     let nightly = api.config.upkeep.nightly_backups;
+    let storage_plugin = super::marketplace::need(api, S3_STORAGE).await;
     let (sending, fetching) = (api.copies.sending(), api.copies.fetching());
     Ok(api
         .db(move |store| {
-            let (jobs, storage) = store
-                .read(|db| Ok::<_, Error>((S::Jobs::list(db, registered, now())?, S::BackupStorage::status(db)?)))?;
+            let (jobs, storage, lost) = store.read(|db| {
+                let storage = S::BackupStorage::status(db)?;
+                Ok::<_, Error>((
+                    S::Jobs::list(db, registered, now())?,
+                    storage,
+                    S::BackupStorage::lost(db)?,
+                ))
+            })?;
             let saved = S::Jobs::list_saved(&directory);
             let (running, failed) = backup_jobs(jobs, &saved);
             Ok(Listing {
@@ -152,6 +164,8 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>) -> Result<Listing, St
                 restore: replace::status(&state).map(restore_status),
                 storage: storage.map(|status| super::copies::shown(status, sending)),
                 fetching,
+                storage_plugin,
+                storage_lost: lost.then_some(true),
             })
         })
         .await?)

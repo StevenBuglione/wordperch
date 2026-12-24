@@ -1,9 +1,17 @@
+use std::sync::Arc;
+
 use sha2::{Digest, Sha256};
+use tokio::sync::OnceCell;
 use wasmtime::Engine;
 use wasmtime::component::Component;
+use wordperch_contract::types::PluginStatus;
 
-use crate::engine;
+use super::providers::PIN;
+use super::status::{Standing, blocker};
+use crate::harness::{Bounds, Refusal, Translator};
+use crate::library_provider::WasmLibraryProvider;
 use crate::manifest::{BACKGROUND_MUSIC, BACKUP_STORAGE, Manifest, MusicSpec, READING_ALOUD};
+use crate::state::Record;
 
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_MANIFEST: usize = 64 * 1024;
@@ -51,7 +59,8 @@ fn invalid(reason: impl Into<String>) -> InvalidPlugin {
 pub struct Package {
     pub manifest: Manifest,
     pub sha256: String,
-    pub component: Component,
+    component: Component,
+    unconnected: Arc<OnceCell<WasmLibraryProvider>>,
 }
 
 impl Package {
@@ -61,6 +70,61 @@ impl Package {
 
     pub(crate) fn pinned(&self) -> bool {
         self.provider() || self.manifest.harness.is_some()
+    }
+
+    pub(super) fn obstacle(&self, record: Option<&Record>, standing: &Standing) -> Option<PluginStatus> {
+        let pinned = record.and_then(|record| record.setting(PIN)) == Some(self.sha256.as_str());
+        if self.pinned() && !pinned {
+            return Some(PluginStatus::AwaitingApproval);
+        }
+        blocker(self, record, standing)
+    }
+
+    pub(super) async fn library(&self, engine: &Engine) -> Option<&WasmLibraryProvider> {
+        let first = async || {
+            let unconnected = WasmLibraryProvider::unconnected(engine.clone(), &self.component);
+            Box::pin(unconnected).await.ok_or(())
+        };
+        self.unconnected.get_or_try_init(first).await.ok()
+    }
+
+    pub(super) fn trial(&self, engine: &Engine) -> Result<Translator, Refusal> {
+        Translator::of(engine.clone(), &self.component, Bounds::default())
+    }
+}
+
+pub(super) struct Approved {
+    package: Package,
+    record: Record,
+}
+
+impl Approved {
+    pub(super) fn of(package: Package, record: Option<Record>, standing: &Standing) -> Result<Self, PluginStatus> {
+        if let Some(status) = package.obstacle(record.as_ref(), standing) {
+            return Err(status);
+        }
+        let record = record.ok_or(PluginStatus::AwaitingApproval)?;
+        Ok(Self { package, record })
+    }
+
+    pub(super) const fn package(&self) -> &Package {
+        &self.package
+    }
+
+    pub(super) const fn manifest(&self) -> &Manifest {
+        &self.package.manifest
+    }
+
+    pub(super) const fn record(&self) -> &Record {
+        &self.record
+    }
+
+    pub(super) const fn component(&self) -> &Component {
+        &self.package.component
+    }
+
+    pub(super) fn translator(&self, engine: &Engine) -> Result<Translator, Refusal> {
+        self.package.trial(engine)
     }
 }
 impl std::fmt::Debug for Package {
@@ -112,9 +176,9 @@ pub fn manifest(bytes: &[u8]) -> Result<Manifest, InvalidPlugin> {
     Ok(manifest)
 }
 
-pub fn read(engine: &Engine, bytes: &[u8], testing: bool) -> Result<Package, InvalidPlugin> {
+pub(super) fn read(engine: &Engine, bytes: &[u8], testing: bool) -> Result<Package, InvalidPlugin> {
     let manifest = manifest(bytes)?;
-    let component = engine::compile(engine, bytes).map_err(|error| {
+    let component = Component::new(engine, bytes).map_err(|error| {
         let first = error.to_string();
         invalid(format!(
             "The component is not valid: {}",
@@ -122,7 +186,7 @@ pub fn read(engine: &Engine, bytes: &[u8], testing: bool) -> Result<Package, Inv
         ))
     })?;
     if manifest.harness.is_some() || manifest.voice.is_some() {
-        crate::harness::Translator::of(engine.clone(), &component, crate::harness::Bounds::default())
+        Translator::of(engine.clone(), &component, Bounds::default())
             .map_err(|refusal| invalid(format!("The component is {refusal}.")))?;
     } else if manifest.permissions.iter().any(|p| p == crate::manifest::PROVIDE) {
         if !manifest.settings.is_empty()
@@ -130,7 +194,7 @@ pub fn read(engine: &Engine, bytes: &[u8], testing: bool) -> Result<Package, Inv
                 .permissions
                 .iter()
                 .any(|p| !matches!(p.as_str(), crate::manifest::PROVIDE | crate::manifest::MODIFY))
-            || !crate::library_provider::WasmLibraryProvider::supported(engine, &component)
+            || !WasmLibraryProvider::supported(engine, &component)
         {
             return Err(invalid(
                 "Library providers require the library-plugin interface and only library permissions.",
@@ -147,6 +211,7 @@ pub fn read(engine: &Engine, bytes: &[u8], testing: bool) -> Result<Package, Inv
         manifest,
         sha256: sha256(bytes),
         component,
+        unconnected: Arc::default(),
     })
 }
 

@@ -541,6 +541,29 @@ Both web builds consume the unchanged [install manifest and launcher icons](../.
 
 Run `node --test tests/integration/app_assets.test.mjs` and `python3 tests/integration/flutter_install.py` after building the reader and disposable server. Chromium, WebKit and Firefox check the relative launch identity, image sizes, exact served files and offline response bytes. A physical Home Screen install remains a separate device check.
 
+### The web app on a Home Screen
+
+Saved to a Home Screen, the reader has no browser controls. `web_reader/index.html` asks for this with `viewport-fit=cover` and the web app tags. Don't pad the page or paint a band there: Flutter reads the safe areas from the browser as `viewPadding`, and each page places its own controls. Leave zooming on.
+
+**iOS holds back part of the screen.** An upright Home Screen app is told it has 812 of the 874 points, whichever status bar style it asks for. Sideways it gets all of them. Measured on iOS 27.2 and 26.5 simulators with a 402 by 874 point screen on December 24, 2026.
+
+| `apple-mobile-web-app-status-bar-style` | Where the 62 points go | Can the page use them? |
+| --- | --- | --- |
+| `black-translucent` | Below the page | Yes, once the document is as tall as the screen. WordPerch uses this. |
+| `default`, or no tag | Behind the clock | No. iOS fills them with the colour the page had when it opened, and keeps it until the phone is turned. |
+
+`index.html` therefore makes the document as tall as the screen (`html.tall`) and reports that height as the root element's `clientHeight`, which is where Flutter reads it on iOS. It does this only in an upright iOS Home Screen app that is short by no more than the clock's height. Anything else keeps the height it was given. A cold start reports the whole screen for a moment before iOS takes the 62 points back, so the page checks again on every resize. Drawing past a shorter document isn't enough: iOS cuts the picture off at 812 points and ignores touches below it. WebKit tracks the lost height as [bug 313800](https://bugs.webkit.org/show_bug.cgi?id=313800).
+
+**The blur behind the clock.** iOS 27.2 blurs the top of the page itself, and 26.5 doesn't. `wordperchBlurs` is true in an installed app from 27.2 on, and `ClearTop` then leaves its own blur out and keeps its fade. iOS lays its blur over the whole page, down to 98 points, so `BelowSystemBlur` starts the content 16 points lower there and titles stay sharp. No web API reports the blur, so the page goes by the iOS version. Versions between the two are untested and keep ours. On the web the blur is drawn from a picture of the strip behind it (`lib/ui/backdrop_strip.dart`). A browser that can't do that gets the fade alone, which hides 95% of the page behind the clock (`ClearTop.canBlur`, `TopVeil.alone`). While reading, the iPhone app hides the clock with the controls. A web page can't, so there the fade stays (`PhoneClock.canHide`).
+
+**Icons people already have.** iOS keeps the style an icon was added with. An older icon keeps its bar and its 812 points and goes on working, so nobody has to add it again. Only a new icon fills the screen. WordPerch must not tell people to add the icon again: deleting it deletes what the app stored on the phone. That is downloaded books, drafts, changes not yet sent to the server, settings of this phone, and a sign-in made in the app. A new icon starts with a copy of Safari's cookies, so only someone signed in to WordPerch in Safari stays signed in.
+
+**The colour behind the clock.** `PageEdge` reads the colour of the page's own surface where it meets the bar, `Shades` adds the dimming of an open sheet, and `wordperchPage` gives the result to the document and to `theme-color`. This happens only in an installed app. An ordinary tab keeps its colour.
+
+**Turning the phone.** On iOS 27.2, turning an installed app sideways and back leaves the page scrolled by 62 points, although nothing scrolls. iOS 26.5 doesn't do this. `index.html` scrolls back to the top, except while the keyboard or zooming makes the visible part shorter.
+
+Run `python3 tests/integration/flutter_home_screen.py` for the safe areas, the opening and recovery pages and the colour above each page in Chromium. The height iOS gives the page, its keyboard and turning the phone need a simulator or an iPhone.
+
 ### Browser startup and updates
 
 Build the Flutter reader and run `python3 tests/integration/flutter_startup.py` to measure the signed-in Home control, the click into Page and resource transfer in fresh and reused browser contexts. The service worker is disabled for these samples to isolate the HTTP cache. Use `--engine firefox` or `--engine webkit` for the other engines. These loopback timings include browser automation overhead. They do not measure device frame times.

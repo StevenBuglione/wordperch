@@ -49,7 +49,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "setAdminVoice",
                 summary: None,
                 description: Some(
-                    "Connects a live voice service the owner runs or pays for. It takes realtime JSON events over a WebSocket. The server opens a session first, with no book and no sound, and saves nothing if that fails.",
+                    "Connects a live voice service the owner runs or pays for. It takes realtime JSON events over a WebSocket. The server opens a session first, with no book and no sound, and saves nothing if that fails. Answers 409 while the plugin for voice services isn't installed and on.",
                 ),
                 public: false,
                 parameters: &[],
@@ -65,6 +65,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     error("400"),
                     error("401"),
                     error("403"),
+                    error("409"),
                     error("422"),
                     error("502"),
                     error("503"),
