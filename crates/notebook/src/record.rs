@@ -264,6 +264,20 @@ pub(crate) fn removed_later(db: &Connection, page: &str, revision: i64, block: &
     )?)
 }
 
+pub(crate) fn taken_out(db: &Connection, page: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT DISTINCT gone.value->>'$.text' FROM notebook_change_page t
+             JOIN notebook_change c ON c.id=t.change_id AND c.origin='reader' AND c.undone_at IS NULL
+             JOIN (SELECT '$.removed' AS part UNION ALL SELECT '$.changed') parts
+             JOIN json_each(t.before, parts.part) gone
+             WHERE t.page_id=? AND gone.value->>'$.author'='agent' AND trim(gone.value->>'$.text')<>''
+             ORDER BY t.revision DESC LIMIT 100",
+        )?
+        .query_map([page], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 pub(crate) fn kept(db: &Connection, change: &str) -> Result<Vec<NotePageKept>> {
     Ok(db.query_row_cached("SELECT kept FROM notebook_change WHERE id=?", [change], |r| json(r, 0))?)
 }

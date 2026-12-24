@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 use wordperch_contract::types::{
-    NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteOperation, NoteSource, NoteSpan,
+    NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteOperation, NoteRemoveBlock, NoteSource, NoteSpan,
 };
 use wordperch_core::utf16;
 use wordperch_notebook_api::{Draft, NewPage, Operation, PAGE_LINK, PageEdit, Place, Step};
@@ -108,6 +108,18 @@ impl Steps {
                 places,
             }),
             Some(Step::Delete(_)) | None => {}
+        }
+    }
+
+    pub(crate) fn remove(&mut self, page: &str, block: &str) {
+        if let Some(Step::Edit(edit)) = self.steps.iter_mut().find(|step| id(step) == page) {
+            edit.operations.push(Operation {
+                operation: NoteOperation::Remove(NoteRemoveBlock {
+                    r#type: "remove".to_owned(),
+                    block: block.to_owned(),
+                }),
+                places: Vec::new(),
+            });
         }
     }
 
