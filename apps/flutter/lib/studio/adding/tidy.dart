@@ -57,6 +57,17 @@ final fixes = [
     person: false,
   ),
 ];
+List<Fix> doubled({required bool people}) => [
+  for (final fix in fixes)
+    if (fix.person == people) fix,
+];
+
+String tidyNote({required bool people}) {
+  final count = doubled(people: people).length + (people ? spelling.length : 0);
+  if (people) return '$count names to look at';
+  return count == 1 ? '1 series looks doubled' : '$count series look doubled';
+}
+
 const spelling = [
   ('Emile Zola', 'Émile Zola'),
   ('Tolstoy, Leo', 'Leo Tolstoy'),

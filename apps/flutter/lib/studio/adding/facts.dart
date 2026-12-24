@@ -35,8 +35,10 @@ class BookFacts {
     this.more, {
     this.found = true,
     this.onlyYou = false,
+    this.library,
   });
   final FrontBook book;
+  final String? library;
   final String cover;
   final List<BookFact> main, more;
   final bool found, onlyYou;
@@ -81,6 +83,42 @@ final crossingFacts = BookFacts(
     BookFact('ISBN', '978-0-00-000004-2', 'Printed in the book'),
   ],
   onlyYou: true,
+);
+
+final sharedFacts = BookFacts(
+  crossing,
+  crossingFacts.cover,
+  crossingFacts.main,
+  crossingFacts.more,
+);
+
+const _fromKavita = 'From Kavita';
+
+const connectedFacts = BookFacts(
+  blueRoom,
+  _fromKavita,
+  [
+    BookFact(
+      'Title',
+      'The Blue Room',
+      byYou,
+      others: [Known('Blue Room, The', _fromKavita)],
+    ),
+    BookFact('Author', 'Lena Park', _fromKavita),
+    BookFact(
+      'About',
+      'A painter rents a room that is blue in every picture ever taken of it, '
+          'and white whenever she looks.',
+      openLibrary,
+      long: true,
+    ),
+  ],
+  [
+    BookFact('Published', '2015', _fromKavita),
+    BookFact('Language', 'English', _fromKavita),
+    BookFact('Kind', 'Literary fiction', openLibrary),
+  ],
+  library: 'Kavita',
 );
 
 final poemsFacts = BookFacts(

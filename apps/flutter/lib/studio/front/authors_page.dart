@@ -10,9 +10,10 @@ import 'pieces.dart';
 import 'portrait.dart';
 
 class FrontAuthors extends StatelessWidget {
-  const FrontAuthors({this.scroll, this.people, super.key});
+  const FrontAuthors({this.scroll, this.people, this.tidy, super.key});
   final ScrollController? scroll;
   final List<FrontAuthor>? people;
+  final Widget? tidy;
 
   Map<String, List<Widget>> get _letters {
     final all = [...people ?? shelfAuthors]
@@ -52,6 +53,7 @@ class FrontAuthors extends StatelessWidget {
       groups: _letters,
       lead: [
         const ListTitle('Authors', '2,358 on your shelf'),
+        ?tidy,
         const Heading('You’re reading'),
         const _Reading(),
         gap(38),

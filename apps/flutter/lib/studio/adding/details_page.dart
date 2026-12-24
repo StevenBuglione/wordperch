@@ -21,12 +21,13 @@ class DetailsPage extends StatelessWidget {
     this.facts, {
     this.asks,
     this.admin = true,
+    this.mayEdit = true,
     this.scroll,
     super.key,
   });
   final BookFacts facts;
   final Arrival? asks;
-  final bool admin;
+  final bool admin, mayEdit;
   final ScrollController? scroll;
 
   @override
@@ -43,9 +44,24 @@ class DetailsPage extends StatelessWidget {
         Center(child: SeatedCover(facts.book, 186)),
         gap(12),
         Center(child: text(facts.cover, 13, color: quiet(context))),
-        gap(8),
-        Center(child: Pill('Change cover', () => chooseCover(context, facts))),
+        if (mayEdit) ...[
+          gap(8),
+          Center(
+            child: Pill('Change cover', () => chooseCover(context, facts)),
+          ),
+        ],
         gap(26),
+        if (facts.library case final library? when mayEdit) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: pageEdge + 16),
+            child: text(
+              'Your changes stay in WordPerch, not in $library.',
+              13,
+              color: quiet(context),
+            ),
+          ),
+          gap(10),
+        ],
         if (asks case final asks?) ...[
           _Card(QuestionBody(asks, asks.question!, inBook: true)),
           gap(16),
@@ -53,24 +69,34 @@ class DetailsPage extends StatelessWidget {
           _NotFound(admin: admin),
           gap(16),
         ],
-        FactGroup(facts.main),
+        FactGroup(facts.main, edit: mayEdit),
         gap(16),
-        FactGroup(facts.more),
-        gap(16),
-        ActionGroup([
-          (Icons.search, 'Look it up again', 'Leaves what you changed alone'),
-          if (facts.onlyYou)
-            (Icons.lock_outline, 'Only you can see it', 'Share with everyone')
-          else
-            (Icons.people_outline, 'Everyone here can see it', null),
-          if (facts.found)
-            (Icons.undo, 'Go back to the file’s own details', null),
-        ]),
-        gap(16),
-        Group([_Remove(facts)]),
+        FactGroup(facts.more, edit: mayEdit),
+        if (mayEdit) ..._actions,
       ],
     ),
   );
+
+  List<Widget> get _actions => [
+    gap(16),
+    ActionGroup([
+      (Icons.search, 'Look it up again', 'Leaves what you changed alone'),
+      if (facts.library != null)
+        (Icons.undo, 'Go back to the library’s own details', null)
+      else ...[
+        if (facts.onlyYou)
+          (Icons.lock_outline, 'Only you can see it', 'Share with everyone')
+        else
+          (Icons.people_outline, 'Everyone can see it', 'Make it private'),
+        if (facts.found)
+          (Icons.undo, 'Go back to the file’s own details', null),
+      ],
+    ]),
+    if (facts.library == null) ...[
+      gap(16),
+      Group([_Remove(facts)]),
+    ],
+  ];
 }
 
 class Group extends StatelessWidget {
@@ -110,55 +136,63 @@ class Group extends StatelessWidget {
 }
 
 class FactGroup extends StatelessWidget {
-  const FactGroup(this.facts, {super.key});
+  const FactGroup(this.facts, {this.edit = true, super.key});
   final List<BookFact> facts;
+  final bool edit;
 
   @override
   Widget build(BuildContext context) =>
-      Group([for (final fact in facts) FactRow(fact)]);
+      Group([for (final fact in facts) FactRow(fact, edit: edit)]);
 }
 
 class FactRow extends StatelessWidget {
-  const FactRow(this.fact, {super.key});
+  const FactRow(this.fact, {this.edit = true, super.key});
   final BookFact fact;
+  final bool edit;
 
   @override
-  Widget build(BuildContext context) => Press(
-    '${fact.label}, ${fact.value}, ${fact.from}',
-    () => editFact(context, fact),
-    Padding(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            spacing: 10,
-            children: [
-              text(fact.label, 13, color: quiet(context)),
-              Expanded(
-                child: text(
-                  fact.from,
-                  13,
-                  color: fact.yours ? white : quiet(context),
-                  weight: fact.yours ? FontWeight.w600 : null,
-                  align: TextAlign.end,
-                ),
+  Widget build(BuildContext context) {
+    final face = _face(context);
+    if (!edit) return MergeSemantics(child: face);
+    return Press(
+      '${fact.label}, ${fact.value}, ${fact.from}',
+      () => editFact(context, fact),
+      face,
+      radius: 10,
+      grow: false,
+    );
+  }
+
+  Widget _face(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 11),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          spacing: 10,
+          children: [
+            text(fact.label, 13, color: quiet(context)),
+            Expanded(
+              child: text(
+                fact.from,
+                13,
+                color: fact.yours ? white : quiet(context),
+                weight: fact.yours ? FontWeight.w600 : null,
+                align: TextAlign.end,
               ),
-            ],
-          ),
-          gap(2),
-          text(
-            fact.value,
-            fact.long ? 16 : 17,
-            tracking: -.32,
-            height: fact.long ? 1.34 : 1.24,
-            lines: fact.long ? 4 : 2,
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+        gap(2),
+        text(
+          fact.value,
+          fact.long ? 16 : 17,
+          tracking: -.32,
+          height: fact.long ? 1.34 : 1.24,
+          lines: fact.long ? 4 : 2,
+        ),
+      ],
     ),
-    radius: 10,
-    grow: false,
   );
 }
 
@@ -204,7 +238,7 @@ Future<bool> askToRemove(
 }) => confirm(
   context,
   'Remove “$title”?',
-  '${onlyYou ? 'It leaves your library.' : 'It leaves the library for everyone here.'} '
+  '${onlyYou ? 'It leaves your library.' : 'It goes away for everyone.'} '
       'Add the same file again and your place and notes come back.',
   'Remove',
   destructive: true,

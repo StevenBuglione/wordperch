@@ -9,8 +9,9 @@ import 'letter_rail.dart';
 import 'pieces.dart';
 
 class FrontSeriesList extends StatelessWidget {
-  const FrontSeriesList({this.scroll, super.key});
+  const FrontSeriesList({this.scroll, this.tidy, super.key});
   final ScrollController? scroll;
+  final Widget? tidy;
 
   static Map<String, List<FrontSeries>> get _letters {
     final found = <String, List<FrontSeries>>{};
@@ -42,6 +43,7 @@ class FrontSeriesList extends StatelessWidget {
       },
       lead: [
         const ListTitle('Series', '338 on your shelf'),
+        ?tidy,
         const Heading('In progress'),
         for (final series in openSeries) ...[_Open(series), gap(12)],
         gap(14),
