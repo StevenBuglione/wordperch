@@ -219,10 +219,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
   void look(GroundView view, Duration now) {
     final sheet = view.box;
     if (!attached || !hasSize || sheet == null || _strength == 0) return;
-    final sampled = _sampled;
-    if (sampled != null && now >= sampled && now - sampled < GroundView.every) {
-      return;
-    }
+    if (!GroundView.due(_sampled, now)) return;
     _sampled = now;
     final place = getTransformTo(sheet);
     final box = MatrixUtils.transformRect(place, Offset.zero & size);

@@ -119,8 +119,8 @@ class _PhoneTabsState extends State<PhoneTabs>
 
   @override
   void look(GroundView view, Duration now) {
-    final seen = _seen, chosen = _chosen;
-    if (seen != null && now >= seen && now - seen < GroundView.every) return;
+    final chosen = _chosen;
+    if (!GroundView.due(_seen, now)) return;
     _seen = now;
     final box = context.findRenderObject(), sheet = view.box;
     if (chosen == null || sheet == null) return;
