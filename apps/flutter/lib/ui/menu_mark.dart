@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'symbol_names.dart';
 import 'symbol_pen.dart';
+import 'wp_glyph.dart';
 import 'wp_symbol.dart';
 
 class MenuMark extends StatelessWidget {
@@ -30,7 +31,7 @@ class MenuMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final symbol = this.symbol ?? symbolNames[icon];
-    if (symbol == null) return Icon(icon, size: size, color: color);
+    if (symbol == null) return WpGlyph(icon, size: size, color: color);
     return CustomPaint(
       size: Size.square(size),
       painter: _MarkPainter(
