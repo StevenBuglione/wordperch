@@ -5,7 +5,6 @@ import 'page_opening.dart';
 
 extension type _Opening(JSObject _) implements JSObject {
   external bool get plain;
-  external bool get warms;
   external double clock();
   external void hold();
   external void warmed(String step, int milliseconds);
@@ -24,9 +23,6 @@ class WebOpening implements PageOpening {
 
   @override
   bool get plain => _page.plain;
-
-  @override
-  bool get warms => _page.warms;
 
   @override
   double get clock => _page.clock();

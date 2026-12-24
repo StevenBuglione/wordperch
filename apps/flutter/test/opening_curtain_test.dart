@@ -25,9 +25,6 @@ class _Page implements PageOpening {
   bool plain = false;
 
   @override
-  bool warms = true;
-
-  @override
   void warmed(String step, int milliseconds) => steps.add(step);
 
   @override
@@ -175,9 +172,9 @@ void main() {
     expect(page.steps, hasLength(4));
   });
 
-  testWidgets('nothing is warmed where the page says so', (tester) async {
+  testWidgets('nothing is warmed without the graphics chip', (tester) async {
     final page = _Page()
-      ..warms = false
+      ..plain = true
       ..left.complete();
     await tester.pumpWidget(_warming(page, const [WarmStep('one', _done)]));
     await _pass(tester, 3000);
