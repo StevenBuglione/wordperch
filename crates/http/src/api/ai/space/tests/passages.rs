@@ -49,10 +49,9 @@ async fn a_question_from_a_passage_stays_within_the_pages_read() {
             let told = world.script.told.lock().unwrap().clone();
             assert_eq!(told.len(), 5);
             assert!(told[0].to_string().contains("Gate 3:"), "{}", told[0]);
-            for told in &told {
-                assert_eq!(holds_unread(&told.to_string()), None, "{told}");
-                assert!(!told.to_string().contains("Mara lost"), "{told}");
-            }
+            let told: String = told.iter().map(ToString::to_string).collect();
+            assert_eq!(holds_unread(&told), None, "{told}");
+            assert!(!told.contains("Mara lost"), "{told}");
         }
     }
 }
