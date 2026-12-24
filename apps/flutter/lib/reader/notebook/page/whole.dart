@@ -242,7 +242,6 @@ class _WholeBookViewState extends State<WholeBookView> {
           if (live != null && live.reachable)
             PageTalk(
               live,
-              tint: look.tint,
               tap: () => unawaited(_talk()),
               keys: 0,
               safe: edge.bottom,
