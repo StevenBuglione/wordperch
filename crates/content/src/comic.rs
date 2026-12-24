@@ -409,6 +409,7 @@ pub fn read(helper: &Helper, path: &Path, extract: Option<&Path>) -> Result<Comi
                 JobResult::Echo { .. }
                 | JobResult::Audio(_)
                 | JobResult::PdfOutline { .. }
+                | JobResult::Portrait { .. }
                 | JobResult::Limits { .. }
                 | JobResult::Pdfium { .. }
                 | JobResult::Pdf(_)
@@ -463,6 +464,7 @@ pub fn render(
         JobResult::Echo { .. }
         | JobResult::Audio(_)
         | JobResult::PdfOutline { .. }
+        | JobResult::Portrait { .. }
         | JobResult::Limits { .. }
         | JobResult::Pdfium { .. }
         | JobResult::Pdf(_)

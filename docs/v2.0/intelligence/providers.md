@@ -417,6 +417,14 @@ On December 22, 2026 the owner decided that WordPerch may start Antigravity's vo
 
 These parts use documented interfaces: the settings file, the status line, `AGY_CLI_OSC94`, MCP servers, hooks, permission rules and `GEMINI.md`. In its interactive mode the program has no switch to turn off telemetry for one run, as it has for ACP. The container's egress list leaves out the telemetry host.
 
+**Why nothing is typed once voice is on.** So Antigravity can't speak first, and a [call that starts with a recap](../platform/voice-agents.md#a-conversation-with-a-purpose) waits until the reader says "catch me up".
+
+* The owner's decision covers typing the voice command, and no more. Google's terms don't name typing into the terminal as a supported interface, so WordPerch keeps to the least that starts voice.
+* The code allows nothing else. The manifest's `terminal.keys` has `start` and `stop`, the helper can press only those (`press` in [`serve.go`](../../../tools/dev/opencode/terminal/serve.go)), and the plugin ignores text (`only_the_voice_command_is_typed_and_only_once` in [`tests/voice.rs`](../../../plugins/harnesses/antigravity/src/tests/voice.rs)). A manifest with a terminal can't declare `opens`.
+* Whether the program would answer a typed line aloud while voice is on is unproven. Google documents no other way to make the voice begin.
+
+Look again when Google documents typed input during voice, a first line for `/voice live`, or live audio in ACP or its SDK. The plugin could then declare `opens`, and nothing in the app would have to change.
+
 **Tools.** The interactive session gets the same WordPerch address, token, permission rules and book as a chat turn. `read_passage` gives it the passage on the reader's screen, so no book text is typed into the terminal.
 
 **Only WordPerch's tools run.** Typed chat answers each request to use a tool. A talk has nobody to answer, and in `strict` mode the program asks even for a tool that a rule allows. So a talk uses `request-review`, where the rule `mcp(wordperch/*)` is enough, and typed chat stays on `strict`. That mode would let some of the program's own tools run without asking, so the plugin adds three [hooks](https://antigravity.google/docs/hooks/):
@@ -424,7 +432,7 @@ These parts use documented interfaces: the settings file, the status line, `AGY_
 | Hook | What the helper does |
 | --- | --- |
 | Before each request to the model | Proves that hooks run, and logs `tools are guarded` once |
-| Before each tool | Allows the 27 WordPerch tools by their full names. Any other name is refused, including one nobody has heard of. The model is told to go on without it. |
+| Before each tool | Allows the 29 WordPerch tools by their full names. Any other name is refused, including one nobody has heard of. The model is told to go on without it. |
 | After each tool | If a tool ran that isn't on the list, empties its result and ends the program |
 
 The program goes on with a tool when a hook fails, so WordPerch checks more than the answer:

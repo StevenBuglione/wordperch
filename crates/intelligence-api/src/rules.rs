@@ -2,6 +2,7 @@ pub mod ahead;
 pub mod ask;
 pub mod book_tools;
 pub mod brief;
+pub mod catch_up;
 pub mod conversation;
 pub mod debrief;
 pub mod history;

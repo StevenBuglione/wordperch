@@ -217,7 +217,7 @@ fn groups(cx: &Context<'_>) -> anyhow::Result<()> {
     let tv = tv(cx)?;
     for (cookie, base) in both(cx, &tv)? {
         let who = As::Cookie(&cookie);
-        for path in ["series", "authors", "series/2", "authors/13"] {
+        for path in ["series", "authors", "series/2", "authors/13", "authors/13/portrait"] {
             signed_out(cx, &format!("{base}/{path}"))?;
         }
         let series = cx.client.get(who, &format!("{base}/series"))?.expect(200)?;
@@ -241,9 +241,17 @@ fn groups(cx: &Context<'_>) -> anyhow::Result<()> {
             ("series/@nowhere", "series_not_found"),
             ("authors/999", "author_not_found"),
             ("authors/%01", "author_not_found"),
+            ("authors/999/portrait", "author_not_found"),
+            ("authors/13/portrait", "portrait_not_found"),
+            ("authors/13/portrait?size=small", "portrait_not_found"),
         ] {
             refused(&cx.client.get(who, &format!("{base}/{path}"))?, 404, code)?;
         }
+        refused(
+            &cx.client.get(who, &format!("{base}/authors/13/portrait?size=huge"))?,
+            422,
+            "invalid_portrait_size",
+        )?;
     }
     let other = browser(cx)?;
     let gaps = cx.client.get(As::Cookie(&other), "/api/v2/series/2")?.expect(200)?;

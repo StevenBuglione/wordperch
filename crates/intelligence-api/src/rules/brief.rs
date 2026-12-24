@@ -41,7 +41,7 @@ pub fn joined(passages: &[Passage], most: usize) -> String {
     string(kept.get(word.unwrap_or(usize::from(splits))..).unwrap_or_default())
 }
 
-fn within(passages: &[Passage], most: usize) -> usize {
+pub(super) fn within(passages: &[Passage], most: usize) -> usize {
     let mut left = most;
     let kept = passages.iter().rev().take_while(|passage| {
         let fits = left > 0;
@@ -51,14 +51,14 @@ fn within(passages: &[Passage], most: usize) -> usize {
     kept.count()
 }
 
-fn named(scope: &Scope, chapter: i32) -> String {
+pub(super) fn named(scope: &Scope, chapter: i32) -> String {
     chapter_title(scope, chapter).map_or_else(
         || format!("chapter {chapter}"),
         |title| format!("chapter {chapter}, {title}"),
     )
 }
 
-fn place(scope: &Scope, here: i32, up_to: i32, total: i32) -> String {
+pub(super) fn place(scope: &Scope, here: i32, up_to: i32, total: i32) -> String {
     let total = total.max(up_to);
     let at = named(scope, here);
     if here < up_to {
@@ -130,7 +130,7 @@ fn beside<'a>(one: &Named<'_>, all: &[Named<'a>]) -> Option<&'a str> {
         .map(|(_, name)| name)
 }
 
-fn people(scope: &Scope, page: std::ops::Range<usize>) -> Option<String> {
+pub(super) fn people(scope: &Scope, page: std::ops::Range<usize>) -> Option<String> {
     let index = NameIndex::new(&scope.passages);
     let all = names(scope, &index, page);
     let mut out = String::new();

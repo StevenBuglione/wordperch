@@ -36,6 +36,8 @@ pub struct HarnessSpec {
     pub owner_only: Option<OwnerOnly>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_result_bytes: Option<u32>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub opens: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supply: Option<Supply>,
 }
@@ -301,6 +303,12 @@ impl HarnessSpec {
         if self.tool_result_bytes.is_some_and(|most| !RESULT_BYTES.contains(&most)) {
             out.push("harness.toolResultBytes must be from 4096 to 1000000".into());
         }
+        if self.opens && (self.conversation.is_none() || self.terminal.is_some()) {
+            out.push(
+                "harness.opens needs a harness.conversation without a harness.terminal, which takes no typed line"
+                    .into(),
+            );
+        }
         self.speaks(&mut out);
         self.talks_in_a_terminal(&mut out);
         if let Some(supply) = &self.supply {
@@ -403,6 +411,7 @@ mod tests {
             terminal: None,
             owner_only: None,
             tool_result_bytes: None,
+            opens: false,
             supply: None,
         };
         assert_eq!(spec.problems(), Vec::<String>::new());
@@ -432,6 +441,7 @@ mod tests {
             terminal: None,
             owner_only: None,
             tool_result_bytes: None,
+            opens: false,
             supply: None,
         };
         assert_eq!(spec.problems(), Vec::<String>::new());

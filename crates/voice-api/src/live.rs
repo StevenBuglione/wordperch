@@ -2,6 +2,9 @@ use std::sync::Arc;
 
 use crate::agent::Pending;
 
+pub const GO_ON: &str = "go_on_reading";
+pub const FINISH: &str = "end_conversation";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiveTool {
     pub name: &'static str,

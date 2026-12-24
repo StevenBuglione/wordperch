@@ -14,5 +14,10 @@ fn antigravity_loads_the_picture_tools_up_front_and_they_fit() {
         assert_eq!(loaded[tool.name]["eager"], true, "{}", tool.name);
         size += tool.name.len() + tool.description.len() + tool.schema.len();
     }
+    for name in [wordperch_voice_api::GO_ON, wordperch_voice_api::FINISH] {
+        assert_eq!(loaded[name]["eager"], true, "{name}");
+        let hooks = files[".gemini/config/hooks.json"].to_string();
+        assert_eq!(hooks.matches(&format!(" mcp_wordperch_{name}")).count(), 2, "{name}");
+    }
     assert!(size < 12_000, "{size}");
 }

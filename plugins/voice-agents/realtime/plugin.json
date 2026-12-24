@@ -1,9 +1,9 @@
 {
   "id": "wordperch-realtime",
   "name": "Realtime voice",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "api": 2,
-  "apiMinor": 1,
+  "apiMinor": 7,
   "description": "Talks about a passage through your own voice server, or a service you have an account with, that speaks the common realtime events over a WebSocket.",
   "author": "WordPerch",
   "permissions": [
@@ -42,6 +42,7 @@
     "path": "realtime",
     "modelQuery": "model",
     "typed": true,
+    "opens": true,
     "interrupts": true,
     "functions": true,
     "actions": [

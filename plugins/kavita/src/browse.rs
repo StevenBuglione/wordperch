@@ -2,7 +2,8 @@ use crate::catalog::{Metadata, Obj, ReaderProgress, id, more};
 use crate::service::{encode, get, page_request};
 use crate::title::book_title;
 use crate::{
-    Failure, LibraryCollection, Person, ProgressLocator, SeriesDescription, SeriesFilter, SeriesPage, SeriesRef,
+    Failure, LibraryCollection, Person, PersonDetail, ProgressLocator, SeriesDescription, SeriesFilter, SeriesPage,
+    SeriesRef,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -15,11 +16,20 @@ struct Row {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct People {
     id: i32,
     #[serde(default)]
     name: Option<String>,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
+    cover_image: Option<String>,
+    #[serde(default)]
+    has_cover_image: bool,
 }
+
+const WRITERS: &str = "Metadata/people-by-role?role=3";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -77,12 +87,25 @@ pub(crate) fn series_page(page: i32, size: i32, filter: Option<&SeriesFilter>) -
     })
 }
 pub(crate) fn authors() -> Result<Vec<Person>, Failure> {
-    let people: Vec<Obj<People>> = get("Metadata/people-by-role?role=3")?;
+    let people: Vec<Obj<People>> = get(WRITERS)?;
     Ok(people
         .into_iter()
         .map(|Obj(p)| Person {
             id: p.id.to_string(),
             name: p.name,
+        })
+        .collect())
+}
+
+pub(crate) fn people() -> Result<Vec<PersonDetail>, Failure> {
+    let people: Vec<Obj<People>> = get(WRITERS)?;
+    let said = |text: &Option<String>| text.as_deref().is_some_and(|text| !text.trim().is_empty());
+    Ok(people
+        .into_iter()
+        .map(|Obj(p)| PersonDetail {
+            id: p.id.to_string(),
+            has_portrait: p.has_cover_image || said(&p.cover_image),
+            biography: Some(p.description).filter(said).flatten(),
         })
         .collect())
 }

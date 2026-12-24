@@ -34,7 +34,7 @@ const fn wordy(c: char) -> bool {
     !c.is_whitespace()
 }
 
-fn whole_words(text: &str, at: usize) -> &str {
+pub(in crate::voice::session) fn whole_words(text: &str, at: usize) -> &str {
     let taken = utf16::take(text, at).len();
     let (before, after) = text.split_at_checked(taken).unwrap_or((text, ""));
     if after.starts_with(wordy) && before.ends_with(wordy) {
