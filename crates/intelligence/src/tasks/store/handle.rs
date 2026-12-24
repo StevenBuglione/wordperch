@@ -2,12 +2,11 @@ use std::sync::{Mutex, Weak};
 
 use tokio::sync::watch;
 use wordperch_core::utf16;
-use wordperch_providers_api::turns::{Limit, Used};
+use wordperch_providers_api::turns::{Limit, Used, short};
 use wordperch_signals::event::Outcome;
 use wordperch_signals::hub::{Forget, forget};
 use wordperch_signals::turn::{Begun, Ended, Turn};
 
-use super::trail::short;
 use super::{MAX_STEPS, Tasks, done, lock, now_ms, signalled, summary, write};
 use crate::tasks::model::{
     Event, Queue, ReasoningSource, Sent, Status, Step, StepKind, Task, TaskProvider, ToolCall, ToolState,

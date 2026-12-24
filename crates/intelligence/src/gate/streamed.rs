@@ -8,7 +8,7 @@ use super::Guard;
 use crate::tasks::model::Part;
 use crate::tasks::store::Handle;
 use crate::tasks::wire::{Mode, text};
-use wordperch_providers_api::TaskRequest;
+use wordperch_providers_api::task::TaskRequest;
 
 pub(super) struct Streamed {
     task: Arc<Handle>,

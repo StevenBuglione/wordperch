@@ -11,7 +11,7 @@ impl wordperch_intelligence_api::study::model::ModelCalls<wordperch_store::Sqlit
     #[inline]
     fn written<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
         gated: &Gated<'_>,
-        account: &dyn Account<wordperch_store::Sqlite, crate::Intelligence>,
+        account: &dyn Account<wordperch_store::Sqlite>,
         call: Call,
         task: TaskRequest,
     ) -> impl Future<Output = Result<StudyDraft>> + Send {
