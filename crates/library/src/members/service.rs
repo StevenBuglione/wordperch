@@ -48,6 +48,11 @@ impl wordperch_library_api::members::Members<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn drop_private(db: &Connection, id: &str) -> Result<()> {
+        super::drop_private(db, id)
+    }
+
+    #[inline]
     fn unlink_account(db: &Connection, reader: &str, key: &str, now: i64) -> Result<()> {
         super::unlink_account(db, reader, key, now)
     }

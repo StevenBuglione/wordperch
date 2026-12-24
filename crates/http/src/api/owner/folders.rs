@@ -1,7 +1,7 @@
 use super::{Api, Arc, Call, Deserialize, Error, Method, Response, Services, StatusCode, Stop, ok, sent_from_here};
 use crate::api::support::{error, query};
 use serde::Serialize;
-use wordperch_folders_api::{Correction, Folders as _, Job, UPLOAD_LIMIT};
+use wordperch_folders_api::{Correction, Folders as _, UPLOAD_LIMIT};
 use wordperch_library_api::members::Members as _;
 
 #[derive(Debug, Clone)]
@@ -41,18 +41,10 @@ pub(super) async fn add<S: Services>(api: &Arc<Api<S>>, input: super::NewLibrary
     if input.credential.is_some() || input.reader_accounts {
         return Err(Stop::Fail(Error::Failure("invalid_library")));
     }
-    let root = api.config.state.join("library-files");
+    let files = api.library_files();
     let mut response = super::change_members(api, move |tx, now| {
         let id = S::LibraryMembers::register(tx, &input.name, &input.location, &input.provider, now)?;
-        S::Folders::connect(
-            tx,
-            Job {
-                root: &root,
-                connection: &id,
-            },
-            &input.location,
-            writable,
-        )
+        S::Folders::connect(tx, files.job(&id), &input.location, writable)
     })
     .await?;
     *response.status_mut() = StatusCode::CREATED;
@@ -78,7 +70,8 @@ struct Done {
 }
 
 pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, call: &mut Call, action: Action) -> Result<Response, Stop> {
-    let root = api.config.state.join("library-files");
+    let files = api.library_files();
+    let root = files.root.clone();
     if call.parts.method == Method::GET {
     } else {
         sent_from_here(api, &call.parts)?;
@@ -108,35 +101,13 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, call: &mut Call, actio
         }
         Action::Accept(id) => {
             let entry: Incoming = call.json(2048, "invalid_library").await?;
-            api.db(move |store| {
-                store.read(|db| {
-                    S::Folders::accept(
-                        db,
-                        Job {
-                            root: &root,
-                            connection: &id,
-                        },
-                        &entry.name,
-                        &entry.stamp,
-                    )
-                })
-            })
-            .await?;
+            api.db(move |store| store.read(|db| S::Folders::accept(db, files.job(&id), &entry.name, &entry.stamp)))
+                .await?;
             Ok(ok(&Done { ok: true }))
         }
         Action::Scan(id) => {
             let report = api
-                .db(move |store| {
-                    S::Folders::scan(
-                        store,
-                        Job {
-                            root: &root,
-                            connection: &id,
-                        },
-                        256,
-                        wordperch_store::now(),
-                    )
-                })
+                .db(move |store| S::Folders::scan(store, files.job(&id), 256, wordperch_store::now()))
                 .await?;
             api.folders.clear();
             api.home.libraries_changed();

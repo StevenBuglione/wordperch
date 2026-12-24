@@ -1,3 +1,6 @@
+#[path = "added.rs"]
+mod added;
+
 use std::collections::BTreeMap;
 
 use wordperch_crypto::tink::read_key;
@@ -222,7 +225,8 @@ pub(super) fn there_and_back(place: &Value) {
     for (id, book) in ["harbor-e", "night-e"].into_iter().zip(books) {
         let digest = old.keep_book(book);
         old.sql(&format!(
-            "UPDATE reading_edition SET source_sha256='{digest}' WHERE id='{id}'"
+            "UPDATE reading_edition SET source_sha256='{digest}' WHERE id='{id}'; UPDATE folder_entry SET digest='{digest}' \
+             WHERE id='entry-diary'"
         ));
     }
     let sealed = read_key(&old.root.join("key"))

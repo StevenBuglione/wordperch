@@ -20,7 +20,8 @@ fn members(db: &Connection) -> rusqlite::Result<Vec<Member>> {
     let mut query = db.prepare_cached(
         "SELECT m.connection_id, m.key, m.name, m.provider, c.base_url, m.enabled, m.reader_accounts,
             (SELECT count(*) FROM library_member_account a WHERE a.connection_id=m.connection_id)
-         FROM library_member m JOIN library_connection c ON c.id=m.connection_id ORDER BY m.position",
+         FROM library_member m JOIN library_connection c ON c.id=m.connection_id
+         WHERE m.provider<>'added-private' ORDER BY m.position",
     )?;
     let rows = query.query_map([], |r| {
         Ok(Member {
@@ -34,6 +35,43 @@ fn members(db: &Connection) -> rusqlite::Result<Vec<Member>> {
         })
     })?;
     rows.collect()
+}
+
+const SHARED: &str = "added";
+const PRIVATE: &str = "added-private";
+
+pub(crate) fn is_private(db: &Connection, connection: &str) -> rusqlite::Result<bool> {
+    db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM library_member WHERE connection_id=? AND provider=?)",
+        [connection, PRIVATE],
+        |r| r.get(0),
+    )
+}
+
+fn settled(db: &Connection, id: &str) -> Result<()> {
+    let provider: Option<String> = db
+        .query_row_cached("SELECT provider FROM library_member WHERE connection_id=?", [id], |r| {
+            r.get(0)
+        })
+        .optional()?;
+    match provider.as_deref() {
+        Some(SHARED) => Err(Error::Failure("added_library_fixed")),
+        Some(PRIVATE) => Err(Error::Failure("library_not_found")),
+        _ => first(db, id),
+    }
+}
+
+pub fn drop_private(db: &Connection, id: &str) -> Result<()> {
+    if !is_private(db, id)? {
+        return Err(Error::Failure("library_not_found"));
+    }
+    clear_access(db, id)?;
+    db.execute(
+        "DELETE FROM catalog_series WHERE connection_id='native-folders' AND library_id=?",
+        [id],
+    )?;
+    db.execute("DELETE FROM library_member WHERE connection_id=?", [id])?;
+    Ok(())
 }
 
 fn active_source(db: &Connection) -> rusqlite::Result<Option<(String, String)>> {
@@ -72,7 +110,7 @@ pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibrari
         });
     }
     for m in members(db)? {
-        let native = matches!(m.provider.as_str(), "folder" | "managed");
+        let native = matches!(m.provider.as_str(), "folder" | "managed" | SHARED);
         let available = if native {
             db.query_row_cached(
                 "SELECT EXISTS(SELECT 1 FROM folder_source WHERE connection_id=? AND failure IS NULL)",
@@ -211,7 +249,7 @@ fn first(db: &Connection, id: &str) -> Result<()> {
 }
 
 pub fn change(db: &Connection, id: &str, enabled: Option<bool>, reader_accounts: Option<bool>, now: i64) -> Result<()> {
-    first(db, id)?;
+    settled(db, id)?;
     if enabled.is_none() && reader_accounts.is_none() {
         return Err(Error::Failure("invalid_library"));
     }
@@ -248,7 +286,7 @@ fn clear_access(db: &Connection, id: &str) -> rusqlite::Result<()> {
 }
 
 pub fn remove(db: &Connection, id: &str, now: i64) -> Result<()> {
-    first(db, id)?;
+    settled(db, id)?;
     if db.execute("DELETE FROM library_member WHERE connection_id=?", [id])? == 0 {
         return Err(Error::Failure("library_not_found"));
     }

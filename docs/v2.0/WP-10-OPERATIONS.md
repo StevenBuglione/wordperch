@@ -74,7 +74,7 @@ A whole recovery needs six separate pieces. Each backup format leaves out someth
 
 | Piece | Contains | Omits |
 | --- | --- | --- |
-| `wordperch backup create` | A consistent SQLite copy and a manifest with schema, size, SHA-256 digest and capture time | Original EPUBs, the encryption key, plugins, cached assets such as covers, server settings, the server and reader build, and everything in Kavita |
+| `wordperch backup create` | A consistent SQLite copy and a manifest with schema, size, SHA-256 digest and capture time | Book files, also those of books people added to WordPerch themselves, the encryption key, plugins, cached assets such as covers, server settings, the server and reader build, and everything in Kavita |
 | `wordperch backup create-with-originals` | The same copy plus every original EPUB the database references, each checked against its digest | The encryption key, unreferenced cache files, plugins, server settings, the build and Kavita |
 | Household `backup` snapshots | The database, all of `assets/` and `plugins/`, the matching key and the build number | The numbered build itself (it stays in `releases/`), `server.env`, `tv-address`, `iphone.json`, signing keys and Kavita. They sit on the same disk and `household restore` restores in place only. |
 | The installation key | The Tink keyset that seals each reader's stored Kavita key, the Web Push signing key and catalog cursors | Everything else |
