@@ -74,7 +74,9 @@ def verify(browser, screens=None):
         def able(route):
             """This server has no AI, so it never offers to try a rule. Offer it here."""
             told = route.fetch()
-            route.fulfill(response=told, json=told.json() | dict(canTry=True))
+            body = told.json()
+            (body.get("way") or body)["canTry"] = True
+            route.fulfill(response=told, json=body)
 
         def asked(route):
             goal = route.request.post_data_json
@@ -138,7 +140,7 @@ def verify(browser, screens=None):
             shot("6-rule")
 
             before = texts()
-            page.route("**/me/notebook/way", able)
+            page.route(re.compile("/me/notebook/way(/|$)"), able)
             page.route("**/me/notebook/way/trial", lambda route: asked(route) if route.request.method == "POST" else able(route))
             click(page, "Back")
             page.wait_for_timeout(700)
