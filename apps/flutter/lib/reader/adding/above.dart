@@ -42,6 +42,12 @@ class _ArrivalsAboveState extends State<ArrivalsAbove> {
       for (final card in widget.cards.reversed)
         _Swiped(
           () => unawaited(widget.desk.queue.putAway(card.id)),
+          stop: card.stoppable
+              ? (
+                  stopLabel(context.words, card),
+                  () => widget.desk.stop(card.items),
+                )
+              : null,
           key: ValueKey(card.id),
           child: card.single
               ? ArrivalCard(widget.desk, card.items.single)
@@ -52,8 +58,9 @@ class _ArrivalsAboveState extends State<ArrivalsAbove> {
 }
 
 class _Swiped extends StatefulWidget {
-  const _Swiped(this.gone, {required this.child, super.key});
+  const _Swiped(this.gone, {required this.child, this.stop, super.key});
   final VoidCallback gone;
+  final (String, VoidCallback)? stop;
   final Widget child;
 
   @override
@@ -74,6 +81,8 @@ class _SwipedState extends State<_Swiped> {
       ? const SizedBox.shrink()
       : Semantics(
           customSemanticsActions: {
+            if (widget.stop case (final label, final stop))
+              CustomSemanticsAction(label: label): stop,
             CustomSemanticsAction(label: context.words.addingPutAway): _leave,
           },
           child: Dismissible(

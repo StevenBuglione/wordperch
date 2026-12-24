@@ -19,6 +19,7 @@ import 'card.dart';
 import 'desk.dart';
 import 'pieces.dart';
 import 'question.dart';
+import 'stop.dart';
 import 'words.dart';
 
 String _title(ReaderStrings words, ArrivalGroup batch) {
@@ -28,6 +29,11 @@ String _title(ReaderStrings words, ArrivalGroup batch) {
       ? words.addingBatchNone
       : words.addingBatchAdded(shelved, shelved);
 }
+
+String stopLabel(ReaderStrings words, ArrivalGroup batch) =>
+    batch.items.every((item) => item.stoppable || item.failed)
+    ? words.addingStop
+    : words.addingStopRest;
 
 class BatchCard extends StatelessWidget {
   const BatchCard(this.desk, this.batch, {super.key});
@@ -46,22 +52,8 @@ class BatchCard extends StatelessWidget {
       if (batch.done && refused > 0) words.addingBatchRefused(refused, refused),
       if (batch.settled) words.addingBatchReady,
     ].join('  ·  ');
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-      child: FrontPanel(
-        [words.addingBatch, _title(words, batch), note].join(', '),
-        () => unawaited(
-          showPage<void>(
-            context,
-            CollectionDock.browse(context, BatchPage(desk, batch.id)),
-            location: ReaderLocation(const [
-              'library',
-              'adding',
-            ], words.addingBatch),
-          ),
-        ),
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    final tones = Tones.of(context),
+        face = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -93,6 +85,28 @@ class BatchCard extends StatelessWidget {
               child: BatchWall(desk, batch.items, across: 10, space: 7),
             ),
           ],
+        );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+      child: StopHold(
+        stopLabel(words, batch),
+        batch.stoppable ? () => desk.stop(batch.items) : null,
+        ground: Color.alphaBlend(tabFill(tones), tones.canvas),
+        lifted: (_) => Padding(padding: const EdgeInsets.all(16), child: face),
+        child: FrontPanel(
+          [words.addingBatch, _title(words, batch), note].join(', '),
+          () => unawaited(
+            showPage<void>(
+              context,
+              CollectionDock.browse(context, BatchPage(desk, batch.id)),
+              location: ReaderLocation(const [
+                'library',
+                'adding',
+              ], words.addingBatch),
+            ),
+          ),
+          padding: const EdgeInsets.all(16),
+          child: face,
         ),
       ),
     );

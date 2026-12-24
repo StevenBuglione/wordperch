@@ -155,6 +155,100 @@ void main() {
     },
   );
 
+  for (final (moment, passed, first) in [
+    ('announced', 500, 'announce river.epub'),
+    ('sent', 1500, 'send a1 0 1048576'),
+  ]) {
+    _run(
+      'a book stopped while it is $moment leaves the server',
+      () {
+        return AddingStandIn()
+          ..wait = () => Future.delayed(const Duration(seconds: 1));
+      },
+      (desk, time) async {
+        final file = PaperFile('river.epub');
+        await desk.pick([file]);
+        await time.pump(Duration(milliseconds: passed));
+        expect(desk.door.said.last, first);
+        await desk.go(desk.queue.stop([desk.only.key]));
+        expect(desk.queue.arrivals, isEmpty);
+        expect(desk.queue.cards, isEmpty);
+        expect(file.forgotten, isTrue);
+        await desk.go(desk.queue.look());
+        await time.pump(const Duration(seconds: 10));
+        expect(desk.queue.arrivals, isEmpty);
+        expect(desk.door.items, isEmpty);
+        expect(desk.door.said.where((s) => s.startsWith('remove')), [
+          'remove a1',
+        ]);
+      },
+    );
+  }
+
+  _run(
+    'a stop out of reach is told to the server later',
+    () {
+      return AddingStandIn()
+        ..wait = () => Future.delayed(const Duration(seconds: 1));
+    },
+    (desk, time) async {
+      await desk.pick([PaperFile('river.epub')]);
+      await time.pump(const Duration(milliseconds: 1500));
+      desk.door.reachable = false;
+      await desk.go(desk.queue.stop([desk.only.key]));
+      await time.pump(const Duration(seconds: 20));
+      expect(desk.door.items, hasLength(1));
+      expect(desk.queue.cards, isEmpty);
+      desk.door.reachable = true;
+      await time.pump(const Duration(seconds: 40));
+      await time.pump(const Duration(seconds: 5));
+      expect(desk.door.items, isEmpty);
+      expect(desk.queue.away, isFalse);
+    },
+  );
+
+  _run(
+    'a book that got there before the stop stays',
+    () {
+      return AddingStandIn()
+        ..wait = () => Future.delayed(const Duration(seconds: 1));
+    },
+    (desk, time) async {
+      await desk.pick([PaperFile('river.epub', 1000)]);
+      await time.pump(const Duration(milliseconds: 1500));
+      await desk.go(desk.queue.stop([desk.only.key]));
+      expect(desk.queue.cards, isEmpty);
+      await time.pump(const Duration(seconds: 10));
+      expect(desk.door.said.where((s) => s.startsWith('remove')), isEmpty);
+      expect(desk.queue.cards.single.items.single.stage, ArrivalStage.added);
+    },
+  );
+
+  _run(
+    'stopping the rest keeps what is on the shelf',
+    () {
+      return AddingStandIn()
+        ..wait = () => Future.delayed(const Duration(milliseconds: 300));
+    },
+    (desk, time) async {
+      final files = [for (var i = 0; i < 9; i++) PaperFile('book $i.epub')];
+      await desk.pick(files);
+      for (var i = 0; desk.queue.cards.single.shelved == 0; i++) {
+        await time.pump(const Duration(milliseconds: 100));
+        expect(i, lessThan(200));
+      }
+      await desk.go(
+        desk.queue.stop([for (final item in desk.queue.arrivals) item.key]),
+      );
+      await time.pump(const Duration(seconds: 20));
+      final left = desk.queue.cards.single;
+      expect(left.settled, isTrue);
+      expect(left.shelved, inInclusiveRange(1, 4));
+      expect(desk.door.items, hasLength(left.shelved));
+      expect(files.every((file) => file.forgotten), isTrue);
+    },
+  );
+
   testWidgets('a closed app goes on with what it kept', (time) async {
     final door = AddingStandIn(), files = PaperFiles(), store = MemoryStore();
     final first = await _open(time, door, files: files, store: store);

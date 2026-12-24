@@ -24,6 +24,8 @@
     <string name="adding_problem_too_large">⟦Ţĥé ƒîļé îš ţöö ļåŕĝé. Ţĥé ɱöšţ îš %1$s ṀƁ. ŏñé ţŵŏ ţĥŕé⟧</string>
     <string name="adding_problem_not_allowed">⟦Ýöû çåñ’ţ åđđ ƀööķš åñý ɱöŕé. Åšķ ţĥé öŵñéŕ öƒ ýöûŕ šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="adding_ok">⟦ÖĶ ŏ⟧</string>
+    <string name="adding_stop">⟦Šţöþ åđđîñĝ ŏñé⟧</string>
+    <string name="adding_stop_rest">⟦Šţöþ åđđîñĝ ţĥé ŕéšţ ŏñé ţŵ⟧</string>
     <string name="adding_put_away">⟦Þûţ åŵåý ŏñ⟧</string>
     <string name="adding_only_you">⟦Öñļý ýöû ŏñ⟧</string>
     <string name="adding_share">⟦Šĥåŕé ŵîţĥ éʋéŕýöñé ŏñé ţŵ⟧</string>

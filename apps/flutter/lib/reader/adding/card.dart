@@ -16,6 +16,7 @@ import '../i18n/language.dart';
 import 'desk.dart';
 import 'pieces.dart';
 import 'question.dart';
+import 'stop.dart';
 import 'words.dart';
 
 class ArrivalCard extends StatelessWidget {
@@ -27,21 +28,39 @@ class ArrivalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final question = arrival.asks ? arrival.question : null;
     final book = question == null ? arrival.book : null;
-    return CoverTinted(
-      desk.session,
-      book == null ? null : coverOf(book),
-      (context, tint) => Container(
-        margin: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(tint, Tones.of(context).canvas),
-          borderRadius: BorderRadius.circular(UiCorner.group),
+    return CoverTinted(desk.session, book == null ? null : coverOf(book), (
+      context,
+      tint,
+    ) {
+      final ground = Color.alphaBlend(tint, Tones.of(context).canvas);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+        child: StopHold(
+          context.words.addingStop,
+          arrival.stoppable ? () => desk.stop([arrival]) : null,
+          ground: ground,
+          lifted: (_) => Padding(
+            padding: const EdgeInsets.all(16),
+            child: _Story(desk, arrival),
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: ground,
+              borderRadius: BorderRadius.circular(UiCorner.group),
+            ),
+            child: question == null
+                ? _Story(desk, arrival)
+                : QuestionBody(
+                    desk,
+                    arrival,
+                    question,
+                    key: ValueKey(question.id),
+                  ),
+          ),
         ),
-        child: question == null
-            ? _Story(desk, arrival)
-            : QuestionBody(desk, arrival, question, key: ValueKey(question.id)),
-      ),
-    );
+      );
+    });
   }
 }
 

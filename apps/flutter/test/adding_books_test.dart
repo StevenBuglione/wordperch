@@ -286,6 +286,50 @@ void main() {
     });
   });
 
+  testWidgets('holding a card on its way can stop it', (tester) async {
+    final door = AddingStandIn();
+    await _visit(tester, door, (visit) async {
+      door.reachable = false;
+      await visit.pick(['river.epub']);
+      await tester.longPress(find.byType(ArrivalCard));
+      await visit.tour.settle();
+      await visit.tour.tap('Stop adding');
+      expect(find.byType(ArrivalCard), findsNothing);
+      door.reachable = true;
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pump(const Duration(seconds: 2));
+      expect(door.items, isEmpty);
+      await visit.pick(['hill.epub']);
+      await tester.longPress(find.byType(ArrivalCard));
+      await visit.tour.settle();
+      expect(find.text('Stop adding'), findsNothing);
+    });
+  });
+
+  testWidgets('many on their way are stopped together', (tester) async {
+    final door = AddingStandIn();
+    await _visit(tester, door, (visit) async {
+      door.reachable = false;
+      await visit.pick([for (var i = 0; i < 5; i++) 'book$i.epub']);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.customSemanticsActions?.containsKey(
+                    const CustomSemanticsAction(label: 'Stop adding'),
+                  ) ==
+                  true,
+        ),
+        findsOneWidget,
+      );
+      await tester.longPress(find.byType(BatchCard));
+      await visit.tour.settle();
+      await visit.tour.tap('Stop adding');
+      expect(find.byType(BatchCard), findsNothing);
+      expect(find.byType(BatchPage), findsNothing);
+    });
+  });
+
   testWidgets('a card can be put away without a swipe', (tester) async {
     await _visit(tester, AddingStandIn(), (visit) async {
       await visit.pick(['river.epub']);

@@ -98,6 +98,8 @@ class ReaderStrings {
   String get addingShare => _language == 'es' ? "Compartir con todos" : kDebugMode && _language == 'en-XA' ? "⟦Šĥåŕé ŵîţĥ éʋéŕýöñé ŏñé ţŵ⟧" : "Share with everyone";
   String get addingSomeoneElse => _language == 'es' ? "Otra persona" : kDebugMode && _language == 'en-XA' ? "⟦Šöɱéöñé éļšé ŏñé⟧" : "Someone else";
   String get addingStays => _language == 'es' ? "Lo que escribas se queda, aunque se vuelva a buscar el libro." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ýöû ţýþé šţåýš, éʋéñ ŵĥéñ ţĥé ƀööķ îš ļööķéđ ûþ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "What you type stays, even when the book is looked up again.";
+  String get addingStop => _language == 'es' ? "Dejar de añadir" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ åđđîñĝ ŏñé⟧" : "Stop adding";
+  String get addingStopRest => _language == 'es' ? "Dejar de añadir el resto" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ åđđîñĝ ţĥé ŕéšţ ŏñé ţŵ⟧" : "Stop adding the rest";
   String addingToAuthor(Object? v1) => _language == 'es' ? "Añadido a tus libros de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åđđéđ ţö ýöûŕ ƀööķš ƀý $v1 ŏñé ţŵŏ⟧" : "Added to your books by $v1";
   String addingToEdition(Object? v1) => _language == 'es' ? "Ya tienes este libro. Ahora incluye también el $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ĥåʋé ţĥîš ƀööķ. Ţĥé $v1 îš ñöŵ ŵîţĥ îţ. ŏñé ţŵŏ ţĥŕé⟧" : "You have this book. The $v1 is now with it.";
   String addingToSeries(Object? v1) => _language == 'es' ? "Añadido a $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åđđéđ ţö $v1 ŏñé⟧" : "Added to $v1";

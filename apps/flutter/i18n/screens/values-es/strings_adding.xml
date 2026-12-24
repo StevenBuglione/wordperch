@@ -24,6 +24,8 @@
     <string name="adding_problem_too_large">El archivo es demasiado grande. El máximo son %1$s MB.</string>
     <string name="adding_problem_not_allowed">Ya no puedes añadir libros. Pregunta al propietario de tu servidor.</string>
     <string name="adding_ok">Aceptar</string>
+    <string name="adding_stop">Dejar de añadir</string>
+    <string name="adding_stop_rest">Dejar de añadir el resto</string>
     <string name="adding_put_away">Quitar de aquí</string>
     <string name="adding_only_you">Solo tú</string>
     <string name="adding_share">Compartir con todos</string>

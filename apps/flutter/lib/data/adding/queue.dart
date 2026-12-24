@@ -25,6 +25,7 @@ class AddingQueue extends ChangeNotifier {
   final _files = <String, AddingFile>{};
   final _touched = <String, int>{};
   final _busy = <String>{};
+  final _leaving = <String, String?>{};
   AddingLimits limits = const AddingLimits();
   bool mayAdd = false;
   bool _closed = false, _away = false, _started = false;
@@ -105,9 +106,15 @@ class AddingQueue extends ChangeNotifier {
     _settle();
     for (final (index, file) in chosen.indexed) {
       final key = '${ArrivalKey(group, index)}';
-      if (_items[key]?.stage != ArrivalStage.waiting) continue;
+      final item = _items[key];
+      if (item == null) unawaited(file.forget());
+      if (item?.stage != ArrivalStage.waiting) continue;
       final kept = await files.keep(key, file);
       if (_closed) return;
+      if (!_items.containsKey(key)) {
+        unawaited(kept.forget());
+        continue;
+      }
       _files[key] = kept;
       _pump();
     }
@@ -127,7 +134,12 @@ class AddingQueue extends ChangeNotifier {
       await file.forget();
       return false;
     }
-    _files[key] = await files.keep(key, file);
+    final kept = await files.keep(key, file);
+    if (_items.containsKey(key)) {
+      _files[key] = kept;
+    } else {
+      unawaited(kept.forget());
+    }
     _settle();
     _pump();
     return true;
@@ -180,6 +192,62 @@ class AddingQueue extends ChangeNotifier {
       try {
         await door.remove(id);
       } on ApiFailure catch (_) {}
+    }
+  }
+
+  Future<void> stop(Iterable<String> keys) async {
+    final gone = [
+      for (final key in keys)
+        if (this[key] case final item? when item.stoppable) item,
+    ];
+    if (gone.isEmpty) return;
+    for (final item in gone) {
+      if (item.id != null || _busy.contains(item.key)) {
+        _leaving[item.key] = item.id;
+      }
+      _drop(item.key);
+      _touched[item.key] = ++_tick;
+    }
+    await shown.hide([
+      for (final group in {for (final item in gone) item.place.group})
+        if (this.group(group) == null) group,
+    ]);
+    _settle();
+    _pump();
+  }
+
+  Future<void> _leave(String key) async {
+    try {
+      final now = switch (_leaving[key]) {
+        final id? => await door.read(id),
+        null =>
+          (await door.list()).items
+              .where((item) => item.key == key)
+              .firstOrNull,
+      };
+      if (_closed) return;
+      if (now?.stage == ArrivalStage.sending || now?.failed == true) {
+        await door.remove(now!.id!);
+      } else if (now != null) {
+        await shown.show(now.place.group);
+        _put(now);
+        if (now.readable) _tellLibrary();
+      }
+      _leaving.remove(key);
+      _away = false;
+      _failures = 0;
+    } on ApiFailure catch (failure) {
+      if (failure.unavailable) {
+        _away = true;
+        _rest(null);
+      } else {
+        _leaving.remove(key);
+      }
+    } finally {
+      _busy.remove(key);
+      _settle();
+      _pump();
+      _watch();
     }
   }
 
@@ -266,7 +334,9 @@ class AddingQueue extends ChangeNotifier {
     mayAdd = shelf.mayAdd;
     final there = {for (final item in shelf.items) item.key: item};
     bool stale(String key) =>
-        _busy.contains(key) || (_touched[key] ?? 0) > asked;
+        _busy.contains(key) ||
+        _leaving.containsKey(key) ||
+        (_touched[key] ?? 0) > asked;
     var news = false;
     for (final item in there.values) {
       if (stale(item.key)) continue;
@@ -314,6 +384,10 @@ class AddingQueue extends ChangeNotifier {
 
   void _pump() {
     if (_closed || _next != null) return;
+    for (final key in _leaving.keys.toList()) {
+      if (!_busy.add(key)) continue;
+      unawaited(_leave(key));
+    }
     for (final item in _items.values.toList()) {
       if (_busy.length >= atOnce) return;
       final ready =
@@ -331,11 +405,13 @@ class AddingQueue extends ChangeNotifier {
     final key = item.key;
     try {
       final now = await _send(item, file);
+      if (_leaving.containsKey(key)) _leaving[key] = now.id;
       if (_closed || !_items.containsKey(key)) return;
       if (now.readable) _tellLibrary();
     } on FileLost {
       _forgetFile(key);
-      if (item.id == null && _items[key]?.id == null) {
+      final known = _items[key];
+      if (known != null && item.id == null && known.id == null) {
         _put(item.refused(ArrivalProblem.changed));
       }
     } on ApiFailure catch (failure) {

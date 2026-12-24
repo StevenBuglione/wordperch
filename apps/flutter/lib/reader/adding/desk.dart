@@ -78,6 +78,9 @@ class AddingDesk {
     unawaited(showGroup(context, session, open, place.type, place.id));
   }
 
+  void stop(Iterable<Arrival> arrivals) =>
+      unawaited(queue.stop([for (final item in arrivals) item.key]));
+
   void undo(BuildContext context, Arrival arrival) =>
       unawaited(attempt(context, () => queue.undo(arrival.key)));
 

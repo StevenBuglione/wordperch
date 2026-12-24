@@ -133,6 +133,7 @@ class Arrival {
       moving ||
       stage == ArrivalStage.needsFile ||
       stage == ArrivalStage.checking;
+  bool get stoppable => moving || stage == ArrivalStage.needsFile;
   bool get asks => stage == ArrivalStage.added && question != null;
   bool get failed => stage == ArrivalStage.failed;
   bool get private => stage == ArrivalStage.added && !everyone;
@@ -208,6 +209,7 @@ class ArrivalGroup {
 
   bool get single => items.length == 1;
   bool get done => !items.any((item) => item.unfinished);
+  bool get stoppable => items.any((item) => item.stoppable);
   int get shelved => items.where((item) => item.readable).length;
   List<Arrival> get asking => [...items.where((item) => item.asks)];
   List<Arrival> get refused => [...items.where((item) => item.failed)];
