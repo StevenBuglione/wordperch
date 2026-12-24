@@ -18,6 +18,7 @@ use super::super::reader_data::forgotten;
 use super::{KIND, QUIET, round, spawn};
 use crate::{Ports, Services, Tested};
 
+mod trial;
 mod whole;
 
 const HOUR: i64 = 60 * 60;

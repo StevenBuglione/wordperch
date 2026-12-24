@@ -23,7 +23,7 @@ pub(super) const SHARE: Share<'static> = Share { kind: KIND, prefix: "" };
 const TITLE: &str = "Put a finished book on one page";
 const NOT_FINISHED: &str = "notebook_book_not_finished";
 const NOTHING_KEPT: &str = "notebook_nothing_kept";
-const OFF: &str = "notebook_pages_not_written_here";
+pub(super) const OFF: &str = "notebook_pages_not_written_here";
 
 fn finished<S: Services>(store: &Store, now: i64) -> Result<Vec<(Stopped, i64)>> {
     store.read(|db| {
@@ -149,7 +149,7 @@ fn under_way(tasks: &[Task], book: &str) -> Option<Task> {
     tasks.iter().find(ours).cloned()
 }
 
-fn begin<S: Services>(api: &Arc<Api<S>>, reader: &str, work: Work) -> std::result::Result<Task, Stop> {
+pub(super) fn begin<S: Services>(api: &Arc<Api<S>>, reader: &str, work: Work) -> std::result::Result<Task, Stop> {
     let tasks = Arc::clone(api.threads()?.tasks());
     let id = work.operation().to_owned();
     let handle = tasks.start(starting(reader, &id, work.book(), work.heading(), Status::Queued))?;
@@ -157,7 +157,7 @@ fn begin<S: Services>(api: &Arc<Api<S>>, reader: &str, work: Work) -> std::resul
     tokio::spawn(async move {
         let written = written(&api, &handle, &user, work);
         if let Err(error) = running.run(&handle, written).await {
-            tracing::info!(%error, "Putting a book on one page stopped");
+            tracing::info!(%error, "Writing in the notebook stopped");
         }
     });
     Ok(tasks.get(reader, &id)?.ok_or(Error::Failure("ai_task_not_found"))?)

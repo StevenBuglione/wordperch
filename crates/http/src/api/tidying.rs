@@ -17,9 +17,10 @@ use crate::hosts::Handle;
 use crate::{Ports, Services};
 
 mod filing;
+pub(super) mod trial;
 pub(super) mod whole;
 
-use filing::{Filing, PRIVATE, Work, chosen, filed, next_try, starting, whole_book};
+use filing::{Filing, PRIVATE, Work, a_trial, chosen, filed, next_try, starting, whole_book};
 
 pub(super) const KIND: &str = wordperch_jobs_api::kinds::NOTEBOOK_TIDY.id;
 const TITLE: &str = "Tidy notes";
@@ -195,6 +196,9 @@ pub(super) async fn again<S: Services>(api: &Arc<Api<S>>, reader: &str, id: Stri
     };
     if let Some(known) = known {
         return Ok(known);
+    }
+    if a_trial(&failed.title) {
+        return trial::again(api, reader, &failed.id, next).await;
     }
     if whole_book(&failed.title) {
         return whole::by_hand(api, reader, book, next).await;
