@@ -161,7 +161,7 @@ class _LandscapeState extends State<Landscape> with TickerProviderStateMixin {
         best = i;
       }
     }
-    Haptics.select();
+    Haptics.selection();
     if (best >= 0) {
       setState(() => light = best);
       return;
@@ -335,7 +335,7 @@ class _LandscapeState extends State<Landscape> with TickerProviderStateMixin {
             padding: const EdgeInsets.only(right: 8),
             child: GestureDetector(
               onTap: () {
-                Haptics.press();
+                Haptics.selection();
                 widget.follow(name);
               },
               child: AnimatedContainer(

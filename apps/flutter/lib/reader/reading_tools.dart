@@ -11,6 +11,7 @@ import 'library_session.dart';
 import 'page_display.dart';
 import 'page_toned.dart';
 import 'reading_session.dart';
+import 'themes/sheet.dart';
 import 'xray.dart';
 
 class ReadingTools {
@@ -55,6 +56,7 @@ class ReadingTools {
     ),
   );
   Future<void> display(BuildContext context) {
+    if (displayOf(context).mobile) return showThemes(context, session, r);
     if (!r.focus && displayOf(context).readerChrome) {
       return showReadingTray(
         context,
@@ -64,6 +66,8 @@ class ReadingTools {
     }
     return sheet(context, context.words.settingsDisplay, DisplayOptions(r));
   }
+
+  Future<void> themes(BuildContext context) => display(context);
 
   void xray(BuildContext context) => openXray(context, session, book, r);
 }

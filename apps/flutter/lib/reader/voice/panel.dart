@@ -118,7 +118,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 8,
                 children: [
-                  const Icon(Icons.circle, color: Colors.redAccent, size: 9),
+                  const WpGlyph(Icons.circle, color: Colors.redAccent, size: 9),
                   Flexible(
                     child: text(
                       talk.simulated

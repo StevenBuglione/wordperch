@@ -1,0 +1,93 @@
+import 'package:flutter/widgets.dart';
+
+import '../data/catalog.dart';
+import '../data/reading_settings.dart';
+import '../domain/reading_pace.dart';
+import 'book_labels.dart';
+import 'i18n/language.dart';
+import 'library_session.dart';
+import 'listening_dock.dart';
+import 'reading_spot.dart';
+
+enum HeldMove {
+  focus(ReadingWay.focus),
+  listen(ReadingWay.listen),
+  page(ReadingWay.page),
+  bookmark(null),
+  contents(null),
+  about(null);
+
+  const HeldMove(this.way);
+  final ReadingWay? way;
+}
+
+class HeldBook {
+  const HeldBook(
+    this.session,
+    this.book,
+    this.way,
+    this.detail, {
+    required this.moves,
+    this.changes,
+  });
+
+  factory HeldBook.spot(
+    LibrarySession session,
+    ReadingSpot spot,
+    ReadingPace pace,
+  ) => HeldBook(
+    session,
+    spot.book,
+    spot.way,
+    (words) => _line(words, spot.chapter, switch (spot.ready) {
+      final ready? => _chapterLeft(
+        words,
+        ready.look.pace
+            .remaining(ready.sections, ready.href, ready.offset)
+            .chapter,
+      ),
+      null => switch (pace.minutes(
+        spot.book.wordsLeft,
+        spot.book.minutesLeft,
+      )) {
+        final minutes? => bookTimeLeft(words, minutes),
+        null => '${spot.percent}%',
+      },
+    }),
+    moves: _moves(session),
+  );
+
+  factory HeldBook.listening(LibrarySession session, ListeningItem item) =>
+      HeldBook(
+        session,
+        item.book,
+        ReadingWay.listen,
+        (words) => _line(
+          words,
+          item.player.r.section + 1,
+          _chapterLeft(words, item.player.minutesLeft),
+        ),
+        moves: _moves(session),
+        changes: item.player,
+      );
+
+  final LibrarySession session;
+  final CatalogBook book;
+  final ReadingWay way;
+  final String Function(ReaderStrings words) detail;
+  final Set<HeldMove> moves;
+  final Listenable? changes;
+
+  static Set<HeldMove> _moves(LibrarySession session) =>
+      {...HeldMove.values}..removeAll({if (session.offline) HeldMove.bookmark});
+
+  static String? _chapterLeft(ReaderStrings words, int? minutes) =>
+      switch (minutes) {
+        null => null,
+        < 1 => words.readerHoldAlmost,
+        _ => words.readerHoldMinutesLeft(minutes),
+      };
+
+  static String _line(ReaderStrings words, int? chapter, String? left) =>
+      [if (chapter != null) words.libraryChapter(chapter), ?left].join(' · ');
+}

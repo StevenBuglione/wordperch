@@ -23,7 +23,7 @@ class NightDial extends StatelessWidget {
       90,
     );
     if (next == minutes) return;
-    Haptics.select();
+    Haptics.selection();
     change(next);
   }
 
@@ -192,7 +192,7 @@ class ScenePick extends StatelessWidget {
           Expanded(
             child: GestureDetector(
               onTap: () {
-                Haptics.commit();
+                Haptics.set();
                 pick(i);
               },
               child: AnimatedScale(

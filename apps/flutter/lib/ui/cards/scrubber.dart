@@ -30,11 +30,11 @@ class _ChapterScrubberState extends State<ChapterScrubber> {
     final next = raw.clamp(1, widget.place);
     final past = raw > widget.place;
     if (past != stopped) {
-      if (past) Haptics.commit();
+      if (past) Haptics.limit();
       setState(() => stopped = past);
     }
     if (next == widget.chapter) return;
-    Haptics.select();
+    Haptics.selection();
     widget.move(next);
   }
 

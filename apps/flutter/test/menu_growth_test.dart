@@ -78,7 +78,7 @@ void main() {
       final last = tester.getRect(find.text('Author').hitTestable().last);
       expect(first.top - open.top, inInclusiveRange(8, 40));
       expect(open.bottom - last.bottom, inInclusiveRange(8, 40));
-      expect(taps, ['HapticFeedbackType.lightImpact']);
+      expect(taps, ['HapticFeedbackType.mediumImpact']);
       await tester.tap(find.text('Title').hitTestable());
       await tour.settle();
       expect(find.byType(GrowingGlass), findsNothing);

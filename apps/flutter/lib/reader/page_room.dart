@@ -3,9 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'components.dart';
+import 'corners/room.dart';
 import 'device_style.dart';
-import 'page_heading.dart';
-import 'phone_reading_dock.dart';
 
 bool pageMeetsEdges(BuildContext context) {
   final d = displayOf(context);
@@ -25,8 +24,8 @@ double pageBottomInset(
   required bool paged,
   required double safeBottom,
 }) {
-  if (paged && pageMeetsEdges(context)) {
-    return PhoneReadingDock.heightWithProgress + dockMargin(safeBottom) + 12;
+  if (pageMeetsEdges(context)) {
+    return CornerRoom.of(context).bottom - safeBottom;
   }
   return showPageProgress(context) ? 68 : 45;
 }
@@ -41,14 +40,11 @@ class PageRoom extends InheritedWidget {
   });
 
   factory PageRoom.behindBars(BuildContext context, {required Widget child}) {
-    final safe = MediaQuery.paddingOf(context);
-    double inset({required bool paged}) =>
-        safe.bottom +
-        pageBottomInset(context, paged: paged, safeBottom: safe.bottom);
+    final corners = CornerRoom.of(context);
     return PageRoom(
-      top: safe.top + pageHeadingHeight(context),
-      foot: inset(paged: false),
-      clear: inset(paged: true),
+      top: corners.top,
+      foot: corners.bottom,
+      clear: corners.bottom,
       child: child,
     );
   }

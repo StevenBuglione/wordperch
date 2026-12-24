@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../typography.dart';
+import '../wp_glyph.dart';
 import 'mind_kit.dart';
 import 'models.dart';
 import 'recap.dart';
@@ -48,7 +49,6 @@ class _SayItSortState extends State<SayItSort> {
   void sort() {
     timer?.cancel();
     if (!mounted || sorted) return;
-    Haptics.commit();
     setState(() {
       heard = widget.pieces.length;
       sorted = true;
@@ -56,7 +56,7 @@ class _SayItSortState extends State<SayItSort> {
   }
 
   void decide(int i, bool keep) {
-    Haptics.press();
+    Haptics.set();
     setState(() {
       choice[i] = keep;
       slide[i] = 0;
@@ -185,7 +185,7 @@ class _SayItSortState extends State<SayItSort> {
           ),
           child: Row(
             children: [
-              Icon(icon, size: 22, color: color),
+              WpGlyph(icon, size: 22, color: color),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -209,7 +209,7 @@ class _SayItSortState extends State<SayItSort> {
                 IconButton(
                   tooltip: 'Let go',
                   onPressed: () => decide(i, false),
-                  icon: const Icon(
+                  icon: const WpGlyph(
                     Icons.close_rounded,
                     size: 21,
                     color: cardQuiet,
@@ -218,12 +218,12 @@ class _SayItSortState extends State<SayItSort> {
                 IconButton(
                   tooltip: 'Keep',
                   onPressed: () => decide(i, true),
-                  icon: Icon(Icons.check_rounded, size: 23, color: color),
+                  icon: WpGlyph(Icons.check_rounded, size: 23, color: color),
                 ),
               ] else
                 Padding(
                   padding: const EdgeInsets.all(14),
-                  child: Icon(
+                  child: WpGlyph(
                     settled ? Icons.check_circle_rounded : Icons.remove_rounded,
                     size: 22,
                     color: settled ? color : cardQuiet,

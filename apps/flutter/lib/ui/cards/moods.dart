@@ -4,6 +4,7 @@ import '../haptics.dart';
 import '../motion.dart';
 import '../scene/scene_view.dart';
 import '../typography.dart';
+import '../wp_glyph.dart';
 import 'models.dart';
 
 class MoodPages extends StatefulWidget {
@@ -113,7 +114,7 @@ class _MoodPagesState extends State<MoodPages> {
             child: Center(
               child: GestureDetector(
                 onTap: () {
-                  Haptics.press();
+                  Haptics.set();
                   widget.toggle(!widget.on);
                 },
                 child: Container(
@@ -127,7 +128,7 @@ class _MoodPagesState extends State<MoodPages> {
                     mainAxisSize: MainAxisSize.min,
                     spacing: 10,
                     children: [
-                      Icon(
+                      WpGlyph(
                         widget.on
                             ? Icons.light_mode_rounded
                             : Icons.light_mode_outlined,

@@ -90,7 +90,7 @@ class StepRail extends StatelessWidget {
       labels.length - 1,
     );
     if (next == index) return;
-    Haptics.select();
+    Haptics.selection();
     move(next);
   }
 

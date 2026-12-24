@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/hint_ink.dart';
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'conversation.dart';
 import 'status.dart';
@@ -22,7 +23,7 @@ class VoiceIndicator extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (talk.microphoneOpen) ...[
-            const Icon(Icons.circle, size: 10, color: Colors.redAccent),
+            const WpGlyph(Icons.circle, size: 10, color: Colors.redAccent),
             gap(7),
           ],
           Flexible(

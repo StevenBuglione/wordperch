@@ -95,7 +95,7 @@ class _LiftPageState extends State<LiftPage>
       final words = found.text('words');
       final tap = TapGestureRecognizer()
         ..onTap = () {
-          Haptics.select();
+          Haptics.selection();
           setState(() => hint = hint == found ? null : found);
         };
       taps.add(tap);
@@ -229,7 +229,7 @@ class _LiftPageState extends State<LiftPage>
     child: child,
     builder: (context, turn, child) => GestureDetector(
       onLongPress: () {
-        Haptics.commit();
+        Haptics.open();
         widget.lift(true);
       },
       onVerticalDragUpdate: widget.lifted ? null : _pull,
@@ -266,7 +266,7 @@ class _LiftPageState extends State<LiftPage>
   void _pull(DragUpdateDetails d) {
     setState(() => pull = (pull + d.delta.dy * .55).clamp(-70, 30));
     if (pull < -44) {
-      Haptics.commit();
+      Haptics.open();
       setState(() => pull = 0);
       widget.lift(true);
     }
@@ -321,7 +321,7 @@ class _LiftPageState extends State<LiftPage>
                           behavior: HitTestBehavior.opaque,
                           onTapUp: (d) {
                             final back = d.localPosition.dx < 110;
-                            Haptics.select();
+                            Haptics.selection();
                             widget.step(
                               (line + (back ? -1 : 1)) % sentences.length,
                             );
@@ -390,7 +390,7 @@ class _LiftPageState extends State<LiftPage>
           sentences.length - 1,
         );
         if (next == line) return;
-        Haptics.select();
+        Haptics.selection();
         widget.step(next);
       }
 
@@ -445,7 +445,7 @@ class _LiftPageState extends State<LiftPage>
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {
-                Haptics.select();
+                Haptics.selection();
                 widget.speak(name);
               },
               child: AnimatedContainer(

@@ -32,6 +32,8 @@ import 'desktop_escape.dart';
 import 'destinations.dart';
 import 'details.dart';
 import 'device_style.dart';
+import 'held_book.dart';
+import 'held_place.dart';
 import 'highlights/view.dart';
 import 'i18n/language.dart';
 import 'inbox.dart';
@@ -53,6 +55,8 @@ import 'reader_exit.dart';
 import 'reader_settings.dart';
 import 'reading_lift.dart';
 import 'reading_page.dart';
+import 'reading_session.dart';
+import 'ready_chapter.dart';
 import 'resume_strip.dart';
 import 'search/library_tab.dart';
 import 'search/search_route.dart';
@@ -651,9 +655,38 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         session,
         item,
         (frame) => read(item.book, null, null, true, null, key, frame),
+        choose: (move) => held(move, item.book, key, listening: item.player.r),
         key: key,
         collapse: collapse,
       );
+
+  void held(
+    HeldMove move,
+    CatalogBook book,
+    GlobalKey? dock, {
+    ReadingSession? listening,
+    ReadyChapter? ready,
+  }) {
+    switch (move) {
+      case HeldMove.bookmark:
+        unawaited(
+          bookmarkPlace(
+            context,
+            session,
+            book,
+            listening: listening,
+            ready: ready,
+          ),
+        );
+      case HeldMove.about:
+        open(book);
+      case HeldMove.focus ||
+          HeldMove.listen ||
+          HeldMove.page ||
+          HeldMove.contents:
+        unawaited(read(book, null, null, false, null, dock, null, null, move));
+    }
+  }
 
   bool get inChats => selected == Destination.ask && newChatOn(context);
 
@@ -676,6 +709,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       spot,
       (launch) => read(spot.book, null, null, false, null, key, null, launch),
       () => session.rememberReading(null),
+      choose: (move) => held(move, spot.book, key, ready: spot.ready),
       ask:
           widget.reader.canAsk &&
               !session.offline &&
@@ -754,6 +788,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     GlobalKey? sourceDock,
     Rect? lifted,
     ReadingLaunch? launch,
+    HeldMove? move,
   ]) async {
     if (listening.saving) return;
     final parked = listening.item;
@@ -762,7 +797,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         parked.book.id == book.id &&
         href == null &&
         citation == null &&
-        person == null;
+        person == null &&
+        (move == null || move == HeldMove.contents);
     if (parked != null && !same) {
       try {
         final saved = await listening.finish();
@@ -797,7 +833,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           settings: RouteSettings(
             arguments: ReaderLocation(['reader', reading.id], reading.title),
           ),
-          listening: resume != null || listen,
+          listening: resume != null || listen || move == HeldMove.listen,
           linkedPassage: href != null && displayOf(context).mobile,
           mobile: display.mobile,
           portraitDock: display.mobile && !display.short,
@@ -822,6 +858,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
               setState(() => listening.park((book: reading, player: player)));
             },
             startListening: listen,
+            move: move,
             onReturn: session.rememberReading,
             person: person,
             about: () => about = true,
@@ -833,6 +870,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       href = null;
       citation = null;
       listen = false;
+      move = null;
       person = null;
       if (!mounted) return;
       if (listening.item != null) {

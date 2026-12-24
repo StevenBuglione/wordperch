@@ -194,8 +194,9 @@ Widget readingResize(Duration duration, {required Widget child}) =>
       );
 
 class ReadingThumb extends SliderComponentShape {
-  const ReadingThumb({required this.animate});
+  const ReadingThumb({required this.animate, this.fill});
   final bool animate;
+  final Color? fill;
 
   @override
   Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(36, 22);
@@ -228,6 +229,18 @@ class ReadingThumb extends SliderComponentShape {
       3,
       false,
     );
-    context.canvas.drawRRect(thumb, Paint()..color = sliderTheme.thumbColor!);
+    context.canvas.drawRRect(
+      thumb,
+      Paint()..color = fill ?? sliderTheme.thumbColor!,
+    );
+    if (fill != null) {
+      context.canvas.drawRRect(
+        thumb.deflate(.25),
+        Paint()
+          ..color = const Color(0x29000000)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .5,
+      );
+    }
   }
 }

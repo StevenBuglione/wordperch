@@ -23,12 +23,14 @@ import '../domain/reading_pace.dart';
 import '../domain/study_forms.dart';
 import '../domain/text_anchor.dart';
 import '../ui/reader_preferences.dart';
+import 'book_pages.dart';
 import 'chapter_style.dart';
 import 'focus/playback.dart';
 import 'focus/turn_stage.dart';
 import 'music/reading_music.dart';
 import 'open_over.dart';
 import 'page_layout.dart';
+import 'pages_beside.dart';
 import 'ready_chapter.dart';
 
 class ReadingSession extends ChangeNotifier {
@@ -59,7 +61,7 @@ class ReadingSession extends ChangeNotifier {
 
   ReaderLookup lookup(String book) =>
       ReaderLookup(editions, edition, journal.progress, book);
-  List<Json> sections = [];
+  List<Json> sections = [], contents = [];
   final completed = <String>{};
   final _completing = <String>{};
   int? chapter(String at) =>
@@ -106,6 +108,7 @@ class ReadingSession extends ChangeNotifier {
           : copy.data['detail'] as Json?;
       if (_closed || details == null) return details;
       sections = (details['sections'] as List? ?? []).cast<Json>();
+      contents = (details['contents'] as List? ?? []).cast<Json>();
       completed.addAll(
         sections
             .where((e) => e['completed'] == true)
@@ -183,11 +186,28 @@ class ReadingSession extends ChangeNotifier {
     }
     if (_closed || generation != _load || anchor != href || imageOnly) return;
     noteForms = forms;
+    _annotations = entries;
     noteTopics = {for (final note in entries) ...noteTags(note.body)}.toList();
+    _entries = entries;
+    _mark();
+  }
+
+  List<Annotation> _entries = const [];
+  final _aside = <String>{};
+
+  void setAside(Annotation note, {required bool aside}) {
+    final changed = aside ? _aside.add(note.id) : _aside.remove(note.id);
+    if (changed && !_closed && !imageOnly) _mark();
+  }
+
+  void _mark() {
     markup = ChapterStyle(
       text,
       [..._decorations, ?_citation],
-      annotations: entries,
+      annotations: [
+        for (final note in _entries)
+          if (!_aside.contains(note.id)) note,
+      ],
       href: href,
     );
     notifyListeners();
@@ -207,7 +227,7 @@ class ReadingSession extends ChangeNotifier {
     final turn = ++_fontEpoch;
     pageFamily = null;
     try {
-      final loaded = await fonts?.load(look.get('font') ?? 'newsreader');
+      final loaded = await fonts?.load(look.font);
       if (!_closed && turn == _fontEpoch && loaded != null) {
         pageFamily = loaded;
         notifyListeners();
@@ -295,6 +315,7 @@ class ReadingSession extends ChangeNotifier {
   String get href => edition.chapters[section];
   Timer? _pulse;
   final turns = TurnStage();
+  final holding = ValueNotifier(false);
   final stretch = FocusStretch();
   VoidCallback? onFocusBoundary, onFocusEnd, cancelSeek;
   late final playback = FocusPlayback(
@@ -468,8 +489,56 @@ class ReadingSession extends ChangeNotifier {
     }
   }
 
+  BookPages? _numbered;
+  BookPages get numbered => _numbered ??= BookPages(this);
+  PagesBeside? _beside;
+  PagesBeside get beside => _beside ??= PagesBeside(numbered);
+  final _near = <int, Future<(String, ChapterStyle?)>>{};
+  Future<(String, ChapterStyle?)> peek(int chapter) {
+    final kept = _near.remove(chapter) ?? _peek(chapter);
+    _near[chapter] = kept;
+    if (_near.length > 3) {
+      final oldest = _near.keys.first;
+      _near.removeWhere((key, _) => key == oldest);
+    }
+    unawaited(_forgetFailed(chapter, kept));
+    return kept;
+  }
+
+  Future<void> _forgetFailed(
+    int chapter,
+    Future<(String, ChapterStyle?)> kept,
+  ) async {
+    try {
+      await kept;
+    } on Object {
+      if (_near[chapter] == kept) _near.removeWhere((key, _) => key == chapter);
+    }
+  }
+
+  Future<(String, ChapterStyle?)> _peek(int chapter) async {
+    final anchor = edition.chapters[chapter], current = book;
+    final local = current == null || editions.saved != null
+        ? null
+        : await downloads?.localText(current, edition, anchor);
+    final source = local ?? await editions.chapter(edition, anchor);
+    List<Json> marks;
+    try {
+      marks = await editions.markup(edition.id, anchor);
+    } on ApiFailure catch (e) {
+      if (!e.unavailable) return (source, null);
+      final copy = await downloads?.cached(_book, edition: edition.id);
+      marks = copy?.marks(anchor) ?? [];
+    }
+    return (
+      source,
+      ChapterStyle(source, marks, annotations: _annotations, href: anchor),
+    );
+  }
+
   int _load = 0;
-  Future<void> load(int chapter, int at) async {
+  List<Annotation> _annotations = const [];
+  Future<void> load(int chapter, int at, {PageLayout? ready}) async {
     pause();
     if (chapter < 0 || chapter >= edition.chapters.length) return;
     if (imageOnly) {
@@ -481,24 +550,29 @@ class ReadingSession extends ChangeNotifier {
     final generation = ++_load;
     final anchor = edition.chapters[chapter];
     final current = book;
-    final local = current == null || editions.saved != null
-        ? null
-        : await downloads?.localText(current, edition, anchor);
-    if (_closed || generation != _load) return;
-    final source = local ?? await editions.chapter(edition, anchor);
-    if (_closed || generation != _load) return;
+    final String source;
+    if (ready != null) {
+      source = ready.source;
+    } else {
+      final local = current == null || editions.saved != null
+          ? null
+          : await downloads?.localText(current, edition, anchor);
+      if (_closed || generation != _load) return;
+      source = local ?? await editions.chapter(edition, anchor);
+      if (_closed || generation != _load) return;
+    }
     if (at < 0) at = source.length;
     if (!validOffsets(source, at, at)) {
       throw const ApiFailure(409, 'invalid_anchor');
     }
     section = chapter;
-    _setText(source, at);
+    _setText(source, at, ready);
   }
 
-  void _setText(String source, int at) {
-    pages = PageLayoutCache();
+  void _setText(String source, int at, [PageLayout? ready]) {
+    pages = PageLayoutCache(ready);
     text = source;
-    markup = null;
+    markup = ready?.markup;
     _decorations = [];
     _citation = null;
     _marks = _loadStyle(_load, href);
@@ -565,6 +639,19 @@ class ReadingSession extends ChangeNotifier {
     );
     if (key == 'font') unawaited(_loadFont());
     _refreshLook();
+    notifyListeners();
+  }
+
+  void restyle(void Function(ReadingSettings look) edit) {
+    final before = look.font;
+    edit(look);
+    if (look.font != before) unawaited(_loadFont());
+    _refreshLook();
+    notifyListeners();
+  }
+
+  void chooseTurn(PageTurn choice) {
+    look.chooseTurn(choice);
     notifyListeners();
   }
 
@@ -686,6 +773,8 @@ class ReadingSession extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _beside?.dispose();
+    _numbered?.dispose();
     music?.dispose();
     speaking.dispose();
     _pulse?.cancel();

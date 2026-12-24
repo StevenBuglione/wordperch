@@ -105,6 +105,7 @@ class ChatRow extends StatelessWidget {
               Icons.more_horiz,
               () => menu(anchor),
               flat: true,
+              menu: true,
             ),
           ),
       ],
@@ -148,7 +149,7 @@ Future<ThreadAction?> chatOptions(BuildContext context, ChatSummary t) {
         ),
         gap(12),
         ListTile(
-          leading: const Icon(Icons.push_pin_outlined),
+          leading: const WpGlyph(Icons.push_pin_outlined),
           title: Text(t.pinned ? context.words.aiUnpin : context.words.aiPin),
           onTap: () => Navigator.pop(context, ThreadAction.pin),
         ),

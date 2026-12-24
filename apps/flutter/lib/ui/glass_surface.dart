@@ -19,11 +19,13 @@ class GlassSurface extends StatefulWidget {
     required this.child,
     this.radius = 100,
     this.overArtwork = false,
+    this.heavy = false,
   });
   const GlassSurface.dock({super.key, required this.child, this.radius = 100})
-    : overArtwork = true;
+    : overArtwork = true,
+      heavy = false;
   final Widget child;
-  final bool overArtwork;
+  final bool overArtwork, heavy;
   final double radius;
 
   static Color quiet(BuildContext context, Color usual) =>
@@ -211,7 +213,13 @@ class _GlassSurfaceState extends State<GlassSurface>
     return GlassPane(
       shapes: (size) {
         final rest = Offset.zero & size, now = hold.place(rest);
-        return [GlassShape(now, radius * now.shortestSide / rest.shortestSide)];
+        return [
+          GlassShape(
+            now,
+            radius * now.shortestSide / rest.shortestSide,
+            body: widget.heavy ? 1 : null,
+          ),
+        ];
       },
       motion: menu == null
           ? hold.motion

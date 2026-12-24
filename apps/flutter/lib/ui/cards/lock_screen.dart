@@ -4,6 +4,7 @@ import '../glass_surface.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../typography.dart';
+import '../wp_glyph.dart';
 import 'jacket.dart';
 import 'models.dart';
 import 'shell.dart';
@@ -103,7 +104,7 @@ class LockScreen extends StatelessWidget {
                     onTap: picked >= 0
                         ? null
                         : () {
-                            Haptics.commit();
+                            Haptics.set();
                             pick(i);
                           },
                     child: AnimatedContainer(
@@ -184,7 +185,7 @@ class LockScreen extends StatelessWidget {
                 },
                 child: SizedBox.square(
                   dimension: 46,
-                  child: Icon(
+                  child: WpGlyph(
                     playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                     size: 34,
                     color: Colors.white,
