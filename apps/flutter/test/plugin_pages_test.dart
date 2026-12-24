@@ -258,7 +258,7 @@ void main() {
       expect(find.text('Keep its own data on your server'), findsOneWidget);
       await _show(tour, 'Allow');
       expect(find.text('Allow'), findsOneWidget);
-    expect(find.text('Turn off'), findsNothing);
+      expect(find.text('Turn off'), findsNothing);
       await photograph('20-waiting-review');
     },
     replies: () => {'GET admin/marketplace': _waiting},

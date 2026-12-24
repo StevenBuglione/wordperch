@@ -32,6 +32,12 @@ VOLATILE = {"admin_session", "bootstrap_challenge", "library_replacement_review"
             "ai_operation", "ai_card_action", "ai_card_review", "metadata_schedule", "metadata_job", "server_job",
             "study_prompt_job", "server_alert", "server_release", "session_device", "admin_account",
             "admin_trusted_device", "admin_session_device", "admin_approval"}
+# What a restore adds: no backup holds the storage's address and keys, so the Backups page offers to set copying up again.
+NOTED = {"server_setting": [repr(("backups.storage_lost", "yes"))]}
+
+
+def expected_after_restore(table: str, live: list[str]) -> list[str]:
+    return sorted(live + NOTED.get(table, []))
 
 
 def run():
@@ -141,7 +147,7 @@ def restored_alike(directory: Path, command, live: Path, backup: Path, fingerpri
             if table in VOLATILE:
                 continue
             rows = [sorted(map(repr, db.execute(f'SELECT * FROM "{table}"'))) for db in (a, b)]
-            assert rows[0] == rows[1], f"{table} differs after restore"
+            assert expected_after_restore(table, rows[0]) == rows[1], f"{table} differs after restore"
             compared += 1
     assert compared > 50, compared
 
@@ -231,7 +237,8 @@ def round_trips():
                 for table in tables:
                     if table not in VOLATILE and not table.startswith("sqlite_"):
                         rows = [sorted(map(repr, db.execute(f'SELECT * FROM "{table}"'))) for db in (a, b)]
-                        assert rows[0] == rows[1], f"{table} differs after the {create} backup restored"
+                        expected = expected_after_restore(table, rows[0])
+                        assert expected == rows[1], f"{table} differs after the {create} backup restored"
             # The restored state starts.
             assert len(installed(CLI, target, directory / "restored-assets", "admin", "recover")) == 43
         print("The installed commands verified and restored both kinds of backup.")
