@@ -10,6 +10,7 @@ import 'package:wordperch_playground/reader/front/series_page.dart';
 
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
+import 'support/whole_labels.dart';
 
 Map<String, Object?> _group(String name, {int read = 0}) => {
   'id': name,
@@ -132,6 +133,24 @@ void main() {
       expect(find.text('No matches for “zephyrs”'), findsOneWidget);
     });
   });
+
+  for (final scale in everyTextSize) {
+    testWidgets('the best match keeps its button whole at $scale', (
+      tester,
+    ) async {
+      final server = FrontServer(
+        FrontServer.shelf(12),
+        found: {
+          'top': FrontServer.book(3),
+          'books': [FrontServer.book(3)],
+        },
+      );
+      await _search(tester, server, textScale: scale, (tour) async {
+        await _type(tester, tour, 'tide');
+        expectWholeLabels(tester);
+      });
+    });
+  }
 
   testWidgets('the largest text fits every width', (tester) async {
     final server = FrontServer(

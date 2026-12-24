@@ -69,6 +69,12 @@ class HomeOpening extends StatelessWidget {
     ].join('  ·  ');
   }
 
+  static BoxConstraints _underCover(BuildContext context, double cover) {
+    final room = pageRoom(context);
+    final least = giantText(context) ? room : math.max(210.0, cover);
+    return BoxConstraints(minWidth: least, maxWidth: math.max(least, room));
+  }
+
   @override
   Widget build(BuildContext context) {
     final height = coverHeight(context);
@@ -118,24 +124,25 @@ class HomeOpening extends StatelessWidget {
                 gap(18),
                 ValueListenableBuilder(
                   valueListenable: CoverFaces.of(session).watch(cover),
-                  builder: (context, face, _) => SizedBox(
-                    width: giantText(context)
-                        ? pageRoom(context)
-                        : math.max(
-                            210,
-                            SeatedCover.measure(face, height, null).width,
-                          ),
-                    child: Column(
-                      spacing: 14,
-                      children: [
-                        if (percent > 0) PlaceLine(percent),
-                        if (read case final run?)
-                          ResumeWatch(
-                            session,
-                            book.id,
-                            child: _Ways(session, book, run, listen),
-                          ),
-                      ],
+                  builder: (context, face, _) => ConstrainedBox(
+                    constraints: _underCover(
+                      context,
+                      SeatedCover.measure(face, height, null).width,
+                    ),
+                    child: IntrinsicWidth(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 14,
+                        children: [
+                          if (percent > 0) PlaceLine(percent),
+                          if (read case final run?)
+                            ResumeWatch(
+                              session,
+                              book.id,
+                              child: _Ways(session, book, run, listen),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -158,9 +165,16 @@ class _Ways extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = context.words;
-    final resume = ReadingButton(session, book, read, width: double.infinity);
     final aloud = listen;
-    if (aloud == null || book.percent <= 0 || giantText(context)) return resume;
+    final alone = aloud == null || book.percent <= 0 || giantText(context);
+    final resume = ReadingButton(
+      session,
+      book,
+      read,
+      width: double.infinity,
+      room: pageRoom(context, alone ? 0 : 60),
+    );
+    if (alone) return resume;
     return Row(
       spacing: 10,
       children: [

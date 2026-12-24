@@ -9,6 +9,7 @@ import '../../ui/wp_glyph.dart';
 import '../annotation_editor.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../library_notice.dart';
 import '../library_session.dart';
 import '../notebook_index.dart';
 import '../search/result_tiles.dart';
@@ -198,7 +199,9 @@ class _CreateNote extends State<CreateNote> {
               Pending(
                 choices,
                 (books) => books.isEmpty
-                    ? Notice(w.notesNoBooks)
+                    ? term.isEmpty
+                          ? NoBooks(session)
+                          : Notice(w.notesNoBooks)
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 8,

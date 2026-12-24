@@ -79,15 +79,15 @@ pub use authors::{
     AuthorPortrait, AuthorSource, AuthorSourceKind, AuthorYears, Authors,
 };
 pub use books::{
-    AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab, AskTabEntriesItem,
-    BookAbout, BookAuthor, BookDetail, BookEnrichment, BookLoans, BookSeries, CatalogProgress, Challenge,
-    ChapterDebrief, ContentsEntry, CoverBook, CoverState, DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue,
-    NoteReview, NoteReviews, NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote,
-    ReaderNoteInput, ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo,
-    Shelf, ShelfBook, ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord,
-    StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions,
-    TrialChoice, WordLocation, WordLookup, WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind,
-    XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson,
+    Arriving, AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab,
+    AskTabEntriesItem, BookAbout, BookAuthor, BookDetail, BookEnrichment, BookLoans, BookSeries, CatalogProgress,
+    Challenge, ChapterDebrief, ContentsEntry, CoverBook, CoverState, DebriefMoment, LendInput, LentLoan, LoanCandidate,
+    NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks,
+    ReaderNote, ReaderNoteInput, ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph,
+    SectionInfo, Shelf, ShelfBook, ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage,
+    StudyRecord, StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields,
+    Suggestions, TrialChoice, WordLocation, WordLookup, WordMoment, WordRequest, XrayDescription, XrayEntry,
+    XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson,
 };
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
@@ -306,6 +306,7 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<BookPrivacy>();
     registry.include::<BookSeries>();
     registry.include::<BorrowedLoan>();
+    registry.include::<Arriving>();
     registry.include::<CatalogProgress>();
     registry.include::<CatchUp>();
     registry.include::<Challenge>();

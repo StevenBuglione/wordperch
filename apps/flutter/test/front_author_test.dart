@@ -12,6 +12,7 @@ import 'package:wordperch_playground/reader/reading_page.dart';
 
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
+import 'support/whole_labels.dart';
 
 const _source = {
   'kind': 'source',
@@ -165,6 +166,32 @@ void main() {
       expect(find.byType(ReadingPage), findsOneWidget);
     });
   });
+
+  for (final (name, people) in [
+    ('its button', const <String, Map<String, Object?>>{}),
+    (
+      'the button beside a biography',
+      {
+        'Mae Linden': {
+          'biography': {
+            'text': 'She kept the harbour lamps lit.',
+            'source': _source,
+          },
+        },
+      },
+    ),
+  ]) {
+    for (final scale in everyTextSize) {
+      testWidgets('$name keeps its words whole at $scale', (tester) async {
+        await _open(
+          tester,
+          FrontServer(FrontServer.shelf(5), people: people),
+          textScale: scale,
+          (tour) async => expectWholeLabels(tester),
+        );
+      });
+    }
+  }
 
   testWidgets('the largest text fits every width', (tester) async {
     await _open(

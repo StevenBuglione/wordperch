@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/text_ruler.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 
@@ -142,6 +143,7 @@ class FrontButton extends StatelessWidget {
     this.run, {
     this.icon = Icons.menu_book,
     this.width,
+    this.room,
     this.height = 50,
     this.hold,
     super.key,
@@ -150,21 +152,49 @@ class FrontButton extends StatelessWidget {
   final VoidCallback run;
   final VoidCallback? hold;
   final IconData? icon;
-  final double? width;
+  final double? width, room;
   final double height;
+
+  static const _side = 22.0, _mark = 20.0, _between = 8.0;
+
+  Widget _words(BuildContext context, bool marked, Color face) {
+    final size = (height < 44 ? PhoneText.second : PhoneText.body).size;
+    const tracking = -.3, weight = FontWeight.w600;
+    final ruler = TextRuler(context);
+    final fit = ruler.fit(
+      label,
+      size,
+      room:
+          (room ?? pageRoom(context)) -
+          _side * 2 -
+          (marked ? _mark + _between : 0),
+      weight: weight,
+      tracking: tracking,
+    );
+    final drawn = fit == 1 ? 1.0 : ruler.scaler.scale(size) / size * fit;
+    ruler.dispose();
+    final words = text(
+      label,
+      size * drawn,
+      align: TextAlign.center,
+      weight: weight,
+      color: face,
+      tracking: tracking * drawn,
+    );
+    return fit == 1 ? words : MediaQuery.withNoTextScaling(child: words);
+  }
 
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
     final face = tones.isDark ? Colors.black : tones.canvas;
-    final size = height < 44 ? PhoneText.second : PhoneText.body;
+    final mark = giantText(context) ? null : icon;
     return Press(
       label,
       run,
       Container(
-        width: width,
-        constraints: BoxConstraints(minHeight: height),
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 7),
+        constraints: BoxConstraints(minWidth: width ?? 0, minHeight: height),
+        padding: const EdgeInsets.symmetric(horizontal: _side, vertical: 7),
         decoration: BoxDecoration(
           color: tones.ink,
           borderRadius: BorderRadius.circular(UiCorner.floating),
@@ -172,20 +202,10 @@ class FrontButton extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 8,
+          spacing: _between,
           children: [
-            if (icon case final mark? when !giantText(context))
-              WpGlyph(mark, size: 20, color: face),
-            Flexible(
-              child: text(
-                label,
-                size.size,
-                align: TextAlign.center,
-                weight: FontWeight.w600,
-                color: face,
-                tracking: -.3,
-              ),
-            ),
+            if (mark != null) WpGlyph(mark, size: _mark, color: face),
+            Flexible(child: _words(context, mark != null, face)),
           ],
         ),
       ),

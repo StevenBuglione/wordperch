@@ -1,6 +1,7 @@
 import '../../data/api.dart';
 import '../../data/api/calls.g.dart';
 import '../../data/api/models.g.dart' as wire;
+import '../../data/arrival.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../data/offline/saved_copy.dart';
@@ -24,6 +25,8 @@ class LibraryShelf {
     this.series = const [],
     this.authors = const [],
     this.collections = const [],
+    this.arriving,
+    this.partial = false,
     this.away,
   });
   final List<CatalogBook> newest;
@@ -32,13 +35,34 @@ class LibraryShelf {
   final Map<String, ShelfTile> tiles;
   final List<CollectionRef> series, authors;
   final List<NamedShelf> collections;
+  final Arrival? arriving;
+  final bool partial;
   final Object? away;
 
   static const few = 8, states = ['reading', 'unread', 'finished'];
   static const _grid = 18, _stacks = 12, _rows = 3;
   bool get isSmall => total < few;
 
-  static Future<LibraryShelf> load(LibrarySession session, String sort) async {
+  LibraryShelf waitingFor(Arrival? late) => LibraryShelf(
+    newest: newest,
+    total: total,
+    syncing: syncing,
+    tiles: tiles,
+    series: series,
+    authors: authors,
+    collections: collections,
+    arriving: late,
+    partial: partial,
+  );
+
+  static int count(ShelfPage page) =>
+      page.total ?? page.counts['all'] ?? page.books.length;
+
+  static Future<LibraryShelf> load(
+    LibrarySession session,
+    String sort, {
+    void Function(LibraryShelf shelf)? early,
+  }) async {
     final kept = await _kept(session);
     final ShelfPage page;
     try {
@@ -52,6 +76,17 @@ class LibraryShelf {
         away: error,
       );
     }
+    if (page.arriving case final late?) {
+      final found = LibraryShelf(
+        newest: page.books.take(_grid).toList(),
+        total: count(page),
+        syncing: page.syncing,
+        arriving: late,
+        partial: page.books.isNotEmpty,
+      );
+      if (page.books.isEmpty) return found;
+      early?.call(found);
+    }
     final (tiles, series, authors, collections) = await (
       _tiles(session, kept),
       _quietly(session.browse.index(GroupType.series, covers: 3)),
@@ -60,8 +95,9 @@ class LibraryShelf {
     ).wait;
     return LibraryShelf(
       newest: page.books.take(_grid).toList(),
-      total: page.total ?? page.counts['all'] ?? page.books.length,
+      total: count(page),
       syncing: page.syncing,
+      arriving: page.arriving,
       tiles: tiles,
       series: seriesFirst(series ?? const []).take(_stacks).toList(),
       authors: authorsFirst(authors ?? const []).take(_rows).toList(),
