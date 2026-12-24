@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'label_weight.dart';
 import 'symbol_names.dart';
 import 'tones.dart';
 import 'wp_symbol.dart';
@@ -40,7 +41,8 @@ class WpGlyph extends Icon {
         heightFactor: 1,
         child: SizedBox.square(
           dimension: dimension,
-          child: CustomPaint(
+          child: SymbolCanvas(
+            size: Size.square(dimension),
             painter: _GlyphPainter(
               symbol,
               ink.withValues(alpha: ink.a * (theme.opacity ?? 1)),
@@ -53,8 +55,8 @@ class WpGlyph extends Icon {
   }
 }
 
-class _GlyphPainter extends CustomPainter {
-  const _GlyphPainter(this.symbol, this.color, this.mirror);
+class _GlyphPainter extends SymbolPaint {
+  _GlyphPainter(this.symbol, this.color, this.mirror);
   final WpSymbol symbol;
   final Color color;
   final bool mirror;
@@ -66,7 +68,7 @@ class _GlyphPainter extends CustomPainter {
       canvas.translate(size.width, 0);
       canvas.scale(-1, 1);
     }
-    symbol.paint(canvas, size, color);
+    symbol.paint(canvas, size, color, weight: drawn);
     if (mirror) canvas.restore();
   }
 

@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../reader/device_style.dart';
 import '../ui/symbol_view.dart';
-import 'view_directions.dart';
 
 const readingSymbols = [
   WpSymbol.close,
@@ -106,7 +105,6 @@ class _SymbolReviewState extends State<SymbolReview> {
                   SafeArea(
                     child: switch (widget.step) {
                       'corners' => _corners(),
-                      'trio' => const ViewDirections(),
                       'menu' => const Center(child: _MenuSample()),
                       _ => _sheet(),
                     },

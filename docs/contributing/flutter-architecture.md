@@ -90,6 +90,16 @@ A cover that is loading or missing shows the book's title on a plain cover. On a
 
 Everything that floats over a page on the phone is the same material: the bar, the player, the round buttons at the top, menus and the message box. Pages use `GlassSurface`. `tool/glass.dart`, part of `tools/dev/flutter-review check`, fails when a file outside the kit blurs or bends what is behind it, so a second recipe can't appear.
 
+### Icons
+
+The app draws its own icons. `WpSymbol` in `lib/ui/wp_symbol.dart` names each one by what it means, and the `symbols_*.dart` files beside it hold the drawings, on a 24-unit grid with round ends. Never copy or trace Apple's SF Symbols: their licence doesn't allow them on Android or the web.
+
+- Test a drawing by asking whether someone who has never seen WordPerch would know what it does without its name. A plain object beats an abstract mark. Judge it at real size in a 44-point circle and in a menu: Studio's `symbols` scene shows the circles, and `step=menu` shows the menu.
+- `SymbolView` draws an icon and animates when its symbol changes. `SymbolMorph` follows an animation you drive. The three reading views, bookmark on and off, play and pause, and more and close change shape. Other pairs cross-fade, as every pair does with reduced motion. An icon never triggers a haptic; the control around it does.
+- An icon takes its weight from the label in its row or button, so a semibold label gets a semibold icon. An icon alone is regular. `lib/ui/label_weight.dart` finds the label when the icon is painted. Pass `weight` only to override it.
+- `WpGlyph` accepts a Material icon name and draws ours, using `lib/ui/symbol_names.dart`.
+- `tool/symbols.dart`, part of `tools/dev/flutter-review check`, fails when a screen draws a Material icon. `tool/symbols.allow.json` lists the exceptions that are left, and their counts may only go down.
+
 - `lib/domain/glass_tone.dart` holds the numbers. They describe the glass of **iOS 27.2**, measured from native controls in its simulator over greys, plain colours, stripes, text and book covers. Small pieces and menus have their own tone, each for dark and light appearance, and a piece between the two sizes mixes them. Measure again after a new iOS version and change the numbers there. Every page and every platform follows. The numbers for iOS 26.5 are in the history of the same file, before the commit that names 27.2.
 - The glass is two layers. The first is a **wash**, the page behind blurred by 15 to 18 points and recoloured. The second is the page itself, sharp and bent near the edge, laid over the wash with a strength that depends on how bright it is. A menu shows almost only the wash. `GlassTone` keeps a curve for each: `wash`, `cover` and `detail` turn the brightness behind into the brightness shown, and `tint` says how much colour stays.
 - A shader that reads the page doesn't turn it over for OpenGL. Flutter after 3.44 does that itself, although its documentation for `ImageFilter.shader` still says otherwise. Turning it over again made glass on an Android phone without Vulkan show the page upside down. `tool/glass.dart` rejects a shader that names OpenGL.
