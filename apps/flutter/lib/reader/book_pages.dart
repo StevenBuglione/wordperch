@@ -121,14 +121,19 @@ class BookPages extends ChangeNotifier {
     return done.future;
   }
 
-  Future<bool> finish(PageLayout layout, bool Function() current) async {
-    while (!layout.counted) {
+  Future<bool> finish(
+    PageLayout layout,
+    bool Function() current, {
+    bool lines = false,
+  }) async {
+    bool done() => layout.counted && (!lines || layout.geometry.complete);
+    while (!done()) {
       if (SchedulerBinding.instance.transientCallbackCount > 0) {
         await _wait(const Duration(milliseconds: 60));
       } else {
         final watch = Stopwatch()..start();
-        while (!layout.counted && watch.elapsed < _slice) {
-          layout.countPage();
+        while (!done() && watch.elapsed < _slice) {
+          layout.counted ? layout.geometry.extend() : layout.countPage();
         }
         await _wait(_rest);
       }

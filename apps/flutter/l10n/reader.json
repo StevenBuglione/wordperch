@@ -6275,6 +6275,14 @@
     "en": "Last page in chapter",
     "es": "Última página del capítulo"
   },
+  "readerPageNext": {
+    "en": "Next page",
+    "es": "Página siguiente"
+  },
+  "readerPagePrevious": {
+    "en": "Previous page",
+    "es": "Página anterior"
+  },
   "readerPageBack": {
     "en": "Back to page %1$d",
     "es": "Volver a la página %1$d"

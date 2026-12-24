@@ -6,6 +6,7 @@ import '../kit.dart';
 import 'chapter_style.dart';
 import 'i18n/language.dart';
 import 'page_layout.dart';
+import 'page_taps.dart';
 import 'reading_session.dart';
 
 class ChapterSurface extends StatelessWidget {
@@ -141,20 +142,22 @@ class _Footnotes extends StatelessWidget {
             top: area.center.dy - 14,
             width: 28,
             height: 28,
-            child: Semantics(
-              container: true,
-              button: true,
-              label: 'Footnote $marker',
-              child: InkWell(
-                onTap: () => sheet(
-                  context,
-                  context.words.clientFootnote,
-                  text(
-                    note.body,
-                    18,
-                    book: true,
-                    height: 1.5,
-                    phone: PhoneText.body,
+            child: OwnTap(
+              Semantics(
+                container: true,
+                button: true,
+                label: 'Footnote $marker',
+                child: InkWell(
+                  onTap: () => sheet(
+                    context,
+                    context.words.clientFootnote,
+                    text(
+                      note.body,
+                      18,
+                      book: true,
+                      height: 1.5,
+                      phone: PhoneText.body,
+                    ),
                   ),
                 ),
               ),
