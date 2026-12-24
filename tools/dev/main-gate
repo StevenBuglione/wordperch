@@ -46,7 +46,16 @@ check_commit() {
     (cd "$gate" && tools/dev/test-files run --clone) >"$clone" 2>&1 &
     beside=$!
   fi
-  (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/flutter-gate) || status=1
+  # Builders have no browser, so the web reader the builder made comes back and is opened here.
+  local reader=apps/flutter/build/reader
+  rm -rf -- "${gate:?}/$reader"
+  mkdir -p "$gate/$reader"
+  (cd "$gate" && tools/dev/remote run "$machine" --back "$reader" -- tools/dev/flutter-gate) || status=1
+  if [[ $status == 0 && -x $gate/tools/dev/test-files ]] &&
+     ! (cd "$gate" && tools/dev/test-files run --browser); then
+    echo 'main-gate: the web reader failed in a browser'
+    status=1
+  fi
   if [[ -n $beside ]] && ! wait "$beside"; then
     echo 'main-gate: the tests in the clone failed' >>"$clone"
     status=1
@@ -69,6 +78,7 @@ while :; do
     fi
     failed=$(sed -n 's/^flutter-gate: failed lanes: //p' "$out" | tail -n 1)
     ! grep -q '^main-gate: the tests in the clone failed$' "$out" || failed="${failed:+$failed }clone"
+    ! grep -q '^main-gate: the web reader failed in a browser$' "$out" || failed="${failed:+$failed }browser"
     printf '%s %s %s %dm %s | %s\n' "$result" "$head" "$(date +%FT%T)" $(((SECONDS - start) / 60)) \
       "$(git -C "$gate" log -1 --format=%s "$head" | cut -c1-80)" "$failed" >>"$log"
   fi

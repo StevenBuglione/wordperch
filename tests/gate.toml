@@ -21,6 +21,11 @@ server = [
   "tests/integration/wasm_library.py",
 ]
 
+# Scripts that open the gate's web reader in Chromium, where the gate's Git clone is. A builder has no browser.
+browser = [
+  "tests/integration/reader_javascript.py",
+]
+
 # Tests that another part of the gate runs.
 [[elsewhere]]
 by = "cargo nextest and the doctests in tools/dev/rust-gate"

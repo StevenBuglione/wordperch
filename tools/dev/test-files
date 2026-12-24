@@ -5,12 +5,13 @@
     tools/dev/test-files run            # check, then the Python, Node and Go tests a builder can run
     tools/dev/test-files run --clone    # the ones that need this clone's Git history or a person's computer
     tools/dev/test-files run --server   # the checks of a built server (tools/dev/rust-gate server-run calls this)
+    tools/dev/test-files run --browser  # the built web reader in Chromium, which the builders don't have
 
 `run` starts the tests side by side and prints how long each took and how many it skipped. It finds test_*.py, *.test.mjs
 and Go tests by name, so a new one runs without being listed. With --clone a skipped test fails, because no other part of
 the gate can run it. Node and Go come from Nix where they aren't installed; on a
-builder with neither, their tests are named as not run. tools/dev/flutter-gate runs the first and the last, and
-tools/dev/main-gate the second.
+builder with neither, their tests are named as not run. tools/dev/flutter-gate runs the plain and --server ones, and
+tools/dev/main-gate the --clone and --browser ones.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -58,7 +59,8 @@ class Tests:
         self.all = [name for name in files(root) if NAMED.search(name)]
         listed = [*self.groups("elsewhere", "by"), *self.groups("helper", "why"), *self.groups("by_hand", "why")]
         self.reasons = [(pattern, reason) for reason, patterns in listed for pattern in patterns]
-        self.named = [*self.table.get("clone", []), *self.table.get("server", [])]
+        self.named = [*self.table.get("clone", []), *self.table.get("server", []),
+                      *self.table.get("browser", [])]
         self.reasons += [(name, "tools/dev/test-files") for name in self.named]
 
     def groups(self, kind, reason):
@@ -142,6 +144,8 @@ def jobs(tests, group, home):
             cache = Path.home() / ".cache/wordperch"
             os.environ["PATH"] = f"{cache}/sdk-3.50.3/flutter/bin:{cache}/flutter-review/sdk/bin:{os.environ['PATH']}"
         return [(name, [sys.executable, name], ROOT, None) for name in tests.table["server"]], []
+    if group == "browser":
+        return [(name, [sys.executable, name], ROOT, None) for name in tests.table.get("browser", [])], []
     if group == "clone":
         return [(name, python(name), ROOT, None) for name in tests.table["clone"]], []
     found = tests.found()
@@ -163,6 +167,7 @@ def main():
     where = parser.add_mutually_exclusive_group()
     where.add_argument("--clone", dest="group", action="store_const", const="clone", default="builder")
     where.add_argument("--server", dest="group", action="store_const", const="server")
+    where.add_argument("--browser", dest="group", action="store_const", const="browser")
     options = parser.parse_args()
     tests = Tests(ROOT)
     problems = list(tests.problems())
