@@ -405,7 +405,7 @@ async fn a_reader_asks_aloud_for_a_chapter_and_hears_it_is_done_only_after_the_a
     ] {
         assert!(names.contains(&tool), "{tool} is missing from {names:?}");
     }
-    assert_eq!(names.len(), 27);
+    assert_eq!(names.len(), 31);
     assert_eq!(spoken.talk.actions, Vec::<String>::new(), "the voice itself can't act");
 
     spoken.reader_says("Could you take me to chapter one?").await;
@@ -543,7 +543,11 @@ async fn a_conversation_about_no_book_has_no_book_no_pictures_and_no_actions() {
             "write_page",
             "change_page",
             "link_pages",
-            "undo_page_change"
+            "undo_page_change",
+            "read_note_rules",
+            "change_note_rules",
+            "try_note_rules",
+            "keep_note_trial"
         ]
     );
     assert_eq!(spoken.talk.context, "The reader has no book open here.");
@@ -559,6 +563,7 @@ mod private_books;
 mod recorded;
 mod remembering;
 mod replay;
+mod rules;
 mod saving;
 mod thinking;
 

@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use rusqlite::{OptionalExtension as _, params};
 use wordperch_contract::types::{NewerNoteRule, NotePage, NoteRule, NotebookWay};
 use wordperch_core::utf16;
-use wordperch_notebook_api::{Eyes, KeptRule, LAYOUTS, PLAIN, Ports, RuleWish};
+use wordperch_notebook_api::{Eyes, KeptRule, LAYOUTS, PLAIN, Ports, RuleWish, Trying};
 use wordperch_store::{CachedReads as _, Connection, Error, Result, Sqlite};
 
 use crate::check::{self, INVALID};
@@ -219,6 +219,10 @@ pub(crate) fn way<P: Ports<Sqlite>>(db: &Connection, reader: &str, eyes: Eyes) -
         trial,
         can_try: None,
     })
+}
+
+pub(crate) fn lines(trying: &Trying) -> Vec<String> {
+    ask::lines(trying).into_iter().map(|held| held.id.clone()).collect()
 }
 
 fn sentence(words: &str) -> Result<String> {
