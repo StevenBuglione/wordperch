@@ -211,8 +211,6 @@ class RenderGlass extends RenderProxyBox implements GroundWatcher {
   Duration? _looked, _sampled;
   final _painter = _GlassPainter();
 
-  static const _every = Duration(milliseconds: 40);
-
   void update({
     required GlassLook look,
     required GlassCluster? cluster,
@@ -261,7 +259,7 @@ class RenderGlass extends RenderProxyBox implements GroundWatcher {
     _looked = now;
     final shapes = _shapes(size);
     final sampled = _sampled;
-    if (sampled == null || now - sampled >= _every || now < sampled) {
+    if (sampled == null || now - sampled >= GroundView.every || now < sampled) {
       _sampled = now;
       final place = getTransformTo(sheet);
       for (final (i, shape) in shapes.indexed) {

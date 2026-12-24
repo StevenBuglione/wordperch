@@ -9,6 +9,8 @@ abstract interface class GroundWatcher {
 }
 
 class GroundView {
+  static const every = Duration(milliseconds: 40);
+
   final _sheet = GlobalKey();
   final _watchers = <GroundWatcher>{};
 

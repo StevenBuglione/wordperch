@@ -127,6 +127,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     _mean = Settling(_rest);
     _light = Settling(_pale ? 1 : 0);
     _looked = null;
+    _sampled = null;
   }
 
   _Fade _style;
@@ -148,7 +149,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
   late bool _pale;
   double _strength = 0;
   var _around = EdgeInsets.zero;
-  Duration? _looked;
+  Duration? _looked, _sampled;
   final _soft = LayerHandle<_SoftLayer>();
 
   double get _rest => _style.paper ? _dayRest : _nightRest;
@@ -171,15 +172,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     on ? _style.ground?.add(this) : _style.ground?.remove(this);
   }
 
-  Rect _bar(double below) => _around.inflateRect(
-    Rect.fromLTRB(0, 0, size.width, _style.until + below),
-  );
-
-  @override
-  void look(GroundView view, Duration now) {
-    final sheet = view.box;
-    if (!attached || !hasSize || sheet == null || _style.solid) return;
-    if (_strength == 0) return _calm();
+  void _sample(GroundView view, RenderBox sheet) {
     final place = getTransformTo(sheet);
     final box = MatrixUtils.transformRect(place, Offset.zero & size);
     final aside = sheet.size.width - box.right;
@@ -200,6 +193,22 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     if (_style.paper) _pale = TopVeil.turning.next(pale: _pale, mean: page);
     _mean.aim = page;
     _light.aim = _pale ? 1 : 0;
+  }
+
+  Rect _bar(double below) => _around.inflateRect(
+    Rect.fromLTRB(0, 0, size.width, _style.until + below),
+  );
+
+  @override
+  void look(GroundView view, Duration now) {
+    final sheet = view.box;
+    if (!attached || !hasSize || sheet == null || _style.solid) return;
+    if (_strength == 0) return _calm();
+    final sampled = _sampled;
+    if (sampled == null || now - sampled >= GroundView.every || now < sampled) {
+      _sampled = now;
+      _sample(view, sheet);
+    }
     final before = _looked;
     _looked = now;
     if (_mean.settled && _light.settled) return;
