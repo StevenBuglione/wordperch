@@ -262,3 +262,6 @@ pub trait Adding<D: Db> {
     fn take_back(db: &D::Conn, entry: &str, field: &str, now: i64) -> Result<(), D::Failure>;
     fn free(places: &Path) -> Result<u64, D::Failure>;
 }
+
+#[cfg(test)]
+mod tests;

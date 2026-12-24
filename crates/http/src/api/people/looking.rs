@@ -13,6 +13,7 @@ use wordperch_store::{Error, Result, now};
 use super::super::Api;
 use super::agreeing;
 use super::filling::draw;
+use super::opened::within;
 use super::said::{self, credit, known_works, say};
 use crate::Services;
 
@@ -63,6 +64,7 @@ async fn work<S: Services>(api: &Weak<Api<S>>, first: bool) -> Option<()> {
             tracing::warn!(%error, "What outside sources said about writers could not be put in order");
         }
     }
+    let news = api.upgrade()?.people.opened.news();
     let mut queue = Queue::default();
     loop {
         let wait = {
@@ -74,7 +76,9 @@ async fn work<S: Services>(api: &Weak<Api<S>>, first: bool) -> Option<()> {
                 NOTHING_TO_ASK
             })
         };
-        tokio::time::sleep(wait).await;
+        if within(&news, wait).await {
+            queue = Queue::default();
+        }
     }
 }
 
@@ -134,11 +138,22 @@ pub(super) fn writers<S: Services>(db: &Connection) -> rusqlite::Result<Vec<Writ
         .collect())
 }
 
-fn due<S: Services>(db: &Connection, draws: bool, asking: &[Asked]) -> rusqlite::Result<VecDeque<Writer>> {
+fn due<S: Services>(
+    db: &Connection,
+    draws: bool,
+    asking: &[Asked],
+    opened: &[(String, String)],
+) -> rusqlite::Result<VecDeque<Writer>> {
     let mut writers = writers::<S>(db)?;
     for writer in &mut writers {
         writer.pictured |= !draws;
     }
+    writers.sort_by_key(|writer| {
+        let place = opened
+            .iter()
+            .position(|(connection, id)| *connection == writer.connection && *id == writer.id);
+        place.unwrap_or(usize::MAX)
+    });
     let due = S::Sources::due(db, &writers, &introductions(asking), now())?;
     Ok(due.into_iter().cloned().collect())
 }
@@ -155,8 +170,9 @@ pub(super) async fn step<S: Services>(api: &Arc<Api<S>>, sources: Vec<Asked>, qu
             return Ok(NOTHING_TO_ASK);
         }
         let (draws, asking) = (api.prepare.helper.is_some(), sources.clone());
+        let opened = api.people.opened.newest_first();
         queue.writers = api
-            .db(move |store| store.read(|db| Ok(due::<S>(db, draws, &asking)?)))
+            .db(move |store| store.read(|db| Ok(due::<S>(db, draws, &asking, &opened)?)))
             .await?;
         queue.filled = Some(Instant::now());
     }
