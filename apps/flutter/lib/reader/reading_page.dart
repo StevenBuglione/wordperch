@@ -11,10 +11,12 @@ import '../domain/focus_turn.dart';
 import '../domain/reader_citation.dart';
 import '../domain/reading_pace.dart';
 import '../domain/reading_question.dart';
+import '../domain/screen_rest.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
 import '../ui/ground.dart';
 import 'annotation_editor.dart';
+import 'awake.dart';
 import 'book_search.dart';
 import 'carried_place.dart';
 import 'chapter_end.dart';
@@ -843,8 +845,20 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       ),
     ),
   );
-  Widget _body(BuildContext context) =>
-      _content(context, mobilePace ? openingSpot : null);
+  Widget _body(BuildContext context) => StaysAwake(
+    watch: reader,
+    need: () => switch (reader) {
+      null => null,
+      final r when r.focus && !r.original && !r.listening =>
+        ScreenNeed.throughout,
+      _ => ScreenNeed.whileTouched,
+    },
+    turn: () => switch (reader) {
+      final r? when !r.listening => (r.section, r.offset),
+      _ => null,
+    },
+    child: _content(context, mobilePace ? openingSpot : null),
+  );
 
   Widget _content(BuildContext context, ReadingSpot? saved) => PopScope(
     canPop: false,

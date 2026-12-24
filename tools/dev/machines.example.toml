@@ -11,6 +11,8 @@
 # env:   variables set for every command, such as ANDROID_HOME.
 # min_free_gb: tools/dev/remote refuses work when the home volume has less free space (default 25).
 #        A WordPerch build keeps about 17 GB of Gradle caches.
+# job_memory: the most memory one job may use, as systemd writes it (default "60%" of the machine's memory).
+# job_minutes: how long one job may run before it is stopped (default 180).
 # relay: true when the machine has no internet; its HTTPS downloads go through this computer per job.
 # relay_port: the machine's loopback port for that relay (default 18443).
 

@@ -103,6 +103,16 @@ The browser, phones and tablets read `welcomed`, `mode`, `reader.way` and `reade
 
 Opening a book normally prefers the reader’s previous mode for that book (`reader.mode.<reader>.<book>`). A passage link opens the page at the requested passage. Play remains explicit. Browser tests exercise resuming Focus and Listen, including a late speech event. The Android phone check seeds reading preferences before the first launch and checks that they persist.
 
+### Keeping the screen on
+
+An open book page keeps the screen on until ten minutes pass without a touch or a page turn. The device's own timer takes over then, and the next touch starts the ten minutes again. Focus and a voice call that fills the screen keep it on for as long as they last, including while Focus is paused. A call that was refused or cut off no longer counts. Listen counts only touches, because it moves through the text by itself. The screen may rest as soon as another page covers the book, the reader leaves it, the app lock appears or the app is no longer in front. A sheet over the page still counts as the page. There is no setting. A TV keeps its own behaviour.
+
+`domain/screen_rest.dart` holds the rule. `reader/awake.dart` collects what is on screen and tells `DeviceScreen` in `data/device_screen.dart` only when the answer changes. iPhone and iPad use `isIdleTimerDisabled`, Android uses `FLAG_KEEP_SCREEN_ON` and a browser uses a screen wake lock where it has one. The app lets go each time it starts, and so do both native bridges, so a hot restart leaves nothing behind. After a crash the system lets go, since each of these belongs to the running app, its window or the page. The iPhone bridge also lets go by itself in the background.
+
+The cost is a lit screen, usually the largest use of power while reading. A phone left on a book page stays lit for up to ten minutes, and then for the device's own timer. A phone left in Focus or in a full-screen call stays lit until someone leaves it or the battery runs out. Nothing is held in the background. The code adds one timer and no polling. The effect on battery life has not been measured.
+
+`test/screen_awake_test.dart` checks each rule with a stand-in for `DeviceScreen`. `python3 tests/integration/flutter_screen.py` checks the real wake lock in Chromium: held on the page, released while hidden and after Back, taken again on return, and a page that opens normally without the feature. Whether a phone really stays lit needs a phone.
+
 ## Library and Home
 
 Home keeps the server’s featured book centered. Resume opens the last reading mode and Details opens the book. Continue reading and Recently added have their own cover rails. A saved shelf order wins over the default order. In the usual order a portrait phone puts Since you last read right after the featured book. Search and the reader's picture sit above the cover on phones. The picture opens Settings, which holds Inbox. Turn on the mobile resume strip in Personalize if you want it in the library. Tablets and wider displays keep the tab bar at the top. On TV, Down from the selected Home tab goes to the primary reading action. Down from the selected Notebook tab reaches Highlights.
