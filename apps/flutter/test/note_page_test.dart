@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/notebook/page_desk.dart';
 import 'package:wordperch_playground/data/notebook/page_writer.dart';
 import 'package:wordperch_playground/domain/notebook/block.dart';
+import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/notebook/page/picture.dart';
 import 'package:wordperch_playground/reader/notebook/page/tools.dart';
 import 'package:wordperch_playground/reader/notebook/page/view.dart';
@@ -131,6 +132,25 @@ void main() {
       expect(tools.bottom, lessThanOrEqualTo(884 - 336));
       expect(field.bottom, lessThan(tools.top));
       expect(field.top, greaterThan(59 + 44));
+    });
+  });
+
+  testWidgets('a notice stays off the line being typed', (tester) async {
+    await open(tester, 'long', (tour, desk) async {
+      final lines = find.textContaining('Line 5.', findRichText: true);
+      await tester.tapAt(tester.getCenter(lines.first));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tour.settle(20);
+      toast(tester.element(find.byType(PageTools)), 'Your place changed.');
+      await tour.settle(20);
+      final notice = tester.getRect(find.text('Your place changed.'));
+      final field = tester.getRect(find.byType(EditableText));
+      expect(notice.overlaps(field), isFalse);
+      expect(
+        notice.bottom,
+        lessThan(tester.getRect(find.byType(PageTools)).top),
+      );
+      expect(notice.top, greaterThan(59 + 44));
     });
   });
 

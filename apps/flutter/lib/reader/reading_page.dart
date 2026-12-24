@@ -826,7 +826,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         body: '',
       );
       if (mounted) {
-        toast(context, context.words.readerOriginalHighlighted);
+        toastUnseen(context, context.words.readerOriginalHighlighted);
         await r.refreshMarks();
       }
     } on Object catch (e) {
@@ -1011,6 +1011,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           ? null
           : () => close(destination: widget.about),
       write: widget.session.api.isDisplay ? null : _write,
+      review: !_canAsk
+          ? null
+          : (
+              found: (chapter) =>
+                  hasReview(widget.session, widget.book, chapter),
+              open: (context, chapter) =>
+                  showReview(context, widget.session, widget.book, chapter),
+            ),
     ),
   );
 
