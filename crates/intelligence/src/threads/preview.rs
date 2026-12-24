@@ -1,6 +1,7 @@
 use rusqlite::{Connection, OptionalExtension as _, named_params};
 use wordperch_core::thrown::Start;
 use wordperch_core::utf16;
+use wordperch_intelligence_api::rules::plain::first_line;
 use wordperch_intelligence_api::rules::titles::{CARD, NO_ANSWER, about_data, preview};
 use wordperch_intelligence_api::spaces::Fence;
 use wordperch_store::Result;
@@ -87,11 +88,7 @@ pub(super) fn line(db: &Connection, thread: &str, at: Option<&Fence>) -> Result<
         return answered(db, &newest).map(Some);
     }
     if !newest.newest {
-        let asked = utf16::lines(&newest.text)
-            .into_iter()
-            .map(utf16::trim)
-            .find(|line| !line.is_empty());
-        return Ok(asked.map(|line| utf16::take(line, 160).into_owned()));
+        return Ok(first_line(&newest.text).map(|line| utf16::take(&line, 160).into_owned()));
     }
     match last(db, thread, at, true)? {
         Some(answer) => answered(db, &answer).map(Some),

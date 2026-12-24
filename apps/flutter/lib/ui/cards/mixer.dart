@@ -184,7 +184,7 @@ class _Fader extends StatelessWidget {
       builder: (context, box) {
         void pick(double x) {
           final next = (x / box.maxWidth).clamp(0.0, 1.0);
-          if ((next * 10).round() != (level * 10).round()) Haptics.select();
+          if ((next * 10).round() != (level * 10).round()) Haptics.selection();
           change(next);
         }
 

@@ -168,6 +168,7 @@ pub struct Ledger {
     pub items: Vec<String>,
     pub kept: usize,
     pub used: Vec<Used>,
+    pub pictures: Vec<Value>,
 }
 
 impl Ledger {

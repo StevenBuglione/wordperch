@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../ui/adaptive.dart';
+import '../front/library_page.dart';
 import '../library_grid.dart';
 import '../library_session.dart';
 import '../shelves.dart';
@@ -46,7 +48,9 @@ class LibraryTab extends StatelessWidget {
             enabled: !route.searching,
             child: HeroMode(
               enabled: !route.searching,
-              child: LibraryGrid(session, open, read: read),
+              child: displayOf(context).mobile && !displayOf(context).short
+                  ? FrontLibrary(session, open, read: read)
+                  : LibraryGrid(session, open, read: read),
             ),
           ),
         )

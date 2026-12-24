@@ -140,8 +140,9 @@ class _BookActions extends State<BookActions> {
                 ),
               GlassMenuItem(
                 () => save('next', !next),
-                next ? 'Remove from Read next' : w.clientReadNext,
+                w.clientReadNext,
                 Icons.playlist_add,
+                checked: next ? true : null,
               ),
               if (manage)
                 GlassMenuItem.submenu(
@@ -199,7 +200,6 @@ class _BookActions extends State<BookActions> {
                   ],
                   body: widget.session.reader.canAsk && manage ? privacy : null,
                 ),
-                null,
                 GlassMenuItem(
                   report,
                   w.clientReportABookIssue,

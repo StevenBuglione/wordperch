@@ -450,6 +450,7 @@ class _Options extends StatelessWidget {
         },
         size: tv ? 64 : 44,
         flat: !tv,
+        menu: true,
       ),
     );
   }

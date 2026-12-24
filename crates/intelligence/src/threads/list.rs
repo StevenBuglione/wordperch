@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use rusqlite::{Connection, ToSql, named_params};
 use serde_json::json;
 use wordperch_core::utf16;
+use wordperch_intelligence_api::rules::plain::plain_line;
 use wordperch_intelligence_api::spaces::Fence;
 use wordperch_store::Result;
 
@@ -137,18 +138,54 @@ fn found(
 
 fn matching(text: &str, q: &str) -> Option<String> {
     let wanted = q.to_lowercase();
-    let line = utf16::lines(text)
-        .into_iter()
-        .map(utf16::trim)
-        .find(|line| line.to_lowercase().contains(&wanted))?;
+    let holds = |line: &str| line.to_lowercase().contains(&wanted);
+    let lines = utf16::lines(text);
+    let line = lines
+        .iter()
+        .map(|line| plain_line(line))
+        .find(|line| holds(line))
+        .or_else(|| lines.iter().find(|line| holds(line)).map(|line| plain_line(line)))
+        .filter(|line| !line.is_empty())?;
     let low = line.to_lowercase();
     let at = low
         .find(&wanted)
         .and_then(|at| low.get(..at))
         .map_or(0, |b| b.chars().count());
     if at + wanted.chars().count() <= FOUND_LINE {
-        return Some(utf16::take(line, FOUND_LINE).into_owned());
+        return Some(utf16::take(&line, FOUND_LINE).into_owned());
     }
     let rest: String = line.chars().skip(at.saturating_sub(60)).collect();
     Some(format!("…{}", utf16::take(rest.trim_start(), FOUND_LINE - 1)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_match_shows_the_line_without_its_marks() {
+        let answer = "## The keepers\n\n- **Mara** minds *The Lantern Road* [1]\n- Bell sleeps";
+        let found = |q: &str| matching(answer, q);
+        assert_eq!(found("lantern").as_deref(), Some("Mara minds The Lantern Road"));
+        assert_eq!(found("mara minds").as_deref(), Some("Mara minds The Lantern Road"));
+        assert_eq!(found("KEEPERS").as_deref(), Some("The keepers"));
+        assert_eq!(found("ferry"), None);
+    }
+
+    #[test]
+    fn a_match_far_into_a_line_starts_near_it() {
+        let answer = format!("*{}the lamp went out* at last.", "Mara waited. ".repeat(30));
+        let line = matching(&answer, "lamp").unwrap();
+        assert!(
+            line.starts_with('…') && line.ends_with("the lamp went out at last."),
+            "{line}"
+        );
+        assert!(!line.contains('*'));
+    }
+
+    #[test]
+    fn a_match_inside_a_link_shows_its_words() {
+        let answer = "See [the quay](https://example.test/harbour).";
+        assert_eq!(matching(answer, "harbour").as_deref(), Some("See the quay."));
+    }
 }

@@ -3,7 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/phone_transport.dart';
 import 'artwork.dart';
+import 'chapter_name.dart';
 import 'components.dart';
+import 'held_bar.dart';
+import 'held_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_options.dart';
@@ -17,12 +20,14 @@ class MiniPlayer extends ShelfPlayer {
     this.session,
     this.item,
     this.open, {
+    required this.choose,
     super.key,
     this.collapse = 0,
   });
   final LibrarySession session;
   final ListeningItem item;
   final ValueChanged<Rect?> open;
+  final ValueChanged<HeldMove> choose;
   void expand() => open(null);
   final double collapse;
   bool get compact => collapse == 1;
@@ -30,8 +35,14 @@ class MiniPlayer extends ShelfPlayer {
   @override
   String get listeningBook => item.book.id;
   @override
-  Widget atCollapse(double fraction) =>
-      MiniPlayer(session, item, open, key: key, collapse: fraction);
+  Widget atCollapse(double fraction) => MiniPlayer(
+    session,
+    item,
+    open,
+    choose: choose,
+    key: key,
+    collapse: fraction,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +64,7 @@ class MiniPlayer extends ShelfPlayer {
       tag: ('listening', item.book.id),
       child: BookCover(session, item.book, portrait ? 35 : height - 14),
     );
-    Widget row() => SizedBox(
+    Widget row({VoidCallback? choices, bool jacket = true}) => SizedBox(
       height: height,
       child: ListenableBuilder(
         listenable: p,
@@ -120,7 +131,10 @@ class MiniPlayer extends ShelfPlayer {
                             ? 7
                             : 10,
                         children: [
-                          cover,
+                          if (jacket)
+                            cover
+                          else
+                            const SizedBox(width: 35 * .675, height: 35),
                           Expanded(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -148,7 +162,7 @@ class MiniPlayer extends ShelfPlayer {
                                     1.35)
                                   Flexible(
                                     child: text(
-                                      w.libraryChapter(p.r.section + 1),
+                                      chapterLine(w, p.r) ?? '',
                                       tv
                                           ? 19
                                           : d.short
@@ -172,6 +186,7 @@ class MiniPlayer extends ShelfPlayer {
                     ),
                     first: tv,
                     grow: false,
+                    held: choices,
                   ),
                 ),
                 if (!d.mobile)
@@ -208,12 +223,27 @@ class MiniPlayer extends ShelfPlayer {
       ),
     );
     if (portrait) {
-      return PlayerLift(
-        session,
-        item,
+      return HeldBar(
+        HeldBook.listening(session, item),
+        inset: 13,
+        row: row(jacket: false),
+        bar: (choices) => PlayerLift(
+          session,
+          item,
+          open: open,
+          row: row(choices: choices),
+          collapse: collapse,
+        ),
+        carriesCover: true,
+        lifted: (lift) => LiftedPlayer(
+          session,
+          item,
+          frame: lift.frame,
+          collapse: collapse,
+          held: lift,
+        ),
         open: open,
-        row: row(),
-        collapse: collapse,
+        choose: choose,
       );
     }
     return _Lift(

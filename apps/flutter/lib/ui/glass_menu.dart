@@ -6,48 +6,22 @@ import 'access_scope.dart';
 import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'growing_menu.dart';
+import 'hold_slide.dart';
+import 'menu_item.dart';
+import 'menu_look.dart';
 import 'menu_placement.dart';
 import 'menu_pull.dart';
+import 'menu_rows.dart';
+import 'menu_source.dart';
 import 'motion.dart';
 import 'press.dart';
+import 'submenu.dart';
 import 'tokens.dart';
 import 'tones.dart';
 import 'typography.dart';
 import 'wp_glyph.dart';
 
-class GlassMenuItem<T> {
-  const GlassMenuItem(
-    this.value,
-    this.label,
-    this.icon, {
-    this.checked,
-    this.destructive = false,
-    this.detail,
-  }) : submenu = null,
-       body = null,
-       onEnter = null,
-       onExit = null;
-  const GlassMenuItem.submenu(
-    this.label,
-    this.icon,
-    this.submenu, {
-    this.body,
-    this.onEnter,
-    this.onExit,
-  }) : value = null,
-       checked = null,
-       detail = null,
-       destructive = false;
-  final Widget? body;
-  final VoidCallback? onEnter, onExit;
-  final T? value;
-  final List<GlassMenuItem<T>?>? submenu;
-  final String label;
-  final IconData? icon;
-  final bool? checked;
-  final bool destructive;
-  final String? detail;
-}
+export 'menu_item.dart';
 
 Future<T?> showGlassMenu<T>(
   BuildContext context, {
@@ -56,13 +30,15 @@ Future<T?> showGlassMenu<T>(
   AlignmentDirectional origin = AlignmentDirectional.topEnd,
   double width = 286,
   String? heading,
+  List<GlassMenuItem<T>> top = const [],
 }) {
   return showGlassPopover<T>(
     context,
     dismiss: dismiss,
     origin: origin,
-    width: width,
-    builder: (_) => GlassMenuChoices(items, origin: origin, heading: heading),
+    width: displayOf(context).mobile ? MenuLook.widthOf(context) : width,
+    builder: (_) =>
+        GlassMenuChoices(items, origin: origin, heading: heading, top: top),
   );
 }
 
@@ -72,31 +48,101 @@ class GlassMenuChoices<T> extends StatefulWidget {
     this.origin = AlignmentDirectional.topEnd,
     this.heading,
     this.choose,
+    this.top = const [],
     super.key,
   });
   final ValueChanged<T>? choose;
   final List<GlassMenuItem<T>?> items;
+  final List<GlassMenuItem<T>> top;
   final AlignmentDirectional origin;
   final String? heading;
   @override
   State<GlassMenuChoices<T>> createState() => _ChoicesState<T>();
 }
 
-class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
+class _ChoicesState<T> extends State<GlassMenuChoices<T>>
+    with
+        TickerProviderStateMixin,
+        OpensSubmenu<GlassMenuChoices<T>, GlassMenuItem<T>> {
   final parents = <GlassMenuItem<T>>[];
   void back() {
     parents.last.onExit?.call();
     setState(parents.removeLast);
   }
 
+  void pick(GlassMenuItem<T> item) {
+    if (item.submenu != null) {
+      item.onEnter?.call();
+      setState(() => parents.add(item));
+    } else if (widget.choose case final choose?) {
+      choose(item.value as T);
+    } else {
+      Navigator.pop(context, item.value);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (displayOf(context).mobile) return phone(context);
     final current = parents.lastOrNull;
+    return moving(context, wide(context, current), current);
+  }
+
+  void goBack() {
+    inside?.onExit?.call();
+    leave();
+  }
+
+  void goOut() {
+    if (ModalRoute.isCurrentOf(context) != true) return;
+    inside?.onExit?.call();
+    Navigator.pop(context);
+  }
+
+  Widget phone(BuildContext context) {
+    final rows = MenuRows(
+      widget.items,
+      top: widget.top,
+      heading: widget.heading,
+      choose: pick,
+      enter: (item, row) {
+        item.onEnter?.call();
+        enter(item, row);
+      },
+    );
+    if (!widget.items.any((item) => item?.submenu != null)) return rows;
+    return PopScope<Object?>(
+      canPop: !within,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && mounted && within) goBack();
+      },
+      child: withSubmenu(
+        rows,
+        back: goBack,
+        out: goOut,
+        rows: (_) {
+          final current = widget.items.nonNulls.firstWhere(
+            (item) => item.label == inside?.label,
+            orElse: () => inside!,
+          );
+          return MenuRows(
+            current.submenu!,
+            inside: current,
+            turned: step,
+            back: goBack,
+            choose: pick,
+          );
+        },
+      ),
+    );
+  }
+
+  Widget wide(BuildContext context, GlassMenuItem<T>? current) {
     final tv = televisionOf(context);
     final warning = Theme.of(context).colorScheme.error;
     final items = current?.submenu ?? widget.items;
     final initial = tv ? items.whereType<GlassMenuItem<T>>().firstOrNull : null;
-    final content = IconTheme.merge(
+    return IconTheme.merge(
       data: IconThemeData(color: Tones.of(context).ink),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -146,16 +192,7 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
                 checked: item.checked,
                 child: Press(
                   item.label,
-                  () {
-                    if (item.submenu != null) {
-                      item.onEnter?.call();
-                      setState(() => parents.add(item));
-                    } else if (widget.choose case final choose?) {
-                      choose(item.value as T);
-                    } else {
-                      Navigator.pop(context, item.value);
-                    }
-                  },
+                  () => pick(item),
                   Container(
                     constraints: BoxConstraints(minHeight: tv ? 74 : 48),
                     padding: const EdgeInsets.symmetric(
@@ -213,6 +250,13 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
         ],
       ),
     );
+  }
+
+  Widget moving(
+    BuildContext context,
+    Widget content,
+    GlassMenuItem<T>? current,
+  ) {
     if (!widget.items.any((item) => item?.submenu != null)) return content;
     return PopScope<Object?>(
       canPop: current == null,
@@ -270,12 +314,13 @@ Future<T?> showGlassPopover<T>(
   return openMenu<T>(
     context,
     dismiss: dismiss,
+    grows: true,
     source: source,
     leaving: leaving,
-    barrier: AccessScope.opaque(context)
-        ? Colors.black54
-        : phone
+    barrier: phone
         ? Colors.transparent
+        : AccessScope.opaque(context)
+        ? Colors.black54
         : origin.y > 0
         ? Colors.black12
         : Colors.black26,
@@ -390,7 +435,7 @@ class _PanelState extends State<GlassMenuPanel> {
           ? SingleChildScrollView(
               primary: true,
               physics: const ClampingScrollPhysics(),
-              padding: const EdgeInsets.all(8),
+              padding: EdgeInsets.all(phone ? MenuLook.inset : 8),
               child: Builder(builder: widget.builder),
             )
           : Builder(builder: widget.builder),
@@ -406,11 +451,13 @@ class _PanelState extends State<GlassMenuPanel> {
         covers: widget.source != null,
       ),
       child: phone
-          ? GrowingMenu(
-              widget.animation,
-              start,
-              source: widget.source,
-              child: choices,
+          ? SlideArea(
+              child: GrowingMenu(
+                widget.animation,
+                start,
+                source: widget.source,
+                child: choices,
+              ),
             )
           : GlassMenuReveal(animation, child: choices),
     );

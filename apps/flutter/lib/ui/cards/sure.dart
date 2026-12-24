@@ -28,7 +28,7 @@ class _SureDialState extends State<SureDial> {
 
   void answer(bool yes) {
     final right = widget.claims[at].flag('real') == yes;
-    Haptics.commit();
+    Haptics.set();
     setState(() {
       said = yes;
       record.add((sure, right));
@@ -63,7 +63,7 @@ class _SureDialState extends State<SureDial> {
       final step = (next * 20).round();
       if (step != turned) {
         turned = step;
-        Haptics.select();
+        Haptics.selection();
       }
       setState(() => sure = step / 20);
     }

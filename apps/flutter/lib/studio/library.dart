@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -103,7 +104,10 @@ class StudioLibrary {
   String _text(String title, int index) => index == 0 && novel != null
       ? novel!.text(title)
       : sampleChapter(title, _line(index));
-  static const _refs = 'abcdefghij';
+  static final _refs = [
+    ...'abcdefghij'.split(''),
+    for (var i = 10; i < 200; i++) 'c$i',
+  ];
   final _wordCounts = <(int, bool, int), List<int>>{};
   List<int> _chapterWords(int index) => _wordCounts.putIfAbsent(
     (index, focusPractice && index == 0, titles.length),
@@ -803,18 +807,25 @@ class StudioLibrary {
         );
       }
       if (path.endsWith('/debrief')) {
-        const start = 'The crossing\n\n';
+        final chapter = int.parse(r.url.queryParameters['chapter'] ?? '1');
+        final title = titles[chapter - 1], words = _text(title, i);
+        final parts = words.split('\n\n');
+        final part = parts[math.min(chapter, parts.length - 1)];
+        final quote = chapter == 1 && words.contains(b.line)
+            ? b.line
+            : RegExp(r'^.+?[.?!”](?=\s|$)').stringMatch(part) ?? part;
+        final start = words.indexOf(quote);
         final names = i == 0 ? ['Mara', 'Jory'] : <String>[];
         return jsonReply({
           'met': names,
           'moments': [
             {
-              'title': 'The crossing',
+              'title': title,
               'kind': 'passage',
-              'quote': b.line,
-              'href': 'a',
-              'start': start.length,
-              'end': start.length + b.line.length,
+              'quote': quote,
+              'href': _refs[chapter - 1],
+              'start': start,
+              'end': start + quote.length,
               'names': names,
             },
           ],
@@ -847,6 +858,7 @@ class StudioLibrary {
                 'chapter': j + 1,
                 'index': j,
                 'title': title,
+                'depth': ?novel?.depth(title),
                 'words': _chapterWords(i)[j],
                 'minutes': const ReadingPace().minutes(
                   _chapterWords(i)[j],
@@ -954,11 +966,13 @@ class StudioLibrary {
     }
     if (path.endsWith('/markup')) {
       final href = request.url.queryParameters['href'];
-      final section = href?.length == 1 ? _refs.indexOf(href!) : -1;
+      final section = href == null ? -1 : _refs.indexOf(href);
       return jsonReply({
         'href': href,
         'marks': [
-          if (section >= 0 && layout == null)
+          if (section >= 0 && layout == null && novel != null)
+            ...novel!.marks(titles[section])
+          else if (section >= 0 && layout == null)
             {
               'kind': 'heading',
               'level': 1,
@@ -1028,6 +1042,7 @@ class StudioLibrary {
             {
               'href': _refs[j],
               'title': titles[j],
+              'depth': ?novel?.depth(titles[j]),
               'chapter': j + 1,
               'index': j,
               'words': _chapterWords(i)[j],

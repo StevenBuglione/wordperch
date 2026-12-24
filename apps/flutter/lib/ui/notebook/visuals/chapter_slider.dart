@@ -60,7 +60,7 @@ class _ChapterSliderState extends State<ChapterSlider>
   void _go(int chapter) {
     final next = chapter.clamp(widget.first, widget.last);
     if (next == widget.chapter) return;
-    Haptics.select();
+    Haptics.selection();
     widget.turn(next);
   }
 

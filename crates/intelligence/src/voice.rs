@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use rusqlite::Connection;
 use wordperch_store::{Error, Result};
 
@@ -7,6 +9,7 @@ use wordperch_intelligence_api::rules::catch_up::Since;
 use wordperch_intelligence_api::rules::recap::{latest_sitting, timed};
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::voice::Place;
+use wordperch_intelligence_api::voice::pictures::{Loads, Sketches};
 use wordperch_intelligence_api::voice::session::Ahead;
 use wordperch_providers_api::task::KNOWN;
 
@@ -245,6 +248,10 @@ pub fn starts<C: crate::Config>(db: &Connection, reader: &str, book: &str) -> Re
         db, reader, &edition,
     )?;
     Ok(reach.place().is_some_and(|place| place.whole || place.offset > 0))
+}
+
+pub fn sketches(loads: Loads) -> Arc<dyn Sketches> {
+    Arc::new(stage::Writing::new(loads))
 }
 
 pub fn ahead<C: crate::Config>(db: &Connection, reader: &str, edition: &str) -> Result<Ahead> {

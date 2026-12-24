@@ -20,7 +20,10 @@ class PageToned extends StatelessWidget {
           child: child,
           builder: (context, child) {
             if (reader.focus || reader.listening) return child!;
-            final paper = PageTone.of(reader).palette(context).background;
+            final paper = PageTone.of(
+              context,
+              reader,
+            ).palette(context).background;
             final tone = pageControlsTone(context, paper);
             return ToneScope(
               tone,

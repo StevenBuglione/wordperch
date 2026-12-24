@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from browser import expect, sync_playwright
 from flutter_motion import BEGIN, END, report
-from flutter_reader import accessible, button
+from flutter_reader import accessible, button, find_all_books
 from large_library import BOOKS, ROOT, installed
 
 SIZE = (402, 874)
@@ -124,7 +124,9 @@ def journey(browser, origin, cookie, depth, shots):
     page.goto(origin + "/reader/#/library")
     page.reload()
     accessible(page)
-    books = tap(page, button(page, "Books"))
+    expect(button(page, "Sort and view")).to_be_visible(timeout=15000)
+    heading, turns = find_all_books(page)
+    books = tap(page, heading)
     page.wait_for_timeout(800)
     page.close()
 
@@ -133,6 +135,10 @@ def journey(browser, origin, cookie, depth, shots):
     shelf = Shelf(page)
     page.goto(origin + "/reader/#/library")
     page.wait_for_timeout(5000)
+    page.mouse.move(SIZE[0] * .5, SIZE[1] * .5)
+    for _ in range(turns):
+        page.mouse.wheel(0, 240)
+        page.wait_for_timeout(80)
     page.mouse.click(*books)
     page.wait_for_timeout(1500)
     shot(page, "books-top")

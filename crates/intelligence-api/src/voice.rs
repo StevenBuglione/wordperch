@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use wordperch_core::db::Db;
 use wordperch_core::utf16;
 pub mod acts;
+pub mod pictures;
 pub mod purpose;
 pub mod session;
 
@@ -224,6 +225,7 @@ pub trait VoiceCalls<D: Db, I: Hosts<D>> {
     ) -> Result<Since, D::Failure>;
     fn starts<C: Config<D>>(db: &D::Conn, reader: &str, book: &str) -> Result<bool, D::Failure>;
     fn ahead<C: Config<D>>(db: &D::Conn, reader: &str, edition: &str) -> Result<session::Ahead, D::Failure>;
+    fn sketches(loads: pictures::Loads) -> std::sync::Arc<dyn pictures::Sketches>;
     fn receipt(db: &D::Conn, reader: &str, id: &str, now: i64) -> Result<Receipt, D::Failure>;
     fn undo<C: Config<D>>(db: &D::Conn, reader: &str, id: &str, now: i64) -> Result<Receipt, D::Failure>;
 }

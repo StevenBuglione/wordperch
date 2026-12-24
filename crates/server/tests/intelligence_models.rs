@@ -445,10 +445,8 @@ async fn a_conversations_prose_streams_onto_its_task() {
                     title: "Where did Mara row?".into(),
                     question: "Where did Mara row?".into(),
                     history: History::default(),
-                    about: None,
-                    known: None,
                     passages: brief.excerpts.clone(),
-                    aloud: None,
+                    ..Chat::default()
                 };
                 models::prose(asked, runner.chat::<Domains, _>(&choice, chat, Some(OP)).await)
             }),
@@ -504,10 +502,7 @@ async fn a_chat_without_a_book_is_answered_and_its_receipt_names_none() {
             }],
             left_out: 0,
         },
-        about: None,
-        known: None,
-        passages: Vec::new(),
-        aloud: None,
+        ..Chat::default()
     };
     let written = runner.chat::<Domains, _>(&choice, chat, Some(OP)).await.unwrap();
     assert_ne!(written.text, "");

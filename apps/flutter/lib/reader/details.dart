@@ -12,6 +12,7 @@ import '../kit.dart';
 import '../ui/clear_top.dart';
 import '../ui/faded_glass.dart';
 import '../ui/glass_menu.dart';
+import '../ui/menu_look.dart';
 import '../ui/riding_title.dart';
 import '../ui/small_title.dart';
 import '../ui/top_row.dart';
@@ -54,6 +55,7 @@ class BookDetails extends StatefulWidget {
     required this.listen,
     this.navigation,
     this.dock,
+    this.saved,
     super.key,
   });
   final LibrarySession session;
@@ -63,6 +65,7 @@ class BookDetails extends StatefulWidget {
   final BookAction listen;
   final PrimaryBar Function(BuildContext)? navigation;
   final ShelfPlayer? dock;
+  final Future<void>? saved;
   @override
   State<BookDetails> createState() => _BookDetails();
 }
@@ -77,6 +80,7 @@ class _BookDetails extends State<BookDetails> {
   int chapterTries = 0;
   late Future<Details> view = load();
   Future<Details> load() async {
+    await widget.saved;
     final details = Details.fromJson(
       await widget.session.catalog.details(widget.book.id),
     );
@@ -186,7 +190,7 @@ class _BookDetails extends State<BookDetails> {
             trigger,
             dismiss: context.words.commonClose,
             origin: AlignmentDirectional.topEnd,
-            width: 302,
+            width: MenuLook.widthOf(context),
             builder: (_) =>
                 BookActions(widget.session, widget.book, compact: true),
           )
@@ -495,6 +499,7 @@ class _BookDetails extends State<BookDetails> {
         Icons.more_horiz,
         () => menu(anchor),
         flat: true,
+        menu: true,
       ),
     ),
   );

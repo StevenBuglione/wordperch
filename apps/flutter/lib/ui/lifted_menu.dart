@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'adaptive.dart';
 import 'glass_menu.dart';
 import 'growing_menu.dart';
+import 'menu_look.dart';
 import 'motion.dart';
 import 'page_blur.dart';
 import 'tokens.dart';
@@ -15,6 +17,7 @@ Future<T?> showLiftedMenu<T>(
   required List<GlassMenuItem<T>?> items,
   required Widget lifted,
   double width = 250,
+  Color? ground,
   EdgeInsets room = const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
 }) {
   final anchor = context.findRenderObject()! as RenderBox;
@@ -30,6 +33,7 @@ Future<T?> showLiftedMenu<T>(
   return openMenu<T>(
     context,
     dismiss: dismiss,
+    grows: true,
     barrier: Colors.transparent,
     page: (context, animation, _) => ToneScope(
       tones,
@@ -39,6 +43,7 @@ Future<T?> showLiftedMenu<T>(
         animation,
         width: width,
         items: items,
+        ground: ground ?? tones.raised,
         child: lifted,
       ),
     ),
@@ -52,12 +57,14 @@ class _Lifted<T> extends StatelessWidget {
     this.animation, {
     required this.width,
     required this.items,
+    required this.ground,
     required this.child,
   });
   final Rect place;
   final EdgeInsets room;
   final Animation<double> animation;
   final double width;
+  final Color ground;
   final List<GlassMenuItem<T>?> items;
   final Widget child;
 
@@ -119,7 +126,7 @@ class _Lifted<T> extends StatelessWidget {
                 scale: 1 + .02 * t,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: tone.raised,
+                    color: ground,
                     borderRadius: BorderRadius.circular(UiCorner.lifted),
                     boxShadow: [
                       BoxShadow(
@@ -138,7 +145,7 @@ class _Lifted<T> extends StatelessWidget {
         GlassMenuPanel(
           rest,
           AlignmentDirectional.topStart,
-          width,
+          displayOf(context).mobile ? MenuLook.widthOf(context) : width,
           animation,
           (_) => GlassMenuChoices(items, origin: AlignmentDirectional.topStart),
         ),

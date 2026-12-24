@@ -206,7 +206,7 @@ class _ThinkingDeskState extends State<ThinkingDesk> {
             ? null
             : (_) => setState(() {
                 held = null;
-                if (groupAt(spots[i]!) != null) Haptics.select();
+                if (groupAt(spots[i]!) != null) Haptics.selection();
                 widget.moved();
               }),
         child: AnimatedRotation(

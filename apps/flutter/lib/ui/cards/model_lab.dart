@@ -77,7 +77,7 @@ class _ModelLabState extends State<ModelLab>
   });
 
   void run() {
-    Haptics.commit();
+    Haptics.press();
     reset();
     setState(() {
       running = true;
@@ -96,7 +96,6 @@ class _ModelLabState extends State<ModelLab>
       if (clock > 1) {
         clock = 0;
         engine.step();
-        Haptics.select();
         setState(() {
           round++;
           trail.add(engine.value);
@@ -307,8 +306,11 @@ class _Guess extends StatelessWidget {
       LayoutBuilder(
         builder: (context, box) {
           void pick(double dy) {
-            Haptics.select();
-            change?.call((1 - dy / 118).clamp(.02, .98));
+            final next = (1 - dy / 118).clamp(.02, .98);
+            if ((next * 20).round() != (value * 20).round()) {
+              Haptics.selection();
+            }
+            change?.call(next);
           }
 
           return Semantics(

@@ -89,6 +89,18 @@ class HomeStatus extends StatelessWidget {
   );
 }
 
+Future<void> openOwnerLibraries(
+  BuildContext context,
+  LibrarySession session,
+) async {
+  await showPage<void>(
+    context,
+    OwnerPage(session.access, reader: true, initial: OwnerPlace.libraries.path),
+    location: ReaderLocation.admin,
+  );
+  session.refresh();
+}
+
 class LibraryNotice extends StatelessWidget {
   const LibraryNotice(
     this.session, {
@@ -212,18 +224,12 @@ class LibraryNotice extends StatelessWidget {
             gap(12),
           ],
           if (admin) ...[
-            action(w.libraryAddBooks, Icons.add, () async {
-              await showPage<void>(
-                context,
-                OwnerPage(
-                  session.access,
-                  reader: true,
-                  initial: OwnerPlace.libraries.path,
-                ),
-                location: ReaderLocation.admin,
-              );
-              session.refresh();
-            }, primary: true),
+            action(
+              w.libraryAddBooks,
+              Icons.add,
+              () => openOwnerLibraries(context, session),
+              primary: true,
+            ),
             gap(12),
           ],
           GlassSurface(

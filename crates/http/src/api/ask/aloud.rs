@@ -36,6 +36,7 @@ pub(in crate::api) async fn aloud<S: Services>(
         known: None,
         passages: Vec::new(),
         aloud: Some(question.aloud),
+        drawing: None,
     };
     let Some(book) = about.book.as_deref() else {
         return Ok(talk(api, reader, chat, turned).await?.text);

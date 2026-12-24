@@ -49,15 +49,8 @@ void main() {
       await t.settle();
       expect(look(tester, find.text('Continue Reading').hitTestable()), since);
       await t.tap('Search');
-      expect(look(tester, heading('Suggestions')), since);
-      await tester.enterText(find.byType(TextField).hitTestable(), 'orchard');
-      await t.settle();
-      await tester.enterText(find.byType(TextField).hitTestable(), '');
-      await t.settle();
-      expect(look(tester, heading('Recent searches')), since);
-      await t.tap('Clear');
-      expect(heading('Recent searches'), findsNothing);
-      expect(find.text('orchard'), findsNothing);
+      final browse = look(tester, heading('Browse your library'));
+      expect((browse.edge, browse.size), (since.edge, since.size));
     }, screen: screen);
   });
 
@@ -66,8 +59,11 @@ void main() {
   ) async {
     for (final page in ['Books', 'Series', 'Authors']) {
       await PhoneTour.run(tester, (t) async {
-        await t.tap('Library');
-        await t.tap(page);
+        if (page == 'Books') {
+          await t.allBooks();
+        } else {
+          await t.steps(['Library', page]);
+        }
         expect(heading(page), findsOneWidget, reason: page);
         expect(heading('Library'), findsNothing, reason: page);
         expect(backs(), 1, reason: page);

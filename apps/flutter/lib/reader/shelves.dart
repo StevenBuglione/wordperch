@@ -7,7 +7,6 @@ import '../domain/home_rows.dart';
 import '../domain/home_shape.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
-import 'artwork.dart';
 import 'catch_up.dart';
 import 'collections/arrange.dart';
 import 'collections/shelf_index.dart';
@@ -25,6 +24,7 @@ import 'page_arrival.dart';
 import 'page_top.dart';
 import 'phone_chrome.dart';
 import 'plugins/views.dart';
+import 'shelf_cover.dart';
 import 'shelf_navigation.dart';
 
 typedef BookAction = void Function(CatalogBook book);
@@ -341,22 +341,12 @@ class _BookShelf extends State<BookShelf> {
       final byline = bylineFor(book);
       if (widget.seriesBook != null) {
         final selected = widget.seriesBook == book.id;
-        final child = Stack(
-          children: [
-            BookCover(widget.session, book, height, dimmed: selected),
-            Positioned(
-              left: 6,
-              bottom: 6,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: pane(fill: Colors.black87),
-                child: Text(
-                  book.volumeNumber ?? '${i + 1}',
-                  style: type(d.couch ? 24 : onPhone(context, 13, 14)),
-                ),
-              ),
-            ),
-          ],
+        final child = VolumeCover(
+          widget.session,
+          book,
+          height,
+          book.volumeNumber ?? '${i + 1}',
+          selected: selected,
         );
         return Align(
           alignment: AlignmentDirectional.topStart,
@@ -385,41 +375,12 @@ class _BookShelf extends State<BookShelf> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Stack(
-                children: [
-                  if (widget.linkJackets)
-                    linkedJacket(
-                      context,
-                      BookCover(widget.session, book, height),
-                    )
-                  else
-                    BookCover(widget.session, book, height),
-                  if (book.percent > 0 && row.builtIn == 'also')
-                    Positioned(
-                      left: phone ? 9 : 0,
-                      right: phone ? 9 : 0,
-                      bottom: phone ? 9 : 0,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(4),
-                          boxShadow: phone
-                              ? const [
-                                  BoxShadow(
-                                    color: Colors.black45,
-                                    blurRadius: 6,
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: LinearProgressIndicator(
-                          value: (book.percent / 100).clamp(0.0, 1.0),
-                          backgroundColor: Colors.black54,
-                          color: Colors.white,
-                          borderRadius: phone ? BorderRadius.circular(4) : null,
-                        ),
-                      ),
-                    ),
-                ],
+              ShelfCover(
+                widget.session,
+                book,
+                height,
+                linked: widget.linkJackets,
+                progress: book.percent > 0 && row.builtIn == 'also',
               ),
               gap(8),
               text(

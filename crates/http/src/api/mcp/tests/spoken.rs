@@ -104,6 +104,7 @@ impl VoiceAgent for Mouth {
             thread: behind.thread,
             id: behind.id,
             live: Some(behind.tools),
+            drawing: None,
             passage: self.abilities.tools.then(|| talk.context.clone()),
             spoken: true,
             bare: false,

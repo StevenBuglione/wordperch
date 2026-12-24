@@ -121,7 +121,7 @@ class _NewAccountPageState extends State<NewAccountPage> {
       setState(() => proven = true);
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
-      Haptics.commit();
+      Haptics.success();
     }
     setState(() {
       busy = false;

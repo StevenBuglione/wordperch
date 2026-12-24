@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/answers/answer.dart';
+import 'package:wordperch_playground/reader/answers/card.dart';
 import 'package:wordperch_playground/reader/answers/keep.dart';
 import 'package:wordperch_playground/reader/answers/marks.dart';
 import 'package:wordperch_playground/reader/answers/passage.dart';
@@ -15,6 +16,7 @@ import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/studio/chat_preview/server.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
+import 'package:wordperch_playground/ui/glass_surface.dart';
 
 import 'support/phone_tour.dart';
 
@@ -187,6 +189,54 @@ void main() {
     });
   });
 
+  testWidgets('a picture sits between the words, and the marks stay in order', (
+    tester,
+  ) async {
+    await answered(tester, 'card', (tour, desk) async {
+      final words = find.byType(AnswerProse);
+      expect(words, findsNWidgets(2));
+      final picture = find.byType(PictureCard);
+      expect(top(tester, picture), greaterThan(top(tester, words.first)));
+      expect(top(tester, words.last), greaterThan(top(tester, picture)));
+      await tester.tap(find.byType(SourceMark).last);
+      await tour.settle();
+      expect(
+        find.textContaining('The tide had turned', findRichText: true),
+        findsWidgets,
+      );
+    });
+  });
+
+  for (final (scale, told) in [(1.0, findsNothing), (2.0, findsOneWidget)]) {
+    testWidgets('a picture says its words in large text, $scale', (
+      tester,
+    ) async {
+      await answered(tester, 'card', textScale: scale, (tour, desk) async {
+        final picture = tester.widget<PictureCard>(find.byType(PictureCard));
+        expect(find.text('${picture.moment['plain']}'), told);
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
+
+  testWidgets('another chat goes by its name and a cut quote opens whole', (
+    tester,
+  ) async {
+    await answered(tester, 'earlier', (tour, desk) async {
+      expect(find.text('Who keeps the lamp at…'), findsOneWidget);
+      expect(find.text('Another chat'), findsNothing);
+      await tester.tap(find.byType(SourceMark).last);
+      await tour.settle();
+      expect(
+        find.textContaining(
+          'the lamp and turned the wick down',
+          findRichText: true,
+        ),
+        findsWidgets,
+      );
+    }, coming: true);
+  });
+
   testWidgets('a reference opens at once with Reduce Motion', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
@@ -333,4 +383,39 @@ void main() {
       });
     });
   });
+
+  for (final keyboard in [0.0, 336.0]) {
+    testWidgets('Keeping an answer says so just above the message box, '
+        'keyboard at $keyboard', (tester) async {
+      await answered(tester, 'recap', (tour, desk) async {
+        if (keyboard > 0) {
+          await tester.tap(find.byType(EditableText).last);
+          tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+          addTearDown(tester.view.resetViewInsets);
+          await tour.settle(30);
+        }
+        final keep = find.byType(KeepAnswer).hitTestable();
+        expect(keep, findsWidgets);
+        await tester.tap(keep.last);
+        await tour.settle(20);
+        final notice = tester.getRect(
+          find
+              .ancestor(
+                of: find.text('In your notebook'),
+                matching: find.byType(GlassSurface),
+              )
+              .first,
+        );
+        final box = tester.getRect(
+          find
+              .ancestor(
+                of: find.byType(EditableText).last,
+                matching: find.byType(GlassSurface),
+              )
+              .first,
+        );
+        expect(box.top - notice.bottom, inInclusiveRange(4, 24));
+      });
+    });
+  }
 }

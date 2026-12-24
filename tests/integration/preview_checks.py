@@ -141,11 +141,14 @@ def web(engines):
                 go("Home" if device.get("is_mobile") else "Back")
                 button("Search").wait_for()
                 go("Library")
-                go("More filters")
-                for option in ("Authors", "Series"):
-                    button(option).wait_for()
-                p.keyboard.press("Escape")
-                p.wait_for_timeout(550)
+                if device.get("is_mobile"):
+                    button("Sort and view").wait_for()
+                else:
+                    go("More filters")
+                    for option in ("Authors", "Series"):
+                        button(option).wait_for()
+                    p.keyboard.press("Escape")
+                    p.wait_for_timeout(550)
                 assert p.evaluate("crossOriginIsolated")
                 go("Chats")
                 # A phone whose reader has no AI account shows a button to connect one where the box would be.

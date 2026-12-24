@@ -1,0 +1,75 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/widgets.dart';
+
+import 'hold_slide.dart';
+
+class HoldMenu extends StatefulWidget {
+  const HoldMenu({
+    required this.open,
+    required this.child,
+    this.after,
+    super.key,
+  });
+  final VoidCallback? open;
+  final Duration? after;
+  final Widget child;
+
+  @override
+  State<HoldMenu> createState() => _HoldMenuState();
+}
+
+class _HoldMenuState extends State<HoldMenu> {
+  HoldSlide? _slide;
+  int? _pointer;
+
+  void _hold(LongPressStartDetails touch) {
+    final pointer = _pointer;
+    if (pointer != null) HoldSlide.keepTouch(context, pointer);
+    _slide = HoldSlide(context, touch.globalPosition);
+    widget.open?.call();
+  }
+
+  void _letGo(LongPressEndDetails touch) {
+    _slide?.release(touch.globalPosition);
+    _slide = null;
+  }
+
+  @override
+  void dispose() {
+    _slide?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final holds = widget.open != null;
+    return Listener(
+      onPointerDown: holds ? (touch) => _pointer = touch.pointer : null,
+      onPointerCancel: holds ? (_) => _slide?.cancel() : null,
+      child: RawGestureDetector(
+        excludeFromSemantics: true,
+        gestures: {
+          if (holds)
+            LongPressGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  LongPressGestureRecognizer
+                >(
+                  () => LongPressGestureRecognizer(
+                    duration: widget.after,
+                    debugOwner: this,
+                  ),
+                  (press) => press
+                    ..onLongPressStart = _hold
+                    ..onLongPressMoveUpdate = ((touch) =>
+                        _slide?.move(touch.globalPosition))
+                    ..onLongPressEnd = _letGo
+                    ..gestureSettings = MediaQuery.maybeGestureSettingsOf(
+                      context,
+                    ),
+                ),
+        },
+        child: widget.child,
+      ),
+    );
+  }
+}

@@ -115,7 +115,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
       return null;
     });
     if (!removed || !mounted) return;
-    toast(context, w.marketRemoved(item.name_));
+    toastUnseen(context, w.marketRemoved(item.name_));
     if (!shop.powers.browse) {
       Navigator.pop(context);
       return;

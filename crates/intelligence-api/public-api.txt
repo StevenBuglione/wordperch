@@ -21,7 +21,7 @@ assistant::asking::trait AskingCalls< D : Db , I : Hosts < D > >::fn record_ask 
 assistant::history::trait HistoryCalls< D : Db , I : Hosts < D > >
 assistant::history::trait HistoryCalls< D : Db , I : Hosts < D > >::fn clear_history (db : & D :: Conn , principal : & str) -> Result < () , D :: Failure >
 assistant::history::trait HistoryCalls< D : Db , I : Hosts < D > >::fn forget_operations (db : & D :: Conn , principal : & str , operations : & [String]) -> Result < () , D :: Failure >
-assistant::models::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Chat { pub title : String , pub question : String , pub history : History , pub about : Option < String > , pub known : Option < String > , pub passages : Vec < String > , pub aloud : Option < wordperch_providers_api :: task :: Aloud > , }
+assistant::models::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Chat { pub title : String , pub question : String , pub history : History , pub about : Option < String > , pub known : Option < String > , pub passages : Vec < String > , pub aloud : Option < wordperch_providers_api :: task :: Aloud > , pub drawing : Option < wordperch_providers_api :: task :: Drawing > , }
 assistant::models::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Filled { pub answer : Value , pub usage : Usage , }
 assistant::models::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Form { pub task : & 'static str , pub title : String , pub written : Written , pub passages : Vec < String > , pub operation : String , }
 assistant::models::const TIDY: & str
@@ -55,6 +55,8 @@ assistant::offer::# [derive (Debug , Clone , PartialEq , Eq , serde :: Serialize
 assistant::offer::trait OfferCalls< D : Db , I : Hosts < D > >
 assistant::offer::trait OfferCalls< D : Db , I : Hosts < D > >::fn offer (model : & str , bound : & Bound < '_ >) -> Offer
 assistant::offer::trait OfferCalls< D : Db , I : Hosts < D > >::fn session (reader : & str , display : bool , verifier : & [u8]) -> String
+assistant::pictures::fn citation (picture : & Value) -> Option < Part >
+assistant::pictures::fn with_pictures (mut answer : Answer , pictures : & [Value]) -> Answer
 assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >
 assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >::fn behind < C : Config < D > > (db : & D :: Conn , principal : & str , book : & str) -> Result < bool , D :: Failure >
 assistant::scope::trait ScopeCalls< D : Db , I : Hosts < D > >::fn read_scope < C : Config < D > > (db : & D :: Conn , principal : & str , edition : & str , book : & str) -> Result < Scope , D :: Failure >
@@ -258,6 +260,9 @@ rules::pages::impl Pages::fn new (scope : & Scope) -> Self
 rules::pages::impl Pages::fn of (& self , scope : & Scope , names : & NameIndex , wanted : impl Fn (& str) -> bool) -> Vec < Slice >
 rules::pages::impl Pages::fn place (& self , scope : & Scope , passage : usize , at : usize) -> Option < (i32 , f64) >
 rules::pages::impl Pages::fn share (& self , chapter : & ChapterSize) -> f64
+rules::plain::fn first_line (text : & str) -> Option < String >
+rules::plain::fn last_line (text : & str) -> Option < String >
+rules::plain::fn plain_line (line : & str) -> String
 rules::recap::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct RecapScopes { pub up_to : Option < i32 > , pub current : Option < RecapBoundary > , pub since : Option < RecapBoundary > , pub people : Vec < String > , }
 rules::recap::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct RecapBoundary { pub from : i32 , pub to : i32 , pub title : Option < String > , }
 rules::recap::const SITTING_GAP_SECONDS: i64
@@ -390,7 +395,7 @@ spaces::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Kind { Inter
 spaces::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Subject { Message , Title , Item , }
 spaces::# [derive (Debug , Clone , Copy)] pub struct Lesson < 'a > { pub text : & 'a str , pub kind : Kind , pub replaces : Option < & 'a str > , }
 spaces::# [derive (Debug , Clone , Copy)] pub struct Reading < 'a > { pub chat : & 'a str , pub message : Option < i32 > , pub offset : i32 , pub before : Option < i32 > , pub page : i32 , }
-spaces::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ledger { pub reader : String , pub thread : String , pub question : String , pub cites : Vec < Cite > , pub items : Vec < String > , pub kept : usize , pub used : Vec < Used > , }
+spaces::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ledger { pub reader : String , pub thread : String , pub question : String , pub cites : Vec < Cite > , pub items : Vec < String > , pub kept : usize , pub used : Vec < Used > , pub pictures : Vec < Value > , }
 spaces::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Shelf { pub known : Vec < Known > , pub later : i64 , pub archived_chats : i64 , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Space { Book (String) , }
 spaces::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub message : String , pub thread : String , pub text : String , pub chapter : Option < i64 > , pub created_at : i64 , }
@@ -773,6 +778,10 @@ voice::fn place_valid (href : & str , offset : i32) -> bool
 voice::fn string (object : & Map < String , Value > , name : & str) -> Option < String >
 voice::fn whole (object : & Map < String , Value > , name : & str) -> Option < i32 >
 voice::impl Pages::fn read (object : & Map < String , Value > , follows : bool) -> Self
+voice::pictures::# [derive (Debug , Clone)] pub struct Loaded { pub scope : Scope , pub title : String , pub ahead : Ahead , }
+voice::pictures::pub type Loads = Box < dyn Fn () -> Option < Loaded > + Send + Sync > ;
+voice::pictures::trait Sketches
+voice::pictures::trait Sketches::fn pictures (& self) -> Vec < Value >
 voice::purpose::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Purpose { CatchUp , Remember , }
 voice::purpose::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Recap { pub purpose : Purpose , pub words : String , }
 voice::purpose::const NOTHING_READ: & str
@@ -823,5 +832,6 @@ voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn near < C : Config < D > 
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn passage < C : Config < D > > (db : & D :: Conn , reader : & str , book : & str , href : & str , offset : i32 ,) -> Result < String , D :: Failure >
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn receipt (db : & D :: Conn , reader : & str , id : & str , now : i64) -> Result < Receipt , D :: Failure >
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn since < C : Config < D > > (db : & D :: Conn , reader : & str , edition : & str , place : & Place , scope : & Scope ,) -> Result < Since , D :: Failure >
+voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn sketches (loads : pictures :: Loads) -> std :: sync :: Arc < dyn pictures :: Sketches >
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn starts < C : Config < D > > (db : & D :: Conn , reader : & str , book : & str) -> Result < bool , D :: Failure >
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn undo < C : Config < D > > (db : & D :: Conn , reader : & str , id : & str , now : i64) -> Result < Receipt , D :: Failure >

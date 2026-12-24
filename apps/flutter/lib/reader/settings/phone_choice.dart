@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/glass_menu.dart';
+import '../../ui/menu_look.dart';
+import '../../ui/menu_note.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'heading.dart';
@@ -31,6 +33,7 @@ class PhoneChoice<T> extends StatelessWidget {
     label,
     value: values[current] ?? fallback,
     disclosure: !local,
+    menu: local,
     trailing: local
         ? WpGlyph(
             Icons.unfold_more,
@@ -63,7 +66,7 @@ Future<T?> pickPreference<T>(
   if (local) {
     return showGlassPopover<T>(
       context,
-      width: 286,
+      width: MenuLook.widthOf(context),
       origin: AlignmentDirectional.topEnd,
       dismiss: context.words.commonClose,
       builder: (c) => Column(
@@ -79,17 +82,7 @@ Future<T?> pickPreference<T>(
                 checked: current == choice.key,
               ),
           ], heading: title),
-          if (help != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-              child: text(
-                help,
-                14,
-                color: Tones.of(c).secondary,
-                height: 1.28,
-                phone: PhoneText.second,
-              ),
-            ),
+          if (help != null) MenuNote(help),
         ],
       ),
     );

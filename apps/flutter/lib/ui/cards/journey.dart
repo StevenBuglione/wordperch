@@ -185,7 +185,7 @@ class _JourneyState extends State<Journey> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () {
-            Haptics.select();
+            Haptics.press();
             setState(() => whole = !whole);
           },
           child: Padding(

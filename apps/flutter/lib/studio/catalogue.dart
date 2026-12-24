@@ -52,6 +52,12 @@ class SampleCatalogue {
   static int seriesId(String name) => 12 + _series.indexOf(name);
   static int _finished(List<Json> titles) =>
       titles.where((b) => b['status'] == 'finished').length;
+  static String _standing(List<Json> titles) =>
+      titles.any((b) => b['status'] == 'reading')
+      ? 'reading'
+      : _finished(titles) == titles.length
+      ? 'finished'
+      : 'unread';
   static List<Json> _ordered(List<Json> titles) => [
     for (final entry in groupBy(titles, (book) => book['seriesId']).entries)
       ...entry.key == null
@@ -65,6 +71,11 @@ class SampleCatalogue {
   ) => [
     for (final group in source.values)
       if (matches(group['name'] as String))
-        {...group, 'books': (group['books'] as List<Json>).length},
+        {
+          ...group,
+          'books': (group['books'] as List<Json>).length,
+          'covers': (group['books'] as List<Json>).take(3).toList(),
+          'status': _standing(group['books'] as List<Json>),
+        },
   ];
 }

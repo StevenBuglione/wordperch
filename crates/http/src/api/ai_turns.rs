@@ -5,7 +5,7 @@ use wordperch_intelligence_api::tasks::model::{ToolCall, ToolState};
 use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::tools::{Offers, Tool, Tools as _};
 use wordperch_mcp_api::turn::{
-    self, Asked, Live, LivePages, OpenPage, Said, Sight, Soon, ToolEvent, TurnBudget, TurnFor, Unmet, Wrote,
+    self, Asked, Drawing, Live, LivePages, OpenPage, Said, Sight, Soon, ToolEvent, TurnBudget, TurnFor, Unmet, Wrote,
 };
 use wordperch_providers_api::BoxFuture;
 use wordperch_providers_api::turns::{Limit, Opened, TURN_SECONDS, ToolFn, Turn, Turns, Used};
@@ -85,7 +85,7 @@ impl LivePages for OnScreen {
     }
 }
 
-fn live(tools: &Arc<dyn LiveTools>) -> Live {
+fn drawing(tools: &Arc<dyn LiveTools>) -> Drawing {
     let listed = tools.offered().into_iter().map(|tool| Tool {
         name: tool.name,
         title: tool.title,
@@ -95,8 +95,8 @@ fn live(tools: &Arc<dyn LiveTools>) -> Live {
         idempotent: !tool.changes,
         removes: false,
     });
-    let (asked, asking) = (Arc::clone(tools), Arc::clone(tools));
-    Live {
+    let asked = Arc::clone(tools);
+    Drawing {
         tools: listed.collect(),
         call: Arc::new(move |name, arguments| {
             let told = asked.call(name, arguments).map_err(|unmet| Unmet {
@@ -105,6 +105,15 @@ fn live(tools: &Arc<dyn LiveTools>) -> Live {
             })?;
             Ok(serde_json::json!({ "message": told }).to_string())
         }),
+    }
+}
+
+fn live(tools: &Arc<dyn LiveTools>) -> Live {
+    let asking = Arc::clone(tools);
+    let Drawing { tools: listed, call } = drawing(tools);
+    Live {
+        tools: listed,
+        call,
         question: Arc::new(move || {
             let saved = asking.question();
             Box::pin(async move {
@@ -143,7 +152,7 @@ fn shown<S: Services>(event: ToolEvent) -> ToolCall {
         "list_chats" | "read_chat" | "forget" | "read_page" | "change_page" | "link_pages" | "undo_page_change" => {
             false
         }
-        "write_page" => name == "title",
+        "write_page" | "show" => name == "title",
         _ => true,
     };
     let args = event.args.iter().filter(|(name, _)| told(name));
@@ -172,6 +181,7 @@ impl<S: Services> Turns for Desk<S> {
             return Opened::default();
         };
         let live = turn.live.as_ref().map(live);
+        let drawing = turn.drawing.as_ref().filter(|_| turn.book.is_some()).map(drawing);
         let may_act = turn.spoken || turn.live.is_none();
         let tools = turn.live;
         let reaches = |book: &str| api.floor.reaches(&turn.reader, book);
@@ -185,7 +195,9 @@ impl<S: Services> Turns for Desk<S> {
             passage: turn.passage.is_some(),
             pages: turn.thread.is_some() || live.is_some(),
         });
-        names.extend(live.iter().flat_map(|live| live.tools.iter().map(|tool| tool.name)));
+        let extra = live.iter().map(|live| &live.tools);
+        let extra = extra.chain(drawing.iter().map(|drawing| &drawing.tools));
+        names.extend(extra.flatten().map(|tool| tool.name));
         let budget = match (turn.bare, turn.spoken) {
             (true, _) => NOTHING,
             (false, true) => TALK,
@@ -197,6 +209,7 @@ impl<S: Services> Turns for Desk<S> {
             thread: turn.thread,
             turn: turn.id,
             live,
+            drawing,
             passage: turn.passage,
             spoken: turn.spoken,
             acts,
