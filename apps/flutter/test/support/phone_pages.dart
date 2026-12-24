@@ -38,6 +38,7 @@ import 'package:wordperch_playground/reader/tab_settings.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 
 import 'backup_pages.dart';
+import 'front_library.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'phone_tour.dart';
@@ -131,8 +132,17 @@ Future<void> _chooseMusic(PhoneTour tour) async {
   await tour.settle(20);
 }
 
-PhonePage _tabs(String name, List<String> steps, {String state = 'owner'}) =>
-    PhonePage(name, (tour) => tour.steps(steps), state: state);
+PhonePage _tabs(
+  String name,
+  List<String> steps, {
+  String state = 'owner',
+  Map<String, Object> replies = const {},
+}) => PhonePage(
+  name,
+  (tour) => tour.steps(steps),
+  state: state,
+  replies: replies,
+);
 
 const _older = 'All highlights and notes';
 
@@ -299,7 +309,22 @@ final phonePages = <PhonePage>[
     (t) => t.show(const Scaffold(body: HomeOutline(HomeShape()))),
   ),
   _tabs('Library', ['Library']),
-  _tabs('Books', ['Library', 'Books']),
+  _tabs(
+    'A full Library',
+    ['Library'],
+    replies: {'*': FrontServer(FrontServer.shelf(1200)).call},
+  ),
+  _tabs(
+    'A small Library',
+    ['Library'],
+    replies: {'*': FrontServer(FrontServer.shelf(4)).call},
+  ),
+  _tabs(
+    'An empty Library',
+    ['Library'],
+    replies: {'*': FrontServer(const []).call},
+  ),
+  PhonePage('Books', (t) => t.allBooks()),
   _tabs('Search', ['Search']),
   _link('Search results', ['search', 'river']),
   _link('Authors', ['authors']),

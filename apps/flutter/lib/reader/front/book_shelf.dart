@@ -1,0 +1,227 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/catalog.dart';
+import '../../kit.dart';
+import '../artwork.dart';
+import '../cover_press.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import '../shelves.dart';
+import 'parts.dart';
+import 'reading_length.dart';
+import 'seated_cover.dart';
+
+class ShelfGrid extends StatelessWidget {
+  const ShelfGrid(
+    this.session,
+    this.books,
+    this.open, {
+    this.across = 3,
+    super.key,
+  });
+  final LibrarySession session;
+  final List<CatalogBook> books;
+  final BookAction open;
+  final int across;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final columns = giantText(context) ? 2 : across;
+        final cell = (box.maxWidth - 18 * (columns - 1)) / columns;
+        return Column(
+          spacing: across == 2 ? 28 : 22,
+          children: [
+            for (var row = 0; row < books.length; row += columns)
+              Row(
+                crossAxisAlignment: across == 2
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.end,
+                spacing: 18,
+                children: [
+                  for (final book in books.skip(row).take(columns))
+                    SizedBox(
+                      width: cell,
+                      child: _GridBook(
+                        session,
+                        book,
+                        open,
+                        cell,
+                        named: across == 2,
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class _GridBook extends StatelessWidget {
+  const _GridBook(
+    this.session,
+    this.book,
+    this.open,
+    this.cell, {
+    required this.named,
+  });
+  final LibrarySession session;
+  final CatalogBook book;
+  final BookAction open;
+  final double cell;
+  final bool named;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      CoverPress(
+        session,
+        book,
+        [book.title, ?book.author, ?bookStanding(context, book)].join(', '),
+        () => open(book),
+        linkedCover(
+          context,
+          book.id,
+          SeatedCover(session, CoverRef.of(book), cell * 1.5, widest: cell),
+        ),
+        radius: UiCorner.small,
+      ),
+      gap(8),
+      ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (named) ...[
+              text(
+                book.title,
+                PhoneText.second.size,
+                lines: 2,
+                tracking: -.2,
+                height: 1.2,
+              ),
+              gap(1),
+            ],
+            SizedBox(
+              height: MediaQuery.textScalerOf(context).scale(13) * 1.3,
+              child: book.status == 'reading'
+                  ? Center(child: PlaceLine(book.percent))
+                  : text(
+                      (named ? book.author : bookStanding(context, book)) ?? '',
+                      PhoneText.note.size,
+                      lines: 1,
+                      color: quiet(context),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+String? bookStanding(BuildContext context, CatalogBook book) =>
+    switch (book.status) {
+      'finished' => context.words.libraryFilterFinished,
+      'reading' => context.words.libraryPercentRead(book.percent),
+      _ => readingLength(context, book),
+    };
+
+class ShelfRow extends StatelessWidget {
+  const ShelfRow(
+    this.session,
+    this.book,
+    this.open, {
+    this.last = false,
+    super.key,
+  });
+  final LibrarySession session;
+  final CatalogBook book;
+  final BookAction open;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final standing = book.status == 'reading'
+        ? '${book.percent}%'
+        : bookStanding(context, book);
+    final large = largeText(context);
+    return CoverPress(
+      session,
+      book,
+      [book.title, ?book.author, ?bookStanding(context, book)].join(', '),
+      () => open(book),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+        child: Row(
+          spacing: 12,
+          children: [
+            SizedBox(
+              width: 50,
+              height: 86,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SeatedCover(session, CoverRef.of(book), 66, widest: 48),
+              ),
+            ),
+            Expanded(
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 86),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  border: last ? null : Border(bottom: hairline(context)),
+                ),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          text(
+                            book.title,
+                            PhoneText.body.size,
+                            lines: large ? 4 : 2,
+                            tracking: -.35,
+                            height: 1.2,
+                          ),
+                          for (final line in [
+                            ?book.author,
+                            if (large) ?standing,
+                          ]) ...[
+                            gap(2),
+                            text(
+                              line,
+                              PhoneText.second.size,
+                              lines: large ? 2 : 1,
+                              color: quiet(context),
+                              tracking: -.2,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (standing case final note? when !large)
+                      text(
+                        note,
+                        PhoneText.second.size,
+                        color: quiet(context),
+                        tracking: -.2,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      radius: UiCorner.cell,
+      grow: false,
+    );
+  }
+}

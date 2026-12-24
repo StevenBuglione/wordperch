@@ -66,8 +66,11 @@ void main() {
   ) async {
     for (final page in ['Books', 'Series', 'Authors']) {
       await PhoneTour.run(tester, (t) async {
-        await t.tap('Library');
-        await t.tap(page);
+        if (page == 'Books') {
+          await t.allBooks();
+        } else {
+          await t.steps(['Library', page]);
+        }
         expect(heading(page), findsOneWidget, reason: page);
         expect(heading('Library'), findsNothing, reason: page);
         expect(backs(), 1, reason: page);

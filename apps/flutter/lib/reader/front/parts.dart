@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
 
 Color quiet(BuildContext context) => Tones.of(context).secondary;
 
@@ -255,3 +256,11 @@ class BesideOrBelow extends StatelessWidget {
           ],
         );
 }
+
+String grouped(BuildContext context, int count) {
+  final mark = Localizations.localeOf(context).languageCode == 'es' ? '.' : ',';
+  return '$count'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => mark);
+}
+
+String bookCount(BuildContext context, int count) =>
+    context.words.libraryBookCount(count, grouped(context, count));

@@ -46,6 +46,7 @@ const _drawnCorners = {
   'lib/reader/artwork.dart': 'a cover',
   'lib/reader/cover_press.dart': 'a cover',
   'lib/reader/chats/cover.dart': 'a cover',
+  'lib/reader/front/seated_cover.dart': 'a cover',
   'lib/reader/cover_wall.dart': 'a cover',
   'lib/reader/note_list.dart': 'a cover',
   'lib/reader/notebook/page/line.dart': 'a cover',

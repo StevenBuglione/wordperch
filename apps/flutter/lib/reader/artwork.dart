@@ -13,15 +13,18 @@ import 'device_style.dart';
 import 'library_session.dart';
 import 'page_glow.dart';
 
-Widget linkedJacket(BuildContext context, BookCover cover, {Key? key}) {
+Widget linkedJacket(BuildContext context, BookCover cover, {Key? key}) =>
+    linkedCover(context, cover.book.id, cover, key: key);
+
+Widget linkedCover(BuildContext context, String id, Widget cover, {Key? key}) {
   if (MediaQuery.disableAnimationsOf(context)) return cover;
   final chrome = context.dependOnInheritedWidgetOfExactType<CollectionChrome>();
   final source = chrome?.jacketSource;
   final route = key == null ? null : ModalRoute.of(context);
   final opening = route is BookRoute ? route : null;
   return Hero(
-    key: key ?? chrome?.sourceKey(cover.book.id),
-    tag: source == null ? ('featured', cover.book.id) : (source, cover.book.id),
+    key: key ?? chrome?.sourceKey(id),
+    tag: source == null ? ('featured', id) : (source, id),
     transitionOnUserGestures: true,
     curve: opening == null ? Curves.fastOutSlowIn : Curves.linear,
     createRectTween:
