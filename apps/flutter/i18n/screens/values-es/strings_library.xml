@@ -579,4 +579,14 @@
     <string name="library_genre">Género</string>
     <string name="library_written">Escrito</string>
     <string name="library_choose_way">Mantén pulsado para elegir cómo leer</string>
+    <string name="library_recent">Recientes</string>
+    <string name="library_clear_recent">Borrar recientes</string>
+    <string name="library_browse_yours">Explora tu biblioteca</string>
+    <string name="library_kind_book">Libro</string>
+    <string name="library_kind_author">Autor</string>
+    <string name="library_kind_series">Serie</string>
+    <string name="library_best_match">%1$s, mejor resultado</string>
+    <string name="library_also_matching">También coinciden</string>
+    <string name="library_in_your_highlights">En tus subrayados</string>
+    <string name="library_read_now">Leer</string>
 </resources>

@@ -87,6 +87,20 @@ List<FactCell> seriesFacts(
       ),
     if (series.genres.firstOrNull case final genre?)
       (label: words.libraryGenre, value: genre, note: null),
+    if (order.volumes
+            .where(
+              (v) => v.book != null && ratingName(context, v.book!) != null,
+            )
+            .lastOrNull
+        case final rated?)
+      (
+        label: words.libraryShelfRuleRating,
+        value: ratingName(context, rated.book!)!,
+        note: switch (rated.spoken) {
+          final number? => words.libraryVolume(number),
+          null => rated.book!.title,
+        },
+      ),
   ];
 }
 

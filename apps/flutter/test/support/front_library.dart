@@ -12,7 +12,9 @@ class FrontServer {
     this.own = false,
     this.series = const ['The Quiet Coast', 'The Harbour'],
     this.saga = const {},
+    this.found = const {},
   });
+  final Map<String, Object?> found;
   final Map<String, Object?> saga;
   final bool own;
   final List<String> series;
@@ -117,6 +119,13 @@ class FrontServer {
       }),
       'me/shelves' => _json({'mine': <Object>[], 'shared': <Object>[]}),
       'me/lists' => _json({'lists': <Object>[]}),
+      'search' => _json({'query': query['query'] ?? '', ...found}),
+      _ when path.startsWith('books/') && path.split('/').length == 2 => _json({
+        'book': {
+          ...books.firstWhere((b) => b['id'] == path.substring(6)),
+          'coverPath': '/x',
+        },
+      }),
       _ when path.startsWith('series/') => _json({
         'id': Uri.decodeComponent(path.substring(7)),
         'name': Uri.decodeComponent(path.substring(7)),
