@@ -55,7 +55,7 @@ fn a_refused_picture_takes_no_key_and_three_are_the_most() {
         .call("show", &invented.to_string())
         .map_err(|unmet| unmet.reason);
     assert_eq!(refused, Err("quote_not_found"));
-    assert!(writing.pictures().is_empty());
+    assert_eq!(writing.pictures(), Vec::<Value>::new());
     for (at, name) in ["one", "two", "three"].into_iter().enumerate() {
         let told = writing.call("show", &drawn(name, "Jory")).unwrap();
         assert!(told.contains(&format!("[p{}]", at + 1)), "{told}");

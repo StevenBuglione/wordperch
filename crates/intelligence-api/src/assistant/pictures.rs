@@ -92,7 +92,7 @@ fn written(text: &str) -> Option<Part> {
     (!utf16::is_blank(text)).then(|| Part::Text { text: text.to_owned() })
 }
 
-fn split(text: &str, pictures: &mut Vec<Option<Value>>) -> Vec<Part> {
+fn split(text: &str, pictures: &mut [Option<Value>]) -> Vec<Part> {
     let (bare, keys) = without_keys(text);
     if bare == text {
         return vec![Part::Text { text: bare }];
@@ -140,9 +140,9 @@ pub fn with_pictures(mut answer: Answer, pictures: &[Value]) -> Answer {
     let cited = pictures.iter().filter_map(citation);
     let added: Vec<Part> = forgotten.into_iter().chain(cited).collect();
     parts.splice(end..end, added);
-    answer.line = parts.iter().find_map(|part| match part {
-        Part::Text { text } => opening(text),
-        _ => None,
+    answer.line = parts.iter().find_map(|part| {
+        let Part::Text { text } = part else { return None };
+        opening(text)
     });
     answer.parts = parts;
     answer
@@ -161,11 +161,16 @@ mod tests {
 
     fn laid(text: &str, pictures: &[Value]) -> Vec<String> {
         let answer = with_pictures(chat_parts(text.to_owned()), pictures);
-        let said = answer.parts.into_iter().map(|part| match part {
-            Part::Text { text } => text,
-            Part::Card { data, .. } => format!("<{}>", data["surface"].as_str().unwrap()),
-            Part::Citation { chapter, .. } => format!("({})", chapter.unwrap()),
-            other => format!("{other:?}"),
+        let said = answer.parts.into_iter().map(|part| {
+            if let Part::Text { text } = part {
+                text
+            } else if let Part::Card { data, .. } = &part {
+                format!("<{}>", data["surface"].as_str().unwrap())
+            } else if let Part::Citation { chapter, .. } = part {
+                format!("({})", chapter.unwrap())
+            } else {
+                format!("{part:?}")
+            }
         });
         said.collect()
     }
@@ -234,17 +239,11 @@ mod tests {
         let mut answer = chat_parts("Mara waits.".to_owned());
         answer.parts.push(Part::FollowUps { items: Vec::new() });
         let answer = with_pictures(answer, &[picture("web")]);
-        let kinds: Vec<&str> = answer.parts.iter().map(kind).collect();
-        assert_eq!(kinds, ["text", "card", "followups"]);
-    }
-
-    fn kind(part: &Part) -> &'static str {
-        match part {
-            Part::Text { .. } => "text",
-            Part::Card { .. } => "card",
-            Part::FollowUps { .. } => "followups",
-            _ => "other",
-        }
+        let laid = answer.parts.as_slice();
+        assert!(
+            matches!(laid, [Part::Text { .. }, Part::Card { .. }, Part::FollowUps { .. }]),
+            "{laid:?}"
+        );
     }
 
     #[test]
