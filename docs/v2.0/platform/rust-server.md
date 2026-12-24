@@ -281,6 +281,13 @@ Prefetching the next book and evicting originals within the owner's cap run afte
 - **At start**, interrupted runs are put back up to their attempt limit. Finished jobs are deleted after a week and failures after a month, at start and hourly.
 - **The minute sweep**: expired study jobs deleted, stopped runs failed or blocked, AI receipts still open after 15 minutes ended `unknown`, and ended receipts older than 30 days deleted.
 
+### The server at a glance
+
+`GET /admin/glance` (`crates/http/src/api/glance.rs`) answers everything the first page of a server shows: alerts and those put off, unread messages, problems, people, open invitations, books, music folders, plugins, backups and the server's clock. Only an admin may ask. It names no reader and says nothing about what anyone reads.
+
+- **The next backup** is the first minute the nightly rule (`jobs::backup::due`) would start one, not a fixed hour. It rests after a try the way the rule does.
+- **A missed night** is one that ended more than 20 hours after the last backup that worked. That can be a finished backup job whose files were deleted since, so deleting a backup never counts as missing a night. Finished jobs go after a week; without any trace left the answer is null.
+
 ### Backups
 
 With [storage set up](backup-storage.md), the newest one is then encrypted and copied there.

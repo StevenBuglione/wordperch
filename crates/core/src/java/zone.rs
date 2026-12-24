@@ -197,6 +197,10 @@ fn timestamp(seconds: i64) -> Timestamp {
     Timestamp::from_second(held).unwrap_or(Timestamp::UNIX_EPOCH)
 }
 
+pub fn system_zone() -> Option<String> {
+    TimeZone::system().iana_name().map(str::to_owned)
+}
+
 pub fn system_offset(seconds: i64) -> i32 {
     TimeZone::system().to_offset(timestamp(seconds)).seconds()
 }

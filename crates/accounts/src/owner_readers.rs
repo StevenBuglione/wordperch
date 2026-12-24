@@ -29,10 +29,16 @@ pub fn counts(db: &Connection, now: i64) -> Result<Counts> {
     let devices = db.query_row_cached("SELECT count(*) FROM display_device WHERE expires_at>?", [now], |row| {
         row.get(0)
     })?;
+    let invited = db.query_row_cached(
+        "SELECT count(*) FROM account_invitation WHERE existing_reader IS NULL AND expires_at>?",
+        [now],
+        |row| row.get(0),
+    )?;
     Ok(Counts {
         origin: source.map(|(_, origin)| origin),
         readers,
         devices,
+        invited,
     })
 }
 

@@ -4,9 +4,9 @@ use super::access::Manner;
 use super::table::{intelligence, pages, segment};
 use super::{
     Api, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant, automations,
-    backups, books, catalog, copies, covers, detail, diagnostics, home, jobs, library_setup, limit, marketplace, mcp,
-    metadata, music, note_pages, opds, owner, plugins, push, readers, reading, reading_apps, signed_in, speech, study,
-    study_ops, updates, voice,
+    backups, books, catalog, copies, covers, detail, diagnostics, glance, home, jobs, library_setup, limit,
+    marketplace, mcp, metadata, music, note_pages, opds, owner, plugins, push, readers, reading, reading_apps,
+    signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -108,6 +108,7 @@ pub(super) enum Linked {
     Backups(backups::Route),
     Copies(copies::Route),
     Alerts(alerts::Route),
+    Glance(glance::Route),
     Diagnostics(diagnostics::Route),
     Update(updates::Route),
 }
@@ -411,6 +412,9 @@ fn administered(method: &Method, local: &str) -> Found {
             .is_some_and(|rest| rest.starts_with("diagnostics"))
     }) {
         return Found::of(diagnostics::route(method, local).map(|route| Route::Linked(Linked::Diagnostics(route))));
+    }
+    if local == "admin/glance" {
+        return Found::of(glance::route(method, local).map(|route| Route::Linked(Linked::Glance(route))));
     }
     if local.starts_with("admin/alerts") {
         return Found::of(alerts::route(method, local).map(|route| Route::Linked(Linked::Alerts(route))));

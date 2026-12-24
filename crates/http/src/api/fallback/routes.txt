@@ -271,6 +271,8 @@ health
             (method:POST) *
           restore
             (method:POST) *
+        glance
+          (method:GET) *
         alerts
           (method:GET) *
           {id}

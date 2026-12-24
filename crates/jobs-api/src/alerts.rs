@@ -81,6 +81,8 @@ pub trait Alerts<D: Db> {
     fn set_aside(db: &D::Conn, now: i64) -> Result<Vec<Finding>, D::Error>;
     fn snooze(db: &D::Conn, kind: AlertKind, subject: &str, until: i64) -> Result<bool, D::Error>;
     fn failed_backup(db: &D::Conn) -> Result<Option<i64>, D::Error>;
+    fn finished_backup(db: &D::Conn) -> Result<Option<i64>, D::Error>;
+    fn tried_nightly(db: &D::Conn) -> Result<Option<i64>, D::Error>;
     fn release(db: &D::Conn) -> Result<Option<KnownRelease>, D::Error>;
     fn keep_release(db: &D::Conn, release: &KnownRelease) -> Result<(), D::Error>;
 }

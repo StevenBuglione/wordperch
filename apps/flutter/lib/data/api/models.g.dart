@@ -17365,6 +17365,114 @@ final class ServerDiagnostics {
   };
 }
 
+final class ServerGlance {
+  const ServerGlance({
+    required this.alerts,
+    required this.setAside,
+    required this.messages,
+    required this.problems,
+    required this.people,
+    required this.invited,
+    required this.books,
+    required this.musicFolders,
+    required this.plugins,
+    required this.backups,
+    required this.clock,
+  });
+
+  factory ServerGlance.fromJson(Json json) => ServerGlance(
+    alerts: switch (json['alerts']) { final v? => [for (final e in v as List) ServerAlert.fromJson(e as Json)], _ => throw const FormatException('alerts') },
+    setAside: switch (json['setAside']) { final v? => [for (final e in v as List) ServerAlert.fromJson(e as Json)], _ => throw const FormatException('setAside') },
+    messages: switch (json['messages']) { final v? => (v as num).toInt(), _ => throw const FormatException('messages') },
+    problems: switch (json['problems']) { null => null, final v => (v as num).toInt() },
+    people: switch (json['people']) { final v? => (v as num).toInt(), _ => throw const FormatException('people') },
+    invited: switch (json['invited']) { final v? => (v as num).toInt(), _ => throw const FormatException('invited') },
+    books: switch (json['books']) { null => null, final v => (v as num).toInt() },
+    musicFolders: switch (json['musicFolders']) { null => null, final v => (v as num).toInt() },
+    plugins: switch (json['plugins']) { final v? => (v as num).toInt(), _ => throw const FormatException('plugins') },
+    backups: switch (json['backups']) { final v? => ServerGlanceBackups.fromJson(v as Json), _ => throw const FormatException('backups') },
+    clock: switch (json['clock']) { final v? => ServerGlanceClock.fromJson(v as Json), _ => throw const FormatException('clock') },
+  );
+
+  final List<ServerAlert> alerts;
+  final List<ServerAlert> setAside;
+  final int messages;
+  final int? problems;
+  final int people;
+  final int invited;
+  final int? books;
+  final int? musicFolders;
+  final int plugins;
+  final ServerGlanceBackups backups;
+  final ServerGlanceClock clock;
+
+  Json toJson() => {
+    'alerts': [for (final e in alerts) e.toJson()],
+    'setAside': [for (final e in setAside) e.toJson()],
+    'messages': messages,
+    'problems': problems == null ? null : problems!,
+    'people': people,
+    'invited': invited,
+    'books': books == null ? null : books!,
+    'musicFolders': musicFolders == null ? null : musicFolders!,
+    'plugins': plugins,
+    'backups': backups.toJson(),
+    'clock': clock.toJson(),
+  };
+}
+
+final class ServerGlanceBackups {
+  const ServerGlanceBackups({
+    required this.running,
+    required this.last,
+    required this.next,
+    required this.missedNights,
+  });
+
+  factory ServerGlanceBackups.fromJson(Json json) => ServerGlanceBackups(
+    running: switch (json['running']) { final v? => v as bool, _ => throw const FormatException('running') },
+    last: switch (json['last']) { null => null, final v => (v as num).toInt() },
+    next: switch (json['next']) { null => null, final v => (v as num).toInt() },
+    missedNights: switch (json['missedNights']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final bool running;
+  final int? last;
+  final int? next;
+  final int? missedNights;
+
+  Json toJson() => {
+    'running': running,
+    'last': last == null ? null : last!,
+    'next': next == null ? null : next!,
+    'missedNights': missedNights == null ? null : missedNights!,
+  };
+}
+
+final class ServerGlanceClock {
+  const ServerGlanceClock({
+    required this.now,
+    required this.zone,
+    required this.offset,
+  });
+
+  factory ServerGlanceClock.fromJson(Json json) => ServerGlanceClock(
+    now: switch (json['now']) { final v? => (v as num).toInt(), _ => throw const FormatException('now') },
+    zone: switch (json['zone']) { null => null, final v => v as String },
+    offset: switch (json['offset']) { final v? => (v as num).toInt(), _ => throw const FormatException('offset') },
+  );
+
+  final int now;
+  final String? zone;
+  final int offset;
+
+  Json toJson() => {
+    'now': now,
+    'zone': zone == null ? null : zone!,
+    'offset': offset,
+  };
+}
+
 final class ServerHealth {
   const ServerHealth({
     required this.cpuPercent,

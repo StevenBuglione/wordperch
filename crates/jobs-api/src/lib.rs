@@ -136,4 +136,6 @@ pub trait Backup<D: Db> {
     fn remove(directory: &std::path::Path, name: &str) -> std::io::Result<bool>;
     fn adopt(directory: &std::path::Path, folder: &std::path::Path, made_at: i64) -> std::io::Result<String>;
     fn due(saved: &[backup::Saved], clock: backup::Clock) -> bool;
+    fn next_due(saved: &[backup::Saved], from: backup::Clock, offset: &dyn Fn(i64) -> i64) -> i64;
+    fn missed_nights(last: i64, now: i64, offset: &dyn Fn(i64) -> i64) -> i64;
 }

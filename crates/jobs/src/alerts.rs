@@ -85,6 +85,22 @@ pub fn failed_backup(db: &Connection) -> rusqlite::Result<Option<i64>> {
     Ok(last.filter(|(state, _)| state == "failed").map(|(_, at)| at))
 }
 
+pub fn finished_backup(db: &Connection) -> rusqlite::Result<Option<i64>> {
+    db.query_row(
+        "SELECT max(finished_at) FROM server_job WHERE kind='backup' AND state='done'",
+        [],
+        |row| row.get(0),
+    )
+}
+
+pub fn tried_nightly(db: &Connection) -> rusqlite::Result<Option<i64>> {
+    db.query_row(
+        "SELECT max(finished_at) FROM server_job WHERE kind='backup' AND subject='nightly'",
+        [],
+        |row| row.get(0),
+    )
+}
+
 pub fn release(db: &Connection) -> rusqlite::Result<Option<KnownRelease>> {
     db.query_row(
         "SELECT version, notes_url, checked_at FROM server_release WHERE singleton=1",

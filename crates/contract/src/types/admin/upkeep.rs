@@ -176,6 +176,62 @@ pub struct ServerAlerts {
     pub set_aside: Vec<ServerAlert>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ServerGlance {
+    #[wire(description = "What needs the owner now, oldest first, without those put off")]
+    pub alerts: Vec<ServerAlert>,
+    #[wire(description = "Problems that still stand but were put off, oldest first")]
+    pub set_aside: Vec<ServerAlert>,
+    #[wire(description = "Messages from readers that nobody has opened")]
+    pub messages: i64,
+    #[wire(description = "Different problems on record, at most 100. Null if the records can't be read")]
+    pub problems: Option<i64>,
+    #[wire(description = "People who can sign in")]
+    pub people: i64,
+    #[wire(description = "People with an invitation they haven't used and that still works")]
+    pub invited: i64,
+    #[wire(
+        description = "How many books the server's libraries hold, without those turned off. Null before a first sync ends"
+    )]
+    pub books: Option<i64>,
+    #[wire(description = "Folders chosen for music. Null without a music plugin")]
+    pub music_folders: Option<i64>,
+    pub plugins: i64,
+    pub backups: ServerGlanceBackups,
+    pub clock: ServerGlanceClock,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ServerGlanceBackups {
+    #[wire(description = "One is waiting or being made")]
+    pub running: bool,
+    #[wire(
+        description = "When the newest backup on the server was made, in Unix seconds, without those made before a restore. Null without one"
+    )]
+    pub last: Option<i64>,
+    #[wire(
+        description = "When the next nightly backup is due, in Unix seconds, if the server is on by then. Null with nightly backups off"
+    )]
+    pub next: Option<i64>,
+    #[wire(
+        description = "Nights that ended without a backup since the last one that worked, even if that one was deleted. Null when the server can't know, or with nightly backups off"
+    )]
+    pub missed_nights: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ServerGlanceClock {
+    #[wire(description = "The server's time, in Unix seconds")]
+    pub now: i64,
+    #[wire(description = "The server's time zone, such as Europe/Madrid. Null if it has no name")]
+    pub zone: Option<String>,
+    #[wire(description = "Seconds the server's time zone is ahead of UTC now")]
+    pub offset: i64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
 #[wire(inline)]
 pub enum ServerInstall {

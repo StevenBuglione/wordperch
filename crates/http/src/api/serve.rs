@@ -8,10 +8,10 @@ use super::routes::{Assisted, Devices, Keys, Library, Linked, Route, Setup, Sign
 use super::table::admits;
 use super::{
     Api, access, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant,
-    automations, backups, books, catalog, compress, copies, covers, detail, diagnostics, display, home, jobs, keys,
-    library_setup, limit, marketplace, mcp, metadata, music, new_password, note_pages, oidc, opds, owner, plugins,
-    push, readers, reading, reading_apps, script_keys, sessions, setup, setup_progress, sign_in, signed_in, speech,
-    study, study_ops, updates, voice,
+    automations, backups, books, catalog, compress, copies, covers, detail, diagnostics, display, glance, home, jobs,
+    keys, library_setup, limit, marketplace, mcp, metadata, music, new_password, note_pages, oidc, opds, owner,
+    plugins, push, readers, reading, reading_apps, script_keys, sessions, setup, setup_progress, sign_in, signed_in,
+    speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -180,6 +180,7 @@ impl<S: Services> Api<S> {
             Linked::Diagnostics(route) => diagnostics::serve(self, request, route).await,
             Linked::Copies(route) => Box::pin(copies::serve(self, request, route)).await,
             Linked::Alerts(route) => alerts::serve(self, request, route).await,
+            Linked::Glance(glance::Route) => glance::serve(self).await,
             Linked::Update(updates::Route) => updates::serve(self).await,
         }
     }

@@ -136,6 +136,16 @@ impl Backup<Sqlite> for Jobs {
     fn due(saved: &[Saved], clock: Clock) -> bool {
         crate::backup::due(saved, clock)
     }
+
+    #[inline]
+    fn next_due(saved: &[Saved], from: Clock, offset: &dyn Fn(i64) -> i64) -> i64 {
+        crate::backup::next_due(saved, from, offset)
+    }
+
+    #[inline]
+    fn missed_nights(last: i64, now: i64, offset: &dyn Fn(i64) -> i64) -> i64 {
+        crate::backup::missed_nights(last, now, offset)
+    }
 }
 
 impl Alerts<Sqlite> for Jobs {
@@ -162,6 +172,16 @@ impl Alerts<Sqlite> for Jobs {
     #[inline]
     fn failed_backup(db: &Connection) -> rusqlite::Result<Option<i64>> {
         crate::alerts::failed_backup(db)
+    }
+
+    #[inline]
+    fn finished_backup(db: &Connection) -> rusqlite::Result<Option<i64>> {
+        crate::alerts::finished_backup(db)
+    }
+
+    #[inline]
+    fn tried_nightly(db: &Connection) -> rusqlite::Result<Option<i64>> {
+        crate::alerts::tried_nightly(db)
     }
 
     #[inline]

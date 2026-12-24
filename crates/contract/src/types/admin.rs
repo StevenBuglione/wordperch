@@ -62,7 +62,7 @@ pub use server::{
 };
 pub use upkeep::{
     BackupEffects, BackupOrigin, RestoreStatus, RestoreStatusState, SavedBackup, ServerAlert, ServerAlerts,
-    ServerBackups, ServerInstall, ServerUpdate,
+    ServerBackups, ServerGlance, ServerGlanceBackups, ServerGlanceClock, ServerInstall, ServerUpdate,
 };
 
 pub(super) fn register_access(registry: &mut crate::wire::Registry) {
