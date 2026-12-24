@@ -31,7 +31,17 @@ class GroundView {
   double? lightAt<T extends Ground>(Offset spot) {
     final sheet = box;
     return sheet is _RenderSheet
-        ? sheet.read<T>(spot, (ground, at) => ground.lightAt(at))
+        ? sheet.read<T, double>(spot, (ground, at) => ground.lightAt(at))
+        : null;
+  }
+
+  Color? colorAt(Offset spot) {
+    final sheet = box;
+    return sheet is _RenderSheet
+        ? sheet.read<Ground, Color>(
+            spot,
+            (ground, _) => ground is PlainGround ? ground.color : null,
+          )
         : null;
   }
 
@@ -49,11 +59,15 @@ class GroundView {
           part.left + part.width * (x + (y.isEven ? .3 : .7)) / across,
           part.top + part.height * (y + .5) / down,
         );
-        final grey = seen.read<Ground>(spot, (ground, at) => ground.greyAt(at));
+        final grey = seen.read<Ground, double>(
+          spot,
+          (ground, at) => ground.greyAt(at),
+        );
         if (grey == null) continue;
         total += grey;
         veiled +=
-            seen.read<Veil>(spot, (veil, at) => veil.over(grey, at)) ?? grey;
+            seen.read<Veil, double>(spot, (veil, at) => veil.over(grey, at)) ??
+            grey;
         count++;
       }
     }
@@ -110,9 +124,9 @@ class _Paper extends SingleChildRenderObjectWidget {
 }
 
 class _RenderSheet extends RenderRepaintBoundary {
-  double? read<T extends Ground>(
+  V? read<T extends Ground, V extends Object>(
     Offset spot,
-    double? Function(T ground, Offset at) of,
+    V? Function(T ground, Offset at) of,
   ) {
     final painted = layer;
     if (painted is! OffsetLayer) return null;

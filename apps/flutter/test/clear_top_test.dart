@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/ui/clear_top.dart';
+import 'package:wordperch_playground/ui/glass_layer.dart';
 import 'package:wordperch_playground/ui/ground.dart';
 import 'package:wordperch_playground/ui/ground_sheet.dart';
 import 'package:wordperch_playground/ui/tones.dart';
@@ -14,6 +15,7 @@ void main() {
     required double scrolled,
     bool bar = true,
     bool paper = false,
+    bool system = false,
     Color content = const Color(0xffffffff),
   }) async {
     tester.view
@@ -34,20 +36,25 @@ void main() {
                 color: paper ? _light : _page,
                 child: TopBarShown(
                   AlwaysStoppedAnimation(bar ? 1 : 0),
-                  child: ClearTop(
-                    clock: _clock,
-                    child: ListView(
-                      controller: scroll,
-                      padding: EdgeInsets.zero,
-                      children: [
-                        Grounded(
-                          PlainGround.of(content),
-                          child: SizedBox(
-                            height: 3000,
-                            child: ColoredBox(color: content),
-                          ),
+                  child: SystemBlur(
+                    system,
+                    child: Builder(
+                      builder: (context) => ClearTop(
+                        clock: ClearTop.status(context),
+                        child: ListView(
+                          controller: scroll,
+                          padding: EdgeInsets.zero,
+                          children: [
+                            Grounded(
+                              PlainGround.of(content),
+                              child: SizedBox(
+                                height: 3000,
+                                child: ColoredBox(color: content),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -122,5 +129,85 @@ void main() {
       await seen(tester, scrolled: 300, bar: false),
       everyElement(closeTo(255, 1)),
     );
+  });
+
+  testWidgets('a page iOS blurs keeps its fade and loses the blur', (
+    tester,
+  ) async {
+    final alone = await seen(tester, scrolled: 300);
+    expect(await seen(tester, scrolled: 300, system: true), alone);
+    expect(tester.layers.whereType<BackdropShaderLayer>(), isEmpty);
+  });
+
+  testWidgets('content starts below the blur iOS draws, and only there', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    for (final (clock, blurred, top) in [
+      (_clock, true, _clock + SystemBlur.reach),
+      (_clock, false, _clock),
+      (0.0, true, 0.0),
+    ]) {
+      tester.view
+        ..physicalSize = const Size(402, 874)
+        ..devicePixelRatio = 1
+        ..padding = FakeViewPadding(top: clock)
+        ..viewPadding = FakeViewPadding(top: clock);
+      late MediaQueryData found;
+      late double status;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SystemBlur(
+            blurred,
+            child: BelowSystemBlur(
+              child: Builder(
+                builder: (context) {
+                  found = MediaQuery.of(context);
+                  status = ClearTop.status(context);
+                  return const SizedBox();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        [found.padding.top, found.viewPadding.top, status],
+        [top, top, top],
+      );
+    }
+  });
+
+  testWidgets('a fade without any blur hides the page behind the clock', (
+    tester,
+  ) async {
+    final before = ClearTop.canBlur;
+    addTearDown(() => ClearTop.canBlur = before);
+    Future<double> left(
+      int grey, {
+      required bool paper,
+      required bool blur,
+      bool system = false,
+    }) async {
+      ClearTop.canBlur = blur;
+      final rows = await seen(
+        tester,
+        scrolled: 300,
+        paper: paper,
+        system: system,
+        content: Color.fromARGB(255, grey, grey, grey),
+      );
+      final page = ((paper ? _light : _page).r * 255).roundToDouble();
+      return (rows[40] - page).abs() / (grey - page).abs();
+    }
+
+    for (final (paper, grey) in [(true, 0), (true, 60), (false, 255)]) {
+      expect(await left(grey, paper: paper, blur: false), lessThan(.08));
+      expect(await left(grey, paper: paper, blur: true), greaterThan(.08));
+      expect(
+        await left(grey, paper: paper, blur: false, system: true),
+        greaterThan(.08),
+      );
+    }
   });
 }
