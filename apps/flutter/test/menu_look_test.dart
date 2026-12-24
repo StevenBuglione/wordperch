@@ -124,39 +124,71 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('words of a light menu stay readable over a dark cover', (
-    tester,
-  ) async {
-    late Color danger, ink, quiet;
+  Future<(Color, Color, Color)> lightWords(
+    WidgetTester tester, {
+    bool contrast = false,
+  }) async {
+    late (Color, Color, Color) words;
     await tester.pumpWidget(
-      ToneScope(
-        Tones.paper,
-        child: Builder(
-          builder: (context) {
-            final look = MenuLook.of(context);
-            danger = Tones.paint(context, look.danger(context));
-            ink = Tones.paint(context, look.ink);
-            quiet = Tones.paint(context, look.quiet);
-            return const SizedBox();
-          },
+      MediaQuery(
+        data: MediaQueryData(highContrast: contrast),
+        child: ToneScope(
+          Tones.paper,
+          child: Builder(
+            builder: (context) {
+              final look = MenuLook.of(context);
+              words = (
+                Tones.paint(context, look.danger(context)),
+                Tones.paint(context, look.ink),
+                Tones.paint(context, look.quiet),
+              );
+              return const SizedBox();
+            },
+          ),
         ),
       ),
     );
-    double on(GlassTone glass, double page, Color words) {
-      final grey = glass.over(page);
-      final under = Color.from(alpha: 1, red: grey, green: grey, blue: grey);
-      return (under.computeLuminance() + .05) /
-          (words.computeLuminance() + .05);
-    }
+    return words;
+  }
 
+  double on(GlassTone glass, double page, Color words) {
+    final grey = glass.over(page);
+    final under = Color.from(alpha: 1, red: grey, green: grey, blue: grey);
+    return (under.computeLuminance() + .05) / (words.computeLuminance() + .05);
+  }
+
+  testWidgets('words of a light menu stay readable over a dark cover', (
+    tester,
+  ) async {
+    final (_, ink, quiet) = await lightWords(tester);
     for (final glass in [GlassTone.largeDay, GlassTone.largeContrastDay]) {
       for (var page = 0.0; page <= 1; page += .05) {
         expect(on(glass, page, ink), greaterThan(5.8));
         expect(on(glass, page, quiet), greaterThan(4.5));
       }
     }
+    final (danger, _, _) = await lightWords(tester, contrast: true);
     expect(on(GlassTone.largeContrastDay, 0, danger), greaterThan(4.5));
-    expect(on(GlassTone.largeDay, .4, danger), greaterThan(4.5));
+  });
+
+  testWidgets('the red of a light menu is the red of iOS 27.2 on its glass', (
+    tester,
+  ) async {
+    final (danger, _, _) = await lightWords(tester);
+    for (final (glass, apple) in const [
+      (Color(0xfffefefe), Color(0xffff383c)),
+      (Color(0xffebebeb), Color(0xfff73236)),
+      (Color(0xffcbcbcb), Color(0xffea292d)),
+      (Color(0xffababab), Color(0xffdc1f23)),
+      (Color(0xff888888), Color(0xffce1519)),
+      (Color(0xff85b3ff), Color(0xffe62935)),
+      (Color(0xffa7a992), Color(0xffd91d1e)),
+    ]) {
+      final ours = Color.alphaBlend(danger, glass);
+      expect(ours.r, moreOrLessEquals(apple.r, epsilon: .07));
+      expect(ours.g, moreOrLessEquals(apple.g, epsilon: .05));
+      expect(ours.b, moreOrLessEquals(apple.b, epsilon: .05));
+    }
   });
 
   testWidgets('a dark menu with Increase Contrast has a red that reads', (
