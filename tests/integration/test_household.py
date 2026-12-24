@@ -1758,11 +1758,11 @@ print({str(store)!r})
             with self.assertRaisesRegex(RuntimeError, "Served bytes differ"):
                 self.h["ready"]()
 
-    def flutter_candidate(self, *, mixed=False, name="flutter", extra=()):
+    def flutter_candidate(self, *, mixed=False, name="flutter", extra=(), before_typing=False):
         web = self.root / name
         web.mkdir()
         tool = runpy.run_path(str(ROOT / "apps/flutter/tool/offline_shell.py"))
-        fixtures = {"sw.js", "assets/fonts/inter.ttf", "canvaskit/chromium/canvaskit.wasm"}
+        fixtures = {"sw.js", "typing.js", "assets/fonts/inter.ttf", "canvaskit/chromium/canvaskit.wasm"}
         for name in tool["REQUIRED"] | fixtures | set(extra):
             source = ROOT / "apps/flutter/web_reader" / name
             if name.startswith("brand/") or name == "manifest.webmanifest":
@@ -1770,6 +1770,10 @@ print({str(store)!r})
             path = web / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(source.read_bytes() if source.is_file() else name.encode())
+        if before_typing:
+            index = web / "index.html"
+            index.write_text(index.read_text().replace('  <script src="typing.js"></script>\n', ""))
+            (web / "typing.js").unlink()
         if mixed:
             with (web / "index.html").open("ab") as html:
                 html.write(b'<meta name="wordperch-flutter-voice-lab" content="1">')
@@ -1794,6 +1798,15 @@ print({str(store)!r})
             self.assertNotIn(name, paths)
         (web / chunks[0]).write_bytes(b"stale")
         with self.assertRaisesRegex(ValueError, "do not match"):
+            verify(web)
+
+    def test_a_reader_from_before_the_typing_script_can_still_be_stepped_back_to(self):
+        verify = runpy.run_path(str(ROOT / "apps/flutter/tool/offline_shell.py"))["verify"]
+        self.assertNotIn("typing.js", verify(self.flutter_candidate(name="before", before_typing=True)))
+        web = self.flutter_candidate()
+        self.assertIn("typing.js", verify(web))
+        (web / "typing.js").unlink()
+        with self.assertRaisesRegex(ValueError, "missing Flutter reader asset: typing.js"):
             verify(web)
 
     def test_cannot_seal_a_reader_with_the_lab_marker(self):

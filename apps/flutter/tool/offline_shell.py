@@ -12,7 +12,7 @@ import sys
 
 
 REQUIRED = {
-    "index.html", "startup.js", "offline.js", "books.js", "voice.js", "alerts.js", "typing.js",
+    "index.html", "startup.js", "offline.js", "books.js", "voice.js", "alerts.js",
     "flutter_bootstrap.js", "main.dart.js", "assets/AssetManifest.bin.json",
     "assets/FontManifest.json", "canvaskit/canvaskit.js", "canvaskit/canvaskit.wasm",
     "manifest.webmanifest", "brand/tab-16.png", "brand/tab-32.png",
@@ -38,6 +38,10 @@ def assets(root):
         for p in (root / "assets").rglob("*")
         if p.is_file() and p.suffix in {".ttf", ".otf", ".bin", ".json", ".frag", ".svg"}
     )
+    # Builds up to 258 have no typing.js, and stepping back to one of them verifies it with this file.
+    index = root / "index.html"
+    if index.is_file() and b'src="typing.js"' in index.read_bytes():
+        paths.add("typing.js")
     for variant in ("chromium", "webparagraph"):
         for extension in ("js", "wasm"):
             name = f"canvaskit/{variant}/canvaskit.{extension}"
