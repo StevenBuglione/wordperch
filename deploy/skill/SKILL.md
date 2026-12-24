@@ -25,6 +25,8 @@ tar -xf <bundle> wordperch
 ./wordperch setup --file <bundle> --json --no-wait
 ```
 
+Installing puts the command at `~/.local/bin/wordperch`. A shell that was already open may not find it as `wordperch`; use the full path there. The `wordperch` you unpacked isn't needed any more, so delete it.
+
 A bundle nobody signed answers `bundle_unsigned`. Ask the person whether they built it or trust where it came from before you add `--unsigned`.
 
 The answer's `result.parts` says what is done and what isn't. Then:
