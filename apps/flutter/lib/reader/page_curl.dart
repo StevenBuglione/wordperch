@@ -11,7 +11,11 @@ class PageCurl extends SnapshotPainter {
     motion.addListener(notifyListeners);
     paper.addListener(notifyListeners);
   }
-  static final paper = ShaderSource('shaders/curl.frag', canvas: true);
+  static final paper = ShaderSource(
+    'shaders/curl.frag',
+    canvas: true,
+    rehearse: _drawOnce,
+  );
 
   final Listenable motion;
   double turn = 0, grip = .72;
@@ -65,13 +69,26 @@ class PageCurl extends SnapshotPainter {
         ..restore();
       return;
     }
-    final dark = back.computeLuminance() < .2;
-    final shape = CurlShape(
-      width: size.width,
-      height: size.height,
-      turn: turn,
-      grip: grip,
+    _fold(
+      shader,
+      image,
+      size,
+      CurlShape(width: size.width, height: size.height, turn: turn, grip: grip),
+      pixel: 1 / pixelRatio,
     );
+    canvas
+      ..drawRect(Offset.zero & size, Paint()..shader = shader)
+      ..restore();
+  }
+
+  void _fold(
+    ui.FragmentShader shader,
+    ui.Image image,
+    Size size,
+    CurlShape shape, {
+    required double pixel,
+  }) {
+    final dark = back.computeLuminance() < .2;
     var at = 0;
     for (final value in [
       size.width,
@@ -80,7 +97,7 @@ class PageCurl extends SnapshotPainter {
       shape.tilt,
       shape.radius,
       if (mirrored) 1.0 else 0.0,
-      1 / pixelRatio,
+      pixel,
       shape.shade * (dark ? 1 : .72),
       back.r,
       back.g,
@@ -89,9 +106,35 @@ class PageCurl extends SnapshotPainter {
       shader.setFloat(at++, value);
     }
     shader.setImageSampler(0, image, filterQuality: FilterQuality.low);
-    canvas
-      ..drawRect(Offset.zero & size, Paint()..shader = shader)
-      ..restore();
+  }
+
+  static Future<void> _drawOnce(ui.FragmentProgram program) async {
+    const size = Size(32, 32);
+    ui.Image drawn(Paint paint) {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawRect(Offset.zero & size, paint);
+      final picture = recorder.endRecording();
+      final image = picture.toImageSync(32, 32);
+      picture.dispose();
+      return image;
+    }
+
+    final page = drawn(Paint());
+    final shader = program.fragmentShader();
+    final still = PageCurl(ChangeNotifier());
+    still._fold(
+      shader,
+      page,
+      size,
+      CurlShape(width: 32, height: 32, turn: .4, grip: 1),
+      pixel: 1,
+    );
+    final seen = drawn(Paint()..shader = shader);
+    await seen.toByteData();
+    still.dispose();
+    seen.dispose();
+    page.dispose();
+    shader.dispose();
   }
 
   @override

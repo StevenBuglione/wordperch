@@ -200,6 +200,21 @@ On a phone, connecting to a server and signing in are one page in `lib/reader/pe
 - **Scan QR code** reads the links WordPerch already makes: the reader's address, `/reader/#/setup?code=…` and `/reader/#/join?invite=…`. `scannedCode` in `lib/native/installation.dart` accepts those and nothing else, over https only. The app then asks that server for its state, so a code never carries it. A new server gets its own step before anything is remembered or created.
 - The iPhone camera is `CodeScanner.swift`, which uses AVFoundation and looks for QR codes only. It runs from the tap on the button until a code is found, the page closes or the app leaves the screen. Other devices report no scanner and hide the button. The iPhone simulator has no camera: start the app with `WORDPERCH_SCAN` set to a link, and the scanner finds that link after two seconds. Device builds leave this out.
 
+## The book page on a phone
+
+The Page view is measured from Apple Books on iOS 27.2 at 402 by 874 points. Tablet, desktop web and TV keep their own page.
+
+- `PageShape` (`lib/reader/page_shape.dart`) turns the marks in `TextBlocks` into spacing, indents and hyphens. The page numbers, the place in the book and the drawn text all come from the same `PageLayout`. A heading shrinks until its longest word fits the column, and a long word in the text breaks with a hyphen, even with hyphenation off.
+- `BookPages` (`lib/reader/book_pages.dart`) counts every chapter's pages in short slices while nothing moves. Until it has counted them all, the total is an estimate and says "about". The counts are kept per book and text size under `reader.pages`. `pageOf` returns null rather than an estimate.
+- `BookTurner` (`lib/reader/book_turner.dart`) decides which page comes next, across chapters too. `PagesBeside` keeps the neighbouring chapters laid out, and `ReadingSession.load` takes such a layout as `ready`, so the page that arrives is the one that was already on screen.
+- `PageTurner` (`lib/reader/page_turner.dart`) moves the pages. One number says where the turn is: 0 at rest, up to 1 toward the next page and down to -1 toward the one before. The reading place changes as soon as the finger lets go, and the number is shifted by one page while the spring finishes. A touch can therefore catch any turn, and a second flick turns one page more. `TurnMotion` holds the rule for letting go.
+- Curl is `shaders/curl.frag`, drawn on a picture of the page that is taken once per turn. `CurlShape` works out the fold so that the paper's edge stays under the finger. The shader is drawn once out of sight before it is needed, as the menus' shader is. Its speed on an iPhone hasn't been measured yet.
+- With Reduce Motion every turn is a fade.
+- `WritingDirection` reads the direction from the text, because an edition doesn't record it. A book in Hebrew or Arabic turns the other way, by finger and by tapping an edge.
+- Turning past the end of a chapter asks the server to count it as read, as Focus and Listen do. The server checks the reading record, so a jump or a quick flick through doesn't count.
+
+`test/page_turn_test.dart`, `test/page_selection_test.dart`, `test/page_whole_lines_test.dart`, `test/page_shape_test.dart` and `test/book_pages_test.dart` cover these.
+
 ## Screen readers behind a sheet
 
 Flutter 3.50.3 and 3.50.4 can throw `Null check operator used on a null value` in `PipelineOwner.flushSemantics` when a sheet, dialog or menu covers a page. It involves a button scrolled out of sight on the covered page, and depends on what else on that page changes in the same frames, so it comes and goes with timing. Only a phone with a screen reader or another accessibility service on runs that code. That frame's news for the screen reader is then lost. Flutter fixed it in [flutter/flutter#192724](https://github.com/flutter/flutter/pull/192724), which isn't in a stable release yet.
