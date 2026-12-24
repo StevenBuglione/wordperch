@@ -19,6 +19,7 @@ import '../live/talk.dart';
 import 'chips.dart';
 import 'desk.dart';
 import 'morph_button.dart';
+import 'quote_block.dart';
 
 class ComposerShape {
   const ComposerShape({
@@ -53,13 +54,14 @@ class Composer extends StatefulWidget {
     this.desk, {
     required this.width,
     required this.settled,
+    required this.room,
     required this.panel,
     required this.talk,
     this.live,
     super.key,
   });
   final ChatDesk desk;
-  final double width, settled;
+  final double width, settled, room;
   final ValueNotifier<ComposerPanel> panel;
   final VoidCallback? talk;
   final LiveTalk? live;
@@ -75,6 +77,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
   late final Future<bool> canDictate = speech.available();
   final scroll = ScrollController();
   bool dictating = false, split = false, _quiet = false;
+  bool tall = false, long = false;
   ComposerShape? from, to;
 
   ChatDesk get desk => widget.desk;
@@ -191,16 +194,33 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
         ? false
         : words.contains('\n') || measured(narrow) > line * 1.5;
     final most = line * (scaler.scale(17) > 24 ? 4 : 7);
+    const side = 62;
+    long = split && measured(widget.settled - side) > line * 3.5;
+    if (!long) tall = false;
+    if (desk.roomy.value != tall) {
+      scheduleMicrotask(() => desk.roomy.value = tall);
+    }
+    final quotes = _quotes.fold(
+      0.0,
+      (sum, item) => sum + QuoteBlock.heightOf(context, item, widget.settled),
+    );
     final chips = _chips.isNotEmpty;
     return ComposerShape(
       row: row,
       field: dictating
           ? line
           : split
-          ? measured(widget.settled - 36).clamp(line, most)
+          ? tall
+                ? _room(
+                    row +
+                        quotes +
+                        (chips ? ContextChip.heightOf(context) + 14 : 0),
+                  )
+                : measured(widget.settled - side).clamp(line, most)
           : line,
       split: split ? 1 : 0,
       extras:
+          quotes +
           (chips ? ContextChip.heightOf(context) + 14 : 0) +
           (desk.queue.length + (_waiting ? 1 : 0)) * _queueRow(context) +
           (dictating && speech.words.value.isNotEmpty
@@ -209,6 +229,15 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       trailing: _trailing,
     );
   }
+
+  static const _clear = 8.0, _own = 18.0;
+
+  double _room(double taken) =>
+      math.max(140, widget.room - _clear - _own - taken);
+
+  List<ChatAttachment> get _quotes => desk.unconnected || dictating
+      ? const []
+      : [...desk.attachments.where((item) => item.quoted)];
 
   bool get _waiting => desk.offline && desk.hasDraft;
 
@@ -223,12 +252,13 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
         title != null && (desk.focus.hasFocus || desk.attachments.isNotEmpty);
     return [
       for (final item in desk.attachments)
-        AttachmentChip(
-          item,
-          desk.session,
-          key: ObjectKey(item),
-          remove: () => desk.detach(item),
-        ),
+        if (!_quotes.contains(item))
+          AttachmentChip(
+            item,
+            desk.session,
+            key: ObjectKey(item),
+            remove: () => desk.detach(item),
+          ),
       if (showBook)
         ContextChip(
           key: const ValueKey('book'),
@@ -344,7 +374,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
           PositionedDirectional(
             key: const ValueKey('field'),
             start: lerpDouble(46, 18, now.split),
-            end: lerpDouble(now.trailing, 18, now.split),
+            end: lerpDouble(now.trailing, long ? 44 : 18, now.split),
             bottom: lerpDouble(rest, now.row + 1, now.split),
             height: now.field,
             child: IgnorePointer(
@@ -356,6 +386,22 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
               ),
             ),
           ),
+          if (long)
+            PositionedDirectional(
+              key: const ValueKey('taller'),
+              top: now.extras,
+              end: 0,
+              child: _icon(
+                tall
+                    ? context.words.composerShorter
+                    : context.words.composerTaller,
+                tall ? Icons.fullscreen_exit : Icons.open_in_full,
+                () {
+                  tall = !tall;
+                  _refresh();
+                },
+              ),
+            ),
           Positioned(
             key: const ValueKey('controls'),
             left: 0,
@@ -501,6 +547,12 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
                 ),
               ],
             ),
+          ),
+        for (final item in _quotes)
+          QuoteBlock(
+            item,
+            width: widget.settled,
+            remove: () => desk.detach(item),
           ),
         if (chips.isNotEmpty)
           SizedBox(

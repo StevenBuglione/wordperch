@@ -9,13 +9,13 @@ import '../domain/chat_answer.dart';
 import '../domain/study_shortcuts.dart';
 import '../domain/text_anchor.dart';
 import '../reader/annotation_editor.dart';
+import '../reader/answers/answer.dart';
 import '../reader/book_material.dart';
 import '../reader/chat/composer.dart';
 import '../reader/chat/message.dart';
 import '../reader/chat/phone_passage.dart';
 import '../reader/collection_page.dart';
 import '../reader/composer/hub.dart';
-import '../reader/composer/turns.dart';
 import '../reader/corners/middles.dart';
 import '../reader/focus/pace_ruler.dart';
 import '../reader/focus/pace_scale.dart';
@@ -175,7 +175,7 @@ class Driver {
         found[w.tooltip!] = e;
       }
       final answer = switch (w) {
-        Answer(:final message) || AssistantTurn(:final message) => message,
+        ClearAnswer(:final message) || AssistantTurn(:final message) => message,
         _ => null,
       };
       if (answer != null) {

@@ -102,6 +102,13 @@ class StageLook {
   );
   TextStyle page([Color? color]) =>
       type(21.5, book: true, color: color ?? ink, height: 1.53);
+  TextStyle said(double size, [Color? color]) => type(
+    size,
+    optical: true,
+    color: color ?? ink,
+    height: size > 26 ? 1.24 : 1.36,
+    tracking: size * -.018,
+  );
   TextStyle kept() => spoken(23, first);
   TextStyle spoken(double size, [Color? color]) => type(
     size,
