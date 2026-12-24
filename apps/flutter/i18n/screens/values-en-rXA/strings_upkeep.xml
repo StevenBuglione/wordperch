@@ -76,6 +76,7 @@
     <string name="update_how_other">⟦Ĝéţ ʋéŕšîöñ %1$s ţĥé šåɱé ŵåý ýöû îñšţåļļéđ ţĥîš öñé, ţĥéñ šţåŕţ ţĥé šéŕʋéŕ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="update_who">⟦Ţĥé þéŕšöñ ŵĥö îñšţåļļéđ ţĥîš šéŕʋéŕ ûþđåţéš îţ. Ýöûŕ ƀööķš åñđ ñöţéš šţåý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
     <string name="update_backup_first">⟦Ɓåçķ ûþ ƀéƒöŕé ýöû ûþđåţé. ŏñé ţŵŏ⟧</string>
+    <string name="server_admins_only">⟦Öñļý åñ åđɱîñ çåñ ɱåñåĝé ţĥîš šéŕʋéŕ ŏñé ţŵŏ ţĥŕ⟧</string>
     <string name="updates_running">⟦Ûþđåţîñĝ ñöŵ ŏñé⟧</string>
     <string name="updates_version">⟦ŴöŕđÞéŕçĥ %1$s ŏñé⟧</string>
     <string name="updates_have">⟦Ýöûŕ šéŕʋéŕ ĥåš %1$s. ŏñé ţ⟧</string>
@@ -113,9 +114,10 @@
     <string name="updates_back">⟦Ĝö ƀåçķ ţö %1$s ŏñé⟧</string>
     <string name="updates_back_since">⟦Ûþđåţéđ: %1$s ŏñé⟧</string>
     <string name="updates_back_ask">⟦Ĝö ƀåçķ ţö ŴöŕđÞéŕçĥ %1$s? ŏñé ţŵŏ⟧</string>
-    <string name="updates_back_keeps">⟦Éʋéŕýţĥîñĝ ŵŕîţţéñ šîñçé ţĥé ûþđåţé šţåýš. Ýöûŕ šéŕʋéŕ ŕéšţåŕţš åñđ îš åŵåý ƒöŕ å ɱîñûţé öŕ ţŵö. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧</string>
-    <string name="updates_back_loses">⟦Ýöûŕ šéŕʋéŕ ĝöéš ƀåçķ ţö ţĥé ƀåçķûþ îţ ɱåđé ƀéƒöŕé ţĥé ûþđåţé (%1$s). Ñöţéš, ĥîĝĥļîĝĥţš åñđ þļåçéš šåʋéđ šîñçé ţĥéñ ñö ļöñĝéŕ šĥöŵ, ƀûţ ýöûŕ šéŕʋéŕ ķééþš ţĥéɱ îñ å ƒîļé. Îţ’š åŵåý ƒöŕ å ɱîñûţé öŕ ţŵö. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţéñ éļéʋéñ ţŵé⟧</string>
-    <string name="updates_back_stays">⟦Îţ ŵöñ’ţ ûþđåţé ţö ţĥé ñéŵéŕ ʋéŕšîöñ åĝåîñ ƀý îţšéļƒ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</string>
+    <string name="updates_back_keeps">⟦Éʋéŕýţĥîñĝ ŵŕîţţéñ šîñçé ţĥé ûþđåţé šţåýš. Ýöûŕ šéŕʋéŕ îš åŵåý ƒöŕ å ɱîñûţé öŕ ţŵö. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧</string>
+    <string name="updates_back_loses">⟦Ýöû ļöšé éʋéŕýţĥîñĝ ŵŕîţţéñ šîñçé ţĥé ûþđåţé. ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="updates_back_file">⟦Ýöûŕ šéŕʋéŕ ķééþš ţĥé ñöţéš, ĥîĝĥļîĝĥţš, ƀööķɱåŕķš åñđ þļåçéš ƒŕöɱ ţĥåţ ţîɱé îñ å ƒîļé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
+    <string name="updates_back_stays">⟦Îţ’š åŵåý ƒöŕ å ɱîñûţé öŕ ţŵö, åñđ ŵöñ’ţ ûþđåţé ţö ţĥé ñéŵéŕ ʋéŕšîöñ åĝåîñ ƀý îţšéļƒ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
     <string name="updates_back_confirm">⟦Ĝö ƀåçķ ŏñ⟧</string>
     <string name="updates_fault_disk">⟦Ţĥéŕé îšñ’ţ éñöûĝĥ ƒŕéé šþåçé öñ ýöûŕ šéŕʋéŕ. Ṁåķé šöɱé ŕööɱ, ţĥéñ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="updates_fault_not_ready">⟦Ţĥé ñéŵ ʋéŕšîöñ šţåŕţéđ ƀûţ đîđñ’ţ åñšŵéŕ. ŏñé ţŵŏ ţĥŕéé⟧</string>

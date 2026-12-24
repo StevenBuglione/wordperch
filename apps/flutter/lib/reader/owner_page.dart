@@ -42,9 +42,15 @@ import 'settings/phone_rows.dart';
 import 'settings/route.dart';
 
 class OwnerPage extends StatefulWidget {
-  const OwnerPage(this.access, {super.key, this.reader = false, this.initial});
+  const OwnerPage(
+    this.access, {
+    super.key,
+    this.reader = false,
+    this.runsServer = false,
+    this.initial,
+  });
   final Access access;
-  final bool reader;
+  final bool reader, runsServer;
   final String? initial;
   @override
   State<OwnerPage> createState() => _OwnerPage();
@@ -273,7 +279,11 @@ class _OwnerPage extends State<OwnerPage> {
   }
 
   Widget signIn() => widget.access.holdsOwner
-      ? adminSignInPage(widget.access, entered: recheck)
+      ? adminSignInPage(
+          widget.access,
+          entered: recheck,
+          runsServer: widget.runsServer,
+        )
       : Notice(context.words.clientSignInAsTheOwnerToManage);
 
   Widget phonePage(BuildContext context) {
@@ -321,7 +331,7 @@ class _OwnerPage extends State<OwnerPage> {
               ],
               leading: Navigator.canPop(context)
                   ? null
-                  : home
+                  : home || guest
                   ? const SizedBox(width: 44)
                   : circle(
                       w.commonBack,
@@ -329,7 +339,7 @@ class _OwnerPage extends State<OwnerPage> {
                       () => move(OwnerPlace.overview),
                     ),
               actions: [
-                if (home && !Navigator.canPop(context))
+                if ((home || guest) && !Navigator.canPop(context))
                   circle(
                     w.clientCloseAdministration,
                     Icons.close_rounded,

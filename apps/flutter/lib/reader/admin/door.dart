@@ -17,6 +17,7 @@ import '../lock/scope.dart';
 import '../phone_sign_in.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
+import 'admins_only.dart';
 import 'new_account.dart';
 import 'new_admin.dart';
 import 'owner_sign_in.dart';
@@ -26,10 +27,11 @@ class AdminEntrance extends StatefulWidget {
     this.access, {
     required this.entered,
     this.byCode = false,
+    this.runsServer = false,
     super.key,
   });
   final Access access;
-  final bool byCode;
+  final bool byCode, runsServer;
   final VoidCallback entered;
   @override
   State<AdminEntrance> createState() => _AdminEntrance();
@@ -253,6 +255,9 @@ class _AdminEntrance extends State<AdminEntrance> {
           code = true;
         }),
       );
+    }
+    if (!code && !widget.runsServer && held?.adminsOnly == true) {
+      return const AdminsOnly();
     }
     if (code ||
         held == null ||

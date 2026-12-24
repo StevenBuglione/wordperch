@@ -142,7 +142,7 @@ void main() {
   testWidgets('going back says what happens to newer writing', (tester) async {
     for (final (keeps, told) in [
       (true, 'Everything written since the update stays'),
-      (false, 'no longer show, but your server keeps them in a file'),
+      (false, 'You lose everything written since the update.'),
     ]) {
       final server = FakeUpdates(
         updateState(updated: true, more: updateBack(keepsWriting: keeps)),
@@ -161,6 +161,36 @@ void main() {
         expect(find.text('Going back to WordPerch 0.1.0'), findsOneWidget);
       });
     }
+  });
+
+  testWidgets('a version without notes has no section about them', (
+    tester,
+  ) async {
+    final state = {...updateState(newer: true), 'whatsNew': <String>[]};
+    await _on(tester, FakeUpdates(state), (tour) async {
+      expect(find.text('Update now'), findsOneWidget);
+      expect(find.text('What’s new'), findsNothing);
+      expect(find.text('Read more'), findsNothing);
+    });
+  });
+
+  testWidgets('a reader who follows a link is told who can, without a code', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, (tour) async {
+      for (final path in [
+        ['admin'],
+        ['admin', 'updates'],
+      ]) {
+        await tour.visit(path);
+        expect(
+          find.text('Only an admin can manage this server'),
+          findsOneWidget,
+        );
+        expect(find.byType(TextField), findsNothing);
+        expect(find.byTooltip('Back'), findsWidgets);
+      }
+    }, screen: const Size(402, 874), state: 'account');
   });
 
   testWidgets('one switch turns updates at night off', (tester) async {

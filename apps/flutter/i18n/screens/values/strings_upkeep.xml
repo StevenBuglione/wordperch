@@ -76,6 +76,7 @@
     <string name="update_how_other">Get version %1$s the same way you installed this one, then start the server again.</string>
     <string name="update_who">The person who installed this server updates it. Your books and notes stay.</string>
     <string name="update_backup_first">Back up before you update.</string>
+    <string name="server_admins_only">Only an admin can manage this server</string>
     <string name="updates_running">Updating now</string>
     <string name="updates_version">WordPerch %1$s</string>
     <string name="updates_have">Your server has %1$s.</string>
@@ -113,9 +114,10 @@
     <string name="updates_back">Go back to %1$s</string>
     <string name="updates_back_since">Updated: %1$s</string>
     <string name="updates_back_ask">Go back to WordPerch %1$s?</string>
-    <string name="updates_back_keeps">Everything written since the update stays. Your server restarts and is away for a minute or two.</string>
-    <string name="updates_back_loses">Your server goes back to the backup it made before the update (%1$s). Notes, highlights and places saved since then no longer show, but your server keeps them in a file. It’s away for a minute or two.</string>
-    <string name="updates_back_stays">It won’t update to the newer version again by itself.</string>
+    <string name="updates_back_keeps">Everything written since the update stays. Your server is away for a minute or two.</string>
+    <string name="updates_back_loses">You lose everything written since the update.</string>
+    <string name="updates_back_file">Your server keeps the notes, highlights, bookmarks and places from that time in a file.</string>
+    <string name="updates_back_stays">It’s away for a minute or two, and won’t update to the newer version again by itself.</string>
     <string name="updates_back_confirm">Go back</string>
     <string name="updates_fault_disk">There isn’t enough free space on your server. Make some room, then try again.</string>
     <string name="updates_fault_not_ready">The new version started but didn’t answer.</string>

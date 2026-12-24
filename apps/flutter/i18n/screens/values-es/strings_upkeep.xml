@@ -76,6 +76,7 @@
     <string name="update_how_other">Consigue la versión %1$s igual que instalaste esta y vuelve a iniciar el servidor.</string>
     <string name="update_who">La persona que instaló este servidor lo actualiza. Tus libros y notas se conservan.</string>
     <string name="update_backup_first">Haz una copia antes de actualizar.</string>
+    <string name="server_admins_only">Solo un administrador puede gestionar este servidor</string>
     <string name="updates_running">Actualizando</string>
     <string name="updates_version">WordPerch %1$s</string>
     <string name="updates_have">Tu servidor tiene la %1$s.</string>
@@ -113,9 +114,10 @@
     <string name="updates_back">Volver a la %1$s</string>
     <string name="updates_back_since">Actualizado: %1$s</string>
     <string name="updates_back_ask">¿Volver a WordPerch %1$s?</string>
-    <string name="updates_back_keeps">Se conserva todo lo escrito desde la actualización. Tu servidor se reinicia y no estará disponible durante uno o dos minutos.</string>
-    <string name="updates_back_loses">Tu servidor vuelve a la copia que hizo antes de la actualización (%1$s). Las notas, los subrayados y las posiciones guardados desde entonces dejan de verse, pero tu servidor los conserva en un archivo. No estará disponible durante uno o dos minutos.</string>
-    <string name="updates_back_stays">No volverá a actualizarse a la versión más nueva por sí solo.</string>
+    <string name="updates_back_keeps">Se conserva todo lo escrito desde la actualización. Tu servidor no estará disponible durante uno o dos minutos.</string>
+    <string name="updates_back_loses">Pierdes todo lo escrito desde la actualización.</string>
+    <string name="updates_back_file">Tu servidor guarda en un archivo las notas, los subrayados, los marcadores y las posiciones de ese tiempo.</string>
+    <string name="updates_back_stays">No estará disponible durante uno o dos minutos, y no volverá a actualizarse a la versión más nueva por sí solo.</string>
     <string name="updates_back_confirm">Volver</string>
     <string name="updates_fault_disk">No hay suficiente espacio libre en tu servidor. Libera espacio e inténtalo de nuevo.</string>
     <string name="updates_fault_not_ready">La versión nueva se inició, pero no respondió.</string>

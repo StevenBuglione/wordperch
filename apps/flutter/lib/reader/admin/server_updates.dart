@@ -129,9 +129,11 @@ class _ServerUpdatesState extends State<ServerUpdates>
     final agreed = await showDecision(context, w.updatesBackAsk(back.version), [
       if (back.keepsWriting)
         w.updatesBackKeeps
-      else
-        w.updatesBackLoses(dateAt(context, back.since) ?? ''),
-      w.updatesBackStays,
+      else ...[
+        w.updatesBackLoses,
+        w.updatesBackFile,
+        w.updatesBackStays,
+      ],
     ], w.updatesBackConfirm);
     if (agreed && mounted) {
       await _send(Operation.goBackServer, {'version': back.version});
@@ -182,9 +184,9 @@ class _ServerUpdatesState extends State<ServerUpdates>
 
   Widget? _news(ServerUpdate update, String title) {
     final notes = update.notes;
-    if (update.whatsNew.isEmpty && notes == null) return null;
+    if (update.whatsNew.isEmpty) return null;
     return PhoneGroup([
-      for (final line in update.whatsNew) PhoneRow(line, disclosure: false),
+      for (final line in update.whatsNew) PhoneRow(line, roomy: true),
       if (notes != null)
         _action(context.words.updatesMore, () => openTerms(context, notes)),
     ], title: title);
@@ -200,6 +202,7 @@ class _ServerUpdatesState extends State<ServerUpdates>
             troubleTitle(w, change),
             tint: ProgramTones(context).bad,
             subtitle: troubleNote(w, change, update.current),
+          roomy: true,
           ),
           if (!change.goingBack)
             _action(w.updatesAgain, () => _start(change.version))

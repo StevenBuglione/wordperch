@@ -9,7 +9,13 @@ Widget adminSignInPage(
   Access access, {
   required VoidCallback entered,
   bool byCode = false,
-}) => AdminEntrance(access, entered: entered, byCode: byCode);
+  bool runsServer = false,
+}) => AdminEntrance(
+  access,
+  entered: entered,
+  byCode: byCode,
+  runsServer: runsServer,
+);
 
 Widget setupWizardPage(
   BuildContext context,
