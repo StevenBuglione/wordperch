@@ -5363,6 +5363,18 @@
     "en": "%1$s isn’t working",
     "es": "%1$s no funciona"
   },
+  "copiesLost": {
+    "en": "Backups aren’t being copied to storage",
+    "es": "Las copias de seguridad no se envían al almacenamiento"
+  },
+  "copiesLostNote": {
+    "en": "This server was restored from a backup, and no backup holds your storage’s address and keys. If you used copying before, set it up again.",
+    "es": "Este servidor se restauró desde una copia de seguridad, y ninguna guarda la dirección ni las claves de tu almacenamiento. Si antes enviabas copias, vuelve a configurarlo."
+  },
+  "copiesLostSetUp": {
+    "en": "Set up copying again",
+    "es": "Volver a configurar el envío de copias"
+  },
   "copiesPluginNote": {
     "en": "New backups aren’t being copied. The copies already made stay where they are.",
     "es": "Las copias de seguridad nuevas no se envían. Las que ya se enviaron siguen donde están."

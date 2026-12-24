@@ -22,8 +22,8 @@ use super::plugins::{Plugins, owner_only, source_owner, source_request};
 use super::support::{error, private, private_json, query};
 use crate::Services;
 
-pub use adoption::parts_in_a_backup;
 pub(super) use adoption::{adopt, adopt_signed_in, connected_programs, need, providers, readers};
+pub use adoption::{copies_stop_with_a_restore, parts_in_a_backup};
 pub(super) use install::{claim, connect};
 pub(super) use updates::Updating;
 

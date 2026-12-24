@@ -194,12 +194,18 @@ class BackupCopiesGroup extends StatelessWidget {
     final storage = found.storage;
     return PhoneGroup(
       [
-        if (storage == null)
+        if (storage == null) ...[
+          if (found.storageLost)
+            PhoneRow(
+              w.copiesLost,
+              subtitle: w.copiesLostNote,
+              tint: ProgramTones(context).warn,
+            ),
           PhoneRow(
-            w.copiesSetUp,
+            found.storageLost ? w.copiesLostSetUp : w.copiesSetUp,
             onTap: busy ? null : () => _enter(context, null),
-          )
-        else
+          ),
+        ] else
           ..._state(context, storage),
         PhoneRow(w.copiesRestore, onTap: busy ? null : () => _restore(context)),
       ],

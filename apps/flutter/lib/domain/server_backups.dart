@@ -39,12 +39,13 @@ class ServerBackups {
         final Json need => PluginNeed.fromJson(need),
         _ => null,
       },
+      storageLost = data['storageLost'] == true,
       fetching = CopyShare.from(data['fetching'] as Json?),
       unfetched = CopyTrouble.from(data['fetching'] as Json?);
 
   final List<SavedBackup> saved;
   final Json? running, failed, restore;
-  final bool nightly, copies;
+  final bool nightly, copies, storageLost;
   final BackupStorage? storage;
   final PluginNeed? storagePlugin;
   final CopyShare? fetching;

@@ -98,6 +98,8 @@ pub(super) struct Listing {
     fetching: Option<t::CopyFetch>,
     #[serde(skip_serializing_if = "Option::is_none")]
     storage_plugin: Option<t::PluginNeed>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    storage_lost: Option<bool>,
 }
 
 pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
@@ -144,8 +146,14 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>) -> Result<Listing, St
     let (sending, fetching) = (api.copies.sending(), api.copies.fetching());
     Ok(api
         .db(move |store| {
-            let (jobs, storage) = store
-                .read(|db| Ok::<_, Error>((S::Jobs::list(db, registered, now())?, S::BackupStorage::status(db)?)))?;
+            let (jobs, storage, lost) = store.read(|db| {
+                let storage = S::BackupStorage::status(db)?;
+                Ok::<_, Error>((
+                    S::Jobs::list(db, registered, now())?,
+                    storage,
+                    S::BackupStorage::lost(db)?,
+                ))
+            })?;
             let saved = S::Jobs::list_saved(&directory);
             let (running, failed) = backup_jobs(jobs, &saved);
             Ok(Listing {
@@ -157,6 +165,7 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>) -> Result<Listing, St
                 storage: storage.map(|status| super::copies::shown(status, sending)),
                 fetching,
                 storage_plugin,
+                storage_lost: lost.then_some(true),
             })
         })
         .await?)

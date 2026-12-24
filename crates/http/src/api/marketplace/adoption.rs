@@ -84,6 +84,10 @@ fn parts_used<S: Services>(db: &Connection) -> [wordperch_store::Result<bool>; 3
     ]
 }
 
+pub fn copies_stop_with_a_restore<S: Services>(db: &Connection) -> wordperch_store::Result<bool> {
+    S::BackupStorage::restored(db)
+}
+
 pub fn parts_in_a_backup<S: Services>(db: &Connection) -> Vec<&'static str> {
     let used = parts_used::<S>(db).map(|found| found.unwrap_or(false));
     [KAVITA, S3_STORAGE, VOICE_SERVICE]

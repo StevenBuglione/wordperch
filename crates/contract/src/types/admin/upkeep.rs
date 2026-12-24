@@ -136,6 +136,12 @@ pub struct ServerBackups {
         description = "The plugin that keeps the copies, while it isn't running. Nothing is copied until it is."
     )]
     pub storage_plugin: Option<PluginNeed>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "True after a restore until the storage is set up again, because no backup holds its address and keys"
+    )]
+    pub storage_lost: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

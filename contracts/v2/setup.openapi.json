@@ -16898,6 +16898,10 @@
           "storagePlugin": {
             "$ref": "#/components/schemas/PluginNeed",
             "description": "The plugin that keeps the copies, while it isn't running. Nothing is copied until it is."
+          },
+          "storageLost": {
+            "type": "boolean",
+            "description": "True after a restore until the storage is set up again, because no backup holds its address and keys"
           }
         }
       },

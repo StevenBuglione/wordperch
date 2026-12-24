@@ -61,7 +61,7 @@ A backup holds which plugins were on, what they were allowed and their settings,
 - At the next start, every plugin that was on comes back from the shelf with the permissions it needs. A backup from before Kavita and the voice service were plugins has no record of them, so the server looks at what it uses, as after an [upgrade](#what-was-part-of-the-server-before).
 - **A plugin this server doesn't have never stops the restore.** All data and settings are kept. The restore names the plugins to install, and the Plugins page lists them first with `missing: true` and what to do: install it from the shelf or a registry, or add its file under Custom plugins. One that is on the shelf at a later start comes back by itself. **Remove** takes it off the list and asks whether to keep its settings.
 - **Restoring from S3 on an empty server** needs the S3 plugin first. `storagePlugin` says so, and **Copy backups to storage** offers to install it. It stays installed after the restore, even if the backup is older than the plugin.
-- No backup holds the address and keys of the storage itself, so that two servers never write to the same copies. Set copying up again after moving to a new server.
+- No backup holds the address and keys of the storage itself, so that two servers never write to the same copies. Until it is set up again, the Backups page says that nothing is being copied and offers **Set up copying again** (`storageLost`), and the restore command says so too.
 
 A server without its shelf can't put anything back, so one can't be released: the Nix build runs `wordperch plugins shelf`, which fails unless every plugin that build knows is there and reviewed, and the household and Preview tools check the shelf again.
 

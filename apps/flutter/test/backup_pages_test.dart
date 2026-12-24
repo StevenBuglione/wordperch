@@ -20,6 +20,7 @@ const _looks = [
 
 const _decisions = {
   'Where copies go',
+  'Backup copies set up again',
   'Restore from storage',
   'Recovery key',
   'Confirm the recovery key',

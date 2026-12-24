@@ -5,17 +5,30 @@ use wordperch_plugins::shelf::{self, Shelf};
 use wordperch_server::Wired;
 use wordperch_store::{DATABASE_FILE, Store, StoreError};
 
+const COPIES_STOPPED: &str = "Backups aren't being copied to storage: no backup holds the storage's address and keys. If you \
+                              used it, set copying up again under Backups.";
+
 pub(crate) fn shelf() -> Shelf {
     shelf::source(&|name: &str| std::env::var(name).ok()).into()
 }
 
-pub(crate) fn note(state: &Path) -> Result<AfterRestore, StoreError> {
-    let store = Store::open(state.join(DATABASE_FILE))?;
-    let in_use = store.read(|db| Ok::<_, StoreError>(wordperch_http::api::parts_in_a_backup::<Wired>(db)))?;
-    missing::after_restore(&store, &shelf(), &in_use)
+pub(crate) struct Restored {
+    plugins: AfterRestore,
+    copies_stopped: bool,
 }
 
-pub(crate) fn words(found: &AfterRestore) -> Vec<String> {
+pub(crate) fn note(state: &Path) -> Result<Restored, StoreError> {
+    let store = Store::open(state.join(DATABASE_FILE))?;
+    let in_use = store.read(|db| Ok::<_, StoreError>(wordperch_http::api::parts_in_a_backup::<Wired>(db)))?;
+    let copies = store.write(|db| wordperch_http::api::copies_stop_with_a_restore::<Wired>(db));
+    Ok(Restored {
+        plugins: missing::after_restore(&store, &shelf(), &in_use)?,
+        copies_stopped: copies.unwrap_or(true),
+    })
+}
+
+pub(crate) fn words(restored: &Restored) -> Vec<String> {
+    let found = &restored.plugins;
     let mut words = Vec::new();
     if !found.come_back.is_empty() {
         let names = found.come_back.join(", ");
@@ -28,6 +41,9 @@ pub(crate) fn words(found: &AfterRestore) -> Vec<String> {
              Your data and their settings were restored."
         ));
     }
+    if restored.copies_stopped {
+        words.push(COPIES_STOPPED.to_owned());
+    }
     words
 }
 
@@ -35,7 +51,7 @@ pub(crate) fn note_in_the_log(state: &Path) {
     match note(state) {
         Ok(found) => {
             let told = words(&found).join(" ");
-            if found.missing.is_empty() {
+            if found.plugins.missing.is_empty() {
                 tracing::info!("{told}");
             } else {
                 tracing::warn!("{told}");
