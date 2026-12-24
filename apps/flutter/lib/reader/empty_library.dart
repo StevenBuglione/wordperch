@@ -82,7 +82,12 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
     final edge = MediaQuery.paddingOf(context);
     return Center(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(24, 24 + edge.top, 24, 24 + edge.bottom),
+        padding: EdgeInsets.fromLTRB(
+          onPhone(context, UiEdge.page, 24),
+          24 + edge.top,
+          onPhone(context, UiEdge.page, 24),
+          24 + edge.bottom,
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
           child: FutureBuilder<bool>(
@@ -105,6 +110,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                     bold: true,
                     tracking: -.6,
                     align: TextAlign.center,
+                    phone: PhoneText.title,
                   ),
                   gap(12),
                   FutureBuilder(

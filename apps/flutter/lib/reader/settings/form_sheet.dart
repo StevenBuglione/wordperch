@@ -90,13 +90,7 @@ class PhoneForm extends StatelessWidget {
                       liveRegion: true,
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-                        child: text(
-                          message,
-                          15,
-                          color: tone == Tones.phoneDark
-                              ? const Color(0xffff6961)
-                              : tone.ink,
-                        ),
+                        child: text(message, 15, color: tone.danger),
                       ),
                     ),
                   ...fields,

@@ -163,7 +163,7 @@ class _FocusAppearanceState extends State<FocusAppearance> {
           if (look.focusVoice)
             Padding(
               padding: const EdgeInsets.all(12),
-              child: text(w.rsvpSpeech, 16),
+              child: text(w.rsvpSpeech, 16, phone: PhoneText.body),
             ),
           FocusGroup([
             for (final (index, label) in [
@@ -277,6 +277,7 @@ class _FocusAppearanceState extends State<FocusAppearance> {
                         tracking: -.45,
                         align: root ? TextAlign.start : TextAlign.center,
                         lines: 2,
+                        phone: PhoneText.body,
                       ),
                     ),
                   ),

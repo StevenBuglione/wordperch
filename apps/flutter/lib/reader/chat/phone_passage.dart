@@ -61,6 +61,7 @@ Future<PassageChoice?> showPhonePassage(
                       tracking: -.3,
                       lines: 2,
                       align: TextAlign.center,
+                      phone: PhoneText.body,
                     ),
                   ),
                 ),
@@ -74,11 +75,22 @@ Future<PassageChoice?> showPhonePassage(
           Flexible(
             fit: embedded ? FlexFit.tight : FlexFit.loose,
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 26),
+              padding: const EdgeInsets.fromLTRB(
+                UiEdge.page,
+                24,
+                UiEdge.page,
+                26,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  text(quote, 23, book: true, height: 1.36),
+                  text(
+                    quote,
+                    23,
+                    book: true,
+                    height: 1.36,
+                    phone: PhoneText.lead,
+                  ),
                   gap(20),
                   Row(
                     children: [
@@ -97,7 +109,12 @@ Future<PassageChoice?> showPhonePassage(
           ),
           if (canAnnotate)
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+              padding: const EdgeInsets.fromLTRB(
+                UiEdge.page,
+                0,
+                UiEdge.page,
+                20,
+              ),
               child: FutureBuilder<VoidCallback?>(
                 future: talk,
                 builder: (context, available) {
@@ -209,6 +226,7 @@ class PhoneAskHeader extends StatelessWidget {
                       weight: FontWeight.w600,
                       lines: large ? 3 : 2,
                       align: TextAlign.center,
+                      phone: PhoneText.body,
                     ),
                   ),
                   gap(4),
@@ -290,7 +308,7 @@ class PhoneAttribution extends StatelessWidget {
         Flexible(
           child: text(
             label,
-            calm ? 16 : 14,
+            calm ? 17 : 14,
             lines: 2,
             weight: calm ? null : FontWeight.w500,
             color: calm && linked ? tone.ink : color,

@@ -168,6 +168,7 @@ class _WordState extends State<_Word> {
                 bold: true,
                 book: true,
                 lines: 2,
+                phone: PhoneText.heading,
               ),
             ),
             circle(
@@ -208,7 +209,10 @@ class _WordState extends State<_Word> {
         ),
         gap(14),
         if (error != null)
-          Semantics(liveRegion: true, child: text(error!, 16, color: muted)),
+          Semantics(
+            liveRegion: true,
+            child: text(error!, 16, color: muted, phone: PhoneText.second),
+          ),
         if (tab == 1)
           _translation()
         else if (data == null && error == null)
@@ -249,7 +253,7 @@ class _WordState extends State<_Word> {
       if (data['partOfSpeech'] case final String part)
         text(part, 14, color: muted),
       if (data['definition'] case final String meaning) ...[
-        text(meaning, 19, book: true, height: 1.45),
+        text(meaning, 19, book: true, height: 1.45, phone: PhoneText.body),
         gap(8),
         text(
           data['definedBy'] == 'dictionary'
@@ -266,6 +270,7 @@ class _WordState extends State<_Word> {
                   : 'No definition for this word.'),
           16,
           color: muted,
+          phone: PhoneText.second,
         ),
     ],
   );
@@ -281,6 +286,7 @@ class _WordState extends State<_Word> {
             : '${data['count']} mentions · First in chapter ${data['firstChapter']}',
         16,
         color: muted,
+        phone: PhoneText.second,
       ),
       for (final m in items(data, 'moments'))
         ListTile(
@@ -311,7 +317,13 @@ class _WordState extends State<_Word> {
                 ),
                 gap(6),
                 if (data['translation'] case final String label) ...[
-                  text(label, 22, book: true, bold: true),
+                  text(
+                    label,
+                    22,
+                    book: true,
+                    bold: true,
+                    phone: PhoneText.lead,
+                  ),
                   if (data['sentenceTranslation'] case final String sentence)
                     text(sentence, 17, book: true, height: 1.4),
                   gap(8),
@@ -336,7 +348,12 @@ class _WordState extends State<_Word> {
           },
         )
       else
-        text(context.words.readerWordPickLanguage, 16, color: muted),
+        text(
+          context.words.readerWordPickLanguage,
+          16,
+          color: muted,
+          phone: PhoneText.second,
+        ),
       gap(12),
       TextField(
         controller: languageSearch,

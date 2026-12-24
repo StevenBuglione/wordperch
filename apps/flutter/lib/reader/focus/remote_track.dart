@@ -110,7 +110,13 @@ class RemoteTrack extends StatelessWidget {
                               ),
                             if (!on && status != null)
                               Expanded(
-                                child: text(status!, 24, color: gold, lines: 1),
+                                child: text(
+                                  status!,
+                                  24,
+                                  color: gold,
+                                  lines: 1,
+                                  phone: PhoneText.heading,
+                                ),
                               )
                             else if (!on)
                               const Spacer(),
@@ -126,6 +132,7 @@ class RemoteTrack extends StatelessWidget {
                                   24,
                                   color: muted,
                                   lines: 1,
+                                  phone: PhoneText.heading,
                                 ),
                               ),
                             ),

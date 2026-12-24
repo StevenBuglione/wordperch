@@ -41,6 +41,7 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
                     context.words.optionsReadingAccess,
                     16,
                     bold: true,
+                    phone: PhoneText.body,
                   ),
                 ),
               ),

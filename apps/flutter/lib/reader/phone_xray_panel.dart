@@ -78,6 +78,7 @@ class PhoneXrayPanel extends StatelessWidget {
                             bold: true,
                             lines: 1,
                             tracking: -.35,
+                            phone: PhoneText.body,
                           ),
                           text(
                             previous == null
@@ -97,7 +98,12 @@ class PhoneXrayPanel extends StatelessWidget {
             ),
             if (name == null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(22, 6, 22, 0),
+                padding: const EdgeInsets.fromLTRB(
+                  UiEdge.page,
+                  6,
+                  UiEdge.page,
+                  0,
+                ),
                 child: ReaderSegments<String>(
                   values: {
                     'page': w.settingsPage,
@@ -113,9 +119,9 @@ class PhoneXrayPanel extends StatelessWidget {
                 key: PageStorageKey((scope, name)),
                 controller: scroll,
                 padding: EdgeInsets.fromLTRB(
-                  22,
+                  UiEdge.page,
                   16,
-                  22,
+                  UiEdge.page,
                   24 + MediaQuery.paddingOf(context).bottom,
                 ),
                 child: TweenAnimationBuilder<double>(
@@ -162,7 +168,13 @@ class PhoneXrayIndex extends StatelessWidget {
         for (final group in groups.entries) ...[
           Semantics(
             header: true,
-            child: text(group.key, 19, bold: true, tracking: -.35),
+            child: text(
+              group.key,
+              19,
+              bold: true,
+              tracking: -.35,
+              phone: PhoneText.lead,
+            ),
           ),
           gap(4),
           for (final (i, entry) in group.value.indexed) ...[

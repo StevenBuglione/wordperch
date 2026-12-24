@@ -5,6 +5,7 @@ import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'motion.dart';
 import 'reader_sheet.dart';
+import 'tokens.dart';
 import 'tones.dart';
 import 'typography.dart';
 
@@ -30,7 +31,7 @@ Future<void> showReadingTray(BuildContext context, Widget content) {
     builder: (context) {
       final floating = floatingTray(context);
       final panel = GlassSurface(
-        radius: floating ? 42 : 32,
+        radius: floating ? UiCorner.floating : UiCorner.sheet,
         child: Material(
           color: floating
               ? Colors.transparent

@@ -214,6 +214,7 @@ class _PhoneMomentState extends State<PhoneMoment> {
                         _label(audio.rate),
                         16,
                         weight: FontWeight.w600,
+                        phone: PhoneText.body,
                       ),
                     ),
                   ),

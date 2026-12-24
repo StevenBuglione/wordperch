@@ -186,7 +186,7 @@ class PanelGlass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GlassSurface(
-    radius: 28,
+    radius: UiCorner.menu,
     child: Material(type: MaterialType.transparency, child: child),
   );
 }
@@ -357,9 +357,9 @@ Future<void> pickHighlight(
           : ListView.separated(
               controller: scroll,
               padding: EdgeInsets.fromLTRB(
-                22,
+                UiEdge.page,
                 12,
-                22,
+                UiEdge.page,
                 24 + MediaQuery.paddingOf(context).bottom,
               ),
               itemCount: items.length,
@@ -419,7 +419,14 @@ class _QuoteRow extends StatelessWidget {
               weight: FontWeight.w500,
               color: Tones.of(context).accent,
             ),
-          text(quote, 19, book: true, height: 1.38, lines: 5),
+          text(
+            quote,
+            19,
+            book: true,
+            height: 1.38,
+            lines: 5,
+            phone: PhoneText.body,
+          ),
           if (note case final line? when line.isNotEmpty)
             text(line, 15, color: muted, lines: 2),
         ],
@@ -471,9 +478,9 @@ Future<void> pickPassage(
       (page) => ListView.separated(
         controller: scroll,
         padding: EdgeInsets.fromLTRB(
-          22,
+          UiEdge.page,
           8,
-          22,
+          UiEdge.page,
           24 + MediaQuery.paddingOf(context).bottom,
         ),
         itemCount: page.lines.length - page.here,

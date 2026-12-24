@@ -146,7 +146,9 @@ class _Typefaces extends State<Typefaces> {
                         ListTile(
                           title: Text(
                             group.key,
-                            style: TextStyle(fontSize: tv ? 25 : 18),
+                            style: TextStyle(
+                              fontSize: tv ? 25 : onPhone(context, 17, 18),
+                            ),
                           ),
                           subtitle: Text(summary(group.value)),
                           trailing: const WpGlyph(Icons.chevron_right),

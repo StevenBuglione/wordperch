@@ -43,6 +43,7 @@ class _Controls extends State<AlertControls> {
                 context.words.settingsNoAlertsNote,
                 17.5,
                 color: muted,
+                phone: PhoneText.body,
               ),
             );
           }

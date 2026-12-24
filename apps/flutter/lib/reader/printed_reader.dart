@@ -266,6 +266,7 @@ class _PrintedReader extends State<PrintedReader> {
                                 d.couch ? 24 : 16,
                                 bold: true,
                                 lines: 1,
+                                phone: PhoneText.body,
                               ),
                             ),
                             if (!p.end) ...[

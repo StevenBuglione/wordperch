@@ -186,6 +186,7 @@ class _PickerState extends State<_Picker> {
                 16,
                 weight: FontWeight.w500,
                 color: Tones.of(context).accent,
+                phone: PhoneText.body,
               ),
               label: '${w.composerSignIn}, ${service.account.label}',
               run: connect,
@@ -259,7 +260,12 @@ class _PickerState extends State<_Picker> {
               if (found.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(18),
-                  child: text(context.words.composerNoModel, 16, color: muted),
+                  child: text(
+                    context.words.composerNoModel,
+                    16,
+                    color: muted,
+                    phone: PhoneText.second,
+                  ),
                 ),
             ],
           ),

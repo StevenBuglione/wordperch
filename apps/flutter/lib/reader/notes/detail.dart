@@ -76,7 +76,7 @@ class NoteDetail extends StatelessWidget {
         ? 30.0
         : d.short
         ? 14.0
-        : 18.0;
+        : onPhone(context, UiEdge.page, 18.0);
     final size = tv ? 64.0 : 44.0;
     final tools = [
       circle(
@@ -360,7 +360,13 @@ class NoteContent extends StatelessWidget {
                     lines: 1,
                     color: muted,
                   ),
-                  text(other.brief, 18 * k, book: true, lines: 2),
+                  text(
+                    other.brief,
+                    18 * k,
+                    book: true,
+                    lines: 2,
+                    phone: PhoneText.body,
+                  ),
                 ],
               ),
             ),
@@ -368,7 +374,7 @@ class NoteContent extends StatelessWidget {
           ],
         ),
       ),
-      radius: 14,
+      radius: onPhone(context, UiCorner.cell, 14),
     );
     return SingleChildScrollView(
       padding:
@@ -377,13 +383,13 @@ class NoteContent extends StatelessWidget {
                 ? 42
                 : split
                 ? 30
-                : 18,
+                : onPhone(context, UiEdge.page, 18),
             d.short ? 10 : 18,
             tv
                 ? 42
                 : split
                 ? 30
-                : 18,
+                : onPhone(context, UiEdge.page, 18),
             (split ? 32 : 60) + PhoneChrome.clearanceOf(context),
           ) +
           HeadingRoom.inset(context),
@@ -396,10 +402,10 @@ class NoteContent extends StatelessWidget {
             heading: true,
             style: type(
               (title.length > 180
-                      ? 21
+                      ? onPhone(context, 20, 21)
                       : split
                       ? 30
-                      : 27) *
+                      : onPhone(context, 28, 27)) *
                   k,
               book: true,
               height: 1.28,
@@ -410,7 +416,7 @@ class NoteContent extends StatelessWidget {
             _selectable(
               body,
               style: type(
-                18 * k,
+                onPhone(context, 17, 18 * k),
                 height: 1.48,
                 color: d.mobile ? t.ink : t.secondary,
               ),
@@ -432,7 +438,7 @@ class NoteContent extends StatelessWidget {
                 child: _selectable(
                   quote,
                   style: type(
-                    19 * k,
+                    onPhone(context, 17, 19 * k),
                     book: true,
                     height: 1.45,
                     color: t.secondary,
@@ -474,14 +480,24 @@ class NoteContent extends StatelessWidget {
           if (exact.isNotEmpty) ...[
             Semantics(
               header: true,
-              child: text(w.notesOnPassage, 16 * k, bold: true),
+              child: text(
+                w.notesOnPassage,
+                16 * k,
+                bold: true,
+                phone: PhoneText.body,
+              ),
             ),
             for (final other in exact) link(other),
           ],
           if (links.isNotEmpty) ...[
             Semantics(
               header: true,
-              child: text(w.notesRelated, 16 * k, bold: true),
+              child: text(
+                w.notesRelated,
+                16 * k,
+                bold: true,
+                phone: PhoneText.body,
+              ),
             ),
             for (final other in links)
               link(catalog.byId[other.note['id']]!, other.reason),

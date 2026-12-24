@@ -88,6 +88,7 @@ class ServerUpdateDetails extends StatelessWidget {
             latest == null ? w.updateTitle : w.careUpdate(latest),
             23,
             bold: true,
+            phone: PhoneText.heading,
           ),
         ),
         gap(18),

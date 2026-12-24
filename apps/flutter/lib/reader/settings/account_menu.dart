@@ -100,7 +100,13 @@ class _Choices extends State<_AccountChoices> {
             children: [
               WpGlyph(icon, size: tv ? 32 : 21),
               Expanded(
-                child: text(label, tv ? 27 : 18, lines: 3, tracking: -.3),
+                child: text(
+                  label,
+                  tv ? 27 : 18,
+                  lines: 3,
+                  tracking: -.3,
+                  phone: PhoneText.body,
+                ),
               ),
               if (value != AccountAction.settings || quick)
                 WpGlyph(Icons.chevron_right, size: tv ? 24 : 16, color: muted),
@@ -176,6 +182,7 @@ class _Choices extends State<_AccountChoices> {
                           bold: true,
                           lines: 1,
                           tracking: -.6,
+                          phone: PhoneText.lead,
                         ),
                       ),
                     ),

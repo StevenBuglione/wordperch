@@ -94,6 +94,7 @@ class _Passage extends State<Passage> {
                         lines: 5,
                         height: 1.32,
                         color: ink,
+                        phone: PhoneText.body,
                       ),
                     ),
                     if (body.isNotEmpty) ...[

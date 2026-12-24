@@ -42,7 +42,7 @@ class StudyBookIntro extends StatelessWidget {
               display.couch
                   ? 44
                   : display.short
-                  ? 22
+                  ? 20
                   : 25,
               align: TextAlign.center,
               lines: 3,
@@ -57,6 +57,7 @@ class StudyBookIntro extends StatelessWidget {
               display.couch ? 26 : 16,
               align: TextAlign.center,
               color: muted,
+              phone: PhoneText.second,
             ),
           ],
           if (action != null) ...[gap(display.short ? 10 : 18), action!],

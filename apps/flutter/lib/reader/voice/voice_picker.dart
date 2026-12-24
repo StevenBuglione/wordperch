@@ -219,6 +219,7 @@ class _VoicePickerState extends State<VoicePicker> {
           bold: true,
           tracking: -.5,
           align: TextAlign.center,
+          phone: PhoneText.heading,
         ),
         gap(4),
         text(
@@ -448,7 +449,13 @@ class _AllVoices extends StatelessWidget {
     children: [
       Semantics(
         header: true,
-        child: text(context.words.voicePickAll, 23, tracking: -.6, bold: true),
+        child: text(
+          context.words.voicePickAll,
+          23,
+          tracking: -.6,
+          bold: true,
+          phone: PhoneText.heading,
+        ),
       ),
       gap(16),
       PhoneGroup([

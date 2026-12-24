@@ -8,7 +8,7 @@ import 'phone_switch.dart';
 import 'route.dart';
 
 abstract final class PhoneType {
-  static const emphasis = 18.0;
+  static const emphasis = 17.0;
   static const row = 17.0;
   static const heading = 15.0;
   static const detail = 14.0;
@@ -95,13 +95,7 @@ class PhoneGroup extends StatelessWidget {
   }
 }
 
-Color destructiveTint(BuildContext context) {
-  final tone = Tones.of(context);
-  if (tone == Tones.contrast) return tone.ink;
-  return tone == Tones.paper
-      ? const Color(0xffba1a1a)
-      : const Color(0xffff6961);
-}
+Color destructiveTint(BuildContext context) => Tones.of(context).danger;
 
 class PhoneSignOut extends StatelessWidget {
   const PhoneSignOut(this.title, this.onTap, {super.key});

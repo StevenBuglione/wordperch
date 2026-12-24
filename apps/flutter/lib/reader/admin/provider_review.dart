@@ -37,9 +37,17 @@ Future<bool> reviewProvider(
           Flexible(
             child: ListView(
               shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              padding: EdgeInsets.fromLTRB(
+                onPhone(context, UiEdge.page, 24),
+                16,
+                onPhone(context, UiEdge.page, 24),
+                24,
+              ),
               children: [
-                Semantics(header: true, child: text(title, 23, bold: true)),
+                Semantics(
+                  header: true,
+                  child: text(title, 23, bold: true, phone: PhoneText.heading),
+                ),
                 for (final term in terms) ...[
                   gap(18),
                   text(term, 17, height: 1.36),

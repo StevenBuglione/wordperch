@@ -3,7 +3,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'adaptive.dart';
+import 'tokens.dart';
 import 'tones.dart';
+
+export 'tokens.dart' show PhoneText;
 
 bool get _nativeApple =>
     !kIsWeb &&
@@ -59,11 +63,12 @@ Widget text(
   bool optical = false,
   int? lines,
   TextAlign? align,
+  PhoneText? phone,
 }) => Builder(
   builder: (context) => Text(
     title,
     style: type(
-      size,
+      phone != null && displayOf(context).mobile ? phone.size : size,
       book: book,
       optical: optical || Tones.of(context) == Tones.phoneDark,
       bold: bold || MediaQuery.maybeOf(context)?.boldText == true,
@@ -101,7 +106,7 @@ class PhoneTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = landscape ? 27.0 : 36.0;
+    final size = landscape ? 28.0 : 36.0;
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: AlignmentDirectional.centerStart,

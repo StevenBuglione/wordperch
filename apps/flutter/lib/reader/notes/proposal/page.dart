@@ -218,6 +218,7 @@ class _Review extends State<ProposalPage> {
                                       w.notesProposalBy(w.notesLocalProposer),
                                       16,
                                       bold: true,
+                                      phone: PhoneText.body,
                                     ),
                                   ),
                                   action(
@@ -238,7 +239,7 @@ class _Review extends State<ProposalPage> {
                                 SelectableText(
                                   w.plainProposal(widget.selection, result),
                                   style: type(
-                                    16,
+                                    onPhone(context, 17, 16),
                                     height: 1.5,
                                     color: Tones.of(context).ink,
                                   ),
@@ -319,7 +320,9 @@ class _Selected extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(
+          onPhone(context, UiCorner.card, 16),
+        ),
         color: Tones.of(context).ink.withValues(alpha: .06),
       ),
       child: Column(
@@ -332,7 +335,13 @@ class _Selected extends StatelessWidget {
             color: muted,
           ),
           if (n.prose.isNotEmpty)
-            text(notePiece(n.prose), 16, lines: 4, height: 1.4),
+            text(
+              notePiece(n.prose),
+              16,
+              lines: 4,
+              height: 1.4,
+              phone: PhoneText.body,
+            ),
           if (n.quote.trim().isNotEmpty)
             text(n.quote, 15, color: muted, book: true, lines: 3, height: 1.4),
           if (n.note['href'] != null)

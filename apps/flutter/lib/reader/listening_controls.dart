@@ -104,7 +104,8 @@ class ListeningControls extends StatelessWidget {
             children: [
               text(
                 title,
-                (portrait ? 20.0 : 19.0) - (2 + collapse) * mini,
+                onPhone(context, 20, portrait ? 20 : 19) -
+                    (2 + collapse) * mini,
                 weight: expanded > .5 ? FontWeight.w600 : FontWeight.w500,
                 tracking: -.45 + .15 * mini,
                 height: 1.26 - .11 * mini,
@@ -114,7 +115,8 @@ class ListeningControls extends StatelessWidget {
                   MediaQuery.textScalerOf(context).scale(1) < 1.35)
                 text(
                   w.libraryChapter(p.r.section + 1),
-                  (portrait ? 19.0 : 18.0) - (2 + collapse) * mini,
+                  onPhone(context, 17, portrait ? 19 : 18) -
+                      (onPhone(context, 0, 2) + collapse) * mini,
                   tracking: -.35,
                   height: 1.26 - .11 * mini,
                   color: Color.lerp(dim, ink, mini)!,
@@ -294,6 +296,7 @@ class ListeningControls extends StatelessWidget {
                                   18,
                                   weight: FontWeight.w600,
                                   lines: 1,
+                                  phone: PhoneText.body,
                                 ),
                               ),
                             ),
@@ -397,7 +400,13 @@ class _ListenMode extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 4,
                 children: [
-                  text(w.settingsListen, 16, bold: true, lines: 1),
+                  text(
+                    w.settingsListen,
+                    16,
+                    bold: true,
+                    lines: 1,
+                    phone: PhoneText.body,
+                  ),
                   const WpGlyph(Icons.expand_more, size: 17),
                 ],
               ),

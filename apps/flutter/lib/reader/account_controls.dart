@@ -230,6 +230,7 @@ class AccountGroup extends StatelessWidget {
                   displayOf(context).couch ? 22 : 16,
                   bold: true,
                   color: muted,
+                  phone: PhoneText.second,
                 ),
               ),
               Ink(

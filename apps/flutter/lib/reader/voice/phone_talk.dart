@@ -103,7 +103,15 @@ class PhoneTalk extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
-                    Expanded(child: text(heading, 16, bold: true, lines: 1)),
+                    Expanded(
+                      child: text(
+                        heading,
+                        16,
+                        bold: true,
+                        lines: 1,
+                        phone: PhoneText.body,
+                      ),
+                    ),
                     circle(
                       w.studyVoiceEnd,
                       Icons.close_rounded,
@@ -137,7 +145,7 @@ class PhoneTalk extends StatelessWidget {
                               liveRegion: true,
                               child: text(
                                 status(context),
-                                empty && !compact ? 24 : 17,
+                                empty && !compact ? 25 : 17,
                                 weight: FontWeight.w600,
                                 align: TextAlign.center,
                               ),
@@ -301,7 +309,13 @@ class _Header extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    text(heading, 16, bold: true, lines: 2),
+                    text(
+                      heading,
+                      16,
+                      bold: true,
+                      lines: 2,
+                      phone: PhoneText.body,
+                    ),
                     gap(2),
                     text(w.studyVoiceBookOnly, 14, color: muted, lines: 1),
                   ],

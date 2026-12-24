@@ -402,7 +402,7 @@ class PageTitle extends StatelessWidget {
           heightFactor: 1,
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.35,
-            child: text(title, 16, lines: 1, bold: true),
+            child: text(title, 16, lines: 1, bold: true, phone: PhoneText.body),
           ),
         ),
       ),

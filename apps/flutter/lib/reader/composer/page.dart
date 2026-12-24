@@ -204,7 +204,6 @@ class _Header extends StatelessWidget {
                                     arriving?.id ??
                                         desk.chat.thread!['id'] as String,
                                     title,
-                                    size: 16,
                                     lands: true,
                                   ),
                                 Row(
@@ -214,6 +213,9 @@ class _Header extends StatelessWidget {
                                       child: text(
                                         name,
                                         talking ? 13.5 : 17,
+                                        phone: talking
+                                            ? PhoneText.caption
+                                            : null,
                                         weight: talking
                                             ? FontWeight.w500
                                             : FontWeight.w600,
@@ -236,7 +238,7 @@ class _Header extends StatelessWidget {
                           ),
                         ),
                         grow: false,
-                        radius: 23,
+                        radius: UiCorner.group,
                       ),
                     ),
                   ),
@@ -413,7 +415,7 @@ class _Empty extends StatelessWidget {
         ),
       ),
       grow: false,
-      radius: 14,
+      radius: UiCorner.cell,
     );
   }
 
@@ -437,6 +439,7 @@ class _Empty extends StatelessWidget {
           color: muted,
           height: 1.35,
           align: TextAlign.center,
+          phone: PhoneText.second,
         ),
       ],
     ),
@@ -510,6 +513,7 @@ class _Empty extends StatelessWidget {
               context.words.composerChapterName(desk.chapter!),
               16,
               color: Tones.of(context).coverCaption,
+              phone: PhoneText.body,
             ),
           ],
         ],

@@ -284,7 +284,7 @@ class SettingsHeading extends StatelessWidget {
   Widget _label(BuildContext context) {
     final name = text(
       title,
-      18,
+      17,
       weight: FontWeight.w600,
       tracking: -.12,
       lines: 2,

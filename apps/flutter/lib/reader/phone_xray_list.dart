@@ -49,20 +49,20 @@ class PhoneXrayList extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 64),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(UiCorner.cell),
           color: Tones.of(context).ink.withValues(alpha: .078),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            text(title, 16, bold: true, lines: 2),
+            text(title, 16, bold: true, lines: 2, phone: PhoneText.body),
             gap(3),
             text(caption, 14, color: Tones.of(context).secondary),
           ],
         ),
       ),
-      radius: 13,
+      radius: UiCorner.cell,
       grow: false,
     );
   }
@@ -105,7 +105,12 @@ class PhoneXrayPage extends StatelessWidget {
                 spacing: 7,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  text(context.words.settingsXray, 21, bold: true),
+                  text(
+                    context.words.settingsXray,
+                    21,
+                    bold: true,
+                    phone: PhoneText.lead,
+                  ),
                   text(label, 13, color: muted),
                 ],
               ),

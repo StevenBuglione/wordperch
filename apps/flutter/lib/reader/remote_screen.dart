@@ -170,7 +170,12 @@ class _RemoteScreen extends State<RemoteScreen> {
               child: ListView(
                 padding: flowInsets(
                   context,
-                  const EdgeInsets.fromLTRB(22, 18, 22, 90),
+                  EdgeInsets.fromLTRB(
+                    onPhone(context, UiEdge.page, 22),
+                    18,
+                    onPhone(context, UiEdge.page, 22),
+                    90,
+                  ),
                 ),
                 children: [
                   if (immersive)
@@ -185,6 +190,7 @@ class _RemoteScreen extends State<RemoteScreen> {
                     16,
                     color: muted,
                     align: immersive ? TextAlign.center : null,
+                    phone: PhoneText.second,
                   ),
                   if (state.reading) ...[
                     gap(14),
@@ -193,6 +199,7 @@ class _RemoteScreen extends State<RemoteScreen> {
                       32,
                       book: true,
                       align: immersive ? TextAlign.center : null,
+                      phone: PhoneText.title,
                     ),
                     if (state.chapter case final chapter?)
                       text(
@@ -200,13 +207,14 @@ class _RemoteScreen extends State<RemoteScreen> {
                         18,
                         color: muted,
                         align: immersive ? TextAlign.center : null,
+                        phone: PhoneText.body,
                       ),
                     if (state.passage case final passage?) ...[
                       gap(18),
                       DecoratedBox(
                         decoration: pane(
                           fill: Tones.of(context).surface(context),
-                          radius: 22,
+                          radius: onPhone(context, UiCorner.card, 22),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.all(20),
@@ -300,7 +308,13 @@ class _RemoteScreen extends State<RemoteScreen> {
                   if (writing case final anchor?) ...[
                     gap(16),
                     if (anchor.passage != state.passage)
-                      text(anchor.passage!, 16, book: true, lines: 4),
+                      text(
+                        anchor.passage!,
+                        16,
+                        book: true,
+                        lines: 4,
+                        phone: PhoneText.body,
+                      ),
                     gap(14),
                     TextField(
                       key: const ValueKey('remote-note'),

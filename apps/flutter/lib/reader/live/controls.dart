@@ -387,7 +387,7 @@ class LiveControlsState extends State<LiveControls>
     final tone = Tones.of(context);
     final label = type(14, tracking: -.05, height: 1.2, color: tone.ink);
     final headline = type(
-      trouble ? 17 : 19,
+      trouble ? 17 : 20,
       weight: FontWeight.w600,
       tracking: -.4,
       height: 1.2,

@@ -250,7 +250,6 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     final place = _place(width);
     final height = desk.height.value;
     final inner = math.max(place.width, width - PortraitDock.beside);
-    final low = math.min(PortraitDock.composer, height);
     return Positioned(
       key: const ValueKey('composer-glass'),
       right: side,
@@ -258,11 +257,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
       bottom: place.bottom,
       height: place.height,
       child: GlassSurface(
-        radius: lerpDouble(
-          PortraitDock.tabs / 2,
-          math.min(25 + (height - low) * .06, 28),
-          turn,
-        )!,
+        radius: lerpDouble(PortraitDock.tabs / 2, UiCorner.menu, turn)!,
         child: Material(
           type: MaterialType.transparency,
           child: Stack(

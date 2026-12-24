@@ -127,6 +127,7 @@ class _OwnerPage extends State<OwnerPage> {
       color: place == p
           ? GlassSurface.selection(context)
           : Tones.of(context).ink,
+      phone: PhoneText.body,
     ),
     onTap: () => move(p),
   );
@@ -342,7 +343,12 @@ class _OwnerPage extends State<OwnerPage> {
         if (overview == null) {
           return widget.access.holdsOwner
               ? SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(18, 34, 18, 48),
+                  padding: EdgeInsets.fromLTRB(
+                    onPhone(context, UiEdge.page, 18),
+                    34,
+                    onPhone(context, UiEdge.page, 18),
+                    48,
+                  ),
                   child: signIn(),
                 )
               : signIn();
@@ -378,9 +384,9 @@ class _OwnerPage extends State<OwnerPage> {
                       child: ListView(
                         key: ValueKey((place, revision)),
                         padding: EdgeInsets.fromLTRB(
-                          narrow ? 18 : 44,
+                          narrow ? onPhone(context, UiEdge.page, 18) : 44,
                           22,
-                          narrow ? 18 : 44,
+                          narrow ? onPhone(context, UiEdge.page, 18) : 44,
                           64,
                         ),
                         children: [
@@ -412,6 +418,7 @@ class _OwnerPage extends State<OwnerPage> {
                                                   place.title(context.words),
                                                   22,
                                                   bold: true,
+                                                  phone: PhoneText.lead,
                                                 ),
                                               ),
                                               const WpGlyph(Icons.expand_more),
@@ -425,6 +432,7 @@ class _OwnerPage extends State<OwnerPage> {
                                           place.title(context.words),
                                           34,
                                           bold: true,
+                                          phone: PhoneText.page,
                                         ),
                                       ),
                               ),

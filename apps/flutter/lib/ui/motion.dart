@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'adaptive.dart';
 import 'tokens.dart';
 
 export 'tokens.dart' show UiSpring;
@@ -10,7 +11,14 @@ export 'tokens.dart' show UiSpring;
 const curve = Curves.easeOutCubic;
 Duration motion(BuildContext c, int ms) => MediaQuery.disableAnimationsOf(c)
     ? Duration.zero
-    : Duration(milliseconds: ms);
+    : Duration(milliseconds: displayOf(c).mobile ? phoneMotion(ms) : ms);
+
+int phoneMotion(int ms) =>
+    ms <= UiMotion.phone.first - 40 || ms >= UiMotion.phone.last + 80
+    ? ms
+    : UiMotion.phone.reduce(
+        (best, step) => (step - ms).abs() < (best - ms).abs() ? step : best,
+      );
 
 const crossfade = Duration(milliseconds: 160);
 

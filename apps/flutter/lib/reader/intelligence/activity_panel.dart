@@ -138,6 +138,7 @@ class _ActivityPanelState extends State<ActivityPanel> {
                   context.words.aiActivityTitle,
                   tv ? 34 : 23,
                   bold: true,
+                  phone: PhoneText.heading,
                 ),
               ),
             ),

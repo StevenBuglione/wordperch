@@ -164,7 +164,13 @@ class _PhoneChapterHeading extends StatelessWidget {
                     ),
                     if (notes > 0)
                       Flexible(
-                        child: text('$notes', 16, lines: 1, color: muted),
+                        child: text(
+                          '$notes',
+                          16,
+                          lines: 1,
+                          color: muted,
+                          phone: PhoneText.second,
+                        ),
                       ),
                     WpGlyph(
                       Icons.chevron_right,
@@ -221,6 +227,7 @@ class PhoneChapters extends StatelessWidget {
                         16,
                         height: 1.36,
                         color: Tones.of(context).coverCaption,
+                        phone: PhoneText.body,
                       ),
               ),
             ),
@@ -546,6 +553,7 @@ class _Chapter extends StatelessWidget {
                                   tracking: -.3,
                                   lines: 1,
                                   color: muted,
+                                  phone: PhoneText.second,
                                 ),
                               ),
                             ],

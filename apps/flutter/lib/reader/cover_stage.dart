@@ -34,7 +34,7 @@ extension DiscoveryLayout on Display {
     final line = TextPainter(
       text: TextSpan(
         text: caption,
-        style: type(16, optical: true, bold: MediaQuery.boldTextOf(context)),
+        style: type(17, optical: true, bold: MediaQuery.boldTextOf(context)),
       ),
       textDirection: Directionality.of(context),
       textScaler: scaler,
@@ -122,7 +122,7 @@ class PhoneCoverTitle extends StatelessWidget {
         }
         final label = text(
           title,
-          long ? (d.panelLayout ? 28 : 22) : d.displayTitle * fit,
+          long ? (d.panelLayout ? 28 : 20) : d.displayTitle * fit,
           tracking: long ? -.55 : -.85,
           weight: FontWeight.w700,
           lines: long ? 5 : 2,

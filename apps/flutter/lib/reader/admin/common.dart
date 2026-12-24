@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoColors;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
@@ -157,9 +156,7 @@ class OwnerToggle extends StatelessWidget {
 
 ButtonStyle? destructiveStyle(BuildContext context) =>
     displayOf(context).readerChrome
-    ? TextButton.styleFrom(
-        foregroundColor: CupertinoColors.systemRed.resolveFrom(context),
-      )
+    ? TextButton.styleFrom(foregroundColor: Tones.of(context).danger)
     : null;
 
 Future<bool> confirm(

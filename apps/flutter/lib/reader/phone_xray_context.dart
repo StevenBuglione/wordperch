@@ -27,7 +27,13 @@ class PhoneXrayContext extends StatelessWidget {
       padding: const EdgeInsets.only(top: 23, bottom: 6),
       child: Semantics(
         header: true,
-        child: text(title, 19, bold: true, tracking: -.35),
+        child: text(
+          title,
+          19,
+          bold: true,
+          tracking: -.35,
+          phone: PhoneText.body,
+        ),
       ),
     );
     Widget lines(Iterable<Widget> rows) => Column(
@@ -120,7 +126,14 @@ class PhoneXrayContext extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    text(quote, 19, book: true, lines: 4, height: 1.32),
+                    text(
+                      quote,
+                      19,
+                      book: true,
+                      lines: 4,
+                      height: 1.32,
+                      phone: PhoneText.body,
+                    ),
                     gap(5),
                     text(chapter, 14, color: tone.secondary),
                   ],

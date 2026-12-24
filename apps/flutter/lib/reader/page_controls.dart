@@ -488,6 +488,7 @@ class PageControls extends StatelessWidget {
                                         lines: 1,
                                         bold: true,
                                         align: TextAlign.center,
+                                        phone: PhoneText.body,
                                       )),
                           ),
                           gap(10),

@@ -168,6 +168,7 @@ class LiveVoicesState extends State<LiveVoices> {
                       weight: FontWeight.w700,
                       tracking: -.9,
                       lines: 1,
+                      phone: PhoneText.page,
                     ),
                   ),
                 )
@@ -210,6 +211,7 @@ class LiveVoicesState extends State<LiveVoices> {
                       14.5,
                       color: tone.coverCaption,
                       height: 1.3,
+                      phone: PhoneText.caption,
                     ),
                   ),
               ],
@@ -236,6 +238,7 @@ class LiveVoicesState extends State<LiveVoices> {
                   color: tone == Tones.paper
                       ? Colors.white
                       : const Color(0xff101012),
+                  phone: PhoneText.body,
                 ),
               ),
               grow: false,
@@ -339,6 +342,7 @@ class LiveVoicesState extends State<LiveVoices> {
                     color: Tones.of(context).coverCaption,
                     align: TextAlign.center,
                     lines: 2,
+                    phone: PhoneText.body,
                   ),
                 ],
               ],
@@ -395,6 +399,7 @@ class LiveVoicesState extends State<LiveVoices> {
                           14.5,
                           color: tone.coverCaption,
                           height: 1.25,
+                          phone: PhoneText.caption,
                         ),
                       ],
                     ),
@@ -408,6 +413,7 @@ class LiveVoicesState extends State<LiveVoices> {
                     16,
                     weight: FontWeight.w500,
                     color: tone.accent,
+                    phone: PhoneText.body,
                   ),
               ],
             ),
@@ -457,7 +463,13 @@ class _Standing extends StatelessWidget {
                 else if (icon case final icon?)
                   WpGlyph(icon, size: 17, color: tone.ink),
                 Flexible(
-                  child: text(words, 15.5, color: tone.ink, height: 1.25),
+                  child: text(
+                    words,
+                    15.5,
+                    color: tone.ink,
+                    height: 1.25,
+                    phone: PhoneText.second,
+                  ),
                 ),
               ],
             ),

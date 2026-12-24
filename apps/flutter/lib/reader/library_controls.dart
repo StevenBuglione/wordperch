@@ -243,6 +243,7 @@ class LibraryControls extends StatelessWidget {
                         tv ? 44 : 32,
                         tracking: -1,
                         bold: true,
+                        phone: PhoneText.title,
                       ),
               ),
             ),

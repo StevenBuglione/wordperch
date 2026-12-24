@@ -97,7 +97,7 @@ class _FinishedBook extends State<FinishedBook> {
             ),
           );
         final stats = summary(details, StyleScope.pace(context));
-        final bodySize = tv ? 23.0 : 16.0;
+        final bodySize = tv ? 23.0 : onPhone(context, 17, 16);
         return BookLight(
           widget.session,
           book,
@@ -347,7 +347,9 @@ class _Kept extends StatelessWidget {
       padding: EdgeInsets.all(tv ? 26 : 18),
       decoration: BoxDecoration(
         color: Tones.of(context).control,
-        borderRadius: BorderRadius.circular(tv ? 22 : 16),
+        borderRadius: BorderRadius.circular(
+          tv ? 22 : onPhone(context, UiCorner.card, 16),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,6 +368,7 @@ class _Kept extends StatelessWidget {
             book: true,
             lines: 5,
             height: 1.36,
+            phone: PhoneText.body,
           ),
           if (quote.isNotEmpty && body.isNotEmpty) ...[
             gap(6),

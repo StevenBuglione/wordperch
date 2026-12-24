@@ -141,7 +141,10 @@ Future<ThreadAction?> chatOptions(BuildContext context, ChatSummary t) {
     Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(header: true, child: text(t.title, 19, bold: true, lines: 2)),
+        Semantics(
+          header: true,
+          child: text(t.title, 19, bold: true, lines: 2, phone: PhoneText.body),
+        ),
         gap(12),
         ListTile(
           leading: const Icon(Icons.push_pin_outlined),

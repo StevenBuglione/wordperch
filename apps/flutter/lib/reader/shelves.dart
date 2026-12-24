@@ -124,6 +124,7 @@ class DiscoveryView extends StatelessWidget {
                       context.words.clientYourLibrary,
                       d.couch ? 54 : 34,
                       book: true,
+                      phone: PhoneText.page,
                     ),
                   ),
                 if (!session.api.isDisplay) OnTv(session),
@@ -299,7 +300,7 @@ class _BookShelf extends State<BookShelf> {
     final labelSize = d.couch
         ? 23.0
         : compact
-        ? 16.0
+        ? onPhone(context, 15, 16)
         : phone || d.panelLayout
         ? 17.0
         : 15.0;
@@ -425,6 +426,9 @@ class _BookShelf extends State<BookShelf> {
                 text(
                   byline,
                   widget.authorShelf ? 14 : labelSize - 1,
+                  phone: widget.authorShelf
+                      ? PhoneText.caption
+                      : PhoneText.second,
                   tracking: widget.authorShelf ? -.2 : 0,
                   color: muted,
                   lines: 1,
@@ -561,7 +565,7 @@ class _ShelfHeading extends StatelessWidget {
       d.couch
           ? 32
           : d.mobile && d.short
-          ? 21
+          ? 20
           : 25,
       bold: true,
       book: editorial,
@@ -588,7 +592,7 @@ class _ShelfHeading extends StatelessWidget {
             ],
           ),
         ),
-        radius: 10,
+        radius: onPhone(context, UiCorner.cell, 10),
         grow: false,
       ),
     );

@@ -75,7 +75,7 @@ bool compactByline(BuildContext context, CollectionDetail group) {
   final title = TextPainter(
     text: TextSpan(
       text: group.name,
-      style: type(22, book: true, weight: FontWeight.w700),
+      style: type(20, book: true, weight: FontWeight.w700),
     ),
     textScaler: MediaQuery.textScalerOf(context),
     textDirection: Directionality.of(context),
@@ -134,12 +134,12 @@ class PhoneCollectionHeading extends StatelessWidget {
               text(
                 group.name,
                 roomy
-                    ? 32
+                    ? 28
                     : across
-                    ? 27
+                    ? 28
                     : series
                     ? 28
-                    : 34,
+                    : 36,
                 book: portrait,
                 weight: FontWeight.w700,
                 tracking: portrait ? -.4 : -.95,
@@ -263,7 +263,7 @@ class PhoneCollectionHeading extends StatelessWidget {
           ],
           if (group.summary case final String about when about.isNotEmpty) ...[
             gap(18),
-            text(about, 19, book: true, height: 1.45),
+            text(about, 19, book: true, height: 1.45, phone: PhoneText.body),
           ],
         ],
       ),
@@ -386,7 +386,7 @@ class _Continue extends StatelessWidget {
               children: [
                 text(
                   book.title,
-                  series ? 18 : 21,
+                  series ? 17 : 20,
                   weight: FontWeight.w600,
                   tracking: -.45,
                   lines: 2,
@@ -406,7 +406,7 @@ class _Continue extends StatelessWidget {
         series
             ? GlassSurface(
                 overArtwork: true,
-                radius: 28,
+                radius: UiCorner.menu,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     vertical: 10,

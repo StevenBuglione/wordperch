@@ -157,7 +157,7 @@ class BookInformation extends StatelessWidget {
         final stacked =
             MediaQuery.textScalerOf(context).scale(1) > 1.25 ||
             MediaQuery.sizeOf(context).width < 350;
-        final title = text(label, 16, color: muted);
+        final title = text(label, 16, color: muted, phone: PhoneText.second);
         return Container(
           constraints: const BoxConstraints(minHeight: 50),
           decoration: BoxDecoration(
@@ -215,6 +215,7 @@ class BookInformation extends StatelessWidget {
                       16,
                       weight: FontWeight.w500,
                       tracking: -.2,
+                      phone: PhoneText.body,
                     ),
                   ),
                   gap(4),
@@ -237,6 +238,7 @@ class BookInformation extends StatelessWidget {
           phone ? 18 : 16,
           height: phone ? 1.38 : 1.5,
           tracking: phone ? -.25 : 0,
+          phone: PhoneText.body,
         ),
         gap(phone ? 22 : 2),
         if (people.isNotEmpty)
@@ -254,23 +256,23 @@ class BookInformation extends StatelessWidget {
           fact(
             w.libraryBookFactSeries,
             series == null
-                ? text(seriesName, phone ? 16 : 14)
+                ? text(seriesName, phone ? 17 : 14)
                 : link(seriesName, series!),
           ),
         if (about['year'] case final year?)
-          fact(w.libraryBookFactPublished, text('$year', phone ? 16 : 14)),
+          fact(w.libraryBookFactPublished, text('$year', phone ? 17 : 14)),
         if (detail.genres.isNotEmpty)
           fact(
             w.libraryBookFactGenres,
-            text(detail.genres.join(', '), phone ? 16 : 14),
+            text(detail.genres.join(', '), phone ? 17 : 14),
           ),
         if (about['language'] case final String code)
           fact(
             w.libraryBookFactLanguage,
-            text(languages[code.toLowerCase()] ?? code, phone ? 16 : 14),
+            text(languages[code.toLowerCase()] ?? code, phone ? 17 : 14),
           ),
         if (about['pages'] case final pages?)
-          fact(w.libraryBookFactPages, text('$pages', phone ? 16 : 14)),
+          fact(w.libraryBookFactPages, text('$pages', phone ? 17 : 14)),
         if (about['words'] case final int words)
           fact(
             w.libraryBookFactWords,
@@ -278,11 +280,11 @@ class BookInformation extends StatelessWidget {
               words >= 1000
                   ? w.libraryBookWordsThousands((words + 500) ~/ 1000)
                   : '$words',
-              phone ? 16 : 14,
+              phone ? 17 : 14,
             ),
           ),
         if (about['isbn'] case final isbn?)
-          fact('ISBN', text('$isbn', phone ? 16 : 14)),
+          fact('ISBN', text('$isbn', phone ? 17 : 14)),
         if (phone && detail.starting) ...[gap(20), BeforeReading(detail)],
       ],
     );
@@ -326,7 +328,7 @@ class BookNotes extends StatelessWidget {
                   : Container(
                       padding: EdgeInsets.all(tv ? 24 : 16),
                       decoration: pane(
-                        radius: 16,
+                        radius: onPhone(context, UiCorner.card, 16),
                         fill: Tones.of(context).surface(context),
                       ),
                       child: Column(
@@ -336,9 +338,20 @@ class BookNotes extends StatelessWidget {
                           if (chapter.isNotEmpty)
                             text(chapter, tv ? 22 : 13, color: muted),
                           if (quote != null)
-                            text(quote, tv ? 28 : 19, book: true, height: 1.38),
+                            text(
+                              quote,
+                              tv ? 28 : 19,
+                              book: true,
+                              height: 1.38,
+                              phone: PhoneText.body,
+                            ),
                           if (body.isNotEmpty)
-                            text(body, tv ? 24 : 16, height: 1.45),
+                            text(
+                              body,
+                              tv ? 24 : 16,
+                              height: 1.45,
+                              phone: PhoneText.body,
+                            ),
                         ],
                       ),
                     );
@@ -347,7 +360,7 @@ class BookNotes extends StatelessWidget {
                 [chapter, ?quote, body].where((v) => v.isNotEmpty).join(', '),
                 () => open(note),
                 card,
-                radius: 16,
+                radius: onPhone(context, UiCorner.card, 16),
               );
             },
           ),
@@ -393,10 +406,22 @@ class _Passage extends StatelessWidget {
               ),
             ),
             padding: const EdgeInsetsDirectional.only(start: 13),
-            child: text(quote!, 21, book: true, height: 1.34),
+            child: text(
+              quote!,
+              21,
+              book: true,
+              height: 1.34,
+              phone: PhoneText.lead,
+            ),
           ),
         if (titled)
-          text(body.substring(0, split), 19, bold: true, tracking: -.35),
+          text(
+            body.substring(0, split),
+            19,
+            bold: true,
+            tracking: -.35,
+            phone: PhoneText.body,
+          ),
         if (prose.isNotEmpty) text(prose, 17, height: 1.4),
         Divider(color: tones.control, height: 24, thickness: .6),
       ],
@@ -443,14 +468,21 @@ class BookGuide extends StatelessWidget {
                 spacing: 12,
                 children: [
                   if (info['category'] case final String name)
-                    text(name, 22, color: muted),
-                  text(info['title'] as String, 26, bold: true, lines: 2),
+                    text(name, 22, color: muted, phone: PhoneText.lead),
+                  text(
+                    info['title'] as String,
+                    26,
+                    bold: true,
+                    lines: 2,
+                    phone: PhoneText.heading,
+                  ),
                   text(
                     info['valueText'] as String,
                     26,
                     book: true,
                     height: 1.4,
                     lines: 6,
+                    phone: PhoneText.heading,
                   ),
                 ],
               ),

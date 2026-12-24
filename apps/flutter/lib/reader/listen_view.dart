@@ -185,6 +185,7 @@ class _ListenView extends State<ListenView>
                             context.words.readerListenEndOfBook,
                             24,
                             book: true,
+                            phone: PhoneText.heading,
                           ),
                         )
                       : null,
@@ -215,7 +216,12 @@ class _UpNext extends StatelessWidget {
     child: SingleChildScrollView(
       child: Column(
         children: [
-          text('Chapter ${player.r.section + 2}', 27, bold: true),
+          text(
+            'Chapter ${player.r.section + 2}',
+            27,
+            bold: true,
+            phone: PhoneText.title,
+          ),
           gap(12),
           text('Starting in ${player.remaining}', 17, color: muted),
           gap(16),

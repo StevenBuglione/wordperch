@@ -213,7 +213,7 @@ class _FocusStageState extends State<FocusStage> {
                             child: Text(
                               value,
                               style: type(
-                                d.couch ? 44 : 26,
+                                d.couch ? 44 : onPhone(context, 25, 26),
                                 book: true,
                                 height: 1.45,
                               ).copyWith(color: phone?.paint.text),
@@ -334,7 +334,14 @@ class _FocusHint extends StatelessWidget {
               ),
               gap(6),
             ],
-            Flexible(child: text(value, 16, weight: FontWeight.w500)),
+            Flexible(
+              child: text(
+                value,
+                16,
+                weight: FontWeight.w500,
+                phone: PhoneText.body,
+              ),
+            ),
           ],
         ),
       ),

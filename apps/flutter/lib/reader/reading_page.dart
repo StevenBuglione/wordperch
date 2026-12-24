@@ -809,7 +809,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) => KeepsPlace(
     child: ToneScope(
       Tones.dark,
-      child: Theme(data: readerTheme(Tones.dark), child: _body(context)),
+      child: Theme(
+        data: readerTheme(Tones.dark, phone: displayOf(context).mobile),
+        child: _body(context),
+      ),
     ),
   );
   Widget _body(BuildContext context) =>

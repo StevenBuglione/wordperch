@@ -74,7 +74,12 @@ Future<Json?> editExistingNote(
               children: [
                 Padding(
                   padding: const EdgeInsets.all(18),
-                  child: text(context.words.appTabNotes, 26, book: true),
+                  child: text(
+                    context.words.appTabNotes,
+                    26,
+                    book: true,
+                    phone: PhoneText.heading,
+                  ),
                 ),
                 Expanded(
                   child: ListenableBuilder(

@@ -120,7 +120,7 @@ class _FocusFrameState extends State<FocusFrame> {
           final margin = short
               ? 22.0
               : compact
-              ? 24.0
+              ? onPhone(c, UiEdge.page, 24)
               : math.min(width * .052, 100.0);
           final side = compact ? 12.0 : margin - 10;
           final bottom = displayOf(c).panelLayout

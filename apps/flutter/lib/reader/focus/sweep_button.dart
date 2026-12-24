@@ -34,6 +34,7 @@ class SweepButton extends StatelessWidget {
               tracking: -.3,
               lines: 1,
               color: ink,
+              phone: PhoneText.body,
             ),
           ),
         ],

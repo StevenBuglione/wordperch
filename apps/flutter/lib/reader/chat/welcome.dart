@@ -80,6 +80,7 @@ class ReaderWelcome extends StatelessWidget {
                       : d.panelLayout
                       ? 28
                       : 32,
+                  phone: PhoneText.title,
                   align: TextAlign.center,
                   lines: 2,
                   height: 1.14,
@@ -104,6 +105,7 @@ class ReaderWelcome extends StatelessWidget {
                     tv ? 24 : 16,
                     color: muted,
                     align: TextAlign.center,
+                    phone: PhoneText.second,
                   ),
                 if (composer != null) ...[
                   gap(

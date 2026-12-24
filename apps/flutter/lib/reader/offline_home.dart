@@ -8,6 +8,7 @@ import '../data/offline/platform_store.dart';
 import '../data/offline/saved_books.dart';
 import '../data/offline/saved_copy.dart';
 import '../data/offline/storage.dart';
+import '../ui/tokens.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'download_controls.dart';
@@ -93,9 +94,9 @@ class _OfflineHome extends State<OfflineHome> {
       constraints: const BoxConstraints(maxWidth: 680),
       child: ListView(
         padding: EdgeInsets.fromLTRB(
-          24,
+          onPhone(context, UiEdge.page, 24),
           48 + MediaQuery.paddingOf(context).top,
-          24,
+          onPhone(context, UiEdge.page, 24),
           48 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [

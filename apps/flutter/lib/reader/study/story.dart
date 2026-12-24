@@ -227,7 +227,11 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
         .where((b) => b['kind'] == 'Question')
         .firstOrNull;
     if (parts.isEmpty) {
-      return text(context.words.clientNoPassagesAvailable, tv ? 26 : 18);
+      return text(
+        context.words.clientNoPassagesAvailable,
+        tv ? 26 : 18,
+        phone: PhoneText.body,
+      );
     }
     return ListenableBuilder(
       listenable: audio,
@@ -278,10 +282,10 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                   tv
                       ? 32
                       : inBook && value.length > 210
-                      ? 19
+                      ? onPhone(context, 17, 19)
                       : phone && !explain && value.length <= 210
-                      ? 26
-                      : 21,
+                      ? onPhone(context, 25, 26)
+                      : onPhone(context, 20, 21),
                   book: true,
                   color: Tones.of(context).ink,
                   height: 1.36,
@@ -300,6 +304,11 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                       : explain
                       ? 22
                       : 26,
+                  phone: value.length > 210
+                      ? PhoneText.body
+                      : explain
+                      ? PhoneText.lead
+                      : PhoneText.heading,
                   book: true,
                   height: 1.36,
                 ),
@@ -338,7 +347,13 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                     spacing: 12,
                     children: [
                       Expanded(
-                        child: text(widget.title, 22, book: true, lines: 1),
+                        child: text(
+                          widget.title,
+                          22,
+                          book: true,
+                          lines: 1,
+                          phone: PhoneText.lead,
+                        ),
                       ),
                       Flexible(
                         child: text(
@@ -353,7 +368,12 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                 else ...[
                   text(_scope(request, page.upTo), tv ? 22 : 15, color: muted),
                   gap(6),
-                  text(widget.title, tv ? 44 : 31, book: true),
+                  text(
+                    widget.title,
+                    tv ? 44 : 31,
+                    book: true,
+                    phone: PhoneText.title,
+                  ),
                 ],
                 gap(d.short ? 6 : 12),
                 if (phone)
@@ -543,7 +563,12 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                 gap(18),
                 text(context.words.studyThinkAbout, tv ? 22 : 15, color: muted),
                 gap(8),
-                text(prompt['text'] as String? ?? '', tv ? 28 : 19, book: true),
+                text(
+                  prompt['text'] as String? ?? '',
+                  tv ? 28 : 19,
+                  book: true,
+                  phone: PhoneText.body,
+                ),
                 if (prompt['ai'] == true)
                   action(
                     context.words.studyExploreQuestion,

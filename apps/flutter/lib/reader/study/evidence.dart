@@ -184,7 +184,9 @@ class EvidenceState extends State<Evidence> {
           ? null
           : BoxDecoration(
               color: tones.surface(context),
-              borderRadius: BorderRadius.circular(tv ? 32 : 22),
+              borderRadius: BorderRadius.circular(
+                tv ? 32 : onPhone(context, UiCorner.card, 22),
+              ),
             ),
       padding: inBook ? EdgeInsets.zero : EdgeInsets.all(tv ? 28 : 17),
       child: Column(
@@ -267,7 +269,12 @@ class EvidenceState extends State<Evidence> {
           if (group == 'Connections' && names.length >= 2) ...[
             gap(12),
             text(w.studyNamedTogether, tv ? 22 : 14, color: muted),
-            text(names.join('  ·  '), tv ? 25 : 16, bold: true),
+            text(
+              names.join('  ·  '),
+              tv ? 25 : 16,
+              bold: true,
+              phone: PhoneText.body,
+            ),
           ],
           if (group != 'source' || widget.shownQuote != source['quote']) ...[
             gap(inline ? 2 : 12),
@@ -314,7 +321,7 @@ class QuotedLine extends StatelessWidget {
       child: Text.rich(
         TextSpan(children: spans),
         style: type(
-          displayOf(context).couch ? 29 : 19,
+          displayOf(context).couch ? 29 : onPhone(context, 17, 19),
           book: true,
           height: 1.45,
           color: tones.ink,

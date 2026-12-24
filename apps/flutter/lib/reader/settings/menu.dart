@@ -50,6 +50,7 @@ class SettingsMenu extends StatelessWidget {
             name.trim().characters.firstOrNull?.toUpperCase() ?? '',
             16,
             bold: true,
+            phone: PhoneText.body,
           ),
         ),
         const SizedBox(width: 14),
@@ -57,9 +58,15 @@ class SettingsMenu extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              text(name, 16, bold: true, lines: 1),
+              text(name, 16, bold: true, lines: 1, phone: PhoneText.body),
               gap(2),
-              text(w.accessPersonalAccount, 12, color: muted, lines: 2),
+              text(
+                w.accessPersonalAccount,
+                12,
+                color: muted,
+                lines: 2,
+                phone: PhoneText.note,
+              ),
             ],
           ),
         ),

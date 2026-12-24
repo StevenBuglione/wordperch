@@ -51,6 +51,7 @@ class EmptyChat extends StatelessWidget {
             text(
               title,
               tv ? 52 : 38,
+              phone: PhoneText.page,
               book: true,
               align: TextAlign.center,
               height: 1.12,
@@ -64,6 +65,7 @@ class EmptyChat extends StatelessWidget {
               tv ? 24 : 16,
               color: muted,
               align: TextAlign.center,
+              phone: PhoneText.second,
             ),
             if (choose != null && selected == null)
               FutureBuilder(
@@ -91,6 +93,7 @@ class EmptyChat extends StatelessWidget {
                                 tv ? 25 : 16,
                                 lines: 2,
                                 bold: true,
+                                phone: PhoneText.body,
                               ),
                             ),
                             gap(12),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/pane_stack.dart';
 import '../../ui/shimmer.dart';
 import '../../ui/wp_glyph.dart';
@@ -101,15 +102,26 @@ class ChatLine extends StatelessWidget {
       lines: 1,
     );
     final said = chat.live
-        ? Shimmer(text(context.words.aiChatsWriting, 16, lines: 1))
+        ? Shimmer(
+            text(
+              context.words.aiChatsWriting,
+              16,
+              lines: 1,
+              phone: PhoneText.body,
+            ),
+          )
         : chat.draft != null && chat.found == null
         ? DraftWords(
             chat.draft!,
-            size: leading
-                ? 18
-                : snug
-                ? 16
-                : 16.5,
+            size: onPhone(
+              context,
+              17,
+              leading
+                  ? 18
+                  : snug
+                  ? 16
+                  : 16.5,
+            ),
             lines: lines,
             book: true,
           )
@@ -117,11 +129,15 @@ class ChatLine extends StatelessWidget {
             chat.found ??
                 gist(chatSaid(context, chat) ?? '', limit: leading ? 78 : 96),
             words,
-            size: leading
-                ? 18
-                : snug
-                ? 16
-                : 16.5,
+            size: onPhone(
+              context,
+              17,
+              leading
+                  ? 18
+                  : snug
+                  ? 16
+                  : 16.5,
+            ),
             lines: lines,
           );
     return Column(

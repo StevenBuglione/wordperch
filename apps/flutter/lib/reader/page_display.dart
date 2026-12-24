@@ -133,7 +133,7 @@ class _Controls extends StatelessWidget {
                 roomy
                     ? 20
                     : phone
-                    ? 18
+                    ? 17
                     : 16,
                 bold: true,
                 tracking: phone ? -.4 : 0,

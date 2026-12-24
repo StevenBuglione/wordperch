@@ -55,7 +55,7 @@ class _Results extends State<ResultList> {
     child: displayOf(context).mobile
         ? text(
             title,
-            displayOf(context).short ? 22 : 25,
+            displayOf(context).short ? 20 : 25,
             bold: true,
             tracking: -.6,
           )
@@ -209,7 +209,13 @@ class _Results extends State<ResultList> {
                         spacing: 8,
                         children: [
                           BookCover(widget.session, book, width * 1.45),
-                          text(book.title, 24, bold: true, lines: 1),
+                          text(
+                            book.title,
+                            24,
+                            bold: true,
+                            lines: 1,
+                            phone: PhoneText.heading,
+                          ),
                           text(
                             book.percent > 0
                                 ? '${book.percent}%'
@@ -217,6 +223,7 @@ class _Results extends State<ResultList> {
                             22,
                             color: muted,
                             lines: 1,
+                            phone: PhoneText.lead,
                           ),
                         ],
                       ),
@@ -263,9 +270,10 @@ class _Results extends State<ResultList> {
               : (canAsk ? w.librarySearchShorterAsk : w.librarySearchShorter),
           16,
           color: muted,
+          phone: PhoneText.second,
         )
       else if (near == null)
-        text(w.tvSearchTryShorter, 26, color: muted),
+        text(w.tvSearchTryShorter, 26, color: muted, phone: PhoneText.heading),
       if (near != null)
         Align(
           alignment: Alignment.centerLeft,

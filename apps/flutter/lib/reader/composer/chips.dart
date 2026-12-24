@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -113,7 +114,7 @@ class ContextChip extends StatelessWidget {
           Flexible(
             child: text(
               title,
-              serif ? 16 : 15,
+              serif ? onPhone(context, 17, 16) : 15,
               book: serif,
               weight: serif ? FontWeight.w400 : FontWeight.w500,
               tracking: serif ? 0 : -.2,

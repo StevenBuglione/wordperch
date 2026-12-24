@@ -32,7 +32,7 @@ class PhoneReadingDock extends StatelessWidget {
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 330),
     child: GlassSurface(
-      radius: 27,
+      radius: UiCorner.menu,
       child: Padding(
         padding: const EdgeInsets.all(_edge),
         child: TweenAnimationBuilder<double>(

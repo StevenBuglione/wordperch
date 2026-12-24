@@ -125,7 +125,21 @@ The bar follows the one iPhone apps get from the system: a capsule with Home, Li
 
 ## Sizes, corners and springs
 
-The kit's numbers live in `lib/ui/tokens.dart`: `UiSize`, `UiCorner`, `UiSpring` and `UiScale`. Colors live in `lib/ui/tones.dart`, and the glass in `lib/ui/glass_look.dart`. Many pages still carry their own numbers. Take a name from the kit when you touch one.
+The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dart`, and the glass in `lib/ui/glass_look.dart`. On a phone every page uses this one short list:
+
+| What | Names | Values |
+| --- | --- | --- |
+| Text | `PhoneText` | 36 page, 28 title, 25 heading, 20 lead, 17 body, 15 second, 14 caption, 13 note, 10 tab |
+| Corners | `UiCorner` | 8 small, 12 cell, 18 card, 20 lifted, 24 group, 26 menu, 32 sheet, 40 floating |
+| Edges | `UiEdge` | 20 for a page's words, 16 for its groups |
+| Movement | `UiMotion.phone`, `UiSpring` | 140, 180, 220, 260, 320 and 420 ms, and the springs below |
+| Danger | `Tones.danger` | One red for each appearance |
+
+- `text(…, 16, phone: PhoneText.body)` gives the phone its size and leaves tablet, web and TV with theirs. `onPhone(context, UiCorner.card, 16)` does the same for any other number.
+- `motion` moves a phone in the nearest of the six lengths. Much shorter or longer times, such as a slow glow, stay as written.
+- Covers, icons, album art and letters drawn as a picture grow with their own size, so the list doesn't apply to them. Neither does text whose size the reader chose. The scenes in `lib/ui/cards` keep their own type.
+
+`test/phone_look_test.dart` opens every page in `test/support/phone_pages.dart`, scrolls through it, and names the source line of anything outside the list. Add a new page there. Its two short lists name the drawings that are left out and why.
 
 | Spring | Moves |
 | --- | --- |

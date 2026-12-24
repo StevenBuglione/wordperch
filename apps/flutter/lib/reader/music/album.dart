@@ -190,6 +190,7 @@ class _AlbumPageState extends State<AlbumPage> {
                           18,
                           tracking: -.3,
                           align: TextAlign.center,
+                          phone: PhoneText.body,
                         ),
                       ],
                       if (facts.isNotEmpty) ...[
@@ -304,7 +305,13 @@ class _Track extends StatelessWidget {
                       color: tones.accent,
                     ),
                   )
-                : text('$number', 16, color: muted, lines: 1),
+                : text(
+                    '$number',
+                    16,
+                    color: muted,
+                    lines: 1,
+                    phone: PhoneText.second,
+                  ),
           ),
           Expanded(
             child: text(

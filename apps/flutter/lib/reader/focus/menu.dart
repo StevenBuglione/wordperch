@@ -158,7 +158,12 @@ class _MenuState extends State<_Menu> {
                       padding: const EdgeInsets.fromLTRB(22, 18, 22, 6),
                       child: Semantics(
                         header: true,
-                        child: text(group.value.$1, 24, color: muted),
+                        child: text(
+                          group.value.$1,
+                          24,
+                          color: muted,
+                          phone: PhoneText.heading,
+                        ),
                       ),
                     ),
                   ),
@@ -274,7 +279,12 @@ class _Line extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              text(title, 16, color: ink),
+                              text(
+                                title,
+                                16,
+                                color: ink,
+                                phone: PhoneText.body,
+                              ),
                               text(value!, 14, color: secondary),
                             ],
                           ),
@@ -288,6 +298,7 @@ class _Line extends StatelessWidget {
                             color: ink,
                             bold: back || filled,
                             lines: 2,
+                            phone: PhoneText.body,
                           ),
                         ),
                         if (value != null) ...[

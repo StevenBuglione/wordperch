@@ -311,7 +311,10 @@ class _Chapters extends StatelessWidget {
               () => select((i, 0)),
               Container(
                 decoration: current
-                    ? pane(radius: 15, fill: tones.control)
+                    ? pane(
+                        radius: onPhone(context, UiCorner.cell, 15),
+                        fill: tones.control,
+                      )
                     : null,
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: DecoratedBox(
@@ -357,7 +360,7 @@ class _Chapters extends StatelessWidget {
                   ),
                 ),
               ),
-              radius: 15,
+              radius: onPhone(context, UiCorner.cell, 15),
               grow: false,
             ),
           ),
@@ -402,6 +405,7 @@ class _Bookmarks extends StatelessWidget {
                   23,
                   book: true,
                   align: TextAlign.center,
+                  phone: PhoneText.lead,
                 ),
                 gap(6),
                 text(
@@ -409,6 +413,7 @@ class _Bookmarks extends StatelessWidget {
                   16,
                   color: tones.secondary,
                   align: TextAlign.center,
+                  phone: PhoneText.second,
                 ),
               ],
             ),
@@ -434,7 +439,13 @@ class _Bookmarks extends StatelessWidget {
             14,
             color: tones.secondary,
           ),
-          subtitle: text(mark.excerpt, 18, book: true, lines: 3),
+          subtitle: text(
+            mark.excerpt,
+            18,
+            book: true,
+            lines: 3,
+            phone: PhoneText.body,
+          ),
           onTap: i < 0 ? null : () => select((i, mark.offset)),
         );
       },

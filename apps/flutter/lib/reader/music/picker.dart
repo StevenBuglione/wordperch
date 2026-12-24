@@ -643,6 +643,7 @@ class _Album extends StatelessWidget {
                     lines: 2,
                     weight: FontWeight.w500,
                     tracking: -.2,
+                    phone: PhoneText.body,
                   ),
                 ),
                 if (chosen) ...[
@@ -660,7 +661,7 @@ class _Album extends StatelessWidget {
           ],
         ),
         grow: false,
-        radius: 14,
+        radius: onPhone(context, UiCorner.cell, 14),
       ),
     );
   }
@@ -687,6 +688,7 @@ class _Empty extends StatelessWidget {
               weight: FontWeight.w700,
               tracking: -.5,
               align: TextAlign.center,
+              phone: PhoneText.heading,
             ),
             gap(8),
             text(
@@ -695,6 +697,7 @@ class _Empty extends StatelessWidget {
               color: muted,
               height: 1.35,
               align: TextAlign.center,
+              phone: PhoneText.second,
             ),
             if (choose case final choose?) ...[
               gap(26),

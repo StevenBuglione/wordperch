@@ -149,6 +149,7 @@ class _StudyQuizState extends State<StudyQuiz> {
       note ? context.words.studyQuizPractice : context.words.studyQuickQuiz,
       tv ? 44 : 26,
       bold: true,
+      phone: PhoneText.heading,
     );
     final feedback = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,6 +165,7 @@ class _StudyQuizState extends State<StudyQuiz> {
                 : context.words.studyNotQuite,
             tv ? 32 : 22,
             bold: true,
+            phone: PhoneText.lead,
           ),
         ),
         if (!ordered &&
@@ -177,6 +179,7 @@ class _StudyQuizState extends State<StudyQuiz> {
             color: muted,
             book: true,
             height: 1.4,
+            phone: PhoneText.body,
           ),
         ],
         if (!ordered && !prompt.contains(source['quote'] as String)) ...[
@@ -186,6 +189,7 @@ class _StudyQuizState extends State<StudyQuiz> {
             tv ? 25 : 18,
             book: true,
             height: 1.4,
+            phone: PhoneText.body,
           ),
         ],
         gap(20),
@@ -248,6 +252,7 @@ class _StudyQuizState extends State<StudyQuiz> {
                               context.words.notesKindQuestions,
                               24,
                               color: muted,
+                              phone: PhoneText.heading,
                             ),
                             Options(
                               const {'3': '3', '5': '5', '10': '10'},
@@ -323,6 +328,7 @@ class _StudyQuizState extends State<StudyQuiz> {
                       '${_skills[q['kind']] ?? q['kind']}${q['ai'] == true ? '  ·  AI' : ''}',
                       tv ? 23 : 16,
                       color: muted,
+                      phone: PhoneText.second,
                     ),
                     gap(10),
                   ],
@@ -409,7 +415,11 @@ class _StudyQuizState extends State<StudyQuiz> {
                   if (sending) const LinearProgressIndicator(),
                   if (error) ...[
                     gap(12),
-                    text(context.words.studySyncFailed, tv ? 23 : 16),
+                    text(
+                      context.words.studySyncFailed,
+                      tv ? 23 : 16,
+                      phone: PhoneText.body,
+                    ),
                     gap(10),
                     Wrap(
                       spacing: 12,
@@ -461,7 +471,7 @@ class _RecallState extends State<_Recall> {
         if (reveal || widget.finished != null) ...[
           text(context.words.studyAnswer, tv ? 23 : 15, color: muted),
           gap(8),
-          text(widget.answer, tv ? 31 : 21, book: true),
+          text(widget.answer, tv ? 31 : 21, book: true, phone: PhoneText.lead),
           if (widget.finished == null) ...[
             if (draft.trim().isNotEmpty)
               text('You wrote “$draft”', tv ? 25 : 17, color: muted),
@@ -486,7 +496,12 @@ class _RecallState extends State<_Recall> {
             ),
           ],
         ] else ...[
-          text(context.words.studyAnswerFromMemory, tv ? 24 : 16, color: muted),
+          text(
+            context.words.studyAnswerFromMemory,
+            tv ? 24 : 16,
+            color: muted,
+            phone: PhoneText.second,
+          ),
           gap(14),
           if (typing && !tv)
             TextField(
@@ -602,8 +617,9 @@ class _Choices extends StatelessWidget {
                         : String.fromCharCode(65 + i),
                     tv ? 24 : 16,
                     color: muted,
+                    phone: PhoneText.second,
                   ),
-            title: text(options[i], tv ? 27 : 18),
+            title: text(options[i], tv ? 27 : 18, phone: PhoneText.body),
             subtitle: note != null ? Text(note) : null,
             onTap: busy || graded ? null : () => tap(i),
           ),

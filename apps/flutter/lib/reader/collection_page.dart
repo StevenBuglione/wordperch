@@ -196,6 +196,7 @@ class _CollectionPage extends State<CollectionPage> {
                       26,
                       book: true,
                       bold: true,
+                      phone: PhoneText.heading,
                     ),
                   ),
                 ),
@@ -275,6 +276,7 @@ class _CollectionPage extends State<CollectionPage> {
                             18,
                             lines: 2,
                             align: TextAlign.center,
+                            phone: PhoneText.body,
                           ),
                         ],
                         if (group.missing.isNotEmpty) ...[
@@ -289,7 +291,13 @@ class _CollectionPage extends State<CollectionPage> {
                         if (group.summary case final String about
                             when about.isNotEmpty) ...[
                           gap(18),
-                          text(about, 19, book: true, height: 1.45),
+                          text(
+                            about,
+                            19,
+                            book: true,
+                            height: 1.45,
+                            phone: PhoneText.body,
+                          ),
                         ],
                       ],
                     ),
@@ -487,6 +495,7 @@ class _CollectionPage extends State<CollectionPage> {
                       book: true,
                       weight: FontWeight.w700,
                       lines: 1,
+                      phone: PhoneText.lead,
                     );
                   },
                 )
@@ -558,6 +567,7 @@ class _Volume extends StatelessWidget {
                       weight: portrait ? FontWeight.w500 : FontWeight.w600,
                       tracking: portrait ? -.45 : 0,
                       lines: 3,
+                      phone: PhoneText.body,
                     ),
                     if (label.isNotEmpty) ...[
                       gap(5),
@@ -571,6 +581,7 @@ class _Volume extends StatelessWidget {
                             : next
                             ? gold
                             : muted,
+                        phone: PhoneText.second,
                       ),
                     ],
                   ],
@@ -584,7 +595,7 @@ class _Volume extends StatelessWidget {
             ],
           ),
         ),
-        radius: 16,
+        radius: onPhone(context, UiCorner.card, 16),
       ),
     );
   }

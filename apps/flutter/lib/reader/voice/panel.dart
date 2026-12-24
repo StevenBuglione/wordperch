@@ -102,6 +102,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
             tracking: -.6,
             bold: true,
             align: TextAlign.center,
+            phone: PhoneText.heading,
           ),
           text(
             widget.heading,
@@ -137,6 +138,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
               18,
               height: 1.35,
               align: TextAlign.center,
+              phone: PhoneText.body,
             ),
           ),
           if (talk.hearing.trim().isNotEmpty || talk.lines.isNotEmpty)
@@ -349,6 +351,7 @@ class _Transcript extends StatelessWidget {
           21,
           height: 1.3,
           lines: 6,
+          phone: PhoneText.lead,
         ),
       ],
     );

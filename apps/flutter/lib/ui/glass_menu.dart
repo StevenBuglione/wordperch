@@ -9,6 +9,7 @@ import 'menu_placement.dart';
 import 'menu_pull.dart';
 import 'motion.dart';
 import 'press.dart';
+import 'tokens.dart';
 import 'tones.dart';
 import 'typography.dart';
 import 'wp_glyph.dart';
@@ -204,7 +205,7 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
                     ),
                   ),
                   first: item == initial,
-                  radius: 15,
+                  radius: onPhone(context, UiCorner.cell, 15),
                 ),
               ),
         ],
@@ -409,7 +410,7 @@ class GlassMenuReveal extends StatelessWidget {
             scaleX: .15 + .85 * p,
             scaleY: .10 + .9 * p,
             child: GlassSurface(
-              radius: 25 + 72 * (1 - p) * (1 - p),
+              radius: UiCorner.menu + 72 * (1 - p) * (1 - p),
               overArtwork: true,
               child: body!,
             ),

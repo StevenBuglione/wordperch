@@ -443,7 +443,7 @@ class ReaderWords extends StatelessWidget {
                 color: tone.ink.withValues(
                   alpha: tone == Tones.paper ? .075 : .125,
                 ),
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(UiCorner.group),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: text(words, 17, height: 1.34, tracking: -.15),
@@ -871,7 +871,7 @@ class Answer extends StatelessWidget {
                       ),
                     ),
                     grow: false,
-                    radius: 10,
+                    radius: UiCorner.cell,
                   ),
               ],
             ),

@@ -238,9 +238,14 @@ class _LibrarySearch extends State<LibrarySearch> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                text(w.tvSearchTitle, 34, bold: true),
+                text(w.tvSearchTitle, 34, bold: true, phone: PhoneText.page),
                 gap(16),
-                text(w.tvSearchBody, 26, color: muted),
+                text(
+                  w.tvSearchBody,
+                  26,
+                  color: muted,
+                  phone: PhoneText.heading,
+                ),
                 gap(28),
                 suggestions(),
               ],
@@ -305,7 +310,14 @@ class _LibrarySearch extends State<LibrarySearch> {
                                 size: 18,
                                 color: muted,
                               ),
-                              Expanded(child: text(term, 16, lines: 1)),
+                              Expanded(
+                                child: text(
+                                  term,
+                                  16,
+                                  lines: 1,
+                                  phone: PhoneText.body,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -346,6 +358,7 @@ class _LibrarySearch extends State<LibrarySearch> {
                       22,
                       align: TextAlign.center,
                       bold: true,
+                      phone: PhoneText.lead,
                     ),
                     gap(8),
                     text(
@@ -353,6 +366,7 @@ class _LibrarySearch extends State<LibrarySearch> {
                       16,
                       color: muted,
                       align: TextAlign.center,
+                      phone: PhoneText.second,
                     ),
                     gap(16),
                     Center(
@@ -438,7 +452,7 @@ class _LibrarySearch extends State<LibrarySearch> {
                         controller: input,
                         autocorrect: false,
                         style: type(
-                          d.panelLayout ? 20 : 16,
+                          d.panelLayout ? 20 : onPhone(context, 17, 16),
                           color: Tones.of(context).ink,
                         ),
                         inputFormatters: [

@@ -185,6 +185,7 @@ class LibraryNotice extends StatelessWidget {
               weight: FontWeight.w700,
               tracking: -.55,
               align: TextAlign.center,
+              phone: PhoneText.heading,
             ),
           ),
           gap(6),
@@ -198,6 +199,7 @@ class LibraryNotice extends StatelessWidget {
             color: muted,
             align: TextAlign.center,
             height: 1.32,
+            phone: PhoneText.second,
           ),
           gap(wide ? 24 : 16),
           if (reconnect && !tv && !session.api.isDisplay) ...[

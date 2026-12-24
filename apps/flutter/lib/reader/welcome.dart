@@ -28,9 +28,9 @@ class Welcome extends StatelessWidget {
     if (displayOf(context).mobile) {
       final edge = MediaQuery.paddingOf(context);
       final room = EdgeInsets.fromLTRB(
-        24,
+        UiEdge.page,
         edge.top + (short ? 12 : 32),
-        24,
+        UiEdge.page,
         edge.bottom + (short ? 12 : 32),
       );
       return LayoutBuilder(
@@ -99,7 +99,13 @@ class Welcome extends StatelessWidget {
 List<Widget> _choices(BuildContext context, String label, bool short) => [
   Semantics(
     header: true,
-    child: text(label, short ? 28 : 40, book: true, height: 1.1),
+    child: text(
+      label,
+      short ? 28 : 40,
+      book: true,
+      height: 1.1,
+      phone: short ? null : PhoneText.page,
+    ),
   ),
   if (!short) ...[
     gap(10),

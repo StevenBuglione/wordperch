@@ -65,6 +65,7 @@ class UnmuteHint extends StatelessWidget {
                               16,
                               weight: FontWeight.w600,
                               tracking: -.2,
+                              phone: PhoneText.body,
                             ),
                           ),
                         ],

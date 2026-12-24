@@ -29,9 +29,9 @@ class PhoneSignIn extends StatelessWidget {
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.fromLTRB(
-          24,
+          UiEdge.page,
           topInset(context) + edge.top,
-          24,
+          UiEdge.page,
           24 + edge.bottom,
         ),
         child: Center(
@@ -54,7 +54,7 @@ InputDecoration phoneCredential(BuildContext context, String label) {
   final tone = Tones.of(context);
   return InputDecoration(
     labelText: label,
-    labelStyle: type(18, color: tone.secondary, tracking: -.24),
+    labelStyle: type(17, color: tone.secondary, tracking: -.24),
     floatingLabelStyle: type(17, color: tone.accent),
     filled: false,
     border: InputBorder.none,
@@ -98,6 +98,7 @@ class PhoneSignInButton extends StatelessWidget {
                 weight: FontWeight.w600,
                 align: TextAlign.center,
                 color: formInk(tone),
+                phone: PhoneText.body,
               ),
             ),
             if (busy)

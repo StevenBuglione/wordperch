@@ -32,7 +32,7 @@ String? _drawn(Element element) {
   };
 }
 
-bool _hidden(Element element) => switch (element.widget) {
+bool hidden(Element element) => switch (element.widget) {
   TickerMode(enabled: false) ||
   Offstage(offstage: true) ||
   Visibility(visible: false) => true,
@@ -84,7 +84,7 @@ class PageMeasure {
     Element? largest;
     var area = 0.0;
     void look(Element element) {
-      if (_hidden(element)) return;
+      if (hidden(element)) return;
       if (element.widget case Scrollable(:final axisDirection)
           when axisDirectionToAxis(axisDirection) == Axis.vertical &&
               _current(element)) {
@@ -169,7 +169,7 @@ class PageMeasure {
     required bool inside,
     required Rect clip,
   }) {
-    if (_hidden(element)) return;
+    if (hidden(element)) return;
     final widget = element.widget;
     if (widget is ModalBarrier) return;
     kinds.add('${widget.runtimeType}'.split('<').first);

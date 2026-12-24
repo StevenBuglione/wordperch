@@ -159,6 +159,7 @@ class _DeviceControlsState extends State<DeviceControls> {
                     : deviceStatus(c),
                 16,
                 height: 1.4,
+                phone: PhoneText.body,
               ),
             ),
             gap(14),

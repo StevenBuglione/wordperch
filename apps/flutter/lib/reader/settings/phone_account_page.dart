@@ -60,7 +60,14 @@ class PhoneAccountPage extends StatelessWidget {
           children: [
             ExcludeSemantics(child: AccountPortrait(name, 86)),
             const SizedBox(height: 10),
-            text(name, 27, bold: true, tracking: -.5, align: TextAlign.center),
+            text(
+              name,
+              27,
+              bold: true,
+              tracking: -.5,
+              align: TextAlign.center,
+              phone: PhoneText.title,
+            ),
             text(
               switch (session.reader.username) {
                 final username?
@@ -72,6 +79,7 @@ class PhoneAccountPage extends StatelessWidget {
               18,
               color: muted,
               align: TextAlign.center,
+              phone: PhoneText.body,
             ),
           ],
         ),

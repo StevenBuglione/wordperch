@@ -57,7 +57,12 @@ class _AnswerSourcesState extends State<AnswerSources> {
                   alignment: AlignmentDirectional.centerStart,
                   widthFactor: 1,
                   heightFactor: 1,
-                  child: text(words, 16, color: Tones.of(context).secondary),
+                  child: text(
+                    words,
+                    16,
+                    color: Tones.of(context).secondary,
+                    phone: PhoneText.second,
+                  ),
                 ),
               ),
               grow: false,
@@ -93,6 +98,7 @@ class ChatSource extends StatelessWidget {
               16,
               color: open == null ? color : tone.ink,
               lines: 2,
+              phone: PhoneText.body,
             ),
           ),
           if (open != null) ...[

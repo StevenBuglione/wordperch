@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import '../ui/navigation_mark.dart';
 import '../ui/wp_glyph.dart';
 
@@ -66,7 +67,7 @@ class DirectoryRow extends StatelessWidget {
           ),
         ],
       ),
-      radius: 10,
+      radius: onPhone(context, UiCorner.cell, 10),
       grow: false,
     );
   }

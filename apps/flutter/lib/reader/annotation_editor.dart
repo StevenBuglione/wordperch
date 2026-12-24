@@ -382,7 +382,12 @@ class _AnnotationEditor extends State<AnnotationEditor> {
           ),
           gap(12),
           if (!accessible)
-            text(format.fieldName(context.words), 16, color: gold),
+            text(
+              format.fieldName(context.words),
+              16,
+              color: gold,
+              phone: PhoneText.body,
+            ),
           gap(8),
         ],
       ],

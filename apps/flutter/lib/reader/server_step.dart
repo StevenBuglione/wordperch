@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import '../ui/scan_code.dart';
 import 'i18n/language.dart';
 import 'page_icons.dart';
@@ -86,7 +87,7 @@ class ServerStep extends StatelessWidget {
                               tv
                                   ? 56
                                   : phone
-                                  ? 34
+                                  ? 28
                                   : 30,
                               color: tones.ink,
                               bold: true,
@@ -103,7 +104,7 @@ class ServerStep extends StatelessWidget {
                     Text(
                       body,
                       style: type(
-                        tv ? 26 : 16,
+                        tv ? 26 : onPhone(context, 17, 16),
                         color: quiet,
                       ).copyWith(letterSpacing: 0),
                       textAlign: TextAlign.center,
@@ -192,7 +193,11 @@ class FinishOnWeb extends StatelessWidget {
           ScanCode(link, w.setupFinishWebQr, side: tv ? 220 : 168),
           SelectableText(
             link,
-            style: type(tv ? 26 : 16, color: Tones.of(context).ink, bold: true),
+            style: type(
+              tv ? 26 : onPhone(context, 17, 16),
+              color: Tones.of(context).ink,
+              bold: true,
+            ),
             textAlign: TextAlign.center,
           ),
         ],

@@ -238,9 +238,9 @@ class _AccessPage extends State<AccessPage> {
                 ? 'Sign in to Kavita'
                 : context.words.setupSigninTitle,
             short
-                ? 24
+                ? 25
                 : width < 600
-                ? 32
+                ? 28
                 : 36,
             tracking: -1,
             weight: phone ? FontWeight.w700 : FontWeight.w600,
@@ -333,7 +333,12 @@ class _AccessPage extends State<AccessPage> {
             liveRegion: true,
             child: Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: text(problem!, 16, color: Tones.of(context).notice),
+              child: text(
+                problem!,
+                16,
+                color: Tones.of(context).notice,
+                phone: PhoneText.body,
+              ),
             ),
           ),
         if (phone && signingIn)
@@ -491,7 +496,9 @@ class _AccessPage extends State<AccessPage> {
             child: GlassSurface(
               radius: 32,
               child: Padding(
-                padding: EdgeInsets.all(short ? 16 : 24),
+                padding: EdgeInsets.all(
+                  short ? 16 : onPhone(context, UiEdge.page, 24),
+                ),
                 child: AutofillGroup(
                   child: split
                       ? Row(

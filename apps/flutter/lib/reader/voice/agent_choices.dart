@@ -300,7 +300,7 @@ class _AgentsState extends State<AgentChoices> {
             if (single && open != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
-                child: text(open.name_, 18, bold: true),
+                child: text(open.name_, 18, bold: true, phone: PhoneText.body),
               )
             else
               for (final MapEntry(key: provider, value: agents)
@@ -329,6 +329,7 @@ class _AgentsState extends State<AgentChoices> {
             23,
             tracking: -.6,
             bold: true,
+            phone: PhoneText.heading,
           ),
         ),
         gap(16),

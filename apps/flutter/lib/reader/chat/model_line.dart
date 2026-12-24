@@ -54,6 +54,7 @@ class AccountHeading extends StatelessWidget {
                     [account.label, ?account.account].join(' · '),
                     tv ? 26 : 16,
                     bold: true,
+                    phone: PhoneText.body,
                   ),
                 ),
                 text(account.cost, tv ? 22 : 13, color: muted),
@@ -112,7 +113,10 @@ class ModelRow extends StatelessWidget {
         ),
         title: Text(
           label,
-          style: TextStyle(fontSize: tv ? 25 : 16, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontSize: tv ? 25 : onPhone(context, 17, 16),
+            fontWeight: FontWeight.w600,
+          ),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

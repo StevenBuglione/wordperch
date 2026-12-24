@@ -179,7 +179,12 @@ class _CreateNote extends State<CreateNote> {
             ),
             children: [
               if (!displayOf(context).short) ...[
-                text(w.notesChooseBookIntro, 16, color: muted),
+                text(
+                  w.notesChooseBookIntro,
+                  16,
+                  color: muted,
+                  phone: PhoneText.second,
+                ),
                 gap(14),
               ],
               TextField(

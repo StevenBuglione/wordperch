@@ -331,6 +331,7 @@ class AskPageState extends State<AskPage> {
                                   lines: 1,
                                   bold: true,
                                   align: tv ? TextAlign.left : TextAlign.center,
+                                  phone: PhoneText.body,
                                 ),
                               ),
                             ),

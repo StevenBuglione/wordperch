@@ -294,11 +294,7 @@ class _NoteRow extends StatelessWidget {
                   n.brief,
                   style:
                       type(
-                        tv
-                            ? 29
-                            : dense
-                            ? 16
-                            : 18,
+                        tv ? 29 : onPhone(context, 17, dense ? 16 : 18),
                         color: t.ink,
                         book: !dense,
                         height: 1.28,
@@ -454,6 +450,7 @@ class _RecentNote extends StatelessWidget {
                       : d.mobile && !compact
                       ? 17
                       : 16,
+                  phone: compact ? PhoneText.second : PhoneText.body,
                   lines: 2,
                   color: muted,
                 ),

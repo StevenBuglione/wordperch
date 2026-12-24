@@ -50,7 +50,7 @@ class _OriginalFile extends State<OriginalFile> {
         leading: phone ? null : mark,
         trailing: phone ? mark : null,
         title: phone
-            ? text(w.libraryBookDownloadOriginal, 16)
+            ? text(w.libraryBookDownloadOriginal, 16, phone: PhoneText.body)
             : Text(w.libraryBookDownloadOriginal),
         subtitle: phone
             ? text(w.libraryBookOriginalNote, 14, color: muted)

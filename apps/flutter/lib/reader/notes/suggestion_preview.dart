@@ -82,7 +82,7 @@ class SuggestionSummary extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    text(title, 16, bold: true),
+                    text(title, 16, bold: true, phone: PhoneText.body),
                     text(w.notesSuggestionsAbout, 13, color: muted, lines: 2),
                   ],
                 ),
@@ -151,7 +151,12 @@ class SuggestionPreview extends StatelessWidget {
           ] else if (kind == 'tag') ...[
             original,
             _Version(w.notesAfter, after, result: true),
-            text(w.notesAddedTag(item['value']), 16, bold: true),
+            text(
+              w.notesAddedTag(item['value']),
+              16,
+              bold: true,
+              phone: PhoneText.body,
+            ),
           ] else ...[
             _quote(context, before, false, 3),
             text(w.notesMoveToChapter(from, item['value']), 15, bold: true),
@@ -182,7 +187,7 @@ Widget _quote(BuildContext context, Json note, bool faded, int lines) {
     maxLines: lines,
     overflow: TextOverflow.ellipsis,
     style: type(
-      16,
+      onPhone(context, 17, 16),
       book: true,
       color: faded ? _caption(context) : tones.secondary,
       height: 1.4,
@@ -208,11 +213,19 @@ class _Version extends StatelessWidget {
         text(label, 13, color: _caption(context)),
         _quote(context, note, !result, 4),
         if (body.trim().isNotEmpty)
-          text(body, 16, color: result ? white : muted, lines: 6, height: 1.4),
+          text(
+            body,
+            16,
+            color: result ? white : muted,
+            lines: 6,
+            height: 1.4,
+            phone: PhoneText.body,
+          ),
         text(
           chapter == null ? w.notesNotFiled : w.notesChapter(chapter),
           12,
           color: _caption(context),
+          phone: PhoneText.note,
         ),
       ],
     );
