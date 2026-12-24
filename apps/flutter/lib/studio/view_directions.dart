@@ -126,6 +126,6 @@ void _phones(SymbolPen pen) => pen
   ..line(18.6, 15.4, 18.6, 18, weight: 2.6);
 
 void _word(SymbolPen pen) => pen
-  ..line(6, 5.9, 18, 5.9)
-  ..line(8.2, 12, 15.8, 12, weight: 2.4)
-  ..line(6, 18.1, 18, 18.1);
+  ..line(4.9, 5.6, 19.1, 5.6)
+  ..line(7.8, 12, 16.2, 12, weight: 2.4)
+  ..line(4.9, 18.4, 19.1, 18.4);

@@ -25,9 +25,9 @@ void drawBookmarkFilled(SymbolPen pen) =>
     pen.shape(ribbon, ink: SymbolInk.solid);
 
 void drawFocus(SymbolPen pen) => pen
-  ..line(6, 5.9, 18, 5.9)
-  ..line(8.2, 12, 15.8, 12, weight: 2.4)
-  ..line(6, 18.1, 18, 18.1);
+  ..line(4.9, 5.6, 19.1, 5.6)
+  ..line(7.8, 12, 16.2, 12, weight: 2.4)
+  ..line(4.9, 18.4, 19.1, 18.4);
 
 void drawListen(SymbolPen pen) => pen
   ..trace('M4.2 15.4V12.2A7.8 7.8 0 0 1 19.8 12.2V15.4')
@@ -129,27 +129,11 @@ void drawHighlighter(SymbolPen pen) => pen
   )
   ..line(12.4, 20.2, 20.2, 20.2);
 
-void drawMusic(SymbolPen pen) {
-  for (final (x, y) in const [(6.8, 17.6), (16.6, 15.6)]) {
-    pen
-      ..turned(
-        -22,
-        x,
-        y,
-        () => pen.trace(
-          'M${x - 2.8} ${y}a2.8 2.2 0 1 0 5.6 0a2.8 2.2 0 1 0-5.6 0',
-          ink: SymbolInk.flat,
-        ),
-      )
-      ..line(x + 2, y - .8, x + 2, y - 11.2);
-  }
-  pen.shape(const [
-    (8.8, 6.2, .4),
-    (18.6, 4.2, .4),
-    (18.6, 6.4, .2),
-    (8.8, 8.4, .2),
-  ], ink: SymbolInk.solid);
-}
+void drawMusic(SymbolPen pen) => pen
+  ..ring(6.9, 17.3, 2.5)
+  ..ring(16.5, 15.5, 2.5)
+  ..trace('M9.4 17.3V7Q9.4 5.7 10.7 5.4L17.6 4Q19 3.7 19 5.1V15.5')
+  ..line(9.4, 9.6, 19, 7.7);
 
 void drawAbout(SymbolPen pen) => pen
   ..ring(12, 12, 8.3)

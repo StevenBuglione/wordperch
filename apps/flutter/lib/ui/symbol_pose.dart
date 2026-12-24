@@ -123,9 +123,9 @@ Strand _bar(double ax, double ay, double bx, double by, [double weight = 1]) =>
 final _poses = <WpSymbol, SymbolPose>{
   WpSymbol.viewFocus: SymbolPose(
     strands: _mirrored(const [
-      ('M12 5.9H6', 1),
-      ('M12 12H8.2', 2.4),
-      ('M12 18.1H6', 1),
+      ('M12 5.6H4.9', 1),
+      ('M12 12H7.8', 2.4),
+      ('M12 18.4H4.9', 1),
     ]),
   ),
   WpSymbol.viewListen: SymbolPose(
