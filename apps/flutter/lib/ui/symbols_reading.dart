@@ -6,8 +6,8 @@ void drawClose(SymbolPen pen) => pen
   ..line(17.4, 6.6, 6.6, 17.4);
 
 void drawMore(SymbolPen pen) {
-  for (final x in const [5.5, 12.0, 18.5]) {
-    pen.line(x - .01, 12, x + .01, 12, weight: 2);
+  for (final x in const [3.45, 12.0, 20.55]) {
+    pen.line(x - .01, 12, x + .01, 12, weight: 2.95);
   }
 }
 

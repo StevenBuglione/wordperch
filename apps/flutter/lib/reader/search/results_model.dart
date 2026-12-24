@@ -45,14 +45,17 @@ class SearchResults {
     return prefix.length == 1 ? prefix.first : null;
   }
 
+  static bool belongs(CatalogBook book, CollectionRef group) =>
+      group.type == GroupType.series
+      ? book.seriesId == group.id
+      : book.author == group.name ||
+            book.writers.any((writer) => writer.name == group.name);
+
   List<CatalogBook> jacketsFor(CollectionRef group) {
     final seen = <String>{};
     return [?best, ...books]
         .where((book) {
-          if (!seen.add(book.id)) return false;
-          return group.type == GroupType.series
-              ? book.seriesId == group.id
-              : book.author == group.name;
+          return seen.add(book.id) && belongs(book, group);
         })
         .take(3)
         .toList();
