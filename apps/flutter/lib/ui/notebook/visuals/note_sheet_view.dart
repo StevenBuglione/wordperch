@@ -5,38 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/notebook_visuals/note_sheet.dart';
 import '../../cover_tint.dart';
-import '../../reader_segments.dart';
 import 'copy.dart';
 import 'look.dart';
 import 'moving_stage.dart';
-
-class SheetLayoutPicker extends StatelessWidget {
-  const SheetLayoutPicker({
-    required this.layout,
-    required this.choose,
-    required this.copy,
-    super.key,
-  });
-  final SheetLayout layout;
-  final ValueChanged<SheetLayout> choose;
-  final NotebookCopy copy;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    label: copy.layouts,
-    explicitChildNodes: true,
-    child: ReaderSegments(
-      values: {
-        SheetLayout.kept: copy.layoutKept,
-        SheetLayout.questions: copy.layoutQuestions,
-        SheetLayout.cards: copy.layoutCards,
-      },
-      selected: layout,
-      choose: choose,
-    ),
-  );
-}
 
 class NoteSheetView extends StatefulWidget {
   const NoteSheetView({

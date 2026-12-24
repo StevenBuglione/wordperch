@@ -116,8 +116,6 @@ class ReaderNotebookCopy implements NotebookCopy {
   @override
   String get layoutCards => words.notebookLookLayoutCards;
   @override
-  String get layouts => words.notebookLookLayouts;
-  @override
   String get inShort => words.notebookLookInShort;
 
   @override
@@ -130,4 +128,49 @@ class ReaderNotebookCopy implements NotebookCopy {
   String get removeRule => words.notebookLookRemoveRule;
   @override
   String get done => words.notebookLookDone;
+
+  @override
+  String get way => words.notebookLookWay;
+  @override
+  String get wayOwn => words.notebookLookWayOwn;
+  @override
+  String get wayAbout => words.notebookLookWayAbout;
+  @override
+  String get waySample => words.notebookLookWaySample;
+  @override
+  String get wayNow => words.notebookLookWayNow;
+  @override
+  String get layoutKeptAbout => words.notebookLookLayoutKeptAbout;
+  @override
+  String get layoutQuestionsAbout => words.notebookLookLayoutQuestionsAbout;
+  @override
+  String get layoutCardsAbout => words.notebookLookLayoutCardsAbout;
+  @override
+  String get wayKeep => words.notebookLookWayKeep;
+  @override
+  String get wayNotNow => words.notebookLookWayNotNow;
+  @override
+  String get wayChanged => words.notebookLookWayChanged;
+  @override
+  String get ruleFresh => words.notebookLookRuleFresh;
+  @override
+  String get ruleShow => words.notebookLookRuleShow;
+  @override
+  String get ruleLooking => words.notebookLookRuleLooking;
+  @override
+  String get ruleApply => words.notebookLookRuleApply;
+  @override
+  String get ruleLeave => words.notebookLookRuleLeave;
+  @override
+  String get ruleAll => words.notebookLookRuleAll;
+  @override
+  String get wayTalk => words.notebookLookWayTalk;
+  @override
+  String get wayTalkAbout => words.notebookLookWayTalkAbout;
+  @override
+  String ruleTrial(String rule) => words.notebookLookRuleTrial(rule);
+  @override
+  String ruleNewer(String rule) => words.notebookLookRuleNewer(rule);
+  @override
+  String ruleOnly(String title) => words.notebookLookRuleOnly(title);
 }

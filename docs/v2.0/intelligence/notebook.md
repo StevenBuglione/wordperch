@@ -363,8 +363,9 @@ The orb floats at the bottom of a page when the reader can use a voice and the s
 | `TidyStage` | scraps, finished notes and `tidied`; set `watched: false` when nobody saw it happen | a note or scrap to open, and when it settles |
 | `TidiedLine` | the count, its state, and how many lines were left alone | undo |
 | `SpokenLine` | the note's words, and a `WordsArrival` saying where the spoken words are on screen | when the line settles |
-| `SheetLayoutPicker` and `NoteSheetView` | a `SheetNote` and a `SheetLayout` | the layout chosen |
-| `RuleList` | the rules in the reader's own words, with an optional note about a clash | add, change and remove |
+| `NoteSheetView` | a `SheetNote` and a `SheetLayout` | when it settles |
+| `RuleList` | the rules in the reader's own words, the book they are for and the newer rule that replaced one | add, change and remove |
+| `WayBody` | a `NotesWay`: the layout in use, the one being tried, a page to show it on and the rules | everything the reader chooses on **How your notes are kept** |
 
 A statement with no source is dropped unless the reader wrote it (`mine: true`). Hide the spoken words when you hand over a `WordsArrival`, because the line draws them from that moment. Keep the same `BookMap` object while the page is open. A new one is laid out again.
 

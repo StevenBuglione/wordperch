@@ -43,7 +43,6 @@ abstract interface class NotebookCopy {
   String get layoutKept;
   String get layoutQuestions;
   String get layoutCards;
-  String get layouts;
   String get inShort;
 
   String get rules;
@@ -51,4 +50,27 @@ abstract interface class NotebookCopy {
   String get ruleHint;
   String get removeRule;
   String get done;
+
+  String get way;
+  String get wayOwn;
+  String get wayAbout;
+  String get waySample;
+  String get wayNow;
+  String get layoutKeptAbout;
+  String get layoutQuestionsAbout;
+  String get layoutCardsAbout;
+  String get wayKeep;
+  String get wayNotNow;
+  String get wayChanged;
+  String get ruleFresh;
+  String get ruleShow;
+  String get ruleLooking;
+  String get ruleApply;
+  String get ruleLeave;
+  String get ruleAll;
+  String get wayTalk;
+  String get wayTalkAbout;
+  String ruleTrial(String rule);
+  String ruleNewer(String rule);
+  String ruleOnly(String title);
 }

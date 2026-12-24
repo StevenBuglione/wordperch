@@ -6366,5 +6366,93 @@
   "adminOwnerVoiceConfirm": {
     "en": "Turn on %1$s voice",
     "es": "Activar la voz de %1$s"
+  },
+  "notebookLookWay": {
+    "en": "How your notes are kept",
+    "es": "Cómo se guardan tus notas"
+  },
+  "notebookLookWayAbout": {
+    "en": "WordPerch does this on its own. If another way suits you better, choose it or just say so.",
+    "es": "WordPerch lo hace por su cuenta. Si prefieres otra manera, elígela o simplemente dilo."
+  },
+  "notebookLookWayOwn": {
+    "en": "Shown on one of your own pages",
+    "es": "En una de tus páginas"
+  },
+  "notebookLookWaySample": {
+    "en": "Shown on an example, until you have a page of your own",
+    "es": "En un ejemplo, hasta que tengas una página"
+  },
+  "notebookLookWayNow": {
+    "en": "How it is now",
+    "es": "Como está ahora"
+  },
+  "notebookLookLayoutKeptAbout": {
+    "en": "The way WordPerch starts, with open questions below",
+    "es": "Como empieza WordPerch, con las preguntas abiertas debajo"
+  },
+  "notebookLookLayoutQuestionsAbout": {
+    "en": "Questions beside the notes, to test yourself",
+    "es": "Preguntas junto a las notas, para ponerte a prueba"
+  },
+  "notebookLookLayoutCardsAbout": {
+    "en": "One idea on each card",
+    "es": "Una idea en cada ficha"
+  },
+  "notebookLookWayKeep": {
+    "en": "Use this for my notes",
+    "es": "Usar esto en mis notas"
+  },
+  "notebookLookWayNotNow": {
+    "en": "Not now",
+    "es": "Ahora no"
+  },
+  "notebookLookWayChanged": {
+    "en": "Your notes look like this now. Nothing was removed.",
+    "es": "Tus notas se ven así ahora. No se ha quitado nada."
+  },
+  "notebookLookRuleFresh": {
+    "en": "New notes will follow this.",
+    "es": "Las notas nuevas seguirán esta regla."
+  },
+  "notebookLookRuleShow": {
+    "en": "Show me on a page",
+    "es": "Enséñamelo en una página"
+  },
+  "notebookLookRuleLooking": {
+    "en": "Trying it on your page",
+    "es": "Probándola en tu página"
+  },
+  "notebookLookRuleTrial": {
+    "en": "Your page with “%1$s”",
+    "es": "Tu página con «{rule}»"
+  },
+  "notebookLookRuleApply": {
+    "en": "Change this page",
+    "es": "Cambiar esta página"
+  },
+  "notebookLookRuleLeave": {
+    "en": "Only new notes",
+    "es": "Solo notas nuevas"
+  },
+  "notebookLookRuleNewer": {
+    "en": "Not followed now, because “%1$s” is newer.",
+    "es": "Ahora no se sigue, porque «{rule}» es más reciente."
+  },
+  "notebookLookRuleAll": {
+    "en": "For every book",
+    "es": "Para todos los libros"
+  },
+  "notebookLookRuleOnly": {
+    "en": "Only for %1$s",
+    "es": "Solo para {title}"
+  },
+  "notebookLookWayTalk": {
+    "en": "Talk it through",
+    "es": "Háblalo"
+  },
+  "notebookLookWayTalkAbout": {
+    "en": "Not sure what you want? Say how you like to remember a book.",
+    "es": "¿No sabes qué quieres? Di cómo te gusta recordar un libro."
   }
 }
