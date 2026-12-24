@@ -44,6 +44,8 @@ trap 'chmod -R u+w "$work" && rm -rf -- "$work"' EXIT
 cp -r "$tree" "$work/tree"
 chmod -R u+w "$work/tree"
 cp -rL "$web" "$work/tree/web"
+# Nothing leaves without its licence notices, the web reader included (#347).
+python3 tools/licences/licences.py check "$work/tree"
 mkdir -p "$output"
 bundle=$output/wordperch-$(<VERSION)-$number-linux-$processor.tar
 "$packer/libexec/wordperch/wordperch-manager" bundle pack --tree "$work/tree" \

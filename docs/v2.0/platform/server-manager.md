@@ -31,6 +31,32 @@ pdfium from nixpkgs is built against a newer glibc than any stable distribution 
 
 The agent programs are static Go for both processors. The server has Mozilla's root certificates built in. AI sandbox images copy a certificate file from the host, and its place differs between distributions, so the bundle carries one and the manager names it. The bundle also carries the time-zone database, as the Nix package does.
 
+### Licence notices
+
+`share/wordperch/licences` in a bundle holds the notices of everything the bundle ships ([#347](https://github.com/StevenBuglione/wordperch/issues/347)). The web reader keeps its own beside its files, in `web/assets/NOTICES`.
+
+| File | Covers |
+| --- | --- |
+| `wordperch.txt` | WordPerch, and the projects parts of it were written from or follow |
+| `rust-programs.txt`, `rust-plugins.txt` | Each Rust crate inside the programs and the plugins, with the address of its source |
+| `rust-library.html`, `c-runtime.txt`, `go.txt` | What the compilers add to the programs |
+| `wordperch-address.txt` | Go and each module inside the secure address's program |
+| `pdfium.txt` | The PDF engine and every library beside it, by file name |
+| `time-zones.txt`, `certificates.txt`, `web-fonts.txt` | The time zones, Mozilla's certificates and the web reader's two Google fonts |
+| `SOURCES.txt` | Where the source and changes of the LGPL, GPL and MPL parts are |
+
+[licences.py](../../../tools/licences/licences.py) collects them from the crates and packages the programs are built from. [parts.toml](../../../tools/licences/parts.toml) says which notices cover each path. The build stops when:
+
+- a crate, a Flutter package or a library has no licence text;
+- a library has another version than the one whose licence was read;
+- a file of the bundle fits no rule, or its notice is missing or empty.
+
+`tools/release/bundle` runs the last check on the finished folder, web reader included, just before it packs. `tools/licences/test_licences.py` breaks each rule once.
+
+After an update of nixpkgs, compare the named library's licence with its text in `tools/licences/texts` and write the new version in `parts.toml`. When code is ported from another project, add that project to `texts/followed.txt`. No check can notice that by itself.
+
+`SOURCES.txt` promises `wordperch-<version>-sources.tar` wherever a bundle is offered. `nix build .#wordperch-bundle-sources` gathers what goes in it. A release has to publish that archive beside its bundles.
+
 Sizes on December 23, 2026: the x86-64 bundle is 86 MB and the ARM one 82 MB. Unpacked, the x86-64 one is about 276 MB: 94 MB of server, 78 MB of web reader, 62 MB of pdfium and its libraries (more than half of it Unicode data), 31 MB of agent programs and small files. The private pdfium closure is the price of using the exact pdfium the PDF tests were recorded with. The programs need nothing newer than `GLIBC_2.28`.
 
 ### Signatures

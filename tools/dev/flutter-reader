@@ -54,6 +54,8 @@ rsync -a --checksum pubspec.yaml pubspec.lock "$cache_root/"
     flutter pub get --enforce-lockfile --offline || flutter pub get --enforce-lockfile
   fi
   python3 "$flutter_dir/tool/web_editor.py"
+  # Flutter collects the packages' licences into assets/NOTICES, and leaves one out without a word (#347).
+  python3 "$flutter_dir/../../tools/licences/licences.py" reader .
   options=(--wasm)
   sdk_stamp="$(command -v flutter)"
   if [[ ! -f .wasm-deferred-flag || $(head -n 1 .wasm-deferred-flag) != "$sdk_stamp" ]]; then
@@ -69,7 +71,7 @@ rsync -a --checksum pubspec.yaml pubspec.lock "$cache_root/"
   fi
   flutter build web --release --no-pub --no-web-resources-cdn -O1 "${options[@]}" --target="lib/$entry.dart" \
     --dart-define="WORDPERCH_VERSION=$version" --dart-define="WORDPERCH_BUILD=$number"
-  for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/AssetManifest.bin.json assets/shaders/glass.frag; do
+  for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/NOTICES assets/AssetManifest.bin.json assets/shaders/glass.frag; do
     test -s "build/web/$file"
   done
   grep -Fq "wordperch-flutter-$output" build/web/index.html

@@ -50,7 +50,7 @@ in
     cp --no-preserve=mode ${tool}/texts/go.txt ${tool}/texts/web-fonts.txt $out/
     cp --no-preserve=mode ${tool}/texts/tzdata.txt $out/time-zones.txt
     {
-      echo "Mozilla's list of certificate authorities, unchanged: ${lib.head target.cacert.src.urls}"
+      echo "Mozilla's list of certificate authorities, as PEM. Its source is ${lib.head target.cacert.src.urls}"
       echo
       cat ${tool}/texts/cacert.txt
       echo
