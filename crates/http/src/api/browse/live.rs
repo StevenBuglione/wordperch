@@ -99,7 +99,7 @@ pub(super) async fn shelf<S: Services>(
     cursor: Option<&str>,
     bound: &str,
 ) -> Result<Shelf, Stop> {
-    if ask.series.is_some() || ask.status != "all" || ask.shelf.is_some() {
+    if ask.series.is_some() || ask.status != "all" || ask.shelf.is_some() || ask.needs_the_catalog() {
         if cursor.is_some() {
             return Err(invalid());
         }
@@ -435,6 +435,8 @@ pub(super) async fn search<S: Services>(
         sort: "added".into(),
         shelf: None,
         wpm: None,
+        genre: None,
+        minutes: super::Minutes::default(),
     };
     Ok(kavita_shelf(api, reader, &ask, None, "").await?.books)
 }

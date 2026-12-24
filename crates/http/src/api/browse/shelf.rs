@@ -71,6 +71,7 @@ pub(super) struct Lists<'a> {
 
 #[derive(Clone, Copy)]
 struct Paging<'a> {
+    principal: &'a str,
     wanted: &'a str,
     at: Option<&'a Cursor>,
     total: i64,
@@ -99,7 +100,15 @@ pub(super) fn shelf_page<S: Services>(
         principal: &grant.id,
         connection,
     };
+    let speed = ask.wpm.unwrap_or(DEFAULT_WPM);
+    let genres = match &ask.genre {
+        Some(genre) => Some(S::LibraryCatalogQuery::genre_spellings(db, genre)?),
+        None => None,
+    };
     let asked = Query {
+        genres,
+        least_words: ask.minutes.least.map(|minutes| minutes * speed),
+        most_words: ask.minutes.most.map(|minutes| minutes * speed),
         text: Some(ask.query.clone()),
         author: ask.author.clone(),
         series: ask.series.clone(),
@@ -143,6 +152,7 @@ pub(super) fn shelf_page<S: Services>(
         |a| a.total,
     );
     let paging = Paging {
+        principal: &grant.id,
         wanted,
         at,
         total,
@@ -180,10 +190,11 @@ fn rows<S: Services>(
         at,
         total,
         size,
+        ..
     } = paging;
     let Lists { reading, finished } = lists;
     let take = usize::try_from(size).unwrap_or(30);
-    if wanted == "reading" {
+    if wanted == "reading" && base.sort != "length" {
         let query = Query {
             only: Some(reading.to_vec()),
             limit: 1000,
@@ -192,6 +203,10 @@ fn rows<S: Services>(
         return reading_rows::<S>(db, view, states, &query, paging);
     }
     let query = match wanted {
+        "reading" => Query {
+            only: Some(reading.to_vec()),
+            ..base
+        },
         "finished" => Query {
             only: Some(finished.to_vec()),
             ..base
@@ -202,6 +217,9 @@ fn rows<S: Services>(
         },
         _ => base,
     };
+    if query.sort == "opened" {
+        return opened_rows::<S>(db, view, query, paging);
+    }
     let found = S::LibraryCatalogQuery::view_books(
         view,
         db,
@@ -263,6 +281,65 @@ fn reading_rows<S: Services>(
         ),
     });
     Ok((all.into_iter().map(|(b, _)| b).collect(), next))
+}
+
+fn opened_rows<S: Services>(
+    db: &Connection,
+    view: &View,
+    query: Query,
+    paging: Paging<'_>,
+) -> rusqlite::Result<(Vec<Book>, Option<Cursor>)> {
+    let Paging { at, total, size, .. } = paging;
+    let take = usize::try_from(size).unwrap_or(30);
+    let opened = S::LibraryCatalogStates::opened(db, paging.principal)?;
+    let after = at.and_then(|at| at.after.as_deref());
+    let left: Vec<&(String, i64)> = match after {
+        None => opened.iter().collect(),
+        Some([Key::Int(last), Key::Text(book)]) => opened
+            .iter()
+            .filter(|(id, at)| (std::cmp::Reverse(*at), id) > (std::cmp::Reverse(*last), book))
+            .collect(),
+        Some(_) => Vec::new(),
+    };
+    let ids: HashSet<&String> = query.only.iter().flatten().collect();
+    let within = |id: &String| query.only.is_none() || ids.contains(id);
+    let asked = Query {
+        only: Some(left.iter().map(|(id, _)| id).filter(|id| within(id)).cloned().collect()),
+        limit: i64::try_from(left.len()).unwrap_or(i64::MAX),
+        sort: "added".into(),
+        ..query.clone()
+    };
+    let mut found: HashMap<String, Book> = S::LibraryCatalogQuery::view_books(view, db, &asked)?
+        .rows
+        .into_iter()
+        .map(|book| (book.id.clone(), book))
+        .collect();
+    let mut rows: Vec<(Book, Vec<Key>)> = left
+        .into_iter()
+        .filter_map(|(id, at)| Some((found.remove(id)?, vec![Key::Int(*at), Key::Text(id.clone())])))
+        .collect();
+    if rows.len() <= take {
+        let never = Query {
+            except: Some(union(
+                query.except.clone().unwrap_or_default(),
+                opened.into_iter().map(|(id, _)| id).collect(),
+            )),
+            after: after.filter(|after| after.len() > 2).map(<[Key]>::to_vec),
+            limit: size + 1,
+            sort: "added".into(),
+            ..query
+        };
+        let found = S::LibraryCatalogQuery::view_books(view, db, &never)?;
+        rows.extend(found.rows.into_iter().zip(found.keys));
+    }
+    let more = rows.len() > take;
+    rows.truncate(take);
+    let next = rows.last().filter(|_| more).map(|(_, place)| Cursor {
+        page: at.map_or(1, |at| at.page) + 1,
+        total,
+        after: Some(place.clone()),
+    });
+    Ok((rows.into_iter().map(|(book, _)| book).collect(), next))
 }
 
 pub(super) fn shelf_query<S: Services>(

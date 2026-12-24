@@ -1,3 +1,4 @@
+mod genres;
 mod groups;
 mod lookup;
 mod order;
@@ -17,6 +18,7 @@ use wordperch_core::{
 };
 
 use super::text;
+pub use genres::{genre_spellings, view_genres};
 pub use groups::{view_briefs, view_groups, view_ids};
 pub use lookup::{book, book_by_copy, series_of, writers_of};
 use order::{COPY, Direction, Part, Sql, key_read, order_of};
@@ -25,7 +27,7 @@ pub use terms::{fts_query, search_terms};
 pub use totals::{keep_series_total, series_total};
 pub use visible::{view_allows, view_borrows, view_permits, view_shown, view_visible, view_visible_books};
 pub use wordperch_library_api::catalog::query::{
-    Author, Book, Brief, Condition, Group, Grouping, Key, Page, Placed, Query, Series, SeriesTotal, Shown, View,
+    Author, Book, Brief, Condition, Genre, Group, Grouping, Key, Page, Placed, Query, Series, SeriesTotal, Shown, View,
 };
 use wordperch_library_api::catalog::query::{resolve, scoped, section};
 
@@ -114,6 +116,25 @@ fn view_condition(this: &View, query: &Query) -> Option<Sql> {
             " AND b.connection_id=? AND b.upstream_series=?",
             [Key::Text(from), Key::Text(series)],
         );
+    }
+    if let Some(spellings) = &query.genres {
+        let list = if spellings.is_empty() {
+            "NULL".to_owned()
+        } else {
+            marks(spellings.len())
+        };
+        sql.add(
+            &format!(" AND EXISTS (SELECT 1 FROM json_each(b.genres) g WHERE g.value IN ({list}))"),
+            spellings.iter().map(|spelling| Key::Text(spelling.clone())),
+        );
+    }
+    for (words, compared) in [(query.least_words, ">="), (query.most_words, "<=")] {
+        if let Some(words) = words {
+            sql.add(
+                &format!(" AND b.word_count > 0 AND b.word_count {compared} ?"),
+                [Key::Int(words)],
+            );
+        }
     }
     if let Some(only) = &query.only {
         let list = if only.is_empty() {

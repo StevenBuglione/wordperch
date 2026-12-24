@@ -37,6 +37,11 @@ impl wordperch_library_api::catalog::states::States<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn opened(db: &Connection, principal: &str) -> rusqlite::Result<Vec<(String, i64)>> {
+        super::opened(db, principal)
+    }
+
+    #[inline]
     fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>, order: &[String]) -> Vec<String> {
         super::started::<S>(states, order)
     }

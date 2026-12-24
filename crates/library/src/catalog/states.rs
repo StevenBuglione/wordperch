@@ -190,6 +190,23 @@ pub fn reading_states(
     reading_states_ordered(db, principal, connection).map(|(states, _)| states)
 }
 
+pub fn opened(db: &Connection, principal: &str) -> rusqlite::Result<Vec<(String, i64)>> {
+    db.prepare_cached(
+        "SELECT book, max(at) AS last FROM (
+             SELECT COALESCE(a.work_id, e.series_id) AS book, c.saved_at AS at
+                 FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
+                 LEFT JOIN work_alias a ON a.alias=e.series_id WHERE c.principal_id=?1
+             UNION ALL SELECT book_id, opened_at FROM reader_open_edition WHERE principal_id=?1
+             UNION ALL SELECT b.book_id, unixepoch(substr(p.last_read_at, 1, 19))
+                 FROM catalog_progress p JOIN catalog_book b ON b.connection_id=p.connection_id
+                     AND b.upstream_series=p.upstream_series AND b.upstream_chapter=p.upstream_chapter
+                 WHERE p.principal_id=?1 AND p.pages_read>0
+         ) GROUP BY book HAVING last > 0 ORDER BY last DESC, book",
+    )?
+    .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?)))?
+    .collect()
+}
+
 pub fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>, order: &[String]) -> Vec<String> {
     let mut started: Vec<(&String, i64)> = order
         .iter()

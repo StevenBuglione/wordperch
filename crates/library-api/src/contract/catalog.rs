@@ -344,6 +344,36 @@ where
         authors.get(1..2).unwrap_or_default()
     );
     empty("no groups", &groups(Grouping::Author, Some(&[]))?);
+    let of = |genres: Vec<String>, least_words, most_words| Query {
+        genres: Some(genres),
+        least_words,
+        most_words,
+        sort: "length".to_owned(),
+        ..Query::default()
+    };
+    let spellings = held("spellings", <L as QueryCalls<D>>::genre_spellings(db, "no such genre"))?;
+    empty("an unknown genre", &spellings);
+    empty(
+        "books of an unknown genre",
+        &held(
+            "ids",
+            <L as QueryCalls<D>>::view_ids(synced, db, &of(spellings.clone(), None, None)),
+        )?,
+    );
+    for genre in held("genres", <L as QueryCalls<D>>::view_genres(synced, db))? {
+        let spellings = held(
+            "spellings",
+            <L as QueryCalls<D>>::genre_spellings(db, &genre.name.to_uppercase()),
+        )?;
+        let mut books = held(
+            "ids",
+            <L as QueryCalls<D>>::view_ids(synced, db, &of(spellings, None, None)),
+        )?;
+        let mut counted = genre.books.clone();
+        books.sort();
+        counted.sort();
+        assert_eq!(books, counted, "{}", genre.name);
+    }
     let briefs = held("briefs", <L as QueryCalls<D>>::view_briefs(synced, db, &[second, BOOK]))?;
     let brief = Brief {
         series: "1".to_owned(),

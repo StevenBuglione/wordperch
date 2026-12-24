@@ -88,6 +88,9 @@ pub struct Query {
     pub collection: Option<String>,
     pub after: Option<Vec<Key>>,
     pub counted: bool,
+    pub genres: Option<Vec<String>>,
+    pub least_words: Option<i64>,
+    pub most_words: Option<i64>,
 }
 
 impl Default for Query {
@@ -105,6 +108,9 @@ impl Default for Query {
             collection: None,
             after: None,
             counted: false,
+            genres: None,
+            least_words: None,
+            most_words: None,
         }
     }
 }
@@ -166,6 +172,12 @@ pub struct Group {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Genre {
+    pub name: String,
+    pub books: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Brief {
     pub series: String,
     pub title: String,
@@ -220,6 +232,8 @@ pub trait QueryCalls<D: Db> {
     fn view_series(this: &View, db: &D::Conn, matched: Option<&str>) -> Result<Vec<Series>, D::Error>;
     fn view_authors(this: &View, db: &D::Conn) -> Result<Vec<Author>, D::Error>;
     fn view_groups(this: &View, db: &D::Conn, by: Grouping, only: Option<&[String]>) -> Result<Vec<Group>, D::Error>;
+    fn view_genres(this: &View, db: &D::Conn) -> Result<Vec<Genre>, D::Error>;
+    fn genre_spellings(db: &D::Conn, name: &str) -> Result<Vec<String>, D::Error>;
     fn view_ids(this: &View, db: &D::Conn, query: &Query) -> Result<Vec<String>, D::Error>;
     fn view_briefs(this: &View, db: &D::Conn, books: &[&str]) -> Result<HashMap<String, Brief>, D::Error>;
     fn view_permits(this: &View, book: &Book) -> bool;

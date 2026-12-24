@@ -670,6 +670,8 @@ health
           {id}
             (method:GET) *
           (method:GET) *
+        genres
+          (method:GET) *
         search
           (method:GET) *
         covers
@@ -975,6 +977,8 @@ health
       authors
         {id}
           (method:GET) *
+        (method:GET) *
+      genres
         (method:GET) *
       search
         (method:GET) *

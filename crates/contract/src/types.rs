@@ -10,6 +10,7 @@ mod diagnostics;
 mod display;
 mod editions;
 mod folders;
+mod genres;
 mod highlights;
 mod home;
 mod loans;
@@ -112,6 +113,7 @@ pub use folders::{
     FolderDone, FolderEdit, FolderEntry, FolderFile, FolderMetadata, FolderPatch, FolderScan, FolderSource,
     FolderUpload,
 };
+pub use genres::{Genre, Genres};
 pub use highlights::{
     HighlightBookCount, HighlightEntry, HighlightExportRequest, HighlightExportRequestFormat, HighlightFilter,
     HighlightPage,

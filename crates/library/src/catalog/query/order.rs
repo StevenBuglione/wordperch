@@ -138,6 +138,11 @@ pub(super) fn order_of(sort: &str, rank: Option<Part>, collection: Option<&str>)
             part("b.connection_id"),
             part("b.upstream_series"),
         ],
+        "length" => [
+            vec![part("(b.word_count <= 0)"), part("b.word_count"), part("b.sort_title")],
+            place(),
+        ]
+        .concat(),
         "author-page" => [
             ON_AN_AUTHORS_PAGE.map(part).to_vec(),
             vec![part("b.connection_id")],

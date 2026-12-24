@@ -2,6 +2,7 @@ mod authors;
 mod covers;
 mod cursor;
 mod facts;
+mod genres;
 mod live;
 pub(super) mod own;
 mod rank;
@@ -39,6 +40,7 @@ pub(super) use covers::{CoverRow, Picker, covers_asked, shelf_covers};
 pub(super) use cursor::MAX_CURSOR;
 use cursor::{CURSOR_SECONDS, MAX_ID, context, decode, encode, int_long, url_decoder};
 pub(super) use facts::add_own_facts;
+pub(super) use genres::genres;
 pub(super) use series::{
     SeriesGroup, app_series, cover_series, missing, series, series_detail, series_groups, series_list,
 };
@@ -69,6 +71,14 @@ pub(super) struct Ask {
     sort: String,
     shelf: Option<String>,
     wpm: Option<i64>,
+    genre: Option<String>,
+    minutes: Minutes,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Minutes {
+    least: Option<i64>,
+    most: Option<i64>,
 }
 
 fn int(text: &str) -> Option<i64> {
@@ -106,10 +116,20 @@ fn shelf_ask(parts: &Parts) -> Option<Ask> {
         None => None,
         Some(w) => Some(int(&w).filter(|w| (60..=2400).contains(w))?),
     };
+    let minutes = |name: &str| match get(name) {
+        None => Some(None),
+        Some(value) => int(&value)
+            .filter(|minutes| (1..=MOST_MINUTES).contains(minutes))
+            .map(Some),
+    };
+    let genre = match get("genre") {
+        None => None,
+        Some(name) => Some(Some(name).filter(|name| !utf16::is_blank(name) && utf16::utf16_len(name) <= 100)?),
+    };
     let sorts: &[&str] = if shelf.is_some() {
-        &["added", "title", "author", "shelf"]
+        &["added", "title", "author", "shelf", "opened", "length"]
     } else {
-        &["added", "title", "author"]
+        &["added", "title", "author", "opened", "length"]
     };
     let sort = get("sort").unwrap_or_else(|| if shelf.is_some() { "shelf" } else { "added" }.into());
     if utf16::utf16_len(&query) > 100
@@ -126,20 +146,37 @@ fn shelf_ask(parts: &Parts) -> Option<Ask> {
         sort,
         shelf,
         wpm,
+        genre,
+        minutes: Minutes {
+            least: minutes("minMinutes")?,
+            most: minutes("maxMinutes")?,
+        },
     })
 }
 
+const MOST_MINUTES: i64 = 600_000;
+
 impl Ask {
+    fn needs_the_catalog(&self) -> bool {
+        let Minutes { least, most } = self.minutes;
+        self.genre.is_some() || least.is_some() || most.is_some() || matches!(self.sort.as_str(), "opened" | "length")
+    }
+
     fn scope(&self, bound: &str, source: &str) -> String {
         let or_null = |v: &Option<String>| v.clone().unwrap_or_else(|| "null".into());
-        format!(
+        let mut scope = format!(
             "{bound}{source}|{}|{}|{}|{}|{}",
             self.query,
             or_null(&self.author),
             or_null(&self.series),
             self.status,
             self.sort
-        )
+        );
+        let Minutes { least, most } = self.minutes;
+        if self.genre.is_some() || least.is_some() || most.is_some() {
+            scope.push_str(&format!("|{:?}|{least:?}|{most:?}|{:?}", self.genre, self.wpm));
+        }
+        scope
     }
 }
 
@@ -318,6 +355,8 @@ pub(super) async fn app_shelf<S: Services>(
         sort: "added".into(),
         shelf: None,
         wpm: None,
+        genre: None,
+        minutes: Minutes::default(),
     };
     let shelf = any_shelf(api, reader, &ask, cursor, "").await?;
     Ok((shelf.books, shelf.next_cursor))
