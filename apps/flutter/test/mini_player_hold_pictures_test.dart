@@ -34,7 +34,13 @@ Future<void> _save(WidgetTester tester, String name) async {
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
-  Future<void> hold(PhoneTour tour, String name) async {
+  void again(RenderObject object) {
+    object
+      ..markNeedsPaint()
+      ..visitChildren(again);
+  }
+
+  Future<void> ready(PhoneTour tour) async {
     final tester = tour.tester;
     await tester.runAsync(() async {
       GlassBend.ready.value ??= await ui.FragmentProgram.fromAsset(
@@ -48,14 +54,19 @@ void main() {
       ..padding = edges
       ..viewPadding = edges;
     debugDisableShadows = false;
-    void again(RenderObject object) {
-      object
-        ..markNeedsPaint()
-        ..visitChildren(again);
-    }
-
     again(tester.binding.renderViews.first);
     await tour.settle(3);
+  }
+
+  Future<void> done(PhoneTour tour) async {
+    debugDisableShadows = true;
+    again(tour.tester.binding.renderViews.first);
+    await tour.settle(1);
+  }
+
+  Future<void> hold(PhoneTour tour, String name) async {
+    final tester = tour.tester;
+    await ready(tour);
     final bar = tester.getRect(find.byType(HeldBar).hitTestable().first);
     final finger = await tester.startGesture(bar.center.translate(-20, 2));
     var at = 0;
@@ -80,9 +91,30 @@ void main() {
     }
     await finger.up();
     await film(at + 45);
-    debugDisableShadows = true;
-    again(tester.binding.renderViews.first);
-    await tour.settle(1);
+    await done(tour);
+  }
+
+  Future<void> pull(PhoneTour tour, String name) async {
+    final tester = tour.tester;
+    await ready(tour);
+    final bar = tester.getRect(find.byType(MiniPlayer).hitTestable());
+    final finger = await tester.startGesture(bar.center.translate(-20, 2));
+    var at = 0;
+    Future<void> frame() async {
+      await tester.pump(const Duration(microseconds: 16667));
+      at++;
+      await _save(tester, '$name/${'$at'.padLeft(3, '0')}');
+    }
+
+    for (var i = 0; i < 45; i++) {
+      await finger.moveBy(const Offset(0, -10));
+      await frame();
+    }
+    await finger.up();
+    for (var i = 0; i < 45; i++) {
+      await frame();
+    }
+    await done(tour);
   }
 
   for (final (tone, appearance) in const [
@@ -111,6 +143,14 @@ void main() {
         await evening.tour.loadPictures();
         expect(find.byType(MiniPlayer).hitTestable(), findsOneWidget);
         await hold(evening.tour, 'listen-$tone');
+      });
+    }, timeout: const Timeout(Duration(minutes: 5)));
+
+    testWidgets('the listening bar is pulled open, $tone', (tester) async {
+      await evening(tester, appearance: appearance, (evening) async {
+        await keepListening(evening.tour);
+        await evening.tour.loadPictures();
+        await pull(evening.tour, 'pull-$tone');
       });
     }, timeout: const Timeout(Duration(minutes: 5)));
   }

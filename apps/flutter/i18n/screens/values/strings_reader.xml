@@ -473,4 +473,6 @@
     <string name="reader_hold_bookmark">Bookmark this place</string>
     <string name="reader_hold_choices">Choices for %1$s</string>
     <string name="reader_hold_open">Open %1$s</string>
+    <string name="reader_hold_read">Read from here</string>
+    <string name="reader_hold_listen">Listen from here</string>
 </resources>
