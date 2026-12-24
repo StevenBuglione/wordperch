@@ -41,6 +41,9 @@ class PhoneTabFold extends InheritedWidget {
   bool updateShouldNotify(PhoneTabFold old) => true;
 }
 
+Color chosenTabColor(BuildContext context) =>
+    GlassLook.of(context).chosen(Tones.of(context));
+
 class PhoneTabs extends StatefulWidget {
   const PhoneTabs({
     required this.tabs,
@@ -310,9 +313,7 @@ class _PhoneTabsState extends State<PhoneTabs>
                         final tone = Tones.of(context);
                         return NavigationMark(
                           search.icon,
-                          search.selected
-                              ? GlassLook.of(context).chosen(tone)
-                              : tone.ink,
+                          search.selected ? chosenTabColor(context) : tone.ink,
                           26 - 2 * folded,
                         );
                       },
