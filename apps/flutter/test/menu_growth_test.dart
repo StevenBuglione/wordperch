@@ -117,7 +117,7 @@ void main() {
     tester,
   ) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-      await tour.steps(['Library', 'Books']);
+      await tour.allBooks();
       await tester.tap(
         find.bySemanticsLabel(RegExp('^More filters')).hitTestable().first,
       );
@@ -137,6 +137,22 @@ void main() {
         copied.add(copies);
       }
       expect(copied.last, isTrue);
+      await tour.settle();
+    });
+  });
+
+  testWidgets('one frame longer than the opening still brings the words', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.allBooks();
+      await tester.tap(
+        find.bySemanticsLabel(RegExp('^More filters')).hitTestable().first,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      expect(find.text('Author').hitTestable(), findsOneWidget);
       await tour.settle();
     });
   });
