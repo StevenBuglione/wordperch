@@ -175,6 +175,20 @@ transcript lines mean.
 `points` to agree to. The server refuses everyone except the reader who turned it on with
 `PUT /api/v2/admin/voice/owner/{agent}`, records which points were agreed to and turns the voice off if they change.
 
+### How much of the plan is used
+
+Some programs say how full the signed-in plan is. A translator can pass that on with a second, optional interface, [`plugins/wit/plan.wit`](../../../plugins/wit/plan.wit):
+
+```wit
+reported: func() -> option<allowance>;    // percent used, and when that limit starts over
+```
+
+- **It stays optional.** The server looks for `plan` beside `harness` when a session starts. A plugin without it loads and answers as before, and a server that doesn't know it ignores it. So it needs no newer `apiMinor`.
+- **It is asked once**, when a session ends. A translator reports the fullest limit the program named, or nothing.
+- **What it does.** The number is kept with the answer's task. From 80 percent, [notes that write themselves](../intelligence/notebook.md#how-much-it-may-use) rest until that limit starts over, for a day at most. Nothing the reader asks for is held back.
+
+Only Claude's plugin has it, since 1.1.3. Claude's program names the share in `rate_limit_event`. ChatGPT's program said nothing about limits in the notes trial.
+
 ### Agreements
 
 A disclosure is enforced by the server, not the screen. Until the reader agrees, the account shows as signed out, and a

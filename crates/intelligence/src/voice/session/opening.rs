@@ -238,6 +238,7 @@ pub(super) fn provider(about: &About) -> TaskProvider {
         model: Some(about.label.clone()),
         via: None,
         free: false,
+        plan: None,
     }
 }
 

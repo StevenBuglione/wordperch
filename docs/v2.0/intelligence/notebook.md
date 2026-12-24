@@ -130,6 +130,7 @@ It sends at most one request for a book after each stop, and at most **six in 24
 It also rests, for as long as any of these is true, so what is left of the plan is the reader's own:
 
 - The reader's account refused a request of any kind in the last 24 hours, because its plan or credit was used up. A refusal from another account doesn't count if the reader chose one account.
+- The account's program said that four fifths of the plan or more is used, and that limit hasn't started over. Only Claude's says so ([how](../platform/harness-contract.md#how-much-of-the-plan-is-used)). The newest thing it said in the last 24 hours counts.
 - Four fifths of a limit is used: the requests the server's owner allows in a day or a month, or the money the reader allows in a day.
 
 Nothing is lost by resting. No job is made, the scraps stay new, and the loop looks again every minute. While something waits, the notebook's home says why in `resting`: `daily` or `plan`. There is no notification.

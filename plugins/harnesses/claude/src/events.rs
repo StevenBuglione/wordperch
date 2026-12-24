@@ -3,6 +3,8 @@ use std::borrow::Cow;
 use serde_json::{Map, Value};
 use wordperch_harness::{Problem, Replies, Tools, form};
 
+use crate::plan;
+
 const WORK: &str = "/work";
 const TOOL: &str = "StructuredOutput";
 const EXTRAS: [&str; 5] = ["hook", "tool", "plugin", "file", "permission"];
@@ -115,7 +117,10 @@ impl Events {
             }
             Some("user") => self.acknowledged(event),
             Some("tool_progress") => self.progressed(event),
-            Some("rate_limit_event") => Ok(()),
+            Some("rate_limit_event") => {
+                event.get("rate_limit_info").into_iter().for_each(plan::heard);
+                Ok(())
+            }
             Some("result") => {
                 self.answer = Some(result(event)?);
                 Ok(())
