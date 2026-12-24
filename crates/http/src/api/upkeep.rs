@@ -23,6 +23,7 @@ impl Restart {
 pub struct Upkeep {
     pub nightly_backups: bool,
     pub releases: Option<String>,
+    pub outside_sources: bool,
     pub version: String,
     pub install: ServerInstall,
     pub restart: Restart,
@@ -34,6 +35,7 @@ impl Default for Upkeep {
         Self {
             nightly_backups: false,
             releases: None,
+            outside_sources: false,
             version: "dev".to_owned(),
             install: ServerInstall::Other,
             restart: Restart::default(),
@@ -53,6 +55,7 @@ impl Upkeep {
         Self {
             nightly_backups: !off("WORDPERCH_NIGHTLY_BACKUPS"),
             releases: (!off("WORDPERCH_UPDATE_CHECK")).then(|| address.unwrap_or_else(|| RELEASES.to_owned())),
+            outside_sources: !off("WORDPERCH_OUTSIDE_SOURCES"),
             version: version.to_owned(),
             install: installed(boxed, std::env::current_exe().ok().as_deref()),
             restart: Restart::default(),
@@ -88,15 +91,15 @@ mod tests {
     }
 
     #[test]
-    fn backups_and_update_checks_run_unless_they_are_turned_off() {
+    fn backups_update_checks_and_outside_sources_run_unless_they_are_turned_off() {
         let on = Upkeep::read(&|_| None, "1.0.0");
-        assert!(on.nightly_backups);
+        assert!(on.nightly_backups && on.outside_sources);
         assert_eq!(on.releases.as_deref(), Some(RELEASES));
         let off = Upkeep::read(
             &|name| name.starts_with("WORDPERCH_").then(|| " Off ".to_owned()),
             "1.0.0",
         );
-        assert!(!off.nightly_backups);
+        assert!(!off.nightly_backups && !off.outside_sources);
         assert_eq!(off.releases, None);
         let moved = Upkeep::read(
             &|name| (name == "WORDPERCH_UPDATE_URL").then(|| "http://127.0.0.1:1/".to_owned()),

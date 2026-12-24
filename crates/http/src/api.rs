@@ -31,6 +31,7 @@ mod catalog_sync;
 mod chapter_names;
 mod compress;
 mod copies;
+mod cover_checks;
 mod covers;
 mod detail;
 mod diagnostics;
@@ -322,6 +323,7 @@ impl<S: Services> Api<S> {
         alerts::spawn(self);
         address::spawn(self);
         copies::spawn(self);
+        cover_checks::spawn(self);
         updates::spawn(self);
         tidying::spawn(self);
         study::spawn_sweep(self);
@@ -331,6 +333,7 @@ impl<S: Services> Api<S> {
         plugins::start(self);
         marketplace::start(self);
         home::spawn(self);
+        people::spawn(self);
         catalog::native::start(self);
         adding::start(self);
     }

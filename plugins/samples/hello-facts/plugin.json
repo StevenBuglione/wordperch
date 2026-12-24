@@ -1,0 +1,32 @@
+{
+  "id": "hello-facts",
+  "name": "Hello Facts",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 8,
+  "description": "Looks up authors and books in a small example catalogue.",
+  "permissions": ["network:catalogue.example.org"],
+  "settings": [{ "key": "token", "label": "Key", "type": "SECRET", "required": true }],
+  "provides": [{ "contract": "facts", "version": 1 }],
+  "facts": {
+    "people": {
+      "reads": ["hello-author"],
+      "finds": true,
+      "supplies": ["biography", "portrait", "years", "sortName", "identifiers", "facts"]
+    },
+    "books": {
+      "reads": ["isbn"],
+      "supplies": ["title", "authors", "series", "firstPublished", "covers", "identifiers", "facts"]
+    },
+    "perMinute": 60,
+    "perDay": 5000,
+    "key": { "setting": "token", "host": "catalogue.example.org", "header": "Authorization", "before": "Bearer " }
+  },
+  "data": {
+    "sends": "Names of authors, titles and identifiers of books",
+    "to": "The example catalogue",
+    "kept": "The plugin keeps nothing",
+    "paidBy": "NOBODY",
+    "signIn": "OWNER_KEY"
+  }
+}

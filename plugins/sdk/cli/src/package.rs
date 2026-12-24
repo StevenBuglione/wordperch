@@ -9,7 +9,7 @@ pub const MAX_PACKAGE: usize = 64 * 1024 * 1024;
 pub const MAX_MANIFEST: usize = 64 * 1024;
 pub const PACKAGE: &str = "wordperch:plugin";
 pub const VERSION: &str = "2.0.0";
-pub const IMPORTS: [&str; 15] = [
+pub const IMPORTS: [&str; 16] = [
     "types",
     "log",
     "clock",
@@ -25,6 +25,7 @@ pub const IMPORTS: [&str; 15] = [
     "folders",
     "audio-files",
     "storage-service",
+    "fact-types",
 ];
 pub const FIXTURE_IMPORT: &str = "testing";
 pub const EXPORTS: [&str; 7] = [
@@ -135,10 +136,10 @@ pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
         .map(|name| format!("The component doesn't export {name}; the wordperch-plugin SDK supplies every export."));
     let missing: Vec<String> = missing.collect();
     found.report.problems.extend(missing);
-    let unplayable = music_problems(&found);
-    found.report.problems.extend(unplayable);
-    let unstored = storage_problem(&found);
-    found.report.problems.extend(unstored);
+    let mut unmet = music_problems(&found);
+    unmet.extend(storage_problem(&found));
+    unmet.extend(facts_problem(&found));
+    found.report.problems.extend(unmet);
     if let Some(manifest) = &found.manifest {
         let advice = permission_advice(manifest, &found.imports);
         found.report.advice.extend(advice);
@@ -166,6 +167,16 @@ fn storage_problem(found: &Inspection) -> Option<String> {
     (declares && !found.exports.contains(&export)).then(|| {
         format!(
             "plugin.json declares backup storage the component doesn't have: it doesn't export {export}. Name it in export!, such as export!(MyStorage, backup_storage)."
+        )
+    })
+}
+
+fn facts_problem(found: &Inspection) -> Option<String> {
+    let export = interface(manifest::FACTS);
+    let declares = found.manifest.as_ref()?.facts.is_some();
+    (declares && !found.exports.contains(&export)).then(|| {
+        format!(
+            "plugin.json says the component can look things up, but it doesn't export {export}. Name it in export!, such as export!(MySource, facts)."
         )
     })
 }

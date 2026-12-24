@@ -5261,6 +5261,7 @@ final class AuthorDetail {
     this.biography,
     this.portrait,
     this.years,
+    this.facts,
   });
 
   factory AuthorDetail.fromJson(Json json) => AuthorDetail(
@@ -5274,6 +5275,7 @@ final class AuthorDetail {
     biography: switch (json['biography']) { null => null, final v => AuthorBiography.fromJson(v as Json) },
     portrait: switch (json['portrait']) { null => null, final v => AuthorPortrait.fromJson(v as Json) },
     years: switch (json['years']) { null => null, final v => AuthorYears.fromJson(v as Json) },
+    facts: switch (json['facts']) { null => null, final v => [for (final e in v as List) AuthorFacts.fromJson(e as Json)] },
   );
 
   final ProviderId id;
@@ -5286,6 +5288,7 @@ final class AuthorDetail {
   final AuthorBiography? biography;
   final AuthorPortrait? portrait;
   final AuthorYears? years;
+  final List<AuthorFacts>? facts;
 
   Json toJson() => {
     'id': id.toJson(),
@@ -5298,6 +5301,84 @@ final class AuthorDetail {
     if (biography != null) 'biography': biography!.toJson(),
     if (portrait != null) 'portrait': portrait!.toJson(),
     if (years != null) 'years': years!.toJson(),
+    if (facts != null) 'facts': [for (final e in facts!) e.toJson()],
+  };
+}
+
+final class AuthorFact {
+  const AuthorFact({
+    required this.label,
+    required this.values_,
+  });
+
+  factory AuthorFact.fromJson(Json json) => AuthorFact(
+    label: switch (json['label']) { final v? => v as String, _ => throw const FormatException('label') },
+    values_: switch (json['values']) { final v? => [for (final e in v as List) AuthorFactValue.fromJson(e as Json)], _ => throw const FormatException('values') },
+  );
+
+  final String label;
+  final List<AuthorFactValue> values_;
+
+  Json toJson() => {
+    'label': label,
+    'values': [for (final e in values_) e.toJson()],
+  };
+}
+
+enum AuthorFactValueKind {
+  text('text'),
+  number('number'),
+  date('date'),
+  link('link');
+
+  const AuthorFactValueKind(this.wire);
+  final String wire;
+
+  static AuthorFactValueKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AuthorFactValueKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class AuthorFactValue {
+  const AuthorFactValue({
+    required this.kind,
+    required this.text,
+  });
+
+  factory AuthorFactValue.fromJson(Json json) => AuthorFactValue(
+    kind: switch (json['kind']) { final v? => AuthorFactValueKind.fromJson(v), _ => throw const FormatException('kind') },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+  );
+
+  final AuthorFactValueKind kind;
+  final String text;
+
+  Json toJson() => {
+    'kind': kind.toJson(),
+    'text': text,
+  };
+}
+
+final class AuthorFacts {
+  const AuthorFacts({
+    required this.source,
+    required this.facts,
+  });
+
+  factory AuthorFacts.fromJson(Json json) => AuthorFacts(
+    source: switch (json['source']) { final v? => AuthorSource.fromJson(v as Json), _ => throw const FormatException('source') },
+    facts: switch (json['facts']) { final v? => [for (final e in v as List) AuthorFact.fromJson(e as Json)], _ => throw const FormatException('facts') },
+  );
+
+  final AuthorSource source;
+  final List<AuthorFact> facts;
+
+  Json toJson() => {
+    'source': source.toJson(),
+    'facts': [for (final e in facts) e.toJson()],
   };
 }
 
@@ -7352,6 +7433,22 @@ final class CoverBook {
     'status': status.toJson(),
     if (progressPercent != null) 'progressPercent': progressPercent!,
     if (coverState != null) 'coverState': coverState!.toJson(),
+  };
+}
+
+final class CoverChoice {
+  const CoverChoice({
+    required this.original,
+  });
+
+  factory CoverChoice.fromJson(Json json) => CoverChoice(
+    original: switch (json['original']) { final v? => v as bool, _ => throw const FormatException('original') },
+  );
+
+  final bool original;
+
+  Json toJson() => {
+    'original': original,
   };
 }
 
@@ -9472,6 +9569,46 @@ final class FontRename {
   };
 }
 
+final class Genre {
+  const Genre({
+    required this.name_,
+    required this.books,
+    this.covers,
+  });
+
+  factory Genre.fromJson(Json json) => Genre(
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    books: switch (json['books']) { final v? => (v as num).toInt(), _ => throw const FormatException('books') },
+    covers: switch (json['covers']) { null => null, final v => [for (final e in v as List) CoverBook.fromJson(e as Json)] },
+  );
+
+  final String name_;
+  final int books;
+  final List<CoverBook>? covers;
+
+  Json toJson() => {
+    'name': name_,
+    'books': books,
+    if (covers != null) 'covers': [for (final e in covers!) e.toJson()],
+  };
+}
+
+final class Genres {
+  const Genres({
+    required this.genres,
+  });
+
+  factory Genres.fromJson(Json json) => Genres(
+    genres: switch (json['genres']) { final v? => [for (final e in v as List) Genre.fromJson(e as Json)], _ => throw const FormatException('genres') },
+  );
+
+  final List<Genre> genres;
+
+  Json toJson() => {
+    'genres': [for (final e in genres) e.toJson()],
+  };
+}
+
 final class GoalsChange {
   const GoalsChange({
     this.booksPerYear,
@@ -10086,6 +10223,7 @@ final class HomeHighlight {
     required this.bookTitle,
     this.author,
     this.chapter,
+    this.chapterTitle,
     this.href,
     required this.createdAt,
   });
@@ -10097,6 +10235,7 @@ final class HomeHighlight {
     bookTitle: switch (json['bookTitle']) { final v? => v as String, _ => throw const FormatException('bookTitle') },
     author: switch (json['author']) { null => null, final v => v as String },
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
     href: switch (json['href']) { null => null, final v => v as String },
     createdAt: switch (json['createdAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('createdAt') },
   );
@@ -10107,6 +10246,7 @@ final class HomeHighlight {
   final String bookTitle;
   final String? author;
   final int? chapter;
+  final String? chapterTitle;
   final String? href;
   final int createdAt;
 
@@ -10117,6 +10257,7 @@ final class HomeHighlight {
     'bookTitle': bookTitle,
     if (author != null) 'author': author!,
     if (chapter != null) 'chapter': chapter!,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
     if (href != null) 'href': href!,
     'createdAt': createdAt,
   };
@@ -13878,6 +14019,114 @@ final class OidcMethod {
 
   Json toJson() => {
     'name': name_,
+  };
+}
+
+final class OutsideProgress {
+  const OutsideProgress({
+    required this.total,
+    required this.waiting,
+    required this.found,
+  });
+
+  factory OutsideProgress.fromJson(Json json) => OutsideProgress(
+    total: switch (json['total']) { final v? => (v as num).toInt(), _ => throw const FormatException('total') },
+    waiting: switch (json['waiting']) { final v? => (v as num).toInt(), _ => throw const FormatException('waiting') },
+    found: switch (json['found']) { final v? => (v as num).toInt(), _ => throw const FormatException('found') },
+  );
+
+  final int total;
+  final int waiting;
+  final int found;
+
+  Json toJson() => {
+    'total': total,
+    'waiting': waiting,
+    'found': found,
+  };
+}
+
+final class OutsideSource {
+  const OutsideSource({
+    required this.id,
+    required this.name_,
+    required this.on,
+    required this.supplies,
+  });
+
+  factory OutsideSource.fromJson(Json json) => OutsideSource(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+    supplies: switch (json['supplies']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('supplies') },
+  );
+
+  final String id;
+  final String name_;
+  final bool on;
+  final List<String> supplies;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'on': on,
+    'supplies': supplies,
+  };
+}
+
+final class OutsideSourceOrder {
+  const OutsideSourceOrder({
+    required this.order,
+  });
+
+  factory OutsideSourceOrder.fromJson(Json json) => OutsideSourceOrder(
+    order: switch (json['order']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('order') },
+  );
+
+  final List<String> order;
+
+  Json toJson() => {
+    'order': order,
+  };
+}
+
+final class OutsideSourceSwitch {
+  const OutsideSourceSwitch({
+    required this.on,
+  });
+
+  factory OutsideSourceSwitch.fromJson(Json json) => OutsideSourceSwitch(
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+  );
+
+  final bool on;
+
+  Json toJson() => {
+    'on': on,
+  };
+}
+
+final class OutsideSources {
+  const OutsideSources({
+    required this.people,
+    required this.books,
+    required this.authors,
+  });
+
+  factory OutsideSources.fromJson(Json json) => OutsideSources(
+    people: switch (json['people']) { final v? => [for (final e in v as List) OutsideSource.fromJson(e as Json)], _ => throw const FormatException('people') },
+    books: switch (json['books']) { final v? => [for (final e in v as List) OutsideSource.fromJson(e as Json)], _ => throw const FormatException('books') },
+    authors: switch (json['authors']) { final v? => OutsideProgress.fromJson(v as Json), _ => throw const FormatException('authors') },
+  );
+
+  final List<OutsideSource> people;
+  final List<OutsideSource> books;
+  final OutsideProgress authors;
+
+  Json toJson() => {
+    'people': [for (final e in people) e.toJson()],
+    'books': [for (final e in books) e.toJson()],
+    'authors': authors.toJson(),
   };
 }
 

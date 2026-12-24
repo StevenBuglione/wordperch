@@ -93,7 +93,6 @@ tokio-util = { version = "0.7", features = ["codec", "io"] }
 tower = { version = "0.5", default-features = false, features = ["make", "util"] }
 tracing = { version = "0.1", features = ["log"] }
 typenum = { version = "1", default-features = false, features = ["const-generics"] }
-unicode-normalization = { version = "0.1" }
 url = { version = "2", features = ["serde"] }
 x509-cert = { version = "0.3", features = ["builder", "hazmat"] }
 zerocopy = { version = "0.8", default-features = false, features = ["derive", "simd"] }
@@ -177,7 +176,6 @@ tokio-util = { version = "0.7", features = ["codec", "io"] }
 tower = { version = "0.5", default-features = false, features = ["make", "util"] }
 tracing = { version = "0.1", features = ["log"] }
 typenum = { version = "1", default-features = false, features = ["const-generics"] }
-unicode-normalization = { version = "0.1" }
 unicode-xid = { version = "0.2" }
 url = { version = "2", features = ["serde"] }
 x509-cert = { version = "0.3", features = ["builder", "hazmat"] }

@@ -199,9 +199,12 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type LibraryCatalogSearch: wordperch_library_api::catalog::search::Search<wordperch_store::Sqlite>;
     type LibraryCatalogStates: wordperch_library_api::catalog::states::States<wordperch_store::Sqlite>;
     type LibraryCatalogSync: wordperch_library_api::catalog::sync::Sync<wordperch_store::Sqlite>;
+    type LibraryCoverChecks: wordperch_library_api::cover_checks::CoverChecks<wordperch_store::Sqlite>;
+    type LibraryFirstPublished: wordperch_library_api::first_published::FirstPublished<wordperch_store::Sqlite>;
     type LibraryShowcase: wordperch_library_api::showcase::Covers;
     type LibraryPeople: wordperch_library_api::people::People<wordperch_store::Sqlite>;
     type LibraryPortraits: wordperch_library_api::people::PortraitFiles;
+    type Sources: wordperch_sources_api::Sources<wordperch_store::Sqlite>;
     type LibraryCatalogText: wordperch_library_api::catalog::text::Text<wordperch_store::Sqlite>;
     type LibraryCopies: wordperch_library_api::copies::Copies<wordperch_store::Sqlite>;
     type LibraryEvents: wordperch_library_api::events::Events<wordperch_store::Sqlite>;
@@ -373,9 +376,12 @@ impl Services for Tested {
     type LibraryCatalogSearch = wordperch_library::Library;
     type LibraryCatalogStates = wordperch_library::Library;
     type LibraryCatalogSync = wordperch_library::Library;
+    type LibraryCoverChecks = wordperch_library::Library;
+    type LibraryFirstPublished = wordperch_library::Library;
     type LibraryShowcase = wordperch_library::showcase::Showcase;
     type LibraryPeople = wordperch_library::Library;
     type LibraryPortraits = wordperch_library::people::Portraits;
+    type Sources = wordperch_sources::Sources;
     type LibraryCatalogText = wordperch_library::Library;
     type LibraryCopies = wordperch_library::Library;
     type LibraryEvents = wordperch_library::Library;

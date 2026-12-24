@@ -1,24 +1,26 @@
 mod files;
 mod service;
-mod text;
+mod sources;
 
 use std::collections::HashMap;
 
-use rusqlite::{Connection, OptionalExtension as _, Row, params};
+use rusqlite::{CachedStatement, Connection, OptionalExtension as _, Row, params};
 use wordperch_library_api::people::{
-    Biography, Choice, Details, Field, Kept, Kind, Origin, Person, Picture, Portrait, Size, Years,
+    BIOGRAPHY_LENGTH, Biography, Choice, Details, Field, Kept, Kind, Origin, Person, Picture, Portrait, Size, Years,
 };
 use wordperch_library_provider_api::PersonDetail;
 use wordperch_store::CachedReads as _;
 
 pub use files::Portraits;
-pub use text::plain;
+pub use sources::{
+    forget_source_portrait, keep_source_portrait, source_portraits, source_values, sources_said, writer_books, writers,
+};
 
 const ADMIN: &str = "admin";
 const LIBRARY: &str = "library";
 const FIRST_LIBRARY: &str = "Kavita";
 
-pub(crate) const PREFERRED: &str = "CASE origin WHEN 'admin' THEN 0 WHEN 'library' THEN 1 ELSE 2 END, origin";
+pub(crate) const PREFERRED: &str = "CASE origin WHEN 'admin' THEN 0 WHEN 'library' THEN 1 ELSE 2 END, place, origin";
 
 struct Known {
     field: String,
@@ -74,6 +76,10 @@ fn library_name(db: &Connection, connection: &str) -> rusqlite::Result<String> {
     Ok(name.unwrap_or_else(|| FIRST_LIBRARY.to_owned()))
 }
 
+pub fn plain(text: &str) -> Option<String> {
+    wordperch_content::plain::plain(text, BIOGRAPHY_LENGTH)
+}
+
 pub fn details(db: &Connection, person: Person<'_>) -> rusqlite::Result<Details> {
     let rows: Vec<Known> = db
         .prepare_cached(&format!(
@@ -127,16 +133,31 @@ fn show(details: &mut Details, row: Known) {
                 origin: row.credit,
             });
         }
+        "sort_name" => details.sort_name = row.text,
         _ => {}
     }
 }
 
-pub(crate) fn portraits(db: &Connection, connections: &[&str]) -> rusqlite::Result<HashMap<(String, String), String>> {
-    let mut shown: HashMap<(String, String), Option<String>> = HashMap::new();
-    let mut statement = db.prepare_cached(&format!(
+pub(crate) type ByPerson = HashMap<(String, String), String>;
+
+pub(crate) fn portraits(db: &Connection, connections: &[&str]) -> rusqlite::Result<ByPerson> {
+    let statement = db.prepare_cached(&format!(
         "SELECT person_id, CASE outcome WHEN 'value' THEN version END FROM person_detail
          WHERE connection_id=? AND field='portrait' AND outcome<>'nothing' ORDER BY person_id, {PREFERRED}"
     ))?;
+    listed(statement, connections)
+}
+
+pub(crate) fn sort_names(db: &Connection, connections: &[&str]) -> rusqlite::Result<ByPerson> {
+    let statement = db.prepare_cached(&format!(
+        "SELECT person_id, CASE outcome WHEN 'value' THEN text END FROM person_detail
+         WHERE connection_id=? AND field='sort_name' AND outcome<>'nothing' ORDER BY person_id, {PREFERRED}"
+    ))?;
+    listed(statement, connections)
+}
+
+fn listed(mut statement: CachedStatement<'_>, connections: &[&str]) -> rusqlite::Result<ByPerson> {
+    let mut shown: HashMap<(String, String), Option<String>> = HashMap::new();
     for connection in connections {
         let mut rows = statement.query([connection])?;
         while let Some(row) = rows.next()? {
@@ -147,7 +168,7 @@ pub(crate) fn portraits(db: &Connection, connections: &[&str]) -> rusqlite::Resu
     }
     Ok(shown
         .into_iter()
-        .filter_map(|(who, version)| Some((who, version?)))
+        .filter_map(|(who, value)| Some((who, value?)))
         .collect())
 }
 

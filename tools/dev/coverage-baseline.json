@@ -35,6 +35,8 @@
   "providers-api": 91,
   "reading": 76,
   "reading-api": 97,
+  "sources": 97,
+  "sources-api": 99,
   "speech": 88,
   "speech-api": 84,
   "study": 63,

@@ -120,9 +120,9 @@ fn an_unfinished_file_is_kept_for_seven_days() {
     };
     Folders::receive(&shelf.store, shelf.at("bea", 1), &open.id, part, 100 * GIB).unwrap();
     let items = |now| shelf.store.read(|db| Folders::items(db, shelf.at("bea", now))).unwrap();
-    Folders::tidy(&shelf.store, &shelf.places, 7 * DAY).unwrap();
+    Folders::tidy(&shelf.store, &shelf.places, 7 * DAY, &|_, _| Ok(())).unwrap();
     assert_eq!((items(7 * DAY).len(), shelf.unfinished()), (1, 1));
-    Folders::tidy(&shelf.store, &shelf.places, 7 * DAY + 2).unwrap();
+    Folders::tidy(&shelf.store, &shelf.places, 7 * DAY + 2, &|_, _| Ok(())).unwrap();
     assert_eq!((items(7 * DAY + 2).len(), shelf.unfinished()), (0, 0));
 }
 
@@ -131,4 +131,20 @@ fn free_space_is_asked_of_the_nearest_folder_that_exists() {
     let shelf = shelf();
     assert!(Folders::free(&shelf.places.adding.join("not/yet")).unwrap() > 0);
     assert!(Folders::free(Path::new("nowhere-at-all")).is_err());
+}
+
+#[test]
+fn an_upload_that_was_stopped_leaves_nothing_even_when_a_part_was_still_coming() {
+    let shelf = shelf();
+    let open = shelf.announce("bea", "file-0001", 10, 100 * GIB).unwrap();
+    let part = |from, bytes| Part { from, bytes };
+    Folders::receive(&shelf.store, shelf.at("bea", 1), &open.id, part(0, b"0123"), 100 * GIB).unwrap();
+    shelf
+        .store
+        .write(|tx| Folders::remove(tx, shelf.at("bea", 2), &open.id))
+        .unwrap();
+    assert_eq!(shelf.unfinished(), 0);
+    let late = Folders::receive(&shelf.store, shelf.at("bea", 3), &open.id, part(4, b"45"), 100 * GIB);
+    assert!(late.is_err());
+    assert_eq!(shelf.unfinished(), 0);
 }

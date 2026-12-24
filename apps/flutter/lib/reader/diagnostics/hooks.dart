@@ -69,6 +69,7 @@ class ReportHooks with WidgetsBindingObserver {
         build: frame.buildDuration,
         raster: frame.rasterDuration,
         total: frame.totalSpan,
+        frame: frame.frameNumber,
       );
     }
   }

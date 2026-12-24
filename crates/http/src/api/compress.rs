@@ -50,6 +50,7 @@ const fn shown(route: &Library) -> bool {
                 | catalog::Route::Series { .. }
                 | catalog::Route::SeriesDetail { .. }
                 | catalog::Route::Authors { .. }
+                | catalog::Route::Genres { .. }
                 | catalog::Route::AuthorDetail { .. }
                 | catalog::Route::Shelves { .. }
                 | catalog::Route::Lists { .. }

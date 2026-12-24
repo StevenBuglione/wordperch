@@ -64,6 +64,7 @@ wordperch-telemetry = { path = "../telemetry" }
 wordperch-telemetry-api = { path = "../telemetry-api" }
 wordperch-study = { path = "../study" }
 wordperch-library = { path = "../library" }
+wordperch-sources = { path = "../sources" }
 wordperch-reading = { path = "../reading" }
 wordperch-kavita = { path = "../kavita" }
 wordperch-mcp = { path = "../mcp" }

@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 163] = [
+const AS_IN_THE_BACKUP: [&str; 171] = [
     "added_book",
     "added_leftover",
     "added_library",
@@ -72,6 +72,7 @@ const AS_IN_THE_BACKUP: [&str; 163] = [
     "catalog_writer",
     "checkpoint_recovery",
     "confirmed_reading_range",
+    "cover_check",
     "credential_audit",
     "dictation_intake",
     "edition_metadata",
@@ -81,6 +82,7 @@ const AS_IN_THE_BACKUP: [&str; 163] = [
     "folder_entry",
     "folder_pending",
     "folder_source",
+    "highlight_day",
     "home_book_tags",
     "home_date",
     "home_edition",
@@ -141,6 +143,7 @@ const AS_IN_THE_BACKUP: [&str; 163] = [
     "oidc_pending",
     "person_detail",
     "person_portrait",
+    "person_record",
     "plugin_change",
     "plugin_folder",
     "plugin_installation",
@@ -172,6 +175,7 @@ const AS_IN_THE_BACKUP: [&str; 163] = [
     "reader_note_revision",
     "reader_oidc_identity",
     "reader_open_edition",
+    "reader_original_cover",
     "reader_preference",
     "reader_reading_goal",
     "reader_reading_time",
@@ -190,6 +194,9 @@ const AS_IN_THE_BACKUP: [&str; 163] = [
     "saved_study_note",
     "server_secret",
     "server_setting",
+    "source_agreement",
+    "source_order",
+    "source_state",
     "speech_consent",
     "study_note_revision",
     "vault_sync_conflict",
@@ -197,6 +204,7 @@ const AS_IN_THE_BACKUP: [&str; 163] = [
     "voice_choice",
     "voice_consent",
     "work_alias",
+    "work_first_published",
     "work_link_decision",
 ];
 

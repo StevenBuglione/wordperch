@@ -12,6 +12,11 @@ impl wordperch_library_api::copies::Copies<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn private(db: &Connection, work: &str) -> rusqlite::Result<bool> {
+        crate::works::private(db, work)
+    }
+
+    #[inline]
     fn all(db: &Connection, connection: &str) -> rusqlite::Result<Vec<Copy>> {
         super::all(db, connection)
     }

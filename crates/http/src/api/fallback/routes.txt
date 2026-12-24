@@ -167,6 +167,13 @@ health
             (method:DELETE) *
         overview
           (method:GET) *
+        sources
+          (method:GET) *
+          plugins
+            {id}
+              (method:PUT) *
+          {subject}
+            (method:PUT) *
         authors
           {id}
             (method:GET) *
@@ -408,6 +415,8 @@ health
               (method:PUT) *
         books
           {id}
+            cover
+              (method:PUT) *
             intelligence
               (method:PUT) *
             marks
@@ -705,6 +714,8 @@ health
             portrait
               (method:GET) *
             (method:GET) *
+          (method:GET) *
+        genres
           (method:GET) *
         search
           (method:GET) *
@@ -1013,6 +1024,8 @@ health
           portrait
             (method:GET) *
           (method:GET) *
+        (method:GET) *
+      genres
         (method:GET) *
       search
         (method:GET) *

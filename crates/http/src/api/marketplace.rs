@@ -13,11 +13,13 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use wordperch_contract::types::{MarketplaceGet, PluginProblem, PluginUpdateKind, PluginUpdatesChange};
+use wordperch_plugins_api::host::Host as _;
 use wordperch_plugins_api::market::Market as _;
 use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, sent_from_here};
+use super::people::agreeing::{self, Word};
 use super::plugins::registries::refused;
 use super::plugins::{Plugins, source_request};
 use super::support::{error, private, private_json, query};
@@ -152,10 +154,12 @@ async fn shop<S: Services>(
         Route::Get(id) => {
             let wanted: MarketplaceGet = source_request(call, "invalid_plugin_request", 16_384).await?;
             let reader = super::ai_accounts::reader(api, &call.parts, false).await.ok();
-            private_json(
-                StatusCode::ACCEPTED,
-                &install::get(api, plugins, &id, &wanted, reader).await?,
-            )
+            let fresh = !plugins.host.list().is_ok_and(|all| all.iter().any(|one| one.id == id));
+            let item = install::get(api, plugins, &id, &wanted, reader).await?;
+            if fresh || wanted.allow {
+                Box::pin(agreeing::choose(api, &id, Word::AllItAsks)).await?;
+            }
+            private_json(StatusCode::ACCEPTED, &item)
         }
         Route::Cancel(id) => private_json(ok, &install::cancel(api, plugins, &id).await?),
         Route::Remove(id) => {
@@ -193,6 +197,9 @@ async fn update<S: Services>(
         Route::Update(kind, id) => {
             let wanted: MarketplaceGet = source_request(call, "invalid_plugin_request", 16_384).await?;
             updates::one(api, plugins, kind, &id, &wanted).await?;
+            if wanted.allow && kind == PluginUpdateKind::Plugin {
+                Box::pin(agreeing::choose(api, &id, Word::AllItAsks)).await?;
+            }
             private_json(StatusCode::ACCEPTED, &updates::list(api, plugins).await?)
         }
         Route::Later(kind, id) => {

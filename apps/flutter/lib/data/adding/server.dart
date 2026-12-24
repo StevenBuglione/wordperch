@@ -1,0 +1,159 @@
+import 'dart:typed_data';
+
+import '../../domain/arrival.dart';
+import '../../domain/book_facts.dart';
+import '../api.dart';
+import '../api/calls.g.dart';
+import '../api/models.g.dart';
+import 'door.dart';
+
+class ServerAdding implements AddingDoor {
+  ServerAdding(Api api) : _calls = ApiCalls(api);
+  final ApiCalls _calls;
+
+  @override
+  Future<AddingShelf> list() async {
+    final shelf = await _calls.addedBooks();
+    return AddingShelf(
+      [for (final item in shelf.items) arrivalOf(item)],
+      limits: AddingLimits(
+        bytes: shelf.limits.bytes,
+        part: shelf.limits.part,
+        formats: shelf.limits.formats,
+      ),
+      mayAdd: shelf.mayAdd,
+    );
+  }
+
+  @override
+  Future<Arrival> announce(String key, String name, int bytes) async =>
+      arrivalOf(
+        await _calls.announceBook(
+          body: AddedBookInput(key: key, name_: name, bytes: bytes),
+        ),
+      );
+
+  @override
+  Future<Arrival> send(String id, int from, Uint8List bytes) async =>
+      arrivalOf(await _calls.sendBookPart(id: id, from: from, bytes: bytes));
+
+  @override
+  Future<Arrival> read(String id) async =>
+      arrivalOf(await _calls.addedBook(id: id));
+
+  @override
+  Future<Arrival> show(String id, {required bool everyone}) async => arrivalOf(
+    await _calls.shareAddedBook(
+      id: id,
+      body: AddedBookAudienceInput(
+        audience: everyone
+            ? AddedBookAudience.everyone
+            : AddedBookAudience.private,
+      ),
+    ),
+  );
+
+  @override
+  Future<void> remove(String id) => _calls.removeAddedBook(id: id);
+
+  @override
+  Future<Arrival> answer(
+    String id,
+    String question, {
+    String? candidate,
+    String? chosen,
+  }) => read(id);
+
+  @override
+  Future<Arrival> undo(String id) => read(id);
+
+  @override
+  Future<BookFacts> facts(String id) async =>
+      factsOf(await _calls.addedBookDetails(id: id));
+
+  @override
+  Future<BookFacts> write(String id, String field, Object? value) async =>
+      factsOf(
+        await _calls.editAddedBookDetail(
+          id: id,
+          field: field,
+          body: AddedBookDetailInput(value: value),
+        ),
+      );
+
+  @override
+  Future<BookFacts> restore(String id, String field) async =>
+      factsOf(await _calls.restoreAddedBookDetail(id: id, field: field));
+}
+
+Arrival arrivalOf(AddedBook item) => Arrival(
+  key: item.key,
+  file: item.name_,
+  bytes: item.bytes,
+  id: item.id,
+  sent: item.received,
+  stage: switch (item.state) {
+    AddedBookState.uploading => ArrivalStage.sending,
+    AddedBookState.checking => ArrivalStage.checking,
+    AddedBookState.added => ArrivalStage.added,
+    AddedBookState.alreadyThere => ArrivalStage.alreadyThere,
+    AddedBookState.failed => ArrivalStage.failed,
+  },
+  problem: switch (item.reason) {
+    null => null,
+    AddedBookReason.unsupported => ArrivalProblem.unsupported,
+    AddedBookReason.protected => ArrivalProblem.protected,
+    AddedBookReason.damaged => ArrivalProblem.damaged,
+    AddedBookReason.empty => ArrivalProblem.empty,
+    AddedBookReason.changed => ArrivalProblem.changed,
+    AddedBookReason.noSpace => ArrivalProblem.noSpace,
+    AddedBookReason.server => ArrivalProblem.server,
+  },
+  retry: item.retry ?? false,
+  everyone: item.audience == AddedBookAudience.everyone,
+  mayShare: item.mayShare,
+  addedAt: item.addedAt,
+  book: switch (item.book) {
+    null => null,
+    final book => NewBook(
+      id: book.id,
+      title: book.title,
+      authors: book.authors,
+      format: book.format,
+      cover: book.cover,
+    ),
+  },
+);
+
+BookFacts factsOf(AddedBookDetails found) => BookFacts(
+  [
+    for (final detail in found.fields)
+      _fact(
+        detail.field,
+        detail.value,
+        detail.source,
+        editable: detail.editable,
+      ),
+  ],
+  identifiers: [
+    for (final one in found.identifiers) _fact(one.kind, one.value, one.source),
+  ],
+);
+
+BookFact _fact(
+  String field,
+  Object? value,
+  AddedBookDetailSource source, {
+  bool editable = false,
+}) => BookFact(
+  field,
+  value,
+  origin: switch (source.kind) {
+    AddedBookDetailSourceKind.file => FactOrigin.file,
+    AddedBookDetailSourceKind.person => FactOrigin.person,
+    AddedBookDetailSourceKind.source => FactOrigin.source,
+  },
+  source: source.id,
+  yours: source.you ?? false,
+  editable: editable,
+);

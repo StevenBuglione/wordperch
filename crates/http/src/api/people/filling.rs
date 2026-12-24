@@ -11,6 +11,7 @@ use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
 use super::super::Api;
+use super::opened::Opened;
 use crate::Services;
 
 const ASKED_AGAIN: Duration = Duration::from_hours(1);
@@ -21,7 +22,10 @@ const NOT_FOUND: &str = "upstream_not_found";
 #[derive(Debug, Default)]
 pub(in crate::api) struct State {
     pub(super) asked: Mutex<HashMap<(String, String), Instant>>,
-    filling: tokio::sync::Mutex<()>,
+    pub(super) filling: tokio::sync::Mutex<()>,
+    pub(super) arranging: tokio::sync::Mutex<()>,
+    pub(super) agreed: Arc<tokio::sync::Notify>,
+    pub(in crate::api) opened: Opened,
 }
 
 impl State {

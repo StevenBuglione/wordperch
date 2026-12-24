@@ -515,6 +515,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   void initState() {
     super.initState();
     session.readingSpot.addListener(changedSpot);
+    session.openAddedBooks();
     if (!session.api.isDisplay) unawaited(session.alerts.start());
     session.resumePending((message) {
       if (mounted) toast(context, message);

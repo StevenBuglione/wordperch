@@ -27,7 +27,7 @@ use wordperch_reading_api::prepared;
 use wordperch_reading_api::prepared::Contents;
 use wordperch_store::{Error, now};
 
-pub(in crate::api) use files::Dirs;
+pub(in crate::api) use files::{Dirs, temp};
 
 pub(in crate::api) async fn comic_issue<S: Services>(
     api: &Arc<Api<S>>,
@@ -47,7 +47,7 @@ use crate::Services;
 use access::Readable;
 pub(super) use copies::prepare_within;
 use copies::{offline_copy, prefetch};
-pub(in crate::api) use eviction::evict;
+pub(in crate::api) use eviction::{clear, evict};
 use format::Unread;
 
 const VERIFIED_SECONDS: i64 = 3600;
@@ -274,7 +274,7 @@ async fn fetch<S: Services>(
             .ok_or_else(|| refused("book_not_found"))?
     };
     let dirs = api.prepare.dirs.clone();
-    let path = files::temp(dirs.staging(), "epub-", ".part").map_err(internal)?;
+    let path = temp(dirs.staging(), "epub-", ".part").map_err(internal)?;
     let fetched = download(api, reader, readable, &pick, &path).await;
     let staged = match fetched {
         Ok(digest) => settle(api, book, &path, digest, readable.title.clone(), revision).await,
@@ -376,7 +376,7 @@ fn check_reused<S: Services>(
             lock(&api.prepare.verified).remove(&book);
             return;
         };
-        let Ok(path) = files::temp(api.prepare.dirs.staging(), "check-", ".part") else {
+        let Ok(path) = temp(api.prepare.dirs.staging(), "check-", ".part") else {
             return;
         };
         let fetched = kavita.download(&key, &pick, &path, MAX_ORIGINAL_BYTES).await;

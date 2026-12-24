@@ -63,6 +63,10 @@ pub use server::{
     ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, SettingInfo,
     SettingSpec, SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep,
 };
+pub use updates::{
+    AutomaticUpdates, ServerBack, ServerChange, ServerChangeKind, ServerChangeState, ServerFault, ServerInstall,
+    ServerUpdate, ServerVersionChoice,
+};
 pub use upkeep::{
     BackupEffects, BackupOrigin, RestoreStatus, RestoreStatusState, SavedBackup, ServerAlert, ServerAlerts,
     ServerBackups,
@@ -71,7 +75,24 @@ pub use upkeep::{
 pub(super) fn register_access(registry: &mut crate::wire::Registry) {
     access::register(registry);
 }
-pub use updates::{
-    AutomaticUpdates, ServerBack, ServerChange, ServerChangeKind, ServerChangeState, ServerFault, ServerInstall,
-    ServerUpdate, ServerVersionChoice,
-};
+
+pub(super) fn register_pages(registry: &mut crate::wire::Registry) {
+    registry.include::<AdminAiTasks>();
+    registry.include::<AdminCredential>();
+    registry.include::<AdminDevice>();
+    registry.include::<AdminHome>();
+    registry.include::<AdminHomeChange>();
+    registry.include::<AdminHomeDate>();
+    registry.include::<AdminHomeDateInput>();
+    registry.include::<AdminHomeEdition>();
+    registry.include::<AdminHomeRow>();
+    registry.include::<AdminHomeTheme>();
+    registry.include::<AdminLibraries>();
+    registry.include::<AdminLibrary>();
+    registry.include::<AdminMetadataJob>();
+    registry.include::<AdminMetadataJobs>();
+    registry.include::<AdminOverview>();
+    registry.include::<AdminReader>();
+    registry.include::<AdminReaders>();
+    registry.include::<AdminRoleChange>();
+}

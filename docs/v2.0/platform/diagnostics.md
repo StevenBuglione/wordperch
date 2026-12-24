@@ -120,7 +120,9 @@ One wrong field refuses the whole batch with 400. A time in the future counts as
 | Requests that failed or took over 3 seconds | Searches |
 | Start and book-opening times, voice quality | |
 
-- **Page turns.** The server accepts `page_slide`, `page_curl`, `page_fade` and `page_scroll` as a breakdown of `reader` by page turn style. An app that sends them still counts the same frames in its `reader` summary, so the server keeps these four in its records and never counts them as problems. `focus` is a screen of its own. No app sends these five names yet.
+- **Page turns.** `page_slide`, `page_curl`, `page_fade` and `page_scroll` break down the frames of `reader` by page turn style. The app counts the same frames in its `reader` summary, so the server keeps these four in its records and never counts them as problems. `focus` is a screen of its own, and its frames aren't in `reader`. With Reduce Motion, a turn counts as `page_fade`.
+- **Late timings.** Flutter reports a frame's times up to a second after it was shown. `TurnFrames` notes the number of each frame in which a page moved, and the times find their style by that number.
+- **Older servers.** One that doesn't know these names keeps them as `other`. Install the server before the app.
 - **When it sends.** 5 seconds after start, every 3 minutes while open, and on going to the background. It waits while a finger is down, a page is turning or a list is moving.
 - **The queue** holds 500 entries or 256 KB (64 KB in a browser) and drops the oldest first. It belongs to one server and account, survives a killed app, and is erased on sign-out.
 - **Answers.** An unanswered batch goes again with the same id. A refused one (400, 413, 422) is dropped. A server too old to know the route (404, 405) isn't asked again for a day, and nothing is kept for it.

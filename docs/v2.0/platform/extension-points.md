@@ -64,6 +64,7 @@ These are versioned with the plugin API, but the server builds their implementat
 | [Voice agents](voice-agents.md) (`wordperch_voice_api::VoiceAgent`) | Hold a live conversation about one passage, through a harness's own voice, the owner's voice service or a `voice-agent` plugin. Declare languages, voices, typed questions and the actions they may propose. | Reach the network or see the service's key, write a message the manifest doesn't describe, hear anything outside a listening window, get a private book or an unread passage, have a stopped answer played, or carry out an action. Core takes an action only if it was offered, for a finished turn, once. | `voice_agent_checks!` for Codex Talk, the owner's service and `hello-talk` in `crates/server/tests/intelligence_voice`; the SDK's `wordperch_harness::checks` in each plugin |
 | [Background music](background-music.md) (`wordperch_music_api::Source`) | Stream music to a reader's device, or control another player, for readers the owner chose. Declare artwork, metadata, each control and destinations separately. | Learn what is being read, start music without that reader's action, move it to another destination, use one another reader holds, or be asked for something it didn't declare. | `music_contract!`, run for the Music files plugin (`crates/plugins/tests/music_files.rs`) and for others (`crates/plugins/tests/music.rs`) |
 | [Backup storage](backup-storage.md) (`wordperch_backup_storage_api::Storage`) | Store, read, list and delete the encrypted files WordPerch asks about, whole or in parts. | See what is in a file, the owner's address, bucket or key, touch another file, decide when to copy or what to delete, or ask for any other permission. | `wordperch_backup_storage_api::contract`, run for the S3 plugin and in memory; `backup_storage_contract!` in the SDK |
+| [Outside sources](outside-sources.md) (`wordperch_sources_api::source::Source`) | Say which identifiers of people or books it reads and what it supplies, build the address to ask, and read the reply. | Send a request itself, see its key, reach a host the admin didn't agree to, learn anything about a reader, choose which record is right, or show a picture without a licence that allows it. | `facts_contract!` in the SDK; `crates/plugins/tests/facts.rs`; `crates/sources/src/tests.rs` |
 
 ### Beside the plugin API
 
@@ -76,7 +77,7 @@ These are versioned with the plugin API, but the server builds their implementat
 
 ### Versioning
 
-- The plugin API has a major and a minor: today 2.6, with the WIT package `wordperch:plugin@2.0.0`. A minor only adds: new interfaces, new functions, new parts, new manifest fields. A component imports only the interfaces
+- The plugin API has a major and a minor: today 2.8, with the WIT package `wordperch:plugin@2.0.0`. A minor only adds: new interfaces, new functions, new parts, new manifest fields. A component imports only the interfaces
   it uses, and the SDK exports every interface with an empty answer for those a plugin doesn't write, so a plugin
   built for an older minor keeps loading. A plugin names the minor it needs in `apiMinor`, and an older server refuses
   it with a plain message (#110).
@@ -92,6 +93,8 @@ These are versioned with the plugin API, but the server builds their implementat
   (#320). A server without it would start the program with nobody answering those hooks, so it must refuse the plugin.
 - 2.6 lets a harness say [how long a tool result may be](harness-contract.md#keeping-tool-results-whole) before its
   program cuts it (#320).
+- 2.7 lets a voice or a harness say that it can [speak first](voice-agents.md) (#371).
+- 2.8 adds `facts`, for plugins that [look up people and books](outside-sources.md) in an outside source (#372).
 - A new major keeps a shim for the previous major for one major, as #88 decided. Plugin API 1 had no shim: its Java
   plugins are not supported, and the host lists a leftover `.jar` as failed, with the reason.
 - Registries list each package's API range; a server installs only packages whose range includes its own version.

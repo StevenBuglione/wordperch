@@ -29,15 +29,17 @@ pub(super) async fn bookmarks<S: Services>(api: &Arc<Api<S>>, bookmarks: &mut [B
     }
 }
 
+fn passage(edition: &str, href: Option<&str>) -> Option<Place> {
+    let (href, at) = href?.rsplit_once('#')?;
+    Some(Place {
+        edition: edition.to_owned(),
+        href: href.to_owned(),
+        offset: at.parse().ok()?,
+    })
+}
+
 pub(super) async fn highlights<S: Services>(api: &Arc<Api<S>>, highlights: &mut [Highlight]) {
-    let place = |h: &Highlight| {
-        let (href, at) = h.href.as_deref()?.rsplit_once('#')?;
-        Some(Place {
-            edition: h.edition.clone(),
-            href: href.to_owned(),
-            offset: at.parse().ok()?,
-        })
-    };
+    let place = |h: &Highlight| passage(&h.edition, h.href.as_deref());
     let titles = contents::titles(api, highlights.iter().map(place).collect()).await;
     for (highlight, title) in highlights.iter_mut().zip(titles) {
         highlight.chapter_title = title;
@@ -62,9 +64,18 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, home: &mut Home) {
             offset: offset(book.offset),
         })
     };
-    let titles = contents::titles(api, shown(home).map(place).collect()).await;
-    for (book, title) in shown(home).zip(titles) {
+    let mut places: Vec<Option<Place>> = shown(home).map(place).collect();
+    places.extend(
+        home.highlight
+            .iter()
+            .map(|older| passage(&older.edition, older.href.as_deref())),
+    );
+    let mut titles = contents::titles(api, places).await.into_iter();
+    for (book, title) in shown(home).zip(&mut titles) {
         book.chapter_title = title;
+    }
+    if let Some(older) = &mut home.highlight {
+        older.chapter_title = titles.next().flatten();
     }
 }
 
