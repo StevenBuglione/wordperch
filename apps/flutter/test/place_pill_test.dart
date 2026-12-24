@@ -1,19 +1,24 @@
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/drop_split.dart';
+import 'package:wordperch_playground/reader/book_labels.dart';
 import 'package:wordperch_playground/reader/contents/sheet.dart';
+import 'package:wordperch_playground/reader/corners/gives_way.dart';
 import 'package:wordperch_playground/reader/corners/icons.dart';
 import 'package:wordperch_playground/reader/corners/place_pill.dart';
 import 'package:wordperch_playground/reader/corners/room.dart';
 import 'package:wordperch_playground/reader/corners/view_button.dart';
 import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/held_card.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/ui/glass_pane.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
 import 'package:wordperch_playground/ui/growing_glass.dart';
+import 'package:wordperch_playground/ui/symbol_names.dart';
 
 import 'support/phone_tour.dart';
 
@@ -206,6 +211,45 @@ void main() {
       );
       await tour.settle(20);
       expect(find.byType(ContentsSheet), findsOneWidget);
+    });
+  });
+
+  testWidgets('In Listen the player gives way to the split, not to the card', (
+    tester,
+  ) async {
+    await _reading(tester, (tour) async {
+      await _view(tour, 1);
+      double player() => tester
+          .widget<AnimatedOpacity>(
+            find
+                .descendant(
+                  of: find.byType(GivesWay),
+                  matching: find.byType(AnimatedOpacity),
+                )
+                .first,
+          )
+          .opacity;
+      await tester.longPress(_pill);
+      await tour.settle(20);
+      expect(find.byType(HeldCard), findsOneWidget);
+      expect(player(), 1);
+      await tester.binding.handlePopRoute();
+      await tour.settle(20);
+      await tester.tapAt(
+        CornerRoom.of(tester.element(find.byType(ViewButton))).view.center,
+      );
+      await tour.settle(20);
+      expect(player(), lessThan(.5));
+    });
+  });
+
+  testWidgets('Resume wears the mark of the view it opens', (tester) async {
+    await _reading(tester, (tour) async {
+      final words = tester.element(_pill).words;
+      for (final way in ReadingWay.values) {
+        final (_, icon) = readingAction(words, way, true);
+        expect(symbolNames[icon], way.mark);
+      }
     });
   });
 

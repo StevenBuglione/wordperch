@@ -156,7 +156,12 @@ class _PlacePillState extends State<PlacePill> {
 
   void _shown(VoidCallback? close) {
     _clear = false;
-    r.openOver.show(this, open: close != null, close: close ?? () {});
+    r.openOver.show(
+      this,
+      open: close != null,
+      close: close ?? () {},
+      above: true,
+    );
     PillOpened(open: close != null).dispatch(context);
   }
 
