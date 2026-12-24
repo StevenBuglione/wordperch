@@ -2,6 +2,7 @@
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use rusqlite::{Connection, Transaction};
@@ -21,30 +22,38 @@ use crate::Services;
 const BY_CODE: &str = "Someone with the code from the server computer";
 const UNEXPECTED: &str = "If you didn\u{2019}t expect this, ask whoever runs your server.";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Change {
     SignInCode { replaces: bool },
+    SignedOut { device: Option<String> },
     ProviderUnlinked,
     Role(Role),
 }
 
 impl Change {
-    const fn title(self) -> &'static str {
+    const fn title(&self) -> &'static str {
         match self {
             Self::SignInCode { .. } => "New sign-in code for your account",
+            Self::SignedOut { .. } => "One of your devices was signed out",
             Self::ProviderUnlinked => "Your sign-in changed",
             Self::Role(Role::Admin) => "You\u{2019}re an admin now",
             Self::Role(Role::Reader) => "You\u{2019}re no longer an admin",
         }
     }
 
-    const fn words(self) -> &'static str {
+    fn words(&self) -> Cow<'static, str> {
         match self {
             Self::SignInCode { replaces: true } => {
                 "made a new sign-in code for your account. Using it sets a new password and signs out your devices."
             }
             Self::SignInCode { replaces: false } => {
                 "made a sign-in code for your account. Whoever uses it can sign in as you."
+            }
+            Self::SignedOut { device } => {
+                let device = device.as_deref().unwrap_or("one of your devices");
+                return Cow::Owned(format!(
+                    "signed you out on {device}. Your books, notes and progress stay in your account."
+                ));
             }
             Self::ProviderUnlinked => {
                 "unlinked your account from the other sign-in service, so you can\u{2019}t sign in with it any more."
@@ -54,6 +63,7 @@ impl Change {
                 "changed your role from Admin to Reader. You can\u{2019}t open Your server any more."
             }
         }
+        .into()
     }
 }
 
@@ -77,7 +87,7 @@ pub(super) fn tell<S: Services>(
     tx: &Transaction<'_>,
     admitted: &Admitted,
     principal: &str,
-    change: Change,
+    change: &Change,
     now: i64,
 ) -> Result<Told> {
     if admitted.by_server_code() {
@@ -97,11 +107,11 @@ pub(super) fn tell<S: Services>(
 pub(super) fn every_admin_ended<S: Services>(tx: &Transaction<'_>, admins: &[String], now: i64) -> Result<Vec<Told>> {
     admins
         .iter()
-        .map(|admin| by_code::<S>(tx, admin, Change::Role(Role::Reader), now))
+        .map(|admin| by_code::<S>(tx, admin, &Change::Role(Role::Reader), now))
         .collect()
 }
 
-fn by_code<S: Services>(tx: &Transaction<'_>, principal: &str, change: Change, now: i64) -> Result<Told> {
+fn by_code<S: Services>(tx: &Transaction<'_>, principal: &str, change: &Change, now: i64) -> Result<Told> {
     post::<S>(tx, principal, BY_CODE, change, None, now)
 }
 
@@ -109,7 +119,7 @@ fn post<S: Services>(
     tx: &Transaction<'_>,
     principal: &str,
     who: &str,
-    change: Change,
+    change: &Change,
     except: Option<[u8; 32]>,
     now: i64,
 ) -> Result<Told> {

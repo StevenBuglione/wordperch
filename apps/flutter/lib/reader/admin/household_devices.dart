@@ -34,7 +34,7 @@ class _HouseholdDevicesPage extends State<HouseholdDevicesPage> {
     final agreed = await ownerDecision(
       context,
       w.devicesSignOutNamed(deviceTitle(w, device.name_, device.kind)),
-      w.devicesSignOutTheirs(widget.name),
+      '${w.devicesSignOutTheirs(widget.name)}\n\n${w.readerTold(widget.name)}',
       w.settingsSignOut,
       destructive: true,
     );

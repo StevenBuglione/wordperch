@@ -182,7 +182,7 @@ async fn change_role<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String
                 if before == Some(role) {
                     return Ok(None);
                 }
-                account_changes::tell::<S>(tx, &admitted, &id, Change::Role(role), now).map(Some)
+                account_changes::tell::<S>(tx, &admitted, &id, &Change::Role(role), now).map(Some)
             })
         })
         .await?;
@@ -309,7 +309,7 @@ async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Re
                 if !linked {
                     return Ok(None);
                 }
-                account_changes::tell::<S>(tx, &admitted, &reader, Change::ProviderUnlinked, now()).map(Some)
+                account_changes::tell::<S>(tx, &admitted, &reader, &Change::ProviderUnlinked, now()).map(Some)
             })
         })
         .await?;
