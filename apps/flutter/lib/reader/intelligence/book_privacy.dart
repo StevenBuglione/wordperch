@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/book_privacy.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/menu_note.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 
@@ -85,6 +86,15 @@ class _BookPrivacySwitchState extends State<BookPrivacySwitch> {
     }
 
     final change = busy || confirm ? null : choose;
+    if (phone && !widget.grouped) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PhoneToggle(w.libraryMenuKeepPrivate, current.blocked, change),
+          MenuNote(note),
+        ],
+      );
+    }
     return phone
         ? PhoneToggle(
             w.optionsPrivacyKeepPrivate,
