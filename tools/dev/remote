@@ -8,7 +8,7 @@
 The inventory is private and stays out of Git: ~/.config/wordperch/machines.toml, or
 WORDPERCH_MACHINES. Start from tools/dev/machines.example.toml. `run` copies this worktree's
 tracked and untracked (not ignored) files to the machine with rsync, runs the command there over
-key-only SSH, and copies any --back paths home. Only machines with the "build" role, or the role
+key-only SSH, and copies any --back paths home. --with sends a folder Git ignores too, such as a finished web build. Only machines with the "build" role, or the role
 the command asks for with --role, accept work. A machine with one slot is locked while in use.
 A machine with several slots runs that many jobs at once.
 
@@ -33,6 +33,7 @@ import contextlib
 import importlib.machinery
 import importlib.util
 import os
+import re
 import secrets
 import shlex
 import socket
@@ -67,6 +68,9 @@ JOB_MEMORY, ALL_MEMORY, JOB_MINUTES = "60%", "85%", 180
 # On this computer, the share of a busy processor all jobs together get beside a person's own programs, which have 100.
 LOCAL_WEIGHT = 20
 SLICE = "wordperch.slice"
+# What a machine with the ios role and no build role never runs: the server, plugins, the web reader and Android.
+NOT_IOS = re.compile(r"(?:^|[\s/;&|('\"])(?:cargo|rustc|rust-gate|rust-flake|flutter-gate|flutter-review|flutter-reader|main-gate|"
+                     r"gradlew?|nix(?:-build|\s+build))(?=$|[\s;&|)'\"])|flutter\s+build\s+(?:web|apk|appbundle|linux)|wordperch-server")
 
 
 def at(target):
@@ -299,6 +303,9 @@ def run(arg):
     command = arg.command
     if not command:
         sys.exit("Give the command after --")
+    if "ios" in roles and "build" not in roles and (other := NOT_IOS.search(" ".join(command))):
+        sys.exit(f"{arg.machine} builds only the iPhone and iPad app, and this command has {other.group().strip()!r}. "
+                 "Run it on a machine with the build role.")
     target, base = place(m)
     where = f"{base}/{REPO.name}"
     room(arg.machine, m)
@@ -311,6 +318,11 @@ def run(arg):
     subprocess.run(["rsync", "-a", "--from0", "--files-from=-", *over, "./", f"{far}{where}/"],
                    cwd=REPO, input=files, check=True)
     forget(target, where, files)
+    for path in arg.sent:
+        if not (REPO / path).is_dir():
+            sys.exit(f"--with {path}: there is no such folder in this checkout. Build it first.")
+        subprocess.run([*at(target), f"mkdir -p {shlex.quote(f'{where}/{path}')}"], check=True)
+        subprocess.run(["rsync", "-a", "--delete", *over, f"{REPO / path}/", f"{far}{where}/{path}/"], check=True)
     # rsync only adds and updates files. Remove the ones a later revision deleted, or a reused builder
     # directory keeps building them (a deleted Gradle script plugin still breaks the build there).
     gone = subprocess.run(["git", "log", "--diff-filter=D", "--name-only", "-z", "--format="], cwd=REPO,
@@ -344,6 +356,7 @@ def main():
     r.add_argument("machine")
     r.add_argument("--role", default="build", help="Role the machine must have (default build; \"\" for none, to try a new builder)")
     r.add_argument("--back", action="append", default=[], help="Path to copy back afterwards; repeatable")
+    r.add_argument("--with", dest="sent", action="append", default=[], help="Ignored folder to send as well; repeatable")
     s = sub.add_parser("setup", help="Install the JDK and Android SDK on a Linux machine (tools/dev/builder-setup)")
     s.add_argument("machine")
     s.add_argument("--accept-android-license", action="store_true",

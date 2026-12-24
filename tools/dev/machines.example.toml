@@ -3,7 +3,8 @@
 #
 # roles:
 #   build     tools/dev/remote run may send builds and checks here
-#   ios       has Xcode and the signing setup for tools/release/ios-*
+#   ios       has Xcode and the signing setup for tools/release/ios-*. Without the build role, it refuses
+#             server, plugin, web and Android builds
 #   android   has the pinned Android SDK and can run an emulator
 #   no-dev    never run development work here (the household server)
 # slots: how many jobs at once; 1 means tools/dev/remote takes a lock per job.

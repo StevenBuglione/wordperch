@@ -73,6 +73,9 @@ class Limits(unittest.TestCase):
             git = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid"]
             subprocess.run([*git, "init", "-q"], cwd=repo, check=True)
             (repo / "kept.txt").write_text("kept")
+            (repo / ".gitignore").write_text("web\n")
+            (repo / "web").mkdir()
+            (repo / "web/page").write_text("built")
             subprocess.run([*git, "add", "."], cwd=repo, check=True)
             subprocess.run([*git, "commit", "-qm", "one"], cwd=repo, check=True)
             inventory = Path(tmp, "machines.toml")
@@ -80,11 +83,11 @@ class Limits(unittest.TestCase):
             start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); main = tool['main']; "
                      "main.__globals__['SLICE'] = 'wordperchtest.slice'; sys.argv = sys.argv[1:]; main()")
             env = {**SESSION, "WORDPERCH_MACHINES": str(inventory), "HOME": tmp}
-            build = "mkdir -p out && cat kept.txt > out/result && pwd"
-            done = subprocess.run([sys.executable, "-c", start, str(ROOT / "tools/dev/remote"), "run", "here", "--back", "out",
+            build = "mkdir -p out && cat kept.txt web/page > out/result && pwd"
+            done = subprocess.run([sys.executable, "-c", start, str(ROOT / "tools/dev/remote"), "run", "here", "--back", "out", "--with", "web",
                                    "--", "sh", "-c", build], cwd=repo, env=env, text=True, capture_output=True, timeout=60)
             self.assertEqual((done.returncode, done.stdout.split("\n")[0]), (0, str(big / "repo")), done.stderr)
-            self.assertEqual((repo / "out/result").read_text(), "kept")
+            self.assertEqual((repo / "out/result").read_text(), "keptbuilt")
 
 
 class Refusals(unittest.TestCase):
@@ -93,6 +96,14 @@ class Refusals(unittest.TestCase):
         done = subprocess.run(["bash", "-c", broken + limited({}, "echo ran")], text=True, capture_output=True, timeout=20)
         self.assertEqual((done.returncode, done.stdout), (96, ""))
         self.assertIn("so nothing ran", done.stderr)
+
+    def test_a_mac_for_ios_builds_nothing_else(self):
+        for command in ("tools/dev/rust-gate check", "nice -n 10 bash -c 'cd x; cargo build'", "flutter build web --wasm",
+                        "tools/dev/flutter-reader", "./gradlew assemble", "nix build .#wordperch-server"):
+            self.assertTrue(remote["NOT_IOS"].search(command), command)
+        for command in ("./tools/release/ios-archive --check", "flutter build ios --simulator", "bash apps/flutter/tool/p27/ref.sh",
+                        "xcodebuild -scheme Runner", "bash reader.sh 8973", "tools/dev/flutter-native ios"):
+            self.assertFalse(remote["NOT_IOS"].search(command), command)
 
     def test_this_computer_needs_a_folder_outside_the_checkout(self):
         for folder in ("", "builds", str(ROOT / "builds")):
