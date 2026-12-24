@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
 import 'corners/host.dart';
+import 'corners/room.dart';
 import 'display_options.dart';
 import 'focus/canvas.dart';
 import 'focus/frame.dart';
@@ -44,7 +45,9 @@ class ReadingStill extends StatefulWidget {
     final height =
         viewport.size.height -
         viewport.padding.vertical -
-        pageHeadingHeight(context) -
+        (pageMeetsEdges(context)
+            ? CornerRoom.of(context).top - viewport.padding.top
+            : pageHeadingHeight(context)) -
         pageBottomInset(
           context,
           paged: chapter.look.paged,

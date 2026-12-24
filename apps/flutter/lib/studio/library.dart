@@ -903,7 +903,9 @@ class StudioLibrary {
       return jsonReply({
         'href': href,
         'marks': [
-          if (section >= 0 && layout == null)
+          if (section >= 0 && layout == null && novel != null)
+            ...novel!.marks(titles[section])
+          else if (section >= 0 && layout == null)
             {
               'kind': 'heading',
               'level': 1,
