@@ -124,6 +124,9 @@ void main() {
               final state = '$at ${picking ? 'picking' : 'resting'}';
               await photograph(evening.tour, 'words $state');
               final coming = find.byType(WordSurroundings);
+              if (scale == 1) {
+                expect(texts(coming), isNotEmpty, reason: state);
+              }
               final near = [
                 ...texts(coming),
                 for (final word in find.byType(FocusWord).evaluate())

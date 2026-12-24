@@ -118,7 +118,7 @@ class MobileWord extends StatelessWidget {
             box.maxHeight / 2 +
             settled +
             reach +
-            WordSurroundings.line(context) -
+            WordSurroundings.line(context) +
             1 -
             floor;
         final offset = crowded && missing > 0 && settled - missing >= highest
