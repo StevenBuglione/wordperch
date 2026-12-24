@@ -3760,8 +3760,8 @@
     "es": "¿Quitar %1$s?"
   },
   "marketRemoveAi": {
-    "en": "Nobody on your server can use it after this. Keep the sign-ins if you might install it again.",
-    "es": "Nadie en tu servidor podrá usarlo después. Conserva las sesiones si quizá vuelvas a instalarlo."
+    "en": "Nobody on your server can use it after this. Keep the sign-ins if you might add it again.",
+    "es": "Nadie en tu servidor podrá usarlo después. Conserva las sesiones si quizá vuelvas a añadirlo."
   },
   "marketRemoveKeep": {
     "en": "Remove and keep sign-ins",
@@ -3772,8 +3772,8 @@
     "es": "Quitar y eliminar las sesiones"
   },
   "marketRemovePlain": {
-    "en": "Keep its saved data if you might install it again.",
-    "es": "Conserva sus datos guardados si quizá vuelvas a instalarlo."
+    "en": "Keep its saved data if you might add it again.",
+    "es": "Conserva sus datos guardados si quizá vuelvas a añadirlo."
   },
   "marketRemoveKeepData": {
     "en": "Remove and keep its data",
@@ -5508,8 +5508,8 @@
     "es": "Sigue instalado. Puedes volver a activarlo aquí cuando quieras."
   },
   "marketRemoveTakes": {
-    "en": "This takes the plugin off your server. To carry on later, install it again.",
-    "es": "Esto quita el complemento de tu servidor. Para continuar más adelante, vuelve a instalarlo."
+    "en": "This takes the plugin off your server. You can add it again later.",
+    "es": "Esto quita el complemento de tu servidor. Puedes volver a añadirlo más adelante."
   },
   "partInstallTitle": {
     "en": "Install %1$s first",

@@ -64,6 +64,7 @@ class _PartSheetState extends State<PartSheet> {
 
   PluginShop get shop => widget.shop;
   bool get _off => (_item?.state ?? widget.need.state) == MarketplaceState.off;
+  bool get _elsewhere => _installs && !shop.powers.install;
   bool get _installs => _item?.next.installs ?? widget.need.missing;
 
   @override
@@ -126,7 +127,7 @@ class _PartSheetState extends State<PartSheet> {
     if (_off) {
       return (label: w.partTurnOn, run: () => unawaited(_start()));
     }
-    if (_installs && !shop.powers.install) {
+    if (_elsewhere) {
       return (
         label: w.marketStoreOpen,
         run: () => unawaited(openTerms(context, shop.webPage.toString())),
@@ -153,7 +154,7 @@ class _PartSheetState extends State<PartSheet> {
     return FixedSheet(
       _off
           ? w.partTurnOnTitle(name)
-          : _installs
+          : _installs && !_elsewhere
           ? w.partInstallTitle(name)
           : partState(w, widget.need),
       [
@@ -161,7 +162,7 @@ class _PartSheetState extends State<PartSheet> {
         text(
           _off
               ? w.partTurnOnBody
-              : _installs && !shop.powers.install
+              : _elsewhere
               ? w.marketStore
               : _installs
               ? w.partInstallBody
@@ -170,7 +171,7 @@ class _PartSheetState extends State<PartSheet> {
           tracking: -.12,
           height: 1.35,
         ),
-        if (item != null && _installs)
+        if (item != null && _installs && !_elsewhere)
           for (final (title, points) in [
             (w.marketSees, item.sees),
             (w.marketAsksNew, item.asks),

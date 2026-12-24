@@ -36,7 +36,7 @@ final pluginsRestored = {
       'Kavita',
       'kavita',
       'GET',
-      'Install it to use it again. Its settings are still here.',
+      'It isn’t on this server now. Its settings are still here.',
     ),
     _gone(
       'home.lab',

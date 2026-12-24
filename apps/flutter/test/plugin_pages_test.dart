@@ -153,7 +153,7 @@ void main() {
   ) async {
     await tour.visit(['admin', 'plugins']);
     expect(find.text('On before, not on this server now'), findsOneWidget);
-    expect(find.textContaining('Install it to use it again'), findsOneWidget);
+    expect(find.textContaining('It isn’t on this server now'), findsOneWidget);
     expect(find.textContaining('Add its file under Custom'), findsOneWidget);
     await photograph('15-missing');
     await tour.tap('Kavita');

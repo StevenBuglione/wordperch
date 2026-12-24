@@ -86,7 +86,7 @@ async fn one_that_comes_back_on_the_shelf_is_offered_and_put_back() {
     let market = shop.shipping();
     let offered = item(&market, KAVITA).await;
     assert_eq!(facts(&offered), ("Kavita", MarketplaceState::Get, Some(true)));
-    assert!(offered.problem.unwrap().contains("Install it to use it again"));
+    assert!(offered.problem.unwrap().contains("It isn't on this server now"));
     assert_eq!(market.adopt_waiting().await.unwrap(), [KAVITA]);
     assert_eq!(item(&market, KAVITA).await.missing, None);
 }

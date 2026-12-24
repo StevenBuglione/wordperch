@@ -12,7 +12,7 @@ use crate::registry::Error;
 use crate::shelf::{Entry, Shelf, known};
 use crate::{state, versions};
 
-const GET_AGAIN: &str = "Install it to use it again. Its settings are still here.";
+const GET_AGAIN: &str = "It isn't on this server now. Its settings are still here.";
 const FROM_ITS_FILE: &str =
     "This copy of WordPerch doesn't include it. Add its file under Custom plugins. Its settings are still here.";
 const NOT_INCLUDED: &str = "This copy of WordPerch doesn't include it. Install a complete copy of WordPerch, or add its file under Custom plugins.";
