@@ -5792,8 +5792,8 @@
     "es": "Enlazar a una página"
   },
   "pagesDeleteLine": {
-    "en": "Delete this line",
-    "es": "Eliminar esta línea"
+    "en": "Delete line",
+    "es": "Eliminar línea"
   },
   "pagesMoveLine": {
     "en": "Move or change this line",
@@ -5840,8 +5840,8 @@
     "es": "Hablemos de mis notas sobre «%1$s»."
   },
   "pagesDeletePage": {
-    "en": "Delete this page",
-    "es": "Eliminar esta página"
+    "en": "Delete page",
+    "es": "Eliminar página"
   },
   "pagesPageDeleted": {
     "en": "Page deleted",

@@ -215,7 +215,7 @@ void main() {
       await tour.settle();
       expect(blocks()[5].linked, isNull);
       await grip('Low tide comes');
-      await tour.tap('Delete this line');
+      await tour.tap('Delete line');
       expect(blocks().any((block) => block.id == moved), isFalse);
       await tour.tap('Undo');
       await tour.settle();
@@ -285,7 +285,7 @@ void main() {
     await open(tester, 'trust', (tour, desk) async {
       await tour.tap('More');
       await tour.settle(10);
-      await tour.tap('Delete this page');
+      await tour.tap('Delete page');
       await tour.settle(20);
       expect(tester.takeException(), isNull);
       expect(find.byType(NotePageView), findsNothing);
