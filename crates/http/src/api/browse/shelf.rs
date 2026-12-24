@@ -78,6 +78,24 @@ struct Paging<'a> {
     size: i64,
 }
 
+fn asked<S: Services>(db: &Connection, ask: &Ask) -> rusqlite::Result<Query> {
+    let speed = ask.wpm.unwrap_or(DEFAULT_WPM);
+    let genres = match &ask.genre {
+        Some(genre) => Some(S::LibraryCatalogQuery::genre_spellings(db, genre)?),
+        None => None,
+    };
+    Ok(Query {
+        genres,
+        least_words: ask.minutes.least.map(|minutes| minutes * speed),
+        most_words: ask.minutes.most.map(|minutes| minutes * speed),
+        text: Some(ask.query.clone()),
+        author: ask.author.clone(),
+        series: ask.series.clone(),
+        sort: ask.sort.clone(),
+        ..Query::default()
+    })
+}
+
 pub(super) fn shelf_page<S: Services>(
     db: &Connection,
     reader: &Reader,
@@ -100,21 +118,7 @@ pub(super) fn shelf_page<S: Services>(
         principal: &grant.id,
         connection,
     };
-    let speed = ask.wpm.unwrap_or(DEFAULT_WPM);
-    let genres = match &ask.genre {
-        Some(genre) => Some(S::LibraryCatalogQuery::genre_spellings(db, genre)?),
-        None => None,
-    };
-    let asked = Query {
-        genres,
-        least_words: ask.minutes.least.map(|minutes| minutes * speed),
-        most_words: ask.minutes.most.map(|minutes| minutes * speed),
-        text: Some(ask.query.clone()),
-        author: ask.author.clone(),
-        series: ask.series.clone(),
-        sort: ask.sort.clone(),
-        ..Query::default()
-    };
+    let asked = asked::<S>(db, ask)?;
     let base = match &ask.shelf {
         Some(id) => shelf_query::<S>(db, owner, id, asked, lists, ask.wpm)?,
         None => asked,

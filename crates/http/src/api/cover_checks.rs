@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use sha2::{Digest as _, Sha256};
-use wordperch_content::cover::{Checked, check_file};
+use wordperch_content::cover::check_file;
 use wordperch_content::helper::HelperError;
 use wordperch_folders_api::{NATIVE, NativeProvider as _};
 use wordperch_jobs_api::kinds::COVER_CHECK;
@@ -197,6 +197,25 @@ enum Found {
     Broken,
 }
 
+struct Round {
+    seen: Vec<(Due, Seen)>,
+    without: Vec<Due>,
+    done: usize,
+    total: usize,
+}
+
+fn kept<S: Services>(tx: &rusqlite::Transaction<'_>, run: &Run, round: &Round) -> Result<bool> {
+    for (book, cover) in &round.seen {
+        S::LibraryCoverChecks::keep(tx, book, Some(cover), now())?;
+    }
+    for book in &round.without {
+        S::LibraryCoverChecks::keep(tx, book, None, now())?;
+    }
+    let count = |n: usize| i64::try_from(n).unwrap_or(i64::MAX);
+    let total = Some(count(round.total));
+    Ok(S::Jobs::report(tx, run, count(round.done), total, None)?)
+}
+
 async fn check_all<S: Services>(api: &Arc<Api<S>>, run: &Run) -> std::result::Result<(), Ended> {
     let (connection, principal) = run.subject.rsplit_once('/').ok_or(Ended::Failed("unexpected_error"))?;
     let source = opened(api, connection, principal).await?;
@@ -249,28 +268,17 @@ async fn check_all<S: Services>(api: &Arc<Api<S>>, run: &Run) -> std::result::Re
         } else {
             Vec::new()
         };
+        let round = Round {
+            seen,
+            without,
+            done,
+            total: total.max(done),
+        };
         let run = run.clone();
-        let current = api
-            .db(move |store| {
-                store.write(|tx| {
-                    for (book, cover) in &seen {
-                        S::LibraryCoverChecks::keep(tx, book, Some(cover), now())?;
-                    }
-                    for book in &without {
-                        S::LibraryCoverChecks::keep(tx, book, None, now())?;
-                    }
-                    let count = |n: usize| i64::try_from(n).unwrap_or(i64::MAX);
-                    Ok(S::Jobs::report(
-                        tx,
-                        &run,
-                        count(done),
-                        Some(count(total.max(done))),
-                        None,
-                    )?)
-                })
-            })
-            .await?;
-        if !current {
+        if !api
+            .db(move |store| store.write(|tx| kept::<S>(tx, &run, &round)))
+            .await?
+        {
             return Err(Ended::Superseded);
         }
         if unreachable > MOST_UNREACHABLE {
@@ -308,32 +316,31 @@ async fn look_at<S: Services>(api: &Arc<Api<S>>, source: &Source<S::KavitaClient
 
 async fn seen<S: Services>(api: &Arc<Api<S>>, cover: Cover) -> Option<Seen> {
     let api = Arc::clone(api);
-    tokio::task::spawn_blocking(move || {
-        Some(Seen {
-            digest: Sha256::digest(&cover.bytes).to_vec(),
-            checked: checked(&api, &cover.bytes)?,
-        })
-    })
-    .await
-    .ok()
-    .flatten()
+    tokio::task::spawn_blocking(move || checked(&api, &cover.bytes))
+        .await
+        .ok()
+        .flatten()
 }
 
-fn checked<S: Services>(api: &Api<S>, bytes: &[u8]) -> Option<Option<Checked>> {
+fn checked<S: Services>(api: &Api<S>, bytes: &[u8]) -> Option<Seen> {
     let helper = api.prepare.helper.as_ref()?;
     let file = temp(&api.prepare.dirs.covers(), "cover-", ".part").ok()?;
     let read = std::fs::write(&file, bytes)
         .map_err(HelperError::from)
         .and_then(|()| check_file(helper, file.clone()));
     drop(std::fs::remove_file(&file));
-    match read {
-        Ok(checked) => Some(checked),
-        Err(HelperError::Crashed { .. } | HelperError::TimedOut(_) | HelperError::OutputTooLarge(_)) => Some(None),
+    let checked = match read {
+        Ok(checked) => checked,
+        Err(HelperError::Crashed { .. } | HelperError::TimedOut(_) | HelperError::OutputTooLarge(_)) => None,
         Err(error @ (HelperError::Start(_) | HelperError::Unreadable(_) | HelperError::Io(_))) => {
             tracing::warn!(%error, "A cover could not be checked");
-            None
+            return None;
         }
-    }
+    };
+    Some(Seen {
+        digest: Sha256::digest(bytes).to_vec(),
+        checked,
+    })
 }
 
 pub(super) fn served<S: Services>(api: &Arc<Api<S>>, copy: String, cover: Cover) {

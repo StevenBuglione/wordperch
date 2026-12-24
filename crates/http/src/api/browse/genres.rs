@@ -47,21 +47,22 @@ pub(in crate::api) async fn genres<S: Services>(
                         covers: None,
                     })
                     .collect();
-                if let Some(many) = covers {
-                    let picker = Picker {
-                        db,
-                        view: &view,
-                        principal: &principal,
-                        states: &S::LibraryCatalogStates::reading_states(db, &principal, &connection)?,
-                        many,
-                    };
-                    let books = genres.into_iter().map(|genre| (genre.name, genre.books)).collect();
-                    let mut shown = picker.rows::<S>(books)?;
-                    for row in &mut rows {
-                        row.covers = shown.remove(&row.name);
-                    }
+                let Some(many) = covers else {
+                    return Ok::<_, wordperch_store::Error>(rows);
+                };
+                let picker = Picker {
+                    db,
+                    view: &view,
+                    principal: &principal,
+                    states: &S::LibraryCatalogStates::reading_states(db, &principal, &connection)?,
+                    many,
+                };
+                let books = genres.into_iter().map(|genre| (genre.name, genre.books)).collect();
+                let mut shown = picker.rows::<S>(books)?;
+                for row in &mut rows {
+                    row.covers = shown.remove(&row.name);
                 }
-                Ok::<_, wordperch_store::Error>(rows)
+                Ok(rows)
             })
         })
         .await?;

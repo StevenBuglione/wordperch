@@ -165,7 +165,7 @@ impl Ask {
 
     fn scope(&self, bound: &str, source: &str) -> String {
         let or_null = |v: &Option<String>| v.clone().unwrap_or_else(|| "null".into());
-        let mut scope = format!(
+        let scope = format!(
             "{bound}{source}|{}|{}|{}|{}|{}",
             self.query,
             or_null(&self.author),
@@ -175,7 +175,7 @@ impl Ask {
         );
         let Minutes { least, most } = self.minutes;
         if self.genre.is_some() || least.is_some() || most.is_some() {
-            scope.push_str(&format!("|{:?}|{least:?}|{most:?}|{:?}", self.genre, self.wpm));
+            return format!("{scope}|{:?}|{least:?}|{most:?}|{:?}", self.genre, self.wpm);
         }
         scope
     }
