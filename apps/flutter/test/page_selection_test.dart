@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/page_turner.dart';
@@ -40,6 +41,15 @@ void main() {
           await tour.settle(40);
           final start = r.offset;
 
+          Iterable<Annotation> notes() sync* {
+            for (var at = start; at < r.text.length; at++) {
+              if (r.markup!.overlap(at, at + 1) case final found?) {
+                yield found;
+                at = found.end;
+              }
+            }
+          }
+
           EditableTextState held() => tester
               .stateList<EditableTextState>(find.byType(EditableText))
               .firstWhere((e) => !e.textEditingValue.selection.isCollapsed);
@@ -68,6 +78,19 @@ void main() {
           final mark = r.markup!.overlap(start, start + 700)!;
           expect(r.text.substring(mark.start, mark.end), copied.last);
           expect(mark.start, greaterThanOrEqualTo(from));
+
+          await tester.longPressAt(const Offset(180, 560));
+          await tour.settle(20);
+          final next = held().textEditingValue;
+          final noted = next.selection.textInside(next.text);
+          await tester.tap(find.text('Add note').first);
+          await tour.settle(40);
+          await tester.enterText(find.byType(EditableText).last, 'Remember');
+          await tester.tap(find.text('Save'));
+          await tour.settle(60);
+          expect(r.offset, start);
+          final note = notes().singleWhere((n) => n.body == 'Remember');
+          expect(r.text.substring(note.start, note.end), noted.trim());
 
           if (turn == 'scroll') return;
           await tester.tapAt(const Offset(200, 300));

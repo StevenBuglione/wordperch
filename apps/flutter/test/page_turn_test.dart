@@ -1,5 +1,4 @@
-import 'dart:ui';
-
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/reader/page_body.dart';
@@ -222,6 +221,32 @@ void main() {
       await tour.settle(40);
       expect(index(r), 1);
     }, novel: _HebrewNovel());
+  });
+
+  testWidgets('With Reduce Motion a page fades and never slides', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await read(tester, 'slide', (tour, r) async {
+      final hand = await tester.startGesture(const Offset(300, 500));
+      for (var i = 0; i < 7; i++) {
+        await hand.moveBy(const Offset(-40, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+        final moved = tester.widgetList<FractionalTranslation>(
+          find.descendant(
+            of: find.byType(PageTurner),
+            matching: find.byType(FractionalTranslation),
+          ),
+        );
+        expect(moved.map((page) => page.translation.dx), everyElement(0));
+      }
+      expect(place(tester), greaterThan(.4));
+      await hand.up();
+      await tour.settle(40);
+      expect(index(r), 1);
+    });
   });
 
   testWidgets('The first page gives a little and stays', (tester) async {
