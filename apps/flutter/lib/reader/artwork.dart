@@ -11,6 +11,7 @@ import '../ui/ground.dart';
 import '../ui/scroll_value.dart';
 import 'book_route.dart';
 import 'collection_chrome.dart';
+import 'cover_slot.dart';
 import 'device_style.dart';
 import 'front/cover_faces.dart';
 import 'library_session.dart';
@@ -273,10 +274,12 @@ class BookCover extends StatelessWidget {
     this.dimmed = false,
     this.cut = CoverCut.framed,
     this.most = CoverShape.widest,
+    this.alignment = Alignment.center,
     super.key,
   });
   final bool lifted, dimmed;
   final CoverCut cut;
+  final Alignment alignment;
   final double most;
   final LibrarySession session;
   final CatalogBook book;
@@ -286,8 +289,13 @@ class BookCover extends StatelessWidget {
     final d = displayOf(context);
     final portrait = d.mobile && !d.short;
     if (!portrait || cut == CoverCut.framed) {
-      final width = height * (lifted ? .704 : .675);
-      return _bound(context, Size(width, height), portrait: portrait);
+      return CoverSlot(
+        session,
+        CoverRef.of(book),
+        Size(height * (lifted ? .704 : .675), height),
+        (context, size) => _bound(context, size, portrait: portrait),
+        alignment: alignment,
+      );
     }
     return ValueListenableBuilder(
       valueListenable: CoverFaces.of(session).watch(CoverRef.of(book)),

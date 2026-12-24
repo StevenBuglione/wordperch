@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/browse.dart';
+import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/top_row.dart';
 import '../ui/wp_glyph.dart';
@@ -8,6 +9,7 @@ import 'collection_chrome.dart';
 import 'collection_page.dart';
 import 'components.dart';
 import 'cover_grid.dart';
+import 'cover_slot.dart';
 import 'front/groups_page.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -40,12 +42,20 @@ class GroupRow extends StatelessWidget {
                 future: session.cover(cover),
                 builder: (c, s) => s.data == null
                     ? icon
-                    : ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: Image(
-                          image: s.data!,
-                          fit: BoxFit.cover,
-                          excludeFromSemantics: true,
+                    : CoverSlot(
+                        session,
+                        CoverRef(id: cover, title: group.name),
+                        const Size(40, 54),
+                        (context, size) => ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: SizedBox.fromSize(
+                            size: size,
+                            child: Image(
+                              image: s.data!,
+                              fit: BoxFit.cover,
+                              excludeFromSemantics: true,
+                            ),
+                          ),
                         ),
                       ),
               ),
