@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -41,6 +42,7 @@ Future<void> _drawOnce(ui.FragmentProgram program) async {
       ..drawRect(area, Paint()..shader = shader)
       ..restore(),
   );
+  if (kIsWeb) await seen.toByteData();
   seen.dispose();
   shader.dispose();
   ink.dispose();

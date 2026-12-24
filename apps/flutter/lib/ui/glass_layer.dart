@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 
 import '../domain/glass_tone.dart';
 import 'backdrop_strip.dart';
@@ -48,6 +50,7 @@ class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
   final Future<void> Function(ui.FragmentProgram program)? rehearse;
   final String asset;
   final bool strips, canvas;
+  Future<void>? _loading, _rehearsing;
   bool _asked = false;
 
   bool get supported =>
@@ -58,14 +61,35 @@ class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
   void prepare() {
     if (_asked || !supported) return;
     _asked = true;
-    unawaited(_load());
+    unawaited(_prepareQuietly());
   }
 
-  Future<void> _load() async {
+  Future<void> makeReady() => _rehearsing ??= _rehearse();
+
+  Future<void> _prepareQuietly() async {
+    await _load();
+    if (kIsWeb && rehearse != null) {
+      await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+      await SchedulerBinding.instance.scheduleTask(() {}, Priority.idle);
+    }
+    await makeReady();
+  }
+
+  Future<void> _load() => _loading ??= _attempt(
+    () async => value = await ui.FragmentProgram.fromAsset(asset),
+  );
+
+  Future<void> _rehearse() async {
+    if (!supported) return;
+    await _load();
+    if ((value, rehearse) case (final program?, final rehearse?)) {
+      await _attempt(() => rehearse(program));
+    }
+  }
+
+  Future<void> _attempt(Future<void> Function() step) async {
     try {
-      final program = await ui.FragmentProgram.fromAsset(asset);
-      value = program;
-      await rehearse?.call(program);
+      await step();
     } on Object catch (error) {
       debugPrint('The shader $asset is unavailable. $error');
     }
