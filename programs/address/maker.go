@@ -29,6 +29,7 @@ const (
 	triesAgain    = 5 * time.Minute
 	limitedWait   = time.Hour
 	forgetsWithin = 15 * time.Second
+	warnsFor      = 14 * 24 * time.Hour
 )
 
 // place is where the outside world is. Tests point it at stand-ins; the program always uses the real one.
@@ -82,6 +83,7 @@ type maker struct {
 	since     time.Time
 	awaySince time.Time
 	until     int64
+	before    int64
 	listener  net.Listener
 	openFor   reach
 	domain    string
@@ -214,13 +216,13 @@ func (m *maker) look() report {
 	default:
 		return m.settling()
 	}
-	m.signedIn, m.asked = true, false
-	m.mu.Lock()
-	m.renew = false
-	m.mu.Unlock()
+	m.signedIn = true
 	m.until = 0
 	if status.Self.KeyExpiry != nil {
 		m.until = status.Self.KeyExpiry.Unix()
+	}
+	if asks := m.early(ctx, status); asks != nil {
+		return *asks
 	}
 	if status.Self.Online {
 		m.awaySince = time.Time{}
@@ -245,9 +247,26 @@ func (m *maker) signsIn(ctx context.Context, status *ipnstate.Status) report {
 	}
 	if !m.asked {
 		m.asked = m.local.StartLoginInteractive(ctx) == nil
-		m.since = time.Now()
+		m.since, m.before = time.Now(), m.until
 	}
 	return m.settling()
+}
+
+// early lets a person who asks sign in again in the last days of a sign-in. The address goes on working meanwhile.
+func (m *maker) early(ctx context.Context, status *ipnstate.Status) *report {
+	_, renews := m.wanted()
+	ending := m.until != 0 && time.Until(time.Unix(m.until, 0)) < warnsFor
+	renewed := m.asked && m.until > m.before
+	unanswered := m.asked && status.AuthURL == "" && time.Since(m.since) > m.place.patient
+	if !renews || !ending || renewed || unanswered {
+		m.asked = false
+		m.mu.Lock()
+		m.renew = false
+		m.mu.Unlock()
+		return nil
+	}
+	asks := m.signsIn(ctx, status)
+	return &asks
 }
 
 // approval asks Tailscale which page turns a feature on. It is the one Tailscale's own command would show.

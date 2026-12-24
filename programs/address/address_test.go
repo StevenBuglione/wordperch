@@ -315,6 +315,42 @@ func TestAnEndedSignInIsToldAndRenewedOnlyWhenSomeoneAsks(t *testing.T) {
 	}
 }
 
+func TestSomeoneCanSignInAgainBeforeTheSignInEnds(t *testing.T) {
+	control := standIn(t)
+	w := newWordPerch(t, private)
+	runs(t, w, control.at())
+	control.signsIn(t, w)
+	w.until(ready)
+	soon := time.Now().Add(3 * 24 * time.Hour).Truncate(time.Second)
+	control.ends(soon)
+	eventually(t, "the end is known", func() error {
+		if w.last().SignedInUntil != soon.Unix() {
+			return errors.New("not yet")
+		}
+		return nil
+	})
+	again := private
+	w.turns(&again)
+	first := w.until(signIn)
+	if first.Origin != origin {
+		t.Fatalf("the address stopped for a new sign-in: %+v", first)
+	}
+	for _, node := range control.AllNodes() {
+		if node.KeyExpiry.IsZero() || !node.KeyExpiry.Equal(soon) {
+			t.Fatalf("the old sign-in was given up early: %v", node.KeyExpiry)
+		}
+	}
+	control.signsIn(t, w)
+	later := time.Now().Add(180 * 24 * time.Hour).Truncate(time.Second)
+	eventually(t, "the new sign-in", func() error {
+		control.ends(later)
+		if now := w.last(); now.Phase != ready || now.SignedInUntil != later.Unix() {
+			return errors.New(string(now.Phase))
+		}
+		return nil
+	})
+}
+
 func TestTailscaleBeingAwayIsToldAndPassesByItself(t *testing.T) {
 	control := standIn(t)
 	control.online.Store(false)
