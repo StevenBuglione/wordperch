@@ -8,7 +8,7 @@ use wordperch_notebook_api::{ElsewhereNote, KeptNote, KnownPage, Ports, Whole};
 use wordperch_store::{Connection, Result, Sqlite};
 
 use super::{BOOK, MEETS, PART};
-use crate::model::{clip, written};
+use crate::model::{Block, clip, written};
 use crate::read::{self, Only};
 use crate::tidy::{Held, held_pages, known, operation, spread_passages};
 use crate::{fence, journal, model, record};
@@ -149,11 +149,16 @@ pub(crate) fn whole<P: Ports<Sqlite>>(
         .into_iter()
         .partition(|held| held.page.kind == BOOK);
     let page = ours.into_iter().next().map(|held| held.page);
-    if let Some(page) = &page
-        && model::blocks(db, &page.id)?.len() != page.blocks.len()
-    {
-        return Ok(None);
-    }
+    let page = match page {
+        None => None,
+        Some(page) => {
+            let whole = model::blocks(db, &page.id)?;
+            if whole.len() != page.blocks.len() {
+                return Ok(None);
+            }
+            Some(kept_parts(page, &whole, &record::tidied(db, reader, &work)?))
+        }
+    };
     let notes = notes(held);
     if scraps.is_empty() && notes.is_empty() {
         return Ok(None);
@@ -184,12 +189,16 @@ pub(crate) fn whole<P: Ports<Sqlite>>(
         notes,
         excerpts,
         reading,
-        page: page.map(kept_parts),
+        page,
         taken_out,
     }))
 }
 
-fn kept_parts(mut page: KnownPage) -> KnownPage {
+fn kept_parts(mut page: KnownPage, whole: &[Block], ours: &[String]) -> KnownPage {
+    for block in &mut page.blocks {
+        let last = whole.iter().find(|held| held.id == block.id);
+        block.by_reader |= last.is_some_and(|held| !ours.contains(&held.content_change));
+    }
     page.blocks
         .retain(|block| block.by_reader || block.fields.contains_key(PART));
     page

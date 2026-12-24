@@ -24,7 +24,7 @@ macro notebook_contract
 pub use change :: { Applied , Draft , Edits , NewPage , Operation , Outcome , PageEdit , Place , Step } ;
 pub use ports :: { Asked , NotedBook , Ports , Spot } ;
 pub use tidy :: { Asking , Excerpt , KnownBlock , KnownPage , OpenQuestion , Packet , Passage , Reading , StorySoFar , Tidied , Tidying , } ;
-pub use whole :: { KeptNote , Whole } ;
+pub use whole :: { ElsewhereNote , KeptNote , Whole } ;
 pub use writing :: { Beside , Line , LineKind , Tweak , Wish , Writing } ;
 trait Notebook< D : Db >
 trait Notebook< D : Db >::fn answer (db : & D :: Conn , reader : & str , applied : & Applied) -> Result < NotePageChanged , D :: Failure >
