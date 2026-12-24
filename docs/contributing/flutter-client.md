@@ -717,10 +717,11 @@ If the Mac already has the pinned pub packages, set `WORDPERCH_OFFLINE_BUILD=1` 
 
 ### Safari launch on Apple simulators
 
-With Flutter, OpenSSL, Swift and Xcode on the Mac, run the following under the Mac lock. The server binds only to loopback. The test creates a one-day local certificate and trusts its issuer only on the two new simulators. It uses a synthetic setup response, a signed-out reader and the release web files.
+Build the web reader on a machine with the `build` role, then send it to a Mac with Flutter, OpenSSL, Swift and Xcode under the Mac lock. The Mac builds only the iPhone and iPad app. The server binds only to loopback. The test creates a one-day local certificate and trusts its issuer only on the two new simulators. It uses a synthetic setup response, a signed-out reader and the release web files.
 
 ```sh
-tools/dev/lock mac -- tools/dev/remote run mac --role ios --back apps/flutter/build/safari-check -- bash -lc 'tools/dev/flutter-reader && python3 tests/integration/flutter_safari.py'
+tools/dev/remote run builder --back apps/flutter/build/reader -- tools/dev/flutter-reader
+tools/dev/lock mac -- tools/dev/remote run mac --role ios --with apps/flutter/build/reader --back apps/flutter/build/safari-check -- bash -lc 'python3 tests/integration/flutter_safari.py'
 ```
 
 Safari must reach sign-in from a fresh profile and again at `index.html?launch=2`. On the second launch the server refuses both JavaScript entry points. HTTP responses use `no-store`. Apple Vision checks the visible controls in each screenshot to catch a blank frame after a successful request. Keep the captures in ignored build output. On iOS 26.5 the iPhone 17 Pro and iPad Pro 11-inch M5 simulators both showed the sign-in form in both cases. This passed again after the launch and recovery changes at `27158212`. This check leaves the synthetic API available and does not exercise the private origin or physical hardware.
