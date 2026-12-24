@@ -6,6 +6,7 @@ import 'package:wordperch_playground/reader/front/home_moments.dart';
 import 'package:wordperch_playground/reader/front/home_opening.dart';
 import 'package:wordperch_playground/reader/front/home_page.dart';
 import 'package:wordperch_playground/reader/front/home_sections.dart';
+import 'package:wordperch_playground/reader/front/reading_button.dart';
 
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
@@ -269,6 +270,15 @@ void main() {
           .widget<FrontHome>(find.byType(FrontHome))
           .session
           .resumeShown;
+      expect(shown.value, '1');
+      final button = find.byType(ReadingButton).first;
+      final down = tester.getCenter(button).dy;
+      await tester.drag(find.byType(FrontHome), Offset(0, 80 - down));
+      await tour.settle();
+      expect(tester.getCenter(button).dy, inInclusiveRange(1, 103));
+      expect(shown.value, isNull);
+      await tester.drag(find.byType(FrontHome), const Offset(0, 4000));
+      await tour.settle();
       expect(shown.value, '1');
       await _to(tester, tour, find.text('Also open'));
       expect(shown.value, isNull);
