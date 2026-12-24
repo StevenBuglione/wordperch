@@ -280,8 +280,8 @@ class _More extends StatelessWidget {
         ),
       ],
       child: Container(
-        width: 36,
-        height: 36,
+        width: withText(context, 36),
+        height: withText(context, 36),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: Tones.of(context).ink.withValues(alpha: .13),
@@ -289,7 +289,7 @@ class _More extends StatelessWidget {
         ),
         child: WpGlyph(
           Icons.more_horiz,
-          size: 19,
+          size: withText(context, 19),
           color: Tones.of(context).ink,
         ),
       ),

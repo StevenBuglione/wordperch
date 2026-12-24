@@ -101,6 +101,7 @@
         <item quantity="one">%1$s stopped</item>
         <item quantity="other">%1$s stopped</item>
     </plurals>
+    <string name="adding_two_writers">You have two writers it could be.</string>
     <plurals name="adding_writers_could_be">
         <item quantity="one">You have %1$s writer it could be.</item>
         <item quantity="other">You have %1$s writers it could be.</item>

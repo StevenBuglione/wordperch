@@ -14,6 +14,9 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import 'words.dart';
 
+double withText(BuildContext context, double size, {double most = 2}) =>
+    size * (MediaQuery.textScalerOf(context).scale(17) / 17).clamp(1, most);
+
 class Pill extends StatelessWidget {
   const Pill(this.label, this.run, {this.strong = false, super.key});
   final String label;
@@ -67,7 +70,11 @@ class OnlyYou extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     spacing: 4,
     children: [
-      WpGlyph(Icons.lock_outline, size: 14, color: quietOnTint(context)),
+      WpGlyph(
+        Icons.lock_outline,
+        size: withText(context, 14),
+        color: quietOnTint(context),
+      ),
       Flexible(
         child: text(
           context.words.addingOnlyYou,

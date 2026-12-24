@@ -95,7 +95,9 @@ Asked asked(ReaderStrings words, Arrival arrival, BookQuestion question) {
     QuestionAbout.series => (ask: words.addingAskSeries, clue: whose),
     QuestionAbout.author => (
       ask: words.addingAskAuthor(book.author),
-      clue: words.addingWritersCouldBe(count, count),
+      clue: count == 2
+          ? words.addingTwoWriters
+          : words.addingWritersCouldBe(count, count),
     ),
   };
 }

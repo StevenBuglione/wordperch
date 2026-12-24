@@ -235,7 +235,7 @@ void main() {
     await _visit(tester, door, (visit) async {
       await visit.pick(['hours.epub']);
       expect(find.text('Is J. Park one of these?'), findsOneWidget);
-      expect(find.text('You have 2 writers it could be.'), findsOneWidget);
+      expect(find.text('You have two writers it could be.'), findsOneWidget);
       await visit.tour.tap('Someone else');
       await visit.tour.settle();
       expect(find.text('Who is J. Park?'), findsOneWidget);

@@ -101,6 +101,7 @@
         <item quantity="one">%1$s se detuvo</item>
         <item quantity="other">%1$s se detuvieron</item>
     </plurals>
+    <string name="adding_two_writers">Tienes dos autores que podrían ser.</string>
     <plurals name="adding_writers_could_be">
         <item quantity="one">Tienes %1$s autor que podría ser.</item>
         <item quantity="other">Tienes %1$s autores que podrían ser.</item>

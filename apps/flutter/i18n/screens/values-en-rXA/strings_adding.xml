@@ -101,6 +101,7 @@
         <item quantity="one">⟦%1$s šţöþþéđ ŏñ⟧</item>
         <item quantity="other">⟦%1$s šţöþþéđ ŏñ⟧</item>
     </plurals>
+    <string name="adding_two_writers">⟦Ýöû ĥåʋé ţŵö ŵŕîţéŕš îţ çöûļđ ƀé. ŏñé ţŵŏ ţĥ⟧</string>
     <plurals name="adding_writers_could_be">
         <item quantity="one">⟦Ýöû ĥåʋé %1$s ŵŕîţéŕ îţ çöûļđ ƀé. ŏñé ţŵŏ ţ⟧</item>
         <item quantity="other">⟦Ýöû ĥåʋé %1$s ŵŕîţéŕš îţ çöûļđ ƀé. ŏñé ţŵŏ ţ⟧</item>

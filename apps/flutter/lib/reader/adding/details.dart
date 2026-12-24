@@ -298,18 +298,21 @@ class _FactRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 10,
-            children: [
-              text(label, PhoneText.note.size, color: quiet(context)),
-              text(
-                from,
-                PhoneText.note.size,
-                color: fact.yours ? Tones.of(context).ink : quiet(context),
-                weight: fact.yours ? FontWeight.w600 : null,
-              ),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 10,
+              children: [
+                text(label, PhoneText.note.size, color: quiet(context)),
+                text(
+                  from,
+                  PhoneText.note.size,
+                  color: fact.yours ? Tones.of(context).ink : quiet(context),
+                  weight: fact.yours ? FontWeight.w600 : null,
+                ),
+              ],
+            ),
           ),
           gap(2),
           SizedBox(
