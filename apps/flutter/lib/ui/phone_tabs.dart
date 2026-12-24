@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'glass_look.dart';
 import 'glass_pane.dart';
+import 'glass_surface.dart' show GlassInk;
 import 'haptics.dart';
 import 'motion.dart';
 import 'navigation_mark.dart';
@@ -66,6 +67,7 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     value: widget.chosen < 0 ? 0 : 1,
   );
   late final held = AnimationController.unbounded(vsync: this);
+  ValueNotifier<bool>? rowPale, searchPale;
   int? pointer;
   bool dragging = false;
   int crossed = 0;
@@ -91,6 +93,8 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     place.dispose();
     shown.dispose();
     held.dispose();
+    rowPale?.dispose();
+    searchPale?.dispose();
     super.dispose();
   }
 
@@ -161,7 +165,9 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     final folded = places.folded.clamp(0.0, 1.0);
     final row = places.row, look = places.search;
     final search = widget.search;
-    final tone = Tones.of(context);
+    final light = GlassLook.of(context).pale;
+    final rowInk = rowPale ??= ValueNotifier(light);
+    final searchInk = searchPale ??= ValueNotifier(light);
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -179,6 +185,7 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
                   GlassShape(_directed(look, size.width), look.height / 2),
               ],
               melt: () => places.melt,
+              inks: [if (places.presence > 0) rowInk, searchInk],
             ),
           ),
         ),
@@ -190,18 +197,26 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
             height: row.height,
             child: Opacity(
               opacity: places.presence,
-              child: folded == 0
-                  ? _row(context, row.size, places.full, folded, start)
-                  : ClipRRect(
-                      borderRadius: BorderRadius.circular(row.height / 2),
-                      child: _row(
-                        context,
-                        row.size,
-                        places.full,
-                        folded,
-                        start,
-                      ),
-                    ),
+              child: GlassInk(
+                rowInk,
+                child: Builder(
+                  builder: (context) {
+                    final tabs = _row(
+                      context,
+                      row.size,
+                      places.full,
+                      folded,
+                      start,
+                    );
+                    return folded == 0
+                        ? tabs
+                        : ClipRRect(
+                            borderRadius: BorderRadius.circular(row.height / 2),
+                            child: tabs,
+                          );
+                  },
+                ),
+              ),
             ),
           ),
         if (look != null && search != null)
@@ -215,11 +230,19 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
               child: Press(
                 search.title,
                 search.open,
-                Center(
-                  child: NavigationMark(
-                    search.icon,
-                    search.selected ? tabTint(tone) : tone.ink,
-                    26 - 2 * folded,
+                GlassInk(
+                  searchInk,
+                  child: Center(
+                    child: Builder(
+                      builder: (context) {
+                        final tone = Tones.of(context);
+                        return NavigationMark(
+                          search.icon,
+                          search.selected ? tabTint(tone) : tone.ink,
+                          26 - 2 * folded,
+                        );
+                      },
+                    ),
                   ),
                 ),
                 grow: false,

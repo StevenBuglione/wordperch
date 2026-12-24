@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/chats/search.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
 import 'package:wordperch_playground/ui/riding_title.dart';
-import 'package:wordperch_playground/ui/title_capsule.dart';
+import 'package:wordperch_playground/ui/small_title.dart';
 import 'package:wordperch_playground/ui/top_row.dart';
 
 import 'support/page_measure.dart';
@@ -91,7 +91,7 @@ void main() {
                 await tour.settle();
               }
               final shown = find
-                  .byType(TitleCapsule)
+                  .byType(SmallTitle)
                   .evaluate()
                   .where((e) => ModalRoute.of(e)?.isCurrent ?? true)
                   .where(
@@ -101,12 +101,12 @@ void main() {
                   )
                   .toList();
               expect(shown, hasLength(1), reason: 'one small title shows');
-              final capsule = shown.single;
-              expect((capsule.widget as TitleCapsule).title, title);
-              final place = placeOf(capsule)!;
+              final small = shown.single;
+              expect((small.widget as SmallTitle).title, title);
+              final place = placeOf(small)!;
               final words = tester.renderObject<RenderParagraph>(
                 find.descendant(
-                  of: find.byElementPredicate((e) => e == capsule),
+                  of: find.byElementPredicate((e) => e == small),
                   matching: find.byType(RichText),
                 ),
               );
@@ -114,12 +114,12 @@ void main() {
                 expect(words.didExceedMaxLines, isFalse, reason: 'cut short');
               }
 
-              final chats = capsule
+              final chats = small
                   .findAncestorWidgetOfExactType<ChatSearchBar>();
               final whole = tester.getRect(
                 find
                     .ancestor(
-                      of: find.byElementPredicate((e) => e == capsule),
+                      of: find.byElementPredicate((e) => e == small),
                       matching: find.byType(
                         chats == null ? BarRow : PlacedTitle,
                       ),
@@ -138,9 +138,9 @@ void main() {
               final buttons = [
                 for (final piece in pieces.evaluate())
                   if (ModalRoute.of(piece)?.isCurrent ?? true)
-                    if (!_holds(piece, TitleCapsule) &&
+                    if (!_holds(piece, SmallTitle) &&
                         !_holds(piece, RidingTitle) &&
-                        piece.findAncestorWidgetOfExactType<TitleCapsule>() ==
+                        piece.findAncestorWidgetOfExactType<SmallTitle>() ==
                             null)
                       placeOf(piece)!,
               ].where((r) => whole.inflate(1).overlaps(r)).toList();

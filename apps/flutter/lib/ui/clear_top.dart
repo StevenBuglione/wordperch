@@ -3,8 +3,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../domain/top_veil.dart';
 import 'access_scope.dart';
+import 'glass_layer.dart';
+import 'glass_mood.dart';
 import 'ground.dart';
+import 'ground_sheet.dart';
 import 'tones.dart';
 
 class TopBarShown extends InheritedWidget {
@@ -35,26 +39,6 @@ class ClearTop extends StatefulWidget {
     return view.padding.top / view.devicePixelRatio;
   }
 
-  static const below = 88.0, arrival = 40.0, most = .94;
-  static const curve = <(double, double)>[
-    (0, 1),
-    (4, .985),
-    (10, .96),
-    (16, .935),
-    (22, .885),
-    (28, .805),
-    (34, .71),
-    (40, .587),
-    (46, .456),
-    (52, .33),
-    (58, .218),
-    (64, .124),
-    (70, .06),
-    (76, .025),
-    (82, .008),
-    (88, 0),
-  ];
-
   @override
   State<ClearTop> createState() => _ClearTopState();
 }
@@ -76,24 +60,24 @@ class _ClearTopState extends State<ClearTop> {
   }
 
   @override
-  Widget build(
-    BuildContext context,
-  ) => NotificationListener<ScrollMetricsNotification>(
-    onNotification: (note) => _follow(note.metrics, note.depth),
-    child: NotificationListener<ScrollUpdateNotification>(
-      onNotification: (note) => _follow(note.metrics, note.depth),
-      child: _Fade(
-        above: _above,
-        shown: TopBarShown.of(context),
-        until: widget.clock,
-        most: AccessScope.opaque(context) || Tones.of(context) == Tones.contrast
-            ? 1
-            : ClearTop.most,
-        enabled: widget.enabled && ClearTop.status(context) > 0,
-        child: widget.child,
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollMetricsNotification>(
+        onNotification: (note) => _follow(note.metrics, note.depth),
+        child: NotificationListener<ScrollUpdateNotification>(
+          onNotification: (note) => _follow(note.metrics, note.depth),
+          child: _Fade(
+            above: _above,
+            shown: TopBarShown.of(context),
+            until: widget.clock,
+            solid: AccessScope.opaque(context),
+            paper: Tones.of(context) == Tones.paper,
+            still: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
+            ground: GroundSheet.of(context),
+            enabled: widget.enabled && ClearTop.status(context) > 0,
+            child: widget.child,
+          ),
+        ),
+      );
 }
 
 double hiddenAbove(ScrollMetrics metrics) =>
@@ -106,68 +90,61 @@ class _Fade extends SingleChildRenderObjectWidget {
     required this.above,
     required this.shown,
     required this.until,
-    required this.most,
+    required this.solid,
+    required this.paper,
+    required this.still,
+    required this.ground,
     required this.enabled,
     super.child,
   });
   final ValueNotifier<double> above;
   final Animation<double> shown;
-  final double until, most;
-  final bool enabled;
+  final double until;
+  final bool solid, paper, still, enabled;
+  final GroundView? ground;
 
   @override
   _RenderFade createRenderObject(BuildContext context) =>
-      _RenderFade(above, shown, until, most, enabled);
+      _RenderFade(above, this);
 
   @override
   void updateRenderObject(BuildContext context, _RenderFade renderObject) =>
-      renderObject
-        ..shown = shown
-        ..until = until
-        ..most = most
-        ..enabled = enabled;
+      renderObject.style = this;
 }
 
-class _RenderFade extends RenderProxyBox {
-  _RenderFade(this._above, this._shown, this._until, this._most, this._enabled);
+class _RenderFade extends RenderProxyBox implements GroundWatcher {
+  _RenderFade(this._above, this._style) : _mood = _resting(_style.paper);
   final ValueNotifier<double> _above;
+  static const _nightRest = .083, _dayRest = .945;
 
-  Animation<double> _shown;
-  set shown(Animation<double> value) {
-    if (value == _shown) return;
-    if (attached) _shown.removeListener(_changed);
-    _shown = value;
-    if (attached) _shown.addListener(_changed);
+  static GlassMood _resting(bool paper) =>
+      GlassMood(rest: paper ? _dayRest : _nightRest, pale: paper);
+
+  _Fade _style;
+  set style(_Fade value) {
+    final old = _style;
+    if (attached) _listen(false);
+    _style = value;
+    if (attached) _listen(true);
+    if (old.paper != value.paper) _mood = _resting(value.paper);
+    if (old.until != value.until ||
+        old.solid != value.solid ||
+        old.paper != value.paper) {
+      markNeedsPaint();
+    }
     _changed();
   }
 
-  double _until;
-  set until(double value) {
-    if (value == _until) return;
-    _until = value;
-    markNeedsPaint();
-  }
-
-  double _most;
-  set most(double value) {
-    if (value == _most) return;
-    _most = value;
-    _changed();
-  }
-
-  bool _enabled;
-  set enabled(bool value) {
-    if (value == _enabled) return;
-    _enabled = value;
-    _changed();
-  }
-
+  GlassMood _mood;
   double _strength = 0;
+  Duration? _looked;
+  final _soft = LayerHandle<_SoftLayer>();
+
+  double get _rest => _style.paper ? _dayRest : _nightRest;
 
   void _changed() {
-    final arrived = (_above.value / ClearTop.arrival).clamp(0.0, 1.0);
-    final next = _enabled
-        ? arrived * arrived * (3 - 2 * arrived) * _shown.value * _most
+    final next = _style.enabled
+        ? TopVeil.arrived(_above.value) * _style.shown.value
         : 0.0;
     if (next == _strength) return;
     if ((next > 0) != (_strength > 0)) markNeedsCompositingBitsUpdate();
@@ -175,19 +152,53 @@ class _RenderFade extends RenderProxyBox {
     markNeedsPaint();
   }
 
+  void _listen(bool on) {
+    final act = on ? _above.addListener : _above.removeListener;
+    act(_changed);
+    final shown = _style.shown;
+    on ? shown.addListener(_changed) : shown.removeListener(_changed);
+    on ? _style.ground?.add(this) : _style.ground?.remove(this);
+  }
+
+  @override
+  void look(GroundView view, Duration now) {
+    final sheet = view.box;
+    if (!attached || !hasSize || sheet == null || _style.solid) return;
+    if (_strength == 0) {
+      _mood = _resting(_style.paper);
+      _looked = null;
+      return;
+    }
+    final since = _looked == null ? Duration.zero : now - _looked!;
+    _looked = now;
+    final area = MatrixUtils.transformRect(
+      getTransformTo(sheet),
+      Rect.fromLTWH(0, 0, size.width, _style.until + TopVeil.bar),
+    );
+    _mood.see(
+      view.greyUnder(area)?.page ?? _rest,
+      turning: _style.paper ? TopVeil.turning : null,
+    );
+    if (_mood.step(since, still: _style.still)) markNeedsPaint();
+  }
+
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
-    _above.addListener(_changed);
-    _shown.addListener(_changed);
+    _listen(true);
     _changed();
   }
 
   @override
   void detach() {
-    _above.removeListener(_changed);
-    _shown.removeListener(_changed);
+    _listen(false);
     super.detach();
+  }
+
+  @override
+  void dispose() {
+    _soft.layer = null;
+    super.dispose();
   }
 
   @override
@@ -197,39 +208,109 @@ class _RenderFade extends RenderProxyBox {
   void paint(PaintingContext context, Offset offset) {
     if (_strength == 0) {
       layer = null;
+      _soft.layer = null;
       return super.paint(context, offset);
     }
+    final solid = _style.solid;
+    final tone = solid
+        ? const TopVeil(hide: 1, dim: 0)
+        : _style.paper
+        ? TopVeil.day(_mood.shown)
+        : TopVeil.night(_mood.mean);
+    final until = offset.dy + _style.until;
     final fade = (layer as _FadeLayer?) ?? _FadeLayer();
-    layer = fade..cover(offset, size.width, offset.dy + _until, _strength);
+    layer = fade
+      ..cover(
+        offset,
+        size.width,
+        until,
+        solid: solid,
+        strength: _strength,
+        tone: tone,
+        veil: Veil(
+          until: until,
+          tone: tone,
+          strength: _strength,
+          page: _rest,
+          paleness: _mood.paleness,
+        ),
+      );
     context.pushLayer(fade, super.paint, offset);
+    if (solid) {
+      _soft.layer = null;
+      return;
+    }
+    final area = Rect.fromLTRB(
+      offset.dx,
+      offset.dy,
+      offset.dx + size.width,
+      until + TopVeil.softBelow,
+    );
+    if (_SoftLayer.source.value case final program?) {
+      final soft = _soft.layer ??= _SoftLayer(program);
+      soft
+        ..area = area
+        ..until = until
+        ..blur = TopVeil.blur * _strength;
+      context.addLayer(soft);
+    } else {
+      _SoftLayer.prepare();
+    }
+    if (tone.dim > 0) {
+      final whole = Rect.fromLTRB(
+        area.left,
+        area.top,
+        area.right,
+        until + TopVeil.below,
+      );
+      context.canvas.drawRect(
+        whole,
+        Paint()
+          ..shader = _slope(until, (share) => tone.dim * _strength * share),
+      );
+    }
   }
 }
+
+final _stops = [for (final (down, _) in TopVeil.curve) down / TopVeil.below];
+
+ui.Gradient _slope(double until, double Function(double share) alpha) =>
+    ui.Gradient.linear(Offset(0, until), Offset(0, until + TopVeil.below), [
+      for (final (_, share) in TopVeil.curve)
+        Color.fromRGBO(0, 0, 0, alpha(share)),
+    ], _stops);
 
 class _FadeLayer extends ShaderMaskLayer {
   _FadeLayer() : super(blendMode: BlendMode.dstIn);
   static const _reach = 600.0, _beside = 80.0;
-  static final _stops = [
-    for (final (down, _) in ClearTop.curve) down / ClearTop.below,
-  ];
-  var _hidden = double.negativeInfinity;
+  Veil? _veil;
 
-  void cover(Offset offset, double width, double until, double strength) {
+  void cover(
+    Offset offset,
+    double width,
+    double until, {
+    required bool solid,
+    required double strength,
+    required TopVeil tone,
+    required Veil veil,
+  }) {
+    _veil = veil;
     maskRect = Rect.fromLTRB(
       offset.dx - _beside,
       until - _reach,
       offset.dx + width + _beside,
-      until + ClearTop.below,
+      until + TopVeil.below,
     );
-    _hidden = strength > .5 ? until : double.negativeInfinity;
-    shader = ui.Gradient.linear(
-      const Offset(0, _reach),
-      const Offset(0, _reach + ClearTop.below),
-      [
-        for (final (_, share) in ClearTop.curve)
-          Color.fromRGBO(0, 0, 0, 1 - strength * share),
-      ],
-      _stops,
-    );
+    if (solid) {
+      final left = Color.fromRGBO(0, 0, 0, 1 - strength);
+      shader = ui.Gradient.linear(
+        const Offset(0, _reach + TopVeil.bar - 1),
+        const Offset(0, _reach + TopVeil.bar),
+        [left, const Color(0xff000000)],
+      );
+      return;
+    }
+    shader = _slope(_reach, (share) => 1 - strength * tone.hide * share);
   }
 
   @override
@@ -238,11 +319,39 @@ class _FadeLayer extends ShaderMaskLayer {
     Offset localPosition, {
     required bool onlyFirst,
   }) {
-    if (S == Ground && localPosition.dy < _hidden) return false;
+    final veil = _veil;
+    if (S == Veil && veil != null) {
+      if (localPosition.dy > veil.until + TopVeil.below) return false;
+      result.add(
+        AnnotationEntry(annotation: veil as S, localPosition: localPosition),
+      );
+      return true;
+    }
     return super.findAnnotations<S>(
       result,
       localPosition,
       onlyFirst: onlyFirst,
     );
+  }
+}
+
+class _SoftLayer extends BackdropShaderLayer {
+  _SoftLayer(super.program);
+  static final source = ShaderSource('shaders/veil.frag');
+  static void prepare() => source.prepare();
+
+  late Rect area;
+  double until = 0, blur = 0;
+
+  @override
+  Rect? get window => area;
+
+  @override
+  void write(ui.FragmentShader shader, ScreenPlace screen) {
+    shader
+      ..setFloat(2, screen.scale)
+      ..setFloat(3, screen.at(Offset(area.left, until)).dy)
+      ..setFloat(4, blur)
+      ..setFloat(5, TopVeil.softBelow);
   }
 }

@@ -67,7 +67,7 @@ Widget text(
       book: book,
       optical: optical || Tones.of(context) == Tones.phoneDark,
       bold: bold || MediaQuery.maybeOf(context)?.boldText == true,
-      color: Tones.of(context).resolve(color),
+      color: Tones.paint(context, color),
       height: height,
       tracking: tracking,
       weight:

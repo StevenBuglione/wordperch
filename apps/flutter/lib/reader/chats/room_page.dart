@@ -7,7 +7,7 @@ import '../../domain/chat_memory.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/riding_title.dart';
-import '../../ui/title_capsule.dart';
+import '../../ui/small_title.dart';
 import '../../ui/wp_glyph.dart';
 import '../composer/panels.dart' show pickHighlight;
 import '../i18n/language.dart';
@@ -167,7 +167,7 @@ class RoomPageState extends State<RoomPage> {
               child: Center(
                 child: ArrivingTitle(
                   under: PhoneChrome.statusOf(context) + 52,
-                  TitleCapsule(widget.room.name),
+                  SmallTitle(widget.room.name),
                 ),
               ),
             ),

@@ -5,12 +5,14 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
+import '../domain/glass_tone.dart';
 import 'glass_look.dart';
 
 class GlassShape {
-  const GlassShape(this.box, this.radius, {this.presence = 1});
+  const GlassShape(this.box, this.radius, {this.presence = 1, this.tone});
   final Rect box;
   final double radius, presence;
+  final GlassTone? tone;
 
   (double, double) get corner {
     if (radius <= 0) return (0, 2);
@@ -27,26 +29,30 @@ class GlassShape {
       );
 }
 
-class GlassBend {
-  GlassBend._();
+class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
+  ShaderSource(this.asset) : super(null);
+  final String asset;
+  bool _asked = false;
 
-  static const most = 5;
-  static final ready = ValueNotifier<ui.FragmentProgram?>(null);
-  static bool _asked = false;
-
-  static void prepare() {
+  void prepare() {
     if (_asked || !ui.ImageFilter.isShaderFilterSupported) return;
     _asked = true;
     unawaited(_load());
   }
 
-  static Future<void> _load() async {
+  Future<void> _load() async {
     try {
-      ready.value = await ui.FragmentProgram.fromAsset('shaders/glass.frag');
+      value = await ui.FragmentProgram.fromAsset(asset);
     } on Object catch (error) {
-      debugPrint('Glass bending unavailable. $error');
+      debugPrint('The shader $asset is unavailable. $error');
     }
   }
+}
+
+abstract final class GlassBend {
+  static const most = 5;
+  static final ready = ShaderSource('shaders/glass.frag');
+  static void prepare() => ready.prepare();
 }
 
 class GlassTouch {
@@ -55,21 +61,28 @@ class GlassTouch {
   final double strength;
 }
 
-class BentGlassLayer extends ContainerLayer {
-  BentGlassLayer(this.program) {
+class ScreenPlace {
+  const ScreenPlace(this._screen, this._corner, this.scale);
+  final Matrix4 _screen;
+  final Offset _corner;
+  final double scale;
+
+  Offset at(Offset point) =>
+      (MatrixUtils.transformPoint(_screen, point) - _corner) / scale;
+}
+
+abstract class BackdropShaderLayer extends ContainerLayer {
+  BackdropShaderLayer(this.program) {
     append(_filter);
   }
 
   final ui.FragmentProgram program;
   final _filter = BackdropFilterLayer();
   late final _shader = program.fragmentShader();
-
-  late GlassLook look;
-  late List<GlassShape> shapes;
-  Offset origin = Offset.zero;
-  double melt = 0;
-  GlassTouch? touch;
   BackdropKey? backdrop;
+
+  Rect? get window => null;
+  void write(ui.FragmentShader shader, ScreenPlace screen);
 
   @override
   bool get alwaysNeedsAddToScene => true;
@@ -119,49 +132,89 @@ class BentGlassLayer extends ContainerLayer {
     final values = screen.storage;
     final scale = math.sqrt(values[0] * values[0] + values[1] * values[1]);
     if (scale <= 0 || !scale.isFinite) return;
-    Offset place(Offset point) =>
-        (MatrixUtils.transformPoint(screen, point + origin) - corner) / scale;
-    var at = 2;
-    void put(double a, double b, double c, double d) {
-      for (final value in [a, b, c, d]) {
-        _shader.setFloat(at++, value);
-      }
-    }
-
-    put(look.body, look.gain, look.room, look.pale ? 1 : 0);
-    put(look.bend, GlassLook.band, look.softness, look.color);
-    put(look.shade, GlassLook.shadeDrop, GlassLook.shadeSpread, look.hairline);
-    put(look.rim, GlassLook.rimWidth, look.shine, 0);
-    final pressed = touch;
-    final lit = pressed == null ? Offset.zero : place(pressed.place);
-    put(lit.dx, lit.dy, 70, pressed?.strength ?? 0);
-    put(scale, shapes.length.toDouble(), melt, 1);
-    for (var i = 0; i < GlassBend.most; i++) {
-      if (i >= shapes.length) {
-        put(0, 0, 0, 0);
-        continue;
-      }
-      final box = shapes[i].box;
-      final center = place(box.center);
-      put(center.dx, center.dy, box.width / 2, box.height / 2);
-    }
-    for (var i = 0; i < GlassBend.most; i++) {
-      final shape = i < shapes.length ? shapes[i] : null;
-      final (reach, curve) = shape?.corner ?? (0.0, 2.0);
-      put(shape?.radius ?? 0, shape?.presence ?? 0, reach, curve);
-    }
+    write(_shader, ScreenPlace(screen, corner, scale));
     _filter
       ..backdropKey = backdrop
       ..filter = ui.ImageFilter.shader(
         _shader,
         filterQuality: ui.FilterQuality.low,
       );
+    final cut = window;
+    if (cut != null) builder.pushClipRect(cut);
     addChildrenToScene(builder);
+    if (cut != null) builder.pop();
   }
 
   @override
   void dispose() {
     _shader.dispose();
     super.dispose();
+  }
+}
+
+class BentGlassLayer extends BackdropShaderLayer {
+  BentGlassLayer(super.program);
+
+  late GlassLook look;
+  late List<GlassShape> shapes;
+  Offset origin = Offset.zero;
+  double melt = 0;
+  GlassTouch? touch;
+
+  static double tapsFor(double blur) =>
+      (12 + 8 * blur).clamp(1, 64).roundToDouble();
+
+  @override
+  void write(ui.FragmentShader shader, ScreenPlace screen) {
+    Offset place(Offset point) => screen.at(point + origin);
+    var at = 2;
+    void put(double a, double b, double c, double d) {
+      for (final value in [a, b, c, d]) {
+        shader.setFloat(at++, value);
+      }
+    }
+
+    put(screen.scale, shapes.length.toDouble(), melt, 1);
+    put(look.bendShare, GlassForm.band, GlassForm.reachOfBend, GlassForm.steep);
+    put(
+      GlassForm.shadeDrop,
+      GlassForm.shadeInside,
+      GlassForm.shadeOutside,
+      GlassForm.rimWidth,
+    );
+    final pressed = touch;
+    final lit = pressed == null ? Offset.zero : place(pressed.place);
+    put(lit.dx, lit.dy, 70, pressed?.strength ?? 0);
+    void each(void Function(GlassShape shape) write) {
+      for (var i = 0; i < GlassBend.most; i++) {
+        i < shapes.length ? write(shapes[i]) : put(0, 0, 0, 0);
+      }
+    }
+
+    each((shape) {
+      final center = place(shape.box.center);
+      put(center.dx, center.dy, shape.box.width / 2, shape.box.height / 2);
+    });
+    each((shape) {
+      final (reach, curve) = shape.corner;
+      put(shape.radius, shape.presence, reach, curve);
+    });
+    final tones = [
+      for (final shape in shapes)
+        shape.tone ??
+            look.toneOf(
+              mean: look.rest,
+              paleness: look.pale ? 1 : 0,
+              shortestSide: shape.box.shortestSide,
+            ),
+    ];
+    each((shape) {
+      final tone = tones[shapes.indexOf(shape)];
+      put(tone.body, tone.gain, tone.color, math.min(tone.blur, 3));
+    });
+    each((shape) {
+      final tone = tones[shapes.indexOf(shape)];
+      put(tone.rim, tone.shine, tone.shade, tapsFor(math.min(tone.blur, 3)));
+    });
   }
 }
