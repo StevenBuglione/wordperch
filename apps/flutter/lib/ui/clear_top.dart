@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -73,6 +74,7 @@ class _ClearTopState extends State<ClearTop> {
             paper: Tones.of(context) == Tones.paper,
             still: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
             ground: GroundSheet.of(context),
+            status: ClearTop.status(context),
             enabled: widget.enabled && ClearTop.status(context) > 0,
             child: widget.child,
           ),
@@ -95,11 +97,12 @@ class _Fade extends SingleChildRenderObjectWidget {
     required this.still,
     required this.ground,
     required this.enabled,
+    required this.status,
     super.child,
   });
   final ValueNotifier<double> above;
   final Animation<double> shown;
-  final double until;
+  final double until, status;
   final bool solid, paper, still, enabled;
   final GroundView? ground;
 
@@ -144,6 +147,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
   late Settling _mean, _light;
   late bool _pale;
   double _strength = 0;
+  var _around = EdgeInsets.zero;
   Duration? _looked;
   final _soft = LayerHandle<_SoftLayer>();
 
@@ -167,15 +171,31 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     on ? _style.ground?.add(this) : _style.ground?.remove(this);
   }
 
+  Rect _bar(double below) => _around.inflateRect(
+    Rect.fromLTRB(0, 0, size.width, _style.until + below),
+  );
+
   @override
   void look(GroundView view, Duration now) {
     final sheet = view.box;
     if (!attached || !hasSize || sheet == null || _style.solid) return;
     if (_strength == 0) return _calm();
-    final area = MatrixUtils.transformRect(
-      getTransformTo(sheet),
-      Rect.fromLTWH(0, 0, size.width, _style.until + TopVeil.bar),
-    );
+    final place = getTransformTo(sheet);
+    final box = MatrixUtils.transformRect(place, Offset.zero & size);
+    final aside = sheet.size.width - box.right;
+    if (box.top <= _style.status + 1 && (box.left - aside).abs() < 1) {
+      final around = EdgeInsets.fromLTRB(
+        math.max(0, box.left),
+        math.max(0, box.top),
+        math.max(0, aside),
+        0,
+      );
+      if (around != _around) {
+        _around = around;
+        markNeedsPaint();
+      }
+    }
+    final area = MatrixUtils.transformRect(place, _bar(TopVeil.bar));
     final page = view.greyUnder(area)?.page ?? _rest;
     if (_style.paper) _pale = TopVeil.turning.next(pale: _pale, mean: page);
     _mean.aim = page;
@@ -250,16 +270,10 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
       _soft.layer = null;
       return;
     }
-    final area = Rect.fromLTRB(
-      offset.dx,
-      offset.dy,
-      offset.dx + size.width,
-      until + TopVeil.softBelow,
-    );
     if (_SoftLayer.source.value case final program?) {
       final soft = _soft.layer ??= _SoftLayer(program);
       soft
-        ..area = area
+        ..area = _bar(TopVeil.softBelow).shift(offset)
         ..until = until
         ..blur = TopVeil.blur * _strength;
       context.addLayer(soft);
@@ -267,14 +281,8 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
       _SoftLayer.prepare();
     }
     if (tone.dim > 0) {
-      final whole = Rect.fromLTRB(
-        area.left,
-        area.top,
-        area.right,
-        until + TopVeil.below,
-      );
       context.canvas.drawRect(
-        whole,
+        _bar(TopVeil.below).shift(offset),
         Paint()
           ..shader = _slope(until, (share) => tone.dim * _strength * share),
       );
