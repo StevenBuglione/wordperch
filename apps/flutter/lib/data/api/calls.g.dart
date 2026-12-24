@@ -346,8 +346,8 @@ final class ApiCalls {
     return _decode(() => AiConnections.fromJson(_json(reply) as Json));
   }
 
-  Future<VoiceAvailability> getVoiceAvailability({String? reader}) async {
-    final reply = await api.call(Operation.getVoiceAvailability, reader: reader);
+  Future<VoiceAvailability> getVoiceAvailability({String? book, String? reader}) async {
+    final reply = await api.call(Operation.getVoiceAvailability, query: {'book': ?book}, reader: reader);
     return _decode(() => VoiceAvailability.fromJson(_json(reply) as Json));
   }
 

@@ -225,6 +225,8 @@ rules::book_tools::pub use recap :: recap ;
 rules::brief::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Near { pub at : usize , pub chapters : i32 , }
 rules::brief::fn brief (scope : & Scope , Near { at , chapters : total } : Near , title : & str) -> Option < String >
 rules::brief::fn joined (passages : & [Passage] , most : usize) -> String
+rules::catch_up::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub struct Since { pub from : Option < i32 > , pub past : bool , }
+rules::catch_up::fn catch_up (scope : & Scope , Near { at , chapters } : Near , since : Since , title : & str) -> Option < String >
 rules::conversation::const CARD_TEXT_CHARS: usize
 rules::conversation::const PICTURE: & str
 rules::conversation::fn conversation_list (messages : & [Message] , before : Option < i32 >) -> Told
@@ -262,6 +264,7 @@ rules::recap::const SITTING_GAP_SECONDS: i64
 rules::recap::fn chapter_title (scope : & Scope , chapter : i32) -> Option < String >
 rules::recap::fn latest_sitting (completions : & [(i32 , i64)] , up_to : i32) -> Option < i32 >
 rules::recap::fn recap_scopes (scope : & Scope , completions : & [(String , i64)]) -> RecapScopes
+rules::recap::fn timed (scope : & Scope , completions : & [(String , i64)]) -> Vec < (i32 , i64) >
 rules::scope::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Scope { pub up_to : Option < i32 > , pub passages : Vec < Passage > , pub notes : Vec < Note > , }
 rules::scope::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Note { pub id : String , pub href : String , pub start : i32 , pub end : i32 , pub quote : String , pub body : String , pub chapter : Option < i32 > , pub placement : Option < String > , }
 rules::scope::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Passage { pub chapter : i32 , pub href : String , pub start : i32 , pub end : i32 , pub text : Vec < u16 > , }
@@ -721,7 +724,7 @@ voice::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Pages { 
 voice::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Opening { Open (Open) , Denied (& 'static str , & 'static str) , Dropped , }
 voice::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Place { pub href : String , pub offset : i32 , }
 voice::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Receipt { pub id : String , pub book : String , pub kind : String , pub target : String , pub undone : bool , pub undoable : bool , }
-voice::# [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] # [derive (Debug , Clone , PartialEq , Eq)] pub struct Open { pub book : Option < String > , pub href : String , pub offset : i32 , pub until : Option < i32 > , pub spoken : bool , pub agent : Option < String > , pub language : String , pub actions : Vec < String > , pub numbered : bool , pub tracked : bool , pub live : bool , pub shows : bool , pub thinks : bool , pub saves : bool , pub thread : Option < String > , pub pages : Pages , }
+voice::# [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] # [derive (Debug , Clone , PartialEq , Eq)] pub struct Open { pub book : Option < String > , pub href : String , pub offset : i32 , pub until : Option < i32 > , pub spoken : bool , pub agent : Option < String > , pub language : String , pub actions : Vec < String > , pub numbered : bool , pub tracked : bool , pub live : bool , pub shows : bool , pub thinks : bool , pub saves : bool , pub thread : Option < String > , pub pages : Pages , pub purpose : Option < Purpose > , }
 voice::acts::# [derive (Clone , Default)] pub struct Floor (Open) ;
 voice::acts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Chapter { Numbered (u32) , Listed (u32) , Next , Previous , Start , }
 voice::acts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Kept { Note , Bookmark , }
@@ -770,15 +773,20 @@ voice::fn place_valid (href : & str , offset : i32) -> bool
 voice::fn string (object : & Map < String , Value > , name : & str) -> Option < String >
 voice::fn whole (object : & Map < String , Value > , name : & str) -> Option < i32 >
 voice::impl Pages::fn read (object : & Map < String , Value > , follows : bool) -> Self
+voice::purpose::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Purpose { CatchUp , Remember , }
+voice::purpose::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Recap { pub purpose : Purpose , pub words : String , }
+voice::purpose::const NOTHING_READ: & str
+voice::purpose::impl Purpose::const fn code (self) -> & 'static str
+voice::purpose::impl Purpose::fn known (code : & str) -> Option < Self >
 voice::session::# [derive (Clone)] pub struct Reading { pub href : String , pub offset : i32 , pub until : Option < i32 > , pub tracked : bool , pub lost : std :: sync :: Arc < dyn Fn () -> Option < Lost > + Send + Sync > , }
 voice::session::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Lost { SignIn , Ai , }
-voice::session::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Limits { pub max : i64 , pub idle : i64 , pub listen : i64 , pub recheck : i64 , }
+voice::session::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Limits { pub max : i64 , pub idle : i64 , pub listen : i64 , pub recheck : i64 , pub quiet : i64 , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Incoming { Text (String) , Binary (Vec < u8 >) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outgoing { Text (String) , Binary (Vec < u8 >) , Close (u16 , String) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Unheard { Limit (& 'static str) , Failed (Failure) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Trial { pub answer : String , pub spoken : bool , pub millis : u64 , }
 voice::session::# [derive (Debug , Clone)] pub struct Question { pub id : String , pub text : String , pub aloud : Aloud , pub over : std :: sync :: Arc < std :: sync :: atomic :: AtomicBool > , }
-voice::session::# [expect (clippy :: struct_excessive_bools , reason = "each flag is one independent thing the app asked for")] pub struct Talk < D : Db , I : Hosts < D > > { pub id : String , pub known : Option < String > , pub saves : Option < Saves < D , I > > , pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub backing : Option < std :: sync :: Arc < dyn Backing > > , pub reader : String , pub book : Option < String > , pub title : String , pub passage : String , pub read : Option < Scope > , pub brief : Option < String > , pub ahead : Ahead , pub thread : Option < String > , pub earlier : Vec < EarlierMessage > , pub model : Option < String > , pub shows : bool , pub thinks : bool , pub spoken : bool , pub language : String , pub voice : Option < String > , pub actions : Vec < String > , pub floor : Floor , pub numbered : bool , pub reading : Reading , pub live : bool , pub pages : super :: Pages , pub limits : Limits , }
+voice::session::# [expect (clippy :: struct_excessive_bools , reason = "each flag is one independent thing the app asked for")] pub struct Talk < D : Db , I : Hosts < D > > { pub id : String , pub known : Option < String > , pub saves : Option < Saves < D , I > > , pub tasks : std :: sync :: Arc < I :: Tasks > , pub agent : std :: sync :: Arc < dyn VoiceAgent > , pub backing : Option < std :: sync :: Arc < dyn Backing > > , pub reader : String , pub book : Option < String > , pub title : String , pub passage : String , pub read : Option < Scope > , pub brief : Option < String > , pub ahead : Ahead , pub thread : Option < String > , pub earlier : Vec < EarlierMessage > , pub model : Option < String > , pub shows : bool , pub thinks : bool , pub spoken : bool , pub language : String , pub voice : Option < String > , pub actions : Vec < String > , pub floor : Floor , pub numbered : bool , pub reading : Reading , pub live : bool , pub pages : super :: Pages , pub purpose : Option < super :: purpose :: Recap > , pub limits : Limits , }
 voice::session::const INTERNAL: u16
 voice::session::const NORMAL: u16
 voice::session::const POLICY: u16
@@ -814,4 +822,6 @@ voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn ahead < C : Config < D >
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn near < C : Config < D > > (db : & D :: Conn , edition : & str , href : & str , offset : i32 , scope : & Scope ,) -> Result < Option < Near > , D :: Failure >
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn passage < C : Config < D > > (db : & D :: Conn , reader : & str , book : & str , href : & str , offset : i32 ,) -> Result < String , D :: Failure >
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn receipt (db : & D :: Conn , reader : & str , id : & str , now : i64) -> Result < Receipt , D :: Failure >
+voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn since < C : Config < D > > (db : & D :: Conn , reader : & str , edition : & str , place : & Place , scope : & Scope ,) -> Result < Since , D :: Failure >
+voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn starts < C : Config < D > > (db : & D :: Conn , reader : & str , book : & str) -> Result < bool , D :: Failure >
 voice::trait VoiceCalls< D : Db , I : Hosts < D > >::fn undo < C : Config < D > > (db : & D :: Conn , reader : & str , id : & str , now : i64) -> Result < Receipt , D :: Failure >

@@ -64,6 +64,7 @@ fn supplied(package: &Package, reviewed: bool) -> Option<Supplied> {
             voices: spec.voices.clone(),
             terminal: spec.terminal.clone(),
             owner_only: spec.owner_only.clone(),
+            opens: spec.opens,
             thinking: spec
                 .conversation
                 .as_ref()

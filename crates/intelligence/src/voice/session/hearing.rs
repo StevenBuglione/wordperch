@@ -40,6 +40,9 @@ impl Live<'_> {
         }
         self.board.heard(turn, text, last);
         self.timings.heard(turn, text, Instant::now());
+        if let Some(opens) = &mut self.opens {
+            opens.heard(text, last, Instant::now());
+        }
         let answered = self.actions.heard::<C>(turn, text, last);
         self.task.step(StepKind::Listening, "Listening", None);
         if last {

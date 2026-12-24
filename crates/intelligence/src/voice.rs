@@ -3,6 +3,8 @@ use wordperch_store::{Error, Result};
 
 use crate::assistant;
 use wordperch_intelligence_api::rules::brief::{Near, joined};
+use wordperch_intelligence_api::rules::catch_up::Since;
+use wordperch_intelligence_api::rules::recap::{latest_sitting, timed};
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::voice::Place;
 use wordperch_intelligence_api::voice::session::Ahead;
@@ -13,6 +15,7 @@ pub mod choices;
 pub mod commands;
 mod fault;
 mod places;
+mod purpose;
 pub mod receipts;
 mod sample;
 pub mod session;
@@ -208,6 +211,42 @@ pub fn near<C: crate::Config>(
     Ok(Some(Near { at, chapters }))
 }
 
+pub fn since<C: crate::Config>(
+    db: &Connection,
+    reader: &str,
+    edition: &str,
+    place: &Place,
+    scope: &Scope,
+) -> Result<Since> {
+    let done: Vec<(String, i64)> = <C::Evidence as wordperch_reading_api::evidence::Evidence<
+        wordperch_store::Sqlite,
+    >>::completed_chapters(db, reader, edition)?
+    .into_iter()
+    .map(|chapter| (chapter.href, chapter.at))
+    .collect();
+    Ok(Since {
+        from: scope
+            .up_to
+            .and_then(|up_to| latest_sitting(&timed(scope, &done), up_to)),
+        past: places::ahead::<C>(db, reader, edition, place)?,
+    })
+}
+
+pub fn starts<C: crate::Config>(db: &Connection, reader: &str, book: &str) -> Result<bool> {
+    if crate::gate::privacy(db, reader, Some(book))?.1 {
+        return Ok(false);
+    }
+    let edition =
+        <C::Notes as wordperch_library_api::notes::Notes<wordperch_store::Sqlite>>::edition_for(db, reader, book)?;
+    let Some(edition) = edition else {
+        return Ok(false);
+    };
+    let reach = <C::Evidence as wordperch_reading_api::evidence::Evidence<wordperch_store::Sqlite>>::confirmed_reach(
+        db, reader, &edition,
+    )?;
+    Ok(reach.place().is_some_and(|place| place.whole || place.offset > 0))
+}
+
 pub fn ahead<C: crate::Config>(db: &Connection, reader: &str, edition: &str) -> Result<Ahead> {
     let reach = <C::Evidence as wordperch_reading_api::evidence::Evidence<wordperch_store::Sqlite>>::confirmed_reach(
         db, reader, edition,
@@ -226,6 +265,7 @@ pub fn ahead<C: crate::Config>(db: &Connection, reader: &str, edition: &str) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wordperch_intelligence_api::voice::purpose::Purpose;
     use wordperch_intelligence_api::voice::{Pages, int_or_null, opening};
 
     const ALL: Doing = Doing {
@@ -252,6 +292,7 @@ mod tests {
             saves: false,
             thread: None,
             pages: Pages::default(),
+            purpose: None,
         })
     }
 
@@ -293,6 +334,32 @@ mod tests {
             (Some("hello-talk"), "en-GB")
         );
         assert_eq!((open.actions, open.numbered), (vec!["bookmark".to_owned()], true));
+    }
+
+    #[test]
+    fn a_conversation_opens_with_a_known_purpose_or_not_at_all() {
+        let first = |more: &str| {
+            let first = format!(r#"{{"type":"open","numbered":true,"live":true,{more}}}"#);
+            opening(Some(&first))
+        };
+        for purpose in Purpose::ALL {
+            let asked = format!(r#""bookId":"b1","purpose":"{}""#, purpose.code());
+            assert!(matches!(first(&asked), Opening::Open(open) if open.purpose == Some(purpose)));
+        }
+        for none in [r#""bookId":"b1""#, r#""bookId":"b1","purpose":null"#] {
+            assert!(matches!(first(none), Opening::Open(open) if open.purpose.is_none()));
+        }
+        for unknown in [r#""quiz""#, r#""""#, "7", "{}"] {
+            let asked = format!(r#""bookId":"b1","purpose":{unknown}"#);
+            assert!(
+                matches!(first(&asked), Opening::Denied("voice_purpose_unknown", _)),
+                "{unknown}"
+            );
+        }
+        let bookless = first(r#""purpose":"remember""#);
+        assert!(matches!(bookless, Opening::Denied("invalid_question", _)));
+        let once = r#"{"type":"open","bookId":"b1","purpose":"remember"}"#;
+        assert!(matches!(opening(Some(once)), Opening::Denied("invalid_question", _)));
     }
 
     #[test]
