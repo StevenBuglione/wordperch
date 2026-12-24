@@ -3,10 +3,12 @@ mod appointed;
 mod entrances;
 mod roles;
 
+use axum::body::Body;
 use axum::http::{Request, header};
 use serde_json::{Value, json};
 use wordperch_store::now;
 
+use crate::api::access;
 use crate::api::signed_in::tests::{From, House, PASSWORD};
 
 const PHONE: From<'static> = From::App("phone", "Ada%E2%80%99s%20iPhone");
@@ -126,9 +128,12 @@ async fn owns(house: &House, name: &str, cookies: &str) -> bool {
     let sent = Request::builder()
         .uri("/api/v2/me/voice/agents")
         .header(header::COOKIE, cookies)
-        .body(())
+        .body(Body::empty())
         .unwrap();
-    let (parts, ()) = sent.into_parts();
+    let admitted = access::admit(&house.server, sent, access::Manner::Request)
+        .await
+        .unwrap();
+    let (parts, _) = admitted.into_parts();
     let reader: String = house
         .db
         .query_row("SELECT id FROM library_reader WHERE name=?", [name], |row| row.get(0))
