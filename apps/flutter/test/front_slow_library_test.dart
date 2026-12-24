@@ -9,10 +9,11 @@ const _north = {
   'arrivingFrom': ['North'],
 };
 
+final _tide = {...FrontServer.book(1), 'coverPath': '/x'};
 final _found = {
-  'featured': FrontServer.book(1),
-  'reading': [FrontServer.book(1)],
-  'books': [FrontServer.book(1)],
+  'featured': _tide,
+  'reading': [_tide],
+  'books': [_tide],
   'shelves': <Object>[],
 };
 
