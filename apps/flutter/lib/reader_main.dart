@@ -99,6 +99,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
         ? ReaderLocation.parse(here.fragment).parts
         : const [],
     invitation: invitation,
+    wearPage: wearPage,
     navigate: (target) => web.window.location.assign(target.toString()),
   );
   runApp(wrap?.call(reader) ?? reader);

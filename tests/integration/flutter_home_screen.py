@@ -20,7 +20,7 @@ NONE = dict.fromkeys(CLOCK, 0)
 SHELL = """() => {
     const box = e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; };
     const page = getComputedStyle(document.body);
-    return {view: box(document.querySelector('flutter-view')), screen: [0, 0, innerWidth, innerHeight],
+    return {looks: document.documentElement.classList.contains('installed'), view: box(document.querySelector('flutter-view')), screen: [0, 0, innerWidth, innerHeight],
             padding: page.padding, back: page.backgroundColor,
             colour: document.querySelector('meta[name="theme-color"]').content};
 }"""
@@ -73,10 +73,28 @@ def fills(browser, origin):
         page.context.close()
 
 
+def matches(browser, origin):
+    """What the browser paints outside an installed page has the colour of the page shown."""
+    errors = []
+    page = open_reader(browser, origin, UPRIGHT["width"], UPRIGHT["height"], errors)
+    try:
+        page.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true})")
+        reading = page.url
+        for address, back, colour in ((reading, "rgb(22, 21, 20)", "#161514"), (origin + "/reader/#/", "rgb(21, 21, 24)", "#151518")):
+            page.goto("about:blank")
+            page.goto(address)
+            page.wait_for_function("back => getComputedStyle(document.body).backgroundColor === back", arg=back)
+            shell = page.evaluate(SHELL)
+            assert shell["looks"] and shell["colour"] == colour, (address, shell)
+        assert not errors, errors
+    finally:
+        page.context.close()
+
+
 def opens(browser, origin):
     """The opening and recovery pages, in each look, before Flutter has started."""
-    for mode, back, colour in (("DARK", "rgb(0, 0, 0)", "#000000"), ("PAPER", "rgb(244, 241, 234)", "#f4f1ea"),
-                               ("CONTRAST", "rgb(0, 0, 0)", "#000000")):
+    for mode, back, colour in (("DARK", "rgb(21, 21, 24)", "#151518"), ("PAPER", "rgb(244, 241, 234)", "#f4f1ea"),
+                               ("CONTRAST", "rgb(21, 21, 24)", "#151518")):
         context = browser.new_context(viewport=UPRIGHT, service_workers="block")
         context.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true});"
                                 f"localStorage.setItem('wordperch.mode', '{mode}');")
@@ -101,4 +119,5 @@ if __name__ == "__main__":
     with reading_server() as (wp, _), sync_playwright() as pw, pw.chromium.launch() as chromium:
         opens(chromium, wp.origin)
         fills(chromium, wp.origin)
+        matches(chromium, wp.origin)
         print("The reader fills a Home Screen app and keeps its controls inside the safe areas")

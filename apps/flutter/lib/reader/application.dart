@@ -47,6 +47,7 @@ class ReaderApplication extends StatefulWidget {
     this.api, {
     super.key,
     this.navigate,
+    this.wearPage,
     this.invitation,
     this.takePair,
     this.takeHandoff,
@@ -66,6 +67,7 @@ class ReaderApplication extends StatefulWidget {
   final BrowserHistory? history;
   final DeviceStyle? style;
   final ValueChanged<Uri>? navigate;
+  final ValueChanged<Color>? wearPage;
   final bool browser;
   final VoidCallback? changeServer;
   @override
@@ -246,6 +248,8 @@ class _ReaderApplication extends State<ReaderApplication> {
                         ? Brightness.dark
                         : Brightness.light,
                     show: ClockInk.onSystem,
+                    canvas: tones.navigationCanvas,
+                    wear: widget.wearPage,
                     child: ClockTap(
                       child: DevelopmentMark(widget.api, child: child!),
                     ),

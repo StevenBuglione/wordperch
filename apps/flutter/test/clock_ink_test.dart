@@ -48,4 +48,31 @@ void main() {
     await tester.pump();
     expect(shown.last, Brightness.light);
   });
+
+  testWidgets('the page shown gives its colour to what surrounds it', (
+    tester,
+  ) async {
+    const canvas = Color(0xff151518), paper = Color(0xfff4f1ea);
+    final worn = <Color>[];
+    Future<void> show(Widget page) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: ClockInk(
+          resting: Brightness.light,
+          show: (_) {},
+          canvas: canvas,
+          wear: worn.add,
+          child: page,
+        ),
+      ),
+    );
+    await show(const SizedBox.expand());
+    expect(worn, [canvas]);
+    await show(const ToneGround(paper, child: SizedBox.expand()));
+    expect(worn, [canvas, paper]);
+    await tester.pump();
+    expect(worn, [canvas, paper]);
+    await show(const SizedBox.expand());
+    expect(worn, [canvas, paper, canvas]);
+  });
 }

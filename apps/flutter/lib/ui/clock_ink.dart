@@ -10,8 +10,12 @@ class ClockInk extends StatefulWidget {
     required this.resting,
     required this.show,
     required this.child,
+    this.canvas,
+    this.wear,
     super.key,
   });
+  final Color? canvas;
+  final ValueChanged<Color>? wear;
   final Brightness resting;
   final ValueChanged<Brightness> show;
   final Widget child;
@@ -30,6 +34,7 @@ class ClockInk extends StatefulWidget {
 
 class _ClockInkState extends State<ClockInk> {
   final sheet = GlobalKey();
+  Color? worn;
 
   @override
   void initState() {
@@ -40,8 +45,20 @@ class _ClockInkState extends State<ClockInk> {
   void _follow() => SchedulerBinding.instance.addPostFrameCallback((_) {
     if (!mounted) return;
     _look();
+    _wear();
     _follow();
   });
+
+  void _wear() {
+    final wear = widget.wear;
+    final page = sheet.currentContext?.findRenderObject();
+    if (wear == null || page is! _RenderSheet || !page.hasSize) return;
+    final color = page.colorAt(page.size.bottomCenter(const Offset(0, -1)));
+    final next = color ?? widget.canvas;
+    if (next == null || next == worn) return;
+    worn = next;
+    wear(next);
+  }
 
   void _look() {
     final page = sheet.currentContext?.findRenderObject();
@@ -77,6 +94,16 @@ class _RenderSheet extends RenderRepaintBoundary {
         in painted.findAllAnnotations<Ground>(spot + painted.offset).entries) {
       final light = found.annotation.lightAt(found.localPosition);
       if (light != null) return light;
+    }
+    return null;
+  }
+
+  Color? colorAt(Offset spot) {
+    final painted = layer;
+    if (painted is! OffsetLayer) return null;
+    for (final found
+        in painted.findAllAnnotations<Ground>(spot + painted.offset).entries) {
+      if (found.annotation case PlainGround(:final color?)) return color;
     }
     return null;
   }

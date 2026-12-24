@@ -11,19 +11,20 @@ abstract class Ground {
 }
 
 class PlainGround extends Ground {
-  const PlainGround(this.light);
-  PlainGround.of(Color color) : light = color.computeLuminance();
+  const PlainGround(this.light) : color = null;
+  PlainGround.of(Color this.color) : light = color.computeLuminance();
   final double light;
+  final Color? color;
 
   @override
   double lightAt(Offset spot) => light;
 
   @override
   bool operator ==(Object other) =>
-      other is PlainGround && other.light == light;
+      other is PlainGround && other.light == light && other.color == color;
 
   @override
-  int get hashCode => light.hashCode;
+  int get hashCode => Object.hash(light, color);
 }
 
 class PictureGround extends Ground {
