@@ -110,8 +110,8 @@ class _GrowingMenuState extends State<GrowingMenu> {
   final _sheet = SnapshotController();
   late DropInkPainter _ink = _inkFor(widget.animation);
   ui.Image? _icon;
-  static const _fills = 1, _speaks = 3;
-  bool _closes = false, _still = false, _solid = false;
+  static const _fills = 2, _room = 4 * UiSize.iconButton;
+  bool _closes = false, _still = false, _solid = false, _spoken = false;
   int _frame = 0;
   double _ratio = 1;
 
@@ -138,7 +138,10 @@ class _GrowingMenuState extends State<GrowingMenu> {
     _still = MediaQuery.disableAnimationsOf(context);
     _solid = AccessScope.opaque(context);
     _ratio = MediaQuery.devicePixelRatioOf(context);
-    if (!_moves || MediaQuery.accessibleNavigationOf(context)) _frame = _speaks;
+    if (!_moves || MediaQuery.accessibleNavigationOf(context)) {
+      _frame = _fills;
+      _spoken = true;
+    }
     _copy();
   }
 
@@ -172,10 +175,7 @@ class _GrowingMenuState extends State<GrowingMenu> {
   bool get _moves => !_still && widget.animation.isAnimating;
 
   void _ticked() {
-    if (_frame < _speaks) {
-      _frame++;
-      if (_frame == _fills || _frame == _speaks) setState(() {});
-    }
+    if (_frame < _fills && ++_frame == _fills) setState(() {});
     _copy();
   }
 
@@ -186,6 +186,7 @@ class _GrowingMenuState extends State<GrowingMenu> {
     switch (status) {
       case AnimationStatus.completed:
         _closes = true;
+        if (!_spoken) setState(() => _spoken = true);
       case AnimationStatus.dismissed:
         _closes = false;
       case AnimationStatus.forward || AnimationStatus.reverse:
@@ -255,10 +256,10 @@ class _GrowingMenuState extends State<GrowingMenu> {
             borderRadius: BorderRadius.circular(MenuDrop.corner),
             child: _frame >= _fills
                 ? ExcludeSemantics(
-                    excluding: _frame < _speaks,
+                    excluding: !_spoken,
                     child: OnGlass(child: widget.child),
                   )
-                : const SizedBox(height: UiSize.iconButton),
+                : const SizedBox(height: _room),
           ),
         ),
       ),

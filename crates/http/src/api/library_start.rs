@@ -1,5 +1,6 @@
 use crate::Services;
 use wordperch_accounts_api::kavita::Kavita as _;
+use wordperch_accounts_api::local::Local as _;
 use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::source::SourceCalls as _;
 
@@ -17,12 +18,21 @@ pub(super) fn before_serving<S: Services>(config: &ApiConfig) {
             return;
         }
     };
+    keep_earlier_sessions::<S>(&store);
     let Some((aead, connection)) = served::<S>(config, &store) else {
         return;
     };
     move_keys::<S>(&store, &aead);
     if let Some(connection) = connection {
         fill_isbns::<S>(&store, &connection);
+    }
+}
+
+fn keep_earlier_sessions<S: Services>(store: &wordperch_store::Store) {
+    match store.write(S::AccountsLocal::keep_earlier_sessions) {
+        Ok(0) => {}
+        Ok(kept) => tracing::info!(kept, "kept sign-ins from before WordPerch accounts"),
+        Err(error) => tracing::warn!(%error, "sign-ins from before WordPerch accounts could not be kept"),
     }
 }
 

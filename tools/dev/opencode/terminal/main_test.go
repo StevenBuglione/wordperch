@@ -270,6 +270,11 @@ func TestAWholeConversationGoesThroughTheTerminal(t *testing.T) {
 	if !strings.Contains(lines[0], "tone 440") || !strings.Contains(lines[3], "You said tone 700") {
 		t.Fatalf("transcript %q", lines)
 	}
+	for i, instructed := range map[int]bool{0: true, 2: false} {
+		if strings.Contains(lines[i], "voice_instructions") != instructed || !strings.Contains(lines[i], "talker_agent_context") {
+			t.Fatalf("the program doesn't write this as Antigravity CLI does: %q", lines[i])
+		}
+	}
 	c.send(Order{Do: "press", Key: "stop"})
 	for _, e := range c.all {
 		if strings.Contains(e.Line+strings.Join(e.Arguments, ""), "reader@example.com") {

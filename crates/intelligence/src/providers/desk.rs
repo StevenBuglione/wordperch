@@ -89,9 +89,20 @@ impl Desk {
     }
 
     pub async fn connect(&self, provider: &str, request: &mut TaskRequest) -> Result<Connected, Error> {
-        let connected = self
-            .take_turn(provider, request.turn(), Arc::clone(&request.on_tool))
-            .await?;
+        self.connect_within(provider, request, None).await
+    }
+
+    pub async fn connect_within(
+        &self,
+        provider: &str,
+        request: &mut TaskRequest,
+        result_bytes: Option<u32>,
+    ) -> Result<Connected, Error> {
+        let turn = Turn {
+            result_bytes,
+            ..request.turn()
+        };
+        let connected = self.take_turn(provider, turn, Arc::clone(&request.on_tool)).await?;
         request.tools.clone_from(&connected.tools.names);
         Ok(connected)
     }

@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart' show Json;
 import '../../data/bookmarks.dart';
 import '../../data/notes.dart';
+import '../../data/reading_settings.dart' show ReadingWay;
+import '../../domain/book_outline.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
+import '../../ui/notice_room.dart';
 import '../../ui/reader_segments.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
@@ -28,14 +32,16 @@ typedef ContentsActs = ({
   Future<bool> Function(BuildContext context, Annotation note)? write,
 });
 
-Future<(int, int)?> showContents(
+typedef ContentsPlace = (int section, int offset, ReadingWay? way);
+
+Future<ContentsPlace?> showContents(
   BuildContext context,
   ReadingSession r,
   Places places, {
   required bool offline,
   required ContentsTab tab,
   required ContentsActs acts,
-}) => showReaderSheet<(int, int)>(
+}) => showReaderSheet<ContentsPlace>(
   context: context,
   backgroundColor: Colors.transparent,
   barrierColor: const Color(0x52000000),
@@ -100,9 +106,10 @@ class _ContentsSheetState extends State<ContentsSheet> {
       return;
     }
     final scroll = _scrolls[ContentsTab.contents]!;
-    if (!scroll.hasClients || r.section == 0) return;
+    final rows = _outline, at = outlineAt(rows, r.section, r.offset);
+    if (!scroll.hasClients || at < 1) return;
     final all = scroll.position;
-    final share = r.section / r.edition.chapters.length;
+    final share = at / rows.length;
     scroll.jumpTo(
       ((all.maxScrollExtent + all.viewportDimension) * share -
               all.viewportDimension * .4)
@@ -142,10 +149,12 @@ class _ContentsSheetState extends State<ContentsSheet> {
     _undo.settle();
     _leaving.add(note.id);
     setState(() => _notes = [..._notes!]..remove(note));
+    r.setAside(note, aside: true);
     _undo.offer(
       context,
       context.words.readerHighlightDeleted,
       undo: () {
+        r.setAside(note, aside: false);
         if (mounted) _putBack(note);
       },
       finish: () async {
@@ -153,6 +162,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
           await r.notes.remove(note);
           await r.refreshMarks();
         } on Object {
+          r.setAside(note, aside: false);
           if (mounted) _putBack(note);
           rethrow;
         }
@@ -184,31 +194,41 @@ class _ContentsSheetState extends State<ContentsSheet> {
   }
 
   String _title(int section) {
-    if (section < 0) return context.words.clientEarlierEdition;
     final raw = _facts(section)?['title'];
     return raw is String && raw.trim().isNotEmpty
         ? raw.trim()
         : context.words.libraryChapter(section + 1);
   }
 
-  String _words(String excerpt, int section) {
+  String _words(String excerpt, String title) {
     final lines = excerpt.trim().split(RegExp(r'\s*\n\s*'));
     final titled =
-        lines.length > 1 &&
-        lines.first.toLowerCase() == _title(section).toLowerCase();
+        lines.length > 1 && lines.first.toLowerCase() == title.toLowerCase();
     return lines.skip(titled ? 1 : 0).join(' ');
   }
 
   String? _page(int section, int offset) =>
       section < 0 ? null : r.numbered.pageOf(section, offset)?.toString();
 
-  String? _firstPage(int section) =>
-      r.numbered.numbers?.firstOf(section).toString();
+  List<OutlineEntry> get _outline {
+    final named = outlineOf(r.contents, r.edition.chapters);
+    if (named.isNotEmpty) return named;
+    return [
+      for (var i = 0; i < r.edition.chapters.length; i++)
+        (
+          title: _title(i),
+          depth: outlineDepth(_facts(i)?['depth']),
+          section: i,
+          offset: 0,
+        ),
+    ];
+  }
 
-  int _depth(int section) => switch (_facts(section)?['depth']) {
-    final int depth => depth.clamp(0, 3),
-    _ => 0,
-  };
+  String _chapterAt(int section, int offset) {
+    if (section < 0) return context.words.clientEarlierEdition;
+    final rows = _outline, at = outlineAt(rows, section, offset);
+    return at < 0 ? _title(section) : rows[at].title;
+  }
 
   Json? _facts(int section) => r.sections
       .where((part) => part['href'] == r.edition.chapters[section])
@@ -217,13 +237,13 @@ class _ContentsSheetState extends State<ContentsSheet> {
   Color _ground(BuildContext context) =>
       ReadingPanel.groundOf(r, context, Tones.of(context));
 
-  void _go(int section, int offset) =>
-      Navigator.pop(context, (section, offset));
+  void _go(int section, int offset, [ReadingWay? way]) =>
+      Navigator.pop(context, (section, offset, way));
 
   @override
   Widget build(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height;
-    final natural = 150.0 + 49 * r.edition.chapters.length;
+    final natural = 150.0 + 49 * _outline.length;
     return ReadingPanel(
       r,
       height: natural.clamp(height * .6, height * .84),
@@ -233,17 +253,16 @@ class _ContentsSheetState extends State<ContentsSheet> {
             _heading(context),
             _tabs(context),
             Expanded(
-              child: IndexedStack(
-                index: tab.index,
-                sizing: StackFit.expand,
-                children: [
+              child: Stack(
+                fit: StackFit.expand,
+                children: _parts([
                   _chapters(context),
                   ListenableBuilder(
                     listenable: Listenable.merge([widget.places, r.numbered]),
                     builder: (context, _) => _bookmarks(context),
                   ),
                   _highlights(context),
-                ],
+                ]),
               ),
             ),
           ],
@@ -251,6 +270,17 @@ class _ContentsSheetState extends State<ContentsSheet> {
       ),
     );
   }
+
+  List<Widget> _parts(List<Widget> all) => [
+    for (final (i, part) in all.indexed)
+      Offstage(
+        offstage: i != tab.index,
+        child: TickerMode(
+          enabled: i == tab.index,
+          child: ExcludeFocus(excluding: i != tab.index, child: part),
+        ),
+      ),
+  ];
 
   Widget _tabs(BuildContext context) {
     final light = Tones.of(context) == Tones.paper;
@@ -333,52 +363,72 @@ class _ContentsSheetState extends State<ContentsSheet> {
     );
   }
 
-  Widget _list(ContentsTab of, int count, Widget Function(int i) row) =>
-      ListView.separated(
-        controller: _scrolls[of],
-        padding: const EdgeInsets.fromLTRB(10, 2, 10, 24),
-        itemCount: count,
-        separatorBuilder: (_, i) =>
-            of == ContentsTab.contents &&
-                (i == r.section ||
-                    i + 1 == r.section ||
-                    i + 1 == r.edition.chapters.length)
-            ? const SizedBox(height: 1)
-            : const ContentsLine(),
-        itemBuilder: (_, i) => row(i),
-      );
+  Widget _list(
+    ContentsTab of,
+    int count,
+    Widget Function(int i) row, {
+    Set<int> plain = const {},
+  }) => NoticeRoom(
+    _undo.room,
+    child: ListView.separated(
+      controller: _scrolls[of],
+      padding: EdgeInsets.fromLTRB(
+        10,
+        2,
+        10,
+        math.max(24, MediaQuery.viewPaddingOf(context).bottom),
+      ),
+      itemCount: count,
+      separatorBuilder: (_, i) =>
+          plain.contains(i) ? const SizedBox(height: 1) : const ContentsLine(),
+      itemBuilder: (_, i) => row(i),
+    ),
+  );
 
   Widget _chapters(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([r, r.numbered]),
     builder: (context, _) {
-      final chapters = r.edition.chapters;
+      final rows = _outline, here = outlineAt(rows, r.section, r.offset);
       final extra = widget.offline ? 0 : 1;
-      final counted = r.numbered.numbers != null;
-      return _list(ContentsTab.contents, chapters.length + extra, (i) {
-        if (i == chapters.length) return _plugins();
-        final minutes = counted || r.listening
-            ? null
-            : r.look.pace.section(
-                r.sections
-                    .where((part) => part['href'] == chapters[i])
-                    .firstOrNull,
-              );
+      return _list(ContentsTab.contents, rows.length + extra, (i) {
+        if (i == rows.length) return _plugins();
+        final row = rows[i];
         return ChapterRow(
-          _title(i),
-          _firstPage(i) ??
-              switch (minutes) {
-                final time? => context.words.libraryMinutesShort(time),
-                null => null,
-              },
-          () => _go(i, 0),
-          current: i == r.section,
-          depth: _depth(i),
-          done: r.completed.contains(chapters[i]),
-          key: i == r.section ? _here : null,
+          row.title,
+          _pageOf(row) ?? _minutes(context, rows, row),
+          () => _go(row.section, row.offset),
+          read: () => _go(
+            row.section,
+            row.offset,
+            r.listening ? ReadingWay.page : null,
+          ),
+          listen: () => _go(row.section, row.offset, ReadingWay.listen),
+          ground: _ground(context),
+          current: i == here,
+          depth: row.depth,
+          done: r.completed.contains(r.edition.chapters[row.section]),
+          key: i == here ? _here : null,
         );
-      });
+      }, plain: {here, here - 1, rows.length - 1});
     },
   );
+
+  String? _pageOf(OutlineEntry row) => row.offset == 0
+      ? r.numbered.numbers?.firstOf(row.section).toString()
+      : _page(row.section, row.offset);
+
+  String? _minutes(
+    BuildContext context,
+    List<OutlineEntry> rows,
+    OutlineEntry row,
+  ) {
+    if (r.numbered.numbers != null || r.listening) return null;
+    if (rows.where((other) => other.section == row.section).length > 1) {
+      return null;
+    }
+    final time = r.look.pace.section(_facts(row.section));
+    return time == null ? null : context.words.libraryMinutesShort(time);
+  }
 
   Widget _plugins() => PluginSurface(
     PluginViews(
@@ -415,9 +465,9 @@ class _ContentsSheetState extends State<ContentsSheet> {
       return PlaceRow(
         (
           id: mark.id,
-          quote: _words(mark.excerpt, section),
+          quote: _words(mark.excerpt, _chapterAt(section, mark.offset)),
           note: null,
-          chapter: _title(section),
+          chapter: _chapterAt(section, mark.offset),
           page: _page(section, mark.offset),
           marked: false,
           open: section < 0 ? null : () => _go(section, mark.offset),
@@ -454,7 +504,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
             id: note.id,
             quote: note.quote.trim(),
             note: body.isEmpty ? null : body,
-            chapter: _title(section),
+            chapter: _chapterAt(section, note.start),
             page: _page(section, note.start),
             marked: true,
             open: section < 0 ? null : () => _go(section, note.start),

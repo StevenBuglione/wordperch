@@ -1,5 +1,5 @@
 """Exercise browser speech callbacks and real checkpoints using synthetic speech."""
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_reader import button, click, open_reader, reading_modes, reading_server
 
@@ -61,7 +61,7 @@ def verify(browser, width, height):
             click(page, label)
             expect(button(page, "Play")).to_be_visible()
             assert page.evaluate("events") == [spoken, stopped]
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.sign_in()
             copy, _ = wp.request(f"books/{book}/prepare", method="POST", session=reader)
             progress, _ = wp.request(f"editions/{copy['editionId']}/progress", session=reader)
             assert progress["offset"] == 4, progress

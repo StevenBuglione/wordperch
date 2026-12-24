@@ -96,13 +96,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     _touched = event.position;
     _waits?.cancel();
     _waits = Timer(const Duration(milliseconds: 130), () {
-      unawaited(
-        _swell.animateTo(
-          1,
-          duration: const Duration(milliseconds: 380),
-          curve: Curves.easeOutCubic,
-        ),
-      );
+      _swell.spring(1, UiSpring.turn, still: false);
     });
   }
 

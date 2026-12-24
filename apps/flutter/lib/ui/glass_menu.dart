@@ -271,10 +271,10 @@ Future<T?> showGlassPopover<T>(
     dismiss: dismiss,
     source: source,
     leaving: leaving,
-    barrier: AccessScope.opaque(context)
-        ? Colors.black54
-        : phone
+    barrier: phone
         ? Colors.transparent
+        : AccessScope.opaque(context)
+        ? Colors.black54
         : origin.y > 0
         ? Colors.black12
         : Colors.black26,

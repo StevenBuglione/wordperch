@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -17,7 +19,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "exportCheckpointRecovery",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -57,7 +59,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "previewCheckpointRecovery",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -103,7 +105,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "restoreCheckpointRecovery",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -149,7 +151,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "getPublicationMetadata",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[],
             body: None,
             responses: &[
@@ -185,7 +187,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "exportPublicationMetadata",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::Download),
             parameters: &[],
             body: None,
             responses: &[
@@ -231,7 +233,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "studyNoteHistory",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[],
             body: None,
             responses: &[
@@ -276,7 +278,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "changeStudyNote",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -332,7 +334,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "downloadStudyNoteMarkdown",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[],
             body: None,
             responses: &[
@@ -368,7 +370,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "listStudyNotes",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::UseAi),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -392,7 +394,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "saveStudyNote",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::UseAi),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -439,7 +441,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "latestStudyJob",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "href",
                 location: Location::Query,
@@ -495,7 +497,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readStudyJob",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::UseAi),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -519,7 +521,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "cancelStudyJob",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::UseAi),
                 parameters: &[],
                 body: None,
                 responses: &[

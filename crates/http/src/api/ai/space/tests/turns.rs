@@ -229,7 +229,7 @@ pub(in crate::api) async fn reading_too_much() -> (World, String, Vec<Step>) {
     let thread = world.chat_about(ANN, Some("work-long")).await;
     let read = |offset: i32| Step::Call("get_chapter", json!({"chapter": 1, "offset": offset}));
     let mut asked: Vec<Step> = (0..31).map(|at| read((at % 3) * 12_000)).collect();
-    asked.extend([read(34_550), read(0), read(0)]);
+    asked.extend([read(35_240), read(0), read(0)]);
     asked.push(Step::Nothing);
     (world, thread, asked)
 }

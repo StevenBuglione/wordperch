@@ -30,11 +30,12 @@ class ArrivingControls extends StatelessWidget {
             ? DockOpening.controls(time)
             : phone
             ? 1 -
-                  const Interval(
-                    .07,
-                    .29,
-                    curve: Curves.easeOut,
-                  ).transform(route.expansionInset)
+                  (1 - route.carried) *
+                      const Interval(
+                        .07,
+                        .29,
+                        curve: Curves.easeOut,
+                      ).transform(route.expansionInset)
             : 1.0;
         final scale = opening
             ? DockOpening.sheetWidth(time, route.dockBounds!.width, width)

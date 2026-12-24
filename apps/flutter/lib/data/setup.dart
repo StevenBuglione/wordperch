@@ -5,11 +5,10 @@ import 'package:flutter/foundation.dart';
 import '../domain/setup_plan.dart';
 import 'access.dart';
 import 'api.dart';
-import 'api/models.g.dart'
-    show InviteReaderRequest, LibraryConfiguration, SetupChange;
+import 'api/models.g.dart' show LibraryConfiguration, SetupChange;
 import 'catalog.dart';
 import 'discovery.dart';
-import 'wordperch_accounts.dart';
+import 'vault.dart';
 
 const setupSteps = {
   'owner': 'Owner',
@@ -29,12 +28,10 @@ class SetupSession extends ChangeNotifier {
   String? _key, address, problem;
   Object? failure;
   ReaderIdentity? reader;
-  bool busy = false, closed = false, ownAccounts = true;
+  bool busy = false, closed = false;
   Json progress = {}, overview = {};
-  Json? found, invitation;
-  int invitations = 0;
+  Json? found;
   bool get linked => overview['kavitaOrigin'] != null;
-  bool get canStart => _key != null;
   bool get unclaimed => step == 'welcome' || step == 'owner';
   bool get needsOwner => step == 'recover';
   bool get hasAccount =>
@@ -42,7 +39,7 @@ class SetupSession extends ChangeNotifier {
   SetupPlan get plan => overview.isEmpty
       ? SetupPlan.fresh
       : SetupPlan.read(progress, hasAccount: !needsAccount);
-  bool get needsAccount => ownAccounts && !hasAccount;
+  bool get needsAccount => !hasAccount;
   List<Json> get steps => items(progress, 'steps');
   String? status(String id) =>
       steps.where((s) => s['id'] == id).firstOrNull?['state'] as String?;
@@ -50,7 +47,6 @@ class SetupSession extends ChangeNotifier {
   void dispose() {
     closed = true;
     _key = null;
-    invitation = null;
     super.dispose();
   }
 
@@ -116,7 +112,6 @@ class SetupSession extends ChangeNotifier {
     }
     overview = owner;
     reader = await access.restore();
-    if (!hasAccount) ownAccounts = await WordPerchAccounts(api).supported();
     progress = await api.get(Operation.setupProgress);
     found ??= progress['found'] as Json?;
     step =
@@ -142,6 +137,7 @@ class SetupSession extends ChangeNotifier {
     _key = secret.trim();
     address = host.trim();
     found = result['found'] as Json?;
+    await _connectOwn(secret);
     await _load(select: 'preview');
   });
   void check() {
@@ -173,23 +169,14 @@ class SetupSession extends ChangeNotifier {
     if (entry != OwnerEntry.entered) throw OwnerRefused(entry);
     await _load();
   });
-  Future<void> invite(String name) => _run(() async {
-    final result = await api.get(
-      Operation.inviteReader,
-      body: InviteReaderRequest(upstreamName: name.trim()).toJson(),
-    );
-    if (!closed) {
-      invitation = result;
-      invitations++;
-    }
-  });
-  Future<void> start(ValueChanged<ReaderIdentity> enter) => _run(() async {
-    final key = _key;
-    if (key == null) return;
-    _key = null;
-    final identity = await Accounts(api).signIn(key: key);
-    if (!closed) enter(identity);
-  });
+  Future<void> _connectOwn(String key) async {
+    try {
+      final own = await access.restore();
+      if (own == null) return;
+      final vault = ReaderVault(api, own.id);
+      await vault.linkKavita(await vault.list(), key);
+    } on Object catch (_) {}
+  }
 }
 
 class OwnerRefused implements Exception {

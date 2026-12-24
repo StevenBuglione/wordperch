@@ -30,15 +30,15 @@ class QuietCapsule extends StatelessWidget {
             heightFactor: 1,
             child: MediaQuery.withClampedTextScaling(
               maxScaleFactor: 1.5,
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: type(
-                  13,
-                  color: ink,
-                  height: 1.2,
-                ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: type(13, color: ink, height: 1.2).copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
               ),
             ),
           ),

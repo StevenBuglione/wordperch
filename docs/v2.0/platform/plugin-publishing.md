@@ -45,7 +45,7 @@ A package is a WebAssembly component of the `wordperch-plugin` world in [`plugin
 }
 ```
 
-[`tools/plugin-kit/plugin.schema.json`](../../../tools/plugin-kit/plugin.schema.json) describes every field. `api` is 2; `apiMinor` names a newer minor if the plugin needs one (today's is 4: `provides`, `service`, `data` and `reads` need 1, a harness's `models`, `sha512`, `files` and `disclosure` need 2, `music`, `thinking` and `backupStorage` need 3, and `folders`, `$allowance` in a harness and `$voice` in a terminal's `files` need 4); a manifest that names a `main` class is refused.
+[`tools/plugin-kit/plugin.schema.json`](../../../tools/plugin-kit/plugin.schema.json) describes every field. `api` is 2; `apiMinor` names a newer minor if the plugin needs one (today's is 6: `provides`, `service`, `data` and `reads` need 1, a harness's `models`, `sha512`, `files` and `disclosure` need 2, `music`, `thinking` and `backupStorage` need 3, `folders`, `$allowance` in a harness and `$voice` in a terminal's `files` need 4, a program's tool hooks need 5, and a harness's `toolResultBytes` needs 6); a manifest that names a `main` class is refused.
 
 - **In a WordPerch checkout**, a plugin made with the kit is built by `plugins/fixtures/build`. Nix builds every package under `plugins/` for `wasm32-unknown-unknown` with pinned nixpkgs' rustc and LLD, offline, and packs it. Yours lands at `plugins/<name>/<plugin id>.wasm`.
 - **Anywhere else**, run `wordperch-plugin test` in the plugin's folder. It tests, builds, packs and checks, and leaves the package at `target/wordperch/<plugin id>.wasm`. To do it by hand, build your crate's library for `wasm32-unknown-unknown` (`crate-type = ["cdylib"]`, `cargo build --release --target wasm32-unknown-unknown`) on the SDK, then pack the module with `wordperch-plugin pack target/wasm32-unknown-unknown/release/word_lookup.wasm plugin.json word-lookup-2.0.0.wasm`. Packing makes the module a component with the same encoder the SDK's bindings come from, and refuses anything the server would refuse.
@@ -145,7 +145,7 @@ The server runs each plugin in wasmtime and holds every call to these. A plugin 
 | Time (epoch deadline, host calls included) | an endpoint call or view action 30 s, a view render 5 s, a metadata lookup 15 s, a hook delivery 30 s |
 | CPU (fuel) | 10^10 units per call, about half a second of tight work; running out counts as a timeout |
 | Memory | 16 MiB per instance, one memory and 10,000 table elements (the owner may allow up to 256 MiB with `WORDPERCH_PLUGIN_MEMORY_MB`) |
-| Instances | one per caller (each reader, the owner, and the plugin itself for schedules and metadata lookups); at most 32 per plugin, stopped after 10 idle minutes. A call that traps or times out drops its instance, and that caller's next call starts a fresh one |
+| Instances | one per caller (each reader, a reader with administration open, the server computer's code, and the plugin itself for schedules and metadata lookups); at most 32 per plugin, stopped after 10 idle minutes. A call that traps or times out drops its instance, and that caller's next call starts a fresh one |
 | HTTP (`http` import) | https only, to granted hosts, no credentials in the address, no redirects; 1 MiB sent, 4 MiB received, 10 s to connect, 30 s in all; `User-Agent: WordPerch-plugin/<id>`; the server's own headers can't be set |
 | Storage | keys of 1 to 200 characters, values up to 1,000,000 |
 | Logs | each message cut to 2,000 characters |

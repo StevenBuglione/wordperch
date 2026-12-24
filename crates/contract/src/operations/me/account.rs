@@ -1,4 +1,4 @@
-use crate::operations::{Display, Media, Method, Operation, PathItem, Schema, error, reply};
+use crate::operations::{Display, Media, Method, Needs, Operation, PathItem, Permission, Schema, error, reply};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -11,7 +11,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "currentOwner",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Nobody("it answers who is signed in, or that nobody is"),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -34,7 +34,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerDeleteProfile",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -59,7 +59,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerSignInMethods",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[
@@ -85,7 +85,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "unlinkOidc",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[

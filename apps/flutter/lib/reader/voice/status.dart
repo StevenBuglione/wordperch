@@ -31,6 +31,8 @@ extension SpokenStatus on Conversation {
       agent.typed ? w.studyVoiceMicDenied : w.voiceMicNeeded,
     TalkPhase.denied => switch (refusal) {
       'book_private' => w.voiceBookPrivate,
+      'permission_denied' => w.voiceAiOff,
+      'sign_in_required' => w.voiceSignInAgain,
       'passage_out_of_reach' => w.voiceOutOfReach,
       'signed_out' => w.voiceSignedOut(account),
       'voice_not_allowed' => w.voiceNotAllowed(account),
@@ -95,6 +97,7 @@ extension DeedWords on VoiceDeed {
     },
     DeedState.failed => switch (reason) {
       'sign_in_required' => w.voiceActSignIn,
+      'permission_denied' => w.voiceAiOff,
       'voice_moved_device' => w.voiceActMovedDevice,
       'voice_book_changed' => w.voiceActBookChanged,
       'book_private' => w.voiceBookPrivate,

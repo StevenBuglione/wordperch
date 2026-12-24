@@ -4,6 +4,7 @@ pub mod db;
 pub mod java;
 pub mod json;
 pub mod numeric;
+pub mod permission;
 pub mod reading;
 pub mod thrown;
 pub mod utf16;

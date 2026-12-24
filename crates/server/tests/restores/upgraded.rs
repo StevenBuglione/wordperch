@@ -131,7 +131,7 @@ impl Lived {
 fn an_older_server_that_used_all_three_keeps_working() {
     let older = std::env::var("WORDPERCH_OLDER_SERVER").unwrap();
     let mut lived = Lived::on(&older).with_a_voice();
-    lived.server.until("the books are listed", || lived.books().len() > 1);
+    lived.server.until("the books are listed", || lived.books().len() > 2);
     let (books, kept) = (lived.books(), lived.kept());
     let opened = lived.opens(&books[0]);
     assert_eq!(opened.status, 200, "{}", opened.body);

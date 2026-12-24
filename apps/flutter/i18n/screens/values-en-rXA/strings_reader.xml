@@ -457,4 +457,6 @@
     <string name="reader_hold_bookmark">⟦Ɓööķɱåŕķ ţĥîš þļåçé ŏñé ţŵ⟧</string>
     <string name="reader_hold_choices">⟦Çĥöîçéš ƒöŕ %1$s ŏñé⟧</string>
     <string name="reader_hold_open">⟦Öþéñ %1$s ŏñ⟧</string>
+    <string name="reader_hold_read">⟦Ŕéåđ ƒŕöɱ ĥéŕé ŏñé⟧</string>
+    <string name="reader_hold_listen">⟦Ļîšţéñ ƒŕöɱ ĥéŕé ŏñé ţ⟧</string>
 </resources>

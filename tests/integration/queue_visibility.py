@@ -7,8 +7,10 @@ import argparse
 import os
 from pathlib import Path
 import shutil
+import sys
 
-from playwright.sync_api import sync_playwright
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from browser import sync_playwright  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[2]

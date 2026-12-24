@@ -61,7 +61,7 @@ class ReadingSession extends ChangeNotifier {
 
   ReaderLookup lookup(String book) =>
       ReaderLookup(editions, edition, journal.progress, book);
-  List<Json> sections = [];
+  List<Json> sections = [], contents = [];
   final completed = <String>{};
   final _completing = <String>{};
   int? chapter(String at) =>
@@ -108,6 +108,7 @@ class ReadingSession extends ChangeNotifier {
           : copy.data['detail'] as Json?;
       if (_closed || details == null) return details;
       sections = (details['sections'] as List? ?? []).cast<Json>();
+      contents = (details['contents'] as List? ?? []).cast<Json>();
       completed.addAll(
         sections
             .where((e) => e['completed'] == true)
@@ -187,10 +188,26 @@ class ReadingSession extends ChangeNotifier {
     noteForms = forms;
     _annotations = entries;
     noteTopics = {for (final note in entries) ...noteTags(note.body)}.toList();
+    _entries = entries;
+    _mark();
+  }
+
+  List<Annotation> _entries = const [];
+  final _aside = <String>{};
+
+  void setAside(Annotation note, {required bool aside}) {
+    final changed = aside ? _aside.add(note.id) : _aside.remove(note.id);
+    if (changed && !_closed && !imageOnly) _mark();
+  }
+
+  void _mark() {
     markup = ChapterStyle(
       text,
       [..._decorations, ?_citation],
-      annotations: entries,
+      annotations: [
+        for (final note in _entries)
+          if (!_aside.contains(note.id)) note,
+      ],
       href: href,
     );
     notifyListeners();

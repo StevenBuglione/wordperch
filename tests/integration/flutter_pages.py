@@ -1,7 +1,7 @@
 """Printed-page parity against real fixture bytes and disposable server storage."""
 from pathlib import Path
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, open_reader, reading_server
 
@@ -35,7 +35,7 @@ def verify(browser, fixture, count, width, height):
                 page.mouse.up()
                 click(page, "Highlight")
                 expect(page.get_by_text("Highlighted", exact=True).last).to_be_visible()
-                _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+                _, reader = wp.sign_in()
                 notes = wp.request(f"books/{book}/notes", session=reader)[0]["notes"]
                 assert [(n["start"], n["end"], n["quote"]) for n in notes] == [(0, 14, "The Tide Clock")]
             click(page, "Next page")

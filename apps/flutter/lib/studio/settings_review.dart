@@ -114,15 +114,8 @@ final formReview = <SettingsStep>[
       'row:Library & downloads',
       'row:Your libraries',
     ),
-    (
-      'sources',
-      'See where your books come from',
-      'row:Your libraries',
-      'text:Link Kavita',
-    ),
-    ('key', 'Inspect the empty sample form', 'text:Link Kavita', '@input'),
-    ('keepKey', 'Cancel without linking', 'Cancel', 'text:Link Kavita'),
-    ('sourcesDone', 'Return to your library', 'Back', 'row:Your libraries'),
+    ('key', 'Inspect the empty sample form', 'text:Connect Kavita', '@input'),
+    ('keepKey', 'Cancel without connecting', 'Cancel', 'text:Connect Kavita'),
     ('linkedDone', 'Return to Settings', 'Back', 'row:Library & downloads'),
   ])
     (id: id, label: label, target: action, expected: marker),

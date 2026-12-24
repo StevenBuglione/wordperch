@@ -48,6 +48,9 @@ class ChapterRow extends StatelessWidget {
     this.title,
     this.value,
     this.open, {
+    required this.read,
+    required this.listen,
+    required this.ground,
     required this.current,
     required this.done,
     this.depth = 0,
@@ -55,13 +58,62 @@ class ChapterRow extends StatelessWidget {
   });
   final String title;
   final String? value;
-  final VoidCallback open;
+  final VoidCallback open, read, listen;
+  final Color ground;
   final bool current, done;
   final int depth;
 
+  Future<void> _menu(BuildContext context) async {
+    final w = context.words;
+    final chosen = await showLiftedMenu<VoidCallback>(
+      context,
+      dismiss: w.commonClose,
+      lifted: _face(context),
+      ground: ground,
+      room: const EdgeInsets.symmetric(horizontal: 2),
+      items: [
+        GlassMenuItem(read, w.readerHoldRead, Icons.menu_book_outlined),
+        GlassMenuItem(listen, w.readerHoldListen, Icons.headphones),
+      ],
+    );
+    if (context.mounted) chosen?.call();
+  }
+
+  Widget _face(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 48),
+    padding: EdgeInsetsDirectional.fromSTEB(
+      contentsInset + 18 * depth,
+      11,
+      contentsInset,
+      11,
+    ),
+    decoration: current
+        ? ShapeDecoration(
+            color: Tones.of(context).ink.withValues(alpha: .1),
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(UiCorner.card),
+            ),
+          )
+        : null,
+    child: Row(
+      children: [
+        Expanded(
+          child: text(
+            title,
+            17,
+            tracking: -.25,
+            lines: 2,
+            weight: current ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+        if (value case final shown?) ContentsNumber(shown),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final w = context.words, tone = Tones.of(context);
+    final w = context.words;
     return Semantics(
       selected: current,
       child: Press(
@@ -72,37 +124,8 @@ class ChapterRow extends StatelessWidget {
           ?value,
         ].join(', '),
         open,
-        Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: EdgeInsetsDirectional.fromSTEB(
-            contentsInset + 18 * depth,
-            11,
-            contentsInset,
-            11,
-          ),
-          decoration: current
-              ? ShapeDecoration(
-                  color: tone.ink.withValues(alpha: .1),
-                  shape: RoundedSuperellipseBorder(
-                    borderRadius: BorderRadius.circular(UiCorner.card),
-                  ),
-                )
-              : null,
-          child: Row(
-            children: [
-              Expanded(
-                child: text(
-                  title,
-                  17,
-                  tracking: -.25,
-                  lines: 2,
-                  weight: current ? FontWeight.w600 : FontWeight.w400,
-                ),
-              ),
-              if (value case final shown?) ContentsNumber(shown),
-            ],
-          ),
-        ),
+        _face(context),
+        onLongPress: () => unawaited(_menu(context)),
         radius: UiCorner.card,
         grow: false,
       ),

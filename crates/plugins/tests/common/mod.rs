@@ -28,11 +28,11 @@ pub(crate) const ANN: &str = "5eef2000-0000-4000-8000-00000000000a";
 pub(crate) const BOB: &str = "5eef2000-0000-4000-8000-00000000000b";
 
 pub(crate) fn ann() -> Caller {
-    Caller::Reader(ANN.into())
+    Caller::person(ANN)
 }
 
 pub(crate) fn bob() -> Caller {
-    Caller::Reader(BOB.into())
+    Caller::person(BOB)
 }
 
 pub(crate) fn store(dir: &std::path::Path) -> Arc<Store> {

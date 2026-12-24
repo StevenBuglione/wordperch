@@ -2,6 +2,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use regex::Regex;
+use serde_json::Value;
 use wordperch_core::utf16;
 
 use super::turns::{TURN_SECONDS, ToolFn, Turn as ToolTurn};
@@ -44,6 +45,15 @@ impl PartialEq for Aloud {
 
 impl Eq for Aloud {}
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Written {
+    pub name: &'static str,
+    pub instructions: String,
+    pub prompt: String,
+    pub schema: Value,
+    pub budget: i64,
+}
+
 #[derive(Clone)]
 pub struct TaskRequest {
     pub reader: String,
@@ -65,6 +75,7 @@ pub struct TaskRequest {
     pub word: Option<String>,
     pub translate_to: Option<String>,
     pub study: Option<StudySpec>,
+    pub written: Option<Written>,
     pub max_cost: Option<i64>,
     pub prose: bool,
     pub aloud: Option<Aloud>,
@@ -103,6 +114,7 @@ impl TaskRequest {
             word: None,
             translate_to: None,
             study: None,
+            written: None,
             max_cost: None,
             prose: false,
             aloud: None,
@@ -131,6 +143,8 @@ impl TaskRequest {
             live: self.aloud.as_ref().map(|aloud| Arc::clone(&aloud.tools)),
             passage: None,
             spoken: false,
+            bare: self.written.is_some(),
+            result_bytes: None,
         }
     }
 }
@@ -197,6 +211,7 @@ pub enum Draft {
         sentence: String,
     },
     StudySet(Vec<StudyItem>),
+    Data(Value),
     Prose {
         text: String,
         reasoning: String,
@@ -268,7 +283,7 @@ pub fn check(request: &TaskRequest, draft: Draft) -> Result<Draft, Failure> {
             facts,
             citations: cited(citations),
         }),
-        Draft::Definition { .. } => Ok(draft),
+        Draft::Definition { .. } | Draft::Data(_) => Ok(draft),
         Draft::Prose { text, reasoning } => prose(passages.len(), &text, &reasoning),
         Draft::StudySet(items) => Ok(Draft::StudySet(
             items

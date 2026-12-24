@@ -3,10 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wordperch_playground/reader/chats/search.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
 import 'package:wordperch_playground/ui/riding_title.dart';
 import 'package:wordperch_playground/ui/small_title.dart';
+import 'package:wordperch_playground/ui/title_search.dart';
 import 'package:wordperch_playground/ui/tokens.dart';
 import 'package:wordperch_playground/ui/top_row.dart';
 
@@ -74,6 +74,7 @@ void main() {
   ) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
       await tour.tap('Notebook');
+      await tour.tap('All highlights and notes');
       await tour.tap('Highlights');
       final title = find.text('Highlights').hitTestable();
       expect(title, findsOneWidget);
@@ -126,25 +127,24 @@ void main() {
                 expect(words.didExceedMaxLines, isFalse, reason: 'cut short');
               }
 
-              final chats = small
-                  .findAncestorWidgetOfExactType<ChatSearchBar>();
+              final search = small.findAncestorWidgetOfExactType<TitleSearch>();
               final whole = tester.getRect(
                 find
                     .ancestor(
                       of: find.byElementPredicate((e) => e == small),
                       matching: find.byType(
-                        chats == null ? BarRow : PlacedTitle,
+                        search == null ? BarRow : PlacedTitle,
                       ),
                     )
                     .first,
               );
-              final pieces = chats == null
+              final pieces = search == null
                   ? find.descendant(
                       of: find.byType(BarRow),
                       matching: find.byType(LayoutId),
                     )
                   : find.descendant(
-                      of: find.byType(ChatSearchBar),
+                      of: find.byType(TitleSearch),
                       matching: find.byType(GlassSurface),
                     );
               final buttons = [

@@ -2,12 +2,12 @@ use serde_json::{Map, Value, json};
 use wordperch_core::utf16;
 
 use super::Capability;
-use super::task::{Citation, Draft, StudyItem, StudySpec, TaskRequest};
+use super::task::{Citation, Draft, StudyItem, StudySpec, TaskRequest, Written};
 
 mod conversation;
 
 pub(crate) use conversation::KNOWN;
-use conversation::{CHAT_CHARS, CONVERSATION, chats, conversation, numbered, tools};
+use conversation::{CHAT_CHARS, chats, conversation, numbered, tools};
 
 pub const SINGLE: i64 = 600;
 const TEXT: usize = 1200;
@@ -31,6 +31,7 @@ pub struct RouterFormat {
     pub instruction: String,
     pub ask: Option<String>,
     pub schema: Option<Value>,
+    whole: bool,
     parse: Parse,
 }
 
@@ -76,7 +77,7 @@ impl RouterFormat {
     }
 
     pub fn instructions(&self, request: &TaskRequest) -> String {
-        if self.name == CONVERSATION {
+        if self.whole {
             return self.instruction.clone();
         }
         let sources = if request.tools.is_empty() {
@@ -97,7 +98,7 @@ impl RouterFormat {
     }
 
     pub fn prompt(&self, request: &TaskRequest) -> String {
-        if self.name == CONVERSATION {
+        if self.whole {
             return self.ask.clone().unwrap_or_default();
         }
         [
@@ -143,6 +144,9 @@ impl RouterFormat {
 
     pub fn of(request: &TaskRequest) -> Option<Self> {
         let n = request.passages.len();
+        if let Some(written) = &request.written {
+            return Some(form(written));
+        }
         if let Some(study) = &request.study {
             return if study.mode == request.task {
                 study_set(study, n)
@@ -263,11 +267,24 @@ fn single(
         instruction: instruction.to_owned(),
         ask: None,
         schema: Some(object_of(&[(first, string()), (quote, string())])),
+        whole: false,
         parse: Box::new(move |fields| {
             let t = text(fields, first, TEXT)?;
             let q = text(fields, quote, QUOTE)?;
             (!t.is_empty() && !q.is_empty()).then(|| make(t, q))
         }),
+    }
+}
+
+fn form(written: &Written) -> RouterFormat {
+    RouterFormat {
+        name: written.name,
+        budget: written.budget,
+        instruction: written.instructions.clone(),
+        ask: Some(written.prompt.clone()),
+        schema: Some(written.schema.clone()),
+        whole: true,
+        parse: Box::new(|fields| Some(Draft::Data(Value::Object(fields.clone())))),
     }
 }
 
@@ -298,6 +315,7 @@ fn answer(request: &TaskRequest, n: usize) -> RouterFormat {
             ("citations", many(&citation(n))),
             ("followUps", many(&string())),
         ])),
+        whole: false,
         parse: Box::new(move |fields| {
             let title = text(fields, "title", LINE).filter(|t| !t.is_empty())?;
             let because = text(fields, "because", TEXT).filter(|t| !t.is_empty())?;
@@ -333,6 +351,7 @@ fn entity(subject: &str, n: usize) -> RouterFormat {
             ("facts", many(&string())),
             ("citations", many(&citation(n))),
         ])),
+        whole: false,
         parse: Box::new(move |fields| {
             let name = text(fields, "name", LINE).filter(|t| *t == wanted)?;
             let description = text(fields, "description", TEXT).filter(|t| !t.is_empty())?;
@@ -377,6 +396,7 @@ fn word(request: &TaskRequest, word: &str) -> RouterFormat {
             ("translation", string()),
             ("sentence", string()),
         ])),
+        whole: false,
         parse: Box::new(move |fields| {
             let definition = text(fields, "definition", TEXT).filter(|t| !t.is_empty())?;
             let translation = text(fields, "translation", LINE)?;
@@ -462,6 +482,7 @@ fn study_set(spec: &StudySpec, n: usize) -> Option<RouterFormat> {
         ),
         ask: None,
         schema: Some(object_of(&[("items", many(&item))])),
+        whole: false,
         parse: Box::new(move |fields| study_items(fields, n, limit, explain, quiz, allowed)),
     })
 }
@@ -501,76 +522,4 @@ fn study_items(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn request(task: &str) -> TaskRequest {
-        TaskRequest::new("r1", task, vec!["The lamp was lit.".into(), "She left at dawn.".into()])
-    }
-
-    #[test]
-    fn explain_parses_only_its_own_fields() {
-        let format = RouterFormat::of(&request("explain")).unwrap();
-        assert_eq!(format.name, "explanation");
-        assert_eq!(
-            format.schema.as_ref().unwrap().to_string(),
-            r#"{"type":"object","properties":{"meaning":{"type":"string"},"evidence":{"type":"string"}},"required":["meaning","evidence"],"additionalProperties":false}"#
-        );
-        let draft = format.draft(r#"{"meaning":" Lit. ","evidence":"The lamp"}"#, "");
-        assert_eq!(
-            draft,
-            Some(Draft::Explanation {
-                meaning: "Lit.".into(),
-                evidence: "The lamp".into()
-            })
-        );
-        assert_eq!(format.draft(r#"{"meaning":"x","evidence":"y","more":1}"#, ""), None);
-        assert_eq!(format.draft(r#"{"meaning":"","evidence":"y"}"#, ""), None);
-    }
-
-    #[test]
-    fn answers_cite_passages_once_each() {
-        let mut ask = request("ask");
-        ask.question = Some("Who left?".into());
-        let format = RouterFormat::of(&ask).unwrap();
-        assert_eq!(format.ask.as_deref(), Some("Question: Who left?"));
-        let reply = r#"{"title":"She","subtitle":"","facts":[" a ",""],"because":"She left.","citations":[{"passage":2,"label":"dawn"},{"passage":"2","label":"again"}],"followUps":[]}"#;
-        let Some(Draft::Answer { facts, citations, .. }) = format.draft(reply, "") else {
-            panic!("no answer")
-        };
-        assert_eq!(facts, ["a"]);
-        assert_eq!(
-            citations,
-            [Citation {
-                passage: 1,
-                label: "dawn".into()
-            }]
-        );
-        ask.prose = true;
-        let prose = RouterFormat::of(&ask).unwrap();
-        assert!(prose.prose());
-        assert!(matches!(prose.draft("  [1] Yes. ", "why"), Some(Draft::Prose { text, .. }) if text == "[1] Yes."));
-    }
-
-    #[test]
-    fn a_quiz_set_needs_questions() {
-        let mut quiz = request("quiz");
-        quiz.study = Some(StudySpec {
-            mode: "quiz".into(),
-            count: 2,
-            lens: None,
-            depth: None,
-            focus: vec!["Context".into(), "Reasoning".into()],
-        });
-        let format = RouterFormat::of(&quiz).unwrap();
-        assert_eq!(format.budget, 530);
-        assert!(format.instruction.ends_with(
-            "Revisit these skills where they fit: Context, Reasoning. Every quote must be copied character for character. Use each kind only as listed."
-        ));
-        let good =
-            r#"{"items":[{"passage":1,"kind":"Context","point":"Lit","prompt":"What was lit?","quote":"lamp"}]}"#;
-        assert!(matches!(format.draft(good, ""), Some(Draft::StudySet(items)) if items.len() == 1));
-        let bad = r#"{"items":[{"passage":1,"kind":"Context","point":"Lit","prompt":"Lit.","quote":"lamp"}]}"#;
-        assert_eq!(format.draft(bad, ""), None);
-    }
-}
+mod tests;

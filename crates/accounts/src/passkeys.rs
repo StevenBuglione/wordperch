@@ -10,6 +10,7 @@ use serde_json::Value;
 use webauthn_rs::prelude::{
     DiscoverableAuthentication, Passkey, PasskeyRegistration, Url, Uuid, Webauthn, WebauthnBuilder,
 };
+use wordperch_accounts_api::local::Way;
 use wordperch_accounts_api::passkeys::{Ceremony, Confirmed, Passkeys, Proof};
 use wordperch_crypto::{password, tokens::verifier};
 use wordperch_store::{Sqlite, Store};
@@ -73,14 +74,8 @@ fn subject(db: &Connection, token: &str, now: i64) -> Result<String> {
 fn confirm(store: &Store, token: &str, secret: &str, now: i64) -> Result<(String, String)> {
     let (reader, username, encoded) = store.read(|db| -> Result<_> {
         let reader = subject(db, token, now)?;
-        let (name, encoded) = db
-            .query_row_cached(
-                "SELECT username,password_hash FROM reader_account WHERE principal_id=?",
-                [&reader],
-                |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
-            )
-            .optional()?
-            .ok_or(DENIED)?;
+        let name = local::username(db, &reader)?.ok_or(DENIED)?;
+        let encoded = local::ways::password(db, &reader)?.ok_or(DENIED)?;
         Ok((reader, name, encoded))
     })?;
     if secret.len() > 1024 || !password::matches(secret, Some(&encoded)) {
@@ -278,7 +273,7 @@ impl Passkeys<Sqlite> for Authenticator {
         let used = Assertion::verified(store, origin, state, credential)?;
         store.write(|tx| {
             used.record(tx, origin)?;
-            local::session(tx, &used.reader, now)
+            local::open_session(tx, &used.reader, now)
         })
     }
 
@@ -325,6 +320,7 @@ impl Passkeys<Sqlite> for Authenticator {
             if subject(tx, token, now)? != id {
                 return Err(DENIED);
             }
+            local::ways::may_remove(tx, &id, Way::Passkey)?;
             remove_all(tx, &id, now)
         })
     }

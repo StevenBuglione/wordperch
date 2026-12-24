@@ -1,4 +1,6 @@
-use crate::operations::{Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -12,7 +14,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The backups in the server's backup directory, whether one is running, and how the last restore went. An app polls this while the server restores and restarts.",
             ),
-            public: false,
+            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
             parameters: &[],
             body: None,
             responses: &[
@@ -48,7 +50,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Whose way of signing in would change if this backup were restored now, to show before the owner confirms. It needs the owner's signed-in session; an API key isn't enough.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -73,7 +75,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Deletes one backup for good. It needs the owner's signed-in session; an API key isn't enough. The backup being restored can't be deleted.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -111,7 +113,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Puts the server back to a backup. It first backs up what is there now, prepares the chosen backup while still serving, then restarts. Everyone stays signed in, and access taken away since the backup, such as a revoked key or a removed passkey, stays away. If any step fails, the server keeps what it had. It needs the owner's signed-in session; an API key isn't enough.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[
@@ -141,7 +143,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "What needs the owner: backups that fail, a nearly full disk, a library that doesn't answer, a plugin waiting for approval or a newer server version.",
             ),
-            public: false,
+            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
             parameters: &[],
             body: None,
             responses: &[
@@ -174,7 +176,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "snoozeServerAlert",
             summary: None,
             description: Some("Puts one alert off for three days. A problem that ends and begins again is told anew."),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[
@@ -203,7 +205,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The version this server runs and the newest one published, as the server last found out.",
             ),
-            public: false,
+            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
             parameters: &[],
             body: None,
             responses: &[

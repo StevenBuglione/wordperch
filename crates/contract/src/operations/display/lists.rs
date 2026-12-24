@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayReadingLists",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "book",
                 location: Location::Query,
@@ -45,7 +47,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayReadingList",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "list",
                 location: Location::Path,
@@ -79,7 +81,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayReorderUpNext",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -109,7 +111,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "listDisplayCredentials",
             summary: None,
             description: Some("On a paired TV, the reader's secrets without their values, to look at only."),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[

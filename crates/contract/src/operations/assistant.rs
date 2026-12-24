@@ -1,4 +1,4 @@
-use super::{Body, Display, Media, Method, Operation, PathItem, Schema, error, reply};
+use super::{Body, Display, Media, Method, Needs, Operation, PathItem, Permission, Schema, error, reply};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[PathItem {
@@ -9,7 +9,7 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
         id: "postAssistantTurns",
         summary: None,
         description: None,
-        public: false,
+        needs: Needs::Permission(Permission::UseAi),
         parameters: &[],
         body: Some(Body {
             required: true,

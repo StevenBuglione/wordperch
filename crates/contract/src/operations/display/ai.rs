@@ -1,5 +1,7 @@
 use super::NOT_ACCEPTABLE;
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -13,7 +15,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "The reader's AI tasks: running now, and the last seven days, newest first (#212). A paired TV sees its reader's tasks.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -43,7 +45,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "One NDJSON stream of the reader's tasks: a snapshot of what is running, then each change, step and piece of streamed answer, and a ping every 25 seconds. A paired TV sees its reader's tasks.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -71,7 +73,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readDisplayAiTask",
             summary: Some("One of the reader's tasks. A paired TV sees its reader's tasks."),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -109,7 +111,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "Stops one of the reader's tasks on the server, whatever its kind. The request that waits for it ends with ai_task_stopped. A task that already ended is returned as it is. A paired TV sees its reader's tasks.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -147,7 +149,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "The chat composer's model sheet (#211) for the paired TV's reader: the accounts and models offered, what each costs and where text goes, and the default per mode. Discovery sends no book text.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -177,7 +179,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "Stars models in the chat's model menu (#241): at most 24 of the reader's own accounts' models, listed first on every device.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -219,7 +221,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     "The reader's saved AI conversations (#211), pinned first, then the most recently used. A paired TV uses its reader's.",
                 ),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[
                     Parameter {
                         name: "book",
@@ -278,7 +280,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     "Starts a conversation in one mode, about a book the reader may open. A paired TV uses its reader's.",
                 ),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::UseAi),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -318,7 +320,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readDisplayAiThread",
                 summary: Some("A thread and its messages, oldest first. A paired TV uses its reader's."),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -352,7 +354,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     "Renames, pins, archives or picks the model for a thread. A paired TV uses its reader's.",
                 ),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -395,7 +397,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     "Deletes a thread and its messages, stopping an answer being written. A paired TV uses its reader's.",
                 ),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -427,7 +429,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "Saves the reader's message and starts its answer as an AI task named by the operation id. The answer arrives on the task stream as a message event. A retry with the same operation id is the same send; one answer is written at a time (ai_thread_busy). A paired TV uses its reader's.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -473,7 +475,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "Stops the answer being written in a thread; the thread saves that it was stopped. A paired TV uses its reader's.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,

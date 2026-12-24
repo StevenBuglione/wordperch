@@ -238,7 +238,6 @@ pub struct Environment {
     pub provider: Option<OidcSettings>,
     pub callback_base: String,
     pub allow_http: bool,
-    pub password_forced: bool,
 }
 
 impl Environment {
@@ -265,7 +264,6 @@ impl Environment {
             provider: environment_provider(var, &format!("{public}{base}"), allow_http)?,
             callback_base: format!("{callback_origin}{base}"),
             allow_http,
-            password_forced: var("WORDPERCH_PASSWORD_SIGN_IN").as_deref() == Some("on"),
         })
     }
 }
@@ -441,8 +439,6 @@ pub struct Setup {
     pub reader_groups: Vec<String>,
     pub redirect_uri: String,
     pub logout_uri: String,
-    pub password_sign_in: bool,
-    pub password_sign_in_forced: bool,
     pub groups: Vec<GroupPermission>,
 }
 
@@ -481,15 +477,8 @@ pub struct Checked {
     pub reader_groups: Vec<String>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PasswordChange {
-    pub on: bool,
-}
-
 pub trait Identity<D: Db> {
     fn provider(db: &D::Conn, env: &Environment, key: Option<&Aead>) -> Result<Option<OidcSettings>, D::Failure>;
-    fn password_sign_in(db: &D::Conn, env: &Environment, key: Option<&Aead>) -> Result<bool, D::Failure>;
     fn groups_valid(groups: &[GroupPermission]) -> bool;
     fn replace_groups(db: &D::Tx<'_>, groups: &[GroupPermission], now: i64) -> Result<(), D::Failure>;
     fn apply_groups(db: &D::Tx<'_>, principal: &str, groups: &[String], now: i64) -> Result<(), D::Failure>;
@@ -502,11 +491,4 @@ pub trait Identity<D: Db> {
     ) -> Result<Result<Checked, &'static str>, D::Failure>;
     fn save(db: &D::Tx<'_>, checked: &Checked, sealed: Option<&[u8]>, now: i64) -> Result<(), D::Failure>;
     fn remove(db: &D::Tx<'_>, env: &Environment) -> Result<Result<(), &'static str>, D::Failure>;
-    fn set_password_sign_in(
-        db: &D::Tx<'_>,
-        env: &Environment,
-        key: Option<&Aead>,
-        on: bool,
-    ) -> Result<Result<(), &'static str>, D::Failure>;
-    fn normal_email(raw: &str) -> Option<String>;
 }

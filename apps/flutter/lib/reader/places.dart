@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/reading_settings.dart' show ReadingWay;
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
@@ -71,23 +72,31 @@ Future<void> chapters(
   BuildContext context,
   ReadingSession r,
   Places places,
-  void Function(int, int) load, {
+  FutureOr<void> Function(int, int) load, {
   required bool offline,
   bool bookmarks = false,
   ContentsActs acts = (about: null, write: null),
 }) async {
   r.pause();
   unawaited(places.refresh());
-  final destination = displayOf(context).mobile
-      ? await showContents(
-          context,
-          r,
-          places,
-          offline: offline,
-          tab: bookmarks ? ContentsTab.bookmarks : ContentsTab.contents,
-          acts: acts,
-        )
-      : displayOf(context).readerChrome
+  if (displayOf(context).mobile) {
+    final place = await showContents(
+      context,
+      r,
+      places,
+      offline: offline,
+      tab: bookmarks ? ContentsTab.bookmarks : ContentsTab.contents,
+      acts: acts,
+    );
+    if (place == null || !context.mounted) return;
+    final (section, offset, way) = place;
+    await load(section, offset);
+    if (!context.mounted) return;
+    if (way == ReadingWay.listen && !r.listening) r.listen();
+    if (way == ReadingWay.page) r.mode(false);
+    return;
+  }
+  final destination = displayOf(context).readerChrome
       ? await showReadingIndex(
           context,
           r,
@@ -100,7 +109,7 @@ Future<void> chapters(
           _Contents(r, places, offline, bookmarks),
         );
   if (destination != null && context.mounted) {
-    load(destination.$1, destination.$2);
+    await load(destination.$1, destination.$2);
   }
 }
 

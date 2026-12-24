@@ -1,4 +1,4 @@
-use super::{Account, Admission, Aead, Result, Transaction, reader};
+use super::{Account, Aead, Result, Transaction, reader};
 use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::kavita::Kavita<Sqlite> for crate::Accounts {
@@ -11,18 +11,6 @@ impl wordperch_accounts_api::kavita::Kavita<Sqlite> for crate::Accounts {
         now: i64,
     ) -> Result<()> {
         super::attach(tx, aead, grant, link, now)
-    }
-
-    #[inline]
-    fn sign_in(
-        tx: &Transaction<'_>,
-        aead: &Aead,
-        key: &str,
-        account: &Account<'_>,
-        admission: Admission<'_>,
-        now: i64,
-    ) -> Result<String> {
-        super::sign_in(tx, aead, key, account, admission, now)
     }
 
     #[inline]

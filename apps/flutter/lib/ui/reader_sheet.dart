@@ -54,7 +54,7 @@ Future<T?> showReaderSheet<T>({
     clipBehavior: rounded ? Clip.antiAlias : Clip.none,
     barrierColor: showsBehind
         ? Colors.transparent
-        : AccessScope.opaque(context)
+        : AccessScope.opaque(context) && !(phone && barrierColor != null)
         ? tones.canvas.withValues(alpha: .94)
         : barrierColor ?? sheetBarrier,
     backgroundColor: backgroundColor,

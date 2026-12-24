@@ -48,6 +48,7 @@ enum SettingsRow {
 enum PhoneSetting {
   profile(SettingsRow.account),
   providerSignIn(SettingsRow.account),
+  password(SettingsRow.account),
   passkeys(SettingsRow.account),
   addSignIn(SettingsRow.account),
   appLock(SettingsRow.account),

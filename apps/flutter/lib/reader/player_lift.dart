@@ -177,6 +177,11 @@ class LiftedPlayer extends StatelessWidget {
     final carried = held?.carried ?? 1;
     final radius = held?.corner ?? math.min(24 + spread * 14, frame.top * .22);
     final player = item.player;
+    final around = Tones.of(context);
+    final night = around == Tones.contrast ? around : Tones.phoneDark;
+    final ink = held == null
+        ? Color.lerp(around.ink, night.ink, reveal)!
+        : night.ink;
     return ExcludeSemantics(
       child: ExcludeFocus(
         child: ListenableBuilder(
@@ -201,13 +206,16 @@ class LiftedPlayer extends StatelessWidget {
                       height: screen.height,
                       child: Opacity(
                         opacity: reveal * carried,
-                        child: BookLight(
-                          session,
-                          item.book,
-                          dim: .09,
-                          immersive: true,
-                          playing: player.playing,
-                          const SizedBox.expand(),
+                        child: ToneScope(
+                          night,
+                          child: BookLight(
+                            session,
+                            item.book,
+                            dim: .09,
+                            immersive: true,
+                            playing: player.playing,
+                            const SizedBox.expand(),
+                          ),
                         ),
                       ),
                     ),
@@ -227,8 +235,10 @@ class LiftedPlayer extends StatelessWidget {
                       children: [
                         LayoutId(
                           id: LiftPart.controls,
-                          child: FadedPicture(
-                            const Interval(.35, 1).transform(carried),
+                          child: _Inked(
+                            held == null ? ink : null,
+                            shown: const Interval(.35, 1).transform(carried),
+                            tones: night,
                             child: ListeningControls.lifting(
                               player,
                               title: item.book.title,
@@ -245,9 +255,9 @@ class LiftedPlayer extends StatelessWidget {
                           id: LiftPart.grip,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: Tones.of(
-                                context,
-                              ).ink.withValues(alpha: .42 * spread * expanded),
+                              color: ink.withValues(
+                                alpha: .42 * spread * expanded,
+                              ),
                               borderRadius: BorderRadius.circular(9),
                             ),
                           ),
@@ -276,6 +286,33 @@ class LiftedPlayer extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _Inked extends StatelessWidget {
+  const _Inked(
+    this.ink, {
+    required this.shown,
+    required this.tones,
+    required this.child,
+  });
+  final Color? ink;
+  final double shown;
+  final Tones tones;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final drawn = ToneScope(tones, child: child);
+    return FadedPicture(
+      shown,
+      child: ink == null
+          ? drawn
+          : ColorFiltered(
+              colorFilter: ColorFilter.mode(ink!, BlendMode.modulate),
+              child: drawn,
+            ),
     );
   }
 }

@@ -15,6 +15,7 @@ const MUSIC_THINKING_AND_BACKUPS_SINCE: i32 = 3;
 const VOICE_IN_FILES_SINCE: i32 = 4;
 const FOLDERS_SINCE: i32 = 4;
 const ALLOWANCES_SINCE: i32 = 4;
+const TOOL_RESULTS_SINCE: i32 = 6;
 
 pub const LIBRARY: &str = "library";
 pub const AGENT_HARNESS: &str = "agent-harness";
@@ -204,6 +205,10 @@ impl Declared<'_> {
         }
         if self.api_minor < ALLOWANCES_SINCE && self.harness.is_some_and(HarnessSpec::allows_tools) {
             out.push("$allowance in a harness protocol needs \"apiMinor\": 4".into());
+        }
+        let limits = self.harness.is_some_and(|harness| harness.tool_result_bytes.is_some());
+        if self.api_minor < TOOL_RESULTS_SINCE && limits {
+            out.push("harness.toolResultBytes needs \"apiMinor\": 6".into());
         }
         self.provided(&mut out);
         let asks = self.permissions.iter().any(|permission| permission == SERVICE);

@@ -524,6 +524,7 @@ class _GlassPainter {
     }
   }
 
+  static const _drawn = .4;
   static const _steps = [0.0, .1, .2, .35, .5, .7, 1.0];
 
   void _rim(
@@ -564,7 +565,7 @@ class _GlassPainter {
       ).createShader(box);
     }
 
-    final over = look.pale ? GlassForm.dayLineOver * .75 : 0.0;
+    final over = look.pale ? GlassForm.dayLineOver * _drawn : 0.0;
     for (var inside = .5; inside < 3; inside++) {
       final glow = GlassForm.glowAt(inside) * light;
       canvas.drawPath(
@@ -588,7 +589,7 @@ class _GlassPainter {
         ..strokeWidth = GlassForm.lineWidth / 2
         ..shader = around(
           const Color(0xff000000),
-          (across) => over + (GlassForm.line * .75 - over) * across,
+          (across) => over + (GlassForm.line * _drawn - over) * across,
           upright: false,
         ),
     );

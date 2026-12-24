@@ -63,9 +63,11 @@ fn tasks(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     for path in [base.to_owned(), format!("{base}/events"), format!("{base}/{}", ai(21))] {
         signed_out(cx, &Method::GET, &path, None)?;
-        cx.client
-            .send(Method::GET, As::Nobody, &path, None, &[NDJSON])?
-            .expect(406)?;
+        refused(
+            &cx.client.send(Method::GET, As::Nobody, &path, None, &[NDJSON])?,
+            401,
+            "sign_in_required",
+        )?;
     }
     cx.client
         .send(Method::GET, cx.reader(), base, None, &[NDJSON])?

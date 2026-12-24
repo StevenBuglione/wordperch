@@ -64,23 +64,12 @@ pub struct Access {
     pub libraries: Option<Vec<String>>,
 }
 
-impl Access {
-    pub fn may(&self, scope: Option<&str>) -> bool {
-        scope.is_some_and(|scope| self.scopes.iter().any(|s| s == scope))
-    }
-
-    pub fn owner(&self) -> bool {
-        self.principal.is_none() && self.scopes.iter().any(|s| s == "admin")
-    }
-}
-
 pub trait Keys<D: Db> {
     fn create(db: &D::Tx<'_>, principal: Option<&str>, input: &Input, now: i64) -> Result<Created, D::Failure>;
     fn list(db: &D::Conn, principal: Option<&str>, now: i64) -> Result<List, D::Failure>;
     fn revoke(db: &D::Tx<'_>, principal: Option<&str>, id: &str, now: i64) -> Result<(), D::Failure>;
     fn token_shaped(token: &str) -> bool;
     fn bearer(header: &str) -> Option<&str>;
-    fn scope_for(method: &str, path: &str) -> Option<&'static str>;
     fn authenticate(
         db: &D::Conn,
         token: &str,

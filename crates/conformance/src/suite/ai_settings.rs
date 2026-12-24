@@ -433,8 +433,8 @@ fn consent_refusals(cx: &Context<'_>, path: &str) -> anyhow::Result<()> {
         refused(
             &cx.client
                 .send(method.clone(), As::Cookie("wordperch-display=forged"), path, sent, &[])?,
-            403,
-            "ai_sign_in_on_tv",
+            401,
+            "sign_in_required",
         )?;
         refused(
             &cx.client

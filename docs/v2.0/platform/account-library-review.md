@@ -4,7 +4,7 @@
 
 ## Start with a reader
 
-1. Claim the installation using the one-time owner code. Create the first WordPerch account or go to **Administration → Readers and devices → Invite a WordPerch reader**. Send the username and one-time invitation privately. Existing users should follow [Upgrade an existing reader](independent-accounts.md) to keep their original reader ID.
+1. Claim the installation using the one-time owner code. Create the first WordPerch account or go to **Administration → Readers and devices → Invite a reader**. Send the username and one-time invitation privately. Existing users should follow [Upgrade an existing reader](independent-accounts.md) to keep their original reader ID.
 2. Use the site's own reader address in a browser. An HTTPS invitation can be opened with the phone camera or pasted into the installed reader's server field. Check the server address before entering credentials. The fragment prefills the invitation and is cleared in the web reader. It does not sign anyone in, pair a TV or choose a password. Enter the username, choose a password and store the recovery code safely. Treat an unused URL or screenshot as a secret.
 3. On an empty server, open Notebook right away. When a library becomes available, choose **Check library access**. The owner can open Administration and add books. Other readers can link only the sources made available to them.
 4. A TV shows a pairing code and waits for approval on a personal device. Check the address and device before approving. Keep provider credentials and administration on a personal screen.
@@ -13,7 +13,7 @@
 ## Manage access
 
 - **Owner** · Open **Administration → Libraries**. Choose [a WordPerch folder or a read-only root](folder-library.md), [Kavita](kavita-component.md) or an approved [Stump component](stump-component.md). A new additional remote connection checks an administrator credential during setup. Each reader supplies their own library key. An owner account alone grants no right to read another person's books.
-- **Reader** · Open **Settings → Library and server → Your libraries**. Choose the source, then **Connect**. Replace a rejected key for the same upstream account. Disconnecting removes the WordPerch link. Revoke the key separately at the provider when needed. Primary Kavita access is shown only when that server is configured. Removing it ends sessions based on that credential. Signing in with a WordPerch account keeps personal data accessible.
+- **Reader** · Open **Settings → Library and server → Your libraries**. Choose the source, then **Connect**. Replace a rejected key for the same upstream account. Disconnecting removes the WordPerch link. Revoke the key separately at the provider when needed. Primary Kavita access is shown only when that server is configured. Removing it takes its books off the reader's shelves and signs nobody out.
 - **Permissions** · Select a reader in **Readers and devices** and review access. Check the results with a restricted account. The catalog respects both WordPerch permissions and the upstream account.
 - **Files** · Review the upload inbox, file each item into a managed library and run a scan. Read-only sources remain read-only. Inspect the result before editing book details. For background work use **Jobs** to see progress, retry failed jobs and cancel supported tasks.
 - **Duplicates** · Order additional sources with the arrows or drag handle. Open **Review duplicates** to compare titles, authors and source names. Group matching books, keep them separate or undo an earlier decision. Separating a matched copy keeps its file. [Identity rules](library-identity.md) distinguish an edition from a copy.
@@ -31,7 +31,7 @@ Build Studio with `tools/dev/flutter-review build`. Use the generated Studio app
 | home | independent | Open Notebook from a reader with no books. Owner controls stay hidden. |
 | home | reconnect | Open Your libraries and choose Reconnect this library. A TV directs the reader to a personal device. |
 | adminLibraries | owner | Inspect a paused or unavailable provider, ordering and duplicate decisions. |
-| adminReaders | owner | Compare WordPerch invitations with legacy invitations. Open and dismiss the form. |
+| adminReaders | owner | Invite a reader and make a new sign-in code for an existing one. Open and dismiss the form. |
 | adminJobs | owner | Inspect work in progress, retry and cancellation. |
 | home | offline | Review the offline indicator and cached reading with high contrast. |
 
@@ -41,7 +41,7 @@ Repeat on `small`, `landscape`, `pad`, `tablet`, `android`, `slate`, `mini`, `la
 
 Use [the Rust environment](../../contributing/rust.md) and the isolated integration setup. Build the production client with `tools/dev/flutter-reader`. Run `tools/dev/flutter-review check` for widget, layout, accessibility and interaction coverage. The following scripts take disposable data and run against a local server.
 
-- `tests/integration/flutter_independent_accounts.py` exercises invitation links, a virtual browser authenticator, password recovery, revocation and migration.
+- `tests/integration/flutter_independent_accounts.py` exercises invitation links, a virtual browser authenticator, password recovery, revocation, a reader from before accounts, the admin's one-time code and a refused library key.
 - `tests/integration/flutter_library_recovery.py` checks a bad key, connection, revocation and re-link while preserving the reader session.
 - `tests/integration/flutter_folder_library.py` covers standalone upload, review, metadata editing, reader permissions and opening a book.
 - `tests/integration/unified_library.py` and `tests/integration/wasm_library.py` check copy continuity and the component lifecycle. The two adapter guides cover stock installations.

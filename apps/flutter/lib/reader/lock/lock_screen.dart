@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/app_lock.dart';
 import '../../domain/app_lock.dart';
 import '../../kit.dart';
+import '../../ui/haptics.dart';
 import '../account_controls.dart';
 import '../i18n/language.dart';
 import '../phone_sign_in.dart';
@@ -83,6 +84,7 @@ class _LockScreen extends State<LockScreen> with WidgetsBindingObserver {
     setState(() => problem = null);
     final answer = await keeper.unlock(password);
     if (!mounted || answer == LockAnswer.opened) return;
+    if (answer == LockAnswer.wrong) Haptics.warning();
     entry.currentState?.clear();
     await wait.check();
     if (!mounted) return;

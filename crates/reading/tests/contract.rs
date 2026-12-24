@@ -7,6 +7,7 @@ use wordperch_library_api::notes::{self, Draft, Note};
 use wordperch_library_api::shelves::{self, BooksChange, Listed, Shelf};
 use wordperch_reading::Reading;
 use wordperch_reading_api::library::Library;
+use wordperch_reading_api::position::{Position as _, Stopped};
 use wordperch_reading_api::reading_contract;
 use wordperch_store::{Error, Result, Sqlite, migrations};
 
@@ -21,6 +22,8 @@ INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext,
     ('other', 'source', 2, 'Bo', x'02', 1),
     ('previous', 'former', 3, 'Cy', x'03', 1);
 INSERT INTO library_series(id) VALUES('former-lantern'), ('lantern'), ('harbour');
+INSERT INTO library_copy(id, work_id, connection_id, upstream_series, upstream_chapter, link, linked_at) VALUES
+    ('former-lantern', 'former-lantern', 'former', '1', '1', 'origin', 0);
 INSERT INTO work_alias(alias, work_id) VALUES('former-lantern', 'lantern');
 INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES
     ('prior', 'former-lantern', 'sha-lantern', 'wp-epub-text-1'),
@@ -127,3 +130,29 @@ impl Library<Sqlite> for NoLibrary {
 }
 
 reading_contract!(Sqlite, Reading<NoLibrary>, fresh());
+
+#[test]
+fn a_reader_has_stopped_once_none_of_their_books_moved_for_a_while() {
+    let db = fresh();
+    let read = |reader: &str, edition: &str, at: i64| {
+        db.execute(
+            "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at)
+             VALUES(?1,?2,'c1.xhtml',4,1,?3)
+             ON CONFLICT DO UPDATE SET saved_at=?3",
+            rusqlite::params![reader, edition, at],
+        )
+        .unwrap()
+    };
+    let stopped = || Reading::<NoLibrary>::stopped(&db, 1_000, 5_000).unwrap();
+    assert_eq!(stopped(), []);
+    read("reader", "edition", 4_000);
+    read("other", "edition", 999);
+    let at_rest = Stopped {
+        reader: "reader".into(),
+        book: "lantern".into(),
+        at: 4_000,
+    };
+    assert_eq!(stopped(), [at_rest]);
+    read("reader", "prior", 5_001);
+    assert_eq!(stopped(), [], "another book is being read");
+}

@@ -138,6 +138,7 @@ impl PluggedProvider {
                 voices: voice.voices.clone(),
                 tools: true,
                 thinking: voice.thinking,
+                speaks_last: voice.terminal.is_some(),
                 ..Abilities::default()
             },
             provider: self.clone(),
@@ -151,7 +152,7 @@ fn rules(talk: &Conversation) -> String {
     format!("{}\n\n{LOOK}{earlier}\n", talk.instructions)
 }
 
-fn turn(reader: &str, talk: &Conversation, behind: Option<Behind>) -> Result<Turn, Failure> {
+fn turn(reader: &str, talk: &Conversation, behind: Option<Behind>, result_bytes: Option<u32>) -> Result<Turn, Failure> {
     let (reader, passage) = (reader.to_owned(), Some(talk.context.clone()));
     let Some(behind) = behind else {
         return Ok(Turn {
@@ -162,6 +163,8 @@ fn turn(reader: &str, talk: &Conversation, behind: Option<Behind>) -> Result<Tur
             live: None,
             passage,
             spoken: true,
+            bare: false,
+            result_bytes,
         });
     };
     Ok(Turn {
@@ -172,6 +175,8 @@ fn turn(reader: &str, talk: &Conversation, behind: Option<Behind>) -> Result<Tur
         live: Some(behind.tools),
         passage,
         spoken: true,
+        bare: false,
+        result_bytes,
     })
 }
 
@@ -289,7 +294,7 @@ impl PluggedVoice {
         let opened = inner.open(reader, false).await.map_err(shared)?;
         let signed_out = || Failure::new(Problem::SignedOut, format!("{name} is signed out"));
         let mut sandbox = opened.ok_or_else(signed_out)?;
-        let turn = turn(reader, &talk, behind)?;
+        let turn = turn(reader, &talk, behind, self.supplied().tool_result_bytes)?;
         let used = sharing(&turn);
         let tools = inner.hosting.desk.take_turn(&self.supplied().id, turn, used).await;
         let tools = tools.map_err(|refused| shared(unavailable(refused.message())))?;
