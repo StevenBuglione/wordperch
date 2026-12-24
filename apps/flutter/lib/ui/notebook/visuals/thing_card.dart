@@ -32,7 +32,7 @@ class ThingCard extends StatelessWidget {
 
   static const _most = 4;
 
-  TextStyle get _words => look.spoken(20);
+  TextStyle get _words => look.told(20);
 
   double _room(BuildContext context, double width) {
     final scaler = MediaQuery.textScalerOf(context);

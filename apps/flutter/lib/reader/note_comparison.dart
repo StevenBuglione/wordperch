@@ -79,7 +79,7 @@ class _NoteComparison extends State<NoteComparison> {
               text(
                 context.words.notesCompareIntro,
                 23,
-                book: true,
+                label: true,
                 lines: 5,
                 phone: PhoneText.lead,
               ),

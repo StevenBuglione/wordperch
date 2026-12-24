@@ -2,23 +2,31 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/notebook/block.dart';
 import '../../../kit.dart';
+import '../../../ui/adaptive.dart';
 import '../../../ui/cover_tint.dart';
 import '../../../ui/notebook/pen.dart';
 import '../../../ui/notebook/visuals/look.dart' show readableOn;
 import '../../i18n/language.dart';
 
 class PageLook {
-  PageLook(this.tone, this.tint, this.words, {required this.bold});
+  PageLook(
+    this.tone,
+    this.tint,
+    this.words, {
+    required this.bold,
+    required this.phone,
+  });
   final Tones tone;
   final CoverTint tint;
   final ReaderStrings words;
-  final bool bold;
+  final bool bold, phone;
 
   factory PageLook.of(BuildContext context, CoverTint tint) => PageLook(
     Tones.of(context),
     tint,
     context.words,
     bold: MediaQuery.boldTextOf(context),
+    phone: displayOf(context).mobile,
   );
 
   Color get glow => tone == Tones.contrast ? tone.accent : tint.start;
@@ -48,10 +56,10 @@ class PageLook {
     ).copyWith(fontStyle: FontStyle.italic),
     LineKind.prompt => type(
       22,
-      book: true,
+      book: !phone,
       height: 1.14,
       tracking: -.3,
-      weight: bold ? FontWeight.w600 : FontWeight.w400,
+      weight: bold || phone ? FontWeight.w600 : FontWeight.w400,
       color: tone.ink,
       optical: true,
     ),
@@ -67,10 +75,10 @@ class PageLook {
 
   TextStyle get title => type(
     34,
-    book: true,
+    book: !phone,
     height: 1.05,
     tracking: -.9,
-    weight: bold ? FontWeight.w700 : FontWeight.w500,
+    weight: bold || phone ? FontWeight.w700 : FontWeight.w500,
     color: tone.ink,
     optical: true,
   );

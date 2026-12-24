@@ -76,7 +76,11 @@ class PageLook {
                 'words',
                 '${_short(style?.fontSize ?? 14)} '
                     'w${style?.fontWeight?.value ?? 400} '
-                    '${family.contains('News') ? 'book' : 'interface'}',
+                    '${!family.contains('News')
+                        ? 'interface'
+                        : style?.fontStyle == FontStyle.italic
+                        ? 'book slanted'
+                        : 'book'}',
                 words.length > 28 ? words.substring(0, 28) : words,
               );
               if (style?.color case final color?) {

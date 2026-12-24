@@ -341,7 +341,10 @@ class _NotesHomeState extends State<NotesHome> {
                       textAlign: TextAlign.center,
                       style: type(
                         28,
-                        book: true,
+                        book: !displayOf(context).mobile,
+                        weight: displayOf(context).mobile
+                            ? FontWeight.w700
+                            : null,
                         height: 1.12,
                         tracking: -.6,
                         color: tone.ink,
@@ -445,7 +448,8 @@ class _NotesHomeState extends State<NotesHome> {
               textAlign: TextAlign.center,
               style: type(
                 34,
-                book: true,
+                book: !displayOf(context).mobile,
+                weight: displayOf(context).mobile ? FontWeight.w700 : null,
                 height: 1.1,
                 tracking: -.7,
                 color: Tones.of(context).ink,

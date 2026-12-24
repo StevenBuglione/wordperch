@@ -127,7 +127,7 @@ class _AnswerSheetState extends State<_AnswerSheet> {
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(UiEdge.page, 2, UiEdge.page, 18),
         sliver: SliverToBoxAdapter(
-          child: text(widget.block.text, 22, book: true, height: 1.16),
+          child: text(widget.block.text, 22, label: true, height: 1.16),
         ),
       ),
       SliverPadding(
