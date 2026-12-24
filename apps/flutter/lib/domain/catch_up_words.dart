@@ -6,7 +6,9 @@ class CatchUpWords {
   String stopped(int chapter, String away) =>
       'You stopped in Chapter $chapter, ${away.toLowerCase()} ago';
   String get ask => 'Catch me up';
-  String get about => 'Where you are and what’s still open';
+  String about({required bool ideas}) => ideas
+      ? 'Where you are, what to have in mind and what’s still open'
+      : 'Where you are, who’s in this scene and what’s still open';
   String aboutPlain({required bool marked}) => marked
       ? 'The last lines you read and what you highlighted'
       : 'The last lines you read';

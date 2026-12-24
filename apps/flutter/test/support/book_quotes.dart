@@ -2,7 +2,10 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:wordperch_playground/domain/catch_up.dart';
+import 'package:wordperch_playground/studio/catch_up/chapter_end.dart';
 import 'package:wordperch_playground/studio/catch_up/edition.dart';
+import 'package:wordperch_playground/studio/catch_up/novel.dart';
+import 'package:wordperch_playground/studio/catch_up/talks.dart';
 
 String plainWords(String text) => text
     .replaceAll('_', '')
@@ -23,6 +26,12 @@ List<BookLine> quotesOf(CatchUpBook book) {
     for (final item in [...story.open, ...story.present, ...story.path])
       item.from,
     ...story.marked,
+    ...book == novelReturn
+        ? [...?spokenLines['novel'], wickham.from, wickham.settled]
+        : [
+            ...?spokenLines['science'],
+            for (final kept in originLines) kept.line,
+          ],
   ];
 }
 

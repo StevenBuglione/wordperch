@@ -5,7 +5,7 @@ import '../reading_session.dart';
 typedef ProposedMiddles =
     ({Widget? top, Widget? bottom}) Function(ReadingSession reader);
 
-typedef ProposedEnd = Widget Function(ReadingSession reader, int section);
+typedef ProposedEnd = Widget? Function(ReadingSession reader, int section);
 
 class MiddleProposal extends InheritedWidget {
   const MiddleProposal(

@@ -5,7 +5,9 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/haptics.dart';
+import 'chapter_foot.dart';
 import 'components.dart';
+import 'corners/middle_proposal.dart';
 import 'display_options.dart';
 import 'i18n/language.dart';
 import 'kept_place.dart';
@@ -242,6 +244,12 @@ class BookTurnerState extends State<BookTurner> {
             : null,
       ),
     );
+    final foot = end < layout.source.length
+        ? null
+        : MiddleProposal.endOf(context, r, leaf.section);
+    if (foot != null) {
+      return ChapterFoot(height: layout.size.height, text: text, foot: foot);
+    }
     return SingleChildScrollView(
       primary: false,
       physics: const NeverScrollableScrollPhysics(),
