@@ -7,18 +7,17 @@ class SeriesPlace extends StatelessWidget {
   final SeriesVolume volume;
   final Widget child;
 
-  static Rect? onScreen(BuildContext within, {String? book, num? number}) {
-    Rect? found;
+  static final awaited = ValueNotifier<String?>(null);
+
+  static Element? find(BuildContext within, {String? book, num? number}) {
+    Element? found;
     void look(Element element) {
       if (found != null) return;
       final widget = element.widget;
       if (widget is SeriesPlace &&
           (book != null && widget.volume.book?.id == book ||
               number != null && widget.volume.number == number)) {
-        final box = element.renderObject;
-        if (box is RenderBox && box.attached && box.hasSize) {
-          found = box.localToGlobal(Offset.zero) & box.size;
-        }
+        if (rectOf(element) != null) found = element;
         return;
       }
       element.visitChildElements(look);
@@ -28,6 +27,35 @@ class SeriesPlace extends StatelessWidget {
     return found;
   }
 
+  static Rect? rectOf(BuildContext place) {
+    final box = place.mounted ? place.findRenderObject() : null;
+    return box is RenderBox && box.attached && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+  }
+
+  static Rect? onScreen(BuildContext within, {String? book, num? number}) =>
+      switch (find(within, book: book, number: number)) {
+        final place? => rectOf(place),
+        null => null,
+      };
+
   @override
-  Widget build(BuildContext context) => child;
+  Widget build(BuildContext context) => AwaitedCover(volume.book?.id, child);
+}
+
+class AwaitedCover extends StatelessWidget {
+  const AwaitedCover(this.book, this.child, {super.key});
+  final String? book;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: SeriesPlace.awaited,
+    child: child,
+    builder: (context, flying, child) => Visibility.maintain(
+      visible: flying == null || flying != book,
+      child: child!,
+    ),
+  );
 }

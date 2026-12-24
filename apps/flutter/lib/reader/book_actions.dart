@@ -8,6 +8,7 @@ import '../kit.dart';
 import '../ui/glass_menu.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
+import 'adding/desk.dart';
 import 'collections/membership.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -118,6 +119,7 @@ class _BookActions extends State<BookActions> {
     final next = marks['next'] == true;
     final finished = marks['finished'] == true;
     final preview = widget.preview;
+    final added = widget.session.adding?.ofBook(widget.book.id);
     final manage = !widget.session.api.isDisplay;
     final ratings = {
       'loved': w.libraryFinishedLoved,
@@ -160,6 +162,15 @@ class _BookActions extends State<BookActions> {
                       Icons.playlist_add_check,
                     ),
                   ],
+                ),
+              if (added case final item? when !preview)
+                GlassMenuItem(
+                  () => AddingDesk.inBook(
+                    widget.session,
+                    widget.session.adding!,
+                  ).details(context, item),
+                  w.addingDetails,
+                  Icons.info_outline,
                 ),
               if (!preview) ...[
                 GlassMenuItem.submenu(

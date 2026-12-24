@@ -197,8 +197,13 @@ class _FrontLibraryState extends State<FrontLibrary> {
       ),
   ];
 
-  List<Widget> _away(LibraryShelf shelf, Object problem) => [
+  List<Widget> get _above => [
     gap(10),
+    if (widget.above case final card?) ...[card, gap(12)],
+  ];
+
+  List<Widget> _away(LibraryShelf shelf, Object problem) => [
+    ..._above,
     Notice(humanError(problem), retry: _load),
     gap(28),
     FrontHeading(context.words.libraryOnThisPhone),
@@ -209,15 +214,19 @@ class _FrontLibraryState extends State<FrontLibrary> {
     final words = context.words;
     if (shelf.total == 0) {
       return [
-        EmptyShelf(widget.session, add: widget.add, arriving: shelf.arriving),
+        if (widget.above == null)
+          EmptyShelf(widget.session, add: widget.add, arriving: shelf.arriving)
+        else
+          ..._above,
+        if (widget.above != null)
+          if (shelf.arriving case final late?) LateLine(late),
       ];
     }
     if (shelf.away case final problem?) return _away(shelf, problem);
     final count = grouped(context, shelf.total);
     return [
-      gap(10),
+      ..._above,
       if (shelf.arriving case final late?) LateLine(late),
-      if (widget.above case final card?) ...[card, gap(12)],
       if (!shelf.isSmall) ...[
         if (shelf.partial)
           const _Waiting()
@@ -318,7 +327,7 @@ class _FrontLibraryState extends State<FrontLibrary> {
   Widget _page(List<Widget> body, LibraryShelf? found, {required bool whole}) {
     return ReachTop(
       heading: _LibraryTop(
-        add: whole ? widget.add : null,
+        add: whole || widget.above != null ? widget.add : null,
         sort: whole
             ? _Arrange(
                 sort,
