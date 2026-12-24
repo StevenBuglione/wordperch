@@ -190,7 +190,7 @@ class ToldLine extends StatelessWidget {
           TextSpan(text: told.before),
           TextSpan(text: told.place, style: style(FontWeight.w600)),
           TextSpan(text: told.after),
-          if (told.place.isNotEmpty) ...[
+          if (told.place.isNotEmpty && !largeText(context)) ...[
             const TextSpan(text: '\u2060'),
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,

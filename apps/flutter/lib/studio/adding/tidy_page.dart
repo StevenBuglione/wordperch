@@ -98,13 +98,27 @@ class _FixCard extends StatelessWidget {
       children: [
         text(fix.ask, 20, weight: FontWeight.w700, tracking: -.5),
         gap(16),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 14,
-          children: [
-            for (final side in fix.sides) Expanded(child: _side(context, side)),
-          ],
-        ),
+        if (largeText(context))
+          for (final side in fix.sides)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                spacing: 16,
+                children: [
+                  SeatedCover(side.books.first, 96),
+                  Expanded(child: _name(context, side)),
+                ],
+              ),
+            )
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 14,
+            children: [
+              for (final side in fix.sides)
+                Expanded(child: _side(context, side)),
+            ],
+          ),
         gap(14),
         text(fix.why, 15, color: quiet(context), tracking: -.2),
         gap(16),
@@ -133,6 +147,13 @@ class _FixCard extends StatelessWidget {
         ),
       ),
       gap(9),
+      _name(context, side),
+    ],
+  );
+
+  Widget _name(BuildContext context, Side side) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
       text(
         side.name,
         17,

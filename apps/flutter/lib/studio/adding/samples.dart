@@ -24,6 +24,7 @@ final ledger = _bare('household_ledger_v3', '', 60);
 final henley = _bare('Poems', 'W. E. Henley', 130);
 final owen = _bare('Poems', 'Wilfred Owen', 80);
 final seeger = _bare('Poems', 'Alan Seeger', 140);
+final lowWater = _bare('Low Water', 'Joan Parkes', 290);
 final locked = _bare('Harbour Watch', '', 0);
 final paperTorn = _bare('The Yellow Wallpaper', 'Charlotte Perkins Gilman');
 final paperWindow = _bare('The Yellow Wallpaper', 'Charlotte Perkins Gilman');
@@ -115,7 +116,7 @@ const cloths = <String, int>{
   'The Idiot': 1,
   'household_ledger_v3': 6,
 };
-final _found = {henley: 0, owen: 4, seeger: 3};
+final _found = {henley: 0, owen: 4, seeger: 3, lowWater: 6};
 
 Future<Jackets> addingJackets() async {
   final all = await Jackets.load();
@@ -263,18 +264,17 @@ final whichAuthor = Arrival(
   Coming.asking,
   file: 'small-hours.epub',
   book: smallHours,
-  question: const Question(
+  question: Question(
     About.author,
     'Is J. Park one of these?',
     'You have two writers it could be.',
     [
-      Choice('Jo Park', 'After Rain', [afterRain]),
-      Choice('Lena Park', 'The Blue Room', [blueRoom]),
+      const Choice('Jo Park', 'After Rain', [afterRain]),
+      const Choice('Lena Park', 'The Blue Room', [blueRoom]),
     ],
     typed: 'J. Park',
     found: [
-      Choice('Jo Park', '2 books', [afterRain]),
-      Choice('Lena Park', '1 book', [blueRoom]),
+      Choice('Joan Parkes', '1 book', [lowWater]),
     ],
   ),
 );

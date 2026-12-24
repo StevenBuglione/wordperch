@@ -67,6 +67,15 @@ class _QuestionBodyState extends State<QuestionBody> {
     );
   }
 
+  (String, String) get _words => switch (widget.question) {
+    final asked when !searching => (asked.ask, asked.clue),
+    Question(about: About.author, :final typed) => (
+      'Who is $typed?',
+      'Look among your authors.',
+    ),
+    Question(:final ask) => (ask, 'Look by title, author or ISBN.'),
+  };
+
   Widget _head(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: 14,
@@ -77,19 +86,14 @@ class _QuestionBodyState extends State<QuestionBody> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             text(
-              widget.question.ask,
+              _words.$1,
               20,
               weight: FontWeight.w700,
               tracking: -.5,
               height: 1.16,
             ),
             gap(4),
-            text(
-              widget.question.clue,
-              15,
-              color: quietOnTint(context),
-              tracking: -.2,
-            ),
+            text(_words.$2, 15, color: quietOnTint(context), tracking: -.2),
           ],
         ),
       ),

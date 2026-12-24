@@ -35,12 +35,12 @@ class SlotJourneyState extends State<SlotJourney>
     with TickerProviderStateMixin {
   late final trip = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1500),
+    duration: const Duration(milliseconds: 1700),
   )..addStatusListener(_arrived);
   late final scroll = ScrollController(initialScrollOffset: widget.stop);
   late final room = CurvedAnimation(
     parent: trip,
-    curve: const Interval(.42, .8, curve: Curves.easeInOutCubic),
+    curve: const Interval(.54, .88, curve: Curves.easeInOutCubic),
   );
   final _sheet = GlobalKey(), _card = GlobalKey(), _spot = GlobalKey();
   Rect? _from;
@@ -84,7 +84,7 @@ class SlotJourneyState extends State<SlotJourney>
         animation: trip,
         child: _library(),
         builder: (context, library) =>
-            Visibility.maintain(visible: trip.value < .3, child: library!),
+            Visibility.maintain(visible: trip.value < .28, child: library!),
       ),
       if (_from != null) ...[
         AnimatedBuilder(
@@ -97,7 +97,7 @@ class SlotJourneyState extends State<SlotJourney>
             child: FrontSeriesPage(widget.series, scroll: scroll),
           ),
           builder: (context, page) =>
-              Visibility.maintain(visible: trip.value >= .3, child: page!),
+              Visibility.maintain(visible: trip.value >= .28, child: page!),
         ),
         if (!landed) ...[
           _veil(),
@@ -138,7 +138,7 @@ class SlotJourneyState extends State<SlotJourney>
       ),
       builder: (context, wash) {
         final t = trip.value;
-        final seen = t < .3 ? t / .3 : 1 - (t - .3) / .26;
+        final seen = t < .28 ? t / .28 : 1 - (t - .5) / .2;
         return Opacity(opacity: seen.clamp(0, 1), child: wash);
       },
     ),
