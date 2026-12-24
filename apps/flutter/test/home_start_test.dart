@@ -8,6 +8,7 @@ import 'package:wordperch_playground/reader/device_style.dart';
 import 'package:wordperch_playground/reader/home_outline.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/owner_page.dart';
+import 'package:wordperch_playground/ui/typography.dart';
 
 import 'support/phone_tour.dart';
 
@@ -18,12 +19,8 @@ void main() {
     of: find.byType(HomeOutline),
     matching: find.byType(Container),
   );
-  Finder title() => find.descendant(
-    of: find.byWidgetPredicate(
-      (widget) => widget is Semantics && (widget.properties.header ?? false),
-    ),
-    matching: find.text('Home'),
-  );
+  Finder title() =>
+      find.descendant(of: find.byType(PhoneTitle), matching: find.text('Home'));
 
   setUpAll(PhoneTour.loadFonts);
 
