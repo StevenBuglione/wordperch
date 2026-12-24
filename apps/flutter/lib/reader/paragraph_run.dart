@@ -101,7 +101,10 @@ class ParagraphRun {
         build.replace(
           block.start,
           gap == 0 ? '' : '\n',
-          base.copyWith(height: gap),
+          base.copyWith(
+            height: gap,
+            leadingDistribution: TextLeadingDistribution.proportional,
+          ),
         );
       }
       for (final (at, room) in shape.leads(index)) {
@@ -111,7 +114,7 @@ class ParagraphRun {
       }
       write(math.min(block.end, end));
     }
-    if (build.cursor < end) build.append(end);
+    if (build.cursor < end) build.replace(end, '', base);
     return ParagraphRun._(
       TextSpan(style: base, children: build.pieces),
       build.changes,

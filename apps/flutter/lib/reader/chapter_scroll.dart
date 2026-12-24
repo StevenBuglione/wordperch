@@ -37,7 +37,10 @@ class _ChapterScroll extends State<ChapterScroll> {
   final center = GlobalKey();
   late final geometry = widget.layout.geometry;
   late final origin = geometry.indexAt(widget.location);
-  late final base = geometry.part(origin)!.top;
+  late final base = () {
+    final first = geometry.part(origin)!;
+    return first.top - first.lead;
+  }();
   late final scroll = ScrollController(
     initialScrollOffset:
         (widget.showContext
@@ -135,9 +138,12 @@ class _ChapterScroll extends State<ChapterScroll> {
   Widget? tile(int i) {
     final part = geometry.part(i);
     if (part == null) return null;
-    return SizedBox(
-      height: part.height,
-      child: widget.surface(part.start, part.end),
+    return Padding(
+      padding: EdgeInsets.only(top: part.lead),
+      child: SizedBox(
+        height: part.height,
+        child: widget.surface(part.start, part.end),
+      ),
     );
   }
 

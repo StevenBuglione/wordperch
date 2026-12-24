@@ -23,8 +23,6 @@ import 'passage_tools.dart';
 import 'player_pull.dart';
 import 'reading_session.dart';
 
-const _measuredLines = StrutStyle(fontSize: 1, height: 1);
-
 class PageBody extends StatefulWidget {
   const PageBody(
     this.reader,
@@ -391,7 +389,7 @@ class _PageBody extends State<PageBody> {
                             ? r.text.substring(from, to)
                             : null,
                         style: current.style,
-                        strutStyle: _measuredLines,
+                        strutStyle: PageLayout.drawnLines,
                         textAlign: look.justify
                             ? TextAlign.justify
                             : TextAlign.start,
