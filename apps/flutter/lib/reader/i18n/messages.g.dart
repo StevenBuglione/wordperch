@@ -782,7 +782,7 @@ class ReaderStrings {
   String get adminYourKeys => _language == 'es' ? "Tus claves" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ķéýš ŏñé⟧" : "Your keys";
   String get adminYourProvider => _language == 'es' ? "tu proveedor" : kDebugMode && _language == 'en-XA' ? "⟦ýöûŕ þŕöʋîđéŕ ŏñé⟧" : "your provider";
   String get adminYourSchedules => _language == 'es' ? "Tus programaciones" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ šçĥéđûļéš ŏñé⟧" : "Your schedules";
-  String get agentAccessAllow => _language == 'es' ? "Permitir" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ŏñ⟧" : "Allow";
+  String get agentAccessAllow => _language == 'es' ? "Dejar entrar" : kDebugMode && _language == 'en-XA' ? "⟦Ļéţ îţ îñ ŏñé⟧" : "Let it in";
   String agentAccessAllowed(Object? v1) => _language == 'es' ? "$v1 puede cuidar de tu servidor." : kDebugMode && _language == 'en-XA' ? "⟦$v1 çåñ ļööķ åƒţéŕ ýöûŕ šéŕʋéŕ. ŏñé ţŵŏ⟧" : "$v1 can look after your server.";
   String get agentAccessCan => _language == 'es' ? "Puede" : kDebugMode && _language == 'en-XA' ? "⟦Îţ çåñ ŏñ⟧" : "It can";
   String get agentAccessCanLibraries => _language == 'es' ? "Cambiar tus bibliotecas y la página de inicio" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝé ýöûŕ ļîƀŕåŕîéš åñđ ţĥé ĥöɱé þåĝé ŏñé ţŵŏ ţĥŕé⟧" : "Change your libraries and the home page";
@@ -798,8 +798,8 @@ class ReaderStrings {
   String get agentAccessEnterCode => _language == 'es' ? "Un agente en otro ordenador puede cuidar de este servidor durante un tiempo. Escribe el código que te muestra." : kDebugMode && _language == 'en-XA' ? "⟦Åñ åĝéñţ öñ åñöţĥéŕ çöɱþûţéŕ çåñ ļööķ åƒţéŕ ţĥîš šéŕʋéŕ ƒöŕ å ŵĥîļé. Éñţéŕ ţĥé çöđé îţ šĥöŵš ýöû. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧" : "An agent on another computer can look after this server for a while. Enter the code it shows you.";
   String get agentAccessFor => _language == 'es' ? "Durante" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöŕ ŏ⟧" : "For";
   String get agentAccessNoneWaiting => _language == 'es' ? "Ningún agente espera con ese código. Pídele uno nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Ñö åĝéñţ îš ŵåîţîñĝ ŵîţĥ ţĥåţ çöđé. Åšķ îţ ƒöŕ å ñéŵ öñé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "No agent is waiting with that code. Ask it for a new one.";
-  String get agentAccessOnlyIfYours => _language == 'es' ? "Permítelo solo si has iniciado tú este agente." : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ îţ öñļý îƒ ýöû šţåŕţéđ ţĥîš åĝéñţ ýöûŕšéļƒ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Allow it only if you started this agent yourself.";
-  String get agentAccessRefuse => _language == 'es' ? "No permitir" : kDebugMode && _language == 'en-XA' ? "⟦Đöñ’ţ åļļöŵ ŏñé⟧" : "Don’t allow";
+  String get agentAccessOnlyIfYours => _language == 'es' ? "Déjalo entrar solo si has iniciado tú este agente." : kDebugMode && _language == 'en-XA' ? "⟦Ļéţ îţ îñ öñļý îƒ ýöû šţåŕţéđ ţĥîš åĝéñţ ýöûŕšéļƒ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Let it in only if you started this agent yourself.";
+  String get agentAccessRefuse => _language == 'es' ? "No dejar entrar" : kDebugMode && _language == 'en-XA' ? "⟦Đöñ’ţ ļéţ îţ îñ ŏñé⟧" : "Don’t let it in";
   String get agentAccessTitle => _language == 'es' ? "Dejar entrar a un agente de IA" : kDebugMode && _language == 'en-XA' ? "⟦Ļéţ åñ ÅÎ åĝéñţ îñ ŏñé ţ⟧" : "Let an AI agent in";
   String get agentAccess_7Days => _language == 'es' ? "7 días" : kDebugMode && _language == 'en-XA' ? "⟦7 đåýš ŏñ⟧" : "7 days";
   String agoDays(int count, Object? v1) => _language == 'es' ? (count == 1 ? "hace $v1 día" : "hace $v1 días") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 đåý åĝö ŏñ⟧" : "⟦$v1 đåýš åĝö ŏñé⟧") : (count == 1 ? "$v1 day ago" : "$v1 days ago");

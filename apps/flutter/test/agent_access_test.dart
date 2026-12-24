@@ -97,7 +97,7 @@ void main() {
       expect(find.textContaining('Its access ends on'), findsOne);
       expect(find.text('Open anyone’s books, notes or chats'), findsOne);
       expect(await _keys(tour), isEmpty, reason: 'looking allows nothing');
-      await tour.tap('Allow');
+      await tour.tap('Let it in');
       expect(find.byType(AgentApprovalPage), findsNothing);
       final key = (await _keys(tour)).single;
       expect(key['label'], 'Agent on study');
@@ -108,7 +108,7 @@ void main() {
   testWidgets('an agent that is turned away gets nothing', (tester) async {
     await PhoneTour.run(tester, screen: _phone, (tour) async {
       await _open(tour, 'BCDF2345');
-      await tour.tap('Don’t allow');
+      await tour.tap('Don’t let it in');
       expect(find.byType(AgentApprovalPage), findsNothing);
       expect(await _keys(tour), isEmpty);
     });

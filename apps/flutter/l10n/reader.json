@@ -5712,8 +5712,8 @@
     "es": "%1$s puede cuidar de tu servidor."
   },
   "agentAccessOnlyIfYours": {
-    "en": "Allow it only if you started this agent yourself.",
-    "es": "Permítelo solo si has iniciado tú este agente."
+    "en": "Let it in only if you started this agent yourself.",
+    "es": "Déjalo entrar solo si has iniciado tú este agente."
   },
   "agentAccessCan": {
     "en": "It can",
@@ -5760,11 +5760,11 @@
     "es": "Su acceso termina el %1$s. Puedes quitarlo antes en Claves de API."
   },
   "agentAccessAllow": {
-    "en": "Allow",
-    "es": "Permitir"
+    "en": "Let it in",
+    "es": "Dejar entrar"
   },
   "agentAccessRefuse": {
-    "en": "Don’t allow",
-    "es": "No permitir"
+    "en": "Don’t let it in",
+    "es": "No dejar entrar"
   }
 }
