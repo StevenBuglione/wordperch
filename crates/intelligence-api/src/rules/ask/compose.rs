@@ -202,7 +202,7 @@ impl Pending {
         let mut order: Vec<(usize, Span)> = Vec::new();
         let renumbered = spaced.replace(&joined, |m| {
             let i: usize = string(m.group(&joined, 2)).parse().unwrap_or(0);
-            let claim = said.next().map(Vec::as_slice).unwrap_or_default();
+            let claim = said.next().map_or(&[][..], Vec::as_slice);
             let Some(p) = i.checked_sub(1).and_then(|i| self.passages.get(i)) else {
                 return Vec::new();
             };
