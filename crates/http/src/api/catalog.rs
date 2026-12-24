@@ -4,7 +4,7 @@ mod components;
 pub(super) mod native;
 mod refresh;
 mod sources;
-pub(super) use arriving::{FirstSync, Silent, arriving, out_of_reach, unanswered};
+pub(super) use arriving::{FirstSync, Reach, Silent, arriving, out_of_reach, unanswered};
 pub(super) use components::{connection, endpoint, plugin_of, present};
 use refresh::refresh;
 pub(super) use sources::{available, borrowed_books, combined};
@@ -192,7 +192,7 @@ pub(super) use scheduled::{for_agent, on_behalf, scheduled};
 pub(super) struct Upstream<K> {
     pub(super) source: Reader,
     pub(super) others: Vec<query::Scope>,
-    pub(super) missed: Vec<String>,
+    pub(super) missed: Vec<(String, Reach)>,
     pub(super) kavita: K,
     pub(super) key: Zeroizing<String>,
     pub(super) libraries: Vec<(String, String)>,

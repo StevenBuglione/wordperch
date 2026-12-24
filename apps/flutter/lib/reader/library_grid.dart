@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
-import '../data/api/models.g.dart' show Arriving;
+import '../data/arrival.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/offline/saved_copy.dart';
@@ -52,7 +52,7 @@ class _LibraryGrid extends State<LibraryGrid> {
   int? shelfCount, listCount, savedCount;
   Map<String, int> counts = {};
   Json? syncing;
-  Arriving? arriving;
+  Arrival? arriving;
   int? total, listed;
 
   Future<void> facets() async {
@@ -302,7 +302,13 @@ class _LibraryGrid extends State<LibraryGrid> {
       }
       cursor = next;
     } on Object catch (e) {
-      if (version == generation) problem = e;
+      if (version == generation) {
+        if (e is ApiFailure && e.libraryAway && books.isEmpty && !grouping) {
+          arriving = Arrival.slow;
+        } else {
+          problem = e;
+        }
+      }
     } finally {
       if (mounted && version == generation) setState(() => loading = false);
     }
@@ -397,7 +403,7 @@ class _LibraryGrid extends State<LibraryGrid> {
             ? arriving != null
                   ? Notice(
                       arrivingTitle(context.words, arriving!),
-                      retry: arriving == Arriving.loading ? null : load,
+                      retry: arriving!.isLoading ? null : load,
                     )
                   : Notice(context.words.notesNoBooks)
             : more && cursor != null
@@ -576,7 +582,6 @@ class _LibraryGrid extends State<LibraryGrid> {
           else
             results(d),
           if (books.isEmpty &&
-              (!loading || arriving != null) &&
               problem == null &&
               status == 'all' &&
               !widget.session.offline)
@@ -590,10 +595,9 @@ class _LibraryGrid extends State<LibraryGrid> {
                     builder: (_, result) => LibraryNotice(
                       widget.session,
                       home: result.data,
-                      failed: arriving == null && result.hasError,
-                      arriving: loading && arriving != null
-                          ? Arriving.loading
-                          : arriving,
+                      failed: !loading && arriving == null && result.hasError,
+                      patient: loading && arriving == null,
+                      arriving: loading ? Arrival.loading : arriving,
                     ),
                   ),
                 ),

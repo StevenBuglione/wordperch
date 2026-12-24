@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
+import 'arrival.dart';
 import 'lending.dart';
 
 class ReaderIdentity {
@@ -119,14 +120,14 @@ class ShelfPage {
         null => const {},
       },
       syncing = data.syncing?.toJson(),
-      arriving = data.arriving,
+      arriving = Arrival.of(data.arriving, data.arrivingFrom),
       libraries = data.libraries;
   final List<CatalogBook> books;
   final String? cursor;
   final int? total;
   final Map<String, int> counts;
   final Json? syncing;
-  final wire.Arriving? arriving;
+  final Arrival? arriving;
   final List<String> libraries;
 }
 

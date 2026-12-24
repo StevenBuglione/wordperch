@@ -40,6 +40,8 @@ pub(super) struct Shelf {
     pub(super) syncing: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) arriving: Option<Arriving>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) arriving_from: Vec<String>,
 }
 
 pub(super) fn names(libraries: &[(String, String)]) -> Vec<String> {
@@ -170,6 +172,7 @@ pub(super) fn shelf_page<S: Services>(
         counts,
         syncing: None,
         arriving: None,
+        arriving_from: Vec::new(),
     };
     Ok((shelf, next))
 }

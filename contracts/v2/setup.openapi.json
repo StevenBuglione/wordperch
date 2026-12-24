@@ -14602,6 +14602,11 @@
             "$ref": "#/components/schemas/Arriving",
             "description": "Set while a library of the reader's hasn't sent all its books yet or isn't answering, so an empty Home isn't an empty library."
           },
+          "arrivingFrom": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The libraries `arriving` is about, by name. Left out when the reader has only one library."
+          },
           "featured": {"oneOf": [{"$ref": "#/components/schemas/HomeBook"}, {"type": "null"}]},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
           "notes": {"type": "array", "items": {"$ref": "#/components/schemas/HomeNote"}},
@@ -18246,6 +18251,11 @@
           "arriving": {
             "$ref": "#/components/schemas/Arriving",
             "description": "Set while a library of the reader's hasn't sent all its books yet or isn't answering, so an empty list isn't an empty library."
+          },
+          "arrivingFrom": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The libraries `arriving` is about, by name. Left out when the reader has only one library."
           }
         }
       },

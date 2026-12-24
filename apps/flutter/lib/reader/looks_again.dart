@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../data/api/models.g.dart' show Arriving;
+import '../data/arrival.dart';
 
 class LooksAgain extends StatefulWidget {
   const LooksAgain({
@@ -12,7 +12,7 @@ class LooksAgain extends StatefulWidget {
     required this.child,
     super.key,
   });
-  final Arriving? arriving;
+  final Arrival? arriving;
   final Object? shown;
   final Future<void> Function() look;
   final Widget child;

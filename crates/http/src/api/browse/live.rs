@@ -97,6 +97,7 @@ pub(super) async fn shelf<S: Services>(
             counts: None,
             syncing: first.syncing,
             arriving: first.arriving,
+            arriving_from: first.from,
         });
     }
     kavita_shelf(api, reader, ask, cursor, bound).await
@@ -146,6 +147,7 @@ pub(super) async fn kavita_shelf<S: Services>(
         counts: None,
         syncing: first.syncing,
         arriving: first.arriving,
+        arriving_from: first.from,
     })
 }
 

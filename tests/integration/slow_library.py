@@ -93,6 +93,7 @@ def not_answering(library, wp, invite, owner, _state):
     for path in ("home", "books"):
         page = look(wp, session, path)
         assert not page["books"] and page["arriving"] == "slow", page
+        assert page["arrivingFrom"] == [library.name], page
     library.wait = EACH_ANSWER
     # The server asked again long before the 120 seconds it used to wait.
     until_shown(wp, session, "books", library.name, 60)
@@ -117,12 +118,39 @@ def silent_after_its_first_sync(library, wp, invite, owner, _state):
     print("A library that stops answering is called slow, never empty")
 
 
+def one_of_two_silent(library, wp, invite, owner, _state):
+    with upstream("South") as other:
+        session = reader(wp, "Alex", invite)
+        link(wp, session, add(wp, owner, other))
+        north = add(wp, owner, library)
+        link(wp, session, north)
+        library.wait = 12
+        for path in ("home", "books"):
+            told, page = until_shown(wp, session, path, other.name, 40)
+            assert set(told) <= {"loading", "slow"}, told
+        while page["arriving"] == "loading":
+            page = look(wp, session, "books")
+        for path in ("home", "books"):
+            page = look(wp, session, path)
+            assert titles(page) == {other.name}, page
+            assert page["arriving"] == "slow", page
+            assert page["arrivingFrom"] == [library.name], page
+        library.wait = EACH_ANSWER
+        until_shown(wp, session, "books", library.name, 60)
+        for path in ("home", "books"):
+            page = settled(wp, session, path)
+            assert titles(page) == {library.name, other.name}, page
+            assert "arrivingFrom" not in page, page
+    print("One silent library is named, and the other's books still show")
+
+
 if __name__ == "__main__":
     for case in (
         one_library,
         beside_an_empty_library,
         not_answering,
         silent_after_its_first_sync,
+        one_of_two_silent,
     ):
         with standalone() as context, upstream("North") as source:
             case(source, *context)

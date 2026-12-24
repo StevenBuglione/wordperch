@@ -60,6 +60,10 @@ pub struct Home {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub arriving: Option<Arriving>,
+    #[wire(description = "The libraries `arriving` is about, by name. Left out when the reader has only one library.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub arriving_from: Option<Vec<String>>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub featured: Option<HomeBook>,

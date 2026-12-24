@@ -7,7 +7,7 @@ import '../data/access.dart';
 import '../data/alerts/alerts.dart';
 import '../data/answer_saves.dart';
 import '../data/api.dart';
-import '../data/api/models.g.dart' show Arriving;
+import '../data/arrival.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/conversations.dart';
@@ -215,8 +215,8 @@ class LibrarySession extends ChangeNotifier {
   List<String> _readingOrder = const [];
   List<String> get readingOrder => _readingOrder;
   Discovery? _filled;
-  Arriving? _arriving;
-  Arriving? get arriving => _arriving;
+  Arrival? _arriving;
+  Arrival? get arriving => _arriving;
   bool _asking = false;
   bool get asking => _asking;
 
@@ -225,7 +225,7 @@ class LibrarySession extends ChangeNotifier {
     _asking = true;
     return _show(
       Discovery.load(api).onError<ApiFailure>((_, _) {
-        _arriving = Arriving.slow;
+        _arriving = Arrival.slow;
         return _filled!;
       }, test: (e) => e.unavailable && _filled != null),
     );
@@ -241,7 +241,7 @@ class LibrarySession extends ChangeNotifier {
     }
     if (_disposed || _home != before) return;
     final still = found.arriving != null && found.arriving == _arriving;
-    if (still && !found.hasBooks) return;
+    if (still && (found.offline || !found.hasBooks)) return;
     await _show(Future.value(found));
     if (_disposed) return;
     _personal.clear();

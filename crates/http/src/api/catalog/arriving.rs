@@ -4,7 +4,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde_json::{Value, json};
 use wordperch_folders_api::NATIVE;
 use wordperch_library_api::catalog::sync::{Arriving, Sync as _, SyncState};
-use wordperch_library_api::offline::DOWN;
+use wordperch_library_api::members::Members as _;
+use wordperch_library_api::offline::{DOWN, PLUGIN_OFF};
 use wordperch_store::now;
 
 use super::{Api, Reader, Services, Stop, Upstream, available};
@@ -54,20 +55,31 @@ impl Silent {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(in crate::api) struct FirstSync {
     pub(in crate::api) arriving: Option<Arriving>,
+    pub(in crate::api) from: Vec<String>,
     pub(in crate::api) syncing: Option<Value>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Reach {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::api) enum Reach {
     Answered,
-    LeftOut,
     Silent,
+    PluginOff,
+}
+
+impl Reach {
+    pub(super) fn missing(code: &str) -> Option<Self> {
+        match code {
+            PLUGIN_OFF => Some(Self::PluginOff),
+            _ => DOWN.contains(&code).then_some(Self::Silent),
+        }
+    }
 }
 
 struct Awaited {
+    connection: String,
     state: Option<SyncState>,
-    silent: bool,
-    left_out: bool,
+    resting: bool,
+    reach: Reach,
 }
 
 impl Awaited {
@@ -76,12 +88,14 @@ impl Awaited {
     }
 
     fn arriving(&self) -> Arriving {
-        if self.left_out {
-            return Arriving::Slow;
+        match self.reach {
+            Reach::Answered => {}
+            Reach::Silent => return Arriving::Slow,
+            Reach::PluginOff => return Arriving::Failed,
         }
         let failure = self.state.as_ref().and_then(|s| s.failure.as_deref());
         match failure {
-            _ if self.silent => Arriving::Slow,
+            _ if self.resting => Arriving::Slow,
             None | Some(PAUSED) => Arriving::Loading,
             Some(code) if DOWN.contains(&code) => Arriving::Slow,
             Some(_) => Arriving::Failed,
@@ -89,7 +103,7 @@ impl Awaited {
     }
 }
 
-fn first_sync(sources: &[Awaited]) -> FirstSync {
+fn first_sync(sources: &[Awaited], several: bool) -> FirstSync {
     let unfinished = || sources.iter().filter(|source| !source.finished());
     let (done, total) = unfinished()
         .filter_map(|source| source.state.as_ref())
@@ -97,12 +111,18 @@ fn first_sync(sources: &[Awaited]) -> FirstSync {
         .fold((0, 0), |(done, total), state| {
             (done + state.series_done, total + state.series_total)
         });
-    FirstSync {
-        arriving: sources
+    let missing = || {
+        sources
             .iter()
-            .filter(|source| source.left_out || !source.finished())
-            .map(Awaited::arriving)
-            .min(),
+            .filter(|source| source.reach != Reach::Answered || !source.finished())
+    };
+    let arriving = missing().map(Awaited::arriving).min();
+    FirstSync {
+        arriving,
+        from: missing()
+            .filter(|source| several && Some(source.arriving()) == arriving)
+            .map(|source| source.connection.clone())
+            .collect(),
         syncing: (total > 0).then(|| json!({"done": done, "total": total})),
     }
 }
@@ -110,29 +130,41 @@ fn first_sync(sources: &[Awaited]) -> FirstSync {
 async fn read<S: Services>(
     api: &Arc<Api<S>>,
     principal: &str,
-    connections: Vec<(String, Reach)>,
+    mut connections: Vec<(String, Reach)>,
 ) -> Result<FirstSync, Stop> {
+    let several = connections.len() > 1;
+    connections.retain(|(connection, _)| connection != NATIVE);
     if connections.is_empty() {
         return Ok(FirstSync::default());
     }
     let (state, p) = (Arc::clone(api), principal.to_owned());
-    let sources = api
+    Ok(api
         .db(move |store| {
             store.read(|db| {
-                connections
+                let sources = connections
                     .into_iter()
                     .map(|(connection, reach)| {
                         Ok(Awaited {
                             state: S::LibraryCatalogSync::state(db, &p, &connection)?,
-                            silent: reach == Reach::Silent || state.silent.of(&connection).is_some(),
-                            left_out: reach == Reach::LeftOut,
+                            resting: state.silent.of(&connection).is_some(),
+                            reach,
+                            connection,
                         })
                     })
-                    .collect::<wordperch_store::Result<Vec<_>>>()
+                    .collect::<wordperch_store::Result<Vec<_>>>()?;
+                let first = first_sync(&sources, several);
+                if first.from.is_empty() {
+                    return Ok(first);
+                }
+                let from = S::LibraryMembers::names(db)?
+                    .into_iter()
+                    .filter(|(connection, _)| first.from.contains(connection))
+                    .map(|(_, name)| name)
+                    .collect();
+                Ok(FirstSync { from, ..first })
             })
         })
-        .await?;
-    Ok(first_sync(&sources))
+        .await?)
 }
 
 pub(in crate::api) async fn arriving<S: Services>(
@@ -143,22 +175,24 @@ pub(in crate::api) async fn arriving<S: Services>(
         .view()
         .sources
         .into_iter()
-        .filter(|scope| scope.connection != NATIVE && !scope.sections.is_empty())
+        .filter(|scope| !scope.sections.is_empty())
         .map(|scope| (scope.connection, Reach::Answered));
-    let missed = upstream
-        .missed
-        .iter()
-        .map(|connection| (connection.clone(), Reach::LeftOut));
-    let connections = reached.chain(missed).collect();
+    let connections = reached.chain(upstream.missed.iter().cloned()).collect();
     read(api, &upstream.source.grant.id, connections).await
 }
 
-pub(in crate::api) async fn out_of_reach<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<FirstSync, Stop> {
+pub(in crate::api) async fn out_of_reach<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    code: &str,
+) -> Result<FirstSync, Stop> {
+    let Some(reach) = Reach::missing(code).filter(|reach| *reach == Reach::Silent) else {
+        return Ok(FirstSync::default());
+    };
     let connections = available(api, reader)
         .await?
         .into_iter()
-        .filter(|source| source.connection != NATIVE)
-        .map(|source| (source.connection, Reach::Silent))
+        .map(|source| (source.connection, reach))
         .collect();
     read(api, &reader.grant.id, connections).await
 }
@@ -184,15 +218,20 @@ mod tests {
 
     fn source(state: Option<SyncState>) -> Awaited {
         Awaited {
+            connection: "north".to_owned(),
             state,
-            silent: false,
-            left_out: false,
+            resting: false,
+            reach: Reach::Answered,
         }
+    }
+
+    fn alone(source: Awaited) -> FirstSync {
+        first_sync(&[source], false)
     }
 
     #[test]
     fn only_a_first_sync_under_way_shows() {
-        let shown = |state| first_sync(&[source(state)]).syncing;
+        let shown = |state| alone(source(state)).syncing;
         assert_eq!(shown(Some(state(None, 8, None))), Some(json!({"done": 3, "total": 8})));
         assert_eq!(shown(Some(state(None, 0, None))), None);
         assert_eq!(shown(Some(state(Some(5), 8, None))), None);
@@ -201,7 +240,7 @@ mod tests {
 
     #[test]
     fn a_library_that_never_finished_says_how_it_stands() {
-        let shown = |state| first_sync(&[source(state)]).arriving;
+        let shown = |state| alone(source(state)).arriving;
         assert_eq!(shown(None), Some(Arriving::Loading));
         assert_eq!(shown(Some(state(None, 0, None))), Some(Arriving::Loading));
         assert_eq!(shown(Some(state(None, 0, Some("paused")))), Some(Arriving::Loading));
@@ -215,19 +254,19 @@ mod tests {
         );
         assert_eq!(shown(Some(state(Some(5), 0, None))), None);
         assert_eq!(shown(Some(state(Some(5), 8, Some("upstream_unavailable")))), None);
-        assert_eq!(first_sync(&[]).arriving, None);
+        assert_eq!(first_sync(&[], false).arriving, None);
     }
 
     #[test]
     fn a_library_still_loading_speaks_for_a_slow_one() {
         let slow = Awaited {
-            silent: true,
+            resting: true,
             ..source(None)
         };
         let finished = source(Some(state(Some(5), 8, None)));
-        assert_eq!(first_sync(&[slow, finished]).arriving, Some(Arriving::Slow));
+        assert_eq!(first_sync(&[slow, finished], true).arriving, Some(Arriving::Slow));
         let slow = source(Some(state(None, 4, Some("upstream_unavailable"))));
-        let both = first_sync(&[slow, source(Some(state(None, 8, None)))]);
+        let both = first_sync(&[slow, source(Some(state(None, 8, None)))], true);
         assert_eq!(both.arriving, Some(Arriving::Loading));
         assert_eq!(both.syncing, Some(json!({"done": 3, "total": 8})));
     }
@@ -236,16 +275,45 @@ mod tests {
     fn a_library_left_out_of_the_page_is_slow_even_after_it_synced() {
         let finished = || source(Some(state(Some(5), 8, None)));
         let left_out = Awaited {
-            left_out: true,
+            reach: Reach::Silent,
             ..finished()
         };
-        let shown = first_sync(&[left_out, finished()]);
+        let shown = first_sync(&[left_out, finished()], true);
         assert_eq!((shown.arriving, shown.syncing), (Some(Arriving::Slow), None));
-        let silent = Awaited {
-            silent: true,
+        let resting = Awaited {
+            resting: true,
             ..finished()
         };
-        assert_eq!(first_sync(&[silent]).arriving, None);
+        assert_eq!(alone(resting).arriving, None);
+    }
+
+    #[test]
+    fn the_libraries_it_is_about_are_named_only_beside_others() {
+        let called = |connection: &str, reach| Awaited {
+            connection: connection.to_owned(),
+            reach,
+            ..source(Some(state(Some(5), 8, None)))
+        };
+        let silent = |connection| called(connection, Reach::Silent);
+        let answered = || called("south", Reach::Answered);
+        assert_eq!(first_sync(&[silent("north"), answered()], true).from, ["north"]);
+        assert_eq!(first_sync(&[silent("north")], true).from, ["north"]);
+        assert_eq!(alone(silent("north")).from, Vec::<String>::new());
+        assert_eq!(first_sync(&[answered(), answered()], true).from, Vec::<String>::new());
+        let both = [silent("north"), silent("west"), answered()];
+        assert_eq!(first_sync(&both, true).from, ["north", "west"]);
+    }
+
+    #[test]
+    fn a_library_whose_plugin_is_off_did_not_load_and_is_not_called_slow() {
+        let off = Awaited {
+            reach: Reach::PluginOff,
+            ..source(None)
+        };
+        assert_eq!(alone(off).arriving, Some(Arriving::Failed));
+        assert_eq!(Reach::missing(PLUGIN_OFF), Some(Reach::PluginOff));
+        assert_eq!(Reach::missing("upstream_unavailable"), Some(Reach::Silent));
+        assert_eq!(Reach::missing("upstream_key_rejected"), None);
     }
 
     #[test]

@@ -6526,5 +6526,33 @@
   "adminVoicePlugin": {
     "en": "Live voice through your own service needs its plugin. The address and key are kept.",
     "es": "La voz en directo con tu propio servicio necesita su complemento. La dirección y la clave se conservan."
+  },
+  "libraryLoadingFrom": {
+    "en": "Loading books from %1$s",
+    "es": "Cargando libros de %1$s"
+  },
+  "librarySlowOne": {
+    "en": "%1$s is slow to answer",
+    "es": "%1$s tarda en responder"
+  },
+  "librarySlowTwo": {
+    "en": "%1$s and %2$s are slow to answer",
+    "es": "%1$s y %2$s tardan en responder"
+  },
+  "librarySlowSome": {
+    "en": "Some libraries are slow to answer",
+    "es": "Algunas bibliotecas tardan en responder"
+  },
+  "librarySlowSomeNote": {
+    "en": "Your books will show up here once they answer.",
+    "es": "Tus libros aparecerán aquí cuando respondan."
+  },
+  "libraryFailedFrom": {
+    "en": "Books from %1$s didn’t load",
+    "es": "Los libros de %1$s no se cargaron"
+  },
+  "libraryFailedSome": {
+    "en": "Some of your books didn’t load",
+    "es": "Algunos de tus libros no se cargaron"
   }
 }

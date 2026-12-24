@@ -2057,6 +2057,8 @@ class ReaderStrings {
   String get libraryContinueReadingHeading => _language == 'es' ? "Seguir leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé Ŕéåđîñĝ ŏñé ţ⟧" : "Continue Reading";
   String libraryContinueTitle(Object? v1) => _language == 'es' ? "Seguir con $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé $v1 ŏñé⟧" : "Continue $v1";
   String get libraryDetails => _language == 'es' ? "Detalles" : kDebugMode && _language == 'en-XA' ? "⟦Đéţåîļš ŏñ⟧" : "Details";
+  String libraryFailedFrom(Object? v1) => _language == 'es' ? "Los libros de $v1 no se cargaron" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķš ƒŕöɱ $v1 đîđñ’ţ ļöåđ ŏñé ţŵŏ⟧" : "Books from $v1 didn’t load";
+  String get libraryFailedSome => _language == 'es' ? "Algunos de tus libros no se cargaron" : kDebugMode && _language == 'en-XA' ? "⟦Šöɱé öƒ ýöûŕ ƀööķš đîđñ’ţ ļöåđ ŏñé ţŵŏ ţ⟧" : "Some of your books didn’t load";
   String get libraryFilterAll => _language == 'es' ? "Todos" : kDebugMode && _language == 'en-XA' ? "⟦Åļļ ŏ⟧" : "All";
   String get libraryFilterFinished => _language == 'es' ? "Terminados" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥéđ ŏñ⟧" : "Finished";
   String get libraryFilterLists => _language == 'es' ? "Listas" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţš ŏñ⟧" : "Lists";
@@ -2153,6 +2155,7 @@ class ReaderStrings {
   String get libraryLoadMoreFailed => _language == 'es' ? "No se pudieron cargar más libros. Vuelve a intentarlo." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ ļöåđ ɱöŕé ƀööķš. Ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕ⟧" : "Couldn’t load more books. Try again.";
   String get libraryLoadingBooks => _language == 'es' ? "Cargando tus libros" : kDebugMode && _language == 'en-XA' ? "⟦Ļöåđîñĝ ýöûŕ ƀööķš ŏñé ţ⟧" : "Loading your books";
   String get libraryLoadingBooksNote => _language == 'es' ? "Aparecerán aquí solos." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéý’ļļ šĥöŵ ûþ ĥéŕé ƀý ţĥéɱšéļʋéš. ŏñé ţŵŏ ţĥ⟧" : "They’ll show up here by themselves.";
+  String libraryLoadingFrom(Object? v1) => _language == 'es' ? "Cargando libros de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ļöåđîñĝ ƀööķš ƒŕöɱ $v1 ŏñé ţŵ⟧" : "Loading books from $v1";
   String get libraryMenuAdd => _language == 'es' ? "Añadir" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ ŏ⟧" : "Add";
   String get libraryMenuAddToCollection => _language == 'es' ? "Añadir a una colección" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ ţö çöļļéçţîöñ ŏñé ţ⟧" : "Add to collection";
   String get libraryMenuAddToList => _language == 'es' ? "Añadir a una lista" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ ţö ļîšţ ŏñé⟧" : "Add to list";
@@ -2368,6 +2371,10 @@ class ReaderStrings {
   String get libraryShowMore => _language == 'es' ? "Mostrar más" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ ɱöŕé ŏñé⟧" : "Show more";
   String get librarySlow => _language == 'es' ? "Tu biblioteca tarda en responder" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ļîƀŕåŕý îš šļöŵ ţö åñšŵéŕ ŏñé ţŵŏ ţ⟧" : "Your library is slow to answer";
   String get librarySlowNote => _language == 'es' ? "Tus libros aparecerán aquí cuando responda." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ƀööķš ŵîļļ šĥöŵ ûþ ĥéŕé öñçé îţ åñšŵéŕš. ŏñé ţŵŏ ţĥŕéé⟧" : "Your books will show up here once it answers.";
+  String librarySlowOne(Object? v1) => _language == 'es' ? "$v1 tarda en responder" : kDebugMode && _language == 'en-XA' ? "⟦$v1 îš šļöŵ ţö åñšŵéŕ ŏñé ţ⟧" : "$v1 is slow to answer";
+  String get librarySlowSome => _language == 'es' ? "Algunas bibliotecas tardan en responder" : kDebugMode && _language == 'en-XA' ? "⟦Šöɱé ļîƀŕåŕîéš åŕé šļöŵ ţö åñšŵéŕ ŏñé ţŵŏ ţĥ⟧" : "Some libraries are slow to answer";
+  String get librarySlowSomeNote => _language == 'es' ? "Tus libros aparecerán aquí cuando respondan." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ƀööķš ŵîļļ šĥöŵ ûþ ĥéŕé öñçé ţĥéý åñšŵéŕ. ŏñé ţŵŏ ţĥŕéé⟧" : "Your books will show up here once they answer.";
+  String librarySlowTwo(Object? v1, Object? v2) => _language == 'es' ? "$v1 y $v2 tardan en responder" : kDebugMode && _language == 'en-XA' ? "⟦$v1 åñđ $v2 åŕé šļöŵ ţö åñšŵéŕ ŏñé ţŵŏ⟧" : "$v1 and $v2 are slow to answer";
   String get librarySortAuthor => _language == 'es' ? "Autor" : kDebugMode && _language == 'en-XA' ? "⟦Åûţĥöŕ ŏñ⟧" : "Author";
   String librarySortBy(Object? v1) => _language == 'es' ? "Ordenar por $v1" : kDebugMode && _language == 'en-XA' ? "⟦Šöŕţ ƀý $v1 ŏñ⟧" : "Sort by $v1";
   String get librarySortTitle => _language == 'es' ? "Título" : kDebugMode && _language == 'en-XA' ? "⟦Ţîţļé ŏñ⟧" : "Title";

@@ -2,6 +2,7 @@ import '../domain/wire_values.dart' show items;
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
+import 'arrival.dart';
 import 'catalog.dart';
 
 export '../domain/wire_values.dart' show items;
@@ -20,7 +21,7 @@ class Discovery {
     : canRead = result.canRead,
       offline = result.libraryOffline ?? false,
       noLibrary = result.noLibrary ?? false,
-      arriving = result.arriving,
+      arriving = Arrival.of(result.arriving, result.arrivingFrom),
       notes = [for (final n in result.notes) n.toJson()],
       catchUp = [
         for (final c in result.catchUp ?? const <wire.CatchUp>[]) c.toJson(),
@@ -83,7 +84,7 @@ class Discovery {
   }
   bool get hasBooks => featured != null || groups.isNotEmpty;
   final bool canRead, offline, noLibrary;
-  final wire.Arriving? arriving;
+  final Arrival? arriving;
   final List<Json> notes, catchUp;
   final String? passage;
   final int? passageChapter;

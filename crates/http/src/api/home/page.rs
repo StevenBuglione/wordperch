@@ -13,7 +13,6 @@ use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Shown, View};
-use wordperch_library_api::catalog::sync::Arriving;
 use wordperch_library_api::home::books::Series;
 use wordperch_library_api::home::cinema::{Book, CatchUp, Home, Loan, Passage, Summary};
 use wordperch_library_api::home::date::Date;
@@ -30,7 +29,7 @@ use wordperch_store::{Error, now};
 use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
 use super::super::browse::joined;
-use super::super::catalog::{Reader, Upstream, arriving, combined, reader};
+use super::super::catalog::{FirstSync, Reader, Upstream, arriving, combined, reader};
 use super::super::support::{error, query as param};
 use super::{State, live};
 use crate::Services;
@@ -53,7 +52,7 @@ pub(super) struct Ask {
     pub(super) wpm: Option<i64>,
     pub(super) keeps: bool,
     source: Source,
-    arriving: Option<Arriving>,
+    first: FirstSync,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,12 +136,12 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     let (upstream, (rows, authors)) = match listed {
         Ok(listed) => listed,
         Err(Stop::Library(code)) if !searching && offline::DOWN.contains(&code) => {
-            return offline_home(api, reader).await;
+            return offline_home(api, reader, code).await;
         }
         Err(stop) => return Err(stop),
     };
     let mut ask = Ask {
-        arriving: still_arriving(api, &upstream, is_ready && !multiple).await?,
+        first: still_arriving(api, &upstream, is_ready && !multiple).await?,
         view: upstream.view(),
         shown: Shown::default(),
         libraries: upstream.libraries,
@@ -182,11 +181,11 @@ async fn still_arriving<S: Services>(
     api: &Arc<Api<S>>,
     upstream: &Upstream<S::KavitaClient>,
     synced: bool,
-) -> Result<Option<Arriving>, Stop> {
+) -> Result<FirstSync, Stop> {
     if synced {
-        return Ok(None);
+        return Ok(FirstSync::default());
     }
-    Ok(arriving(api, upstream).await?.arriving)
+    arriving(api, upstream).await
 }
 
 async fn ready<S: Services>(api: &Arc<Api<S>>, reader: &Reader, age: Option<AgeLimit>) -> Result<bool, Stop> {
@@ -394,7 +393,8 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         shelves: rows,
         library_offline: false,
         no_library: ask.libraries.is_empty(),
-        arriving: ask.arriving,
+        arriving: ask.first.arriving,
+        arriving_from: ask.first.from.clone(),
     })
 }
 

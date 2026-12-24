@@ -1,11 +1,10 @@
 use std::collections::HashSet;
 
-use super::{Api, Arc, Reader, Services, Stop, Upstream, native, query, with_upstream};
+use super::{Api, Arc, Reach, Reader, Services, Stop, Upstream, native, query, with_upstream};
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::loans::Loans as _;
 use wordperch_library_api::members::Members as _;
-use wordperch_library_api::offline::DOWN;
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::now;
 
@@ -110,9 +109,7 @@ pub(in crate::api) async fn combined<S: Services>(
         match access {
             Ok(upstream) => accessible.push((index, upstream)),
             Err(stop @ Stop::Library(code)) => {
-                if DOWN.contains(&code) {
-                    missed.push(connection);
-                }
+                missed.extend(Reach::missing(code).map(|reach| (connection, reach)));
                 reason = stop;
             }
             Err(stop) => return Err(stop),

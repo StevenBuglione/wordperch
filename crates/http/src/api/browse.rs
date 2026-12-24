@@ -344,6 +344,7 @@ async fn catalog_shelf<S: Services>(
         next_cursor,
         syncing: first.syncing,
         arriving: first.arriving,
+        arriving_from: first.from,
         ..shelf
     }))
 }

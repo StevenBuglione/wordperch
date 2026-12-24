@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api/models.g.dart' show Arriving;
+import '../data/arrival.dart';
 import '../data/discovery.dart';
 import '../domain/home_shape.dart';
 import '../domain/owner_place.dart';
@@ -39,17 +42,26 @@ class PhoneHomeTitle extends StatelessWidget {
   }
 }
 
-String arrivingTitle(ReaderStrings w, Arriving arriving) => switch (arriving) {
-  Arriving.loading => w.libraryLoadingBooks,
-  Arriving.slow => w.librarySlow,
-  Arriving.failed => w.libraryBooksFailed,
-};
+String arrivingTitle(ReaderStrings w, Arrival arriving) =>
+    switch ((arriving.state, arriving.from)) {
+      (Arriving.loading, [final one]) => w.libraryLoadingFrom(one),
+      (Arriving.loading, _) => w.libraryLoadingBooks,
+      (Arriving.slow, []) => w.librarySlow,
+      (Arriving.slow, [final one]) => w.librarySlowOne(one),
+      (Arriving.slow, [final one, final two]) => w.librarySlowTwo(one, two),
+      (Arriving.slow, _) => w.librarySlowSome,
+      (Arriving.failed, []) => w.libraryBooksFailed,
+      (Arriving.failed, [final one]) => w.libraryFailedFrom(one),
+      (Arriving.failed, _) => w.libraryFailedSome,
+    };
 
-String arrivingNote(ReaderStrings w, Arriving arriving) => switch (arriving) {
-  Arriving.loading => w.libraryLoadingBooksNote,
-  Arriving.slow => w.librarySlowNote,
-  Arriving.failed => w.libraryBooksFailedNote,
-};
+String arrivingNote(ReaderStrings w, Arrival arriving) =>
+    switch (arriving.state) {
+      Arriving.loading => w.libraryLoadingBooksNote,
+      Arriving.slow when arriving.from.length > 1 => w.librarySlowSomeNote,
+      Arriving.slow => w.librarySlowNote,
+      Arriving.failed => w.libraryBooksFailedNote,
+    };
 
 class NoBooks extends StatelessWidget {
   const NoBooks(this.session, {super.key});
@@ -125,17 +137,18 @@ class LibraryNotice extends StatelessWidget {
     this.home,
     this.failed = false,
     this.reconnect = false,
-    Arriving? arriving,
+    this.patient = false,
+    Arrival? arriving,
     super.key,
   }) : _arriving = arriving;
 
   final LibrarySession session;
   final Discovery? home;
-  final bool failed, reconnect;
-  final Arriving? _arriving;
+  final bool failed, reconnect, patient;
+  final Arrival? _arriving;
 
-  Arriving? get arriving => switch (_arriving ?? home?.arriving) {
-    _? when session.asking => Arriving.loading,
+  Arrival? get arriving => switch (_arriving ?? home?.arriving) {
+    _? when session.asking => Arrival.loading,
     final found => found,
   };
 
@@ -157,7 +170,7 @@ class LibraryNotice extends StatelessWidget {
     final wide = tv || d.tabletTools || d.wideBrowser;
     final w = context.words;
     final tone = Tones.of(context);
-    final loading = !failed && !reconnect && arriving == Arriving.loading;
+    final loading = !failed && !reconnect && (arriving?.isLoading ?? false);
     final (icon, title, detail) = switch (home) {
       _ when reconnect => (
         Icons.link_off,
@@ -192,6 +205,37 @@ class LibraryNotice extends StatelessWidget {
         admin ? w.libraryAddBooksNote : w.accessNoBooks,
       ),
     };
+    final words = [
+      Semantics(
+        header: true,
+        liveRegion: true,
+        child: text(
+          title,
+          tv
+              ? 44
+              : wide
+              ? 30
+              : 23,
+          weight: FontWeight.w700,
+          tracking: -.55,
+          align: TextAlign.center,
+          phone: PhoneText.heading,
+        ),
+      ),
+      gap(6),
+      text(
+        detail,
+        tv
+            ? 28
+            : wide
+            ? 19
+            : 16,
+        color: muted,
+        align: TextAlign.center,
+        height: 1.32,
+        phone: PhoneText.second,
+      ),
+    ];
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxWidth: tv
@@ -218,35 +262,10 @@ class LibraryNotice extends StatelessWidget {
               ),
             ),
           gap(tv ? 26 : 16),
-          Semantics(
-            header: true,
-            liveRegion: true,
-            child: text(
-              title,
-              tv
-                  ? 44
-                  : wide
-                  ? 30
-                  : 23,
-              weight: FontWeight.w700,
-              tracking: -.55,
-              align: TextAlign.center,
-              phone: PhoneText.heading,
-            ),
-          ),
-          gap(6),
-          text(
-            detail,
-            tv
-                ? 28
-                : wide
-                ? 19
-                : 16,
-            color: muted,
-            align: TextAlign.center,
-            height: 1.32,
-            phone: PhoneText.second,
-          ),
+          if (patient)
+            LateWords(Column(mainAxisSize: MainAxisSize.min, children: words))
+          else
+            ...words,
           if (!loading) gap(wide ? 24 : 16),
           if (reconnect && !tv && !session.api.isDisplay) ...[
             action(
@@ -293,4 +312,40 @@ class LibraryNotice extends StatelessWidget {
       ),
     );
   }
+}
+
+class LateWords extends StatefulWidget {
+  const LateWords(this.child, {super.key});
+  final Widget child;
+
+  static const wait = Duration(seconds: 2);
+
+  @override
+  State<LateWords> createState() => _LateWords();
+}
+
+class _LateWords extends State<LateWords> {
+  late final Timer _timer;
+  bool _late = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(LateWords.wait, () => setState(() => _late = true));
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedOpacity(
+    opacity: _late ? 1 : 0,
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 250),
+    child: widget.child,
+  );
 }
