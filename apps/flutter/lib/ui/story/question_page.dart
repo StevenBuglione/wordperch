@@ -7,13 +7,13 @@ import '../motion.dart';
 import '../typography.dart';
 import 'balanced.dart';
 import 'bits.dart';
+import 'doors.dart';
 import 'look.dart';
 import 'question_explain.dart';
 import 'question_order.dart';
 import 'question_pairs.dart';
 import 'question_pick.dart';
 import 'question_place.dart';
-import 'recap_page.dart';
 
 typedef Given = List<String>;
 

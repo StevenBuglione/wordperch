@@ -1,6 +1,5 @@
 const scienceStory = <String, Object?>{
   'author': 'Charles Darwin',
-  'progress': '22% read',
   'book': {
     'title': 'On the Origin of Species',
     'sizes': [120, 56, 66, 150],
@@ -15,70 +14,8 @@ const scienceStory = <String, Object?>{
     'since': 2,
     'away': 'Sunday',
     'lastLine':
-        'It may be said that natural selection is daily and hourly scrutinising, throughout the world, every variation, even the slightest; rejecting that which is bad, preserving and adding up all that is good.',
+        'It may be said that natural selection is daily and hourly scrutinising, throughout the world, every variation, even the slightest; rejecting that which is bad, preserving and adding up all that is good',
   },
-  'words':
-      'More creatures are born than can live, and Darwin has just named what decides between them.',
-  'title': 'From small differences to a law',
-  'short':
-      'Darwin shows that no two creatures are quite alike. He argues that the struggle to live is everywhere, because every species multiplies too fast. Put together, they give him natural selection.',
-  'moments': [
-    {
-      'id': 'differences',
-      'chapter': 2,
-      'at': .15,
-      'title': 'Small differences count',
-      'telling':
-          'Other naturalists ignore the little variation between one animal and the next. Darwin says it is where everything starts.',
-      'passage':
-          'Hence I look at individual differences, though of small interest to the systematist, as of high importance for us.',
-      'lit': 'as of high importance for us',
-      'who': ['variation'],
-    },
-    {
-      'id': 'increase',
-      'chapter': 3,
-      'at': .25,
-      'title': 'Any species could fill the earth',
-      'telling':
-          'Left alone, every living thing would multiply without end. Most of what is born must die, so there is always a struggle.',
-      'more':
-          'He tries it on the elephant, the slowest breeder he knows. Even one pair would have millions of descendants in a few centuries.',
-      'passage':
-          'There is no exception to the rule that every organic being naturally increases at so high a rate, that if not destroyed, the earth would soon be covered by the progeny of a single pair.',
-      'lit': 'the earth would soon be covered by the progeny of a single pair',
-      'who': ['increase', 'struggle', 'malthus'],
-      'marked': true,
-    },
-    {
-      'id': 'clover',
-      'chapter': 3,
-      'at': .6,
-      'title': 'Cats help the clover grow',
-      'telling':
-          'Mice rob the nests of humble-bees, and only humble-bees visit red clover. So where cats keep the mice down, there may be more flowers.',
-      'more':
-          'It is his picture of how closely living things depend on each other, often through links nobody has noticed.',
-      'passage':
-          'Hence it is quite credible that the presence of a feline animal in large numbers in a district might determine, through the intervention first of mice and then of bees, the frequency of certain flowers in that district!',
-      'lit': 'first of mice and then of bees',
-      'who': ['struggle', 'newman'],
-    },
-    {
-      'id': 'named',
-      'chapter': 4,
-      'at': .08,
-      'title': 'Natural selection',
-      'telling':
-          'A useful variation helps its owner survive and is passed on. A harmful one disappears. He gives that a name.',
-      'more':
-          'The name is borrowed from breeders. They choose which animals to breed from. In nature, the struggle to live does the choosing.',
-      'passage':
-          'This preservation of favourable variations and the rejection of injurious variations, I call Natural Selection.',
-      'lit': 'I call Natural Selection',
-      'who': ['selection', 'variation', 'struggle'],
-    },
-  ],
   'people': [
     {
       'id': 'selection',
@@ -137,64 +74,13 @@ const scienceStory = <String, Object?>{
     },
     {
       'id': 'linnaeus',
-      'name': 'Linnaeus',
+      'name': 'Linnæus',
       'line':
           'He calculated how fast a single plant could multiply, from two seeds a year.',
       'since': 3,
       'seen': [0, 0, 2, 0],
     },
   ],
-  'bonds': [
-    {
-      'from': 'struggle',
-      'to': 'increase',
-      'there': 'What causes it',
-      'back': 'What it leads to',
-    },
-    {
-      'from': 'struggle',
-      'to': 'selection',
-      'there': 'What it leads to',
-      'back': 'What does the choosing',
-    },
-    {
-      'from': 'struggle',
-      'to': 'variation',
-      'there': 'Decides who has an edge',
-      'back': 'Where it matters',
-    },
-    {
-      'from': 'struggle',
-      'to': 'newman',
-      'there': 'Showed it with bees',
-      'back': 'What his bees show',
-    },
-    {
-      'from': 'struggle',
-      'to': 'malthus',
-      'there': 'Saw it first in people',
-      'back': 'Darwin’s wider version',
-    },
-    {
-      'from': 'selection',
-      'to': 'variation',
-      'there': 'What it works on',
-      'back': 'What sorts it',
-    },
-    {
-      'from': 'increase',
-      'to': 'linnaeus',
-      'there': 'Worked out the numbers',
-      'back': 'What he calculated',
-    },
-    {
-      'from': 'increase',
-      'to': 'malthus',
-      'there': 'Where the idea began',
-      'back': 'What he described',
-    },
-  ],
-  'focus': 'struggle',
   'questions': [
     {
       'id': 'order',
@@ -224,13 +110,13 @@ const scienceStory = <String, Object?>{
       'choices': [
         {'id': 'malthus', 'text': 'Malthus'},
         {'id': 'newman', 'text': 'Newman'},
-        {'id': 'linnaeus', 'text': 'Linnaeus'},
+        {'id': 'linnaeus', 'text': 'Linnæus'},
       ],
       'answer': ['linnaeus'],
       'wrong': ['malthus'],
-      'note': 'Linnaeus started from a plant with only two seeds a year.',
+      'note': 'Linnæus started from a plant with only two seeds a year.',
       'passage':
-          'Linnaeus has calculated that if an annual plant produced only two seeds—and there is no plant so unproductive as this—and their seedlings next year produced two, and so on, then in twenty years there would be a million plants.',
+          'Linnæus has calculated that if an annual plant produced only two seeds—and there is no plant so unproductive as this—and their seedlings next year produced two, and so on, then in twenty years there would be a million plants.',
       'lit': 'in twenty years there would be a million plants',
       'chapter': 3,
       'at': .27,
@@ -287,7 +173,7 @@ const scienceStory = <String, Object?>{
       'wrong': ['pigeons', 'clover', 'elephant'],
       'note': 'The elephant breeds more slowly than any animal he knows.',
       'passage':
-          'The elephant is reckoned to be the slowest breeder of all known animals, and I have taken some pains to estimate its probable minimum rate of natural increase.',
+          'The elephant is reckoned to be the slowest breeder of all known animals, and I have taken some pains to estimate its probable minimum rate of natural increase',
       'lit': 'the slowest breeder of all known animals',
       'chapter': 3,
       'at': .3,

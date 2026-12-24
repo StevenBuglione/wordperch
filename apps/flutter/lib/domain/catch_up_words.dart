@@ -3,8 +3,8 @@ class CatchUpWords {
   String chapter(int n) => 'Chapter $n';
   String away(int chapter, String away) =>
       away.isEmpty ? 'Chapter $chapter' : 'Chapter $chapter · $away ago';
-  String stopped(int chapter, String away) =>
-      'You stopped in Chapter $chapter, ${away.toLowerCase()} ago';
+  String stopped(int chapter) => 'You stopped in Chapter $chapter';
+  String ago(String away) => '$away ago';
   String get ask => 'Catch me up';
   String about({required bool ideas}) => ideas
       ? 'Where you are, what to have in mind and what’s still open'

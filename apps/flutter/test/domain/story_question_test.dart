@@ -35,24 +35,12 @@ void main() {
       },
     );
 
-    test('every lit phrase in the $name is in its passage', () {
-      for (final row in storyRows(data['moments'])) {
-        expect(row.words('passage'), contains(row.words('lit')));
-      }
-    });
-
-    test('the $name shows nothing past the reader', () {
-      final book = StoryBook.of(data['book']);
-      expect(
-        storyMoments(data['moments'], book),
-        hasLength(storyRows(data['moments']).length),
-      );
+    test('the people in the $name are only those met so far', () {
       final earlier = StoryBook.of({
         ...storyRow(data['book']),
         'place': 1,
         'since': 1,
       });
-      expect(storyMoments(data['moments'], earlier), isEmpty);
       expect(
         storyPeople(data['people'], earlier).every((p) => p.since <= 1),
         isTrue,
@@ -109,25 +97,9 @@ void main() {
     expect(StoryQuestion.of({'kind': 'puzzle'}), isNull);
   });
 
-  test('every card has plain words, with and without an AI', () {
+  test('every question has plain words, with and without its answer', () {
     const words = StoryWords();
     for (final data in books.values) {
-      final book = StoryBook.of(data['book']);
-      final moments = storyMoments(data['moments'], book);
-      expect(plainCard(book, '', words), contains(book.lastLine));
-      expect(
-        plainRecap(book, '', '', moments, words),
-        contains(moments.first.title),
-      );
-      expect(
-        plainPeople(
-          book,
-          storyPeople(data['people'], book),
-          storyBonds(data['bonds'], book),
-          words,
-        ),
-        contains(storyPeople(data['people'], book).first.name),
-      );
       for (final row in storyRows(data['questions'])) {
         final q = StoryQuestion.of(row)!;
         expect(plainQuestion(q, words), isNot(contains(q.note)));

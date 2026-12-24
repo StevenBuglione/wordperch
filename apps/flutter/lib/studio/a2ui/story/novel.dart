@@ -1,7 +1,6 @@
 const novelStory = <String, Object?>{
   'cover': 'assets/welcome/pride-and-prejudice.jpg',
   'author': 'Jane Austen',
-  'progress': '34% read',
   'book': {
     'title': 'Pride and Prejudice',
     'sizes': [
@@ -34,104 +33,8 @@ const novelStory = <String, Object?>{
     'since': 16,
     'away': 'Sunday',
     'lastLine':
-        'Elizabeth was sitting with her mother and sisters, reflecting on what she had heard, and doubting whether she were authorised to mention it, when Sir William Lucas himself appeared.',
+        'Elizabeth was sitting with her mother and sisters, reflecting on what she had heard, and doubting whether she was authorized to mention it, when Sir William Lucas himself appeared',
   },
-  'words':
-      'Charlotte has agreed to marry Mr. Collins. Elizabeth knows, and her family is about to hear.',
-  'title': 'Two proposals, one yes',
-  'short':
-      'Mr. Collins proposed to Elizabeth, and she refused him. Bingley left for London, and Jane heard it in a letter. Then Charlotte, of all people, said yes to Mr. Collins.',
-  'moments': [
-    {
-      'id': 'wickham',
-      'chapter': 16,
-      'at': .45,
-      'title': 'Wickham tells his side',
-      'where': 'Meryton',
-      'telling':
-          'Over cards, Wickham tells Elizabeth that Darcy denied him the living he was promised. She believes every word.',
-      'more':
-          'He says old Mr. Darcy loved him like a son, and that jealousy is behind it all. He also says he would never expose Darcy, having just done so.',
-      'passage':
-          '“His behaviour to myself has been scandalous; but I verily believe I could forgive him anything and everything, rather than his disappointing the hopes and disgracing the memory of his father.”',
-      'lit': 'His behaviour to myself has been scandalous',
-      'who': ['wickham', 'elizabeth', 'darcy'],
-    },
-    {
-      'id': 'ball',
-      'chapter': 18,
-      'at': .3,
-      'title': 'A dance with Mr. Darcy',
-      'where': 'Netherfield',
-      'telling':
-          'Wickham stays away from the ball. Darcy asks Elizabeth to dance, and she is too surprised to refuse.',
-      'more':
-          'She brings up Wickham to test him. Darcy turns cold and says little. By supper, her family has embarrassed her in front of everyone.',
-      'passage':
-          '“It is your turn to say something now, Mr. Darcy. I talked about the dance, and you ought to make some kind of remark on the size of the room, or the number of couples.”',
-      'lit': 'It is your turn to say something now, Mr. Darcy.',
-      'who': ['elizabeth', 'darcy'],
-    },
-    {
-      'id': 'proposal',
-      'chapter': 19,
-      'at': .6,
-      'title': 'Mr. Collins proposes',
-      'where': 'Longbourn',
-      'telling':
-          'He lists his reasons for marrying before he gets to his feelings. Elizabeth refuses, and he takes it for modesty.',
-      'more':
-          'She has to say no again and again. He is sure that ladies always refuse the first time.',
-      'passage':
-          '“You could not make me happy, and I am convinced that I am the last woman in the world who would make you so.”',
-      'lit': 'the last woman in the world who would make you so',
-      'who': ['collins', 'elizabeth'],
-    },
-    {
-      'id': 'choice',
-      'chapter': 20,
-      'at': .35,
-      'title': 'Mr. Bennet takes her side',
-      'where': 'Longbourn',
-      'telling':
-          'Mrs. Bennet wants him to make Elizabeth accept. In his library, he does the opposite.',
-      'passage':
-          '“An unhappy alternative is before you, Elizabeth. From this day you must be a stranger to one of your parents. Your mother will never see you again if you do not marry Mr. Collins, and I will never see you again if you do.”',
-      'lit': 'I will never see you again if you do.',
-      'who': ['elizabeth', 'collins'],
-      'marked': true,
-    },
-    {
-      'id': 'letter',
-      'chapter': 21,
-      'at': .5,
-      'title': 'Netherfield is empty',
-      'where': 'Longbourn',
-      'telling':
-          'A letter from Caroline Bingley tells Jane that the whole party has gone to London. Jane fears it is over.',
-      'more':
-          'Elizabeth reads it differently. She thinks Caroline wants her brother for Miss Darcy, and is hoping to make it so.',
-      'passage':
-          '“The whole party have left Netherfield by this time, and are on their way to town; and without any intention of coming back again.”',
-      'lit': 'without any intention of coming back again',
-      'who': ['jane', 'bingley', 'elizabeth'],
-    },
-    {
-      'id': 'charlotte',
-      'chapter': 22,
-      'at': .8,
-      'title': 'Charlotte says yes',
-      'where': 'Lucas Lodge',
-      'telling':
-          'Mr. Collins slips out early and proposes to Charlotte. She accepts, and tells Elizabeth herself.',
-      'more':
-          'Charlotte has thought it through. She wants a home of her own, and expects no more from marriage than that.',
-      'passage':
-          '“I am not romantic, you know; I never was. I ask only a comfortable home.”',
-      'lit': 'I ask only a comfortable home',
-      'who': ['charlotte', 'collins', 'elizabeth'],
-    },
-  ],
   'people': [
     {
       'id': 'elizabeth',
@@ -363,65 +266,6 @@ const novelStory = <String, Object?>{
       ],
     },
   ],
-  'bonds': [
-    {
-      'from': 'elizabeth',
-      'to': 'charlotte',
-      'there': 'Closest friend',
-      'back': 'Closest friend, and shocked',
-    },
-    {
-      'from': 'elizabeth',
-      'to': 'collins',
-      'there': 'She refused him',
-      'back': 'Turned him down',
-    },
-    {
-      'from': 'elizabeth',
-      'to': 'wickham',
-      'there': 'She trusts his story',
-      'back': 'Believes him',
-    },
-    {
-      'from': 'elizabeth',
-      'to': 'darcy',
-      'there': 'She can’t stand him',
-      'back': 'Can’t stand him',
-    },
-    {
-      'from': 'elizabeth',
-      'to': 'jane',
-      'there': 'Her elder sister',
-      'back': 'Her sister',
-    },
-    {
-      'from': 'charlotte',
-      'to': 'collins',
-      'there': 'Engaged to him',
-      'back': 'Engaged to her',
-      'since': 22,
-    },
-    {
-      'from': 'darcy',
-      'to': 'bingley',
-      'there': 'His close friend',
-      'back': 'His close friend',
-    },
-    {
-      'from': 'darcy',
-      'to': 'wickham',
-      'there': 'Accuses him',
-      'back': 'He blames him',
-      'since': 16,
-    },
-    {
-      'from': 'jane',
-      'to': 'bingley',
-      'there': 'She likes him. He left',
-      'back': 'Hoping he’ll return',
-    },
-  ],
-  'focus': 'elizabeth',
   'questions': [
     {
       'id': 'order',
@@ -466,7 +310,7 @@ const novelStory = <String, Object?>{
       'id': 'voice',
       'kind': 'voice',
       'prompt': 'Who says this?',
-      'line': 'I am not romantic, you know; I never was.',
+      'line': 'I am not romantic, you know. I never was.',
       'choices': [
         {'id': 'jane', 'text': 'Jane'},
         {'id': 'charlotte', 'text': 'Charlotte'},
@@ -476,8 +320,8 @@ const novelStory = <String, Object?>{
       'wrong': ['jane'],
       'note': 'Charlotte says it to explain why she accepted Mr. Collins.',
       'passage':
-          '“I see what you are feeling,” replied Charlotte. “You must be surprised, very much surprised—so lately as Mr. Collins was wishing to marry you. But when you have had time to think it over, I hope you will be satisfied with what I have done. I am not romantic, you know; I never was.”',
-      'lit': 'I am not romantic, you know; I never was.',
+          '“I see what you are feeling,” replied Charlotte; “you must be surprised, very much surprised, so lately as Mr. Collins was wishing to marry you. But when you have had time to think it all over, I hope you will be satisfied with what I have done. I am not romantic, you know. I never was.”',
+      'lit': 'I am not romantic, you know. I never was.',
       'chapter': 22,
       'at': .8,
     },
@@ -496,7 +340,7 @@ const novelStory = <String, Object?>{
       'wrong': ['ornament'],
       'note': 'He then stops to state his reasons for marrying.',
       'passage':
-          '“Almost as soon as I entered the house I singled you out as the companion of my future life. But before I am run away with by my feelings on this subject, perhaps it would be advisable for me to state my reasons for marrying.”',
+          '“Almost as soon as I entered the house I singled you out as the companion of my future life. But before I am run away with by my feelings on this subject, perhaps it will be advisable for me to state my reasons for marrying”',
       'lit': 'state my reasons for marrying',
       'chapter': 19,
       'at': .2,
@@ -534,7 +378,7 @@ const novelStory = <String, Object?>{
       'wrong': ['engaged', 'blames', 'gone'],
       'note': 'Caroline’s letter says the whole party has gone.',
       'passage':
-          '“The whole party have left Netherfield by this time, and are on their way to town.”',
+          '“The whole party have left Netherfield by this time, and are on their way to town”',
       'lit': 'left Netherfield by this time',
       'chapter': 21,
       'at': .5,

@@ -8,8 +8,8 @@ import '../typography.dart';
 import '../wp_glyph.dart';
 import 'balanced.dart';
 import 'bits.dart';
+import 'doors.dart';
 import 'look.dart';
-import 'recap_page.dart';
 import 'thread.dart';
 
 class RoundEnd extends StatelessWidget {
@@ -56,7 +56,7 @@ class RoundEnd extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Balanced(title, storyTitle(look, 40)),
+                Balanced(title, _title(look)),
                 const SizedBox(height: 22),
                 StoryThread(
                   book: book,
@@ -170,3 +170,13 @@ class _Again extends StatelessWidget {
     );
   }
 }
+
+TextStyle _title(StoryLook look) => type(
+  40,
+  book: true,
+  optical: true,
+  weight: FontWeight.w500,
+  color: look.ink,
+  height: 1.08,
+  tracking: -.8,
+);

@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/story_book.dart';
-import '../../../ui/story/look.dart';
-import '../../../ui/story/rise.dart';
 import '../../../ui/tones.dart';
 import 'home.dart';
 import 'stage.dart';
@@ -23,79 +21,41 @@ class StoryTour extends StatefulWidget {
 }
 
 class _StoryTourState extends State<StoryTour> {
-  final card = GlobalKey();
-  late final home = StoryStage('LivingCard', widget.data, act: _act);
-  StoryStage? quiz;
+  late StoryStage quiz = _begin();
+  StoryStage? end;
   int number = 1;
+
+  StoryStage _begin() => StoryStage('Question', {
+    ...widget.data,
+    'number': 1,
+    'missed': <Object?>[],
+  }, act: _act);
 
   @override
   void dispose() {
-    home.dispose();
+    quiz.dispose();
+    end?.dispose();
     super.dispose();
   }
 
-  Rect _from() {
-    final box = card.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.attached) return Rect.zero;
-    return box.localToGlobal(Offset.zero) & box.size;
-  }
-
-  void _open(String kind, [StoryData more = const {}]) {
-    final stage = StoryStage(kind, {...widget.data, ...more}, act: _act);
-    if (kind == 'Question') quiz = stage;
-    final still = MediaQuery.disableAnimationsOf(context);
-    Navigator.of(context).push(
-      kind == 'Recap'
-          ? StoryRise<void>(
-              from: _from,
-              shade: StoryLook.of(card.currentContext!).card,
-              still: still,
-              page: (_) => _room(stage.view),
-            )
-          : MaterialPageRoute<void>(
-              fullscreenDialog: true,
-              builder: (_) => _room(stage.view),
-            ),
+  void _act(String name, Object? touched) {
+    if (name != 'onNext') return;
+    if (number < storyRows(widget.data['questions']).length) {
+      return quiz.put('number', ++number);
+    }
+    setState(
+      () => end = StoryStage('RoundEnd', {
+        ...widget.data,
+        'missed': quiz.read('missed'),
+      }, act: _act),
     );
   }
 
-  Widget _room(Widget child) => StoryRoom(
+  @override
+  Widget build(BuildContext context) => StoryRoom(
     cover: widget.cover,
     tones: widget.tones,
     data: widget.data,
-    child: child,
-  );
-
-  void _home() => Navigator.of(context).popUntil((route) => route.isFirst);
-
-  void _act(String name, Object? touched) {
-    switch (name) {
-      case 'onOpen':
-        _open('Recap', {'start': touched});
-      case 'onPeople':
-        _open('People', {if (touched is String) 'focus': touched});
-      case 'onQuiz':
-        number = 1;
-        _open('Question', {'number': 1, 'missed': <Object?>[]});
-      case 'onNext':
-        if (number < storyRows(widget.data['questions']).length) {
-          quiz?.put('number', ++number);
-        } else {
-          _open('RoundEnd', {'missed': quiz?.read('missed')});
-        }
-      case 'onClose':
-        Navigator.of(context).pop();
-      case 'onRead' || 'onRemind':
-        _home();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => _room(
-    StoryHome(
-      widget.data,
-      widget.cover,
-      KeyedSubtree(key: card, child: home.view),
-    ),
+    child: (end ?? quiz).view,
   );
 }

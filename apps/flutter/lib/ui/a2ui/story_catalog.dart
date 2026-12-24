@@ -4,19 +4,14 @@ import 'package:flutter/widgets.dart';
 
 import '../../domain/story_book.dart';
 import '../../domain/story_question.dart';
-import '../story/living_card.dart';
-import '../story/people_page.dart';
+import '../story/doors.dart';
 import '../story/question_page.dart';
-import '../story/recap_page.dart';
 import '../story/round_end.dart';
 import 'story_card.dart';
 
 const bookStoryCatalogId = 'https://wordperch.app/a2ui/book-story/1';
 
 const bookStoryProps = <String, List<String>>{
-  'LivingCard': ['book', 'moments', 'people', 'words', 'ask'],
-  'Recap': ['book', 'moments', 'people', 'title', 'short', 'writing', 'start'],
-  'People': ['book', 'people', 'bonds', 'focus'],
   'Question': [
     'book',
     'people',
@@ -29,16 +24,7 @@ const bookStoryProps = <String, List<String>>{
   'RoundEnd': ['book', 'people', 'questions', 'missed'],
 };
 
-const _acts = [
-  'onOpen',
-  'onClose',
-  'onRead',
-  'onPeople',
-  'onQuiz',
-  'onPassage',
-  'onNext',
-  'onRemind',
-];
+const _acts = ['onClose', 'onRead', 'onPassage', 'onNext', 'onRemind'];
 
 List<Map<String, Object?>> bookStoryRoot(String kind) => [
   {
@@ -77,9 +63,6 @@ StoryDoors _doors(ComponentProps p) {
   return (
     close: () => send('onClose'),
     read: () => send('onRead'),
-    people: () => send('onPeople'),
-    quiz: () => send('onQuiz'),
-    person: (id) => send('onPeople', id),
     passage: (chapter, at) => send('onPassage', {'chapter': chapter, 'at': at}),
   );
 }
@@ -104,48 +87,6 @@ final bookStoryCatalog = CatalogImplementation(
   id: bookStoryCatalogId,
   protocolVersion: A2uiProtocolVersion.v1_0,
   components: [
-    _card(
-      'LivingCard',
-      (p, book) => LivingCard(
-        book: book,
-        moments: storyMoments(p.value('moments'), book),
-        people: storyPeople(p.value('people'), book),
-        words: p.string('words') ?? '',
-        ask: _sound(
-          storyRow(p.value('ask')),
-          book,
-          storyPeople(p.value('people'), book),
-        ),
-        open: (at) {
-          p.write('touched', at);
-          p.send('onOpen');
-        },
-      ),
-    ),
-    _card(
-      'Recap',
-      (p, book) => RecapPage(
-        book: book,
-        moments: storyMoments(p.value('moments'), book),
-        people: storyPeople(p.value('people'), book),
-        title: p.string('title') ?? '',
-        short: p.string('short') ?? '',
-        writing: p.boolean('writing') ?? false,
-        start: p.number('start')?.round(),
-        doors: _doors(p),
-      ),
-    ),
-    _card(
-      'People',
-      (p, book) => PeoplePage(
-        book: book,
-        people: storyPeople(p.value('people'), book),
-        bonds: storyBonds(p.value('bonds'), book),
-        focus: p.string('focus') ?? '',
-        choose: (id) => p.write('focus', id),
-        doors: _doors(p),
-      ),
-    ),
     _card('Question', _question),
     _card(
       'RoundEnd',

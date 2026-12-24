@@ -96,58 +96,6 @@ class StoryBook {
   }
 }
 
-class StoryMoment {
-  const StoryMoment({
-    required this.id,
-    required this.chapter,
-    required this.at,
-    required this.title,
-    required this.telling,
-    required this.more,
-    required this.passage,
-    required this.lit,
-    required this.who,
-    required this.where,
-    required this.marked,
-  });
-
-  factory StoryMoment.of(StoryRow row) => StoryMoment(
-    id: row.words('id'),
-    chapter: row.count('chapter', 1),
-    at: row.amount('at', .5).clamp(0, 1),
-    title: row.words('title'),
-    telling: row.words('telling'),
-    more: row.words('more'),
-    passage: row.words('passage'),
-    lit: row.words('lit'),
-    who: row.all('who'),
-    where: row.words('where'),
-    marked: row.yes('marked'),
-  );
-
-  final String id, title, telling, more, passage, lit, where;
-  final int chapter;
-  final double at;
-  final List<String> who;
-  final bool marked;
-
-  bool get told => title.isNotEmpty;
-  String get line => told && lit.isNotEmpty ? lit : passage;
-}
-
-List<StoryMoment> storyMoments(Object? raw, StoryBook book) =>
-    [
-      for (final row in storyRows(raw))
-        if (StoryMoment.of(row) case final moment
-            when book.read(moment.chapter, moment.at) &&
-                moment.passage.isNotEmpty)
-          moment,
-    ]..sort(
-      (a, b) => a.chapter == b.chapter
-          ? a.at.compareTo(b.at)
-          : a.chapter.compareTo(b.chapter),
-    );
-
 enum StoryKind { person, idea, place }
 
 class StoryPerson {
@@ -253,16 +201,3 @@ List<StoryPerson> storyPeople(Object? raw, StoryBook book) {
 
 String quoted(String words) =>
     words.startsWith('“') || words.startsWith('"') ? words : '“$words”';
-
-typedef StoryBond = ({String from, String to, String there, String back});
-
-List<StoryBond> storyBonds(Object? raw, StoryBook book) => [
-  for (final row in storyRows(raw))
-    if (row.count('since', 1) <= book.place)
-      (
-        from: row.words('from'),
-        to: row.words('to'),
-        there: row.words('there'),
-        back: row.words('back'),
-      ),
-];

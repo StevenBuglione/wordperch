@@ -6,9 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/story_book.dart';
 import '../../../ui/book_cloth.dart';
 import '../../../ui/cover_colors.dart';
-import '../../../ui/story/bits.dart';
 import '../../../ui/story/look.dart';
-import '../../../ui/tokens.dart';
 import '../../../ui/tones.dart';
 import '../../../ui/typography.dart';
 import 'stage.dart';
@@ -37,71 +35,6 @@ class StoryCover {
       null,
     );
   }
-}
-
-class StoryHome extends StatelessWidget {
-  const StoryHome(this.data, this.cover, this.card, {super.key});
-  final StoryData data;
-  final StoryCover cover;
-  final Widget card;
-
-  @override
-  Widget build(BuildContext context) {
-    final look = StoryLook.of(context), book = StoryBook.of(data['book']);
-    final safe = MediaQuery.paddingOf(context);
-    return ColoredBox(
-      color: look.tones.canvas,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(20, safe.top + 14, 20, safe.bottom + 20),
-        children: [
-          Text(
-            'Home',
-            style: type(
-              34,
-              weight: FontWeight.w700,
-              color: look.ink,
-              tracking: -.95,
-              height: 1.15,
-              optical: true,
-            ),
-          ),
-          const SizedBox(height: 22),
-          Center(child: StoryJacket(cover, book.title, '${data['author']}')),
-          const SizedBox(height: 20),
-          _line(book.title, 21, look.ink, FontWeight.w700),
-          const SizedBox(height: 4),
-          _line(
-            '${look.words.chapter(book.place)} · ${data['progress']}',
-            15,
-            look.quiet,
-            FontWeight.w400,
-          ),
-          const SizedBox(height: 18),
-          Center(
-            child: SizedBox(
-              width: 170,
-              child: StoryPill('Resume', () {}, icon: Icons.menu_book),
-            ),
-          ),
-          const SizedBox(height: 26),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: look.card,
-              borderRadius: BorderRadius.circular(UiCorner.group),
-            ),
-            child: card,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _line(String words, double size, Color color, FontWeight weight) =>
-      Text(
-        words,
-        textAlign: TextAlign.center,
-        style: type(size, color: color, weight: weight, tracking: -.3),
-      );
 }
 
 class StoryJacket extends StatelessWidget {

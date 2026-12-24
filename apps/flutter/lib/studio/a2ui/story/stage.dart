@@ -45,25 +45,3 @@ class StoryStage {
 
   void dispose() => _processor.dispose();
 }
-
-StoryData storyUntold(StoryData data, {int told = 0}) => {
-  ...data,
-  'words': '',
-  'title': '',
-  'short': '',
-  'moments': [
-    for (final (i, row) in (data['moments']! as List<Object?>).indexed)
-      if (row case final Map<String, Object?> moment)
-        i < told
-            ? moment
-            : ({...moment}..removeWhere(
-                (key, _) => const {
-                  'title',
-                  'telling',
-                  'more',
-                  'where',
-                  'lit',
-                }.contains(key),
-              )),
-  ],
-};

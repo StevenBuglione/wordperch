@@ -72,9 +72,8 @@ class ReturnHome extends StatelessWidget {
         gap(30),
         if (size == CatchUpSize.leaf) ...[
           ReturnCard(
-            told
-                ? book.story.now
-                : const CatchUpWords().stopped(book.chapter, book.story.away),
+            told ? book.story.now : const CatchUpWords().stopped(book.chapter),
+            ago: told ? null : const CatchUpWords().ago(book.story.away),
             fill: StoryLook(
               colors: cover.colors,
               tones: Tones.of(context),
@@ -120,10 +119,12 @@ class ReturnCard extends StatelessWidget {
     this.now, {
     required this.fill,
     required this.open,
+    this.ago,
     this.talk,
     super.key,
   });
   final String now;
+  final String? ago;
   final Color fill;
   final VoidCallback open;
   final VoidCallback? talk;
@@ -146,7 +147,15 @@ class ReturnCard extends StatelessWidget {
               open,
               Padding(
                 padding: EdgeInsets.fromLTRB(20, 18, 20, talk == null ? 18 : 4),
-                child: text(now, 20, weight: FontWeight.w600),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    text(now, 20, weight: FontWeight.w600),
+                    if (ago case final ago?)
+                      text(ago, 16, color: Tones.of(context).coverCaption),
+                  ],
+                ),
               ),
               radius: 24,
               grow: false,

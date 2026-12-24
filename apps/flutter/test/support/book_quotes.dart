@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:wordperch_playground/domain/catch_up.dart';
+import 'package:wordperch_playground/domain/story_book.dart';
+import 'package:wordperch_playground/studio/a2ui/story/novel.dart';
+import 'package:wordperch_playground/studio/a2ui/story/science.dart';
 import 'package:wordperch_playground/studio/catch_up/chapter_end.dart';
 import 'package:wordperch_playground/studio/catch_up/edition.dart';
 import 'package:wordperch_playground/studio/catch_up/novel.dart';
@@ -27,13 +30,27 @@ List<BookLine> quotesOf(CatchUpBook book) {
       item.from,
     ...story.marked,
     ...book == novelReturn
-        ? [...?spokenLines['novel'], wickham.from, wickham.settled]
+        ? [
+            ...?spokenLines['novel'],
+            wickham.from,
+            wickham.settled,
+            ..._asked(novelStory),
+          ]
         : [
             ...?spokenLines['science'],
             for (final kept in originLines) kept.line,
+            ..._asked(scienceStory),
           ],
   ];
 }
+
+List<BookLine> _asked(StoryRow story) => [
+  for (final row in storyRows(story['questions']))
+    BookLine(
+      row.words('passage').replaceAll(RegExp('^“|”\$'), ''),
+      row.count('chapter'),
+    ),
+];
 
 Map<int, String> chaptersOf(String text, RegExp heading) {
   final body = text.split('*** END OF').first;
