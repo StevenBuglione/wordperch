@@ -11,7 +11,7 @@ use wordperch_store::Result;
 
 use crate::bench::{Bench, Shelf, at, code, placed, rewrite, words};
 use crate::tidying::{first_answer, next_session, note, packet, pages, scrap, session, tidy, titled, with};
-use crate::whole::{finished, story, whole};
+use crate::whole::{finished, whole};
 
 const TIDY: NotePageChangeOrigin = NotePageChangeOrigin::Tidy;
 

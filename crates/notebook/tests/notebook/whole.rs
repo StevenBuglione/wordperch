@@ -22,7 +22,7 @@ fn moment(text: &str, from: &str) -> Value {
     json!({"text": text, "from": [from], "ends": false})
 }
 
-pub(crate) fn story() -> Value {
+fn story() -> Value {
     json!({
         "about": "fiction",
         "made": [said("She can\u{2019}t stop waiting.", &["s1"])],
@@ -39,7 +39,7 @@ pub(crate) fn story() -> Value {
     })
 }
 
-pub(crate) fn put(bench: &Bench, whole: &Whole, answer: &Value) -> Result<NotePageChange, &'static str> {
+fn put(bench: &Bench, whole: &Whole, answer: &Value) -> Result<NotePageChange, &'static str> {
     let written = Notebook::judged_whole(whole, answer)?.ok_or("nothing")?;
     match Notebook::save_whole::<Shelf>(&bench.db, "ann", whole, &written, bench.now()).unwrap() {
         Tidied::Applied(applied) => Ok(applied.change),
