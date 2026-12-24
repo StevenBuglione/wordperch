@@ -490,6 +490,15 @@ Both web builds consume the unchanged [install manifest and launcher icons](../.
 
 Run `node --test tests/integration/app_assets.test.mjs` and `python3 tests/integration/flutter_install.py` after building the reader and disposable server. Chromium, WebKit and Firefox check the relative launch identity, image sizes, exact served files and offline response bytes. A physical Home Screen install remains a separate device check.
 
+### The web app on a Home Screen
+
+Saved to a Home Screen, the reader has no browser controls and draws to every edge the system gives it. `web_reader/index.html` asks for this with `viewport-fit=cover` and the web app tags. Don't pad the page or paint a band there: Flutter reads the safe areas from the browser as `viewPadding`, and each page places its own controls. Leave zooming on.
+
+- **Status bar style.** `apple-mobile-web-app-status-bar-style` is the only line to change between the page under the clock (`black-translucent`) and a bar in the page's colour (`default`). WebKit reports say iOS keeps the style an icon was added with, so test a change with a new icon.
+- **Colour around the page.** iOS can leave a strip the page can't draw on, and other browsers colour their own bar. `ClockInk` finds the colour of the page shown, and `wordperchPage` gives it to the document and to `theme-color`. This happens only in an installed app. An ordinary tab keeps its colour.
+
+Run `python3 tests/integration/flutter_home_screen.py` for the safe areas, the opening and recovery pages and the colours in Chromium. iOS's own bar, its keyboard and the height it gives the page need a simulator or an iPhone.
+
 ### Browser startup and updates
 
 Build the Flutter reader and run `python3 tests/integration/flutter_startup.py` to measure the signed-in Home control, the click into Page and resource transfer in fresh and reused browser contexts. The service worker is disabled for these samples to isolate the HTTP cache. Use `--engine firefox` or `--engine webkit` for the other engines. These loopback timings include browser automation overhead. They do not measure device frame times.
