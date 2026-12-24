@@ -274,7 +274,10 @@ class _ThemesSheetState extends State<ThemesSheet> {
           color: themeFill(context),
           shape: const StadiumBorder(),
         ),
-        child: text(w.rsvpCustomize, 17, bold: true, tracking: -.3),
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.5,
+          child: text(w.rsvpCustomize, 17, bold: true, tracking: -.3),
+        ),
       ),
       feel: true,
       grow: false,
