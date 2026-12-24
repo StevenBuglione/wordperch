@@ -127,30 +127,32 @@ void main() {
   testWidgets('words of a light menu stay readable over a dark cover', (
     tester,
   ) async {
-    late MenuLook look;
-    late Color danger;
+    late Color danger, ink, quiet;
     await tester.pumpWidget(
       ToneScope(
         Tones.paper,
         child: Builder(
           builder: (context) {
-            look = MenuLook.of(context);
-            danger = look.danger(context);
+            final look = MenuLook.of(context);
+            danger = Tones.paint(context, look.danger(context));
+            ink = Tones.paint(context, look.ink);
+            quiet = Tones.paint(context, look.quiet);
             return const SizedBox();
           },
         ),
       ),
     );
-    double on(GlassTone glass, double page, Color ink) {
+    double on(GlassTone glass, double page, Color words) {
       final grey = glass.over(page);
       final under = Color.from(alpha: 1, red: grey, green: grey, blue: grey);
-      return (under.computeLuminance() + .05) / (ink.computeLuminance() + .05);
+      return (under.computeLuminance() + .05) /
+          (words.computeLuminance() + .05);
     }
 
     for (final glass in [GlassTone.largeDay, GlassTone.largeContrastDay]) {
       for (var page = 0.0; page <= 1; page += .05) {
-        expect(on(glass, page, look.ink), greaterThan(5.8));
-        expect(on(glass, page, look.quiet), greaterThan(4.5));
+        expect(on(glass, page, ink), greaterThan(5.8));
+        expect(on(glass, page, quiet), greaterThan(4.5));
       }
     }
     expect(on(GlassTone.largeContrastDay, 0, danger), greaterThan(4.5));
@@ -168,8 +170,9 @@ void main() {
           Tones.phoneDark,
           child: Builder(
             builder: (context) {
-              danger = MenuLook.of(context).danger(context);
-              quiet = MenuLook.of(context).quiet;
+              final look = MenuLook.of(context);
+              danger = Tones.paint(context, look.danger(context));
+              quiet = Tones.paint(context, look.quiet);
               return const SizedBox();
             },
           ),
