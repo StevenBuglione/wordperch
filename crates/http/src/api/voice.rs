@@ -253,6 +253,11 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         pages: open.pages,
         limits: voice::session::Limits::default(),
     };
+    begin(api, talk, socket).await;
+}
+
+async fn begin<S: Services>(api: &Api<S>, talk: Talk<S>, socket: &mut Socket) {
+    super::tidying::step_aside(api, &talk.reader).await;
     S::AiVoiceSession::talk::<Ports<S>>(talk, socket).await;
 }
 

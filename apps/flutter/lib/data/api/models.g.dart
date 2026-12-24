@@ -12958,22 +12958,26 @@ final class NotebookHome {
     required this.recent,
     required this.books,
     this.worthKnowing,
+    this.resting,
   });
 
   factory NotebookHome.fromJson(Json json) => NotebookHome(
     recent: switch (json['recent']) { final v? => [for (final e in v as List) NotePageCard.fromJson(e as Json)], _ => throw const FormatException('recent') },
     books: switch (json['books']) { final v? => [for (final e in v as List) NotebookBook.fromJson(e as Json)], _ => throw const FormatException('books') },
     worthKnowing: switch (json['worthKnowing']) { null => null, final v => NotebookInsight.fromJson(v as Json) },
+    resting: switch (json['resting']) { null => null, final v => v as String },
   );
 
   final List<NotePageCard> recent;
   final List<NotebookBook> books;
   final NotebookInsight? worthKnowing;
+  final String? resting;
 
   Json toJson() => {
     'recent': [for (final e in recent) e.toJson()],
     'books': [for (final e in books) e.toJson()],
     if (worthKnowing != null) 'worthKnowing': worthKnowing!.toJson(),
+    if (resting != null) 'resting': resting!,
   };
 }
 
@@ -12982,22 +12986,26 @@ final class NotebookInsight {
     required this.text,
     required this.change,
     required this.page,
+    this.first,
   });
 
   factory NotebookInsight.fromJson(Json json) => NotebookInsight(
     text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
     change: switch (json['change']) { final v? => v as String, _ => throw const FormatException('change') },
     page: switch (json['page']) { final v? => v as String, _ => throw const FormatException('page') },
+    first: switch (json['first']) { null => null, final v => v as bool },
   );
 
   final String text;
   final String change;
   final String page;
+  final bool? first;
 
   Json toJson() => {
     'text': text,
     'change': change,
     'page': page,
+    if (first != null) 'first': first!,
   };
 }
 

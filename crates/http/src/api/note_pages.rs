@@ -86,8 +86,11 @@ async fn answered<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: &Route
     }
     match route {
         Route::Home => {
-            let read =
-                |db: &Connection, grant: &Grant, _: i64| S::Notebook::home::<Ports<S>>(db, &grant.id, now_millis());
+            let read = |db: &Connection, grant: &Grant, now: i64| {
+                let mut home = S::Notebook::home::<Ports<S>>(db, &grant.id, now_millis())?;
+                home.resting = super::tidying::why_resting::<S>(db, &grant.id, now)?.map(str::to_owned);
+                Ok(home)
+            };
             Ok(ok(&personal(api, &call.parts, false, false, read).await?))
         }
         Route::List => list(api, &call.parts).await,

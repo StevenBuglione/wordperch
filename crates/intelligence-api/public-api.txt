@@ -603,9 +603,11 @@ tasks::problems::const BUDGET: & str
 tasks::problems::const BUSY: [& str ; 2]
 tasks::problems::const EMPTY: & str
 tasks::problems::const NOTES_CHANGED: & str
+tasks::problems::const NOTES_DAILY: & str
 tasks::problems::const NOTES_FULL: & str
 tasks::problems::const NOTES_MOVED_BACK: & str
 tasks::problems::const NOTES_UNUSABLE: & str
+tasks::problems::const NOTES_WAITED: & str
 tasks::problems::const RETRYABLE: [& str ; 15]
 tasks::problems::const STOPPED: & str
 tasks::problems::const UNUSABLE: & str
@@ -703,6 +705,7 @@ trait Hosts< D : wordperch_core :: db :: Db >::type type Subscription : tasks ::
 trait Hosts< D : wordperch_core :: db :: Db >::type type Tasks : tasks :: store :: Tasks < D , Self > ;
 trait Hosts< D : wordperch_core :: db :: Db >::type type Threads : threads :: Threads < D , Self > ;
 trait Hosts< D : wordperch_core :: db :: Db >::type type Ticket : study :: operations :: Ticket < D , Self > ;
+usage::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Resting { Daily , Plan , }
 usage::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Resolution { pub not_charged : bool , }
 usage::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct Privacy { pub revision : i64 , pub private : bool , }
 usage::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Receipt { pub id : String , pub task : String , pub model : String , pub destination : String , pub state : String , pub time : i64 , pub provider : Option < String > , pub charge : String , pub input_tokens : Option < i64 > , pub output_tokens : Option < i64 > , pub cost : Option < i64 > , pub currency : Option < String > , pub requested_model : Option < String > , pub resolution : Option < String > , pub compares : Option < String > , }
@@ -710,11 +713,16 @@ usage::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Cost {
 usage::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Limits { pub daily : Option < i64 > , pub monthly : Option < i64 > , }
 usage::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Summary { pub day : i64 , pub month : i64 , pub limits : Limits , pub uncertain : i64 , pub costs : Vec < Cost > , pub unpriced : i64 , pub spend : Vec < consents :: Spend > , }
 usage::# [derive (Debug , Clone , Serialize)] pub struct ReaderUsage { pub reader : String , pub name : String , pub usage : Summary , }
+usage::const NOTES_A_DAY: i64
 usage::trait UsageCalls< D : Db , I : Hosts < D > >
+usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn answering (db : & D :: Conn , reader : & str) -> Result < bool , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn find (db : & D :: Conn , reader : & str , id : & str) -> Result < Option < Receipt > , D :: Failure >
+usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn postponed (problem : & str) -> bool
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn readers < C : Config < D > > (db : & D :: Conn , now : i64) -> Result < Vec < ReaderUsage > , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn reconcilable (db : & D :: Conn , reader : & str , id : & str) -> Result < Option < (String , String) > , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn resolve (db : & D :: Conn , reader : & str , id : & str , not_charged : bool) -> Result < Receipt , D :: Failure >
+usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn resting < C : Config < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < Option < Resting > , D :: Failure >
+usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn set_aside (db : & D :: Conn , reader : & str , book : & str) -> Result < Option < i64 > , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn set_privacy (db : & D :: Conn , reader : & str , book : & str , change : & Privacy) -> Result < Privacy , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn summary < C : Config < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < Summary , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn usage (db : & D :: Conn , reader : & str , now : i64) -> Result < Vec < Receipt > , D :: Failure >

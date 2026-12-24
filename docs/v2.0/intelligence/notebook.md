@@ -117,11 +117,26 @@ The job checks everything again before it sends anything. It ends quietly, with 
 - the reader has started reading again
 - the book is private, or AI is off for the reader
 - no account is connected, or the reader chose answers from the book only
-- the account's limit is reached, or its terms or approval are missing.
+- the account's terms or approval are missing.
 
 The request's id is made from the reader, the book and the scraps. The receipt for that id is written before the request leaves, so a restart half way through can't send the same scraps twice. They go with the next session's instead. The notes and the end of the job are saved together, so a restart afterwards files nothing more.
 
 A scrap is new until a tidying has looked at it, for up to 21 days. Undoing the notes leaves their scraps in the journal, and they aren't sent again. Up to 40 scraps go at once, oldest first, and the rest wait for the next session.
+
+### How much it may use
+
+It sends at most one request for a book after each stop, and at most **six in 24 hours for each reader**. The server counts them from the receipts, **Try again** included. There is no setting for it.
+
+It also rests, for as long as any of these is true, so what is left of the plan is the reader's own:
+
+- The reader's account refused a request of any kind in the last 24 hours, because its plan or credit was used up. A refusal from another account doesn't count if the reader chose one account.
+- Four fifths of a limit is used: the requests the server's owner allows in a day or a month, or the money the reader allows in a day.
+
+Nothing is lost by resting. No job is made, the scraps stay new, and the loop looks again every minute. While something waits, the notebook's home says why in `resting`: `daily` or `plan`. There is no notification.
+
+**A chat or a call goes first.** An account answers one request at a time, so notes being written would hold up a chat and turn away a call. No tidying starts while the reader has a question or a call open. One that is waiting for the model when they start is dropped, and a call begins once the account is free. Its task says that the notes wait.
+
+Notes that were dropped, or refused because the plan was used up, are asked for again without the reader doing anything: 15 minutes later at the earliest, after the rest is over, and only within two days of the stop. After that they go with the next session's. The new request has an id of its own, made from the first one's. A dropped request may have used some of the plan, so it counts as one of the six.
 
 ### What is sent
 
@@ -185,6 +200,8 @@ The scraps stay in the journal of a private book, and count as new if the book i
 
 One line on the home of the Notes tab, such as "WordPerch made 3 pages and brought the story up to date", with Undo. If the reading answered one of their questions, the line says that instead. There is no alert.
 
+The first time, `first` is set on that line, and the app adds who wrote these pages and where to turn it off. Later lines don't have it.
+
 A question the reader wrote is answered underneath and their words stay as they are. It then leaves the list of open questions. Now and then WordPerch leaves one short question of its own, never while another of its questions is open and at most once in three days. If the reader rewrote the story so far, what is new goes below their words.
 
 ### What it costs
@@ -213,6 +230,8 @@ On December 23 and 24, 2026, a live trial sent the made-up sessions to both acco
 | Time | 10 to 51 s | 8 to 43 s |
 
 ChatGPT's program may make more calls inside one start than it shows. Its tokens are what it reported.
+
+**What an evening costs.** Reading one book in one sitting is one request, or none if nothing new was left. Two sittings, or two books, are two. In the trial Claude's program made a second call inside its one request in both long sessions, and in no shorter one.
 
 **First instructions.** 8 of 13 sessions were filed. Five were refused whole because of one unusable note: three times it replaced a line that wasn't the notes' own, twice it named a scrap that doesn't exist. Notes said "the reader", or spoke as "I". One session got 26 notes.
 
