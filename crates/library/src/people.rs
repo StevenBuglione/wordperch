@@ -4,7 +4,7 @@ mod text;
 
 use std::collections::HashMap;
 
-use rusqlite::{Connection, OptionalExtension as _, Row, params};
+use rusqlite::{CachedStatement, Connection, OptionalExtension as _, Row, params};
 use wordperch_library_api::people::{
     Biography, Choice, Details, Field, Kept, Kind, Origin, Person, Picture, Portrait, Size, Years,
 };
@@ -135,19 +135,23 @@ fn show(details: &mut Details, row: Known) {
 pub(crate) type ByPerson = HashMap<(String, String), String>;
 
 pub(crate) fn portraits(db: &Connection, connections: &[&str]) -> rusqlite::Result<ByPerson> {
-    listed(db, connections, "portrait", "version")
+    let statement = db.prepare_cached(&format!(
+        "SELECT person_id, CASE outcome WHEN 'value' THEN version END FROM person_detail
+         WHERE connection_id=? AND field='portrait' AND outcome<>'nothing' ORDER BY person_id, {PREFERRED}"
+    ))?;
+    listed(statement, connections)
 }
 
 pub(crate) fn sort_names(db: &Connection, connections: &[&str]) -> rusqlite::Result<ByPerson> {
-    listed(db, connections, "sort_name", "text")
+    let statement = db.prepare_cached(&format!(
+        "SELECT person_id, CASE outcome WHEN 'value' THEN text END FROM person_detail
+         WHERE connection_id=? AND field='sort_name' AND outcome<>'nothing' ORDER BY person_id, {PREFERRED}"
+    ))?;
+    listed(statement, connections)
 }
 
-fn listed(db: &Connection, connections: &[&str], field: &str, column: &str) -> rusqlite::Result<ByPerson> {
+fn listed(mut statement: CachedStatement<'_>, connections: &[&str]) -> rusqlite::Result<ByPerson> {
     let mut shown: HashMap<(String, String), Option<String>> = HashMap::new();
-    let mut statement = db.prepare_cached(&format!(
-        "SELECT person_id, CASE outcome WHEN 'value' THEN {column} END FROM person_detail
-         WHERE connection_id=? AND field='{field}' AND outcome<>'nothing' ORDER BY person_id, {PREFERRED}"
-    ))?;
     for connection in connections {
         let mut rows = statement.query([connection])?;
         while let Some(row) = rows.next()? {
@@ -158,7 +162,7 @@ fn listed(db: &Connection, connections: &[&str], field: &str, column: &str) -> r
     }
     Ok(shown
         .into_iter()
-        .filter_map(|(who, version)| Some((who, version?)))
+        .filter_map(|(who, value)| Some((who, value?)))
         .collect())
 }
 

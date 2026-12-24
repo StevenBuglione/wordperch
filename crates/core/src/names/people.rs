@@ -12,7 +12,7 @@ fn joined(text: &str) -> Vec<&str> {
         let (mut from, mut at) = (0, 0);
         for word in listed.split_inclusive(char::is_whitespace) {
             let bare = word.trim();
-            if from < at && matches!(bare, "&" | "/" | "+") || from < at && bare.eq_ignore_ascii_case("and") {
+            if from < at && (matches!(bare, "&" | "/" | "+") || bare.eq_ignore_ascii_case("and")) {
                 found.extend(listed.get(from..at));
                 from = at + word.len();
             }

@@ -34,7 +34,8 @@ async fn checked(ada: &Linked) {
     jobs::recover(server).await;
     catalog_sync::spawn(server);
     cover_checks::spawn(server);
-    ada.house.call("GET", "books", &ada.cookie, Value::Null).await;
+    let books = ada.house.call("GET", "books", &ada.cookie, Value::Null).await;
+    assert_eq!(books.status, 200, "{}", books.body);
     ended(ada, 1).await;
 }
 
@@ -132,14 +133,14 @@ async fn a_book_added_to_a_folder_is_checked_too() {
     ada.house
         .db
         .execute_batch(
-            "INSERT INTO library_connection(id,base_url) VALUES('attic','folder:Attic');
+            "INSERT INTO library_connection(id,base_url) VALUES('member-attic','folder:Attic');
              INSERT INTO library_member(connection_id,key,name,provider,position,owner_link,added_at)
-             VALUES('attic','attic','Attic','folder',2,X'',0);",
+             VALUES('member-attic','attic','Attic','folder',2,X'',0);",
         )
         .unwrap();
     let job = Job {
         root: &root,
-        connection: "attic",
+        connection: "member-attic",
     };
     store
         .write(|tx| <Tested as Services>::Folders::connect(tx, job, "Attic", false))
