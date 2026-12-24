@@ -1,4 +1,7 @@
 #[cfg(test)]
+#[path = "reading_rules/library_place.rs"]
+mod library_place;
+#[cfg(test)]
 #[path = "reading_rules/places.rs"]
 mod places;
 #[cfg(test)]

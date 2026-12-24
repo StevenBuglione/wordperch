@@ -1,5 +1,6 @@
 use rusqlite::Connection;
 use wordperch_library_api::catalog::Catalog;
+use wordperch_library_api::catalog::states::{LibraryProgress, LivePlace, States};
 use wordperch_library_api::catalog::sync::Sync;
 use wordperch_library_api::events::{Event, Events};
 use wordperch_library_api::inbox::{Inbox, Post};
@@ -17,6 +18,17 @@ impl wordperch_reading_api::library::Library<Sqlite> for crate::Library {
     #[inline]
     fn catalog_ready(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<bool> {
         <Self as Sync<Sqlite>>::ready(db, principal, connection)
+    }
+
+    #[inline]
+    fn library_progress(
+        db: &Connection,
+        principal: &str,
+        book: &str,
+        edition: &str,
+        live: Option<LivePlace<'_>>,
+    ) -> rusqlite::Result<Option<LibraryProgress>> {
+        <Self as States<Sqlite>>::library_progress(db, principal, book, Some(edition), live)
     }
 
     #[inline]

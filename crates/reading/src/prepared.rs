@@ -70,6 +70,27 @@ pub fn store(
     Ok(inserted)
 }
 
+pub fn has_pages(db: &Connection, edition: &str) -> Result<bool> {
+    Ok(db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM reading_page WHERE edition_id=?)",
+        [edition],
+        |r| r.get(0),
+    )?)
+}
+
+pub fn keep_pages(db: &Connection, edition: &str, starts: &[(String, usize)]) -> Result<()> {
+    let mut page = db.prepare_cached("INSERT OR IGNORE INTO reading_page VALUES(?,?,?,?)")?;
+    for ((href, offset), number) in starts.iter().zip(0_i64..) {
+        page.execute(params![
+            edition,
+            number,
+            href,
+            i64::try_from(*offset).unwrap_or(i64::MAX)
+        ])?;
+    }
+    Ok(())
+}
+
 fn texts(db: &Connection, edition: &str) -> Result<Vec<(String, String)>> {
     Ok(db
         .prepare_cached("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?

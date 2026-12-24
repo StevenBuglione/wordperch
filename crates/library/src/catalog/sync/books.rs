@@ -303,8 +303,8 @@ fn insert_books(
     let single = series.single;
     let mut insert = db.prepare_cached(
         "INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, book_id, position, number, title, sort_title,
-             summary, genres, release_year, language, isbn, word_count, pages, age_rating, readable, added_at, copy_id, tags, format, isbn13)
-         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+             summary, genres, release_year, language, isbn, word_count, pages, age_rating, readable, added_at, copy_id, tags, format, isbn13, only_chapter)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     )?;
     let mut people = Vec::new();
     for (index, (book, chapter)) in books.iter().zip(chapters).enumerate() {
@@ -313,7 +313,7 @@ fn insert_books(
             .ok_or(Error::Failure("NoSuchElementException"))?;
         let title = title(book, &series.name, single, index);
         let key = if single { WHOLE_SERIES } else { chapter.as_str() };
-        insert.execute(rusqlite::params_from_iter::<[&dyn rusqlite::ToSql; 22]>([
+        insert.execute(rusqlite::params_from_iter::<[&dyn rusqlite::ToSql; 23]>([
             &series.connection,
             &series.id,
             &key,
@@ -336,6 +336,7 @@ fn insert_books(
             &names_json(&book.tags, 12),
             &text::format_of(&book.formats),
             &isbns.get(chapter).cloned().flatten(),
+            &single.then_some(chapter),
         ]))?;
         for (at, (person, name)) in writers(book)?.into_iter().enumerate() {
             people.push((key, person, name, at));
@@ -353,6 +354,7 @@ fn store_progress(db: &Connection, series: &Series<'_>, books: &[BookListing], c
         "INSERT INTO catalog_progress(principal_id, connection_id, upstream_series, upstream_chapter, pages_read, last_read_at)
          VALUES(?,?,?,?,?,?)
          ON CONFLICT(principal_id, connection_id, upstream_series, upstream_chapter) DO UPDATE SET
+             anchor=CASE WHEN pages_read=excluded.pages_read THEN anchor END,
              pages_read=excluded.pages_read, last_read_at=excluded.last_read_at",
     )?;
     for (book, chapter) in books.iter().zip(chapters) {

@@ -10,6 +10,7 @@ use wordperch_library_api::{home::cinema::Cinema as _, notes::Notes as _};
 use wordperch_study_api::enrichments::Enrichments as _;
 use wordperch_study_api::notes::Notes as _;
 
+use super::progress::placed;
 use super::{Ask, Listed};
 
 pub(super) fn catch_up<S: Services>(
@@ -110,30 +111,23 @@ pub(super) fn shelves<S: Services>(
         .collect();
     let shelf_summaries = S::LibraryHomeCinema::summaries(tx, &ask.reader.grant.id, &missing)?;
     for (row, picked) in curated {
-        let books = picked
-            .iter()
-            .map(|b| {
-                let mut book = listed
-                    .started
-                    .iter()
-                    .chain(&listed.kavita_only)
-                    .find(|(s, _)| s.id == b.id)
-                    .map_or_else(
-                        || {
-                            let summary = listed.summaries.get(&b.id).or_else(|| shelf_summaries.get(&b.id));
-                            let library = ask.library(&b.library_id).unwrap_or_default();
-                            let mut book = Book::cinema(&b.id, &b.title, library, summary, ask.cover(&b.id));
-                            book.author = b.author().map(str::to_owned);
-                            book
-                        },
-                        |(s, _)| s.clone(),
-                    );
-                if let Some((_, note)) = row.notes.iter().find(|(id, _)| *id == book.id) {
-                    book.note = Some(note.clone());
-                }
-                book
-            })
-            .collect();
+        let mut books = Vec::with_capacity(picked.len());
+        for b in picked {
+            let mut known = listed.started.iter().chain(&listed.kavita_only);
+            let mut book = if let Some((book, _)) = known.find(|(s, _)| s.id == b.id) {
+                book.clone()
+            } else {
+                let summary = listed.summaries.get(&b.id).or_else(|| shelf_summaries.get(&b.id));
+                let library = ask.library(&b.library_id).unwrap_or_default();
+                let mut book = Book::cinema(&b.id, &b.title, library, summary, ask.cover(&b.id));
+                book.author = b.author().map(str::to_owned);
+                placed::<S>(tx, &ask.reader.grant.id, book, summary)?
+            };
+            if let Some((_, note)) = row.notes.iter().find(|(id, _)| *id == book.id) {
+                book.note = Some(note.clone());
+            }
+            books.push(book);
+        }
         out.push(Shelf {
             id: row.id,
             title: row.title.clone(),

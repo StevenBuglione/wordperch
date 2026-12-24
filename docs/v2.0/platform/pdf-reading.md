@@ -37,7 +37,7 @@ All three are 422 errors. Files are limited to 32 MiB, as EPUBs are.
 | Web | The same pages; Ctrl or Cmd with the wheel, or a trackpad pinch, zooms. |
 | TV | One page at a time, fitting the screen. Select zooms in steps (1.5×, 2×, 3×, then back to the whole page) starting at the top of the page; arrows pan while zoomed and turn pages otherwise. Down opens Display, and Back returns to the whole page before it leaves. |
 | Text or Original | For a text PDF, Display has a Show choice, Text or Original, kept per book on each device. Text is the default. A scan shows only Original. |
-| Progress | The page in view is saved as a checkpoint at the start of its text, so progress, Continue reading and the other devices follow it. |
+| Progress | The page in view is saved as a checkpoint at the start of its text, so progress, Continue reading and the other devices follow it. A PDF started in the library opens at the same page. See [Places from the library](library-place.md). |
 | Offline | A scan can't be saved for offline reading yet; saving it says so. A text PDF saves its text. |
 
 ## Highlights and bookmarks on pages

@@ -1,3 +1,4 @@
+pub(crate) mod library_place;
 mod service;
 
 use std::collections::HashMap;
@@ -6,7 +7,9 @@ use wordperch_store::CachedReads as _;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::java;
 use wordperch_core::numeric::Wrap;
-pub use wordperch_library_api::catalog::states::{BookState, CHAPTER_MIN_CHARS, Position, SectionWords, Summary};
+pub use wordperch_library_api::catalog::states::{
+    BookState, CHAPTER_MIN_CHARS, LibraryProgress, LivePlace, Position, SectionWords, Summary,
+};
 
 pub fn minutes_for(chars: i64) -> i32 {
     i32::try_from((chars + 1499) / 1500).unwrap_or(i32::MAX)
@@ -152,24 +155,31 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
     Ok(out)
 }
 
-fn kavita_progress(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<Vec<(String, i64, i64)>> {
-    db.prepare_cached(
-        "
-            SELECT b.book_id, p.pages_read, b.pages, p.last_read_at FROM catalog_progress p
-            JOIN catalog_book b ON b.connection_id=p.connection_id AND b.upstream_series=p.upstream_series AND b.upstream_chapter=p.upstream_chapter
-            WHERE p.principal_id=? AND p.connection_id=? AND p.pages_read > 0
-        ",
-    )?
-    .query_map(params![principal, connection], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-    .collect()
+fn newest_edition(db: &Connection, book: &str) -> rusqlite::Result<Option<String>> {
+    db.query_row_cached(
+        "SELECT e.id FROM reading_edition e
+         WHERE (e.series_id = ?1 OR e.series_id IN (SELECT alias FROM work_alias WHERE work_id=?1))
+         ORDER BY (e.text_version = 'wp-pdf-text-1'), e.rowid DESC LIMIT 1",
+        [book],
+        |r| r.get(0),
+    )
+    .optional()
 }
 
-pub fn reading_states(
-    db: &Connection,
-    principal: &str,
-    connection: &str,
-) -> rusqlite::Result<HashMap<String, BookState>> {
-    reading_states_ordered(db, principal, connection).map(|(states, _)| states)
+fn library_state(db: &Connection, book: &str, kept: library_place::Kept) -> rusqlite::Result<BookState> {
+    let edition = newest_edition(db, book)?;
+    let progress = library_place::located(db, edition.as_deref(), kept)?;
+    Ok(BookState {
+        status: if progress.finished { "finished" } else { "reading" },
+        percent: progress.percent,
+        recency: 0,
+        started_in: progress.started_in(),
+        estimate: progress.estimate(),
+    })
+}
+
+pub fn reading_states(db: &Connection, principal: &str) -> rusqlite::Result<HashMap<String, BookState>> {
+    reading_states_ordered(db, principal).map(|(states, _)| states)
 }
 
 pub fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>, order: &[String]) -> Vec<String> {
@@ -184,7 +194,6 @@ pub fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>
 pub fn reading_states_ordered(
     db: &Connection,
     principal: &str,
-    connection: &str,
 ) -> rusqlite::Result<(HashMap<String, BookState>, Vec<String>)> {
     let mut put: Vec<String> = Vec::new();
     let started: Vec<String> = db
@@ -197,31 +206,13 @@ pub fn reading_states_ordered(
         .collect::<rusqlite::Result<_>>()?;
     let summaries = summaries(db, principal, &started)?;
     let mut states = HashMap::new();
-    let mut progress: HashMap<String, (i64, i64)> = HashMap::new();
-    let mut listed: Vec<String> = Vec::new();
-    for (id, read, pages) in kavita_progress(db, principal, connection)? {
-        if progress.insert(id.clone(), (read, pages)).is_none() {
-            listed.push(id);
-        }
-    }
-    for id in listed {
-        let Some(&(read, pages)) = progress.get(&id) else {
-            continue;
-        };
-        if pages <= 0 {
+    for (id, kept) in library_place::all_kept(db, principal)? {
+        if !kept.has_pages() || summaries.get(&id).is_some_and(|s| s.checkpoint) {
             continue;
         }
         put.push(id.clone());
-        let percent = i32::try_from((read.wrapping_mul(100) / pages).clamp(0, 100)).unwrap_or(0);
-        let label = if read >= pages { "finished" } else { "reading" };
-        states.insert(
-            id,
-            BookState {
-                status: label,
-                percent,
-                recency: 0,
-            },
-        );
+        let state = library_state(db, &id, kept)?;
+        states.insert(id, state);
     }
     for id in started {
         let Some(summary) = summaries.get(&id).filter(|s| s.checkpoint) else {
@@ -235,6 +226,8 @@ pub fn reading_states_ordered(
                 status: label,
                 percent: summary.percent,
                 recency: summary.recency,
+                started_in: None,
+                estimate: false,
             },
         );
     }
@@ -251,6 +244,8 @@ pub fn reading_states_ordered(
                 status: "finished",
                 percent: 100,
                 recency,
+                started_in: None,
+                estimate: false,
             },
         );
     }

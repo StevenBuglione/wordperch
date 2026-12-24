@@ -16,7 +16,7 @@ fn continuing<S: Services>(db: &Connection, connection: &str) -> wordperch_store
     let readers = S::AccountsReader::active_on(db, connection)?;
     let mut works = HashSet::new();
     for reader in readers {
-        let states = S::LibraryCatalogStates::reading_states(db, &reader, connection)?;
+        let states = S::LibraryCatalogStates::reading_states(db, &reader)?;
         works.extend(
             states
                 .into_iter()

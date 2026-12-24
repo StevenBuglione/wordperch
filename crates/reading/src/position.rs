@@ -2,8 +2,12 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::checkpoint::{self, Checkpoint, CheckpointRequest, Receipt, Save};
-use wordperch_core::reading::kavita::{self, KavitaProgress, ProgressLocator};
-pub use wordperch_reading_api::position::{RecoveryCode, RecoveryPreview, Saved, Stopped, TvSave};
+use wordperch_core::reading::kavita::ReadPlace;
+use wordperch_core::reading::library_place::{LibraryPlace, Span, worth_offering};
+use wordperch_library_api::catalog::states::LivePlace;
+pub use wordperch_reading_api::position::{
+    LibraryOffer, Opening, RecoveryCode, RecoveryPreview, Saved, Stopped, TvSave,
+};
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
@@ -207,66 +211,61 @@ pub fn opening<L: wordperch_reading_api::library::Library<wordperch_store::Sqlit
     db: &Connection,
     user: &str,
     edition: &str,
-    connection: &str,
-    live: Option<&ProgressLocator>,
-) -> Result<Option<Checkpoint>> {
+    live: Option<LivePlace<'_>>,
+) -> Result<Option<Opening>> {
     let ours = checkpoint(db, user, edition)?;
-    let hrefs = section_hrefs(db, edition)?;
     let theirs = match book_of(db, edition)? {
+        Some(book) => L::library_progress(db, user, &book, edition, live)?,
         None => None,
-        Some(book) => {
-            let stored = kavita_progress::<L>(db, user, connection, &book).ok().flatten();
-            kavita::kavita_place_from(&hrefs, stored.as_ref(), live, |href| section_text(db, edition, href))?
-        }
     };
-    Ok(checkpoint::opening_checkpoint(ours, theirs))
+    let Some((found, theirs)) = theirs.and_then(|theirs| Some((theirs.found.clone()?, theirs))) else {
+        return Ok(ours.map(exact));
+    };
+    let Some(ours) = ours else {
+        return Ok(
+            checkpoint::opening_checkpoint(None, Some(&found.place)).map(|place| Opening {
+                place,
+                estimate: true,
+                library: None,
+            }),
+        );
+    };
+    let here = ReadPlace::new(&ours.href, ours.offset, ours.saved_at.unwrap_or(0));
+    let there = LibraryPlace {
+        place: found.place,
+        reach: found.reach,
+    };
+    let offered = worth_offering(&spans(db, edition)?, &here, &there);
+    Ok(Some(Opening {
+        library: offered.then_some(LibraryOffer {
+            library: theirs.library,
+            href: there.place.href,
+            offset: there.place.offset,
+            percent: theirs.percent,
+            at: there.place.at,
+        }),
+        ..exact(ours)
+    }))
 }
 
-pub fn opening_place<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
-    db: &Connection,
-    user: &str,
-    edition: &str,
-    connection: &str,
-    live: Option<&ProgressLocator>,
-) -> Result<Option<kavita::ReadPlace>> {
-    let hrefs = section_hrefs(db, edition)?;
-    let ours = checkpoint(db, user, edition)?.map(|c| kavita::our_place(&c.href, c.offset, c.saved_at.unwrap_or(0)));
-    let theirs = match book_of(db, edition)? {
-        None => None,
-        Some(book) => {
-            let stored = kavita_progress::<L>(db, user, connection, &book).ok().flatten();
-            kavita::kavita_place_from(&hrefs, stored.as_ref(), live, |href| section_text(db, edition, href))?
-        }
-    };
-    Ok(kavita::latest_place(ours, theirs))
+fn exact(place: Checkpoint) -> Opening {
+    Opening {
+        place,
+        estimate: false,
+        library: None,
+    }
 }
 
-pub fn kavita_progress<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
-    db: &Connection,
-    user: &str,
-    connection: &str,
-    book: &str,
-) -> Result<Option<KavitaProgress>> {
-    if !L::catalog_ready(db, user, connection)? {
-        return Ok(None);
-    }
-    let mut found = None;
-    let mut statement = db.prepare_cached(
-        "SELECT b.book_id, p.pages_read, b.pages, p.last_read_at FROM catalog_progress p
-            JOIN catalog_book b ON b.connection_id=p.connection_id AND b.upstream_series=p.upstream_series AND b.upstream_chapter=p.upstream_chapter
-            WHERE p.principal_id=? AND p.connection_id=? AND p.pages_read > 0",
-    )?;
-    let mut rows = statement.query(params![user, connection])?;
-    while let Some(r) = rows.next()? {
-        if r.get::<_, String>(0)? == book {
-            found = Some(KavitaProgress {
-                pages_read: r.get(1)?,
-                pages: r.get(2)?,
-                last_read_at: r.get(3)?,
-            });
-        }
-    }
-    Ok(found)
+fn spans(db: &Connection, edition: &str) -> Result<Vec<Span>> {
+    Ok(db
+        .prepare_cached("SELECT href,LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
+        .query_map([edition], |r| {
+            Ok(Span {
+                href: r.get(0)?,
+                length: r.get(1)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn export_recovery(

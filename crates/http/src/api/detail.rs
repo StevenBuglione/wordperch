@@ -89,6 +89,10 @@ struct Shelf {
     number: Option<f64>,
     year: Option<i32>,
     status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    started_in: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    estimate: bool,
 }
 
 async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
@@ -103,7 +107,7 @@ async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> R
         .db(move |store| {
             store.read(|db| {
                 let author = S::LibraryCatalogQuery::book(db, &c, &b)?.and_then(|l| l.author().map(str::to_owned));
-                Ok((author, S::LibraryCatalogStates::reading_states(db, &p, &c)?.remove(&b)))
+                Ok((author, S::LibraryCatalogStates::reading_states(db, &p)?.remove(&b)))
             })
         })
         .await?;
@@ -117,7 +121,9 @@ async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> R
         series_id: None,
         number: None,
         year: None,
-        status: state.map_or("unread", |s| s.status),
+        status: state.as_ref().map_or("unread", |s| s.status),
+        estimate: state.as_ref().is_some_and(|s| s.estimate),
+        started_in: state.and_then(|s| s.started_in),
     }))
 }
 

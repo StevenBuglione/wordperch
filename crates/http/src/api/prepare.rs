@@ -186,6 +186,7 @@ pub(in crate::api) async fn prepare<S: Services>(
         existing,
     };
     let copy = Box::pin(store(api, reader, book, input)).await?;
+    pages::keep_starts(api, &copy).await;
     if format_reusable(&copy.text_version)
         && let Some(revision) = &revision
         && !reused
