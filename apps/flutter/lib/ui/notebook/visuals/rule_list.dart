@@ -7,6 +7,7 @@ import '../../../domain/notebook_visuals/told.dart';
 import '../../cover_tint.dart';
 import '../../haptics.dart';
 import '../../press.dart';
+import '../../wp_glyph.dart';
 import 'copy.dart';
 import 'line_glyph.dart';
 import 'look.dart';
@@ -307,7 +308,7 @@ class _WritingState extends State<_Writing> {
               if (after != null)
                 WidgetSpan(
                   alignment: PlaceholderAlignment.middle,
-                  child: Icon(after, size: 18, color: widget.look.first),
+                  child: WpGlyph(after, size: 18, color: widget.look.first),
                 ),
             ],
           ),
