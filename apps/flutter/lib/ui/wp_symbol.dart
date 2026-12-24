@@ -186,7 +186,9 @@ enum WpSymbol {
   final void Function(SymbolPen pen) _draw;
   static final _drawn = <WpSymbol, List<SymbolPart>>{};
 
-  List<SymbolPart> _parts() {
+  List<SymbolPart> get parts => _drawn.putIfAbsent(this, _draught);
+
+  List<SymbolPart> _draught() {
     final pen = SymbolPen();
     _draw(pen);
     return joined(pen.parts);
@@ -215,11 +217,5 @@ enum WpSymbol {
     Size size,
     Color color, {
     SymbolWeight weight = SymbolWeight.medium,
-  }) => paintSymbol(
-    canvas,
-    size,
-    color,
-    _drawn.putIfAbsent(this, _parts),
-    weight.stroke(size.width),
-  );
+  }) => paintSymbol(canvas, size, color, parts, weight.stroke(size.width));
 }

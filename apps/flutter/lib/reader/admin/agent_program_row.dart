@@ -161,7 +161,7 @@ class _Forward extends StatelessWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 8, top: 12),
       child: ExcludeSemantics(
-        child: Icon(
+        child: WpGlyph(
           Icons.arrow_forward_ios_rounded,
           size: 18,
           color: tones.ink.withValues(

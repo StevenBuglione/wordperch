@@ -132,7 +132,7 @@ final _poses = <WpSymbol, SymbolPose>{
     strands: _mirrored(const [
       ('M12 4A8.2 8.2 0 0 0 3.8 12.2V15', 1),
       ('M5.1 15.1V18.1', 2.42),
-      ('M5.1 16.4V16.8', 1),
+      ('M5.1 18.1Q3.8 18.1 3.8 16.8V15', 1),
     ]),
   ),
   WpSymbol.viewPage: SymbolPose(
@@ -144,16 +144,17 @@ final _poses = <WpSymbol, SymbolPose>{
   ),
   WpSymbol.more: SymbolPose(
     strands: [
-      _bar(5.49, 12, 5.51, 12, 1.81),
-      _bar(18.51, 12, 18.49, 12, 1.81),
+      for (final x in const [5.5, 18.5])
+        for (final lean in const [-.01, .01])
+          _bar(x, 12 + lean, x + .01, 12, 1.81),
       _bar(11.99, 12, 12.01, 12, 1.81),
     ],
   ),
   WpSymbol.close: SymbolPose(
     strands: [
-      _bar(6.3, 6.3, 17.7, 17.7),
-      _bar(17.7, 6.3, 6.3, 17.7),
-      _bar(11.99, 12, 12.01, 12, 0),
+      for (final x in const [6.3, 17.7])
+        for (final y in const [6.3, 17.7]) _bar(x, y, 12, 12),
+      _bar(11.99, 12, 12.01, 12),
     ],
   ),
   WpSymbol.bookmark: const SymbolPose(solids: [ribbon], hollow: 1),

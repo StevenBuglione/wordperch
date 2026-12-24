@@ -234,17 +234,12 @@ void drawSpeed(SymbolPen pen) => pen
   ..line(12, 13.4, 15.9, 9.2)
   ..dot(12, 13.4, 1.7);
 
-const moon =
-    'M10.2 4.4A8.3 8.3 0 1 0 19.8 14.6A.55 .55 0 0 0 19 13.9'
-    'A6.9 6.9 0 0 1 10.9 5.1A.55 .55 0 0 0 10.2 4.4Z';
+const moon = 'M10.1 4A8.3 8.3 0 1 0 20 13.9A8.6 8.6 0 0 1 10.1 4Z';
 
 void drawDark(SymbolPen pen) => pen.trace(moon);
 
 void drawSleepTimer(SymbolPen pen) => pen
-  ..trace(
-    'M8.6 6.6A7.3 7.3 0 1 0 17.4 15.8A.55 .55 0 0 0 16.7 15.1'
-    'A6.1 6.1 0 0 1 9.3 7.4A.55 .55 0 0 0 8.6 6.6Z',
-  )
+  ..trace('M8.5 6.2A7.3 7.3 0 1 0 17.8 15.5A8 8 0 0 1 8.5 6.2Z')
   ..shape(
     const [(15.6, 3.8, 0), (20.6, 3.8, .3), (15.6, 9.6, .3), (20.6, 9.6, 0)],
     open: true,

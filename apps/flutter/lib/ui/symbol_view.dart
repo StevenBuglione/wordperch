@@ -161,8 +161,8 @@ class SymbolPainter extends CustomPainter {
       return;
     }
     final shown = t.clamp(0.0, 1.0);
-    _faded(canvas, size, from, 1 - shown * 2);
-    _faded(canvas, size, to, shown * 2 - 1);
+    _faded(canvas, size, from, 1 - shown / .6);
+    _faded(canvas, size, to, (shown - .4) / .6);
   }
 
   void _faded(Canvas canvas, Size size, WpSymbol symbol, double shown) {
