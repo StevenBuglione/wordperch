@@ -14,9 +14,6 @@ const int TAPS = 48;
 
 vec4 behind(vec2 spot) {
   vec2 uv = clamp(spot / uSize, vec2(0.0), vec2(1.0));
-#ifdef IMPELLER_TARGET_OPENGLES
-  uv.y = 1.0 - uv.y;
-#endif
   return texture(uBehind, uv);
 }
 
