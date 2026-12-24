@@ -6423,6 +6423,22 @@ enum CoverBookStatus {
   String toJson() => wire;
 }
 
+enum CoverBookCoverState {
+  none('none'),
+  replaced('replaced'),
+  original('original');
+
+  const CoverBookCoverState(this.wire);
+  final String wire;
+
+  static CoverBookCoverState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown CoverBookCoverState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class CoverBook {
   const CoverBook({
     required this.id,
@@ -6430,6 +6446,7 @@ final class CoverBook {
     this.author,
     required this.status,
     this.progressPercent,
+    this.coverState,
   });
 
   factory CoverBook.fromJson(Json json) => CoverBook(
@@ -6438,6 +6455,7 @@ final class CoverBook {
     author: switch (json['author']) { null => null, final v => v as String },
     status: switch (json['status']) { final v? => CoverBookStatus.fromJson(v), _ => throw const FormatException('status') },
     progressPercent: switch (json['progressPercent']) { null => null, final v => (v as num).toInt() },
+    coverState: switch (json['coverState']) { null => null, final v => CoverBookCoverState.fromJson(v) },
   );
 
   final String id;
@@ -6445,6 +6463,7 @@ final class CoverBook {
   final String? author;
   final CoverBookStatus status;
   final int? progressPercent;
+  final CoverBookCoverState? coverState;
 
   Json toJson() => {
     'id': id,
@@ -6452,6 +6471,7 @@ final class CoverBook {
     if (author != null) 'author': author!,
     'status': status.toJson(),
     if (progressPercent != null) 'progressPercent': progressPercent!,
+    if (coverState != null) 'coverState': coverState!.toJson(),
   };
 }
 
@@ -9002,6 +9022,22 @@ enum HomeBookRating {
   String toJson() => wire;
 }
 
+enum HomeBookCoverState {
+  none('none'),
+  replaced('replaced'),
+  original('original');
+
+  const HomeBookCoverState(this.wire);
+  final String wire;
+
+  static HomeBookCoverState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown HomeBookCoverState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class HomeBook {
   const HomeBook({
     required this.id,
@@ -9025,6 +9061,7 @@ final class HomeBook {
     this.finishedAt,
     this.authors,
     this.firstPublished,
+    this.coverState,
   });
 
   factory HomeBook.fromJson(Json json) => HomeBook(
@@ -9049,6 +9086,7 @@ final class HomeBook {
     finishedAt: switch (json['finishedAt']) { null => null, final v => (v as num).toInt() },
     authors: switch (json['authors']) { null => null, final v => [for (final e in v as List) BookAuthor.fromJson(e as Json)] },
     firstPublished: switch (json['firstPublished']) { null => null, final v => (v as num).toInt() },
+    coverState: switch (json['coverState']) { null => null, final v => HomeBookCoverState.fromJson(v) },
   );
 
   final String id;
@@ -9072,6 +9110,7 @@ final class HomeBook {
   final int? finishedAt;
   final List<BookAuthor>? authors;
   final int? firstPublished;
+  final HomeBookCoverState? coverState;
 
   Json toJson() => {
     'id': id,
@@ -9095,6 +9134,7 @@ final class HomeBook {
     if (finishedAt != null) 'finishedAt': finishedAt!,
     if (authors != null) 'authors': [for (final e in authors!) e.toJson()],
     if (firstPublished != null) 'firstPublished': firstPublished!,
+    if (coverState != null) 'coverState': coverState!.toJson(),
   };
 }
 
@@ -17996,6 +18036,22 @@ enum ShelfBookRating {
   String toJson() => wire;
 }
 
+enum ShelfBookCoverState {
+  none('none'),
+  replaced('replaced'),
+  original('original');
+
+  const ShelfBookCoverState(this.wire);
+  final String wire;
+
+  static ShelfBookCoverState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown ShelfBookCoverState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class ShelfBook {
   const ShelfBook({
     required this.id,
@@ -18013,6 +18069,7 @@ final class ShelfBook {
     this.finishedAt,
     this.authors,
     this.firstPublished,
+    this.coverState,
   });
 
   factory ShelfBook.fromJson(Json json) => ShelfBook(
@@ -18031,6 +18088,7 @@ final class ShelfBook {
     finishedAt: switch (json['finishedAt']) { null => null, final v => (v as num).toInt() },
     authors: switch (json['authors']) { null => null, final v => [for (final e in v as List) BookAuthor.fromJson(e as Json)] },
     firstPublished: switch (json['firstPublished']) { null => null, final v => (v as num).toInt() },
+    coverState: switch (json['coverState']) { null => null, final v => ShelfBookCoverState.fromJson(v) },
   );
 
   final String id;
@@ -18048,6 +18106,7 @@ final class ShelfBook {
   final int? finishedAt;
   final List<BookAuthor>? authors;
   final int? firstPublished;
+  final ShelfBookCoverState? coverState;
 
   Json toJson() => {
     'id': id,
@@ -18065,6 +18124,7 @@ final class ShelfBook {
     if (finishedAt != null) 'finishedAt': finishedAt!,
     if (authors != null) 'authors': [for (final e in authors!) e.toJson()],
     if (firstPublished != null) 'firstPublished': firstPublished!,
+    if (coverState != null) 'coverState': coverState!.toJson(),
   };
 }
 
