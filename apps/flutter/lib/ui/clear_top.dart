@@ -170,9 +170,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     final shown = _style.shown;
     on ? shown.addListener(_changed) : shown.removeListener(_changed);
     final soft = _SoftLayer.source;
-    on
-        ? soft.addListener(markNeedsPaint)
-        : soft.removeListener(markNeedsPaint);
+    on ? soft.addListener(markNeedsPaint) : soft.removeListener(markNeedsPaint);
     on ? _style.ground?.add(this) : _style.ground?.remove(this);
   }
 
