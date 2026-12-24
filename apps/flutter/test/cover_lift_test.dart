@@ -1,0 +1,215 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/artwork.dart';
+import 'package:wordperch_playground/reader/cover_press.dart';
+import 'package:wordperch_playground/reader/details.dart';
+import 'package:wordperch_playground/reader/search/result_tiles.dart';
+import 'package:wordperch_playground/reader/volume_row.dart';
+import 'package:wordperch_playground/ui/cover_lift.dart';
+import 'package:wordperch_playground/ui/cover_menu.dart';
+
+import 'support/page_measure.dart';
+import 'support/phone_tour.dart';
+
+const phone = Size(402, 874);
+const room = Rect.fromLTRB(8, 59, 394, 840);
+
+Finder _cover(Finder press) =>
+    find.descendant(of: press, matching: find.byType(BookCover)).first;
+
+Rect _seen(WidgetTester tester, Finder cover) =>
+    placeOf(tester.element(cover))!;
+
+CoverMenuState _menu(WidgetTester tester) =>
+    tester.state<CoverMenuState>(find.byType(CoverMenu));
+
+Rect _lifted(WidgetTester tester) =>
+    tester.widget<CoverMenu>(find.byType(CoverMenu)).picture.now;
+
+Future<void> _wait(WidgetTester tester, int milliseconds) async {
+  for (var at = 0; at < milliseconds; at += 16) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+
+  group('A held cover finds its place', () {
+    test('it grows where it is when there is room', () {
+      const rest = Rect.fromLTWH(140, 200, 120, 180);
+      final place = LiftLook.place(rest, menu: 200, room: room);
+      expect(place.center, rest.center);
+      expect(place.width, closeTo(137.2, .1));
+    });
+
+    test('it leaves the clock, the edges and the bottom', () {
+      for (final corner in const [
+        Offset(-20, 20),
+        Offset(330, 20),
+        Offset(-20, 760),
+        Offset(330, 760),
+      ]) {
+        final place = LiftLook.place(
+          corner & const Size(120, 180),
+          menu: 200,
+          room: room,
+        );
+        expect(place.left, greaterThanOrEqualTo(room.left));
+        expect(place.top, greaterThanOrEqualTo(room.top));
+        expect(place.right, lessThanOrEqualTo(room.right));
+        expect(place.bottom, lessThanOrEqualTo(room.bottom));
+      }
+    });
+
+    test('it makes way for its menu, and gets smaller only as a last step', () {
+      for (final (rest, menu) in const [
+        (Rect.fromLTWH(100, 300, 200, 300), 260.0),
+        (Rect.fromLTWH(100, 350, 200, 300), 260.0),
+        (Rect.fromLTWH(60, 200, 280, 420), 400.0),
+      ]) {
+        final place = LiftLook.place(rest, menu: menu, room: room);
+        final below = place.bottom + LiftLook.gap + menu <= room.bottom + .01;
+        final above = place.top - LiftLook.gap - menu >= room.top - .01;
+        expect(below || above, isTrue, reason: '$rest');
+        expect(place.top, greaterThanOrEqualTo(room.top - .01));
+        final whole = rest.height * LiftLook.lifted;
+        expect(
+          place.height,
+          whole + LiftLook.gap + menu <= room.height
+              ? closeTo(whole, .01)
+              : lessThan(whole),
+        );
+      }
+    });
+  });
+
+  for (final (mode, shade) in [('DARK', .48), ('PAPER', .2)]) {
+    testWidgets('A held cover grows and the page dims in $mode', (
+      tester,
+    ) async {
+      await PhoneTour.run(
+        tester,
+        (tour) async {
+          final press = find.byType(CoverPress).first, cover = _cover(press);
+          final rest = _seen(tester, cover);
+          final finger = await tester.startGesture(rest.center);
+          await _wait(tester, 640);
+          final waiting = _seen(tester, cover);
+          expect(waiting.width / rest.width, closeTo(1.08, .005));
+          expect(waiting.center, within(distance: .1, from: rest.center));
+          expect(find.byType(CoverMenu), findsNothing);
+
+          await _wait(tester, 100);
+          final menu = _menu(tester);
+          expect(menu.dim, inExclusiveRange(0, 1));
+          await _wait(tester, 700);
+          expect(menu.dim, 1);
+          expect(LiftLook.shade(menu.tones), shade);
+          expect(_lifted(tester).width / rest.width, closeTo(1.143, .002));
+
+          await finger.up();
+          await _wait(tester, 100);
+          expect(find.byType(CoverMenu), findsOneWidget);
+          await tester.tapAt(const Offset(12, 860));
+          await _wait(tester, 100);
+          expect(menu.dim, inExclusiveRange(0, .7));
+          await _wait(tester, 260);
+          expect(menu.dim, 0);
+          expect(_lifted(tester).width, closeTo(rest.width, rest.width * .01));
+          await _wait(tester, 400);
+          expect(find.byType(CoverMenu), findsNothing);
+          expect(_seen(tester, cover), rest);
+        },
+        screen: phone,
+        appearance: mode,
+      );
+    });
+  }
+
+  testWidgets('A scroll that starts while waiting lets the cover shrink', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, (tour) async {
+      final cover = _cover(find.byType(CoverPress).first);
+      final rest = _seen(tester, cover).size;
+      final finger = await tester.startGesture(_seen(tester, cover).center);
+      await _wait(tester, 300);
+      final grown = _seen(tester, cover).width;
+      expect(grown, greaterThan(rest.width * 1.03));
+      await finger.moveBy(const Offset(0, -24));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(_seen(tester, cover).width, greaterThan(rest.width * 1.02));
+      await _wait(tester, 900);
+      expect(find.byType(CoverMenu), findsNothing);
+      await finger.moveBy(const Offset(0, 24));
+      await finger.up();
+      await tour.settle();
+      expect(_seen(tester, cover).width, closeTo(rest.width, .1));
+    }, screen: phone);
+  });
+
+  testWidgets('With reduced motion a held cover only dims the page', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await PhoneTour.run(tester, (tour) async {
+      final cover = _cover(find.byType(CoverPress).first);
+      final rest = _seen(tester, cover);
+      final finger = await tester.startGesture(rest.center);
+      await _wait(tester, 640);
+      expect(_seen(tester, cover), rest);
+      await _wait(tester, 80);
+      expect(_menu(tester).dim, inExclusiveRange(0, 1));
+      await _wait(tester, 300);
+      expect(_menu(tester).dim, 1);
+      expect(_lifted(tester), rest);
+      await finger.up();
+    }, screen: phone);
+  });
+
+  testWidgets('About the book opens from the lifted cover', (tester) async {
+    await PhoneTour.run(tester, (tour) async {
+      final cover = _cover(find.byType(CoverPress).first);
+      final rest = _seen(tester, cover);
+      final finger = await tester.startGesture(rest.center);
+      await _wait(tester, 1200);
+      await finger.up();
+      final picture = tester.widget<CoverMenu>(find.byType(CoverMenu)).picture;
+      await tester.tap(find.text('About the book'));
+      await tester.pump();
+      expect(_seen(tester, cover).width, closeTo(rest.width * 1.143, 1));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(picture.shown.value, isFalse);
+      await tour.settle();
+      expect(find.byType(BookDetails), findsOneWidget);
+      await tour.tap('Back');
+      expect(_seen(tester, cover), rest);
+    }, screen: phone);
+  });
+
+  for (final (name, path, row) in [
+    ('A search result', ['search'], BookMatch),
+    ('A book in a series', ['shelf', 'series', '12', 'The Harbour novels'], VolumeRow),
+  ]) {
+    testWidgets('$name can be held by its cover', (tester) async {
+      await PhoneTour.run(tester, (tour) async {
+        await tour.visit(path);
+        if (path.first == 'search') {
+          await tester.enterText(find.byType(EditableText).first, 'river');
+          await tour.settle(60);
+        }
+        final finger = await tester.startGesture(
+          _seen(tester, _cover(find.byType(row).first)).center,
+        );
+        await _wait(tester, 1200);
+        expect(_menu(tester).dim, 1);
+        await finger.up();
+        expect(find.text('About the book'), findsOneWidget);
+      }, screen: phone);
+    });
+  }
+}

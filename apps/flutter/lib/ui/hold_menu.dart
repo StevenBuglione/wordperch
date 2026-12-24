@@ -1,10 +1,17 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import 'hold_slide.dart';
 
 class HoldMenu extends StatefulWidget {
-  const HoldMenu({required this.open, required this.child, super.key});
+  const HoldMenu({
+    required this.open,
+    required this.child,
+    this.after,
+    super.key,
+  });
   final VoidCallback? open;
+  final Duration? after;
   final Widget child;
 
   @override
@@ -39,13 +46,28 @@ class _HoldMenuState extends State<HoldMenu> {
     return Listener(
       onPointerDown: holds ? (touch) => _pointer = touch.pointer : null,
       onPointerCancel: holds ? (_) => _slide?.cancel() : null,
-      child: GestureDetector(
+      child: RawGestureDetector(
         excludeFromSemantics: true,
-        onLongPressStart: holds ? _hold : null,
-        onLongPressMoveUpdate: holds
-            ? (touch) => _slide?.move(touch.globalPosition)
-            : null,
-        onLongPressEnd: holds ? _letGo : null,
+        gestures: {
+          if (holds)
+            LongPressGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  LongPressGestureRecognizer
+                >(
+                  () => LongPressGestureRecognizer(
+                    duration: widget.after,
+                    debugOwner: this,
+                  ),
+                  (press) => press
+                    ..onLongPressStart = _hold
+                    ..onLongPressMoveUpdate = ((touch) =>
+                        _slide?.move(touch.globalPosition))
+                    ..onLongPressEnd = _letGo
+                    ..gestureSettings = MediaQuery.maybeGestureSettingsOf(
+                      context,
+                    ),
+                ),
+        },
         child: widget.child,
       ),
     );

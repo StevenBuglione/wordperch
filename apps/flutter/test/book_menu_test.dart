@@ -4,6 +4,7 @@ import 'package:wordperch_playground/reader/cover_press.dart';
 import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/finished_book.dart';
 import 'package:wordperch_playground/reader/remote_screen.dart';
+import 'package:wordperch_playground/ui/cover_lift.dart';
 
 import 'support/phone_tour.dart';
 
@@ -102,7 +103,9 @@ void main() {
       final cover = find.byType(CoverPress);
       await tester.ensureVisible(cover.first);
       await tour.settle(2);
-      await tester.longPress(cover.first);
+      final finger = await tester.startGesture(tester.getCenter(cover.first));
+      await tester.pump(LiftLook.wait + const Duration(milliseconds: 40));
+      await finger.up();
       await tour.settle();
       await tour.tap('About the book');
       expect(find.byType(BookDetails), findsOneWidget);
