@@ -52,6 +52,7 @@ pub(super) enum Route {
     Series { display: bool },
     SeriesDetail { display: bool, id: String },
     Authors { display: bool },
+    Genres { display: bool },
     Search { display: bool },
     AuthorDetail { display: bool, id: String },
     AuthorPortrait { display: bool, id: String },
@@ -81,6 +82,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         "books" => Route::Books { display },
         "series" => Route::Series { display },
         "authors" => Route::Authors { display },
+        "genres" => Route::Genres { display },
         "search" => Route::Search { display },
         "me/shelves" => Route::Shelves { display },
         "me/lists" => Route::Lists { display },
@@ -122,6 +124,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
             browse::series_detail(api, &call.parts, display, id).await,
         ),
         Route::Authors { display } => (Private::Before, browse::authors(api, &call.parts, display).await),
+        Route::Genres { display } => (Private::Before, browse::genres(api, &call.parts, display).await),
         Route::Search { display } => (Private::Before, super::search::search(api, &call.parts, display).await),
         Route::AuthorDetail { display, id } => (
             Private::Before,

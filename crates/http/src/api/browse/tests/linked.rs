@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use wordperch_accounts_api::upstream::{Binding, Upstream as _};
+use wordperch_content::helper::Helper;
 use wordperch_store::now;
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::OWNER;
@@ -9,7 +10,7 @@ use wordperch_testkit::library::data::OWNER;
 use crate::api::signed_in::tests::{From, House};
 use crate::{Services, Tested};
 
-const LIBRARY: &str = "member-north";
+pub(super) const LIBRARY: &str = "member-north";
 
 pub(in crate::api) struct Linked {
     pub(in crate::api) house: House,
@@ -19,9 +20,15 @@ pub(in crate::api) struct Linked {
 
 impl Linked {
     pub(in crate::api) async fn new() -> Self {
+        Self::checked_by(None).await
+    }
+
+    pub(in crate::api) async fn checked_by(helper: Option<Helper>) -> Self {
         let kavita = FakeKavita::start().unwrap();
         let mut house = House::new();
-        Arc::get_mut(&mut house.server).unwrap().config.identity.allow_http = true;
+        let server = Arc::get_mut(&mut house.server).unwrap();
+        server.config.identity.allow_http = true;
+        server.prepare.helper = helper;
         let cookie = house.enroll("ada", From::App("phone", "Phone")).await;
         house
             .db
@@ -84,14 +91,14 @@ impl Linked {
         titles
     }
 
-    async fn id_of(&self, path: &str, title: &str) -> String {
+    pub(super) async fn id_of(&self, path: &str, title: &str) -> String {
         let reply = self.house.call("GET", path, &self.cookie, Value::Null).await;
         let books = reply.body["books"].as_array().unwrap();
         let book = books.iter().find(|b| b["title"] == title).unwrap();
         book["id"].as_str().unwrap().to_owned()
     }
 
-    fn synced(&self) -> i64 {
+    pub(super) fn synced(&self) -> i64 {
         self.house.count("SELECT count(*) FROM catalog_book")
     }
 }

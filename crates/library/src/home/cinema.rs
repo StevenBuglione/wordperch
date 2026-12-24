@@ -4,86 +4,24 @@ use std::collections::HashMap;
 use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-use wordperch_core::numeric::Wrap;
 use wordperch_core::utf16;
 
+use crate::catalog::states;
 pub use wordperch_library_api::home::cinema::{Book, CatchUp, Home, Loan, Passage, Position, Shelf, Summary};
 
-const READING_CHARS_PER_MINUTE: i64 = 1500;
-const CHAPTER_MIN_CHARS: i64 = 1000;
 const FOREIGN_PAGES: &str = "(e.text_version LIKE 'wp-pdf-text-%' AND e.text_version <> 'wp-pdf-text-1')";
 
-fn minutes_for(chars: i64) -> i32 {
-    to_int((chars + READING_CHARS_PER_MINUTE - 1) / READING_CHARS_PER_MINUTE)
-}
-
-fn to_int(value: i64) -> i32 {
-    value.wrap()
-}
-
-fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String, i64, i64)>> {
-    db.prepare_cached(
-        "SELECT href, LENGTH(text),
-        CASE WHEN LENGTH(t) = 0 THEN 0 ELSE 1 + LENGTH(t) - LENGTH(REPLACE(REPLACE(REPLACE(t, ' ', ''), char(10), ''), char(9), '')) END
-        FROM (SELECT href, text, TRIM(text, ' ' || char(9) || char(10) || char(13)) AS t, rowid AS r FROM reading_resource WHERE edition_id=?)
-        ORDER BY r",
-    )?
-    .query_map([edition], |r| {
-        Ok((
-            r.get::<_, String>(0)?,
-            r.get::<_, Option<i64>>(1)?.unwrap_or(0).max(0),
-            r.get::<_, Option<i64>>(2)?.unwrap_or(0).max(0),
-        ))
-    })?
-    .collect()
-}
-
 pub fn position(db: &Connection, edition: &str, href: Option<&str>, offset: i32) -> rusqlite::Result<Position> {
-    let sections = section_words(db, edition)?;
-    let total: i64 = sections.iter().map(|s| s.1).sum();
-    let words: i64 = sections.iter().map(|s| s.2).sum();
-    let chapters = to_int(i64::try_from(sections.iter().filter(|s| s.1 >= CHAPTER_MIN_CHARS).count()).unwrap_or(0));
-    let Some(href) = href.filter(|h| sections.iter().any(|s| s.0 == *h)) else {
-        return Ok(Position {
-            percent: 0,
-            chapter: None,
-            chapters,
-            minutes_left: minutes_for(total),
-            minutes: minutes_for(total),
-            words_left: to_int(words),
-            words: to_int(words),
-        });
-    };
-    let (mut read, mut words_read, mut chapter) = (0_i64, 0_i64, 0);
-    for (h, length, w) in &sections {
-        if *length >= CHAPTER_MIN_CHARS {
-            chapter += 1;
-        }
-        if h == href {
-            let into = i64::from(offset).clamp(0, *length);
-            read += into;
-            if *length > 0 {
-                words_read += w * into / length;
-            }
-            break;
-        }
-        read += length;
-        words_read += w;
-    }
-    let percent = if total <= 0 {
-        let index = sections.iter().position(|s| s.0 == href).unwrap_or(0);
-        to_int(i64::try_from(index * 100 / sections.len()).unwrap_or(0))
-    } else {
-        to_int(read * 100 / total).clamp(0, 100)
-    };
+    let at = states::position(db, edition, href, offset)?;
     Ok(Position {
-        percent,
-        chapter: Some(chapter.max(1)),
-        chapters,
-        minutes_left: minutes_for(total - read),
-        minutes: minutes_for(total),
-        words_left: to_int(words - words_read).max(0),
-        words: to_int(words),
+        percent: at.percent,
+        chapter: at.chapter,
+        chapters: at.chapters,
+        minutes_left: at.minutes_left,
+        minutes: at.minutes,
+        words_left: at.words_left,
+        words: at.words,
+        chapter_words_left: at.chapter_words_left,
     })
 }
 

@@ -16,6 +16,7 @@ mod devices;
 mod diagnostics;
 mod display;
 mod editions;
+mod genres;
 mod highlights;
 mod home;
 mod intelligence;
@@ -103,6 +104,7 @@ const PATHS: &[&[PathItem]] = &[
     admin::marketplace::PATHS,
     home::PATHS,
     authors::PATHS,
+    genres::PATHS,
     series::PATHS,
     showcase::PATHS,
     speech::PATHS,

@@ -1,3 +1,6 @@
+use wordperch_library_api::highlights::Older;
+use wordperch_library_api::home::date::Date;
+
 use super::{Connection, ExportRequest, Filter, Page, Result};
 use wordperch_store::Sqlite;
 
@@ -15,6 +18,21 @@ impl wordperch_library_api::highlights::Highlights<Sqlite> for crate::Library {
     #[inline]
     fn page(db: &Connection, principal: &str, filter: &Filter, after: Option<&str>) -> Result<Page> {
         super::page(db, principal, filter, after)
+    }
+
+    #[inline]
+    fn older(db: &Connection, principal: &str, now: i64, day: Date) -> rusqlite::Result<Vec<Older>> {
+        super::older(db, principal, now, day)
+    }
+
+    #[inline]
+    fn brought_back(db: &Connection, principal: &str, day: Date) -> rusqlite::Result<Option<Option<Older>>> {
+        super::brought_back(db, principal, day)
+    }
+
+    #[inline]
+    fn bring_back(db: &Connection, principal: &str, day: Date, note: Option<&str>) -> rusqlite::Result<()> {
+        super::bring_back(db, principal, day, note)
     }
 
     #[inline]

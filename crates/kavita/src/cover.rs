@@ -37,7 +37,9 @@ impl Kavita {
         match response.status() {
             StatusCode::OK => {}
             StatusCode::UNAUTHORIZED => return Err(Failure("upstream_key_rejected")),
-            StatusCode::FORBIDDEN | StatusCode::NOT_FOUND => return Err(Failure("upstream_not_found")),
+            StatusCode::BAD_REQUEST | StatusCode::FORBIDDEN | StatusCode::NOT_FOUND => {
+                return Err(Failure("upstream_not_found"));
+            }
             _ => return Err(Failure("upstream_unavailable")),
         }
         let named = response

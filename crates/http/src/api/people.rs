@@ -21,6 +21,8 @@ pub(super) struct Known {
     portrait: Option<AuthorPortrait>,
     #[serde(skip_serializing_if = "Option::is_none")]
     years: Option<AuthorYears>,
+    #[serde(rename = "sortName", skip_serializing_if = "Option::is_none")]
+    sort_name: Option<String>,
 }
 
 fn source(origin: Origin) -> AuthorSource {
@@ -68,6 +70,7 @@ pub(super) fn known<S: Services>(db: &Connection, connection: &str, id: &str) ->
             died: y.died,
             source: source(y.origin),
         }),
+        sort_name: found.sort_name,
     })
 }
 

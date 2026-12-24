@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{BorrowedLoan, CardReview};
+use super::{BookAuthor, BorrowedLoan, CardReview, CoverState, ShelfBookRating};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -78,6 +78,10 @@ pub struct Home {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub up_next: Option<Vec<HomeBook>>,
+    #[wire(description = "One of the reader's own highlights from more than 60 days ago, the same all day.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub highlight: Option<HomeHighlight>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -134,6 +138,61 @@ pub struct HomeBook {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub note: Option<String>,
+    #[wire(description = "Words left from the reader's place to the end of the chapter they are in.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, minimum = 0)]
+    pub chapter_words_left: Option<i64>,
+    #[wire(description = "The signed-in reader's own rating.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub rating: Option<ShelfBookRating>,
+    #[wire(
+        description = "When the reader last finished the book, in seconds since 1970. Only for a finished book whose day is known."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, format = "int64")]
+    pub finished_at: Option<i64>,
+    #[wire(description = "Everyone who wrote the book, in the library's order. Each ID opens that author.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub authors: Option<Vec<BookAuthor>>,
+    #[wire(description = "The year the work first came out, negative for BC; year is the edition's.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub first_published: Option<i64>,
+    #[wire(
+        description = "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub cover_state: Option<CoverState>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct HomeHighlight {
+    pub id: String,
+    pub quote: String,
+    pub book_id: String,
+    pub book_title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub author: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, minimum = 1)]
+    pub chapter: Option<i64>,
+    #[wire(
+        description = "The name of the place's chapter in the book's own table of contents: the last entry at or before it."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, max_length = 200)]
+    pub chapter_title: Option<String>,
+    #[wire(description = "Where in the book: a section's href, then # and the offset of the passage")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub href: Option<String>,
+    #[wire(format = "int64")]
+    pub created_at: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

@@ -16,7 +16,7 @@ use super::super::super::chapter_names;
 use crate::Services;
 use std::path::Path;
 
-use super::{device_name, leave_off, started, without};
+use super::{device_name, leave_off, started, with_facts, without};
 
 pub(super) async fn offline_home<S: Services>(api: &Arc<Api<S>>, reader: Reader) -> Result<Response, Stop> {
     let originals = api.prepare.dirs.originals();
@@ -50,7 +50,7 @@ fn offline_page<S: Services>(db: &Connection, reader: &Reader, originals: &Path)
         .first()
         .or_else(|| list.iter().find(|b| !leave_off.contains(&b.id)))
         .cloned();
-    Ok(Home {
+    let home = Home {
         device_name: device_name::<S>(db, reader)?,
         reader_name: reader.grant.name.clone(),
         can_read: true,
@@ -63,9 +63,11 @@ fn offline_page<S: Services>(db: &Connection, reader: &Reader, originals: &Path)
         catch_up: Vec::new(),
         passage: None,
         shelves: Vec::new(),
+        highlight: None,
         library_offline: true,
         no_library: false,
-    })
+    };
+    with_facts::<S>(db, &reader.grant.id, None, home)
 }
 
 fn readable<S: Services>(

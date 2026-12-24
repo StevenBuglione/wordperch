@@ -86,4 +86,24 @@ pub(crate) const FACTS: &[Fact] = &[
         since: super::ADDED_BOOKS,
         sql: Sql::Same("SELECT * FROM book_edit ORDER BY connection_id, book, field"),
     },
+    Fact {
+        name: "covers kept as they are",
+        since: 132,
+        sql: Sql::Same("SELECT * FROM reader_original_cover ORDER BY 1, 2"),
+    },
+    Fact {
+        name: "the series a book is shown in",
+        since: super::FITTED_BOOKS,
+        sql: Sql::Same("SELECT * FROM copy_series ORDER BY copy_id"),
+    },
+    Fact {
+        name: "where an added book was placed",
+        since: super::FITTED_BOOKS,
+        sql: Sql::Same("SELECT * FROM copy_fit ORDER BY copy_id"),
+    },
+    Fact {
+        name: "what a book was kept apart from",
+        since: super::FITTED_BOOKS,
+        sql: Sql::Same("SELECT * FROM copy_apart ORDER BY copy_id, about, target"),
+    },
 ];

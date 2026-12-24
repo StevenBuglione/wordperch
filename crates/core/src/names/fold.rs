@@ -1,0 +1,81 @@
+use unicode_general_category::{GeneralCategory as G, get_general_category};
+use unicode_normalization::UnicodeNormalization as _;
+
+fn mark(c: char) -> bool {
+    matches!(
+        get_general_category(c),
+        G::NonspacingMark | G::SpacingMark | G::EnclosingMark
+    )
+}
+
+fn letter_or_number(c: char) -> bool {
+    if c.is_ascii() {
+        return c.is_ascii_alphanumeric();
+    }
+    matches!(
+        get_general_category(c),
+        G::UppercaseLetter
+            | G::LowercaseLetter
+            | G::TitlecaseLetter
+            | G::ModifierLetter
+            | G::OtherLetter
+            | G::DecimalNumber
+            | G::LetterNumber
+            | G::OtherNumber
+    )
+}
+
+pub fn plain(text: &str) -> String {
+    if text.is_ascii() {
+        return text.to_ascii_lowercase();
+    }
+    let bare: String = text.nfkc().collect::<String>().nfd().filter(|&c| !mark(c)).collect();
+    bare.to_lowercase()
+}
+
+pub fn spaced(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars().filter(|c| !matches!(c, '\'' | '\u{2019}' | '`')) {
+        if letter_or_number(c) {
+            out.push(c);
+        } else if !out.is_empty() && !out.ends_with(' ') {
+            out.push(' ');
+        }
+    }
+    out.truncate(out.trim_end().len());
+    out
+}
+
+const fn latin(c: char) -> Option<&'static str> {
+    Some(match c {
+        'ø' => "o",
+        'ł' => "l",
+        'đ' | 'ð' => "d",
+        'ħ' => "h",
+        'ı' => "i",
+        'ß' => "ss",
+        'æ' => "ae",
+        'œ' => "oe",
+        'þ' => "th",
+        _ => return None,
+    })
+}
+
+pub fn fold(text: &str) -> String {
+    let mut folded = spaced(&plain(text));
+    if !folded.is_ascii() {
+        let mut out = String::with_capacity(folded.len());
+        for c in folded.chars() {
+            match latin(c) {
+                Some(letters) => out.push_str(letters),
+                None => out.push(c),
+            }
+        }
+        folded = out;
+    }
+    if folded.is_empty() {
+        text.trim().to_owned()
+    } else {
+        folded
+    }
+}

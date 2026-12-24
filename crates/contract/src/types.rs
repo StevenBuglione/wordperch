@@ -10,6 +10,7 @@ mod diagnostics;
 mod display;
 mod editions;
 mod folders;
+mod genres;
 mod highlights;
 mod home;
 mod loans;
@@ -80,14 +81,14 @@ pub use authors::{
 };
 pub use books::{
     AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab, AskTabEntriesItem,
-    BookAbout, BookDetail, BookEnrichment, BookLoans, BookSeries, CatalogProgress, Challenge, ChapterDebrief,
-    ContentsEntry, DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot,
-    PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes,
-    ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook,
-    ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave,
-    StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions, TrialChoice, WordLocation, WordLookup,
-    WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer,
-    XrayPerson,
+    BookAbout, BookAuthor, BookDetail, BookEnrichment, BookLoans, BookSeries, CatalogProgress, Challenge,
+    ChapterDebrief, ContentsEntry, CoverBook, CoverChoice, CoverState, DebriefMoment, LendInput, LentLoan,
+    LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput,
+    ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes,
+    SavedParagraph, SectionInfo, Shelf, ShelfBook, ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock,
+    StudyCost, StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion,
+    SuggestionFields, Suggestions, TrialChoice, WordLocation, WordLookup, WordMoment, WordRequest, XrayDescription,
+    XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson,
 };
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
@@ -115,12 +116,14 @@ pub use folders::{
     FolderDone, FolderEdit, FolderEntry, FolderFile, FolderIdentifier, FolderMetadata, FolderPatch, FolderScan,
     FolderSource, FolderUpload,
 };
+pub use genres::{Genre, Genres};
 pub use highlights::{
     HighlightBookCount, HighlightEntry, HighlightExportRequest, HighlightExportRequestFormat, HighlightFilter,
     HighlightPage,
 };
 pub use home::{
-    CatchUp, CatchUpKind, Home, HomeBook, HomeNote, HomeNoteKind, HomeShelf, HomeShelfAccent, HomeShelfId, Passage,
+    CatchUp, CatchUpKind, Home, HomeBook, HomeHighlight, HomeNote, HomeNoteKind, HomeShelf, HomeShelfAccent,
+    HomeShelfId, Passage,
 };
 pub use loans::BorrowedLoan;
 pub use me::{
@@ -232,24 +235,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
 fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<AcceptSuggestions>();
     folders::include(registry);
-    registry.include::<AdminAiTasks>();
-    registry.include::<AdminCredential>();
-    registry.include::<AdminDevice>();
-    registry.include::<AdminHome>();
-    registry.include::<AdminHomeChange>();
-    registry.include::<AdminHomeDate>();
-    registry.include::<AdminHomeDateInput>();
-    registry.include::<AdminHomeEdition>();
-    registry.include::<AdminHomeRow>();
-    registry.include::<AdminHomeTheme>();
-    registry.include::<AdminLibraries>();
-    registry.include::<AdminLibrary>();
-    registry.include::<AdminMetadataJob>();
-    registry.include::<AdminMetadataJobs>();
-    registry.include::<AdminOverview>();
-    registry.include::<AdminReader>();
-    registry.include::<AdminReaders>();
-    registry.include::<AdminRoleChange>();
+    admin::register_pages(registry);
     registry.include::<AgentActivity>();
     registry.include::<AgentImage>();
     registry.include::<AgentRun>();
@@ -295,6 +281,7 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<AutomationTarget>();
     registry.include::<AutomationTestResult>();
     registry.include::<BookAbout>();
+    registry.include::<BookAuthor>();
     registry.include::<BookDetail>();
     registry.include::<BookEnrichment>();
     registry.include::<BookHistory>();
@@ -311,6 +298,8 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<ConsentChange>();
     registry.include::<ConsentTerms>();
     registry.include::<ContainerEngine>();
+    registry.include::<CoverBook>();
+    registry.include::<CoverChoice>();
     registry.include::<CreateMetadataBatchRequest>();
     registry.include::<CreateMetadataScheduleRequest>();
     registry.include::<CredentialInput>();
@@ -364,6 +353,7 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<HighlightPage>();
     registry.include::<Home>();
     registry.include::<HomeBook>();
+    registry.include::<HomeHighlight>();
     registry.include::<HomeNote>();
     registry.include::<HomeShelf>();
     registry.include::<IdentitySetup>();

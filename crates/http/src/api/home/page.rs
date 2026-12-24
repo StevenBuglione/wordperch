@@ -1,5 +1,7 @@
 use wordperch_accounts_api::display::Display as _;
 mod excerpt;
+mod facts;
+mod highlight;
 mod progress;
 mod rows;
 mod when_offline;
@@ -33,6 +35,7 @@ use super::super::chapter_names;
 use super::super::support::{error, query as param};
 use super::{State, live};
 use crate::Services;
+use facts::with_facts;
 use progress::in_progress;
 pub(super) use progress::{Listed, last_read};
 use rows::{catch_up, shelves};
@@ -168,9 +171,27 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
         .db(move |store| {
             if ask.source.ready() {
                 ask.shown = store.read(|db| Ok::<_, Error>(S::LibraryCatalogQuery::view_shown(&ask.view, db)?))?;
-                store.read(|db| assemble::<S>(db, &api2.home, &ask))
+                let mut home = store.read(|db| {
+                    with_facts::<S>(
+                        db,
+                        &ask.reader.grant.id,
+                        Some(&ask.view),
+                        assemble::<S>(db, &api2.home, &ask)?,
+                    )
+                })?;
+                if ask.source == Source::Catalogue {
+                    home.highlight = highlight::brought_back::<S>(store, &ask)?;
+                }
+                Ok(home)
             } else {
-                store.write(|tx| assemble::<S>(tx, &api2.home, &ask))
+                store.write(|tx| {
+                    with_facts::<S>(
+                        tx,
+                        &ask.reader.grant.id,
+                        Some(&ask.view),
+                        assemble::<S>(tx, &api2.home, &ask)?,
+                    )
+                })
             }
         })
         .await?;
@@ -381,6 +402,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         catch_up,
         passage,
         shelves: rows,
+        highlight: None,
         library_offline: false,
         no_library: ask.libraries.is_empty(),
     })

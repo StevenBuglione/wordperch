@@ -1,4 +1,11 @@
+mod covers;
+mod facts;
+mod filing;
+mod finding;
+mod groups;
 pub(in crate::api) mod linked;
+mod older;
+mod stocked;
 
 use super::rank::{first_max, most};
 use super::*;

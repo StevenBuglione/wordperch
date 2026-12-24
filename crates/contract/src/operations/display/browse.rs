@@ -96,10 +96,12 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     name: "sort",
                     location: Location::Query,
                     required: None,
-                    description: Some("\"shelf\", with shelf, is the shelf's own order, and the default then."),
+                    description: Some(
+                        "\"shelf\", with shelf, is the shelf's own order, and the default then. \"opened\" puts the last opened first, \"length\" the shortest first and books without a length last.",
+                    ),
                     deprecated: false,
                     schema: Schema::Json(
-                        r#"{"type": "string", "enum": ["added", "title", "author", "shelf"], "default": "added"}"#,
+                        r#"{"type": "string", "enum": ["added", "title", "author", "shelf", "opened", "length"], "default": "added"}"#,
                     ),
                 },
                 Parameter {
@@ -116,9 +118,41 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     name: "wpm",
                     location: Location::Query,
                     required: None,
-                    description: Some("The device's reading speed, for a smart shelf's length rules."),
+                    description: Some(
+                        "The device's reading speed, for minMinutes, maxMinutes and a smart shelf's length rules.",
+                    ),
                     deprecated: false,
                     schema: Schema::Json(r#"{"type": "integer", "minimum": 60, "maximum": 2400}"#),
+                },
+                Parameter {
+                    name: "genre",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "Only books of this genre, named as /genres does. Upper and lower case don't matter.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 100}"#),
+                },
+                Parameter {
+                    name: "minMinutes",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "Only books that take at least this long to read at wpm, or at 250 words a minute without it. A book without a word count never matches.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 600000}"#),
+                },
+                Parameter {
+                    name: "maxMinutes",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "Only books that take at most this long to read at wpm, or at 250 words a minute without it. A book without a word count never matches.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 600000}"#),
                 },
             ],
             body: None,
@@ -142,6 +176,42 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/display/genres",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "displayGenres",
+            summary: None,
+            description: None,
+            needs: Needs::Permission(Permission::ReadLibrary),
+            parameters: &[Parameter {
+                name: "covers",
+                location: Location::Query,
+                required: None,
+                description: Some("How many books to send with each entry for its covers. Without it none are sent."),
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 3}"#),
+            }],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "The genres of the books this reader may open, most books first",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::Genres>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("409"),
+                error("422"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/display/authors",
         parameters: &[],
         operations: &[Operation {
@@ -150,7 +220,14 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             summary: None,
             description: None,
             needs: Needs::Permission(Permission::ReadLibrary),
-            parameters: &[],
+            parameters: &[Parameter {
+                name: "covers",
+                location: Location::Query,
+                required: None,
+                description: Some("How many books to send with each entry for its covers. Without it none are sent."),
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 3}"#),
+            }],
             body: None,
             responses: &[
                 reply(
@@ -178,7 +255,16 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             summary: None,
             description: None,
             needs: Needs::Permission(Permission::ReadLibrary),
-            parameters: &[],
+            parameters: &[Parameter {
+                name: "covers",
+                location: Location::Query,
+                required: None,
+                description: Some(
+                    "How many books to send with each series for its covers, and which volumes are missing. Without it neither is sent.",
+                ),
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 3}"#),
+            }],
             body: None,
             responses: &[
                 reply(
@@ -305,14 +391,26 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             summary: None,
             description: None,
             needs: Needs::Permission(Permission::ReadLibrary),
-            parameters: &[Parameter {
-                name: "query",
-                location: Location::Query,
-                required: None,
-                description: None,
-                deprecated: false,
-                schema: Schema::Json(r#"{"type": "string", "maxLength": 100}"#),
-            }],
+            parameters: &[
+                Parameter {
+                    name: "query",
+                    location: Location::Query,
+                    required: None,
+                    description: None,
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "maxLength": 100}"#),
+                },
+                Parameter {
+                    name: "covers",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "How many books to send with each entry for its covers. Without it none are sent.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 3}"#),
+                },
+            ],
             body: None,
             responses: &[
                 reply(

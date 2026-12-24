@@ -1,3 +1,5 @@
+mod genres;
+mod groups;
 mod lookup;
 mod order;
 mod rules;
@@ -10,17 +12,23 @@ use std::collections::HashMap;
 use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, Row};
-use wordperch_core::utf16;
+use wordperch_core::{
+    names::{self, Filed},
+    utf16,
+};
 
 use super::text;
+pub use genres::{genre_spellings, view_genres};
+pub use groups::{view_briefs, view_groups, view_ids, view_writers};
 pub use lookup::{book, book_by_copy, series_of, writers_of};
 use order::{COPY, Direction, Part, Sql, key_read, order_of};
 pub use rules::rule_condition;
-pub use terms::{fts_query, search_terms, surname_key};
+pub use terms::{fts_query, search_terms};
 pub use totals::{keep_series_total, series_total};
 pub use visible::{view_allows, view_borrows, view_permits, view_shown, view_visible, view_visible_books};
 pub use wordperch_library_api::catalog::query::{
-    Author, Book, Condition, Key, Page, Query, Series, SeriesTotal, Shown, View,
+    Author, Book, Brief, Condition, Genre, Group, Grouping, Key, Page, Placed, Query, Series, SeriesTotal, Shown, View,
+    Writers,
 };
 use wordperch_library_api::catalog::query::{resolve, scoped, section};
 
@@ -35,7 +43,7 @@ pub fn parse(id: &str) -> Option<&str> {
     id.strip_prefix("@/").filter(|rest| !rest.is_empty())
 }
 
-pub(super) const JOINED: &str =
+pub(crate) const JOINED: &str =
     "FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series";
 
 const BOOK_COLUMNS: &str = "
@@ -109,6 +117,25 @@ fn view_condition(this: &View, query: &Query) -> Option<Sql> {
             " AND b.connection_id=? AND b.upstream_series=?",
             [Key::Text(from), Key::Text(series)],
         );
+    }
+    if let Some(spellings) = &query.genres {
+        let list = if spellings.is_empty() {
+            "NULL".to_owned()
+        } else {
+            marks(spellings.len())
+        };
+        sql.add(
+            &format!(" AND EXISTS (SELECT 1 FROM json_each(b.genres) g WHERE g.value IN ({list}))"),
+            spellings.iter().map(|spelling| Key::Text(spelling.clone())),
+        );
+    }
+    for (words, compared) in [(query.least_words, ">="), (query.most_words, "<=")] {
+        if let Some(words) = words {
+            sql.add(
+                &format!(" AND b.word_count > 0 AND b.word_count {compared} ?"),
+                [Key::Int(words)],
+            );
+        }
     }
     if let Some(only) = &query.only {
         let list = if only.is_empty() {
@@ -310,14 +337,15 @@ pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusql
     } else {
         ""
     };
-    let sql = format ! ("SELECT s.upstream_id, s.name, count(*), min(b.release_year), max(b.release_year), s.added_at, s.first_book, s.author, s.connection_id
+    let sql = format ! ("SELECT s.upstream_id, s.name, count(*), min(b.release_year), max(b.release_year), s.added_at, s.first_book, s.author, s.connection_id, s.sort_name
             FROM catalog_series s JOIN catalog_book b ON b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id
             WHERE s.book_count > 1 AND {}
             {filter}
-            GROUP BY s.connection_id, s.upstream_id ORDER BY s.sort_name, s.connection_id" , view_visible(this)) ;
+            GROUP BY s.connection_id, s.upstream_id ORDER BY s.connection_id" , view_visible(this)) ;
     let mut statement = db.prepare_cached(&sql)?;
     let read = |r: &Row<'_>| {
-        Ok(Series {
+        let filed = names::filed_as(names::fold(r.get_ref(9)?.as_str()?));
+        let series = Series {
             id: scoped(&r.get::<_, String>(8)?, &r.get::<_, String>(0)?),
             name: r.get(1)?,
             books: r.get(2)?,
@@ -325,12 +353,16 @@ pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusql
             first_year: r.get(3)?,
             last_year: r.get(4)?,
             first_book: r.get(6)?,
-        })
+            letter: filed.letter,
+        };
+        Ok((filed, series))
     };
-    match matched {
-        Some(m) => statement.query_map([m], read)?.collect(),
-        None => statement.query_map([], read)?.collect(),
-    }
+    let mut found: Vec<(Filed, Series)> = match matched {
+        Some(m) => statement.query_map([m], read)?.collect::<rusqlite::Result<_>>()?,
+        None => statement.query_map([], read)?.collect::<rusqlite::Result<_>>()?,
+    };
+    found.sort_by(|(a, _), (b, _)| a.order().cmp(&b.order()));
+    Ok(found.into_iter().map(|(_, series)| series).collect())
 }
 
 pub fn view_authors(this: &View, db: &Connection) -> rusqlite::Result<Vec<Author>> {
@@ -365,22 +397,31 @@ pub(super) fn view_authors_of(
         .flat_map(|(from, person)| [from, person]);
     let connections: Vec<&str> = this.sources.iter().map(|scope| scope.connection.as_str()).collect();
     let mut portraits = crate::people::portraits(db, &connections)?;
-    let mut authors: Vec<Author> = db
+    let mut sort_names = crate::people::sort_names(db, &connections)?;
+    let mut authors: Vec<(Filed, Author)> = db
         .prepare_cached(&sql)?
         .query_map(rusqlite::params_from_iter(args), |r| {
+            let name: String = r.get(1)?;
             let who = (r.get::<_, String>(5)?, r.get::<_, String>(0)?);
-            Ok(Author {
+            let sort_name = sort_names.remove(&who);
+            let filed = sort_name
+                .as_deref()
+                .map_or_else(|| names::filed(&name), |given| names::filed_as(names::fold(given)));
+            let author = Author {
                 id: scoped(&who.0, &who.1),
                 portrait: portraits.remove(&who),
-                name: r.get(1)?,
+                letter: filed.letter,
+                sort_name,
+                name,
                 books: r.get(2)?,
                 series: r.get(3)?,
                 cover: r.get(4)?,
-            })
+            };
+            Ok((filed, author))
         })?
         .collect::<rusqlite::Result<_>>()?;
-    authors.sort_by_cached_key(|a| (surname_key(&a.name), a.name.to_lowercase()));
-    Ok(authors)
+    authors.sort_by(|(a, one), (b, other)| (a.order(), &one.name).cmp(&(b.order(), &other.name)));
+    Ok(authors.into_iter().map(|(_, author)| author).collect())
 }
 
 #[cfg(test)]

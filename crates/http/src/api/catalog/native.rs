@@ -40,7 +40,7 @@ pub(super) async fn open<S: Services>(
 ) -> std::result::Result<Upstream<S::KavitaClient>, Stop> {
     let state = Arc::clone(api);
     let (grant, asking) = (reader.grant.clone(), reader.asking.clone());
-    let (snapshot, sections, can_download) = api
+    let (snapshot, sections, can_download, projected) = api
         .db(move |store| {
             let mut held = state
                 .folders
@@ -54,10 +54,13 @@ pub(super) async fn open<S: Services>(
                 }
                 allowed::<S>(db, p, asking.as_deref())
             })?;
-            let snapshot = listed(&state, store, &mut held, p, &sections)?;
-            Ok((snapshot, sections, can_download))
+            let (snapshot, projected) = listed(&state, store, &mut held, p, &sections)?;
+            Ok((snapshot, sections, can_download, projected))
         })
         .await?;
+    if projected {
+        look_at_covers(api, &reader.grant.id, &sections).await;
+    }
     Ok(Upstream {
         source: reader.clone(),
         others: Vec::new(),
@@ -67,6 +70,12 @@ pub(super) async fn open<S: Services>(
         can_download,
         age: None,
     })
+}
+
+async fn look_at_covers<S: Services>(api: &Arc<Api<S>>, principal: &str, sections: &[LibrarySection]) {
+    let ids: Vec<String> = sections.iter().map(|section| section.id.clone()).collect();
+    let view = crate::api::cover_checks::view_of(NATIVE, principal, &ids, None);
+    crate::api::cover_checks::queue(api, NATIVE, principal, view).await;
 }
 
 fn allowed<S: Services>(
@@ -93,12 +102,12 @@ fn listed<S: Services>(
     held: &mut Vec<Cached<S::FolderProvider>>,
     principal: &str,
     sections: &[LibrarySection],
-) -> Result<S::FolderProvider> {
+) -> Result<(S::FolderProvider, bool)> {
     if let Some(hit) = held
         .iter()
         .find(|hit| hit.principal == *principal && hit.sections == sections)
     {
-        return Ok(hit.snapshot.clone());
+        return Ok((hit.snapshot.clone(), false));
     }
     let snapshot = store.write(|tx| -> Result<_> {
         let snapshot = S::FolderProvider::open(tx, api.store()?, api.library_files(), principal, sections)?;
@@ -114,21 +123,27 @@ fn listed<S: Services>(
         sections: sections.to_vec(),
         snapshot: snapshot.clone(),
     });
-    Ok(snapshot)
+    Ok((snapshot, true))
 }
 
 pub(in crate::api) async fn list<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<()> {
     let (state, person) = (Arc::clone(api), principal.to_owned());
-    api.db(move |store| {
-        let mut held = state
-            .folders
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let sections = store.read(|db| sections::<S>(db, &person))?;
-        listed(&state, store, &mut held, &person, &sections).map(drop)
-    })
-    .await
+    let (sections, projected) = api
+        .db(move |store| {
+            let mut held = state
+                .folders
+                .0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let sections = store.read(|db| sections::<S>(db, &person))?;
+            let (_, projected) = listed(&state, store, &mut held, &person, &sections)?;
+            Ok((sections, projected))
+        })
+        .await?;
+    if projected {
+        look_at_covers(api, principal, &sections).await;
+    }
+    Ok(())
 }
 
 impl<S: Services> Api<S> {
