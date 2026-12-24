@@ -237,7 +237,6 @@ class PageTurnerState extends State<PageTurner> with TickerProviderStateMixin {
         final back = _back, next = _next, left = _left;
         return Stack(
           fit: StackFit.expand,
-          clipBehavior: Clip.hardEdge,
           children: [
             if (next != null) _sheet(next, 1),
             _sheet(widget.here, 0),
