@@ -5746,5 +5746,17 @@
   "readerJustify": {
     "en": "Justify",
     "es": "Justificar"
+  },
+  "readerBookmarksHighlights": {
+    "en": "Bookmarks & highlights",
+    "es": "Marcadores y subrayados"
+  },
+  "readerMinutesLeftInChapter": {
+    "en": "%1$d min left in chapter",
+    "es": "Quedan %1$d min del capítulo"
+  },
+  "readerFocusFirstTime": {
+    "en": "Tap to start. Swipe to go back.",
+    "es": "Toca para empezar. Desliza para volver atrás."
   }
 }

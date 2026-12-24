@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'adaptive.dart';
 import 'glass_menu.dart';
 import 'growing_menu.dart';
+import 'menu_look.dart';
 import 'motion.dart';
 import 'page_blur.dart';
 import 'tokens.dart';
@@ -138,7 +140,7 @@ class _Lifted<T> extends StatelessWidget {
         GlassMenuPanel(
           rest,
           AlignmentDirectional.topStart,
-          width,
+          displayOf(context).mobile ? MenuLook.widthOf(context) : width,
           animation,
           (_) => GlassMenuChoices(items, origin: AlignmentDirectional.topStart),
         ),

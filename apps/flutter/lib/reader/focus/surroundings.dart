@@ -40,8 +40,8 @@ class WordSurroundings extends StatelessWidget {
       final perLine = ((box.maxWidth - 2 * side) / (size * .45)).floor();
       int lines(double room, int most) =>
           (room / (size * _leading)).floor().clamp(0, most);
-      final above = lines(wordTop - top, 3),
-          below = lines(bottom - wordBottom, 2);
+      final above = lines(wordTop - top, 4),
+          below = lines(bottom - wordBottom, 4);
       final near = focusSurroundings(
         place.text,
         place.start,

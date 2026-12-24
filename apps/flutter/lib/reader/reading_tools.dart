@@ -67,5 +67,7 @@ class ReadingTools {
     return sheet(context, context.words.settingsDisplay, DisplayOptions(r));
   }
 
+  Future<void> themes(BuildContext context) => display(context);
+
   void xray(BuildContext context) => openXray(context, session, book, r);
 }

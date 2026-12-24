@@ -32,6 +32,7 @@ class ListenView extends StatefulWidget {
     this.index,
     this.minimize,
     this.transferred,
+    this.ready,
     super.key,
   });
   final ReadingSession reader;
@@ -44,6 +45,7 @@ class ListenView extends StatefulWidget {
   final ListenController? resume;
   final ValueChanged<ListenController>? minimize;
   final bool Function()? transferred;
+  final ValueChanged<ListenController?>? ready;
   @override
   State<ListenView> createState() => _ListenView();
 }
@@ -77,6 +79,9 @@ class _ListenView extends State<ListenView>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     player.addListener(announce);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.ready?.call(player);
+    });
     widget.reader.narrating = () => player.playing;
     widget.reader.setNarration = (play) {
       if (play != player.playing) player.toggle();

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
 import '../kit.dart';
+import 'corners/host.dart';
 import 'display_options.dart';
 import 'focus/canvas.dart';
 import 'focus/frame.dart';
@@ -104,32 +105,23 @@ class _ReadingStill extends State<ReadingStill> {
     super.dispose();
   }
 
-  Widget _phone(BuildContext context, ReadingSession r, Widget page) {
-    final asks = widget.session.reader.canAsk;
-    return PhoneReadingPage(
-      r: r,
-      title: widget.spot.book.title,
-      shown: true,
-      back: () {},
-      bookmark: circle(
-        context.words.clientAddBookmark,
-        Icons.bookmark_border_rounded,
-        () {},
-        flat: true,
-        tint: pageInk(r),
-      ),
-      more: (_) {},
-      dock: (progress, {required resting}) => ReadingDock(
-        r,
-        contents: () {},
-        display: (_) {},
-        xray: asks ? () {} : null,
-        ask: asks && !widget.session.offline ? () {} : null,
-        progress: progress,
-      ),
-      child: page,
-    );
-  }
+  Widget _phone(ReadingSession r, Widget page) =>
+      PhoneReadingPage(r: r, shown: true, child: page);
+
+  Widget _corners(ReadingSession r) => CornersHost(
+    widget.session,
+    widget.spot.book,
+    r,
+    places: null,
+    shown: true,
+    acts: CornerActs(
+      close: () {},
+      reveal: () {},
+      contents: () {},
+      places: () {},
+      find: () {},
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -148,7 +140,7 @@ class _ReadingStill extends State<ReadingStill> {
               top: !edges,
               bottom: !edges,
               child: edges
-                  ? _phone(context, r, body(r))
+                  ? _phone(r, body(r))
                   : QuietPage(
                       session,
                       spot.book,
@@ -197,6 +189,10 @@ class _ReadingStill extends State<ReadingStill> {
             ),
           ),
         ),
+        if (r != null && edges)
+          ExcludeFocus(
+            child: ExcludeSemantics(child: IgnorePointer(child: _corners(r))),
+          ),
         if (close != null)
           Positioned(
             top: focus ? 16 : (top - 44) / 2,

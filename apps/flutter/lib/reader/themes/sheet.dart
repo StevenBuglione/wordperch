@@ -27,6 +27,7 @@ Future<void> showThemes(
   ReadingSession r,
 ) async {
   final profile = session.focusProfile;
+  if (r.focus) r.pause();
   await showReaderSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,

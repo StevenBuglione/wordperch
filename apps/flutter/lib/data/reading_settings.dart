@@ -113,6 +113,7 @@ class ReadingSettings {
           if (book == null) ...['home.rows', 'home.shape', Personalization.key],
           'reader.way',
           'reader.wpm',
+          'reader.focusTried',
           ?wayKey,
           'listen.voice',
           'listen.rate',
@@ -196,6 +197,8 @@ class ReadingSettings {
 
   bool get welcomed => _values.containsKey('welcomed');
   void welcome() => _apply({'welcomed': '1'});
+  bool get focusTried => _values.containsKey('reader.focusTried');
+  void tryFocus() => _apply({'reader.focusTried': '1'});
   Appearance get appearance =>
       Appearance.values.where((m) => m.key == _values['mode']).firstOrNull ??
       Appearance.dark;

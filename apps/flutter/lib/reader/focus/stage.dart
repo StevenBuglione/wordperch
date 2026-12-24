@@ -76,6 +76,20 @@ class _FocusStageState extends State<FocusStage> {
     super.dispose();
   }
 
+  void rest() {
+    final r = widget.r;
+    if (!r.playing) return;
+    r.holding.value = true;
+    r.pause();
+  }
+
+  void carryOn() {
+    final r = widget.r;
+    if (!r.holding.value) return;
+    r.holding.value = false;
+    if (!r.playing) r.toggle();
+  }
+
   void adjust(DragUpdateDetails e) {
     drag += e.delta.dy;
     if (initial == null || !finePace && drag.abs() <= 20) return;
@@ -180,6 +194,9 @@ class _FocusStageState extends State<FocusStage> {
                 : DragStartBehavior.down,
             excludeFromSemantics: true,
             onTap: widget.toggle,
+            onLongPressStart: phone == null ? null : (_) => rest(),
+            onLongPressEnd: phone == null ? null : (_) => carryOn(),
+            onLongPressCancel: phone == null ? null : carryOn,
             onVerticalDragStart: (e) {
               dimmer = e.localPosition.dx <= 56 ? phone?.profile : null;
               finePace =

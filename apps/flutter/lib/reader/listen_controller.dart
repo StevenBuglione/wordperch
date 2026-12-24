@@ -85,8 +85,9 @@ class ListenController extends ChangeNotifier implements Speaks {
     return total == 0 ? 1 : (170 * rate / (6 * total)).clamp(1 / total, 1.0);
   }
 
-  int get minutesLeft =>
-      ((track.words.length - track.word(r.offset)) / (170 * rate)).floor();
+  double get chapterMinutes =>
+      (track.words.length - track.word(r.offset)) / (170 * rate);
+  int get minutesLeft => chapterMinutes.floor();
   String seekLabel(double f) {
     final total = track.words.length;
     return '${track.clock((total * f).floor(), rate)} / ${track.clock(total, rate)}';

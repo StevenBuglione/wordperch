@@ -295,6 +295,7 @@ class ReadingSession extends ChangeNotifier {
   String get href => edition.chapters[section];
   Timer? _pulse;
   final turns = TurnStage();
+  final holding = ValueNotifier(false);
   final stretch = FocusStretch();
   VoidCallback? onFocusBoundary, onFocusEnd, cancelSeek;
   late final playback = FocusPlayback(

@@ -86,9 +86,7 @@ class MobileWord extends StatelessWidget {
               ? 0.0
               : landscape
               ? math.min(156.0, box.maxHeight * .41)
-              : box.maxHeight < 620
-              ? 218.0
-              : 322.0;
+              : 120.0;
           final gap = design.value(FocusDial.gap) + 12.0;
           final besideOrb = taken + cornerReach;
           final roomy =
@@ -108,6 +106,8 @@ class MobileWord extends StatelessWidget {
               ? -12.0
               : box.maxHeight < 720 && uncovered
               ? -30.0
+              : uncovered
+              ? -14.0
               : 0.0;
           final room = math.min(shift, box.maxHeight * .14);
           final inset = size * .75 + gap - box.maxHeight / 2;
