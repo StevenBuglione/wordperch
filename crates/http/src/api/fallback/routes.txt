@@ -201,6 +201,10 @@ health
               (method:GET) *
               {book}
                 (method:PUT) *
+        shared-books
+          {id}
+            (method:GET) *
+            (method:DELETE) *
         works
           matches
             (method:GET) *
@@ -539,6 +543,10 @@ health
               (method:PUT) *
             audience
               (method:PUT) *
+            answer
+              (method:PUT) *
+            undo
+              (method:POST) *
             details
               (method:GET) *
               {field}

@@ -139,8 +139,7 @@ pub(super) fn fitted(db: &Connection, entry: &str, fields: &[(&str, Value)], now
     let known = records(db, entry)?
         .into_iter()
         .find(|record| record.source == Source::Library)
-        .map(|record| record.fields)
-        .unwrap_or_default();
+        .map_or_else(BTreeMap::new, |record| record.fields);
     if known == wanted {
         return Ok(false);
     }

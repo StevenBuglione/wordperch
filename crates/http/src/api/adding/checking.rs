@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use axum::http::request::Parts;
 use rusqlite::Connection;
-use wordperch_folders_api::adding::{Adding as _, Check, Reason, State, There};
+use wordperch_folders_api::adding::{Added, Adding as _, Check, Reason, State, There};
 use wordperch_library_api::catalog::query::{QueryCalls as _, View};
 use wordperch_library_api::works::Works as _;
 use wordperch_reading_api::edition::Edition as _;
@@ -99,22 +99,25 @@ async fn check<S: Services>(api: &Arc<Api<S>>, reader: Option<catalog::Reader>, 
         .await;
     drop(one);
     match checked {
-        Ok(item) if item.state == State::Added => {
-            api.added_changed();
-            let listed = catalog::native::list(api, &person).await.is_ok();
-            let fitted = match seen {
-                Some(view) if listed => fitting::fit_in(api, &person, view, vec![item]).await.is_ok(),
-                _ => true,
-            };
-            if !listed || !fitted {
-                tracing::warn!("An added book is not listed or fitted in yet");
-            }
-        }
+        Ok(item) if item.state == State::Added => settle(api, &person, seen, item).await,
         Ok(_) | Err(wordperch_store::Error::Failure("added_book_not_found")) => {}
         Err(error) => {
             tracing::warn!(%error, "An added book could not be checked");
             give_up(api, person, id).await;
         }
+    }
+}
+
+async fn settle<S: Services>(api: &Arc<Api<S>>, person: &str, seen: Option<View>, item: Added) {
+    api.added_changed();
+    if catalog::native::list(api, person).await.is_err() {
+        tracing::warn!("An added book is not listed yet");
+        return;
+    }
+    if let Some(view) = seen
+        && fitting::fit_in(api, person, view, vec![item]).await.is_err()
+    {
+        tracing::warn!("An added book is not fitted in yet");
     }
 }
 

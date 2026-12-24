@@ -123,6 +123,7 @@ contract::shelves::fn a_smart_shelf_keeps_its_rules_and_refuses_books < D , L > 
 contract::shelves::fn an_offline_grant_lasts_until_revoked_or_stale < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Offline < D > ,
 copies::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Copy { pub id : String , pub work : String , pub series : String , pub chapter : String , pub connection : String , }
 copies::trait Copies< D : Db >
+copies::trait Copies< D : Db >::fn added (db : & D :: Conn , book : & str) -> Result < Option < (String , bool) > , D :: Error >
 copies::trait Copies< D : Db >::fn all (db : & D :: Conn , connection : & str) -> Result < Vec < Copy > , D :: Error >
 copies::trait Copies< D : Db >::fn alone (db : & D :: Conn , connection : & str , chapter : & str) -> Result < bool , D :: Error >
 copies::trait Copies< D : Db >::fn candidates (db : & D :: Conn , work : & str , principal : & str , edition : Option < & str >) -> Result < Vec < Copy > , D :: Error >
@@ -162,17 +163,17 @@ first_published::trait FirstPublished< D : Db >::fn series_published (view : & V
 fitting::# [derive (Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord , Hash , Serialize , Deserialize)] # [serde (rename_all = "snake_case")] pub enum About { Book , Series , Author , }
 fitting::# [derive (Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord , Hash , Serialize , Deserialize)] # [serde (rename_all = "snake_case")] pub enum Why { Identifier , Name , Author , Number , }
 fitting::# [derive (Debug , Clone , Copy)] pub struct Copy < 'a > { pub id : & 'a str , pub main_library : & 'a str , pub private : bool , pub now : i64 , }
-fitting::# [derive (Debug , Clone , PartialEq , Default , Serialize , Deserialize)] # [serde (default)] pub struct Placement { pub edition : Option < Candidate > , pub series : Option < Joined > , pub authors : Vec < Renamed > , }
-fitting::# [derive (Debug , Clone , PartialEq , Default)] pub struct Fit { pub edition : Option < Candidate > , pub series : Option < Joined > , pub authors : Vec < Renamed > , pub credits : Vec < String > , pub question : Option < Question > , }
-fitting::# [derive (Debug , Clone , PartialEq , Default)] pub struct NewBook { pub title : String , pub authors : Vec < String > , pub identifiers : Vec < Known > , pub series : Option < String > , pub number : Option < f64 > , pub language : Option < String > , }
+fitting::# [derive (Debug , Clone , PartialEq , Default , Serialize , Deserialize)] # [serde (default)] pub struct Placement { pub edition : Option < Candidate > , pub series : Option < Joined > , pub authors : Vec < Renamed > , pub by_person : Vec < About > , }
+fitting::# [derive (Debug , Clone , PartialEq , Default , Serialize , Deserialize)] pub struct Candidate { pub id : String , pub name : String , pub authors : Vec < String > , pub books : usize , pub number : Option < f64 > , pub score : u32 , pub why : Vec < Why > , # [serde (default , skip_serializing_if = "Option::is_none")] pub cover : Option < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub library : Option < String > , }
+fitting::# [derive (Debug , Clone , PartialEq , Default)] pub struct Fit { pub edition : Option < Candidate > , pub series : Option < Joined > , pub authors : Vec < Renamed > , pub question : Option < Question > , }
+fitting::# [derive (Debug , Clone , PartialEq , Default)] pub struct NewBook { pub id : String , pub title : String , pub authors : Vec < String > , pub identifiers : Vec < Known > , pub series : Option < String > , pub number : Option < f64 > , pub language : Option < String > , }
 fitting::# [derive (Debug , Clone , PartialEq , Default)] pub struct Numbers { pub missing : Vec < i64 > , pub double : Vec < f64 > , }
-fitting::# [derive (Debug , Clone , PartialEq , Default)] pub struct Placed { pub placement : Option < Placement > , pub question : Option < (String , Question) > , pub undone : bool , }
+fitting::# [derive (Debug , Clone , PartialEq , Default)] pub struct Placed { pub placement : Option < Placement > , pub question : Option < (String , Question) > , pub asked : bool , pub undone : bool , pub waiting : bool , }
 fitting::# [derive (Debug , Clone , PartialEq , Default)] pub struct Shelf { pub books : Vec < ShelfBook > , pub series : Vec < ShelfSeries > , }
-fitting::# [derive (Debug , Clone , PartialEq , Default)] pub struct ShelfBook { pub id : String , pub title : String , pub authors : Vec < String > , pub identifiers : Vec < Known > , pub series : Option < String > , pub number : Option < f64 > , pub language : Option < String > , }
-fitting::# [derive (Debug , Clone , PartialEq , Eq , Default)] pub struct ShelfSeries { pub id : String , pub name : String , }
+fitting::# [derive (Debug , Clone , PartialEq , Default)] pub struct ShelfBook { pub id : String , pub title : String , pub authors : Vec < String > , pub identifiers : Vec < Known > , pub series : Option < String > , pub number : Option < f64 > , pub language : Option < String > , pub library : Option < String > , }
+fitting::# [derive (Debug , Clone , PartialEq , Eq , Default)] pub struct ShelfSeries { pub id : String , pub name : String , pub library : Option < String > , }
 fitting::# [derive (Debug , Clone , PartialEq , Eq , PartialOrd , Ord , Hash)] pub struct Known { pub kind : String , pub value : String , }
 fitting::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Renamed { pub from : String , pub to : String , }
-fitting::# [derive (Debug , Clone , PartialEq , Serialize , Deserialize)] pub struct Candidate { pub id : String , pub name : String , pub authors : Vec < String > , pub books : usize , pub number : Option < f64 > , pub score : u32 , pub why : Vec < Why > , }
 fitting::# [derive (Debug , Clone , PartialEq , Serialize , Deserialize)] pub struct Joined { pub series : Candidate , pub number : Option < f64 > , }
 fitting::# [derive (Debug , Clone , PartialEq , Serialize , Deserialize)] pub struct Question { pub about : About , pub subject : String , pub candidates : Vec < Candidate > , }
 fitting::# [derive (Debug , Clone , PartialEq)] pub enum Verdict { Sure (Candidate) , Unsure (Vec < Candidate >) , New , }
@@ -181,14 +182,19 @@ fitting::impl About::fn named (name : & str) -> Option < Self >
 fitting::impl Why::const fn name (self) -> & 'static str
 fitting::pub type Refused = BTreeSet < (About , String) > ;
 fitting::trait Fitting
+fitting::trait Fitting::fn credits (authors : & [String] , renamed : & [Renamed]) -> Vec < String >
 fitting::trait Fitting::fn fit (new : & NewBook , shelf : & Shelf , refused : & Refused) -> Fit
 fitting::trait Fitting::fn numbers (shelf : & Shelf , series : & str) -> Numbers
 fitting::trait Placing< D : Db >
 fitting::trait Placing< D : Db >::fn answer (db : & D :: Conn , copy : Copy < '_ > , question : & str , chosen : Option < & Candidate > ,) -> Result < Placement , D :: Failure >
-fitting::trait Placing< D : Db >::fn place (db : & D :: Conn , copy : Copy < '_ > , fit : & Fit) -> Result < Placement , D :: Failure >
+fitting::trait Placing< D : Db >::fn chosen (db : & D :: Conn , view : & View , copy : Copy < '_ > , about : About , id : & str ,) -> Result < Option < Candidate > , D :: Failure >
+fitting::trait Placing< D : Db >::fn held (db : & D :: Conn , view : & View , main_library : & str , series : & str) -> Result < Numbers , D :: Failure >
+fitting::trait Placing< D : Db >::fn leave (db : & D :: Conn , copy : & str) -> Result < () , D :: Failure >
+fitting::trait Placing< D : Db >::fn lift (db : & D :: Conn , copy : Copy < '_ > , forget : Option < About >) -> Result < () , D :: Failure >
+fitting::trait Placing< D : Db >::fn place (db : & D :: Conn , copy : Copy < '_ > , fit : & Fit , ask : bool) -> Result < Placement , D :: Failure >
 fitting::trait Placing< D : Db >::fn placed (db : & D :: Conn , copy : & str) -> Result < Option < Placed > , D :: Failure >
 fitting::trait Placing< D : Db >::fn refused (db : & D :: Conn , copy : & str) -> Result < Refused , D :: Failure >
-fitting::trait Placing< D : Db >::fn shelf (db : & D :: Conn , view : & View , copy : Copy < '_ >) -> Result < Shelf , D :: Failure >
+fitting::trait Placing< D : Db >::fn shelf (db : & D :: Conn , view : & View , private : bool) -> Result < Shelf , D :: Failure >
 fitting::trait Placing< D : Db >::fn undo (db : & D :: Conn , copy : Copy < '_ >) -> Result < Placement , D :: Failure >
 fonts::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Font { pub id : String , pub family : String , pub style : String , pub weight : i32 , pub italic : bool , pub variable : bool , pub format : String , pub file_name : String , pub scripts : Vec < String > , pub size : i64 , pub sha256 : String , pub created_at : i64 , }
 fonts::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Fonts { pub fonts : Vec < Font > , pub max_file_bytes : i64 , pub max_fonts : i32 , pub max_total_bytes : i64 , }

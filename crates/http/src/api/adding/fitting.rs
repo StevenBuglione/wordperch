@@ -9,7 +9,7 @@ use serde_json::json;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_contract::types as t;
 use wordperch_folders_api::NATIVE;
-use wordperch_folders_api::adding::{Added, Adding as _, Audience, Source, State};
+use wordperch_folders_api::adding::{Added, Adding as _, Audience, Places, Source, State};
 use wordperch_library_api::catalog::query::{Scope, View};
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::fitting::{About, Copy, Fit, Fitting as _, Known, NewBook, Placement, Placing as _, Shelf};
@@ -230,21 +230,21 @@ fn unplaced<S: Services>(db: &Connection, item: &Added) -> Result<bool> {
     Ok(!placed.undone && placed.placement.is_none_or(|placement| placement.edition.is_none()))
 }
 
+fn to_fit_again<S: Services>(db: &Connection, places: &Places, person: &str) -> Result<(Vec<Added>, Vec<String>)> {
+    let mut items = Vec::new();
+    for item in S::Adding::items(db, at(places, person, now()))? {
+        if items.len() < AT_ONCE && unplaced::<S>(db, &item)? {
+            items.push(item);
+        }
+    }
+    let sections = catalog::native::sections::<S>(db, person)?;
+    Ok((items, sections.into_iter().map(|section| section.id).collect()))
+}
+
 pub(in crate::api) async fn again<S: Services>(api: &Arc<Api<S>>, person: &str, mut view: View) {
     let (places, reader) = (api.places(), person.to_owned());
     let found = api
-        .db(move |store| {
-            store.read(|db| {
-                let mut items = Vec::new();
-                for item in S::Adding::items(db, at(&places, &reader, now()))? {
-                    if items.len() < AT_ONCE && unplaced::<S>(db, &item)? {
-                        items.push(item);
-                    }
-                }
-                let sections = catalog::native::sections::<S>(db, &reader)?;
-                Ok((items, sections))
-            })
-        })
+        .db(move |store| store.read(|db| to_fit_again::<S>(db, &places, &reader)))
         .await;
     let Ok((items, sections)) = found else { return };
     if items.is_empty() {
@@ -252,7 +252,7 @@ pub(in crate::api) async fn again<S: Services>(api: &Arc<Api<S>>, person: &str, 
     }
     view.sources.push(Scope {
         connection: NATIVE.to_owned(),
-        sections: sections.into_iter().map(|section| section.id).collect(),
+        sections,
         age: view.sources.first().and_then(|scope| scope.age),
         listed: None,
     });
@@ -290,11 +290,14 @@ pub(super) fn leave<S: Services>(db: &Connection, entry: &str, now: i64) -> Resu
     Ok(())
 }
 
-pub(super) fn edited(field: &str) -> Option<Option<About>> {
+pub(super) fn decides(field: &str) -> bool {
+    matches!(field, "title" | "authors" | "series" | "number")
+}
+
+pub(super) fn settled_by(field: &str) -> Option<About> {
     match field {
-        "title" => Some(None),
-        "authors" => Some(Some(About::Author)),
-        "series" | "number" => Some(Some(About::Series)),
+        "authors" => Some(About::Author),
+        "series" | "number" => Some(About::Series),
         _ => None,
     }
 }
@@ -324,8 +327,8 @@ pub(super) async fn answer<S: Services>(
             return Err(Error::Failure("permission_denied"));
         }
         let listed = listed::<S>(db, &own.entry, own.audience, now)?.ok_or(Error::Failure("question_changed"))?;
-        let placed = S::LibraryPlacing::placed(db, &listed.copy)?.unwrap_or_default();
-        let (_, question) = placed
+        let known = S::LibraryPlacing::placed(db, &listed.copy)?.unwrap_or_default();
+        let (_, question) = known
             .question
             .filter(|(asked, _)| *asked == input.question)
             .ok_or(Error::Failure("question_changed"))?;

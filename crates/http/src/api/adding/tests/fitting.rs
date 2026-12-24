@@ -143,18 +143,32 @@ async fn an_unsure_book_is_asked_about_once_and_can_be_read_meanwhile() {
         Value::Null,
         "one question, ever"
     );
+}
 
-    let same = home
+#[tokio::test]
+async fn an_answer_places_the_book() {
+    let home = with_two_shared().await;
+    let item = home
         .add(&home.bea, "b.epub", &volume("A Long Winter", "M. Ellison", None, ""))
         .await;
     let answer = json!({
-        "question": same["question"]["id"],
-        "candidate": same["question"]["candidates"][0]["id"],
+        "question": item["question"]["id"],
+        "candidate": item["question"]["candidates"][0]["id"],
     });
-    let placed = home.answer(&home.bea, &same, answer).await;
+    let placed = home.answer(&home.bea, &item, answer).await;
     assert_eq!(placed.status, 200, "{}", placed.body);
+    assert_eq!(placed.body["question"], Value::Null);
     assert_eq!(placed.body["fitted"]["changes"][0]["to"], "Mara Ellison");
-    assert_eq!(home.authors(&home.bea, &same).await["value"], json!(["Mara Ellison"]));
+    assert_eq!(home.authors(&home.bea, &item).await["value"], json!(["Mara Ellison"]));
+
+    let other = home
+        .add(
+            &home.bea,
+            "c.epub",
+            &volume("Another Lamp", "Ines Moor", Some(("Salt", "1")), ""),
+        )
+        .await;
+    assert_eq!((&other["fitted"], &other["question"]), (&Value::Null, &Value::Null));
 }
 
 #[tokio::test]
@@ -180,7 +194,10 @@ async fn joining_an_edition_and_undoing_it_keep_notes_and_both_names() {
     assert_eq!(joined["book"]["id"], first, "{joined}");
     assert_eq!(joined["fitted"]["changes"][0]["of"]["id"], first);
     for name in [&own, &first] {
-        assert_eq!(home.get(&home.bea, &format!("books/{name}")).await["id"], first);
+        assert_eq!(
+            home.get(&home.bea, &format!("books/{name}")).await["title"],
+            "The Lantern Road"
+        );
         assert_eq!(home.quotes(&home.bea, name).await, 1, "{name}");
         assert_eq!(home.quotes(&home.ada, name).await, 0, "{name}");
     }
@@ -229,7 +246,8 @@ async fn an_admin_can_remove_what_someone_shared_but_never_sees_a_private_book()
         );
     }
     home.permit("bea", true, true, None);
-    home.show(&home.bea, &item, "everyone").await;
+    let shared = home.show(&home.bea, &item, "everyone").await;
+    assert_eq!(shared.status, 200, "{}", shared.body);
     assert_eq!(home.ask(&home.carl, "DELETE", &path, Value::Null).await.status, 403);
     let shown = home.get(&home.house.owner, &path).await;
     assert_eq!(
@@ -249,6 +267,10 @@ async fn an_admin_can_remove_what_someone_shared_but_never_sees_a_private_book()
 #[tokio::test]
 async fn nobody_is_told_about_their_own_or_a_private_book() {
     let home = Home::new().await;
+    home.add(&home.ada, "gate.epub", &volume("The Gate", "Ines Moor", None, ""))
+        .await;
+    assert!(!home.news(&home.ada).await.contains("The Gate"));
+    assert!(home.news(&home.carl).await.contains("The Gate"));
     let item = home.add(&home.bea, "road.epub", &lantern()).await;
     for who in [&home.ada, &home.bea, &home.carl] {
         assert!(!home.news(who).await.contains("Lantern"));

@@ -93,9 +93,10 @@ pub fn open_to_all(db: &Connection, book: &str) -> rusqlite::Result<Option<Strin
 pub fn added(db: &Connection, book: &str) -> rusqlite::Result<Option<(String, bool)>> {
     let book = crate::works::canonical(db, book)?;
     db.query_row_cached(
-        "SELECT b.upstream_chapter,EXISTS(SELECT 1 FROM catalog_book o WHERE o.book_id=b.book_id AND o.copy_id<>b.copy_id
+        "SELECT c.upstream_chapter,EXISTS(SELECT 1 FROM catalog_book o WHERE o.book_id=b.book_id AND o.copy_id<>b.copy_id
             AND o.copy_id NOT IN (SELECT id FROM private_copy))
-         FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
+         FROM catalog_book b JOIN library_copy c ON c.id=b.copy_id
+         JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
          JOIN library_member m ON m.connection_id=s.library_id AND m.provider='added'
          WHERE b.book_id=? AND b.connection_id='native-folders' ORDER BY b.copy_id LIMIT 1",
         [book],

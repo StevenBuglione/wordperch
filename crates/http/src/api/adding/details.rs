@@ -128,10 +128,10 @@ async fn change<S: Services>(
             )?,
             None => S::Adding::take_back(db, &own.entry, &field, now)?,
         }
-        match fitting::edited(&field) {
-            Some(forget) => fitting::lift::<S>(db, &own.entry, own.audience, forget, now),
-            None => Ok(()),
+        if fitting::decides(&field) {
+            fitting::lift::<S>(db, &own.entry, own.audience, fitting::settled_by(&field), now)?;
         }
+        Ok(())
     })
     .await?;
     api.added_changed();
