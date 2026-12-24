@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/hyphen_rules.dart';
 import '../domain/text_blocks.dart';
+import '../domain/writing_direction.dart';
 import 'chapter_style.dart';
 import 'paragraph_run.dart';
 
@@ -43,6 +44,9 @@ class PageShape {
            : null;
 
   final TextBlocks blocks;
+  late final direction = WritingDirection.rightToLeft(blocks.source)
+      ? TextDirection.rtl
+      : TextDirection.ltr;
   final TextStyle style;
   final TextScaler scaler;
   final double width;
@@ -80,7 +84,7 @@ class PageShape {
     double wide(String text) {
       final painter = TextPainter(
         text: TextSpan(text: text, style: big),
-        textDirection: TextDirection.ltr,
+        textDirection: direction,
       )..layout();
       final width = painter.width;
       painter.dispose();
@@ -160,11 +164,9 @@ class PageShape {
     }
   }
 
-  TextPainter _paint(TextSpan span) => TextPainter(
-    text: span,
-    textDirection: TextDirection.ltr,
-    textScaler: scaler,
-  )..layout(maxWidth: width);
+  TextPainter _paint(TextSpan span) =>
+      TextPainter(text: span, textDirection: direction, textScaler: scaler)
+        ..layout(maxWidth: width);
 
   List<int> hyphens(int start, int end) {
     if (_rules == null || start >= end) return const [];

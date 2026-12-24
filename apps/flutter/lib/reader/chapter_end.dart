@@ -12,7 +12,14 @@ import 'library_session.dart';
 import 'reading_session.dart';
 
 class ChapterEnd extends StatefulWidget {
-  const ChapterEnd(this.session, this.book, this.reader, {super.key});
+  const ChapterEnd(
+    this.session,
+    this.book,
+    this.reader, {
+    this.section,
+    super.key,
+  });
+  final int? section;
   final LibrarySession session;
   final CatalogBook book;
   final ReadingSession reader;
@@ -75,9 +82,10 @@ class _ChapterEnd extends State<ChapterEnd> {
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch, r = widget.reader;
-    final number = r.chapter(r.href);
-    final done = r.completed.contains(r.href),
-        last = r.section + 1 == r.edition.chapters.length;
+    final section = widget.section ?? r.section;
+    final href = r.edition.chapters[section], number = r.chapter(href);
+    final done = r.completed.contains(href),
+        last = section + 1 == r.edition.chapters.length;
     final label = number == null
         ? (last ? 'Finish' : 'Continue')
         : done

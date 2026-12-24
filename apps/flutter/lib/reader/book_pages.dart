@@ -36,6 +36,7 @@ class BookPages extends ChangeNotifier {
   final _timers = <Timer>{};
   bool _closed = false, _announced = false;
 
+  String? get format => _format;
   PageNumbers? get numbers => _numbers;
   BookPage? get place => _place;
   BookPage? get cameFrom => _jump.from;
@@ -120,7 +121,7 @@ class BookPages extends ChangeNotifier {
     return done.future;
   }
 
-  Future<bool> _finish(PageLayout layout, bool Function() current) async {
+  Future<bool> finish(PageLayout layout, bool Function() current) async {
     while (!layout.counted) {
       if (SchedulerBinding.instance.transientCallbackCount > 0) {
         await _wait(const Duration(milliseconds: 60));
@@ -140,7 +141,7 @@ class BookPages extends ChangeNotifier {
     final turn = _turn, here = _section;
     bool current() => !_closed && turn == _turn;
     await _wait(Duration.zero);
-    if (!current() || !await _finish(layout, current)) return;
+    if (!current() || !await finish(layout, current)) return;
     if (!_counts.containsKey(here)) {
       _letters = layout.lettersPerPage ?? _letters;
       _counts[here] = layout.count;
@@ -154,7 +155,7 @@ class BookPages extends ChangeNotifier {
         if (_counts.containsKey(i)) continue;
         final other = await layoutOf(i);
         if (other == null || !current()) return;
-        if (!await _finish(other, current)) return;
+        if (!await finish(other, current)) return;
         _counts[i] = other.count;
         _starts[i] = other.starts;
       }
@@ -189,7 +190,7 @@ class BookPages extends ChangeNotifier {
     bool current() => !_closed && format == _format;
     try {
       final layout = await layoutOf(section);
-      if (layout == null || !await _finish(layout, current)) return;
+      if (layout == null || !await finish(layout, current)) return;
       if (!current()) return;
       _starts[section] = layout.starts;
       _announce();
