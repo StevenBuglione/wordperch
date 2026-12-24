@@ -291,7 +291,7 @@ class PhoneRow extends StatelessWidget {
               if (forward) ...[
                 const SizedBox(width: 5),
                 ExcludeSemantics(
-                  child: Icon(
+                  child: WpGlyph(
                     Icons.arrow_forward_ios_rounded,
                     size: 18,
                     color: tone.ink.withValues(

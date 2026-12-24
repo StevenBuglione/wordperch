@@ -9,6 +9,7 @@ import '../../data/api.dart';
 import '../../reader/voice/conversation.dart';
 import '../sample_owner_voice.dart';
 import '../sample_speech.dart';
+import 'answered.dart';
 import 'answers.dart';
 import 'cards.dart';
 import 'chats.dart';
@@ -40,6 +41,7 @@ class ChatPreviewState extends ChangeNotifier {
   }
 
   ThinkingReplay? replay;
+  bool answered = false, coming = false;
   bool _offline = false, _connected = true, failNext = false, _slow = false;
   bool lateCovers = false;
   bool get offline => _offline;
@@ -275,6 +277,7 @@ class ChatPreviewClient extends http.BaseClient {
     _stocked = state.history;
     _threads.clear();
     _messages.clear();
+    if (state.answered) return answeredChats.forEach(_answered);
     if (state.history == SampleHistory.none) return;
     final shape = switch (state.history) {
       SampleHistory.heavy => HeavyShape.book,
@@ -355,6 +358,28 @@ class ChatPreviewClient extends http.BaseClient {
     if (state.history == SampleHistory.one) return;
     if (state.history == SampleHistory.tables) return tableChats.forEach(add);
     sampleChats.forEach(add);
+  }
+
+  void _answered(AnsweredChat chat) {
+    _threads[chat.id] = {
+      'id': chat.id,
+      'title': chat.question,
+      'mode': 'ask',
+      'book': 'test',
+      'bookTitle': _title('test'),
+      'choice': _choice('chatgpt', 'gpt-6.3'),
+      'createdAt': _now,
+      'updatedAt': _now,
+      'preview': chat.question,
+      'messages': 2,
+    };
+    _messages[chat.id] = [
+      _message(chat.id, 'reader', chat.question),
+      {
+        ..._message(chat.id, 'assistant', ''),
+        'parts': state.coming ? chat.parts : asInstalled(chat.parts),
+      },
+    ];
   }
 
   String _title(String id) =>
@@ -722,6 +747,7 @@ class ChatPreviewClient extends http.BaseClient {
       work: script.saved(),
       cited: script.cited,
       next: script.next,
+      parts: script.parts,
     );
   }
 
@@ -774,6 +800,7 @@ class ChatPreviewClient extends http.BaseClient {
     List<String> next = const [],
     List<Json> work = const [],
     int? elapsed,
+    List<Json>? parts,
     ({String code, String text})? problem,
   }) {
     if (!_messages.containsKey(id)) return;
@@ -787,7 +814,7 @@ class ChatPreviewClient extends http.BaseClient {
     );
     answer['parts'] = [
       ...work,
-      for (final part in (answer['parts'] as List).cast<Json>())
+      for (final part in parts ?? (answer['parts'] as List).cast<Json>())
         if (elapsed == null || part['text'] != '') part,
       if (elapsed != null)
         {'type': 'problem', 'code': problem?.code, 'message': problem?.text},
