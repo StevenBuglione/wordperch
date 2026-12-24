@@ -1514,7 +1514,7 @@ async def workspace(browser, args):
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),
             ("settings", "Review preferences", 17),
             ("settings", "Review forms", 19),
-            ("admin", "Review Your server", 22),
+            ("admin", "Review Your server", 24),
         ):
             role = "&state=owner" if scene == "admin" else ""
             if tour == "Review forms":

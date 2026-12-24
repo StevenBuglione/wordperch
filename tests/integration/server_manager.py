@@ -11,6 +11,8 @@ It needs /dev/kvm, a QEMU in /nix/store (from `nix shell nixpkgs#qemu`, or --qem
 it makes. Where only administrators may use /dev/kvm, QEMU runs in Docker. The images and the bundles made from the two
 stay in --images for the next run. Nothing is installed on the computer that runs it.
 
+--address-only runs just the part about the secure address, and needs no --newer.
+
 The images have no Podman. --podman names one in /nix/store to copy into the machine once WordPerch is installed, so the
 rest of the run also shows that AI sign-ins survive and that doctor finds the sandbox.
 """
@@ -31,6 +33,7 @@ import traceback
 from uuid import uuid4
 
 import server_doctor
+import server_secure
 import server_setup
 
 IMAGES = {
@@ -217,8 +220,8 @@ class Wordperch:
         text = self.machine.run(f"{self.command} {words} --json 2>progress.txt", expected=expected, timeout=timeout)
         (line,) = text.splitlines()
         answer = json.loads(line)
-        assert answer["ok"] == (expected == 0), answer
-        return answer["result"] if expected == 0 else answer["problem"]
+        assert expected is None or answer["ok"] == (expected == 0), answer
+        return answer["result"] if answer["ok"] else answer["problem"]
 
     def status(self):
         return self.ask("status")
@@ -303,6 +306,9 @@ def damaged(source, work):
 
 def bundles(args, work):
     build = json.loads(subprocess.run(["tar", "-xOf", args.bundle, "manifest.json"], check=True, capture_output=True).stdout)
+    if args.address_only:
+        first = build["build"]
+        return {"one": (args.bundle, first), "two": (repack(args.bundle, work, args.images, "two", first + 1), first + 1)}, {}
     newer = json.loads(subprocess.run(["tar", "-xOf", args.newer, "manifest.json"], check=True, capture_output=True).stdout)
     first, last = build["build"], newer["build"]
     assert newer["database"]["newest"] > build["database"]["newest"] and last > first + 1, "--newer isn't newer enough"
@@ -459,6 +465,10 @@ def check(system, args, files, bad):
             machine.send(Path(__file__).resolve().parents[1] / "fixtures/pdf/text.pdf", "text.pdf")
             machine.run("cat > sql.py", stdin=SQL)
             print(f"{system}:", machine.run("uname -r; ldd --version | head -1").replace("\n", " "), flush=True)
+            if args.address_only:
+                with told(system, "kept working with a secure address that never came"):
+                    server_secure.check(machine, wp)
+                return
             one, two, three = (files[name][1] for name in ("one", "two", "three"))
             with told(system, "installed without administrator rights or Nix"):
                 installs(machine, wp, files, bad)
@@ -499,6 +509,8 @@ def check(system, args, files, bad):
             if "\n  setup " in machine.run("tar -xf one.tar wordperch && ./wordperch --help"):
                 with told(system, "set up from nothing, with a person's part done over the web"):
                     server_setup.check(machine, wp, ORCHARD)
+                with told(system, "kept working with a secure address that never came"):
+                    server_secure.check(machine, wp)
         except BaseException:
             print(subprocess.run([*machine.ssh("ada"), "cat progress.txt; journalctl --user --no-pager | tail -60; "
                                   f"cat {FOLDER}/operation.json"], capture_output=True, text=True, check=False).stdout)
@@ -510,13 +522,16 @@ def check(system, args, files, bad):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--bundle", type=lambda text: Path(text).resolve(), required=True)
-    parser.add_argument("--newer", type=lambda text: Path(text).resolve(), required=True)
+    parser.add_argument("--newer", type=lambda text: Path(text).resolve())
+    parser.add_argument("--address-only", action="store_true", help="check only the secure address")
     parser.add_argument("--qemu", type=Path, help="its folder in /nix/store, instead of the one on the PATH")
     parser.add_argument("--podman", type=Path, help="a Podman in /nix/store to copy into the machines")
     parser.add_argument("--images", type=lambda text: Path(text).resolve(), default=Path("target/machines").resolve())
     parser.add_argument("--work", type=Path, help="where to keep the machines' disks while they run")
     parser.add_argument("--system", action="append", choices=sorted(IMAGES))
     args = parser.parse_args()
+    if not args.newer and not args.address_only:
+        parser.error("--newer is needed")
     args.qemu = args.qemu or Path(shutil.which("qemu-system-x86_64")).resolve().parents[1]
     args.images.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="wordperch-343-bundles-", dir=args.work) as folder:
