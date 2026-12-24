@@ -1,0 +1,49 @@
+[package]
+name = "wordperch-providers"
+description = "The AI providers: Claude, ChatGPT, OpenCode, OpenRouter and the harness plugins, with their accounts and routes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "0.23"
+# Release archives are gzip'd tars (OpenCode, Codex); zlib-rs, as wordperch-content uses it.
+flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
+getrandom = "0.4"
+regex = "1"
+rusqlite.workspace = true
+rusty-opus = "1.2.1"
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+sha2 = "0.11"
+str0m = { version = "0.26.0", default-features = false, features = ["rust-crypto"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tracing = "0.1"
+unicode-general-category = "1.1"
+wordperch-accounts-api = { path = "../accounts-api" }
+wordperch-agents = { path = "../agents" }
+wordperch-core = { path = "../core" }
+wordperch-crypto = { path = "../crypto" }
+wordperch-harness-api = { path = "../harness-api" }
+wordperch-intelligence-api = { path = "../intelligence-api" }
+wordperch-net = { path = "../net" }
+wordperch-providers-api = { path = "../providers-api" }
+wordperch-signals = { path = "../signals" }
+wordperch-store = { path = "../store" }
+wordperch-voice-api = { path = "../voice-api" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+zeroize = "1.9"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
+wordperch-providers-api = { path = "../providers-api", features = ["contract"] }
+wordperch-testkit = { path = "../testkit", features = ["provider-contract"] }

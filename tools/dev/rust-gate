@@ -5,6 +5,7 @@
 #   tools/dev/rust-gate
 #   tools/dev/rust-gate check         # everything but the shipping build, for task lanes before they hand over
 #   tools/dev/rust-gate release       # fast household release gate (warm cache, skips soak & template rebuilds)
+#   tools/dev/rust-gate coverage      # the coverage floors, not part of the checks above (--raise lifts them to what it measures)
 #   tools/dev/rust-gate ship          # only the shipping build
 #   tools/dev/rust-gate conformance   # the conformance suite on two Rust servers, compared (after the reader is built)
 #   tools/dev/rust-gate conformance-build   # only build what the conformance suite runs
@@ -41,10 +42,14 @@ export CARGO_INCREMENTAL=${WORDPERCH_RUST_INCREMENTAL:-0}
 # features, flags and compiler, so it reuses only the ones that fit. WordPerch's own crates always compile here: their
 # folders are named the same in every worktree, whatever their sources say.
 seed() {
-  local profile from ours name
-  for profile in debug gate; do
+  local profile from ours name profiles=(debug gate)
+  [[ ${1:-} != coverage ]] || profiles=(llvm-cov-target/debug)
+  for profile in "${profiles[@]}"; do
     [[ -d $gate/$profile ]] && continue
     from=$(ls -td "$root"/build/gate-*/"$profile"/.cargo-build-lock 2>/dev/null | head -n 1 || true)
+    # The tests' libraries carry no coverage counters, so an ordinary build's fit too.
+    [[ -n $from || $profile != llvm-cov-target/debug ]] ||
+      from=$(ls -td "$root"/build/gate-*/debug/.cargo-build-lock 2>/dev/null | head -n 1 || true)
     [[ -n $from ]] || continue
     ours=$(for workspace in Cargo.toml plugins/Cargo.toml; do
       cargo metadata --no-deps --format-version 1 --locked --manifest-path "$workspace" |
@@ -59,6 +64,7 @@ seed() {
       for name in *; do grep -qxF -- "$name" <<<"$ours" || printf '%s\0' "$name"; done |
         xargs -0 -r cp -a --reflink=auto -t "$gate/.seed-$profile/build" --
     ) 8<"$from"; then
+      mkdir -p "$(dirname "$gate/$profile")"
       mv "$gate/.seed-$profile" "$gate/$profile"
       echo "rust-gate: started $profile from the libraries in ${from%/*}"
     else
@@ -67,7 +73,7 @@ seed() {
   done
 }
 # flutter-gate starts several of these at once in one worktree, so only one at a time may copy.
-(flock 7; seed) 7>"$gate/.seed-lock"
+(flock 7; seed "$@") 7>"$gate/.seed-lock"
 # Each step names itself and how long the one before it took, so a slow gate shows where the time went.
 started=$SECONDS last=$SECONDS last_step=
 step() {
@@ -129,6 +135,36 @@ if [[ ${1:-} == conformance || ${1:-} == conformance-run ]]; then
   step conformance
   WORDPERCH_CONFORMANCE=$CARGO_TARGET_DIR/gate/wordperch-conformance WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/gate/wordperch \
     exec python3 tests/integration/conformance.py --compare rust,rust --oidc
+fi
+# The line coverage of the domain and api crates against their floors (tools/dev/coverage), on a build of WordPerch's own
+# crates that counts the lines the tests run. It is a second build and a second run of the tests, so the gate's checks
+# leave it out. Only the Nix shell brings the tools. A builder without Nix says that it measured nothing. On a machine
+# with Nix, missing tools or a rustup setup are failures, so coverage is never skipped there without anyone knowing.
+if [[ ${1:-} == coverage ]]; then
+  if [[ ${WORDPERCH_RUST:-} == rustup ]]; then
+    if [[ -d /nix/store || $# != 1 ]]; then
+      echo 'rust-gate: coverage needs the Nix shell. On a machine with Nix, remove rust.sh from its WordPerch tools folder.' >&2
+      exit 1
+    fi
+    echo 'COVERAGE NOT MEASURED: this machine has no Nix, so no coverage floor was checked here'
+    exit 0
+  fi
+  cargo llvm-cov --version >/dev/null 2>&1 ||
+    { echo 'rust-gate: cargo-llvm-cov is missing from the Nix shell, so the coverage floors cannot be checked' >&2; exit 1; }
+  # Profiles are pooled: one for each of 2,600 test processes would fill the disk.
+  export LLVM_PROFILE_FILE_NAME=wordperch-%24m.profraw NEXTEST_RETRIES=1
+  # What an earlier run counted, and tests removed since, would raise the numbers.
+  step coverage-clean; cargo llvm-cov clean --workspace
+  # The gate's own run judges the tests. This build is slower, and a busy machine can fail one that waits only seconds, so
+  # a failed test (nextest's exit code 100) is named and the floors are still checked. Anything else stops here.
+  step coverage-tests; cargo llvm-cov nextest --no-report --no-cfg-coverage --workspace --locked || {
+    code=$?
+    [[ $code == 100 ]] || exit "$code"
+    echo 'rust-gate: some tests failed in the coverage build; the floors are checked without them'
+  }
+  step coverage;       cargo llvm-cov report --json --summary-only --output-path "$gate/coverage.json"
+                       tools/dev/coverage "$gate/coverage.json" "${@:2}"
+  exit 0
 fi
 step format;        cargo fmt --all --check
 step comments;      cargo xtask comments

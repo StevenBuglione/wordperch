@@ -89,9 +89,11 @@ devices::trait Devices< D : Db >::fn rename (tx : & D :: Tx < '_ > , principal :
 devices::trait Devices< D : Db >::fn session (db : & D :: Conn , token : & str , now : i64) -> Result < Session , D :: Failure >
 devices::trait Devices< D : Db >::fn session_of (db : & D :: Conn , principal : & str , id : & str , now : i64) -> Result < Option < [u8 ; 32] > , D :: Failure >
 display::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Candidate { pub id : String , pub name : String , pub expires_at : i64 , }
-display::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Code { pub id : String , pub code : String , pub proof : String , pub expires_at : i64 , }
 display::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Device { pub id : String , pub name : String , pub expires_at : i64 , pub permissions : Option < ReaderPermissions > , }
+display::# [derive (Serialize)] # [serde (rename_all = "camelCase")] pub struct Code { pub id : String , pub code : String , pub proof : String , pub expires_at : i64 , }
 display::const SESSION_SECONDS: i64
+display::impl Code : std :: fmt :: Debug
+display::impl Code::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 display::trait Display< D : Db >
 display::trait Display< D : Db >::fn approve (db : & D :: Tx < '_ > , user : & str , id : & str , code : & str , now : i64) -> Result < () , D :: Failure >
 display::trait Display< D : Db >::fn cancel (db : & D :: Tx < '_ > , id : & str , proof : & str) -> Result < () , D :: Failure >
@@ -120,12 +122,12 @@ identity::# [derive (Clone , PartialEq , Eq)] pub struct OidcSettings { pub issu
 identity::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct ServerUri < 'a > { pub scheme : & 'a str , pub host : & 'a str , pub port : Option < & 'a str > , pub rest : & 'a str , }
 identity::# [derive (Debug , Clone , Default)] pub struct Environment { pub provider : Option < OidcSettings > , pub callback_base : String , pub allow_http : bool , }
 identity::# [derive (Debug , Clone , PartialEq , Eq)] # [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] pub struct GroupPermission { pub group : String , pub libraries : Option < Vec < String > > , pub download : bool , pub upload : bool , pub metadata : bool , pub intelligence : bool , }
-identity::# [derive (Debug , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Change { pub issuer : String , pub client_id : String , # [serde (default)] pub client_secret : Option < String > , pub name : String , # [serde (default = "groups_claim")] pub role_claim : String , # [serde (default)] pub admin_groups : Vec < String > , # [serde (default)] pub reader_groups : Vec < String > , }
 identity::# [derive (Debug , Deserialize)] # [serde (deny_unknown_fields)] # [expect (clippy :: struct_excessive_bools , reason = "the wire format's own fields")] pub struct GroupPermissionInput { pub group : String , # [serde (default)] pub libraries : Option < Vec < ProviderIdInput > > , # [serde (default = "yes")] pub download : bool , # [serde (default = "yes")] pub upload : bool , # [serde (default = "yes")] pub metadata : bool , # [serde (default = "yes")] pub intelligence : bool , }
 identity::# [derive (Debug , PartialEq , Eq)] pub enum SecretChange { Keep , Remove , Set , }
 identity::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Setup { pub source : Option < & 'static str > , pub issuer : Option < String > , pub client_id : Option < String > , pub name : Option < String > , pub has_secret : bool , pub role_claim : String , pub admin_groups : Vec < String > , pub reader_groups : Vec < String > , pub redirect_uri : String , pub logout_uri : String , pub groups : Vec < GroupPermission > , }
 identity::# [derive (Debug)] pub struct Checked { pub settings : OidcSettings , pub secret : SecretChange , pub admin_groups : Vec < String > , pub reader_groups : Vec < String > , }
 identity::# [derive (Debug)] pub struct ProviderIdInput (pub String) ;
+identity::# [derive (Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Change { pub issuer : String , pub client_id : String , # [serde (default)] pub client_secret : Option < String > , pub name : String , # [serde (default = "groups_claim")] pub role_claim : String , # [serde (default)] pub admin_groups : Vec < String > , # [serde (default)] pub reader_groups : Vec < String > , }
 identity::const CHECK_SECONDS: i64
 identity::const CONFIRMED_SECONDS: i64
 identity::const fn yes () -> bool
@@ -141,6 +143,8 @@ identity::fn java_uri_host (value : & str) -> Option < (& str , & str) >
 identity::fn primitive_content (value : & Value) -> Option < String >
 identity::impl < 'de >ProviderIdInput : Deserialize < 'de >
 identity::impl < 'de >ProviderIdInput::fn deserialize < D : serde :: Deserializer < 'de > > (deserializer : D) -> Result < Self , D :: Error >
+identity::impl Change : fmt :: Debug
+identity::impl Change::fn fmt (& self , f : & mut fmt :: Formatter < '_ >) -> fmt :: Result
 identity::impl Environment::fn read (var : & dyn Fn (& str) -> Option < String > , origins : & [String] , public : & str , base : & str , local_port : u16 ,) -> Result < Self , String >
 identity::impl GroupPermission : From < GroupPermissionInput >
 identity::impl GroupPermission : Serialize
@@ -172,10 +176,12 @@ kavita::trait Kavita< D : Db >::fn unlink (tx : & D :: Tx < '_ > , principal : &
 keys::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Access { pub id : String , pub principal : Option < String > , pub scopes : Vec < String > , pub libraries : Option < Vec < String > > , }
 keys::# [derive (Debug , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Input { pub label : String , pub scopes : Vec < String > , # [serde (default)] pub libraries : Option < Vec < String > > , # [serde (default)] pub expires_in_days : Option < i32 > , }
 keys::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Key { pub id : String , pub label : String , pub hint : String , pub scopes : Vec < String > , pub libraries : Option < Vec < String > > , pub created_at : i64 , pub expires_at : Option < i64 > , pub last_used_at : Option < i64 > , pub revoked_at : Option < i64 > , pub expired : bool , pub uses : i64 , pub recent : Vec < Use > , }
-keys::# [derive (Debug , Serialize)] pub struct Created { pub key : Key , pub secret : String , }
 keys::# [derive (Debug , Serialize)] pub struct Library { pub id : String , pub name : String , }
 keys::# [derive (Debug , Serialize)] pub struct List { pub keys : Vec < Key > , pub libraries : Vec < Library > , }
 keys::# [derive (Debug , Serialize)] pub struct Use { pub method : String , pub path : String , pub status : i64 , pub at : i64 , }
+keys::# [derive (Serialize)] pub struct Created { pub key : Key , pub secret : String , }
+keys::impl Created : std :: fmt :: Debug
+keys::impl Created::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 keys::trait Keys< D : Db >
 keys::trait Keys< D : Db >::fn authenticate (db : & D :: Conn , token : & str , connection : Option < & str > , now : i64 , touch : bool ,) -> Result < Option < Access > , D :: Failure >
 keys::trait Keys< D : Db >::fn bearer (header : & str) -> Option < & str >
@@ -189,11 +195,13 @@ local::# [derive (Clone , Copy)] pub struct Enrollment < 'a > { pub username : &
 local::# [derive (Clone , Copy)] pub struct NewAccount < 'a > { pub token : & 'a str , pub username : & 'a str , pub password : & 'a str , }
 local::# [derive (Clone , Copy)] pub struct NewPassword < 'a > { pub token : & 'a str , pub proof : OwnProof < 'a > , pub password : & 'a str , }
 local::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Way { Passkey , Outside , }
-local::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Invitation { pub code : String , pub username : String , pub expires_at : i64 , }
+local::# [derive (Serialize)] # [serde (rename_all = "camelCase")] pub struct Invitation { pub code : String , pub username : String , pub expires_at : i64 , }
 local::impl Enrolled : std :: fmt :: Debug
 local::impl Enrolled::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 local::impl Enrollment < '_ > : std :: fmt :: Debug
 local::impl Enrollment < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+local::impl Invitation : std :: fmt :: Debug
+local::impl Invitation::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 local::impl NewAccount < '_ > : std :: fmt :: Debug
 local::impl NewAccount < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 local::impl NewPassword < '_ > : std :: fmt :: Debug
@@ -220,12 +228,16 @@ local::trait Local< D : Db >::fn username (db : & D :: Conn , reader : & str) ->
 macro accounts_contract
 oidc::# [derive (Clone , PartialEq , Eq)] pub struct Identity { pub issuer : String , pub subject : String , pub role : Option < & 'static str > , pub sid : Option < String > , pub refresh_token : Option < String > , pub groups : Vec < String > , }
 oidc::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Failure (pub & 'static str) ;
-oidc::# [derive (Debug)] pub enum Refresh { Rejected , Unavailable , Renewed { refresh_token : Option < String > , claims : Option < Object > , } , }
-oidc::# [derive (Debug)] pub struct Authorization { pub url : String , pub state : String , pub nonce : String , pub code_verifier : String , }
+oidc::impl Authorization : std :: fmt :: Debug
+oidc::impl Authorization::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 oidc::impl Identity : std :: fmt :: Debug
 oidc::impl Identity::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+oidc::impl Refresh : std :: fmt :: Debug
+oidc::impl Refresh::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 oidc::jwt::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Logout { pub issuer : String , pub subject : Option < String > , pub sid : Option < String > , pub jti : String , pub expires_at : i64 , }
 oidc::jwt::pub type Object = Map < String , Value > ;
+oidc::pub enum Refresh { Rejected , Unavailable , Renewed { refresh_token : Option < String > , claims : Option < Object > , } , }
+oidc::pub struct Authorization { pub url : String , pub state : String , pub nonce : String , pub code_verifier : String , }
 oidc::pub use jwt :: Logout ;
 oidc::trait OidcClient
 oidc::trait OidcClient::fn authorization (& self) -> impl Future < Output = Result < Authorization , Failure > > + Send
@@ -236,9 +248,13 @@ oidc::trait OidcClient::fn refresh (& self , token : & str , subject : & str , n
 oidc::trait OidcClient::fn role (& self , claims : & Object) -> Option < & 'static str >
 oidc::trait OidcClient::fn settings (& self) -> & OidcSettings
 oidc::trait OidcClient::fn verify_logout (& self , token : & str , now : impl Fn () -> i64 + Send + Sync ,) -> impl Future < Output = Result < Logout , Failure > > + Send
-oidc_sign_in::# [derive (Debug , Clone , Copy)] pub struct Started < 'a > { pub state : & 'a str , pub binding : & 'a str , pub code_verifier : & 'a str , pub nonce : & 'a str , pub principal : Option < & 'a str > , }
-oidc_sign_in::# [derive (Debug)] pub struct Pending { pub code_verifier : String , pub nonce : String , pub principal : Option < String > , }
+oidc_sign_in::# [derive (Clone , Copy)] pub struct Started < 'a > { pub state : & 'a str , pub binding : & 'a str , pub code_verifier : & 'a str , pub nonce : & 'a str , pub principal : Option < & 'a str > , }
 oidc_sign_in::const PENDING_SECONDS: i64
+oidc_sign_in::impl Pending : std :: fmt :: Debug
+oidc_sign_in::impl Pending::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+oidc_sign_in::impl Started < '_ > : std :: fmt :: Debug
+oidc_sign_in::impl Started < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+oidc_sign_in::pub struct Pending { pub code_verifier : String , pub nonce : String , pub principal : Option < String > , }
 oidc_sign_in::trait OidcSignIn< D : Db >
 oidc_sign_in::trait OidcSignIn< D : Db >::fn start (db : & D :: Tx < '_ > , started : Started < '_ > , now : i64) -> Result < () , D :: Failure >
 oidc_sign_in::trait OidcSignIn< D : Db >::fn take (db : & D :: Tx < '_ > , state : & str , binding : Option < & str > , now : i64) -> Result < Option < Pending > , D :: Failure >
@@ -252,9 +268,11 @@ outside::trait OutsideIdentity< D : Db >::fn link_of (db : & D :: Conn , princip
 outside::trait OutsideIdentity< D : Db >::fn open (db : & D :: Tx < '_ > , identity : & Identity , role : & str , now : i64) -> Result < Opening , D :: Failure >
 outside::trait OutsideIdentity< D : Db >::fn unlink (db : & D :: Tx < '_ > , principal : & str) -> Result < () , D :: Failure >
 owner::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Stay { # [default] Brief , Remembered , }
-owner::# [derive (Debug , PartialEq , Eq)] pub enum Claim { Success (String) , Invalid , Unavailable , RateLimited , }
+owner::# [derive (PartialEq , Eq)] pub enum Claim { Success (String) , Invalid , Unavailable , RateLimited , }
 owner::const REMEMBERED_SESSION_SECONDS: i64
 owner::const SESSION_SECONDS: i64
+owner::impl Claim : std :: fmt :: Debug
+owner::impl Claim::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 owner::impl Stay::const fn seconds (self) -> i64
 owner::trait Owner< D : Db >
 owner::trait Owner< D : Db >::fn claim (db : & D :: Tx < '_ > , token : & str , name : & str , stay : Stay , now : i64) -> Result < Claim , D :: Failure >
@@ -298,8 +316,10 @@ permissions::trait Permissions< D : Db >::fn read (db : & D :: Conn , principal 
 permissions::trait Permissions< D : Db >::fn read_stored (db : & D :: Conn , principal : & str) -> Result < Stored , D :: Failure >
 permissions::trait Permissions< D : Db >::fn set_by (db : & D :: Conn , principal : & str) -> Result < Option < String > , D :: Failure >
 permissions::trait Permissions< D : Db >::fn write (db : & D :: Conn , principal : & str , permissions : & Stored , now : i64 , set_by : & str) -> Result < () , D :: Failure >
-provider_sessions::# [derive (Debug , Clone , Copy)] pub struct SignIn < 'a > { pub id : & 'a str , pub identity : & 'a Identity , pub role : & 'a str , pub principal : & 'a str , pub token : & 'a str , pub sealed : Option < & 'a [u8] > , }
+provider_sessions::# [derive (Clone , Copy)] pub struct SignIn < 'a > { pub id : & 'a str , pub identity : & 'a Identity , pub role : & 'a str , pub principal : & 'a str , pub token : & 'a str , pub sealed : Option < & 'a [u8] > , }
 provider_sessions::# [derive (Debug , Clone)] pub struct Due { pub id : String , pub subject : String , pub role : String , pub sealed : Vec < u8 > , }
+provider_sessions::impl SignIn < '_ > : std :: fmt :: Debug
+provider_sessions::impl SignIn < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 provider_sessions::trait ProviderSessions< D : Db >
 provider_sessions::trait ProviderSessions< D : Db >::fn confirmed (db : & D :: Tx < '_ > , id : & str , role : & str , sealed : Option < & [u8] > , now : i64 , confirmed_seconds : i64 ,) -> Result < () , D :: Failure >
 provider_sessions::trait ProviderSessions< D : Db >::fn due (db : & D :: Tx < '_ > , now : i64 , check_seconds : i64 , confirmed_seconds : i64 , limit : i64 ,) -> Result < Vec < Due > , D :: Failure >
@@ -327,12 +347,14 @@ reader::trait Reader< D : Db >::fn signed_in (store : & D :: Store , token : Opt
 reader::trait Reader< D : Db >::fn source_for (db : & D :: Conn , grant : & Grant , now : i64) -> Result < Option < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn sources (db : & D :: Conn , grant : & Grant , now : i64) -> Result < Vec < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn still_current (db : & D :: Conn , grant : & Grant , connection : & str , now : i64) -> Result < bool , D :: Failure >
+reading_apps::# [derive (Clone , Serialize)] pub struct Created { pub password : Password , pub secret : String , }
 reading_apps::# [derive (Debug , Clone , Copy)] pub struct Fetch < 'a > { pub principal : & 'a str , pub password : & 'a str , pub book : & 'a str , pub title : & 'a str , }
 reading_apps::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Login { pub id : String , pub principal : String , pub verifier : Vec < u8 > , pub last_used_at : Option < i64 > , }
 reading_apps::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Download { pub book_id : String , pub title : String , pub downloaded_at : i64 , }
 reading_apps::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Password { pub id : String , pub label : String , pub login : String , pub created_at : i64 , pub last_used_at : Option < i64 > , pub revoked_at : Option < i64 > , pub downloads : i64 , pub recent : Vec < Download > , }
-reading_apps::# [derive (Debug , Clone , Serialize)] pub struct Created { pub password : Password , pub secret : String , }
 reading_apps::# [derive (Debug , Clone , Serialize)] pub struct List { pub passwords : Vec < Password > , }
+reading_apps::impl Created : std :: fmt :: Debug
+reading_apps::impl Created::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 reading_apps::trait ReadingApps< D : Db >
 reading_apps::trait ReadingApps< D : Db >::fn create (db : & D :: Conn , principal : & str , label : & str , now : i64) -> Result < Created , D :: Failure >
 reading_apps::trait ReadingApps< D : Db >::fn downloaded (db : & D :: Conn , fetch : & Fetch < '_ > , now : i64) -> Result < () , D :: Failure >
@@ -347,7 +369,9 @@ redeemed::impl RedeemedCode::fn fmt (& self , f : & mut fmt :: Formatter < '_ >)
 redeemed::impl RedeemedCode::fn replace (& self , owner : [u8 ; 32] , reader : Option < Confirmed > , now : i64)
 redeemed::impl RedeemedCode::fn take (& self , owner : & [u8 ; 32] , session : & [u8 ; 32] , now : i64) -> Option < Confirmed >
 redeemed::impl RedeemedCode::fn waits (& self , owner : & [u8 ; 32] , session : & [u8 ; 32] , now : i64) -> bool
-standing::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Caller < 'a > { App (& 'a str) , Tv (& 'a str) , Known (& 'a str) , }
+standing::# [derive (Clone , Copy , PartialEq , Eq)] pub enum Caller < 'a > { App (& 'a str) , Tv (& 'a str) , Known (& 'a str) , }
+standing::impl Caller < '_ > : std :: fmt :: Debug
+standing::impl Caller < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 standing::trait Standing< D : Db >
 standing::trait Standing< D : Db >::fn administration (db : & D :: Conn , opened : Option < & str > , session : Option < & str > , now : i64 ,) -> Result < Administration , D :: Failure >
 standing::trait Standing< D : Db >::fn person (db : & D :: Conn , caller : Caller < '_ > , now : i64) -> Result < Option < Person > , D :: Failure >
@@ -371,15 +395,19 @@ upstream::trait Upstream< D : Db >::fn reject_member (tx : & D :: Tx < '_ > , co
 upstream::trait Upstream< D : Db >::fn scheduled (db : & D :: Conn , reader : & str , connection : & str) -> Result < Linked , D :: Failure >
 upstream::trait Upstream< D : Db >::fn scoped_sections (allowed : Option < & [String] > , connection : & str , sections : & [String]) -> Vec < String >
 upstream::trait Upstream< D : Db >::fn still_current (db : & D :: Conn , linked : & Linked , connection : & str) -> Result < bool , D :: Failure >
+vault::# [derive (Clone , Copy)] pub struct Entry < 'a > { pub slot : CredentialSlot < 'a > , pub secret : & 'a str , pub label : Option < & 'a str > , }
+vault::# [derive (Clone , Copy)] pub struct Swap < 'a > { pub expected : & 'a str , pub secret : & 'a str , }
 vault::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct CredentialSlot < 'a > { pub kind : & 'static str , pub provider : & 'a str , pub method : & 'static str , pub title : & 'static str , pub reader_linked : bool , }
-vault::# [derive (Debug , Clone , Copy)] pub struct Entry < 'a > { pub slot : CredentialSlot < 'a > , pub secret : & 'a str , pub label : Option < & 'a str > , }
-vault::# [derive (Debug , Clone , Copy)] pub struct Swap < 'a > { pub expected : & 'a str , pub secret : & 'a str , }
 vault::# [derive (Debug , Clone , PartialEq , Eq , serde :: Serialize)] # [serde (rename_all = "camelCase")] pub struct Status { pub handle : String , pub kind : String , pub provider : String , pub method : String , pub title : String , pub label : Option < String > , pub state : String , pub expires_at : Option < i64 > , pub created_at : i64 , pub updated_at : i64 , pub last_used_at : Option < i64 > , }
 vault::const CODEX: Slot
 vault::const KAVITA: Slot
 vault::const OPENAI: Slot
 vault::const OPENROUTER: Slot
 vault::const SLOTS: [Slot ; 4]
+vault::impl Entry < '_ > : std :: fmt :: Debug
+vault::impl Entry < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+vault::impl Swap < '_ > : std :: fmt :: Debug
+vault::impl Swap < '_ >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 vault::pub type Slot = CredentialSlot < 'static > ;
 vault::trait Vault< D : Db >
 vault::trait Vault< D : Db >::fn checked < 'a > (slot : Slot , secret : & 'a str , label : Option < & 'a str > ,) -> Result < (& 'a str , Option < & 'a str >) , D :: Failure >

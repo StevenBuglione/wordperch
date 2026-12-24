@@ -17,6 +17,7 @@ use super::super::account::Stop;
 use super::super::book::{book_copy, closed};
 use super::super::catalog::{Reader, current, library_failed};
 use super::super::prepare;
+use super::names;
 use super::page::SectionInfo;
 use crate::Services;
 
@@ -87,7 +88,8 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
     let copy = prepare::prepare(api, reader, id, true).await?;
     let live = live(api, reader, id).await;
     let reader = reader.clone();
-    Ok(api
+    let named = prepare::contents::of_edition(api, &copy.edition_id).await;
+    let mut opened = api
         .db(move |store| {
             store.read(|db| {
                 if !prepare::still::<S>(db, &reader)? {
@@ -137,5 +139,9 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
                 })
             })
         })
-        .await?)
+        .await?;
+    if let Some(contents) = named {
+        names::name_sections(&contents, &mut opened.sections);
+    }
+    Ok(opened)
 }

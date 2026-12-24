@@ -1,0 +1,336 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/answers/answer.dart';
+import 'package:wordperch_playground/reader/answers/keep.dart';
+import 'package:wordperch_playground/reader/answers/marks.dart';
+import 'package:wordperch_playground/reader/answers/passage.dart';
+import 'package:wordperch_playground/reader/answers/prose.dart';
+import 'package:wordperch_playground/reader/chats/stage.dart';
+import 'package:wordperch_playground/reader/composer/composer.dart';
+import 'package:wordperch_playground/reader/composer/desk.dart';
+import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/studio/chat_preview/server.dart';
+import 'package:wordperch_playground/studio/sample_novel.dart';
+
+import 'support/phone_tour.dart';
+
+typedef Body = Future<void> Function(PhoneTour tour, ChatDesk desk);
+
+Future<void> answered(
+  WidgetTester tester,
+  String chat,
+  Body body, {
+  bool coming = false,
+  double textScale = 1,
+}) => PhoneTour.run(
+  tester,
+  (tour) async {
+    await tour.tap('Chats');
+    final desk = tester.widget<ChatStage>(find.byType(ChatStage)).rooms.desk;
+    await tour.settle();
+    unawaited(desk.open(chat));
+    await tour.settle(20);
+    await body(tour, desk);
+  },
+  screen: const Size(402, 874),
+  textScale: textScale,
+  novel: SampleNovel(),
+  chats: ChatPreviewState()
+    ..answered = true
+    ..coming = coming,
+);
+
+String shown(WidgetTester tester) => tester
+    .widgetList<RichText>(
+      find.descendant(
+        of: find.byType(ClearAnswer),
+        matching: find.byType(RichText),
+      ),
+    )
+    .map((w) => w.text.toPlainText(includePlaceholders: false))
+    .join('\n');
+
+double top(WidgetTester tester, Finder at) => tester.getTopLeft(at).dy;
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+
+  testWidgets('the installed server needs no chapter names or context', (
+    tester,
+  ) async {
+    await answered(tester, 'short', (tour, desk) async {
+      expect(find.text('Ch 1'), findsWidgets);
+      await tester.tap(find.byType(SourceMark).first);
+      await tour.settle();
+      final card = find.byType(PassageCard);
+      expect(
+        find.descendant(of: card, matching: find.text('Chapter 1')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.textContaining('He pushed the brass catch'),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  testWidgets('a richer server adds the name and the sentences around', (
+    tester,
+  ) async {
+    await answered(tester, 'short', coming: true, (tour, desk) async {
+      await tester.tap(find.byType(SourceMark).first);
+      await tour.settle();
+      expect(find.text('Chapter 1, The Crossing'), findsOneWidget);
+      expect(find.textContaining('“Which am I?”'), findsOneWidget);
+    });
+  });
+
+  testWidgets('Open page shows the words and comes back to the same spot', (
+    tester,
+  ) async {
+    await answered(tester, 'recap', (tour, desk) async {
+      await tester.tap(find.byType(SourceMark).last);
+      await tour.settle();
+      final card = find.byType(PassageCard);
+      final spot = top(tester, card);
+      await tester.tap(find.text('Open page'));
+      await tour.settle(24);
+      expect(find.byType(ReadingPage), findsOneWidget);
+      final reader = tester.widget<PageBody>(find.byType(PageBody)).reader;
+      expect(
+        reader.text.substring(reader.offset),
+        startsWith('It was fixed to a door'),
+      );
+      expect(reader.changed, isFalse);
+      await tester.binding.handlePopRoute();
+      await tour.settle(24);
+      expect(find.byType(ReadingPage), findsNothing);
+      expect(card, findsOneWidget);
+      expect(top(tester, card), closeTo(spot, 1));
+    });
+  });
+
+  testWidgets('Open page finds words the server cut short', (tester) async {
+    await answered(tester, 'short', (tour, desk) async {
+      await tester.tap(find.byType(SourceMark).last);
+      await tour.settle();
+      await tour.tapStarting('Next passage');
+      await tour.tapStarting('Next passage');
+      expect(find.textContaining('ad been si…'), findsOneWidget);
+      await tester.tap(find.text('Open page'));
+      await tour.settle(10);
+      final reader = tester.widget<PageBody>(find.byType(PageBody)).reader;
+      expect(
+        reader.text.substring(reader.offset),
+        startsWith('There were two sheets in the box.'),
+      );
+      expect(
+        find.text(
+          'This passage has changed since it was saved, so it isn’t highlighted.',
+        ),
+        findsNothing,
+      );
+    });
+  });
+
+  testWidgets('Keep in notebook keeps the answer once, and can undo', (
+    tester,
+  ) async {
+    await answered(tester, 'short', (tour, desk) async {
+      Future<List<String>> bodies() async => [
+        for (final note in await desk.session.notes.all('test')) note.body,
+      ];
+      expect(find.byType(KeepAnswer), findsOneWidget);
+      await tour.tap('Keep in notebook');
+      await tour.settle();
+      expect(find.text('In your notebook'), findsWidgets);
+      final kept = await bodies();
+      expect(
+        kept.where((b) => b.startsWith('So they can see the far bank.')),
+        hasLength(1),
+      );
+      expect(kept.join(), isNot(contains('[1]')));
+      await tour.tap('Undo');
+      await tour.settle();
+      expect(find.byTooltip('In your notebook'), findsNothing);
+      expect((await bodies()).join(), isNot(contains('So they can see')));
+    });
+  });
+
+  testWidgets('old numbers without a source leave no trace and no button', (
+    tester,
+  ) async {
+    await answered(tester, 'digits', (tour, desk) async {
+      expect(shown(tester), isNot(matches(RegExp(r'\[|\d'))));
+      expect(find.byType(SourceMark), findsNothing);
+      expect(find.byType(KeepAnswer), findsNothing);
+      expect(find.textContaining('passage'), findsNothing);
+    });
+  });
+
+  testWidgets('an old list reads as a list with its passages below', (
+    tester,
+  ) async {
+    await answered(tester, 'old', (tour, desk) async {
+      expect(shown(tester), isNot(contains('•')));
+      expect(find.text('2 passages'), findsOneWidget);
+      await tour.tapStarting('Sources');
+      expect(find.text('Chapter 1'), findsOneWidget);
+      expect(find.textContaining('Each time a wave broke'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a reference opens at once with Reduce Motion', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await answered(tester, 'recap', (tour, desk) async {
+      await tester.tap(find.byType(SourceMark).last);
+      await tour.settle();
+      expect(find.text('Open page'), findsOneWidget);
+      await tour.tapStarting('Next passage');
+      expect(find.textContaining('Far off, in the direction'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('a table keeps its shape while longer rows arrive', (
+    tester,
+  ) async {
+    const start = '| | Pilot |\n|---|---|\n| Shows | The channel |\n';
+    final lefts = <double>[];
+    for (final more in ['', '| Bridge | ${'Unwiederbringlich' * 4} |\n']) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Material(
+            child: SizedBox(width: 320, child: AnswerProse('$start$more')),
+          ),
+        ),
+      );
+      lefts.add(tester.getTopLeft(find.text('The channel')).dx);
+    }
+    expect(lefts.first, greaterThan(20));
+    expect(lefts.last, lefts.first);
+  });
+
+  testWidgets('a failed answer offers the question again, and no notebook', (
+    tester,
+  ) async {
+    await answered(tester, 'failed', (tour, desk) async {
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.byType(KeepAnswer), findsNothing);
+    });
+  });
+
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('what follows an opened passage stays clear, $scale', (
+      tester,
+    ) async {
+      await answered(tester, 'recap', textScale: scale, (tour, desk) async {
+        await tester.tap(find.byType(SourceMark).last);
+        await tour.settle();
+        final glass = top(tester, find.byType(Composer));
+        final next = tester.getRect(find.text('Which map does Mara have?'));
+        expect(next.bottom, lessThan(glass));
+      });
+    });
+  }
+
+  testWidgets('More room uses the height above the keyboard', (tester) async {
+    await answered(tester, 'short', (tour, desk) async {
+      desk.draft.text = 'She counts the steps twice and gets it wrong. ' * 9;
+      desk.focus.requestFocus();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tour.settle();
+      final before = tester.getRect(find.byType(Composer));
+      await tour.tap('More room to write');
+      await tour.settle();
+      final after = tester.getRect(find.byType(Composer));
+      expect(after.bottom, before.bottom);
+      expect(after.top, closeTo(59 + 8, 12));
+      await tour.tap('Less room');
+      await tour.settle();
+      expect(tester.getRect(find.byType(Composer)), before);
+    });
+  });
+
+  group('the keyboard under a finger', () {
+    List<(String, Object?)> told(WidgetTester tester) => [
+      for (final call in tester.testTextInput.log)
+        if (call.method.endsWith('InteractiveKeyboard'))
+          (call.method, (call.arguments as Map)['pointerY']),
+    ];
+
+    Future<void> dragging(
+      WidgetTester tester,
+      Future<void> Function(PhoneTour tour, ChatDesk desk, TestGesture finger)
+      body,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        await answered(tester, 'recap', (tour, desk) async {
+          desk.focus.requestFocus();
+          tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+          await tour.settle();
+          tester.testTextInput.log.clear();
+          final finger = await tester.startGesture(const Offset(200, 300));
+          await finger.moveTo(const Offset(200, 420));
+          await tester.pump();
+          expect(told(tester), isEmpty);
+          expect(desk.focus.hasFocus, isTrue);
+          await body(tour, desk, finger);
+        });
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    }
+
+    testWidgets('follows down and closes', (tester) async {
+      await dragging(tester, (tour, desk, finger) async {
+        final rest = tester.getRect(find.byType(Composer)).bottom;
+        await finger.moveTo(const Offset(200, 660));
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pump();
+        expect(told(tester).last, (
+          'TextInput.onPointerMoveForInteractiveKeyboard',
+          660.0,
+        ));
+        expect(
+          tester.getRect(find.byType(Composer)).bottom - rest,
+          closeTo(660 - (874 - 336), 1),
+        );
+        await finger.up();
+        await tour.settle();
+        expect(told(tester).last.$1, contains('onPointerUp'));
+        expect(desk.focus.hasFocus, isFalse);
+        expect(
+          tester.getRect(find.byType(Composer)).bottom,
+          greaterThan(rest + 250),
+        );
+      });
+    });
+
+    testWidgets('comes back when the finger turns up again', (tester) async {
+      await dragging(tester, (tour, desk, finger) async {
+        final rest = tester.getRect(find.byType(Composer));
+        await finger.moveTo(const Offset(200, 660));
+        await finger.moveTo(const Offset(200, 600));
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pump();
+        await finger.up();
+        await tester.pump(const Duration(milliseconds: 100));
+        tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+        await tour.settle();
+        expect(desk.focus.hasFocus, isTrue);
+        expect(tester.getRect(find.byType(Composer)), rest);
+      });
+    });
+  });
+}

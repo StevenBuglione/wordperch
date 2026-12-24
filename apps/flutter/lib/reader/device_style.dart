@@ -8,6 +8,7 @@ import '../data/solid_glass.dart';
 import '../domain/reading_pace.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 
 String focusTypeface(BuildContext context, ReadingSettings look) {
@@ -189,6 +190,13 @@ ThemeData readerTheme(Tones tones, {bool phone = false}) {
         minimumSize: const Size.square(44),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
+    ),
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const WpGlyph(Icons.arrow_back_ios_new),
+      closeButtonIconBuilder: (_) => const WpGlyph(Icons.close),
+    ),
+    segmentedButtonTheme: const SegmentedButtonThemeData(
+      selectedIcon: WpGlyph(Icons.check, size: 18),
     ),
     chipTheme: ChipThemeData(
       shape: const StadiumBorder(),

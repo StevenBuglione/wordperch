@@ -3,11 +3,17 @@ use serde::{Deserialize, Serialize};
 use super::ReaderPermissions;
 use crate::wire::Wire;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct DisplayApproval {
     #[wire(pattern = "^[23456789BCDFGHJKMNPQRSTVWXYZ]{8}$")]
     pub code: String,
+}
+
+impl std::fmt::Debug for DisplayApproval {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DisplayApproval").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -15,7 +21,7 @@ pub struct DisplayApproval {
 #[wire(schema = r##"{"$ref": "#/components/schemas/DisplayDevice"}"##)]
 pub struct DisplayCandidate(pub serde_json::Value);
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct DisplayCode {
     #[wire(format = "uuid")]
@@ -23,6 +29,12 @@ pub struct DisplayCode {
     pub code: String,
     pub proof: String,
     pub expires_at: i64,
+}
+
+impl std::fmt::Debug for DisplayCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DisplayCode").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -38,11 +50,17 @@ pub struct DisplayDevice {
     pub permissions: Option<ReaderPermissions>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct DisplayExchange {
     #[wire(min_length = 43, max_length = 43)]
     pub proof: String,
+}
+
+impl std::fmt::Debug for DisplayExchange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DisplayExchange").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

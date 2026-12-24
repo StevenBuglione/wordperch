@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use serde_json::json;
 use wordperch_intelligence::gate::{self, Gated};
-use wordperch_intelligence::providers::TaskRequest;
-use wordperch_intelligence::providers::readers::ReaderProviders;
-use wordperch_intelligence::providers::routes;
 use wordperch_intelligence::tasks::store::Tasks;
+use wordperch_providers::TaskRequest;
+use wordperch_providers::readers::ReaderProviders;
+use wordperch_providers::routes;
 use wordperch_server::Domains;
 
 use super::super::support::why::{everyday_turn, why};

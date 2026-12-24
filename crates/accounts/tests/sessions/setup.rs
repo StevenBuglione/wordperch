@@ -13,6 +13,15 @@ fn library(store: &Store) {
 }
 
 #[test]
+fn printing_a_first_start_never_shows_the_code() {
+    use wordperch_accounts::owner::FirstStart;
+    let start = FirstStart::Issued("made-up-code".to_owned());
+    for printed in [format!("{start:?}"), format!("{start:#?}")] {
+        assert_eq!(printed, "Issued");
+    }
+}
+
+#[test]
 fn a_first_start_offers_one_code_and_keeps_one_the_owner_already_made() {
     use wordperch_accounts::owner::{CODE_ATTEMPTS, CODE_SECONDS, FirstStart};
     let (_dir, store) = store();

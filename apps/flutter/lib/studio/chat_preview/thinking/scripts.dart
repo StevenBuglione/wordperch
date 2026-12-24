@@ -39,7 +39,9 @@ class ThinkingScript {
     this.summary = false,
     this.stops,
     this.problem = _stop,
+    this.parts,
   });
+  final List<Json>? parts;
   static const _stop = (
     code: 'ai_task_stopped',
     text: 'Stopped. Nothing more will be sent.',
