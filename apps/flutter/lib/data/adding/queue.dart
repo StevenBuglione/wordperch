@@ -36,9 +36,9 @@ class AddingQueue extends ChangeNotifier {
 
   List<Arrival> get arrivals => [for (final item in _items.values) _seen(item)];
 
-  List<ArrivalGroup> get cards => [
-    ...ArrivalGroup.of(arrivals).where((group) => shown.has(group.id)),
-  ];
+  List<ArrivalGroup> get cards =>
+      [...ArrivalGroup.of(arrivals).where((group) => shown.has(group.id))]
+        ..sort((one, other) => shown.older(one.id, other.id));
 
   ArrivalGroup? group(String id) =>
       ArrivalGroup.of(arrivals).where((group) => group.id == id).firstOrNull;
@@ -198,7 +198,7 @@ class AddingQueue extends ChangeNotifier {
   Future<void> stop(Iterable<String> keys) async {
     final gone = [
       for (final key in keys)
-        if (this[key] case final item? when item.stoppable) item,
+        if (this[key] case final item? when item.stoppable || item.retry) item,
     ];
     if (gone.isEmpty) return;
     for (final item in gone) {
@@ -460,7 +460,9 @@ class AddingQueue extends ChangeNotifier {
     if (item == null || failure.code == 'cancelled' || failure.signedOut) {
       return;
     }
-    if (failure.code == 'too_many_uploads') {
+    if (failure.status == 404 && item.id != null) {
+      _drop(key);
+    } else if (failure.code == 'too_many_uploads') {
       _rest(null);
     } else if (failure.unavailable && failure.code != 'no_space') {
       _away = true;

@@ -91,6 +91,7 @@ class _EditFactState extends State<_EditFact> {
         gap(16),
         Field(
           value,
+          ready: true,
           lines: switch (field) {
             'title' || 'authors' || 'description' => 6,
             _ => 1,

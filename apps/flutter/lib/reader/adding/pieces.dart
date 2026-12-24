@@ -214,8 +214,10 @@ class Field extends StatelessWidget {
     this.lines = 1,
     this.keyboard,
     this.changed,
+    this.ready = false,
     super.key,
   });
+  final bool ready;
   final TextEditingController words;
   final String? hint;
   final IconData? icon;
@@ -228,6 +230,7 @@ class Field extends StatelessWidget {
     final tones = Tones.of(context);
     return TextField(
       controller: words,
+      autofocus: ready,
       minLines: 1,
       maxLines: lines,
       keyboardType: keyboard,

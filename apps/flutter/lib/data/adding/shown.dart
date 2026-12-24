@@ -9,6 +9,9 @@ class ShownArrivals {
 
   bool has(String group) => _groups.contains(group);
 
+  int older(String one, String other) =>
+      _groups.indexOf(other) - _groups.indexOf(one);
+
   Future<void> load() => _change((groups) => groups);
 
   Future<void> show(String group) =>

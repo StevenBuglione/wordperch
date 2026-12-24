@@ -42,7 +42,7 @@ class _ArrivalsAboveState extends State<ArrivalsAbove> {
       for (final card in widget.cards.reversed)
         _Swiped(
           () => unawaited(widget.desk.queue.putAway(card.id)),
-          stop: card.stoppable
+          stop: card.stoppable || card.single && card.items.single.retry
               ? (
                   stopLabel(context.words, card),
                   () => widget.desk.stop(card.items),

@@ -37,11 +37,17 @@ class ArrivalCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
         child: StopHold(
           context.words.addingStop,
-          arrival.stoppable ? () => desk.stop([arrival]) : null,
+          arrival.stoppable || arrival.retry
+              ? () => desk.stop([arrival])
+              : null,
           ground: ground,
           lifted: (_) => Padding(
             padding: const EdgeInsets.all(16),
-            child: _Story(desk, arrival),
+            child: ListenableBuilder(
+              listenable: desk.queue,
+              builder: (_, _) =>
+                  _Story(desk, desk.queue[arrival.key] ?? arrival),
+            ),
           ),
           child: Container(
             padding: const EdgeInsets.all(16),

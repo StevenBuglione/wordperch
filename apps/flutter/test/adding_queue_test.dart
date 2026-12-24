@@ -366,6 +366,57 @@ void main() {
     },
   );
 
+  _run(
+    'a book removed elsewhere while it is sent just goes',
+    () {
+      return AddingStandIn()
+        ..wait = () => Future.delayed(const Duration(seconds: 1));
+    },
+    (desk, time) async {
+      await desk.pick([PaperFile('river.epub')]);
+      await time.pump(const Duration(milliseconds: 1500));
+      desk.door.items.clear();
+      await time.pump(const Duration(seconds: 5));
+      expect(desk.queue.arrivals, isEmpty);
+    },
+  );
+
+  testWidgets('the newest card stays on top after a restart', (time) async {
+    final door = AddingStandIn(), files = PaperFiles(), store = MemoryStore();
+    door.checked = false;
+    final first = await _open(time, door, files: files, store: store);
+    for (final name in ['river', 'hill', 'quay']) {
+      await first.pick([PaperFile('$name.epub')]);
+      await time.pump(const Duration(seconds: 1));
+    }
+    List<String> names(_Desk desk) => [
+      for (final card in desk.queue.cards) card.items.single.name,
+    ];
+    expect(names(first), ['river', 'hill', 'quay']);
+    await _close(first);
+    final second = await _open(time, door, files: files, store: store);
+    expect(names(second), ['river', 'hill', 'quay']);
+    await _close(second);
+  });
+
+  _run(
+    'a book that can be tried again can also be stopped',
+    () => AddingStandIn(
+      landings: const {
+        'river.epub': Landing(problem: ArrivalProblem.server, retry: true),
+      },
+    ),
+    (desk, time) async {
+      await desk.pick([PaperFile('river.epub')]);
+      await time.pump(const Duration(seconds: 2));
+      expect(desk.only.failed, isTrue);
+      await desk.go(desk.queue.stop([desk.only.key]));
+      await time.pump(const Duration(seconds: 1));
+      expect(desk.queue.cards, isEmpty);
+      expect(desk.door.items, isEmpty);
+    },
+  );
+
   _run('adding more clears what is finished', AddingStandIn.new, (
     desk,
     time,
