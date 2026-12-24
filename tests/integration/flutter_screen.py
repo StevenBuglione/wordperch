@@ -27,6 +27,7 @@ class Watched:
 
     def new_context(self, **options):
         context = self.browser.new_context(**options)
+        context.grant_permissions(["screen-wake-lock"])
         context.add_init_script(self.script)
         return context
 
@@ -44,7 +45,7 @@ def verify(engine):
         held(page, 0)
         page.evaluate(SHOW, "visible")
         held(page, 1)
-        click(page, "Back")
+        click(page, "Close book")
         held(page, 0)
         page.mouse.click(200, 300)
         page.wait_for_timeout(500)
