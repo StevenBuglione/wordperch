@@ -350,14 +350,9 @@ impl<H: Host> Installer<H> {
         for entry in fs::read_dir(&folder).map_err(looking)? {
             names.push(entry.map_err(looking)?.file_name().to_string_lossy().into_owned());
         }
-        names.sort();
         let needed = record.previous.as_ref().and_then(|previous| previous.backup.as_deref());
-        for name in names
-            .iter()
-            .rev()
-            .skip(BACKUPS)
-            .filter(|name| Some(name.as_str()) != needed)
-        {
+        names.sort_by_key(|name| std::cmp::Reverse((Some(name.as_str()) == needed, name.clone())));
+        for name in names.iter().skip(BACKUPS) {
             if is_backup(name) {
                 remove::tree(self.place.root(), &folder.join(name))?;
             }
