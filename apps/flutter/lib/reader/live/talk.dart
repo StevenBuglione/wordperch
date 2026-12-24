@@ -22,6 +22,7 @@ import '../voice/scope.dart';
 import '../voice/status.dart';
 import '../voice/talk.dart';
 import '../voice/voice_choice.dart';
+import 'back.dart';
 import 'motion.dart';
 import 'place.dart';
 import 'stage.dart';
@@ -57,12 +58,14 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   final ListeningDock? listening;
   final ReadAt? read;
   final motion = LiveMotion();
+  late final _back = LiveBack(minimise);
 
   @override
   void notifyListeners() {
     DeviceReports.of(desk.session.api)?.over = on.value && expanded
         ? 'live_voice'
         : null;
+    _back.cover(whole: on.value && expanded);
     super.notifyListeners();
   }
 
@@ -185,6 +188,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     book = subject;
     if (offer == null || !ready) return;
     desk.focus.unfocus();
+    _back.over(context);
     final language = Localizations.localeOf(context).toLanguageTag();
     final made = context.getInheritedWidgetOfExactType<VoiceScope>()?.create;
     final phone = sound = CallSound(voiceAudio(context));
@@ -523,6 +527,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _resume = false;
     desk.chat.removeListener(_look);
+    _back.close();
     gone();
     DeviceReports.of(desk.session.api)?.over = null;
     _closed = true;

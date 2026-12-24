@@ -78,7 +78,8 @@ typedef _Start = ({
   OfflineLibrary? offline,
 });
 
-class _ReaderApplication extends State<ReaderApplication> {
+class _ReaderApplication extends State<ReaderApplication>
+    with WidgetsBindingObserver {
   late final access = Access(
     widget.api,
     browser: widget.browser,
@@ -95,9 +96,13 @@ class _ReaderApplication extends State<ReaderApplication> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.style?.addListener(_restyle);
     start = _restore();
   }
+
+  @override
+  Future<bool> didPopRoute() async => routes.uncover();
 
   ReaderNavigation _navigation() =>
       ReaderNavigation(widget.history)..shown = reports == null ? null : _shown;
@@ -201,6 +206,7 @@ class _ReaderApplication extends State<ReaderApplication> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _unwatch();
     routes.close();
     widget.style?.removeListener(_restyle);
