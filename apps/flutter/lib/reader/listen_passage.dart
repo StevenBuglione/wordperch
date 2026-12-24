@@ -10,7 +10,7 @@ class ListenPassage extends StatelessWidget {
   final ListenController player;
   final bool couch;
   final double? preview;
-  static const _beside = .32, _spokenOnLight = Color(0xff8a5a00);
+  static const _beside = .32, _spokenOnLight = Color(0xff784d00);
 
   @override
   Widget build(BuildContext context) {
