@@ -1,8 +1,9 @@
+use super::claims::{Span, claims, support};
 use super::search::{
     about_the_book, clean, echoes_instructions, ends_in_fragment, grounded, loosely_grounded, sentence_with,
     short_label, whole_sentences,
 };
-use super::{AskAnswer, AskMoment, Blocks, Draft, Pending, Prose, STOPPED, UNANSWERED, moment, same};
+use super::{AskAnswer, AskMoment, Blocks, Draft, Pending, Prose, STOPPED, UNANSWERED, moment, moment_at, same};
 use crate::rules::pattern::{Case, P, Regex};
 use crate::rules::text::{remove_suffix, string, trim, u};
 
@@ -196,14 +197,18 @@ impl Pending {
             }
             u(&out)
         });
-        let mut order: Vec<usize> = Vec::new();
+        let claimed = claims(&joined, spaced);
+        let mut said = claimed.iter();
+        let mut order: Vec<(usize, Span)> = Vec::new();
         let renumbered = spaced.replace(&joined, |m| {
             let i: usize = string(m.group(&joined, 2)).parse().unwrap_or(0);
-            if i < 1 || i > self.passages.len() {
+            let claim = said.next().map(Vec::as_slice).unwrap_or_default();
+            let Some(p) = i.checked_sub(1).and_then(|i| self.passages.get(i)) else {
                 return Vec::new();
-            }
-            let n = order.iter().position(|&o| o == i).unwrap_or_else(|| {
-                order.push(i);
+            };
+            let source = (i, support(&p.text, claim, &self.focus));
+            let n = order.iter().position(|&o| o == source).unwrap_or_else(|| {
+                order.push(source);
                 order.len() - 1
             }) + 1;
             [m.group(&joined, 1).to_vec(), u(&format!("[{n}]"))].concat()
@@ -216,14 +221,7 @@ impl Pending {
         }
         let moments: Vec<AskMoment> = order
             .iter()
-            .filter_map(|&i| {
-                let p = self.passages.get(i.checked_sub(1)?)?;
-                Some(moment(
-                    p,
-                    &u(&format!("Chapter {}", p.chapter)),
-                    &sentence_with(&p.text, &self.focus),
-                ))
-            })
+            .filter_map(|&(i, span)| Some(moment_at(self.passages.get(i.checked_sub(1)?)?, span)))
             .collect();
         let mut chapters: Vec<i32> = Vec::new();
         for m in &moments {
@@ -247,7 +245,7 @@ impl Pending {
     }
 }
 
-fn markers() -> &'static (Regex, Regex) {
+pub(super) fn markers() -> &'static (Regex, Regex) {
     static MARKERS: std::sync::OnceLock<(Regex, Regex)> = std::sync::OnceLock::new();
     MARKERS.get_or_init(|| {
         use crate::rules::pattern::{digit, lit, plus, spaces};

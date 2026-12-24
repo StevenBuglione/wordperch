@@ -4,7 +4,7 @@ use super::super::pattern::{Case, P, Regex, alt};
 use super::super::scope::{Passage, Scope};
 use super::super::text::{
     any_of, index_of, index_of_any, int, last_index_of_any, lower, remove_suffix, round, squeeze, take, trim, trim_by,
-    trim_end, trim_end_by, u, unit_is_control, words,
+    trim_end, trim_end_by, trimmed, u, unit_is_control, words,
 };
 use super::terms::{ask_subjects, ask_terms, bounded, is_stopword, is_weak, runs, whole_word};
 use wordperch_core::numeric::Approx;
@@ -229,18 +229,24 @@ pub(crate) fn excerpt_within(text: &[u16], focus: &[Vec<u16>], most: usize) -> (
     )
 }
 
-pub(crate) fn sentence_with(text: &[u16], focus: &[Vec<u16>]) -> Vec<u16> {
+pub(crate) fn focus_sentence(text: &[u16], focus: &[Vec<u16>]) -> (usize, usize) {
     let hit = hit(text, focus);
     let start = match last_index_of_any(text, ".!?\n", hit.saturating_sub(1)) {
         Some(i) if i < hit => i + 1,
         _ => 0,
     };
     let end = index_of_any(text, ".!?\n", hit).map_or(text.len(), |i| i + 1);
-    let s = trim_by(
-        trim(text.get(start..end.max(start)).unwrap_or_default()),
-        any_of("\"“”"),
-    );
-    ellipsis(s, 110)
+    let end = end.max(start);
+    let (from, to) = trimmed(text.get(start..end).unwrap_or_default());
+    (start + from, start + to)
+}
+
+pub(crate) fn sentence_with(text: &[u16], focus: &[Vec<u16>]) -> Vec<u16> {
+    let (start, end) = focus_sentence(text, focus);
+    ellipsis(
+        trim_by(text.get(start..end).unwrap_or_default(), any_of("\"“”")),
+        110,
+    )
 }
 
 pub(crate) fn ellipsis(s: &[u16], max: usize) -> Vec<u16> {
@@ -312,6 +318,10 @@ const COMMON: &[&str] = &[
     "why", "how",
 ];
 
+pub(crate) fn is_common(word: &[u16]) -> bool {
+    COMMON.iter().any(|w| w.encode_utf16().eq(word.iter().copied()))
+}
+
 pub(crate) fn ends_in_fragment(line: &[u16], source: &[u16]) -> bool {
     let end = trim_end_by(trim_end(line), any_of(".,;!?…"));
     let after = end
@@ -322,7 +332,7 @@ pub(crate) fn ends_in_fragment(line: &[u16], source: &[u16]) -> bool {
     if last.len() > 3 || last.is_empty() || last.iter().any(|&c| !utf16::unit_is_letter(c)) {
         return false;
     }
-    if COMMON.iter().any(|w| w.encode_utf16().eq(last.iter().copied())) {
+    if is_common(&last) {
         return false;
     }
     !bounded(&lower(source), &last)

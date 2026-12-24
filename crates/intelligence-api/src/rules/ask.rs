@@ -1,3 +1,4 @@
+mod claims;
 pub mod compose;
 mod model;
 mod parts;
@@ -18,7 +19,7 @@ use wordperch_core::numeric::Approx;
 
 use super::pattern::{Regex, same_ignoring_case};
 use super::scope::{Note, Passage, Scope};
-use super::text::{index_of, lower, remove_suffix, string, u};
+use super::text::{index_of, int, lower, remove_suffix, string, u};
 use search::{clean, excerpt_of, placed, pronoun_for, sentence_with};
 pub(crate) use terms::letter_or_number;
 use terms::{is_weak, whole_word};
@@ -26,6 +27,8 @@ use terms::{is_weak, whole_word};
 pub(crate) fn clean_line(s: &str, max: usize) -> Option<String> {
     clean(&u(s), max).map(|v| string(&v))
 }
+
+const LONGEST_QUOTE: usize = 240;
 
 pub const UNANSWERED: &str = "ai_answer_empty";
 pub const STOPPED: &str = "ai_task_stopped";
@@ -397,6 +400,19 @@ fn moment(p: &Passage, label: &[u16], quote: &[u16]) -> AskMoment {
     }
 }
 
+fn moment_at(p: &Passage, (from, to): (usize, usize)) -> AskMoment {
+    let quote = search::ellipsis(p.text.get(from..to).unwrap_or_default(), LONGEST_QUOTE);
+    let start = p.start + int(from);
+    AskMoment {
+        chapter: p.chapter,
+        label: format!("Chapter {}", p.chapter),
+        href: p.href.clone(),
+        start,
+        end: (start + int(remove_suffix(&quote, "…").len())).min(p.end),
+        quote: string(&quote),
+    }
+}
+
 fn same(a: &[u16], b: &[u16]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(&x, &y)| same_ignoring_case(x, y))
 }
@@ -431,7 +447,7 @@ fn quiz_answer(scope: &Scope, q: &str, plan: &Plan) -> AskAnswer {
             quote: line,
             href: s.href.clone(),
             start: s.start,
-            end: s.end.min(s.start + super::text::int(bare)),
+            end: s.end.min(s.start + int(bare)),
         });
     }
     let n = quiz.questions.len();
