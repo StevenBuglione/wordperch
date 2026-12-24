@@ -95,7 +95,9 @@ pub(crate) fn whole<P: Ports<Sqlite>>(
     finished: i64,
 ) -> Result<Option<Whole>> {
     let work = P::work(db, book)?;
-    let scraps = chosen(journal::reached::<P>(db, reader, &work)?);
+    let reached = journal::reached::<P>(db, reader, &work)?;
+    let kept = reached.len();
+    let scraps = chosen(reached);
     let Some(place) = P::here(db, reader, &work)? else {
         return Ok(None);
     };
@@ -133,6 +135,7 @@ pub(crate) fn whole<P: Ports<Sqlite>>(
         about: record::taken_for(db, reader, &written(&books)?)?,
         book: work,
         place,
+        kept,
         scraps,
         notes,
         excerpts,

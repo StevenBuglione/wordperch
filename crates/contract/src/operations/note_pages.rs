@@ -340,4 +340,31 @@ pub(super) const PATHS: &[PathItem] = &[
             display: Display::No,
         }],
     },
+    PathItem {
+        path: "/api/v2/me/notebook/books/{book}/one-page",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "putReaderBookOnOnePage",
+            summary: Some(
+                "Puts what the reader kept from a finished book on one page, or brings that page up to date. What they changed on it by hand stays.",
+            ),
+            description: Some(
+                "The page is made by the reader's chosen model as a task they can follow and stop. A book they haven't finished, a private book, a book they kept nothing from and a server that doesn't write pages are each refused.",
+            ),
+            public: false,
+            parameters: &[BOOK],
+            body: body!(t::OnePageRequest),
+            responses: &[
+                reply("200", "The task", json!(t::AiTask)),
+                error("400"),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
 ];

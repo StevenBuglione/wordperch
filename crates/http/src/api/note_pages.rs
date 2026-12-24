@@ -7,16 +7,19 @@ use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
 use rusqlite::Connection;
 use wordperch_accounts_api::reader::Grant;
-use wordperch_contract::types::{NotePageEdit, NotePageInput, NotePageUndone};
+use wordperch_contract::types::{NotePageEdit, NotePageInput, NotePageUndone, OnePageRequest};
+use wordperch_core::reading::shared::is_uuid;
 use wordperch_notebook_api::{Draft, Edits, NewPage, Notebook as _, Operation, Outcome, PageEdit, Search, Step};
 use wordperch_store::{Error, now_millis, uuid};
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, id_in, ok, personal, token, trusted, untrusted};
+use super::ai::reply;
 use super::book::with_book;
 use super::catalog::reader;
 use super::export::disposition;
 use super::support::{private, private_json, query};
+use super::tidying::whole::{by_hand, offered};
 use crate::{Ports, Services};
 
 const LARGEST: usize = 4_000_000;
@@ -33,11 +36,15 @@ pub(super) enum Route {
     Markdown(String),
     Undo(String),
     Journal(String),
+    OnePage(String),
 }
 
 impl Route {
     const fn writes(&self) -> bool {
-        matches!(self, Self::Create | Self::Delete(_) | Self::Change(_) | Self::Undo(_))
+        matches!(
+            self,
+            Self::Create | Self::Delete(_) | Self::Change(_) | Self::Undo(_) | Self::OnePage(_)
+        )
     }
 }
 
@@ -52,6 +59,10 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         return (method == Method::POST).then_some(Route::Undo(change));
     }
     if let Some(book) = rest.strip_prefix("books/") {
+        if let Some(book) = book.strip_suffix("/one-page") {
+            let book = super::segment(book)?;
+            return (method == Method::POST).then_some(Route::OnePage(book));
+        }
         let book = super::segment(book)?;
         return (method == Method::GET).then_some(Route::Journal(book));
     }
@@ -107,12 +118,28 @@ async fn answered<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: &Route
         Route::Undo(change) => undo(api, &call.parts, change.clone()).await,
         Route::Journal(book) => {
             let (book, before) = (book.clone(), query(&call.parts.uri, "before"));
+            let on = api.config.intelligence.tidying;
             let read = move |db: &Connection, grant: &Grant, _: i64| {
-                S::Notebook::journal::<Ports<S>>(db, &grant.id, &book, before.as_deref())
+                let journal = S::Notebook::journal::<Ports<S>>(db, &grant.id, &book, before.as_deref())?;
+                offered::<S>(db, on, &grant.id, journal)
             };
             Ok(ok(&personal(api, &call.parts, false, false, read).await?))
         }
+        Route::OnePage(book) => one_page(api, call, book).await,
     }
+}
+
+async fn one_page<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: &str) -> Result<Response, Stop> {
+    let input: OnePageRequest = call.json(1_000, "invalid_notebook").await?;
+    if !is_uuid(&input.operation_id) {
+        return Err(Stop::Fail(Error::Failure("invalid_notebook")));
+    }
+    id_in(book, 1..=64, "book_not_found")?;
+    let token = token(api, &call.parts, false).await?;
+    let grant = reader(api, token, false).await?;
+    with_book(api, &grant, book).await?;
+    let task = by_hand(api, &grant.grant.id, book.to_owned(), input.operation_id).await?;
+    Ok(reply(&task))
 }
 
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {

@@ -284,7 +284,7 @@ pub(super) async fn account_ids<S: Services>(api: &Arc<Api<S>>, reader: &str) ->
     Ok(routes.iter().map(|r| r.choice_id()).collect())
 }
 
-fn reply(value: &impl Wire) -> Response {
+pub(super) fn reply(value: &impl Wire) -> Response {
     let mut response = (StatusCode::OK, Body::from(wire::text(value, Mode::Full))).into_response();
     response
         .headers_mut()

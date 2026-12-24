@@ -34,7 +34,12 @@ fn notebook(code: &str) -> Option<u16> {
     Some(match code {
         "notebook_written_by_reader" => 403,
         "notebook_page_not_found" | "notebook_change_not_found" => 404,
-        "notebook_changed" | "notebook_full" | "notebook_page_full" => 409,
+        "notebook_changed"
+        | "notebook_full"
+        | "notebook_page_full"
+        | "notebook_book_not_finished"
+        | "notebook_nothing_kept"
+        | "notebook_pages_not_written_here" => 409,
         "invalid_notebook" | "invalid_notebook_block" | "notebook_too_many_operations" | "notebook_place_required" => {
             422
         }

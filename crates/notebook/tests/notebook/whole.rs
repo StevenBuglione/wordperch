@@ -267,6 +267,7 @@ fn three_hundred_notes_stay_within_the_request_and_none_sends_nothing() {
         scrap(&bench, &format!("m{at}"), 1 + at % 4, "lit the lamp", &words);
     }
     let whole = whole(&bench).unwrap();
+    assert_eq!(whole.kept, 303, "the page says how many there were");
     assert!((20..=120).contains(&whole.scraps.len()), "{}", whole.scraps.len());
     let asking = Notebook::asking_whole(&whole);
     assert!(asking.prompt.len() < 60_000, "{}", asking.prompt.len());
