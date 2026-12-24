@@ -492,12 +492,20 @@ Run `node --test tests/integration/app_assets.test.mjs` and `python3 tests/integ
 
 ### The web app on a Home Screen
 
-Saved to a Home Screen, the reader has no browser controls and draws to every edge the system gives it. `web_reader/index.html` asks for this with `viewport-fit=cover` and the web app tags. Don't pad the page or paint a band there: Flutter reads the safe areas from the browser as `viewPadding`, and each page places its own controls. Leave zooming on.
+Saved to a Home Screen, the reader has no browser controls. `web_reader/index.html` asks for this with `viewport-fit=cover` and the web app tags. Don't pad the page or paint a band there: Flutter reads the safe areas from the browser as `viewPadding`, and each page places its own controls. Leave zooming on.
 
-- **Status bar style.** `apple-mobile-web-app-status-bar-style` is the only line to change between the page under the clock (`black-translucent`) and a bar in the page's colour (`default`). WebKit reports say iOS keeps the style an icon was added with, so test a change with a new icon.
-- **Colour around the page.** iOS can leave a strip the page can't draw on, and other browsers colour their own bar. `ClockInk` finds the colour of the page shown, and `wordperchPage` gives it to the document and to `theme-color`. This happens only in an installed app. An ordinary tab keeps its colour.
+**iOS doesn't give the page the whole screen.** On the iOS 27.2 simulator (iPhone 16 Pro, December 23, 2026), an upright Home Screen app gets 812 of the 874 points, whichever status bar style it asks for. Sideways it gets all of them.
 
-Run `python3 tests/integration/flutter_home_screen.py` for the safe areas, the opening and recovery pages and the colours in Chromium. iOS's own bar, its keyboard and the height it gives the page need a simulator or an iPhone.
+| `apple-mobile-web-app-status-bar-style` | Where the 62 points go | Result |
+| --- | --- | --- |
+| `default`, or no tag | Behind the clock | iOS fills them with the page's background colour. The tab bar sits at the bottom. WordPerch uses this. |
+| `black-translucent` | Below the page | The tab bar floats above an empty strip, and iOS blurs the top of the page. |
+
+iOS picks a dark or light clock to suit the page in both styles. It keeps the style an icon was added with, so a change of style needs a new icon, and deleting an icon deletes what the app stored on the phone. WebKit tracks the lost height as [bug 313800](https://bugs.webkit.org/show_bug.cgi?id=313800).
+
+**The colour behind the clock.** `ClockInk` reads the colour of the page's own surface where it meets the bar, `Shades` adds the dimming of an open sheet, and `wordperchPage` gives the result to the document and to `theme-color`. This happens only in an installed app and also reaches icons people already have. An ordinary tab keeps its colour.
+
+Run `python3 tests/integration/flutter_home_screen.py` for the safe areas, the opening and recovery pages and the colour above each page in Chromium. The height iOS gives the page, its keyboard and turning the phone need a simulator or an iPhone.
 
 ### Browser startup and updates
 

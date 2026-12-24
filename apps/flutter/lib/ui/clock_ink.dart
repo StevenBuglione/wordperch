@@ -1,9 +1,11 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'ground.dart';
+import 'shades.dart';
 
 class ClockInk extends StatefulWidget {
   const ClockInk({
@@ -12,10 +14,12 @@ class ClockInk extends StatefulWidget {
     required this.child,
     this.canvas,
     this.wear,
+    this.shades,
     super.key,
   });
   final Color? canvas;
   final ValueChanged<Color>? wear;
+  final Shades? shades;
   final Brightness resting;
   final ValueChanged<Brightness> show;
   final Widget child;
@@ -34,7 +38,7 @@ class ClockInk extends StatefulWidget {
 
 class _ClockInkState extends State<ClockInk> {
   final sheet = GlobalKey();
-  Color? worn, canvas;
+  Color? worn, canvas, ground;
 
   @override
   void initState() {
@@ -57,9 +61,18 @@ class _ClockInkState extends State<ClockInk> {
     final edge = clockHasItsOwnBar
         ? page.size.topCenter(const Offset(0, 1))
         : page.size.bottomCenter(const Offset(0, -1));
-    final kept = widget.canvas == canvas ? worn : null;
+    if (widget.canvas != canvas) ground = null;
     canvas = widget.canvas;
-    final next = page.colorAt(edge) ?? kept ?? widget.canvas;
+    final shades = widget.shades;
+    final touched = page.touchedAt(edge);
+    final surface = page.surfaceIn(touched);
+    final marked = page.colorAt(edge);
+    final sheetIsHere = surface != null && (shades?.holds(touched) ?? false);
+    if (!sheetIsHere) ground = marked ?? surface ?? ground;
+    final behind = ground ?? canvas;
+    final next = sheetIsHere || behind == null
+        ? surface
+        : shades?.over(behind) ?? behind;
     if (next == null || next == worn) return;
     worn = next;
     wear(next);
@@ -110,13 +123,23 @@ class _RenderSheet extends RenderRepaintBoundary {
         in painted.findAllAnnotations<Ground>(spot + painted.offset).entries) {
       if (found.annotation case PlainGround(:final color?)) return color;
     }
+    return null;
+  }
+
+  Set<HitTestTarget> touchedAt(Offset spot) {
     final touched = BoxHitTestResult();
     hitTest(touched, position: spot);
-    for (final entry in touched.path) {
-      if (entry.target case final RenderPhysicalModel surface
-          when surface.color.a == 1 && surface.size.width >= size.width) {
-        return surface.color;
-      }
+    return {for (final entry in touched.path) entry.target};
+  }
+
+  Color? surfaceIn(Set<HitTestTarget> touched) {
+    for (final target in touched) {
+      final (color, width) = switch (target) {
+        final RenderPhysicalModel model => (model.color, model.size.width),
+        final RenderPhysicalShape shape => (shape.color, shape.size.width),
+        _ => (null, 0.0),
+      };
+      if (color != null && color.a == 1 && width >= size.width) return color;
     }
     return null;
   }

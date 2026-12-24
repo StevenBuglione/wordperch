@@ -6,11 +6,14 @@ Chromium reports the safe areas it is told to, as an iPhone does with its clock 
 its full size, with no padding of its own, and Flutter's controls must move inside the safe areas. The bar iOS draws
 and the keyboard need an iPhone or its simulator.
 """
+import base64
+import json
 import re
 
 from playwright.sync_api import expect, sync_playwright
 
-from flutter_reader import open_reader, reading_server
+from flutter_reader import accessible, button, click, open_reader, reading_server
+from flutter_voice import AGENT, SYNTHETIC
 
 UPRIGHT = {"width": 402, "height": 874}
 SIDEWAYS = {"width": 874, "height": 402}
@@ -73,21 +76,92 @@ def fills(browser, origin):
         page.context.close()
 
 
-def matches(browser, origin):
-    """What the browser paints outside an installed page has the colour of the page shown."""
-    errors = []
-    page = open_reader(browser, origin, UPRIGHT["width"], UPRIGHT["height"], errors)
+TONES = ("night", "graphite", "sepia", "paper")
+
+
+def seam(page):
+    """How far most of the page's top row is from the colour of the bar above it, 0 to 255. Buttons may shade the rest."""
+    return page.evaluate("""async shot => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + shot;
+        await image.decode();
+        const canvas = Object.assign(document.createElement('canvas'), {width: image.width, height: 1});
+        const paint = canvas.getContext('2d');
+        paint.drawImage(image, 0, 0);
+        const row = paint.getImageData(0, 0, image.width, 1).data;
+        const bar = document.querySelector('meta[name="theme-color"]').content;
+        const want = [1, 3, 5].map(at => parseInt(bar.slice(at, at + 2), 16));
+        const far = [];
+        for (let i = 0; i < row.length; i += 4) far.push(Math.max(...want.map((v, c) => Math.abs(row[i + c] - v))));
+        return [far.sort((a, b) => a - b)[far.length >> 1], bar];
+    }""", base64.b64encode(page.screenshot(clip={"x": 0, "y": 0, "width": UPRIGHT["width"], "height": 1})).decode())
+
+
+def settled(page):
+    for _ in range(20):
+        page.wait_for_timeout(400)
+        far, bar = seam(page)
+        if far <= 2 and page.evaluate("document.documentElement.style.background !== ''"):
+            break
+    return far, bar
+
+
+def matches(browser, origin, book):
+    """The bar iOS and Android keep above an installed page has the colour of the page's top row."""
+    errors, found = [], []
+    page = open_reader(browser, origin, UPRIGHT["width"], UPRIGHT["height"], errors, service_workers="block")
     try:
         page.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true})")
-        reading = page.url
-        for address, back, colour in ((reading, "rgb(22, 21, 20)", "#161514"), (origin + "/reader/#/", "rgb(21, 21, 24)", "#151518")):
+        allowed = []
+
+        def agents(route):
+            if route.request.method == "PUT":
+                allowed.append(True)
+            route.fulfill(json={"chosen": "server", "agents": [dict(AGENT, allowed=bool(allowed))]})
+
+        def wire(socket):
+            socket.on_message(lambda data: isinstance(data, str) and json.loads(data)["type"] == "open" and socket.send(
+                '{"type":"connected","numbered":true,"actions":["bookmark","note","back"],"live":true}'))
+        page.route("**/api/v2/me/voice/agents", agents)
+        page.route("**/api/v2/me/voice/agents/server", agents)
+        page.route_web_socket("**/api/v2/me/voice/live", wire)
+
+        def check(name, address, **saved):
+            page.evaluate("saved => Object.entries(saved).forEach(([k, v]) => localStorage.setItem('wordperch.' + k, v))",
+                          {"mode": "DARK", "reader.theme": "night", "reader.way": "read", **{k.replace("_", "."): v for k, v in saved.items()}})
             page.goto("about:blank")
-            page.goto(address)
+            page.goto(origin + "/reader/#/" + address)
             page.wait_for_selector("flutter-view", state="attached")
-            page.wait_for_function("back => document.body.style.backgroundColor === back", arg=back)
+            far, bar = settled(page)
             shell = page.evaluate(SHELL)
-            assert shell["looks"] and shell["colour"] == colour, (address, shell)
-        assert not errors, errors
+            assert shell["looks"] and shell["view"] == shell["screen"], (name, shell)
+            found.append((name, far, bar))
+
+        for mode in ("DARK", "PAPER", "CONTRAST"):
+            for address in ("", "library", "chats", "notebook", "search", "settings", "settings/devices", "book/" + book):
+                check(f"{mode} {address.split('/')[0] or 'home'}", address, mode=mode)
+            for tone in TONES:
+                check(f"{mode} reading {tone}", "reader/" + book, mode=mode, reader_theme=tone)
+            check(f"{mode} focus", "reader/" + book, mode=mode, reader_way="focus")
+            check(f"{mode} listen", "reader/" + book, mode=mode, reader_way="listen")
+        for mode in ("DARK", "PAPER"):
+            check(f"{mode} before a call", "reader/" + book, mode=mode, reader_theme="paper" if mode == "PAPER" else "night")
+            accessible(page)
+            page.evaluate(SYNTHETIC)
+            click(page, "Reading mode")
+            click(page, "Talk")
+            allow = button(page, "Allow and talk")
+            if mode == "DARK":
+                expect(allow).to_be_visible()
+                found.append((mode + " asking to talk", *settled(page)))
+                click(page, "Allow and talk")
+            expect(button(page, "Speak")).to_be_visible()
+            found.append((mode + " call", *settled(page)))
+        page.route("**/api/v2/books/" + book + "/**", lambda route: route.fulfill(status=403, json={}))
+        check("a book that won't open", "reader/" + book)
+        wrong = [each for each in found if each[1] > 2]
+        assert not wrong, wrong
+        assert {bar for _, _, bar in found} >= {"#151518", "#161514", "#f4f1ea", "#1f1f21", "#f2e8d5", "#faf8f4"}, found
     finally:
         page.context.close()
 
@@ -117,8 +191,8 @@ def opens(browser, origin):
 
 
 if __name__ == "__main__":
-    with reading_server() as (wp, _), sync_playwright() as pw, pw.chromium.launch() as chromium:
+    with reading_server() as (wp, book), sync_playwright() as pw, pw.chromium.launch() as chromium:
         opens(chromium, wp.origin)
         fills(chromium, wp.origin)
-        matches(chromium, wp.origin)
+        matches(chromium, wp.origin, book)
         print("The reader fills a Home Screen app and keeps its controls inside the safe areas")

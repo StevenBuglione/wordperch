@@ -17,6 +17,7 @@ import '../domain/ai_account.dart';
 import '../domain/device_report.dart' show screenName;
 import '../kit.dart';
 import '../ui/clock_ink.dart';
+import '../ui/shades.dart';
 import 'access_page.dart';
 import 'climb.dart';
 import 'components.dart';
@@ -90,6 +91,7 @@ class _ReaderApplication extends State<ReaderApplication> {
   late Future<_Start> start;
   int generation = 0;
   late ReaderNavigation routes = _navigation();
+  late Shades? shades = _shades();
   late final reports = DeviceReports.of(widget.api);
   late ReaderLocation link = ReaderLocation(widget.startPath);
   bool entered = false, setupLater = false;
@@ -100,6 +102,8 @@ class _ReaderApplication extends State<ReaderApplication> {
     widget.style?.addListener(_restyle);
     start = _restore();
   }
+
+  Shades? _shades() => widget.wearPage == null ? null : Shades();
 
   ReaderNavigation _navigation() =>
       ReaderNavigation(widget.history)..shown = reports == null ? null : _shown;
@@ -176,6 +180,7 @@ class _ReaderApplication extends State<ReaderApplication> {
       }
       routes.close();
       routes = _navigation();
+      shades = _shades();
       start = identity == null
           ? _restore()
           : Future.value((reader: identity, entrance: null, offline: null));
@@ -218,7 +223,7 @@ class _ReaderApplication extends State<ReaderApplication> {
   Widget build(BuildContext context) => MaterialApp(
     key: ValueKey(generation),
     debugShowCheckedModeBanner: false,
-    navigatorObservers: [routes],
+    navigatorObservers: [routes, ?shades],
     onGenerateInitialRoutes: (_) {
       final path = widget.browser && generation == 0
           ? widget.startPath
@@ -250,6 +255,7 @@ class _ReaderApplication extends State<ReaderApplication> {
                     show: ClockInk.onSystem,
                     canvas: tones.navigationCanvas,
                     wear: widget.wearPage,
+                    shades: shades,
                     child: ClockTap(
                       child: DevelopmentMark(widget.api, child: child!),
                     ),
