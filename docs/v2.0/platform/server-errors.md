@@ -55,6 +55,17 @@ The command, the server's admin pages and this page take their problems from one
 | `address_elsewhere` | Something other than this server answers at its address. Check where the reverse proxy leads. |  | Yes | Yes | 7 |
 | `certificate_refused` | Apps and browsers refuse a certificate that is out of date or made for another name. Renew or replace it in the reverse proxy. |  | Yes | Yes | 7 |
 | `certificate_untrusted` | Phones and browsers refuse it unless each of them trusts that issuer. Install the issuer's certificate on every device, or use a publicly trusted one in the reverse proxy. |  | Yes | Yes | 4 |
+| `address_exists` | WordPerch never replaces an address that someone set up. To use Tailscale instead, remove WORDPERCH_PUBLIC_ORIGIN from settings.env first. Phones that use the old address then have to be connected again. |  | No | Yes | 4 |
+| `address_not_offered` | This version of WordPerch, or the way it was installed, comes without the part that makes a secure address. |  | No | No | 4 |
+| `address_not_kept` | The server couldn't save the change in its address folder. Check that the disk has room and that the folder belongs to the person who runs WordPerch. | `wordperch doctor` | Yes | No | 4 |
+| `address_maker_stopped` | The part of WordPerch that holds the secure address isn't running. The server still works on this computer. | `wordperch start` | Yes | No | 7 |
+| `tailscale_unreachable` | Tailscale didn't answer. Check this computer's internet connection. WordPerch keeps trying, and the server still works on this computer. |  | Yes | No | 7 |
+| `tailscale_sign_in_ends` | Tailscale asks for a new sign-in from time to time. Sign in again before that day, and nothing stops working. You can also turn off key expiry for this server on Tailscale's Machines page. | `wordperch setup` | Yes | Yes | 4 |
+| `tailscale_sign_in_ended` | Tailscale wants a person to sign in again. Until then only this computer reaches the server. | `wordperch setup` | Yes | Yes | 7 |
+| `tailscale_removed` | Someone removed this server from the Tailscale account. Sign in again to put it back. | `wordperch setup` | Yes | Yes | 7 |
+| `certificate_limited` | Let's Encrypt gives each name only a few certificates a week, and this one has had them. WordPerch tries again later. |  | Yes | No | 4 |
+| `certificate_not_made` | Let's Encrypt didn't give this server a certificate. WordPerch tries again. If it keeps failing, check that HTTPS is still on for the Tailscale account. |  | Yes | No | 4 |
+| `address_not_found` | The new address doesn't lead anywhere yet. That can take a few minutes. If it lasts, check that MagicDNS is on in the Tailscale account. |  | Yes | Yes | 7 |
 | `library_missing` | No library is connected, so there is nothing to read yet. A person connects one in the app. |  | Yes | Yes | 4 |
 | `library_silent` | Readers can't open books they haven't downloaded. Check that the library is running. |  | Yes | Yes | 4 |
 | `sandbox_not_ready` | Only the AI programs need this. They run in Podman 4.9 or newer, which an administrator installs with the computer's package manager. Everything else works without it. |  | Yes | Yes | 4 |

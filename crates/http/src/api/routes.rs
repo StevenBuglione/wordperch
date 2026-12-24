@@ -3,7 +3,7 @@ use axum::http::Method;
 use super::access::Manner;
 use super::table::{intelligence, pages, segment};
 use super::{
-    Api, account, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask,
+    Api, account, address, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask,
     assistant, automations, backups, books, catalog, copies, covers, detail, diagnostics, home, jobs, library_setup,
     limit, marketplace, mcp, metadata, music, opds, owner, plugins, push, readers, reading, reading_apps, signed_in,
     speech, study, study_ops, updates, voice,
@@ -109,6 +109,7 @@ pub(super) enum Linked {
     Alerts(alerts::Route),
     Diagnostics(diagnostics::Route),
     Update(updates::Route),
+    Address(address::Route),
 }
 
 #[derive(Debug, Clone)]
@@ -414,6 +415,9 @@ fn administered(method: &Method, local: &str) -> Found {
     }
     if local.starts_with("admin/alerts") {
         return Found::of(alerts::route(method, local).map(|route| Route::Linked(Linked::Alerts(route))));
+    }
+    if local == "admin/server-address" {
+        return Found::of(address::route(method, local).map(|route| Route::Linked(Linked::Address(route))));
     }
     if local == "admin/server-update" {
         return Found::of(updates::route(method, local).map(|route| Route::Linked(Linked::Update(route))));

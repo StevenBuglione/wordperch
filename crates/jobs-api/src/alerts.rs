@@ -13,10 +13,12 @@ pub enum AlertKind {
     ApprovalWaiting,
     PluginFailed,
     ServerUpdate,
+    AddressTrouble,
+    SignInEnds,
 }
 
 impl AlertKind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::BackupFailed,
         Self::BackupMissing,
         Self::CopyFailed,
@@ -26,6 +28,8 @@ impl AlertKind {
         Self::ApprovalWaiting,
         Self::PluginFailed,
         Self::ServerUpdate,
+        Self::AddressTrouble,
+        Self::SignInEnds,
     ];
 
     pub const fn name(self) -> &'static str {
@@ -39,6 +43,8 @@ impl AlertKind {
             Self::ApprovalWaiting => "approval_waiting",
             Self::PluginFailed => "plugin_failed",
             Self::ServerUpdate => "server_update",
+            Self::AddressTrouble => "address_trouble",
+            Self::SignInEnds => "sign_in_ends",
         }
     }
 
@@ -49,6 +55,7 @@ impl AlertKind {
             Self::LibrarySilent => Some("open_libraries"),
             Self::ApprovalWaiting | Self::PluginFailed => Some("open_plugins"),
             Self::ServerUpdate => Some("open_update"),
+            Self::AddressTrouble | Self::SignInEnds => Some("open_address"),
         }
     }
 

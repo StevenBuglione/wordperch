@@ -20,4 +20,5 @@ contract = []
 schemars = "1.2"
 serde.workspace = true
 serde_json.workspace = true
+wordperch-address-api = { path = "../address-api" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

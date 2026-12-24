@@ -5,6 +5,7 @@
 
 mod access;
 mod account;
+mod address;
 mod admin_access;
 mod agent_access;
 mod agents;
@@ -92,6 +93,7 @@ use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
 use table::{admits, segment};
+use wordperch_address_api::Addresses as _;
 use wordperch_intelligence_api::tasks::store::Tasks as _;
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_store::Store;
@@ -115,6 +117,7 @@ pub struct ApiConfig {
     pub intelligence: Intelligence,
     pub plugins: Plugins,
     pub shared: PathBuf,
+    pub address: Option<wordperch_address_api::Place>,
     pub upkeep: Upkeep,
     pub development_mode: bool,
 }
@@ -197,6 +200,7 @@ pub struct Api<S: Services> {
     backups: backups::State,
     copies: copies::State,
     alerts: alerts::State,
+    address: S::Address,
     home: home::State,
     diagnostics: diagnostics::State<S::TelemetryRecords>,
     started: std::time::Instant,
@@ -206,6 +210,7 @@ pub struct Api<S: Services> {
 impl<S: Services> Api<S> {
     pub(crate) fn new(config: ApiConfig, base: String, startup: Startup) -> Self {
         let config_assets = config.assets.clone();
+        let address = S::Address::open(config.address.clone());
         let sweep_pending = !startup.ai_swept;
         Self {
             config,
@@ -253,6 +258,7 @@ impl<S: Services> Api<S> {
             backups: backups::State::default(),
             copies: copies::State::default(),
             alerts: alerts::State::default(),
+            address,
             home: home::State::default(),
             started: std::time::Instant::now(),
             services: std::marker::PhantomData,
@@ -291,6 +297,7 @@ impl<S: Services> Api<S> {
         prepare::start(self);
         jobs::spawn(self);
         alerts::spawn(self);
+        address::spawn(self);
         copies::spawn(self);
         updates::spawn(self);
         study::spawn_sweep(self);

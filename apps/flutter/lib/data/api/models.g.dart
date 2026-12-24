@@ -148,6 +148,61 @@ final class AccountRecoveryCode {
   };
 }
 
+enum AddressChoiceReach {
+  private('private'),
+  public('public');
+
+  const AddressChoiceReach(this.wire);
+  final String wire;
+
+  static AddressChoiceReach fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AddressChoiceReach: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class AddressChoice {
+  const AddressChoice({
+    this.reach,
+  });
+
+  factory AddressChoice.fromJson(Json json) => AddressChoice(
+    reach: switch (json['reach']) { null => null, final v => AddressChoiceReach.fromJson(v) },
+  );
+
+  final AddressChoiceReach? reach;
+
+  Json toJson() => {
+    if (reach != null) 'reach': reach!.toJson(),
+  };
+}
+
+final class AddressProblem {
+  const AddressProblem({
+    required this.code,
+    required this.cause,
+    required this.needsPerson,
+  });
+
+  factory AddressProblem.fromJson(Json json) => AddressProblem(
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+    cause: switch (json['cause']) { final v? => v as String, _ => throw const FormatException('cause') },
+    needsPerson: switch (json['needsPerson']) { final v? => v as bool, _ => throw const FormatException('needsPerson') },
+  );
+
+  final String code;
+  final String cause;
+  final bool needsPerson;
+
+  Json toJson() => {
+    'code': code,
+    'cause': cause,
+    'needsPerson': needsPerson,
+  };
+}
+
 final class AdminAccess {
   const AdminAccess({
     required this.linked,
@@ -15693,6 +15748,95 @@ final class SeriesGroups {
 
   Json toJson() => {
     'series': [for (final e in series) e.toJson()],
+  };
+}
+
+enum ServerAddressReach {
+  private('private'),
+  public('public');
+
+  const ServerAddressReach(this.wire);
+  final String wire;
+
+  static ServerAddressReach fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown ServerAddressReach: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+enum ServerAddressPhase {
+  off('off'),
+  starting('starting'),
+  signIn('signIn'),
+  approve('approve'),
+  approvePublic('approvePublic'),
+  certificate('certificate'),
+  checking('checking'),
+  ready('ready'),
+  trouble('trouble');
+
+  const ServerAddressPhase(this.wire);
+  final String wire;
+
+  static ServerAddressPhase fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown ServerAddressPhase: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class ServerAddress {
+  const ServerAddress({
+    required this.available,
+    this.ownAddress,
+    this.reach,
+    required this.phase,
+    required this.percent,
+    this.link,
+    this.origin,
+    this.problem,
+    this.signedInUntil,
+    required this.endsSoon,
+  });
+
+  factory ServerAddress.fromJson(Json json) => ServerAddress(
+    available: switch (json['available']) { final v? => v as bool, _ => throw const FormatException('available') },
+    ownAddress: switch (json['ownAddress']) { null => null, final v => v as String },
+    reach: switch (json['reach']) { null => null, final v => ServerAddressReach.fromJson(v) },
+    phase: switch (json['phase']) { final v? => ServerAddressPhase.fromJson(v), _ => throw const FormatException('phase') },
+    percent: switch (json['percent']) { final v? => (v as num).toInt(), _ => throw const FormatException('percent') },
+    link: switch (json['link']) { null => null, final v => v as String },
+    origin: switch (json['origin']) { null => null, final v => v as String },
+    problem: switch (json['problem']) { null => null, final v => AddressProblem.fromJson(v as Json) },
+    signedInUntil: switch (json['signedInUntil']) { null => null, final v => (v as num).toInt() },
+    endsSoon: switch (json['endsSoon']) { final v? => v as bool, _ => throw const FormatException('endsSoon') },
+  );
+
+  final bool available;
+  final String? ownAddress;
+  final ServerAddressReach? reach;
+  final ServerAddressPhase phase;
+  final int percent;
+  final String? link;
+  final String? origin;
+  final AddressProblem? problem;
+  final int? signedInUntil;
+  final bool endsSoon;
+
+  Json toJson() => {
+    'available': available,
+    if (ownAddress != null) 'ownAddress': ownAddress!,
+    if (reach != null) 'reach': reach!.toJson(),
+    'phase': phase.toJson(),
+    'percent': percent,
+    if (link != null) 'link': link!,
+    if (origin != null) 'origin': origin!,
+    if (problem != null) 'problem': problem!.toJson(),
+    if (signedInUntil != null) 'signedInUntil': signedInUntil!,
+    'endsSoon': endsSoon,
   };
 }
 

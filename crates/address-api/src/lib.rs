@@ -16,6 +16,7 @@ pub const VISITOR_SOCKET: &str = "visitors.sock";
 pub const WANTED_FILE: &str = "wanted";
 pub const WARN_DAYS: i64 = 14;
 const DAY: i64 = 86_400;
+const PASSES_WITHIN: i64 = 3_600;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -83,6 +84,7 @@ pub struct Status {
     pub link: Option<String>,
     pub origin: Option<String>,
     pub trouble: Option<Trouble>,
+    pub trouble_since: Option<i64>,
     pub signed_in_until: Option<i64>,
 }
 
@@ -94,7 +96,20 @@ impl Status {
     }
 
     pub fn ends_soon(&self, now: i64) -> bool {
-        self.days_left(now).is_some_and(|days| days < WARN_DAYS)
+        self.ending(now).is_some()
+    }
+
+    pub fn ending(&self, now: i64) -> Option<(i64, i64)> {
+        self.signed_in_until
+            .zip(self.days_left(now))
+            .filter(|(until, days)| *until > now && *days < WARN_DAYS)
+    }
+
+    pub fn lasting_trouble(&self, now: i64) -> Option<(Trouble, i64)> {
+        self.origin.as_ref()?;
+        self.trouble.zip(self.trouble_since).filter(|(trouble, since)| {
+            matches!(trouble, Trouble::SignInEnded | Trouble::DeviceRemoved) || now - since >= PASSES_WITHIN
+        })
     }
 }
 
@@ -160,6 +175,30 @@ mod tests {
         };
         assert!(!off.ends_soon(now));
         assert!(!Status::default().ends_soon(now));
+    }
+
+    #[test]
+    fn trouble_that_passes_by_itself_is_told_only_when_it_lasts() {
+        let now = 1_800_000_000;
+        let in_trouble = |trouble, minutes: i64| Status {
+            reach: Some(Reach::Private),
+            origin: Some("https://shelf-k4mq.tail1234.ts.net".to_owned()),
+            trouble: Some(trouble),
+            trouble_since: Some(now - minutes * 60),
+            ..Status::default()
+        };
+        assert_eq!(in_trouble(Trouble::ServiceUnreachable, 59).lasting_trouble(now), None);
+        assert!(
+            in_trouble(Trouble::ServiceUnreachable, 60)
+                .lasting_trouble(now)
+                .is_some()
+        );
+        assert!(in_trouble(Trouble::SignInEnded, 0).lasting_trouble(now).is_some());
+        let before_the_first_address = Status {
+            origin: None,
+            ..in_trouble(Trouble::SignInEnded, 99)
+        };
+        assert_eq!(before_the_first_address.lasting_trouble(now), None);
     }
 
     #[test]

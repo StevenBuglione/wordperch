@@ -371,6 +371,8 @@ enum Operation {
   serverAlerts('GET', '/api/v2/admin/alerts'),
   snoozeServerAlert('POST', '/api/v2/admin/alerts/{id}/snooze'),
   serverUpdate('GET', '/api/v2/admin/server-update'),
+  serverAddress('GET', '/api/v2/admin/server-address'),
+  chooseServerAddress('PUT', '/api/v2/admin/server-address'),
   setBackupStorage('PUT', '/api/v2/admin/backup-storage'),
   deleteBackupStorage('DELETE', '/api/v2/admin/backup-storage'),
   renewRecoveryKey('POST', '/api/v2/admin/backup-storage/recovery-key'),

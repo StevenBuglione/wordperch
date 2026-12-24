@@ -105,13 +105,12 @@ fn report(phase: Phase) -> Report {
 }
 
 async fn until(what: &str, done: impl Fn() -> bool) {
-    for _ in 0..400 {
-        if done() {
-            return;
-        }
+    let mut waited = 0;
+    while !done() {
+        assert!(waited < 400, "never happened: {what}");
+        waited += 1;
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    panic!("never happened: {what}");
 }
 
 #[tokio::test]
@@ -291,7 +290,7 @@ async fn a_visitor_is_let_in_only_after_a_whole_introduction() {
         stream.shutdown().await.unwrap();
         let mut left = Vec::new();
         drop(stream.read_to_end(&mut left).await);
-        assert!(left.is_empty());
+        assert_eq!(left, Vec::<u8>::new());
     }
     let mut stream = UnixStream::connect(&socket).await.unwrap();
     let said = serde_json::to_vec(&Visitor::Internet).unwrap();
@@ -303,4 +302,13 @@ async fn a_visitor_is_let_in_only_after_a_whole_introduction() {
     let mut first = [0; 5];
     inside.read_exact(&mut first).await.unwrap();
     assert_eq!(&first, b"GET /");
+}
+
+#[tokio::test]
+async fn a_folder_with_a_very_long_path_works_too() {
+    let folder = tempfile::tempdir().unwrap();
+    let deep = folder.path().join("a-rather-long-name".repeat(6)).join("address");
+    let _visitors = Visitors::at(deep.clone()).unwrap();
+    assert!(deep.join(VISITOR_SOCKET).as_os_str().len() > 108);
+    assert!(deep.join(VISITOR_SOCKET).exists());
 }

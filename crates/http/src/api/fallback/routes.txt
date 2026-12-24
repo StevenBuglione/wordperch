@@ -265,6 +265,9 @@ health
               (method:POST) *
         server-update
           (method:GET) *
+        server-address
+          (method:GET) *
+          (method:PUT) *
         jobs
           (method:GET) *
           backup

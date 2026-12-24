@@ -27,6 +27,7 @@ use super::{Api, ApiConfig};
 use crate::Services;
 pub use checkup::checkup;
 use watch::{Facts, Reached, Reaches};
+use wordperch_address_api::Addresses as _;
 
 const FIRST: Duration = Duration::from_secs(20);
 const EVERY: Duration = Duration::from_mins(5);
@@ -200,6 +201,7 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
                 shelves: shelves.into_iter().map(|shelf| (shelf.id, shelf.name)).collect(),
                 approvals,
                 broken,
+                address: worker.address.status(),
                 ..stored::<S>(config, db, now)?
             })
         })?;

@@ -14,6 +14,7 @@ layer = "adapter"
 workspace = true
 
 [dependencies]
+wordperch-address-api = { path = "../address-api" }
 wordperch-backup-storage-api = { path = "../backup-storage-api" }
 wordperch-folders-api = { path = "../folders-api" }
 # `ws`: the reader's voice WebSocket (M8, #268); tokio-tungstenite underneath, no TLS.
@@ -74,6 +75,7 @@ wordperch-permissions-api = { path = "../permissions-api" }
 wordperch-plugins-api = { path = "../plugins-api" }
 
 [dev-dependencies]
+wordperch-address = { path = "../address" }
 wordperch-backup-storage = { path = "../backup-storage" }
 wordperch-folders = { path = "../folders" }
 wordperch-intelligence = { path = "../intelligence" }

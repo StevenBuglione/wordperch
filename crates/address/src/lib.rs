@@ -7,7 +7,7 @@ pub mod visitors;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tokio::sync::{Notify, watch};
 use wordperch_address_api::program::Report;
@@ -42,6 +42,7 @@ struct Live {
     connection: u64,
     connected: bool,
     quiet_since: Instant,
+    trouble_since: Option<i64>,
 }
 
 impl Live {
@@ -49,7 +50,16 @@ impl Live {
         self.report = None;
         self.percent = 0;
         self.quiet_since = Instant::now();
+        self.trouble_since = None;
     }
+}
+
+fn seconds(span: Duration) -> i64 {
+    i64::try_from(span.as_secs()).unwrap_or(i64::MAX)
+}
+
+fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, seconds)
 }
 
 fn new_name() -> Option<String> {
@@ -92,11 +102,13 @@ impl Inner {
             _ if gone => {
                 status.phase = Phase::Trouble;
                 status.trouble = Some(Trouble::ProgramStopped);
+                status.trouble_since = Some(now().saturating_sub(seconds(live.quiet_since.elapsed())));
             }
             Some(report) if live.connected => {
                 status.phase = report.phase;
                 status.link.clone_from(&report.link);
                 status.trouble = report.trouble;
+                status.trouble_since = live.trouble_since;
                 status.signed_in_until = report.signed_in_until;
             }
             _ => status.phase = Phase::Starting,
@@ -111,6 +123,8 @@ impl Inner {
         }
         let mut live = self.live();
         if live.kept.reach == reach {
+            drop(live);
+            self.tell_program();
             return Ok(());
         }
         let name = match live.kept.name.clone() {
@@ -149,6 +163,7 @@ impl Inner {
         }
         live.percent = report.phase.percent().unwrap_or(live.percent);
         let origin = report.origin.clone().filter(|_| report.phase == Phase::Ready);
+        live.trouble_since = report.trouble.map(|_| live.trouble_since.unwrap_or_else(now));
         live.report = Some(report);
         let Some(origin) = origin.filter(|origin| live.kept.origin.as_ref() != Some(origin)) else {
             return;
@@ -162,6 +177,7 @@ impl Inner {
             if let Some(report) = &mut live.report {
                 report.phase = Phase::Trouble;
                 report.trouble = Some(Trouble::NotKept);
+                live.trouble_since = Some(now());
             }
             return;
         }
@@ -194,6 +210,7 @@ impl Addresses for Address {
                     connection: 0,
                     connected: false,
                     quiet_since: Instant::now(),
+                    trouble_since: None,
                 }),
                 files,
                 changed: watch::Sender::new(0),

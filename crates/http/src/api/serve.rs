@@ -7,11 +7,11 @@ use std::sync::Arc;
 use super::routes::{Assisted, Devices, Keys, Library, Linked, Route, Setup, SignIn};
 use super::table::admits;
 use super::{
-    Api, access, account, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask,
-    assistant, automations, backups, books, catalog, compress, copies, covers, detail, diagnostics, display, home,
-    jobs, keys, library_setup, limit, marketplace, mcp, metadata, music, new_password, oidc, opds, owner, plugins,
-    push, readers, reading, reading_apps, script_keys, sessions, setup, setup_progress, sign_in, signed_in, speech,
-    study, study_ops, updates, voice,
+    Api, access, account, address, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts,
+    annotations, ask, assistant, automations, backups, books, catalog, compress, copies, covers, detail, diagnostics,
+    display, home, jobs, keys, library_setup, limit, marketplace, mcp, metadata, music, new_password, oidc, opds,
+    owner, plugins, push, readers, reading, reading_apps, script_keys, sessions, setup, setup_progress, sign_in,
+    signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -179,6 +179,7 @@ impl<S: Services> Api<S> {
             Linked::Diagnostics(route) => diagnostics::serve(self, request, route).await,
             Linked::Copies(route) => Box::pin(copies::serve(self, request, route)).await,
             Linked::Alerts(route) => alerts::serve(self, request, route).await,
+            Linked::Address(route) => address::serve(self, request, route).await,
             Linked::Update(updates::Route) => updates::serve(self).await,
         }
     }

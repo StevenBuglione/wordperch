@@ -96,6 +96,7 @@ pub(super) struct Facts {
     pub(super) approvals: Vec<(String, String)>,
     pub(super) broken: Vec<(String, String)>,
     pub(super) newer: Option<String>,
+    pub(super) address: wordperch_address_api::Status,
 }
 
 impl Facts {
@@ -126,6 +127,17 @@ impl Facts {
         }
         if let Some(version) = self.newer {
             find(AlertKind::ServerUpdate, version.clone(), version, self.now);
+        }
+        if let Some((trouble, since)) = self.address.lasting_trouble(self.now) {
+            find(
+                AlertKind::AddressTrouble,
+                String::new(),
+                Code::from(trouble).name(),
+                since,
+            );
+        }
+        if let Some((until, days)) = self.address.ending(self.now) {
+            find(AlertKind::SignInEnds, until.to_string(), days.to_string(), self.now);
         }
         if self.full.is_none_or(|full| (EMPTIER..FULL).contains(&full)) {
             round.unsure.push((AlertKind::DiskFull, String::new()));
@@ -194,6 +206,18 @@ pub(super) fn problem(found: &Finding) -> Problem {
         AlertKind::ApprovalWaiting => (Code::ApprovalWaiting, format!("{name} is waiting for your approval")),
         AlertKind::PluginFailed => (Code::PluginFailed, format!("{name} doesn't work")),
         AlertKind::ServerUpdate => (Code::ServerUpdate, format!("WordPerch {name} is available")),
+        AlertKind::AddressTrouble => (
+            Code::parse(name).unwrap_or(Code::AddressMakerStopped),
+            "The server can't be reached away from home".to_owned(),
+        ),
+        AlertKind::SignInEnds => (
+            Code::TailscaleSignInEnds,
+            match name.as_str() {
+                "0" => "The Tailscale sign-in ends within a day".to_owned(),
+                "1" => "The Tailscale sign-in ends in a day".to_owned(),
+                days => format!("The Tailscale sign-in ends in {days} days"),
+            },
+        ),
     };
     Problem::new(code, message)
 }
@@ -380,8 +404,52 @@ mod tests {
                 name: "Kavita".to_owned(),
                 since: NOW,
             };
-            assert_eq!(problem(&found).code.name(), kind.name());
+            let expected = if kind == AlertKind::AddressTrouble {
+                "address_maker_stopped"
+            } else if kind == AlertKind::SignInEnds {
+                "tailscale_sign_in_ends"
+            } else {
+                kind.name()
+            };
+            assert_eq!(problem(&found).code.name(), expected);
         }
+    }
+
+    #[test]
+    fn a_secure_address_is_told_about_before_its_sign_in_ends_and_when_it_fails() {
+        use wordperch_address_api::{Reach, Status, Trouble};
+        let told = |until: i64, trouble: Option<(Trouble, i64)>| {
+            let address = Status {
+                reach: Some(Reach::Private),
+                origin: Some("https://shelf-k4mq.tail1234.ts.net".to_owned()),
+                signed_in_until: Some(NOW + until),
+                trouble: trouble.map(|(trouble, _)| trouble),
+                trouble_since: trouble.map(|(_, since)| since),
+                ..Status::default()
+            };
+            let facts = Facts { address, ..healthy() };
+            let round = facts.round(&Reaches::default());
+            let told = round.found.iter().map(|found| {
+                let problem = problem(found);
+                (problem.code.name(), problem.message)
+            });
+            told.collect::<Vec<_>>()
+        };
+        assert_eq!(told(14 * DAY, None), []);
+        let soon = told(13 * DAY + 1, None);
+        assert_eq!(
+            soon,
+            [(
+                "tailscale_sign_in_ends".to_owned(),
+                "The Tailscale sign-in ends in 13 days".to_owned()
+            )]
+        );
+        let ended = told(-1, Some((Trouble::SignInEnded, NOW)));
+        assert_eq!(ended.len(), 1);
+        assert_eq!(ended[0].0, "tailscale_sign_in_ended");
+        assert_eq!(told(90 * DAY, Some((Trouble::ServiceUnreachable, NOW - 60))), []);
+        let away = told(90 * DAY, Some((Trouble::ServiceUnreachable, NOW - 3600)));
+        assert_eq!(away[0].0, "tailscale_unreachable");
     }
 
     #[test]

@@ -134,6 +134,7 @@ pub(super) mod tests {
             ai: crate::AiOptions::default(),
             plugins: crate::api::Plugins::default(),
             shared: state.join("music-files"),
+            address: None,
             upkeep: crate::api::Upkeep::default(),
             development_mode: false,
         };

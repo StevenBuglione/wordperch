@@ -1,5 +1,6 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use wordperch_address_api::{Refusal, Trouble};
 
 const HEAD: &str = "# Problems WordPerch can name
 
@@ -207,6 +208,28 @@ codes! {
         cause: "Apps and browsers refuse a certificate that is out of date or made for another name. Renew or replace it in the reverse proxy.", fix: None }
     CertificateUntrusted { NotReadyForIt, retry: true, person: true,
         cause: "Phones and browsers refuse it unless each of them trusts that issuer. Install the issuer's certificate on every device, or use a publicly trusted one in the reverse proxy.", fix: None }
+    AddressExists { NotReadyForIt, retry: false, person: true,
+        cause: "WordPerch never replaces an address that someone set up. To use Tailscale instead, remove WORDPERCH_PUBLIC_ORIGIN from settings.env first. Phones that use the old address then have to be connected again.", fix: None }
+    AddressNotOffered { NotReadyForIt, retry: false, person: false,
+        cause: "This version of WordPerch, or the way it was installed, comes without the part that makes a secure address.", fix: None }
+    AddressNotKept { NotReadyForIt, retry: true, person: false,
+        cause: "The server couldn't save the change in its address folder. Check that the disk has room and that the folder belongs to the person who runs WordPerch.", fix: Some("wordperch doctor") }
+    AddressMakerStopped { NotRunning, retry: true, person: false,
+        cause: "The part of WordPerch that holds the secure address isn't running. The server still works on this computer.", fix: Some("wordperch start") }
+    TailscaleUnreachable { NotRunning, retry: true, person: false,
+        cause: "Tailscale didn't answer. Check this computer's internet connection. WordPerch keeps trying, and the server still works on this computer.", fix: None }
+    TailscaleSignInEnds { NotReadyForIt, retry: true, person: true,
+        cause: "Tailscale asks for a new sign-in from time to time. Sign in again before that day, and nothing stops working. You can also turn off key expiry for this server on Tailscale's Machines page.", fix: Some("wordperch setup") }
+    TailscaleSignInEnded { NotRunning, retry: true, person: true,
+        cause: "Tailscale wants a person to sign in again. Until then only this computer reaches the server.", fix: Some("wordperch setup") }
+    TailscaleRemoved { NotRunning, retry: true, person: true,
+        cause: "Someone removed this server from the Tailscale account. Sign in again to put it back.", fix: Some("wordperch setup") }
+    CertificateLimited { NotReadyForIt, retry: true, person: false,
+        cause: "Let's Encrypt gives each name only a few certificates a week, and this one has had them. WordPerch tries again later.", fix: None }
+    CertificateNotMade { NotReadyForIt, retry: true, person: false,
+        cause: "Let's Encrypt didn't give this server a certificate. WordPerch tries again. If it keeps failing, check that HTTPS is still on for the Tailscale account.", fix: None }
+    AddressNotFound { NotRunning, retry: true, person: true,
+        cause: "The new address doesn't lead anywhere yet. That can take a few minutes. If it lasts, check that MagicDNS is on in the Tailscale account.", fix: None }
     LibraryMissing { NotReadyForIt, retry: true, person: true,
         cause: "No library is connected, so there is nothing to read yet. A person connects one in the app.", fix: None }
     LibrarySilent { NotReadyForIt, retry: true, person: true,
@@ -249,6 +272,31 @@ codes! {
         cause: "The installation's own records are damaged or were made by a newer manager.", fix: None }
     Failed { Unexpected, retry: true, person: false,
         cause: "Something on this computer refused a step WordPerch needs.", fix: None }
+}
+
+impl From<Trouble> for Code {
+    fn from(trouble: Trouble) -> Self {
+        match trouble {
+            Trouble::ServiceUnreachable => Self::TailscaleUnreachable,
+            Trouble::SignInEnded => Self::TailscaleSignInEnded,
+            Trouble::DeviceRemoved => Self::TailscaleRemoved,
+            Trouble::CertificateLimited => Self::CertificateLimited,
+            Trouble::CertificateFailed => Self::CertificateNotMade,
+            Trouble::NameNotFound => Self::AddressNotFound,
+            Trouble::ProgramStopped => Self::AddressMakerStopped,
+            Trouble::NotKept => Self::AddressNotKept,
+        }
+    }
+}
+
+impl From<Refusal> for Code {
+    fn from(refusal: Refusal) -> Self {
+        match refusal {
+            Refusal::Unavailable => Self::AddressNotOffered,
+            Refusal::AddressExists => Self::AddressExists,
+            Refusal::NotKept => Self::AddressNotKept,
+        }
+    }
 }
 
 impl Code {

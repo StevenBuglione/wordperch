@@ -90,6 +90,7 @@ const PATHS: &[&[PathItem]] = &[
     books::xray::PATHS,
     admin::setup::PATHS,
     admin::upkeep::PATHS,
+    admin::address::PATHS,
     admin::copies::PATHS,
     admin::overview::PATHS,
     admin::recipes::PATHS,

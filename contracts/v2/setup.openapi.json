@@ -7561,6 +7561,39 @@
         }
       }
     },
+    "/api/v2/admin/server-address": {
+      "get": {
+        "operationId": "serverAddress",
+        "description": "The server's secure address and how far making it is. An app reads this again every second or two while the address is being made.",
+        "responses": {
+          "200": {
+            "description": "The address",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerAddress"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "chooseServerAddress",
+        "description": "Turns the secure address on for the owner's own devices or for everyone, or off. An address someone set up by hand is never replaced: the answer is then 409 address_exists. It needs the owner's signed-in session; an API key isn't enough.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddressChoice"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The address, with the first step begun",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerAddress"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/backup-storage": {
       "put": {
         "operationId": "setBackupStorage",
@@ -10927,6 +10960,26 @@
             "description": "Save this code once to recover the reader account",
             "pattern": "^[A-Za-z0-9_-]{43}$"
           }
+        }
+      },
+      "AddressChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "reach": {
+            "oneOf": [{"type": "string", "enum": ["private", "public"]}, {"type": "null"}],
+            "description": "Who may reach the server, or absent to turn the secure address off and forget the sign-in"
+          }
+        }
+      },
+      "AddressProblem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "cause", "needsPerson"],
+        "properties": {
+          "code": {"type": "string", "description": "Its name in the list of problems, such as tailscale_sign_in_ended"},
+          "cause": {"type": "string", "description": "What is wrong and what fixes it, in a sentence or two"},
+          "needsPerson": {"type": "boolean", "description": "Whether only a person can fix it"}
         }
       },
       "AdminAccess": {
@@ -16996,6 +17049,49 @@
         "required": ["series"],
         "properties": {"series": {"type": "array", "items": {"$ref": "#/components/schemas/SeriesGroup"}}}
       },
+      "ServerAddress": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["available", "phase", "percent", "endsSoon"],
+        "properties": {
+          "available": {"type": "boolean", "description": "Whether this installation can make itself a secure address"},
+          "ownAddress": {
+            "type": ["string", "null"],
+            "description": "The address someone set up by hand. WordPerch never replaces it."
+          },
+          "reach": {
+            "oneOf": [{"type": "string", "enum": ["private", "public"]}, {"type": "null"}],
+            "description": "Who reaches the server: private for the owner's own devices, public for anyone who opens its address. Absent while it is off."
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "off",
+              "starting",
+              "signIn",
+              "approve",
+              "approvePublic",
+              "certificate",
+              "checking",
+              "ready",
+              "trouble"
+            ],
+            "description": "How far making the address is"
+          },
+          "percent": {"type": "integer", "description": "The same for a progress bar, from 0 to 100"},
+          "link": {
+            "type": ["string", "null"],
+            "description": "The Tailscale page a person has to open now, in the phases signIn, approve and approvePublic"
+          },
+          "origin": {"type": ["string", "null"], "description": "The secure address, once there is one"},
+          "problem": {"oneOf": [{"$ref": "#/components/schemas/AddressProblem"}, {"type": "null"}]},
+          "signedInUntil": {
+            "type": ["integer", "null"],
+            "description": "When Tailscale asks for a new sign-in, in Unix seconds. Absent if it never does."
+          },
+          "endsSoon": {"type": "boolean", "description": "Whether that is less than 14 days away"}
+        }
+      },
       "ServerAlert": {
         "type": "object",
         "additionalProperties": false,
@@ -17004,16 +17100,16 @@
           "id": {"type": "string", "description": "Names this alert when snoozing it"},
           "kind": {
             "type": "string",
-            "description": "backup_failed, backup_missing, copy_failed, copy_gone, disk_full, library_silent, approval_waiting, plugin_failed or server_update; more kinds may follow"
+            "description": "backup_failed, backup_missing, copy_failed, copy_gone, disk_full, library_silent, approval_waiting, plugin_failed, server_update, address_trouble or sign_in_ends; more kinds may follow"
           },
           "since": {"type": "integer", "description": "When the problem began, in Unix seconds"},
           "name": {
             "type": ["string", "null"],
-            "description": "A library's or plugin's name, the newer version, or how full the disk is, such as 93%"
+            "description": "A library's or plugin's name, the newer version, how full the disk is, such as 93%, how many days a sign-in has left, or the code of what is wrong with the address"
           },
           "action": {
             "type": ["string", "null"],
-            "description": "What fixes it: back_up, open_backups, open_libraries, open_plugins or open_update; more may follow"
+            "description": "What fixes it: back_up, open_backups, open_libraries, open_plugins, open_update or open_address; more may follow"
           }
         }
       },

@@ -1,4 +1,5 @@
 use std::io;
+use std::os::fd::AsRawFd as _;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -19,7 +20,8 @@ pub(crate) fn listen(files: &crate::files::Files, name: &str) -> io::Result<Unix
         Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
         _ => {}
     }
-    UnixListener::bind(path)
+    let folder = std::fs::File::open(files.path(""))?;
+    UnixListener::bind(format!("/proc/self/fd/{}/{name}", folder.as_raw_fd()))
 }
 
 pub(crate) async fn is_own_user(stream: &UnixStream) -> bool {
@@ -27,20 +29,23 @@ pub(crate) async fn is_own_user(stream: &UnixStream) -> bool {
     matches!((stream.peer_cred(), own), (Ok(peer), Ok(own)) if peer.uid() == own)
 }
 
-pub(crate) async fn serve(inner: Arc<Inner>, address_changed: impl Fn() + Send + Sync) {
-    let listener = match listen(&inner.files, PROGRAM_SOCKET) {
-        Ok(listener) => listener,
-        Err(error) => {
+fn open_link(inner: &Inner) -> Option<UnixListener> {
+    let listener = listen(&inner.files, PROGRAM_SOCKET)
+        .inspect_err(|error| {
             tracing::warn!(%error, "a secure address can't be made: its private socket could not be opened");
-            return;
-        }
-    };
-    if let Err(error) = inner
-        .files
-        .want(inner.live().kept.reach.is_some() && inner.own.is_none())
-    {
+        })
+        .ok()?;
+    let wanted = inner.live().kept.reach.is_some() && inner.own.is_none();
+    if let Err(error) = inner.files.want(wanted) {
         tracing::warn!(%error, "the program that makes the secure address could not be asked to start");
     }
+    Some(listener)
+}
+
+pub(crate) async fn serve(inner: Arc<Inner>, address_changed: impl Fn() + Send + Sync) {
+    let Some(listener) = open_link(&inner) else {
+        return;
+    };
     let mut open = tokio::task::JoinSet::new();
     loop {
         tokio::select! {

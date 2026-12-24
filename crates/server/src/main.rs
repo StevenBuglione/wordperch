@@ -2,9 +2,11 @@
 
 use workspace_hack as _;
 
+mod address;
 mod appoint;
 mod checkup;
 mod commands;
+mod doors;
 mod listening;
 mod password;
 mod relay;
@@ -18,6 +20,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
+use crate::doors::Doors;
 use anyhow::{Context as _, bail};
 use clap::{Parser, Subcommand};
 use tokio::sync::watch;
@@ -109,9 +112,18 @@ fn local_port(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
 }
 
 fn public_origin() -> String {
-    let public = std::env::var("WORDPERCH_PUBLIC_ORIGIN").unwrap_or_default();
-    let public = public.trim();
-    public.strip_suffix('/').unwrap_or(public).to_owned()
+    let own = own_address();
+    if own.is_empty() {
+        address::kept_origin().unwrap_or_default()
+    } else {
+        own
+    }
+}
+
+fn own_address() -> String {
+    let own = std::env::var("WORDPERCH_PUBLIC_ORIGIN").unwrap_or_default();
+    let own = own.trim();
+    own.strip_suffix('/').unwrap_or(own).to_owned()
 }
 
 fn origins(local: u16, public: &str) -> Vec<String> {
@@ -160,6 +172,11 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
     };
     Ok(ApiConfig {
         shared,
+        address: address::folder().map(|folder| wordperch_address_api::Place {
+            folder,
+            key_file: key_file.clone(),
+            own_address: Some(own_address()).filter(|own| !own.is_empty()),
+        }),
         state,
         assets,
         backups,
@@ -398,18 +415,13 @@ async fn serve(settings: Settings, mut stop: watch::Receiver<bool>, started: Ins
         let managed = std::env::var("WORDPERCH_MANAGED").as_deref() == Ok("1");
         commands::greet_first_owner(&reader, managed);
     }
-    let (closing, mut told) = watch::channel(false);
-    let server = axum::serve(listener, app).with_graceful_shutdown(async move {
-        drop(told.wait_for(|closing| *closing).await);
-    });
-    let server = tokio::spawn(async move { server.await });
+    let doors = Doors::open(listener, app, rehearsal);
     let ended = tokio::select! {
         _ = stop.wait_for(|stop| *stop) => Ended::Stopped,
         () = restart.asked() => Ended::Restarting,
     };
     tracing::info!("stopping");
-    closing.send_replace(true);
-    drop(tokio::time::timeout(Duration::from_secs(10), server).await);
+    doors.close().await;
     closer.close().await;
     Ok(ended)
 }

@@ -1796,6 +1796,16 @@ final class ApiCalls {
     return _decode(() => ServerUpdate.fromJson(_json(reply) as Json));
   }
 
+  Future<ServerAddress> serverAddress({String? reader}) async {
+    final reply = await api.call(Operation.serverAddress, reader: reader);
+    return _decode(() => ServerAddress.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerAddress> chooseServerAddress({required AddressChoice body, String? reader}) async {
+    final reply = await api.call(Operation.chooseServerAddress, body: body.toJson(), reader: reader);
+    return _decode(() => ServerAddress.fromJson(_json(reply) as Json));
+  }
+
   Future<BackupStorageSaved> setBackupStorage({required BackupStorageChange body, String? reader}) async {
     final reply = await api.call(Operation.setBackupStorage, body: body.toJson(), reader: reader);
     return _decode(() => BackupStorageSaved.fromJson(_json(reply) as Json));
@@ -2849,6 +2859,8 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.serverAlerts, 200) => ServerAlerts.fromJson(json as Json),
     (Operation.snoozeServerAlert, 200) => ServerAlerts.fromJson(json as Json),
     (Operation.serverUpdate, 200) => ServerUpdate.fromJson(json as Json),
+    (Operation.serverAddress, 200) => ServerAddress.fromJson(json as Json),
+    (Operation.chooseServerAddress, 200) => ServerAddress.fromJson(json as Json),
     (Operation.setBackupStorage, 200) => BackupStorageSaved.fromJson(json as Json),
     (Operation.deleteBackupStorage, 200) => ServerBackups.fromJson(json as Json),
     (Operation.renewRecoveryKey, 200) => BackupStorageSaved.fromJson(json as Json),

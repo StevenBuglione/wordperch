@@ -6876,6 +6876,8 @@ dependencies = [
  "tracing-subscriber",
  "wordperch-accounts",
  "wordperch-accounts-api",
+ "wordperch-address",
+ "wordperch-address-api",
  "wordperch-agents",
  "wordperch-backup-storage",
  "wordperch-backup-storage-api",
@@ -7118,6 +7120,7 @@ dependencies = [
  "schemars 1.2.3",
  "serde",
  "serde_json",
+ "wordperch-address-api",
  "workspace-hack",
 ]
 
@@ -7393,6 +7396,8 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "wordperch-accounts",
+ "wordperch-address",
+ "wordperch-address-api",
  "wordperch-agents",
  "wordperch-backup-storage",
  "wordperch-content",

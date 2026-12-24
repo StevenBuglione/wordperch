@@ -1,4 +1,5 @@
 mod access;
+mod address;
 mod agents;
 mod copies;
 mod home;
@@ -14,6 +15,7 @@ pub use access::{
     AdminApprovalRequests, AdminApprovalStatus, AdminDecision, AdminDecisionChoice, AdminDeviceSecret,
     AdminOpenRequest, AdminTrustRequest, TrustedAdminDevice, TrustedAdminDevices,
 };
+pub use address::{AddressChoice, AddressPhase, AddressProblem, AddressReach, ServerAddress};
 pub use agents::{
     AdminAiTasks, AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem,
     AgentRecipeRegistry, AgentRecipeRegistryInput, AgentRecipes, AgentRun, AgentRunKind, AgentRunOutcome,
