@@ -21,7 +21,10 @@ use wordperch_store::{Error, now};
 use super::Api;
 use super::account::{Stop, early, ok, token};
 use super::book::{with_book, with_book_titled};
-use super::browse::{AuthorRow, SeriesGroup, ShelfBook, live_search, series_groups, shelf_book, view};
+use super::browse::{
+    AuthorRow, Picker, SeriesGroup, ShelfBook, add_own_facts, cover_authors, cover_series, covers_asked, live_search,
+    series_groups, shelf_book, view,
+};
 use super::catalog::{Reader, reader};
 use super::support::{error, failure, query as param};
 use crate::Ports;
@@ -66,11 +69,17 @@ pub(super) async fn search<S: Services>(api: &Arc<Api<S>>, parts: &Parts, displa
             error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_catalog_query")
         }));
     }
+    let covers = covers_asked(&parts.uri)?;
     let reader = reader(api, token, display).await?;
-    Ok(ok(&search_for(api, &reader, query).await?))
+    Ok(ok(&search_for(api, &reader, query, covers).await?))
 }
 
-pub(super) async fn search_for<S: Services>(api: &Arc<Api<S>>, reader: &Reader, q: String) -> Result<Results, Stop> {
+pub(super) async fn search_for<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    q: String,
+    covers: Option<usize>,
+) -> Result<Results, Stop> {
     if q.is_empty() {
         return Ok(Results::empty(q));
     }
@@ -91,20 +100,40 @@ pub(super) async fn search_for<S: Services>(api: &Arc<Api<S>>, reader: &Reader, 
         view.clone(),
     );
     let (mut found, started) = api
-        .db(move |store| store.read(|db| Ok(catalog_results::<S>(db, &p, &c, &seen, &libraries, text)?)))
+        .db(move |store| {
+            store.read(|db| {
+                let who = Asking {
+                    principal: &p,
+                    connection: &c,
+                    covers,
+                };
+                Ok(catalog_results::<S>(db, who, &seen, &libraries, text)?)
+            })
+        })
         .await?;
     found.people = people_named(api, reader, &q, started, &view).await?;
     Ok(found)
 }
 
+#[derive(Clone, Copy)]
+struct Asking<'a> {
+    principal: &'a str,
+    connection: &'a str,
+    covers: Option<usize>,
+}
+
 fn catalog_results<S: Services>(
     db: &rusqlite::Connection,
-    principal: &str,
-    connection: &str,
+    who: Asking<'_>,
     view: &View,
     libraries: &[(String, String)],
     q: String,
 ) -> rusqlite::Result<(Results, Vec<String>)> {
+    let Asking {
+        principal,
+        connection,
+        covers,
+    } = who;
     let (states, order) = S::LibraryCatalogStates::reading_states_ordered(db, principal)?;
     let matched = S::LibraryCatalogQuery::fts_query(&q, Some("series writers"));
     let mut series = series_groups::<S>(db, connection, view, &states, matched.as_deref())?;
@@ -115,27 +144,44 @@ fn catalog_results<S: Services>(
         limit: 30,
         ..Query::default()
     };
-    let books: Vec<ShelfBook> = S::LibraryCatalogQuery::view_books(view, db, &asked)?
+    let mut books: Vec<ShelfBook> = S::LibraryCatalogQuery::view_books(view, db, &asked)?
         .rows
         .iter()
         .map(|b| shelf_book(b, libraries, states.get(&b.id)))
         .collect();
+    add_own_facts::<S>(db, principal, &mut books)?;
     let mut writers = S::LibraryCatalogSearch::view_authors_matching(view, db, &q)?;
     writers.sort_by_key(|a| Reverse(a.books));
-    let authors: Vec<AuthorRow> = writers
+    let mut authors: Vec<AuthorRow> = writers
         .into_iter()
         .take(8)
         .map(|a| AuthorRow {
             id: a.id,
             name: a.name,
+            letter: a.letter,
+            sort_name: a.sort_name,
             books: Some(a.books),
             series: Some(a.series),
             cover: a.cover,
             portrait: a.portrait,
             read: 0,
             status: "unread",
+            covers: None,
         })
         .collect();
+    if let Some(many) = covers {
+        let picker = Picker {
+            db,
+            view,
+            principal,
+            states: &states,
+            many,
+        };
+        let shown: Vec<String> = series.iter().map(|group| group.id.clone()).collect();
+        cover_series::<S>(&picker, Some(&shown), true, &mut series)?;
+        let shown: Vec<String> = authors.iter().map(|author| author.id.clone()).collect();
+        cover_authors::<S>(&picker, Some(&shown), &mut authors)?;
+    }
     let suggestion = if books.is_empty() && series.is_empty() && authors.is_empty() && utf16::utf16_len(&q) >= 3 {
         S::LibraryCatalogSearch::nearest_spelling(&q, &S::LibraryCatalogSearch::view_names(view, db)?)
     } else {

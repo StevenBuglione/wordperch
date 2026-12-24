@@ -4,7 +4,7 @@ mod sources;
 
 use std::collections::HashMap;
 
-use rusqlite::{Connection, OptionalExtension as _, Row, params};
+use rusqlite::{CachedStatement, Connection, OptionalExtension as _, Row, params};
 use wordperch_library_api::people::{
     BIOGRAPHY_LENGTH, Biography, Choice, Details, Field, Kept, Kind, Origin, Person, Picture, Portrait, Size, Years,
 };
@@ -133,16 +133,31 @@ fn show(details: &mut Details, row: Known) {
                 origin: row.credit,
             });
         }
+        "sort_name" => details.sort_name = row.text,
         _ => {}
     }
 }
 
-pub(crate) fn portraits(db: &Connection, connections: &[&str]) -> rusqlite::Result<HashMap<(String, String), String>> {
-    let mut shown: HashMap<(String, String), Option<String>> = HashMap::new();
-    let mut statement = db.prepare_cached(&format!(
+pub(crate) type ByPerson = HashMap<(String, String), String>;
+
+pub(crate) fn portraits(db: &Connection, connections: &[&str]) -> rusqlite::Result<ByPerson> {
+    let statement = db.prepare_cached(&format!(
         "SELECT person_id, CASE outcome WHEN 'value' THEN version END FROM person_detail
          WHERE connection_id=? AND field='portrait' AND outcome<>'nothing' ORDER BY person_id, {PREFERRED}"
     ))?;
+    listed(statement, connections)
+}
+
+pub(crate) fn sort_names(db: &Connection, connections: &[&str]) -> rusqlite::Result<ByPerson> {
+    let statement = db.prepare_cached(&format!(
+        "SELECT person_id, CASE outcome WHEN 'value' THEN text END FROM person_detail
+         WHERE connection_id=? AND field='sort_name' AND outcome<>'nothing' ORDER BY person_id, {PREFERRED}"
+    ))?;
+    listed(statement, connections)
+}
+
+fn listed(mut statement: CachedStatement<'_>, connections: &[&str]) -> rusqlite::Result<ByPerson> {
+    let mut shown: HashMap<(String, String), Option<String>> = HashMap::new();
     for connection in connections {
         let mut rows = statement.query([connection])?;
         while let Some(row) = rows.next()? {
@@ -153,7 +168,7 @@ pub(crate) fn portraits(db: &Connection, connections: &[&str]) -> rusqlite::Resu
     }
     Ok(shown
         .into_iter()
-        .filter_map(|(who, version)| Some((who, version?)))
+        .filter_map(|(who, value)| Some((who, value?)))
         .collect())
 }
 

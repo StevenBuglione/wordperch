@@ -2,6 +2,7 @@ pub mod audio;
 pub mod blocks;
 pub mod comic;
 pub mod contents;
+pub mod cover;
 pub mod ebooks;
 pub mod epub;
 pub mod fonts;

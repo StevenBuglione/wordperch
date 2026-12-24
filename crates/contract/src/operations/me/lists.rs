@@ -82,6 +82,45 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         ],
     },
     PathItem {
+        path: "/api/v2/me/books/{id}/cover",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Put,
+            id: "readerChooseCover",
+            summary: None,
+            description: Some(
+                "Shows the library's own cover to this reader, on all their devices, although the server's check would replace it. False goes back to the drawn cover. The file is never changed.",
+            ),
+            needs: Needs::Permission(Permission::ChangeOwn),
+            parameters: &[Parameter {
+                name: "id",
+                location: Location::Path,
+                required: Some(true),
+                description: None,
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string"}"#),
+            }],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::CoverChoice>(),
+                }],
+            }),
+            responses: &[
+                reply("204", "The choice is kept; the next reply of every list says so", &[]),
+                error("400"),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("413"),
+                error("415"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/me/books/{id}/start-over",
         parameters: &[],
         operations: &[Operation {

@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod covers;
 pub mod household;
 pub mod reading;
 pub mod shelves;
@@ -68,6 +69,8 @@ macro_rules! library_contract {
         $crate::library_contract!(@check $db, $library, $fresh,
             reading::highlights_are_filtered_by_tag_and_exported);
         $crate::library_contract!(@check $db, $library, $fresh,
+            reading::an_older_highlight_comes_back_once);
+        $crate::library_contract!(@check $db, $library, $fresh,
             shelves::a_collection_keeps_its_books_in_order_and_is_shared);
         $crate::library_contract!(@check $db, $library, $fresh,
             shelves::a_smart_shelf_keeps_its_rules_and_refuses_books);
@@ -79,6 +82,12 @@ macro_rules! library_contract {
             catalog::a_catalog_sync_starts_stops_and_finishes);
         $crate::library_contract!(@check $db, $library, $fresh,
             catalog::a_synced_catalog_is_searched_by_writer_and_spelling);
+        $crate::library_contract!(@check $db, $library, $fresh,
+            covers::a_cover_is_checked_once_until_its_file_changes);
+        $crate::library_contract!(@check $db, $library, $fresh,
+            covers::a_replaced_cover_is_brought_back_for_one_reader);
+        $crate::library_contract!(@check $db, $library, $fresh,
+            covers::a_work_keeps_the_year_the_best_place_gives);
         $crate::library_contract!(@check $db, $library, $fresh,
             household::a_loan_is_renewed_once_and_ends_its_offline_grant);
         $crate::library_contract!(@check $db, $library, $fresh,

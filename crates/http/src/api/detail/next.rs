@@ -14,7 +14,7 @@ use wordperch_store::Error;
 use super::super::Api;
 use super::super::account::Stop;
 use super::super::book::with_book;
-use super::super::browse::{ShelfBook, missing, shelf_book};
+use super::super::browse::{ShelfBook, add_own_facts, missing, shelf_book};
 use super::super::catalog::{Reader, with_upstream};
 use super::super::prepare;
 use super::page::facts;
@@ -203,10 +203,9 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
                     }
                     _ => Vec::new(),
                 };
-                Ok(NextIssue {
-                    book: next.map(|(book, _)| shelf_book(book, &libraries, states.get(&book.id))),
-                    skipped,
-                })
+                let mut found = next.map(|(book, _)| shelf_book(book, &libraries, states.get(&book.id)));
+                add_own_facts::<S>(db, &p, found.as_mut_slice())?;
+                Ok(NextIssue { book: found, skipped })
             })
         })
         .await?)

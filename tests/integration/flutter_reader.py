@@ -11,6 +11,8 @@ from kavita_contract import PASSPHRASE
 
 # An upright phone adds the mode in use to the button's name. Other layouts don't.
 READING_MODE = re.compile("^Reading mode( (Page|Focus|Listen))?$")
+# A note in a list: its own first words, then its chapter and book.
+NOTE_ROW = re.compile(r"^(.* )?Chapter 1\s+(·\s+)?The Lantern$", re.S)
 
 
 def button(page, name):
@@ -22,6 +24,13 @@ def button(page, name):
     if name == "The Lantern":
         # A phone's shelves say the author and how much is read after the title.
         return page.get_by_role("button", name=re.compile(r"^The Lantern(, .*)?$")).first
+    if name in ("Play", "Pause"):
+        # An upright phone has no button for it in Focus. The word itself starts and stops, and it also carries the
+        # speed, so browsers announce it as a slider.
+        held = page.get_by_role("slider", name=re.compile(f"^{name} "))
+        return page.get_by_role("button", name=name, exact=True).or_(held).first
+    if name == "Chapter 1 The Lantern":
+        return page.get_by_role("button", name=NOTE_ROW).first
     return page.get_by_role("button", name=name, exact=True).first
 
 
@@ -56,9 +65,11 @@ def click(page, name):
         target.wait_for()
         if not page.get_by_role("button", name=name, exact=True).count():
             return
-    if name in ("Display", "X-Ray", "Talk") and not target.count() and button(page, "More").count():
+    if name in ("Display", "X-Ray", "Talk", "Contents", "Ask") and not target.count() and button(page, "More").count():
         button(page, "More").click()
         page.wait_for_timeout(350)
+        if name == "Display":
+            target = button(page, "Themes & Settings")
     target.click()
     page.wait_for_timeout(350)
 
@@ -180,6 +191,16 @@ def note_errors(context, origin, errors):
                if (e.error.name, e.error.message) != refused else None)
 
 
+def hold_word(page, x, y):
+    """Select a word on a phone, where a tap turns the page at once and a held finger selects."""
+    page.mouse.move(0, 0)
+    touch = page.context.new_cdp_session(page)
+    touch.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    page.wait_for_timeout(800)
+    touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    touch.detach()
+
+
 def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(), service_workers='allow'):
     context = browser.new_context(viewport=dict(width=width, height=height), service_workers=service_workers)
     context.set_default_timeout(9000)
@@ -216,7 +237,7 @@ def verify():
         first = open_reader(chromium, wp.origin, 402, 874, errors)
         second = open_reader(webkit, wp.origin, 1194, 834, errors)
         click(first, "Display")
-        click(first, "Sepia")
+        click(first, "Parchment")
         click(first, "Close")
         first.keyboard.press("PageDown")
         first.wait_for_timeout(400)
@@ -227,15 +248,13 @@ def verify():
         expect(button(first, "Focus")).to_be_visible()
         click(first, "Focus")
         expect(button(first, "Play")).to_be_visible()
-        control = speed(first, 350)
-        box = control.bounding_box()
-        first.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        click(first, "Playback speed, 350 wpm")
         for wpm in range(360, 401, 10):
             click(first, "Faster")
             speed(first, wpm)
         first.keyboard.press("Escape")
-        speed(first, 400)
-        click(first, "Play")
+        expect(button(first, "Playback speed, 400 wpm")).to_be_visible()
+        button(first, "Play").click()
         expect(button(first, "Close book")).to_have_count(0)
         first.mouse.click(200, 380)
         click(first, "Close book")
@@ -262,14 +281,20 @@ def verify():
                 click(page, "Reading mode")
                 click(page, "Focus")
             expect(button(page, "Play")).to_be_visible()
-            speed(page, 400 if page == first else 350)
+            if page == first:
+                expect(button(page, "Playback speed, 400 wpm")).to_be_visible()
+            else:
+                speed(page, 350)
             click(page, "Close book")
             # A reload now restores the detail page underneath the reader.
             expect(button(page, "Book actions")).to_be_visible()
             click(page, "Back")
             click(page, "Library")
             expect(button(page, "The Lantern")).to_be_visible()
-            expect(page.get_by_role("progressbar", name=re.compile(r"\d+% read"))).to_be_attached()
+            if page == first:
+                expect(page.get_by_role("button", name=re.compile(r"^The Lantern, \d+% read$"))).to_be_visible()
+            else:
+                expect(page.get_by_role("progressbar", name=re.compile(r"\d+% read"))).to_be_attached()
             click(page, "Chats")
             if page != first:
                 draft = page.get_by_role("textbox", name="Ask anything about your books")

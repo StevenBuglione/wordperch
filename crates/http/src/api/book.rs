@@ -263,6 +263,7 @@ pub(super) async fn book_cover<S: Services>(
 ) -> Result<wordperch_kavita_api::cover::Cover, Stop> {
     let (
         Own {
+            copy,
             upstream,
             series,
             chapter,
@@ -272,7 +273,10 @@ pub(super) async fn book_cover<S: Services>(
     ) = book_copy(api, reader, book).await?;
     let chapter = (chapter != WHOLE_SERIES).then_some(chapter.as_str());
     let cover = match upstream.kavita.cover(&upstream.key, &series.id, chapter).await {
-        Ok(cover) => Ok(cover),
+        Ok(cover) => {
+            super::cover_checks::served(api, copy, cover.clone());
+            Ok(cover)
+        }
         Err(Failure("upstream_not_found")) => Err(hidden()),
         Err(Failure(code)) => {
             let account = &upstream.source;

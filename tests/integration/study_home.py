@@ -158,6 +158,10 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
             # A saved item opens in the Notebook, so each one starts from Home.
             if page.url != wp.origin + "/reader/#/":
                 page.goto(wp.origin + "/reader/#/")
+                if upright_phone(*sizes[-1]):
+                    # The Notebook tab keeps its open page, so start over.
+                    page.reload()
+                    accessible(page)
             steps = [button(label)]
             if upright_phone(*sizes[-1]):
                 steps = [button("Notebook").first, button(re.compile("^All highlights and notes")).first,
@@ -273,7 +277,8 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
             passage.wait_for()
             activate(passage)
             page.wait_for_url(wp.origin + "/reader/#/reader/*")
-            page.get_by_text("Mara left the old iron key with Jory by the river.", exact=False).first.wait_for()
+            # On a phone the passage starts on the last line of a page and ends on the next.
+            page.get_by_text("Mara left the old iron key", exact=False).first.wait_for()
             page.wait_for_timeout(500)
 
         follow_citation()

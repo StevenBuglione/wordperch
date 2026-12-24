@@ -18,6 +18,7 @@ contract::account::fn goals_change_only_from_the_revision_seen < D : Db , R : St
 contract::account::fn marks_queue_rate_and_finish_a_book < D : Db , R : MarksCalls < D > + Position < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug , D :: Error : Debug ,
 contract::account::fn preferences_change_only_to_allowed_values < D : Db , R : Account < D > + Position < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug , D :: Error : Debug ,
 contract::account::fn the_inbox_shows_only_what_the_reader_may_see < D : Db , R : InboxCalls < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
+contract::account::fn verdicts_are_the_readers_own_and_carry_the_last_finish < D : Db , R : MarksCalls < D > > (db : & D :: Conn ,) -> Result < () , String > where D :: Failure : Debug , D :: Error : Debug ,
 contract::archive::fn an_export_restores_into_another_reader_once < D , R > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , D :: Error : Debug , R : Export < D > + Restore < D > + Position < D > + MarksCalls < D > ,
 contract::archive::fn forgetting_a_book_keeps_the_rest_of_the_account < D , R > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , D :: Error : Debug , R : Forget < D > + Position < D > + MarksCalls < D > + Account < D > ,
 contract::evidence::fn a_chapter_completes_only_once_it_is_read < D : Db , R : Position < D > + Evidence < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
@@ -99,6 +100,7 @@ forget::trait Forget< D : Db >
 forget::trait Forget< D : Db >::fn delete_profile (db : & D :: Conn , principal : & str) -> Result < () , D :: Failure >
 forget::trait Forget< D : Db >::fn forget_book (db : & D :: Conn , principal : & str , book : & str) -> Result < () , D :: Failure >
 forget::trait Forget< D : Db >::fn forget_text (db : & D :: Conn , book : & str) -> Result < () , D :: Failure >
+forget::trait Forget< D : Db >::fn let_text_go (db : & D :: Conn , digest : & str) -> Result < () , D :: Failure >
 inbox::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Item { pub id : String , pub kind : String , pub title : String , pub body : String , pub book_id : Option < String > , pub at : i64 , pub unread : bool , pub waits_for : Option < i32 > , pub device_id : Option < String > , }
 inbox::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Inbox { pub items : Vec < Item > , pub unread : usize , }
 inbox::pub type Visible < 'a , E > = dyn FnMut (& [String]) -> Result < HashSet < String > , E > + 'a ;
@@ -123,6 +125,7 @@ library::trait Library< D : Db >::fn shelves (db : & D :: Conn , principal : & s
 library::trait Library< D : Db >::fn validate_note (input : & notes :: Input) -> Result < () , D :: Failure >
 macro reading_contract
 marks::# [derive (Debug , Clone , Default , Deserialize)] # [serde (deny_unknown_fields)] pub struct Change { # [serde (default)] pub finished : Option < bool > , # [serde (default)] pub hidden : Option < bool > , # [serde (default)] pub next : Option < bool > , # [serde (default)] pub rating : Option < String > , }
+marks::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Verdict { pub rating : Option < String > , pub finished_at : Option < i64 > , }
 marks::# [derive (Debug , Clone , Default , Serialize)] pub struct Marks { pub finished : bool , pub hidden : bool , pub next : bool , pub rating : Option < String > , }
 marks::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct UpNextOrder { pub books : Vec < String > , }
 marks::impl UpNextOrder::fn valid (& self) -> bool
@@ -134,6 +137,7 @@ marks::trait MarksCalls< D : Db >::fn marked (db : & D :: Conn , principal : & s
 marks::trait MarksCalls< D : Db >::fn marks (db : & D :: Conn , principal : & str , book : & str) -> Result < Marks , D :: Error >
 marks::trait MarksCalls< D : Db >::fn reorder_up_next (db : & D :: Conn , principal : & str , books : & [String] , now : i64) -> Result < () , D :: Error >
 marks::trait MarksCalls< D : Db >::fn start_over (db : & D :: Conn , principal : & str , book : & str) -> Result < () , D :: Error >
+marks::trait MarksCalls< D : Db >::fn verdicts (db : & D :: Conn , principal : & str , books : & [& str]) -> Result < HashMap < String , Verdict > , D :: Error >
 music::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "lowercase")] pub enum Kind { Album , Playlist , Track , None , }
 music::# [derive (Debug , Clone , Copy)] pub enum Part < 'a > { Book , Chapters { edition : & 'a str , hrefs : & 'a [String] } , }
 music::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Chosen { pub on : bool , pub book : Option < Choice > , pub chapters : Vec < (String , Choice) > , }

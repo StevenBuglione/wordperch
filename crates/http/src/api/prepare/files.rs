@@ -30,12 +30,28 @@ impl Dirs {
         self.staging.join("pages").join(sha)
     }
 
+    pub(in crate::api) fn covers(&self) -> PathBuf {
+        self.staging.join("covers")
+    }
+
     pub(in crate::api) fn extracted(&self, sha: &str) -> PathBuf {
         self.pages(sha).join("src")
     }
 
     pub(in crate::api) fn converted(&self, sha: &str) -> PathBuf {
         self.staging.join("converted").join(format!("{sha}.epub"))
+    }
+}
+
+pub(in crate::api) fn absent(path: &Path) -> std::io::Result<()> {
+    let gone = if is_file(path) {
+        fs::remove_file(path)
+    } else {
+        fs::remove_dir_all(path)
+    };
+    match gone {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        Ok(()) | Err(_) => Ok(()),
     }
 }
 

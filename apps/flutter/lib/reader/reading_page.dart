@@ -365,7 +365,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       unawaited(widget.session.alerts.opened(widget.book.title));
     }
     returning = widget.resume;
+    DeviceReports.of(widget.session.api)?.focusing = _focusing;
   }
+
+  bool _focusing() => reader?.focus ?? false;
 
   Future<ReadingSession> open() async {
     final took = Stopwatch()..start();
@@ -661,6 +664,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.session.alerts.reading = false;
+    final reports = DeviceReports.of(widget.session.api);
+    if (reports?.focusing == _focusing) reports?.focusing = null;
     tvPlaces?.dispose();
     _chat?.dispose();
     widget.session.tv?.detach(reader);

@@ -1,6 +1,7 @@
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::states::States as _;
+use wordperch_library_api::first_published::FirstPublished as _;
 use wordperch_reading_api::account::Account as _;
 
 use std::collections::{HashMap, HashSet};
@@ -12,15 +13,16 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::json;
 use wordperch_contract::types::SeriesSummaryOf;
-use wordperch_library_api::catalog::query::{Query, View};
+use wordperch_library_api::catalog::query::{Grouping, Query, View};
 use wordperch_library_api::catalog::states::BookState;
 use wordperch_store::{Error, now};
 
 use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
 use super::super::catalog::{Reader, Upstream, reader};
+use super::covers::{CoverRow, Picker, covers_asked};
 use super::rank::{first_max, in_series_order, most};
-use super::{ShelfBook, detail_reader, detail_view, provider_json, provider_json_opt, shelf_book, view};
+use super::{ShelfBook, add_own_facts, detail_reader, detail_view, provider_json, provider_json_opt, shelf_book, view};
 use crate::Services;
 
 pub(in crate::api) fn missing(owned: &[Option<f64>], expected: Option<i32>) -> Vec<i64> {
@@ -58,13 +60,22 @@ pub(in crate::api) struct SeriesGroup {
     #[serde(serialize_with = "provider_json")]
     pub(in crate::api) id: String,
     pub(in crate::api) name: String,
+    pub(in crate::api) letter: char,
     pub(in crate::api) books: Option<i64>,
     pub(in crate::api) author: Option<String>,
     pub(in crate::api) cover: Option<String>,
     pub(in crate::api) first_year: Option<i32>,
     pub(in crate::api) last_year: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) published_from: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) published_to: Option<i32>,
     pub(in crate::api) read: i64,
     pub(in crate::api) status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) missing: Option<Vec<i64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) covers: Option<Vec<CoverRow>>,
 }
 
 pub(in crate::api) fn series_groups<S: Services>(
@@ -76,6 +87,7 @@ pub(in crate::api) fn series_groups<S: Services>(
 ) -> rusqlite::Result<Vec<SeriesGroup>> {
     let ids: Vec<String> = states.keys().cloned().collect();
     let of = S::LibraryCatalogQuery::series_of(db, connection, &ids)?;
+    let published = S::LibraryFirstPublished::series_published(view, db)?;
     Ok(S::LibraryCatalogQuery::view_series(view, db, matched)?
         .into_iter()
         .map(|s| {
@@ -95,9 +107,13 @@ pub(in crate::api) fn series_groups<S: Services>(
             } else {
                 "unread"
             };
+            let published = published.get(&s.id);
             SeriesGroup {
+                published_from: published.map(|(from, _)| *from),
+                published_to: published.map(|(_, to)| *to),
                 id: s.id,
                 name: s.name,
+                letter: s.letter,
                 books: Some(s.books),
                 author: s.author,
                 cover: current.map(|(book, _)| (*book).clone()).or(s.first_book),
@@ -105,9 +121,33 @@ pub(in crate::api) fn series_groups<S: Services>(
                 last_year: s.last_year,
                 read,
                 status: label,
+                missing: None,
+                covers: None,
             }
         })
         .collect())
+}
+
+pub(in crate::api) fn cover_series<S: Services>(
+    picker: &Picker<'_>,
+    only: Option<&[String]>,
+    hide_missing: bool,
+    series: &mut [SeriesGroup],
+) -> rusqlite::Result<()> {
+    let mut shown = picker.groups::<S>(Grouping::Series, only, hide_missing)?;
+    for group in series {
+        let Some(found) = shown.remove(&group.id) else { continue };
+        group.covers = found.covers;
+        group.missing = found.missing;
+    }
+    Ok(())
+}
+
+fn hides_missing<S: Services>(db: &Connection, principal: &str) -> wordperch_store::Result<bool> {
+    Ok(S::ReadingAccount::preferences(db, principal)?
+        .values
+        .get("library.missingVolumes")
+        .is_some_and(|v| v == "hide"))
 }
 
 pub(in crate::api) async fn series<S: Services>(
@@ -116,14 +156,16 @@ pub(in crate::api) async fn series<S: Services>(
     display: bool,
 ) -> Result<axum::response::Response, Stop> {
     let token = early(token(api, parts, display).await)?;
+    let covers = covers_asked(&parts.uri)?;
     let reader = reader(api, token, display).await?;
-    let series = series_list(api, &reader).await?;
+    let series = series_list(api, &reader, covers).await?;
     Ok(ok(&json!({ "series": series })))
 }
 
 pub(in crate::api) async fn series_list<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
+    covers: Option<usize>,
 ) -> Result<Vec<SeriesGroup>, Stop> {
     let (_, view, is_ready) = view(api, reader).await?;
     if !is_ready {
@@ -134,7 +176,18 @@ pub(in crate::api) async fn series_list<S: Services>(
         .db(move |store| {
             store.read(|db| {
                 let states = S::LibraryCatalogStates::reading_states(db, &p)?;
-                Ok(series_groups::<S>(db, &c, &view, &states, None)?)
+                let mut series = series_groups::<S>(db, &c, &view, &states, None)?;
+                if let Some(many) = covers {
+                    let picker = Picker {
+                        db,
+                        view: &view,
+                        principal: &p,
+                        states: &states,
+                        many,
+                    };
+                    cover_series::<S>(&picker, None, hides_missing::<S>(db, &p)?, &mut series)?;
+                }
+                Ok(series)
             })
         })
         .await?;
@@ -159,6 +212,10 @@ pub(in crate::api) struct SeriesDetail {
     pub(in crate::api) genres: Vec<String>,
     pub(in crate::api) first_year: Option<i32>,
     pub(in crate::api) last_year: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) published_from: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) published_to: Option<i32>,
     pub(in crate::api) next: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(in crate::api) next_summary: Option<String>,
@@ -217,10 +274,7 @@ pub(super) fn series_page<S: Services>(
     id: &str,
 ) -> wordperch_store::Result<(SeriesDetail, bool, Vec<String>)> {
     let states = S::LibraryCatalogStates::reading_states(db, principal)?;
-    let hide = S::ReadingAccount::preferences(db, principal)?
-        .values
-        .get("library.missingVolumes")
-        .is_some_and(|v| v == "hide");
+    let hide = hides_missing::<S>(db, principal)?;
     let found = S::LibraryCatalogQuery::view_books(
         view,
         db,
@@ -235,10 +289,11 @@ pub(super) fn series_page<S: Services>(
     let Some(first) = rows.first() else {
         return Err(Error::Failure("series_not_found"));
     };
-    let books: Vec<ShelfBook> = rows
+    let mut books: Vec<ShelfBook> = rows
         .iter()
         .map(|b| shelf_book(b, libraries, states.get(&b.id)))
         .collect();
+    add_own_facts::<S>(db, principal, &mut books)?;
     let author = most(rows.iter().flat_map(|b| b.writers.iter().cloned()));
     let next = first_max(books.iter().filter(|b| b.status == "reading"), |b| {
         states.get(&b.id).map_or(0, |s| s.recency)
@@ -252,12 +307,15 @@ pub(super) fn series_page<S: Services>(
         }
     }
     genres.truncate(5);
+    let published: Option<Vec<i32>> = books.iter().map(|book| book.first_published).collect();
     let described = rows.iter().find(|b| b.summary.is_some());
     let next_summary = rows
         .iter()
         .find(|b| Some(&b.id) == next.as_ref())
         .and_then(|b| b.summary.clone());
     let detail = SeriesDetail {
+        published_from: published.iter().flatten().min().copied(),
+        published_to: published.iter().flatten().max().copied(),
         id: id.to_owned(),
         name: first.series_name.clone().unwrap_or_else(|| first.title.clone()),
         author: author.as_ref().map(|(_, name)| name.clone()),

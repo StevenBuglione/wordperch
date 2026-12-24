@@ -14,7 +14,7 @@ use super::super::Api;
 use super::super::account::Stop;
 use super::super::catalog::Reader;
 use super::shelf::{Lists, Owner, shelf_query, split};
-use super::{ShelfBook, shelf_book, view};
+use super::{ShelfBook, add_own_facts, shelf_book, view};
 use crate::Services;
 
 pub(in crate::api) struct Listing {
@@ -101,13 +101,15 @@ fn listed<S: Services>(
         ..query
     };
     let found = S::LibraryCatalogQuery::view_books(asked.view, db, &page)?.rows;
+    let mut books: Vec<ShelfBook> = found
+        .iter()
+        .take(take)
+        .map(|book| shelf_book(book, asked.libraries, states.get(&book.id)))
+        .collect();
+    add_own_facts::<S>(db, owner.principal, &mut books)?;
     Ok(Listing {
         shelf,
         more: found.len() > take,
-        books: found
-            .iter()
-            .take(take)
-            .map(|book| shelf_book(book, asked.libraries, states.get(&book.id)))
-            .collect(),
+        books,
     })
 }
