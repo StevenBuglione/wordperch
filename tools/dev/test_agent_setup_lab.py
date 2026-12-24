@@ -41,6 +41,18 @@ class AgentSetupLab(TestCase):
             self.assertEqual(words[words.index("--tools") + 1], "", "the program's own tools must be off")
             self.assertIn("name: wordperch-server", words[words.index("--append-system-prompt") + 1])
 
+    def test_a_refusal_or_extra_cost_ends_the_run_and_a_warning_does_not(self):
+        def limits(**info):
+            return lab.refused({"type": "rate_limit_event", "rate_limit_info": info})
+
+        self.assertIsNone(limits(status="allowed"))
+        self.assertIsNone(limits(status="allowed_warning", isUsingOverage=False))
+        self.assertIn("refused", limits(status="rejected"))
+        self.assertIn("extra", limits(status="allowed", isUsingOverage=True))
+        self.assertIn("rate_limit", lab.refused({"type": "assistant", "error": "rate_limit", "message": {}}))
+        self.assertIn("failed", lab.refused({"type": "system", "subtype": "api_retry", "error": "server_error"}))
+        self.assertIsNone(lab.refused({"type": "assistant", "message": {"id": "1"}}))
+
     def test_a_setup_code_is_never_kept(self):
         self.assertNotIn("secret", lab.hidden(json.dumps({"text": LINK})))
 

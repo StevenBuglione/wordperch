@@ -201,7 +201,7 @@ class Sandbox:
             "WORDPERCH_LAB_TOOLS": str(TOOLS_PORT), "HTTPS_PROXY": proxy, "HTTP_PROXY": proxy,
             "NO_PROXY": "localhost,127.0.0.1", "SSL_CERT_FILE": "/etc/ssl/certs/ca-certificates.crt",
             "DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
-            "MCP_TOOL_TIMEOUT": str(1000 * 1000),
+            "MCP_TOOL_TIMEOUT": str(1000 * 1000), "CLAUDE_CODE_MAX_RETRIES": "0",
         }
         return ["bwrap", "--unshare-all", "--new-session", "--die-with-parent", "--clearenv", "--cap-drop", "ALL",
                 "--tmpfs", "/tmp", "--dev", "/dev", "--proc", "/proc", "--dir", "/work", "--chdir", "/work",
@@ -246,6 +246,21 @@ def words(prompt, turns, model):
             "--append-system-prompt", "You help a person with their computer through your two tools.\n\n" + skill, prompt]
 
 
+def refused(event):
+    """Why the run must end now: the plan is used up, or the next request would cost extra. A warning is fine."""
+    if event.get("type") == "rate_limit_event":
+        info = event.get("rate_limit_info", {})
+        if info.get("isUsingOverage"):
+            return "the provider would charge extra"
+        if info.get("status") not in ("allowed", "allowed_warning"):
+            return f"the provider refused: {info.get('status')}"
+    if event.get("type") == "assistant" and event.get("error"):
+        return f"the provider refused: {event['error']}"
+    if event.get("type") == "system" and event.get("subtype") == "api_retry":
+        return f"a request failed: {event.get('error')}"
+    return None
+
+
 def session(sandbox, record, prompt, turns, model, deadline):
     """Runs the agent once. Returns how many model requests it made and its last words."""
     process = subprocess.Popen(sandbox.command(*words(prompt, turns, model)), stdin=subprocess.DEVNULL,
@@ -258,6 +273,9 @@ def session(sandbox, record, prompt, turns, model, deadline):
             record.write(hidden(line))
             with contextlib.suppress(ValueError):
                 event = json.loads(line)
+                if why := refused(event):
+                    last = f"Stopped: {why}"
+                    break
                 if event.get("type") == "assistant":
                     requests.add(event["message"]["id"])
                 if event.get("type") == "result":
