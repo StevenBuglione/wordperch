@@ -30,7 +30,9 @@ use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
 use super::Api;
+use super::access;
 use super::account::{Call, Private, Stop, finish, no_content, ok, untrusted};
+use super::account_changes::{self, Change};
 use super::admin_access::{confirmed, password_guards};
 use super::sign_in::READER_COOKIE;
 use super::support::{cookie, error, header};
@@ -329,14 +331,23 @@ async fn end_household<S: Services>(
 ) -> Result<Response, Stop> {
     sent_origin(api, parts)?;
     let id = reader.clone();
-    let ended = api
+    let admitted = access::of(parts)?.clone();
+    let (ended, told) = api
         .db(move |store| {
             store.write(|tx| {
+                let now = now();
                 known::<S>(tx, &reader)?;
-                S::AccountsDevices::end(tx, &reader, &device, now())
+                let device_name = S::AccountsDevices::list(tx, &reader, None, now)?
+                    .into_iter()
+                    .find(|known| known.id == device)
+                    .and_then(|known| known.name);
+                let ended = S::AccountsDevices::end(tx, &reader, &device, now)?;
+                let change = Change::SignedOut { device: device_name };
+                Ok((ended, account_changes::tell::<S>(tx, &admitted, &reader, &change, now)?))
             })
         })
         .await?;
+    told.deliver(api);
     if let Some(session) = ended {
         api.study.forget_ended(&id, &session);
     }

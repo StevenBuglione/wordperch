@@ -89,7 +89,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
     final sure = await ownerDecision(
       context,
       w.readerUnlinkAsk(widget.name),
-      '${w.readerUnlinkNote}\n\n${w.readerTold(widget.name)}',
+      '${w.readerTold(widget.name)}\n\n${w.readerUnlinkNote}',
       w.adminUnlink,
       destructive: true,
     );

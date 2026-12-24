@@ -5164,8 +5164,8 @@
     "es": "¿Crear un nuevo código de inicio de sesión para %1$s?"
   },
   "readerCodeReplaces": {
-    "en": "With it they choose a new password, which you never see. Their other devices are signed out, and their passkeys and old recovery code stop working. Their books, notes and progress stay.",
-    "es": "Con él eligen una contraseña nueva, que tú nunca ves. Se cierra su sesión en sus otros dispositivos, y sus llaves de acceso y su código de recuperación anterior dejan de funcionar. Sus libros, notas y progreso se quedan."
+    "en": "They choose a new password. Their devices are signed out, and their passkeys and recovery code stop working. Books, notes and progress stay.",
+    "es": "Elegirá una contraseña nueva. Se cerrará la sesión en sus dispositivos y dejarán de funcionar sus llaves de acceso y su código de recuperación. Conserva libros, notas y progreso."
   },
   "readerCodeFirst": {
     "en": "Choose a username for %1$s. They keep their books, notes and progress.",

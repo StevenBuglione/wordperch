@@ -140,7 +140,7 @@ fn invite<S: Services>(
             S::AccountsLocal::invite(tx, request.admitted.opened(), data.username.as_deref(), reader, time)?;
         let told = reader
             .map(|reader| {
-                account_changes::tell::<S>(tx, &request.admitted, reader, Change::SignInCode { replaces }, time)
+                account_changes::tell::<S>(tx, &request.admitted, reader, &Change::SignInCode { replaces }, time)
             })
             .transpose()?;
         Ok::<_, Error>((invitation, told))

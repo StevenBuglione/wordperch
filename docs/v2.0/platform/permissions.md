@@ -101,6 +101,7 @@ When someone else changes how a person signs in or what they may do, the server 
 | What happened | What the person reads |
 | --- | --- |
 | An admin made a sign-in code for them | "Alex made a new sign-in code for your account." |
+| An admin signed out one of their devices | "Alex signed you out on Sam's iPad." |
 | An admin unlinked their other sign-in service | "Alex unlinked your account from the other sign-in service, …" |
 | An admin changed their role | "Alex made you an admin." or "Alex changed your role from Admin to Reader." |
 | The code from the server computer removed them as an admin | "Someone with the code from the server computer changed your role from Admin to Reader." |

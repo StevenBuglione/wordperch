@@ -10,8 +10,8 @@ use crate::Tested;
 use crate::api::signed_in::tests::{From, House, PASSWORD, Reply};
 
 const ADAS: From<'static> = From::App("phone", "Ada");
-const PHONE: From<'static> = From::App("phone", "Bob%27s%20phone");
-const TABLET: From<'static> = From::App("tablet", "Bob%27s%20tablet");
+const PHONE: From<'static> = From::App("phone", "Bob%E2%80%99s%20phone");
+const TABLET: From<'static> = From::App("tablet", "Bob%E2%80%99s%20tablet");
 const STRANGER: From<'static> = From::App("phone", "Someone%27s%20phone");
 const OTHER_PASSWORD: &str = "Quite another barge on the canal";
 const NEW_CODE: &str = "New sign-in code for your account";
@@ -359,7 +359,7 @@ async fn every_signed_in_device_is_told_except_the_one_that_did_it() {
     let tx = family.house.db.unchecked_transaction().unwrap();
     let change = Change::Role(Role::Reader);
     let reached = |except| {
-        let told = post::<Tested>(&tx, &family.bobs, "You", change, except, now()).unwrap();
+        let told = post::<Tested>(&tx, &family.bobs, "You", &change, except, now()).unwrap();
         let mut names: Vec<String> = told.devices.into_iter().map(|device| device.id).collect();
         names.sort();
         names
@@ -368,4 +368,57 @@ async fn every_signed_in_device_is_told_except_the_one_that_did_it() {
     assert_eq!(reached(Some(session(&family.bob))), ["tablet"]);
     let ended = every_admin_ended::<Tested>(&tx, std::slice::from_ref(&family.bobs), now()).unwrap();
     assert_eq!(ended[0].devices.len(), 2);
+}
+
+#[tokio::test]
+async fn signing_out_someones_device_tells_the_person_on_the_ones_left() {
+    let family = family().await;
+    let tablet = family.house.sign_in("bob", TABLET, "").await;
+    let path = format!("admin/readers/{}/devices", family.bobs);
+    let id = async |name: &str| {
+        let listed = family.house.call("GET", &path, &family.ada, Value::Null).await;
+        let devices = listed.body["devices"].as_array().unwrap().clone();
+        let found = devices.into_iter().find(|device| device["name"] == name);
+        found.unwrap()["id"].as_str().unwrap().to_owned()
+    };
+    let phone = format!("{path}/{}", id("Bob\u{2019}s phone").await);
+    let closed = family.ada.split(';').next().unwrap();
+    for cookies in [family.bob.as_str(), closed, ""] {
+        assert!(family.house.call("DELETE", &phone, cookies, Value::Null).await.status >= 400);
+    }
+    assert_eq!(family.kept(&family.bobs), [], "a refused request tells nobody");
+
+    let ended = family.house.call("DELETE", &phone, &family.ada, Value::Null).await;
+    assert_eq!(ended.status, 204, "{}", ended.body);
+    assert_eq!(
+        family.house.call("GET", "me", &family.bob, Value::Null).await.status,
+        401
+    );
+    let told = family.notices(TABLET, &tablet).await;
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert_eq!(told[0]["title"], "One of your devices was signed out");
+    let body = told[0]["body"].as_str().unwrap();
+    assert!(body.starts_with("Ada signed you out on Bob\u{2019}s phone."), "{body}");
+    assert!(told[0]["deviceId"].is_null());
+
+    let again = family.house.call("DELETE", &phone, &family.ada, Value::Null).await;
+    assert_eq!(again.status, 404);
+    assert_eq!(family.kept(&family.bobs).len(), 1, "it was already signed out");
+
+    let last = format!("{path}/{}", id("Bob\u{2019}s tablet").await);
+    let by_code = family
+        .house
+        .call("DELETE", &last, &family.house.owner, Value::Null)
+        .await;
+    assert_eq!(by_code.status, 204, "{}", by_code.body);
+    let back = family.house.sign_in("bob", PHONE, "").await;
+    let told = family.notices(PHONE, &back).await;
+    assert_eq!(told.len(), 2, "it waits for the next sign-in");
+    assert!(told.iter().any(|item| {
+        item["body"]
+            .as_str()
+            .unwrap()
+            .starts_with("Someone with the code from the server computer signed you out on Bob\u{2019}s tablet.")
+    }));
+    assert_eq!(family.kept(&family.adas), []);
 }
