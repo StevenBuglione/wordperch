@@ -6,13 +6,18 @@ const _most = 10 * 1024 * 1024;
 const _longest = 1600;
 
 Future<Uint8List?> sendablePicture(Uint8List bytes) async {
-  if (bytes.length <= _most && _known(bytes)) return bytes;
+  ui.ImageDescriptor? seen;
   ui.Codec? codec;
   ui.Image? image;
   try {
-    codec = await ui.instantiateImageCodecWithSize(
+    seen = await ui.ImageDescriptor.encoded(
       await ui.ImmutableBuffer.fromUint8List(bytes),
-      getTargetSize: _fitted,
+    );
+    final scale = _longest / math.max(seen.width, seen.height);
+    if (scale >= 1 && bytes.length <= _most && _known(bytes)) return bytes;
+    codec = await seen.instantiateCodec(
+      targetWidth: scale < 1 ? _part(seen.width, scale) : null,
+      targetHeight: scale < 1 ? _part(seen.height, scale) : null,
     );
     image = (await codec.getNextFrame()).image;
     final drawn = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -22,16 +27,11 @@ Future<Uint8List?> sendablePicture(Uint8List bytes) async {
   } finally {
     image?.dispose();
     codec?.dispose();
+    seen?.dispose();
   }
 }
 
-ui.TargetImageSize _fitted(int width, int height) {
-  final scale = math.min(1, _longest / math.max(width, height));
-  return ui.TargetImageSize(
-    width: math.max(1, (width * scale).round()),
-    height: math.max(1, (height * scale).round()),
-  );
-}
+int _part(int side, double scale) => math.max(1, (side * scale).round());
 
 bool _known(Uint8List bytes) {
   bool at(int start, List<int> marks) =>

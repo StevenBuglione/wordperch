@@ -45,7 +45,16 @@ class AuthorFace extends StatelessWidget {
       session,
       author,
       (context, portrait) => ReachTop(
-        heading: GroupTop(author.name),
+        heading: GroupTop(
+          author.name,
+          trailing: switch (changes) {
+            final all?
+                when portrait.place == PortraitPlace.none &&
+                    author.biography == null =>
+              AuthorChangeButton(all, inBar: true),
+            _ => null,
+          },
+        ),
         (context, status) => GroupLight(
           session,
           next?.book ?? shelf.books.firstOrNull,

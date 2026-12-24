@@ -98,32 +98,33 @@ class AuthorChanges {
 }
 
 class AuthorChangeButton extends StatelessWidget {
-  const AuthorChangeButton(this.changes, {super.key});
+  const AuthorChangeButton(this.changes, {this.inBar = false, super.key});
   final AuthorChanges changes;
+  final bool inBar;
 
   @override
   Widget build(BuildContext context) => GlassMenuButton<AuthorChange>(
     label: context.words.libraryChangeAuthor,
     items: changes.items(context.words),
     choose: (change) {
-      Navigator.pop(context);
+      if (!inBar) Navigator.pop(context);
       changes.run(change);
     },
-    child: SizedBox.square(
-      dimension: 44,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: tabFill(Tones.of(context)),
-        ),
-        child: Center(
-          child: WpGlyph(
-            Icons.more_horiz,
-            size: 22,
-            color: Tones.of(context).ink,
+    child: inBar
+        ? GlassSurface(child: _dots(context))
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: tabFill(Tones.of(context)),
+            ),
+            child: _dots(context),
           ),
-        ),
-      ),
+  );
+
+  Widget _dots(BuildContext context) => SizedBox.square(
+    dimension: 44,
+    child: Center(
+      child: WpGlyph(Icons.more_horiz, size: 22, color: Tones.of(context).ink),
     ),
   );
 }

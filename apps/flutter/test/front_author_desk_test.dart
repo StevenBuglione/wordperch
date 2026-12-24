@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/reader/collection_page.dart';
 import 'package:wordperch_playground/reader/front/author_desk.dart';
+import 'package:wordperch_playground/reader/front/group_page.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
 import 'package:wordperch_playground/reader/front/portrait.dart';
 import 'package:wordperch_playground/ui/sendable_picture.dart';
@@ -53,6 +55,17 @@ class _Pictures extends FilePicker {
       null => null,
     };
   }
+}
+
+Future<Uint8List> _drawn(int width, int height) async {
+  final recorder = ui.PictureRecorder();
+  ui.Canvas(recorder).drawColor(Colors.teal, BlendMode.src);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(width, height);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  picture.dispose();
+  return data!.buffer.asUint8List();
 }
 
 class _Desk {
@@ -200,6 +213,31 @@ void main() {
     });
   });
 
+  testWidgets('an author with nothing known has the choices at the top', (
+    tester,
+  ) async {
+    final desk = _Desk();
+    await _open(tester, desk, (tour) async {
+      await tour.tap('Change picture or biography');
+      await tour.tap('Write a biography');
+      await tester.enterText(find.byType(TextField), 'She writes about tides.');
+      await tour.settle();
+      await tour.tap('Save');
+      expect(desk.sent, ['PUT biography']);
+      expect(find.byType(FrontGroup), findsOneWidget);
+      expect(find.byType(AuthorChangeButton), findsNothing);
+    });
+  });
+
+  testWidgets('a reader sees no choices for an author with nothing known', (
+    tester,
+  ) async {
+    await _open(tester, _Desk(admin: false), (tour) async {
+      expect(find.byType(FrontGroup), findsOneWidget);
+      expect(find.byType(AuthorChangeButton), findsNothing);
+    });
+  });
+
   testWidgets('a chosen picture is sent and shown', (tester) async {
     final picker = _Pictures(_dot);
     FilePicker.platform = picker;
@@ -276,9 +314,18 @@ void main() {
     });
   });
 
-  testWidgets('only pictures can be sent', (tester) async {
+  testWidgets('only pictures are sent, no larger than the server keeps', (
+    tester,
+  ) async {
     await tester.runAsync(() async {
       expect(await sendablePicture(_dot), _dot);
+      final wide = await _drawn(3200, 2000);
+      final sent = await sendablePicture(wide);
+      final codec = await ui.instantiateImageCodec(sent!);
+      final image = (await codec.getNextFrame()).image;
+      expect((image.width, image.height), (1600, 1000));
+      image.dispose();
+      codec.dispose();
       expect(
         await sendablePicture(Uint8List.fromList('not a picture'.codeUnits)),
         isNull,
