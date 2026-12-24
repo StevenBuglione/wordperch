@@ -1,7 +1,25 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/chat_drafts.dart';
+import 'package:wordperch_playground/data/notebook/page_store.dart';
+import 'package:wordperch_playground/data/offline/saved_books.dart';
+import 'package:wordperch_playground/data/offline/storage.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
+import 'package:wordperch_playground/data/recent_finds.dart';
+import 'package:wordperch_playground/data/recent_searches.dart';
+import 'package:wordperch_playground/data/unread_chats.dart';
+
+import 'queue_fixture.dart';
+
+class _Asked extends MemoryStore {
+  final keys = <String>{};
+  @override
+  Future<void> access(List<String> wanted, Mutation change) {
+    keys.addAll(wanted);
+    return super.access(wanted, change);
+  }
+}
 
 String _rule(String path, RegExp line) {
   final found = line.firstMatch(File(path).readAsStringSync());
@@ -42,6 +60,37 @@ void main() {
       final allowed = RegExp('^(?:$rule)\$');
       expect(asked.where((key) => !allowed.hasMatch(key)), isEmpty);
       expect(allowed.hasMatch('session.cookies'), isFalse);
+    });
+
+    test('$host accepts everything kept for the reader', () async {
+      final store = _Asked();
+      final owner = ownerKey(
+        Uri.parse('https://books.example'),
+        'reader-1',
+        display: false,
+      );
+      await rememberOwner(store, owner);
+      await RecentSearches(store, owner).load();
+      await RecentFinds(store, owner).load();
+      await ChatDrafts(store, owner).read('thread');
+      await UnreadChats(store, owner).read();
+      await lastReader(store, Uri.parse('https://books.example'));
+      final pages = PageStore(store, owner);
+      await pages.firstTime();
+      await pages.unsent();
+      await pages.read('page-1');
+      expect(store.data['notes.lastReader'], owner);
+      expect(
+        store.keys,
+        containsAll([
+          'search.found',
+          'chat.drafts',
+          'chat.unread',
+          'notebook.page.$owner.page-1',
+        ]),
+      );
+      final allowed = RegExp('^(?:$rule)\$');
+      expect(store.keys.where((key) => !allowed.hasMatch(key)), isEmpty);
     });
   }
 }
