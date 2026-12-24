@@ -237,11 +237,8 @@ class OpeningPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = StyleScope.of(context)?.settings.get('theme');
-    final tone = PageTone.values.firstWhere(
-      (option) => option.name == theme,
-      orElse: () => PageTone.night,
-    );
+    final settings = StyleScope.of(context)?.settings;
+    final tone = settings == null ? PageTone.night : PageTone.from(settings);
     final palette = tone.palette(context);
     if (displayOf(context).couch) {
       return ColoredBox(

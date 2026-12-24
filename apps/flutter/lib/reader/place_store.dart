@@ -26,7 +26,7 @@ class Places extends ChangeNotifier {
   }
 
   Future<void> refresh() => _run(() async {
-    items = await store.list();
+    items = _without(await store.list());
   });
   Future<void> togglePage(List<Bookmark> existing, PageMark location) =>
       _run(() async {
@@ -59,13 +59,43 @@ class Places extends ChangeNotifier {
     });
   }
 
-  Future<void> remove(Bookmark mark) => _run(() async {
-    await store.remove(mark);
-    items = [
-      for (final item in items)
-        if (item.id != mark.id) item,
-    ];
-  });
+  Bookmark? _leaving;
+  Future<void>? _removing;
+
+  void setAside(Bookmark mark) {
+    _leaving = mark;
+    items = _without(items);
+    notifyListeners();
+  }
+
+  void bringBack() {
+    final mark = _leaving;
+    if (mark == null) return;
+    _leaving = null;
+    items = [...items, mark];
+    if (!_closed) notifyListeners();
+  }
+
+  Future<void> letGo() => _removing = _letGo();
+
+  Future<void> _letGo() async {
+    final mark = _leaving;
+    if (mark == null) return;
+    try {
+      await store.remove(mark);
+    } on Object {
+      items = [...items, mark];
+      if (!_closed) notifyListeners();
+      rethrow;
+    } finally {
+      if (_leaving == mark) _leaving = null;
+    }
+  }
+
+  List<Bookmark> _without(List<Bookmark> all) => [
+    for (final item in all)
+      if (item.id != _leaving?.id) item,
+  ];
 
   Future<bool> keep(String href, int offset, String text) async {
     bool kept() => items.any((b) => b.href == href && b.offset == offset);
@@ -82,6 +112,7 @@ class Places extends ChangeNotifier {
     busy = true;
     notifyListeners();
     try {
+      await _removing?.onError((_, _) {});
       await fn();
     } on Object catch (e) {
       error = e;

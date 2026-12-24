@@ -50,12 +50,14 @@ class ChapterRow extends StatelessWidget {
     this.open, {
     required this.current,
     required this.done,
+    this.depth = 0,
     super.key,
   });
   final String title;
   final String? value;
   final VoidCallback open;
   final bool current, done;
+  final int depth;
 
   @override
   Widget build(BuildContext context) {
@@ -72,9 +74,11 @@ class ChapterRow extends StatelessWidget {
         open,
         Container(
           constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(
-            horizontal: contentsInset,
-            vertical: 11,
+          padding: EdgeInsetsDirectional.fromSTEB(
+            contentsInset + 18 * depth,
+            11,
+            contentsInset,
+            11,
           ),
           decoration: current
               ? ShapeDecoration(

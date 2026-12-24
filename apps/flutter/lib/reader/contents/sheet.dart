@@ -2,25 +2,24 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/api.dart' show Json;
 import '../../data/bookmarks.dart';
 import '../../data/notes.dart';
-import '../../domain/page_guess.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/reader_segments.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
-import '../components.dart';
 import '../highlights/passage.dart' show withoutTags;
 import '../i18n/language.dart';
-import '../note_history.dart';
 import '../place_store.dart';
 import '../plugins/views.dart';
 import '../reading_session.dart';
 import '../themes/controls.dart';
 import 'panel.dart';
 import 'rows.dart';
+import 'undo.dart';
 
 enum ContentsTab { contents, bookmarks, highlights }
 
@@ -67,6 +66,8 @@ class _ContentsSheetState extends State<ContentsSheet> {
   late ContentsTab tab = widget.tab;
   final _opened = ValueNotifier<Object?>(null);
   final _here = GlobalKey();
+  final _undo = UndoDelete();
+  final _leaving = <String>{};
   final _scrolls = {
     for (final tab in ContentsTab.values) tab: ScrollController(),
   };
@@ -84,6 +85,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
 
   @override
   void dispose() {
+    _undo.dispose();
     _opened.dispose();
     for (final scroll in _scrolls.values) {
       scroll.dispose();
@@ -106,6 +108,10 @@ class _ContentsSheetState extends State<ContentsSheet> {
               all.viewportDimension * .4)
           .clamp(0, all.maxScrollExtent),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final near = _here.currentContext;
+      if (near != null) Scrollable.ensureVisible(near, alignment: .4).ignore();
+    });
   }
 
   Future<void> _load() async {
@@ -116,7 +122,8 @@ class _ContentsSheetState extends State<ContentsSheet> {
         _trouble = null;
         _notes = [
           for (final note in found)
-            if (note.quote.trim().isNotEmpty) note,
+            if (note.quote.trim().isNotEmpty && !_leaving.contains(note.id))
+              note,
         ]..sort(_inBookOrder);
       });
     } on Object catch (e) {
@@ -131,35 +138,42 @@ class _ContentsSheetState extends State<ContentsSheet> {
     return by == 0 ? a.start.compareTo(b.start) : by;
   }
 
-  Future<void> _removeNote(Annotation note) async {
-    final w = context.words;
-    if (note.body.trim().isNotEmpty &&
-        !await confirmNote(
-          context,
-          w.clientDeleteThisNote,
-          w.clientTheHighlightAndItsRevisionsWillAlso,
-          w.settingsDelete,
-          destructive: true,
-        )) {
-      return;
-    }
-    if (!mounted) return;
+  void _removeNote(BuildContext context, Annotation note) {
+    _undo.settle();
+    _leaving.add(note.id);
     setState(() => _notes = [..._notes!]..remove(note));
-    try {
-      await r.notes.remove(note);
-      await r.refreshMarks();
-    } on Object catch (e) {
-      if (!mounted) return;
-      toast(context, humanError(e));
-      await _load();
-    }
+    _undo.offer(
+      context,
+      context.words.readerHighlightDeleted,
+      undo: () {
+        if (mounted) _putBack(note);
+      },
+      finish: () async {
+        try {
+          await r.notes.remove(note);
+          await r.refreshMarks();
+        } on Object {
+          if (mounted) _putBack(note);
+          rethrow;
+        }
+      },
+    );
   }
 
-  Future<void> _removePlace(Bookmark mark) async {
-    await widget.places.remove(mark);
-    if (mounted && widget.places.error != null) {
-      toast(context, humanError(widget.places.error!));
-    }
+  void _putBack(Annotation note) => setState(() {
+    _leaving.remove(note.id);
+    _notes = [..._notes!, note]..sort(_inBookOrder);
+  });
+
+  void _removePlace(BuildContext context, Bookmark mark) {
+    _undo.settle();
+    widget.places.setAside(mark);
+    _undo.offer(
+      context,
+      context.words.readerBookmarkDeleted,
+      undo: widget.places.bringBack,
+      finish: widget.places.letGo,
+    );
   }
 
   Future<void> _write(Annotation note) async {
@@ -171,10 +185,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
 
   String _title(int section) {
     if (section < 0) return context.words.clientEarlierEdition;
-    final href = r.edition.chapters[section];
-    final raw = r.sections
-        .where((part) => part['href'] == href)
-        .firstOrNull?['title'];
+    final raw = _facts(section)?['title'];
     return raw is String && raw.trim().isNotEmpty
         ? raw.trim()
         : context.words.libraryChapter(section + 1);
@@ -188,8 +199,20 @@ class _ContentsSheetState extends State<ContentsSheet> {
     return lines.skip(titled ? 1 : 0).join(' ');
   }
 
-  String? _page(int section, [int offset = 0]) =>
-      pageAt(r.numbered.numbers, section, offset: offset)?.toString();
+  String? _page(int section, int offset) =>
+      section < 0 ? null : r.numbered.pageOf(section, offset)?.toString();
+
+  String? _firstPage(int section) =>
+      r.numbered.numbers?.firstOf(section).toString();
+
+  int _depth(int section) => switch (_facts(section)?['depth']) {
+    final int depth => depth.clamp(0, 3),
+    _ => 0,
+  };
+
+  Json? _facts(int section) => r.sections
+      .where((part) => part['href'] == r.edition.chapters[section])
+      .firstOrNull;
 
   Color _ground(BuildContext context) =>
       ReadingPanel.groundOf(r, context, Tones.of(context));
@@ -342,13 +365,14 @@ class _ContentsSheetState extends State<ContentsSheet> {
               );
         return ChapterRow(
           _title(i),
-          _page(i) ??
+          _firstPage(i) ??
               switch (minutes) {
                 final time? => context.words.libraryMinutesShort(time),
                 null => null,
               },
           () => _go(i, 0),
           current: i == r.section,
+          depth: _depth(i),
           done: r.completed.contains(chapters[i]),
           key: i == r.section ? _here : null,
         );
@@ -398,7 +422,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
           marked: false,
           open: section < 0 ? null : () => _go(section, mark.offset),
           write: null,
-          remove: () => unawaited(_removePlace(mark)),
+          remove: () => _removePlace(context, mark),
         ),
         _opened,
         _ground(context),
@@ -437,7 +461,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
             write: widget.acts.write == null
                 ? null
                 : () => unawaited(_write(note)),
-            remove: () => unawaited(_removeNote(note)),
+            remove: () => _removeNote(context, note),
           ),
           _opened,
           _ground(context),

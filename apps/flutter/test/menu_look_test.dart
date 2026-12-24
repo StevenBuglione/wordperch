@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/domain/menu_drop.dart';
 import 'package:wordperch_playground/ui/glass_menu.dart';
-import 'package:wordperch_playground/ui/menu_drop.dart';
 import 'package:wordperch_playground/ui/menu_hold.dart';
 import 'package:wordperch_playground/ui/menu_look.dart';
 import 'package:wordperch_playground/ui/menu_mark.dart';
@@ -18,7 +18,7 @@ const _appleTextStart = 64.0;
 const _appleSeparator = 78.0;
 const _appleCorner = 31.0;
 
-Widget _menu({double scale = 1, Tones tone = Tones.night}) => MaterialApp(
+Widget _menu({double scale = 1, Tones tone = Tones.phoneDark}) => MaterialApp(
   home: MediaQuery(
     data: MediaQueryData(
       size: const Size(402, 874),

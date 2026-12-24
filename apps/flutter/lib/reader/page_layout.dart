@@ -129,6 +129,7 @@ class PageLayout {
   }
 
   bool get counted => _breaks.last == source.length;
+  List<int> get starts => List.unmodifiable(_breaks.take(count));
   int get count => math.max(1, _breaks.length - 1);
   void countPage() {
     if (!counted) _breaks.add(_next(_breaks.last));
@@ -145,7 +146,7 @@ class PageLayout {
   }
 
   int startOf(int index) {
-    while (_breaks.length <= index && !counted) {
+    while (_breaks.length <= index + 1 && !counted) {
       countPage();
     }
     return _breaks[index.clamp(0, count - 1)];

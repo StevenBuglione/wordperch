@@ -390,6 +390,7 @@ class _PageBody extends State<PageBody> {
                             : null,
                         style: current.style,
                         strutStyle: PageLayout.drawnLines,
+                        cursorWidth: 0,
                         textAlign: look.justify
                             ? TextAlign.justify
                             : TextAlign.start,

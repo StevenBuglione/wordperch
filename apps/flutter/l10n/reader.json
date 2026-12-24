@@ -5802,5 +5802,13 @@
   "readerContentsHighlightsHint": {
     "en": "Hold a passage while you read to highlight it.",
     "es": "Mantén pulsado un pasaje mientras lees para resaltarlo."
+  },
+  "readerBookmarkDeleted": {
+    "en": "Bookmark deleted",
+    "es": "Marcador eliminado"
+  },
+  "readerHighlightDeleted": {
+    "en": "Highlight deleted",
+    "es": "Resaltado eliminado"
   }
 }
