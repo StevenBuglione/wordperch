@@ -29,6 +29,7 @@ import 'package:wordperch_playground/studio/chat_preview/server.dart';
 import 'package:wordperch_playground/studio/library.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 import 'package:wordperch_playground/studio/sample_devices.dart';
+import 'package:wordperch_playground/studio/sample_novel.dart';
 
 import 'page_measure.dart';
 
@@ -95,6 +96,7 @@ class PhoneTour {
     String? layout,
     Map<String, Object> replies = const {},
     SampleMusic? music,
+    SampleNovel? novel,
     Map<String, String> settings = const {},
     bool store = storeBuild,
     Widget Function(Widget app, StudioLibrary library)? around,
@@ -125,6 +127,7 @@ class PhoneTour {
         signedOut: signedOut,
         layout: layout,
         music: music,
+        novel: novel,
       );
       late final ChatPreviewClient talks;
       final api = library.open(

@@ -17,9 +17,11 @@ import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/reader/voice/scope.dart';
 import 'package:wordperch_playground/studio/chat_preview/live.dart';
+import 'package:wordperch_playground/studio/sample_novel.dart';
 import 'package:wordperch_playground/ui/adaptive.dart';
 
 import 'support/lock.dart';
+import 'support/phone_pages.dart';
 import 'support/phone_tour.dart';
 import 'support/screen.dart';
 
@@ -27,6 +29,15 @@ const phone = Size(402, 874);
 const almost = Duration(minutes: 9, seconds: 50);
 const moment = Duration(seconds: 20);
 const evening = Duration(hours: 2);
+
+class LongNovel extends SampleNovel {
+  @override
+  List<String> get titles => const ['The Crossing', 'Salt and Ink', 'Low Tide'];
+
+  @override
+  String text(String title) =>
+      '$title\n\n${'The tide went out and she kept on reading. ' * 600}';
+}
 
 void send(WidgetTester tester, List<AppLifecycleState> states) =>
     states.forEach(tester.binding.handleAppLifecycleStateChanged);
@@ -114,18 +125,116 @@ void main() {
     });
   });
 
-  testWidgets('Focus keeps the screen on until it is left', (tester) async {
+  testWidgets('Focus keeps the screen on only while it plays', (tester) async {
     await reading(tester, (tour, screen, r) async {
+      Future<void> play(Duration time) async {
+        for (var gone = Duration.zero; gone < time; gone += moment) {
+          if (!r.playing) {
+            r
+              ..seek(0)
+              ..start();
+          }
+          await tester.pump(moment);
+          expect(screen.on, isTrue);
+        }
+      }
+
       r.mode(true);
       await tour.settle();
+      await tester.pump(readingRest);
+      expect(screen.on, isFalse, reason: 'Focus opens paused');
+
+      await play(readingRest * 2);
+      r
+        ..seek(0)
+        ..start();
+      await tester.pump(const Duration(seconds: 2));
+      expect(r.playing, isTrue);
+      r.pause();
+      await tester.pump(almost);
+      expect(screen.on, isTrue);
+      await tester.tapAt(const Offset(4, 400));
+      r.pause();
+      await tester.pump(almost);
+      expect(screen.on, isTrue, reason: 'a touch starts the time again');
+      await tester.pump(moment);
+      expect(screen.on, isFalse);
       await tester.pump(evening);
-      expect(screen.on, isTrue);
-      r.mode(false);
+      expect(screen.on, isFalse);
+
+      r.start();
+      expect(screen.on, isTrue, reason: 'playing again');
+      await play(readingRest * 2);
+      r
+        ..pause()
+        ..mode(false);
       await tour.settle();
-      expect(screen.on, isTrue);
       await tester.pump(readingRest);
       expect(screen.on, isFalse);
     });
+  });
+
+  testWidgets('an hour of Focus without a touch never lets go of the screen', (
+    tester,
+  ) async {
+    final screen = TestScreen();
+    await PhoneTour.run(
+      tester,
+      screen: phone,
+      novel: LongNovel(),
+      settings: {'reader.focusWpm': '150'},
+      around: (app, _) => AwakeScope(screen: screen, child: app),
+      (tour) async {
+        await tour.visit(['reader', 'test']);
+        await tour.steps(['Reading mode', 'Focus']);
+        final r = tour.focused;
+        r.start();
+        screen.told.clear();
+        final began = r.section, counted = <int>{};
+        for (var gone = Duration.zero; gone < const Duration(hours: 1);) {
+          final step = Duration(seconds: r.playing ? 5 : 1);
+          await tester.pump(step);
+          gone += step;
+          final going = r.playing || r.turns.moving;
+          expect(going, isTrue, reason: 'stopped after $gone');
+          if (r.turns.moving) counted.add(r.section);
+        }
+        expect(r.section, greaterThan(began));
+        expect(counted, isNotEmpty, reason: 'a countdown was seen');
+        expect(screen.on, isTrue);
+        expect(screen.told, isEmpty);
+        r.pause();
+      },
+    );
+  });
+
+  testWidgets('a chapter end waiting in Focus lets the screen rest', (
+    tester,
+  ) async {
+    final screen = TestScreen();
+    await PhoneTour.run(
+      tester,
+      screen: phone,
+      around: (app, _) => AwakeScope(screen: screen, child: app),
+      (tour) async {
+        await finishFocusChapter(tour);
+        final r = tour.focused;
+        expect(r.turns.moving, isTrue);
+        expect(screen.on, isTrue);
+        await tester.tapAt(const Offset(200, 300));
+        expect(r.turns.moving, isFalse);
+        await tester.pump(almost);
+        expect(r.turns.active && !r.playing, isTrue);
+        expect(screen.on, isTrue);
+        await tester.pump(moment);
+        expect(screen.on, isFalse);
+        r.toggle();
+        await tour.settle(20);
+        expect(r.playing, isTrue);
+        expect(screen.on, isTrue, reason: 'the next chapter plays');
+        r.pause();
+      },
+    );
   });
 
   testWidgets('Listen reading on by itself does not keep the screen on', (

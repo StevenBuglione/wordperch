@@ -846,10 +846,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     ),
   );
   Widget _body(BuildContext context) => StaysAwake(
-    watch: reader,
+    watch: Listenable.merge([reader, reader?.turns]),
     need: () => switch (reader) {
       null => null,
-      final r when r.focus && !r.original && !r.listening =>
+      final r when r.focus && (r.playing || r.turns.moving) =>
         ScreenNeed.throughout,
       _ => ScreenNeed.whileTouched,
     },
