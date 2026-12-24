@@ -6,8 +6,12 @@ import 'package:wordperch_playground/ui/glass_surface.dart';
 
 import 'made_at.dart';
 
-bool _ours(Element element) {
-  if (debugIsWidgetLocalCreation(element.widget)) return true;
+final _known = Expando<bool>();
+
+bool _ours(Element element) => _known[element] ??= _isOurs(element);
+
+bool _isOurs(Element element) {
+  if (madeIn(element.widget) != null) return true;
   var switches = false;
   element.visitAncestorElements((above) {
     switches = above.widget is AnimatedSwitcher;
@@ -41,7 +45,9 @@ bool _paints(Widget widget) => switch (widget) {
   CustomPaint(:final painter, :final foregroundPainter) =>
     painter != null || foregroundPainter != null,
   ColoredBox(:final color) => color.a > 0,
-  RichText() || RawImage() || DecoratedBox() => true,
+  DecoratedBox(decoration: BoxDecoration(:final color, :final gradient)) =>
+    gradient != null || (color?.a ?? 0) > 0,
+  RichText() || RawImage() => true,
   _ => false,
 };
 
@@ -79,22 +85,21 @@ void _besides(Element faded, Element element, Set<String> found) {
 
 Set<String> fadedGlass(WidgetTester tester) {
   final found = <String>{};
-  void look(Element element) {
+  void look(Element element, Element? fade) {
     final widget = element.widget;
-    if (widget is GlassPane) {
-      element.visitAncestorElements((above) {
-        if (_covers(above) || _grounded(above)) return false;
-        if (_fades(above)) {
-          found.add('${madeAt(above)} fades ${madeAt(element)}');
-        }
-        return true;
-      });
+    if (widget is GlassPane && fade != null) {
+      found.add('${madeAt(fade)} fades ${madeAt(element)}');
     }
     if (widget is FadedGlass) _besides(element, element, found);
-    element.visitChildren(look);
+    final under = _covers(element) || _grounded(element)
+        ? null
+        : _fades(element)
+        ? element
+        : fade;
+    element.visitChildren((child) => look(child, under));
   }
 
-  look(tester.binding.rootElement!);
+  look(tester.binding.rootElement!, null);
   return found;
 }
 

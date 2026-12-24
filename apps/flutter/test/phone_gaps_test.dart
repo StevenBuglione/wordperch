@@ -67,26 +67,6 @@ Rect _title(WidgetTester tester) {
       .reduce((a, b) => a.expandToInclude(b));
 }
 
-int _glassUnderHalfFades(WidgetTester tester) {
-  var found = 0;
-  for (final glass in find.byType(GlassSurface).evaluate()) {
-    var half = false;
-    glass.visitAncestorElements((above) {
-      if (above is RenderObjectElement) {
-        final opacity = switch (above.renderObject) {
-          RenderOpacity(:final opacity) => opacity,
-          RenderAnimatedOpacity(:final opacity) => opacity.value,
-          _ => 1.0,
-        };
-        half |= opacity > 0 && opacity < 1;
-      }
-      return !half;
-    });
-    if (half) found++;
-  }
-  return found;
-}
-
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
@@ -348,7 +328,6 @@ void main() {
         var fading = 0;
         for (var i = 0; i < 40; i++) {
           await tester.pump(const Duration(milliseconds: 16));
-          expect(_glassUnderHalfFades(tester), 0);
           fading += tester
               .widgetList<FadedGlass>(find.byType(FadedGlass))
               .where((fade) => fade.shown > 0 && fade.shown < 1)
@@ -372,7 +351,6 @@ void main() {
           await tester.tapAt(const Offset(201, 437));
           for (var i = 0; i < 40; i++) {
             await tester.pump(const Duration(milliseconds: 16));
-            expect(_glassUnderHalfFades(tester), 0);
             fading += tester
                 .widgetList<FadedGlass>(find.byType(FadedGlass))
                 .where((fade) => fade.shown > 0 && fade.shown < 1)
