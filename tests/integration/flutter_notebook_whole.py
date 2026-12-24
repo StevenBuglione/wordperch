@@ -1,4 +1,4 @@
-"""Open a finished book's page on a phone, for a novel and for a book of ideas, follow its sources and edit it by hand."""
+"""Open a finished book's page on a phone, for a novel, a book of ideas and three hundred notes, follow its sources and edit it by hand."""
 import argparse
 import os
 from pathlib import Path
@@ -66,9 +66,26 @@ IDEAS = dict(
     meets=[],
 )
 
+NAMES = ["Mara", "Jory", "Agnes", "Tobias", "Hanne", "Ines", "Old Pell", "The harbour master", "The quay", "The mill",
+         "The lantern", "The rope", "The north lighthouse", "Sister Oda", "The ferry", "The ledger", "Wick", "The well"]
+MANY = dict(
+    kept=300,
+    made=[f"{who} is the one who changes most between the first night and the last." for who in NAMES[:8]],
+    things=[(who, ("person", "place", "thing")[at % 3], [(1, f"Seen on night {at + 1}."), (3, "Seen again at the end.")])
+            for at, who in enumerate(NAMES)],
+    ties=[(who, NAMES[(at * step + step) % len(NAMES)], 1 + at % 3, ("waits for", "owes", "lies to")[at % 3])
+          for step in (3, 5) for at, who in enumerate(NAMES) if (at * step + step) % len(NAMES) != at],
+    wondered=[(f"Why does {who} come back on night {night}?", "To see if the lamp is lit." if night % 2 else "")
+              for night in range(1, 7) for who in NAMES[:10]],
+    changed=[(who, f"{who} stays out of duty.", f"For {who}, leaving would be a choice.") for who in NAMES[:6]],
+    meets=[(f"Book {at + 1} of the coast", "Both ask what a promise is worth.") for at in range(5)],
+)
 
-def verify(browser, screens=None):
-    for name, words in (("novel", NOVEL), ("ideas", IDEAS)):
+
+def verify(browser, screens=None, only=None):
+    for name, words in (("novel", NOVEL), ("ideas", IDEAS), ("many", MANY)):
+        if only not in (None, name):
+            continue
         errors = []
         with reading_server(settings={"WORDPERCH_NOTEBOOK_TIDYING": "on"}) as (wp, book):
             page = open_reader(browser, wp.origin, 402, 874, errors)
@@ -162,6 +179,7 @@ def verify(browser, screens=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--screens", type=Path)
+    parser.add_argument("--only", choices=("novel", "ideas", "many"))
     args = parser.parse_args()
     if args.screens:
         args.screens.mkdir(parents=True, exist_ok=True)
@@ -170,4 +188,4 @@ if __name__ == "__main__":
             executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
             args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
         ) as opened:
-            verify(opened, args.screens)
+            verify(opened, args.screens, args.only)
