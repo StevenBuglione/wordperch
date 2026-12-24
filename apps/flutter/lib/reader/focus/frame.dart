@@ -17,7 +17,7 @@ import '../page_heading.dart';
 import '../page_icons.dart';
 import '../page_timeline.dart';
 import '../reading_session.dart';
-import 'appearance.dart';
+import '../themes/sheet.dart';
 import 'chapter_clock.dart';
 import 'chapter_turn.dart';
 import 'light.dart';
@@ -142,14 +142,7 @@ class _FocusFrameState extends State<FocusFrame> {
                 void display(BuildContext trigger) {
                   if (appearance != null) {
                     r.pause();
-                    unawaited(
-                      showFocusAppearance(
-                        trigger,
-                        appearance.profile,
-                        r.look,
-                        reader: r,
-                      ),
-                    );
+                    unawaited(showThemes(trigger, widget.session, r));
                     return;
                   }
                   unawaited(focusMenu(trigger, r, more: false));

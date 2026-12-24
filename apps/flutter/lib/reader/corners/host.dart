@@ -21,6 +21,7 @@ import '../place_store.dart';
 import '../player_pull.dart';
 import '../reading_session.dart';
 import '../reading_tools.dart';
+import '../themes/dress.dart';
 import 'corners.dart';
 import 'middles.dart';
 import 'more_menu.dart';
@@ -29,16 +30,16 @@ class CornerActs {
   const CornerActs({
     required this.close,
     required this.reveal,
+    required this.hide,
     required this.contents,
     required this.places,
     required this.find,
     this.ask,
     this.talk,
-    this.about,
     this.notebook,
   });
-  final VoidCallback close, reveal, contents, places, find;
-  final VoidCallback? ask, talk, about, notebook;
+  final VoidCallback close, reveal, hide, contents, places, find;
+  final VoidCallback? ask, talk, notebook;
 }
 
 class CornersHost extends StatelessWidget {
@@ -77,22 +78,23 @@ class CornersHost extends StatelessWidget {
         ReadingWay.listen => shown || heard,
         ReadingWay.page => shown || heard,
       };
-      final corners = ToneScope(
-        tones,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Builder(builder: (context) => _corners(context, up, strength)),
-        ),
-      );
       final route = ModalRoute.of(context);
-      if (way != ReadingWay.listen || route is! ReaderRoute<Object?>) {
-        return corners;
-      }
-      return FadedGlass.over(
-        route.animation!.drive(
-          CurveTween(curve: const Interval(.55, .95, curve: Curves.easeOut)),
+      final arrives = way == ReadingWay.listen && route is ReaderRoute<Object?>;
+      return ToneScope(
+        tones,
+        child: DefaultTextStyle(
+          style: Theme.of(context).textTheme.bodyMedium!,
+          child: FadedGlass.over(
+            arrives
+                ? route.animation!.drive(
+                    CurveTween(
+                      curve: const Interval(.55, .95, curve: Curves.easeOut),
+                    ),
+                  )
+                : kAlwaysCompleteAnimation,
+            Builder(builder: (context) => _corners(context, up, strength)),
+          ),
         ),
-        corners,
       );
     },
   );
@@ -107,14 +109,15 @@ class CornersHost extends StatelessWidget {
         final paper = PageTone.of(r).palette(context).background;
         return (pageControlsTone(context, paper), 1);
       case ReadingWay.listen:
-        return (dark, 1);
+        final paper = PageTone.from(r.look).palette(context).background;
+        return (pageControlsTone(context, paper), 1);
       case ReadingWay.focus:
         final profile = session.focusProfile;
         if (!profile.loaded) return (dark, 1);
         final kept = profile.collection;
         final paint = FocusPaint(
-          kept.current,
-          font: profile.family,
+          kept.dressed(focusDress(r.look, PageTone.from(r.look))),
+          font: kept.own ? profile.family : r.pageFamily,
           brightness: kept.brightness,
           contrast: contrast,
         );
@@ -139,7 +142,7 @@ class CornersHost extends StatelessWidget {
       strength: strength,
       close: acts.close,
       choose: _choose,
-      more: (anchor) => unawaited(_menu(anchor).open(anchor)),
+      more: (anchor) => _menu(anchor).open(anchor),
       places: places,
       openPlaces: acts.places,
       mark: () => unawaited(_mark(context)),
@@ -188,7 +191,10 @@ class CornersHost extends StatelessWidget {
       xray: asks ? () => quiet(() => tools.xray(anchor)) : null,
       contents: () => quiet(acts.contents),
       find: () => quiet(acts.find),
-      themes: () => unawaited(tools.themes(anchor)),
+      themes: () {
+        if (way == ReadingWay.page) acts.hide();
+        unawaited(tools.themes(anchor));
+      },
       own: own.rows,
       closed: own.finish,
       music: music == null || !music.offered

@@ -1042,7 +1042,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   Widget _cornered(BuildContext c, ReadingSession r, Widget view) {
     if (!r.listening) listener = null;
     if (r.original || !pageMeetsEdges(c)) return view;
-    final about = widget.about, notebook = widget.notebook;
+    final notebook = widget.notebook;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -1058,12 +1058,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           acts: CornerActs(
             close: () => _leaveBook(r),
             reveal: reveal,
+            hide: hide,
             contents: () => _contents(r),
             places: () => _contents(r, saved: true),
             find: () => _find(r),
             ask: _canAsk ? () => _ask(r) : null,
             talk: _canAsk ? talkingIn(r) : null,
-            about: about == null ? null : () => close(destination: about),
             notebook: notebook == null
                 ? null
                 : () => close(destination: notebook),
@@ -1167,6 +1167,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           minimize: widget.minimize == null ? null : minimize,
           transferred: () => transferred,
           ready: (now) => setState(() => listener = now),
+          tapped: () => controls ? hide() : reveal(),
         ),
       );
     }

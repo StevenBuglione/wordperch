@@ -14,9 +14,11 @@ import 'listen_tv.dart';
 import 'listening_layout.dart';
 import 'listening_stage.dart';
 import 'now_playing.dart';
+import 'page_room.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
 import 'reading_session.dart';
+import 'themes/listen.dart';
 import 'workspace_control.dart';
 
 class ListenView extends StatefulWidget {
@@ -33,6 +35,7 @@ class ListenView extends StatefulWidget {
     this.minimize,
     this.transferred,
     this.ready,
+    this.tapped,
     super.key,
   });
   final ReadingSession reader;
@@ -46,6 +49,7 @@ class ListenView extends StatefulWidget {
   final ValueChanged<ListenController>? minimize;
   final bool Function()? transferred;
   final ValueChanged<ListenController?>? ready;
+  final VoidCallback? tapped;
   @override
   State<ListenView> createState() => _ListenView();
 }
@@ -163,12 +167,8 @@ class _ListenView extends State<ListenView>
           },
           child: Focus(
             autofocus: true,
-            child: BookLight(
-              widget.session,
-              widget.book,
-              dim: .09,
-              immersive: true,
-              playing: p.playing,
+            child: _lit(
+              context,
               ListeningBackdrop(
                 opened: widget.index != null,
                 child: ListeningStage(
@@ -211,6 +211,27 @@ class _ListenView extends State<ListenView>
         MediaQuery.highContrastOf(context);
     return ToneScope(contrast ? Tones.contrast : Tones.phoneDark, child: stage);
   }
+
+  Widget _lit(BuildContext context, Widget stage) => pageMeetsEdges(context)
+      ? ListenTheme(
+          widget.session,
+          widget.book,
+          player.r,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: widget.tapped,
+            child: stage,
+          ),
+        )
+      : BookLight(
+          widget.session,
+          widget.book,
+          dim: .09,
+          immersive: true,
+          playing: player.playing,
+          stage,
+        );
 }
 
 class _UpNext extends StatelessWidget {
