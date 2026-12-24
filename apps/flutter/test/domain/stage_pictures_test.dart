@@ -264,4 +264,11 @@ void main() {
     ]);
     expect(sentencesOf(''), isEmpty);
   });
+
+  test('a title before a name does not end a sentence', () {
+    expect(
+      sentencesOf('Charlotte will marry Mr. Collins. Mrs. Bennet is furious.'),
+      ['Charlotte will marry Mr. Collins.', 'Mrs. Bennet is furious.'],
+    );
+  });
 }

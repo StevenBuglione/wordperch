@@ -1,4 +1,6 @@
-final _end = RegExp(r'[.!?…]["”’)]*\s+');
+final _end = RegExp(
+  r'(?<!\b(?:Mr|Mrs|Ms|Dr|St|Sr|Sra|Jr|vs))[.!?…]["”’)]*\s+',
+);
 
 List<String> sentencesOf(String words) {
   final found = <String>[];
