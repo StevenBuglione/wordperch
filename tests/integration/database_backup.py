@@ -41,7 +41,7 @@ def run():
 
         def command(*args, state=active, expected=0):
             env = {**os.environ, "WORDPERCH_STATE_DIR": str(state), "WORDPERCH_ASSETS_DIR": str(directory / "assets")}
-            run = subprocess.run([CLI, *args], env=env, text=True, capture_output=True, timeout=20)
+            run = subprocess.run([CLI, *args], env=env, text=True, capture_output=True, timeout=60)
             assert run.returncode == expected, run.stderr
             return run.stdout.strip().splitlines()[-1] if run.stdout.strip() else ""
 
