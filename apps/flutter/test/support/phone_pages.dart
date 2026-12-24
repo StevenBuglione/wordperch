@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wordperch_playground/data/api/models.g.dart'
-    show AgentRequest;
+import 'package:wordperch_playground/data/api/models.g.dart' show AgentRequest;
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/reader/account_enrollment.dart';
 import 'package:wordperch_playground/reader/account_preferences.dart';
