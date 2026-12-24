@@ -22,16 +22,63 @@ SIZES = {
 }
 
 
+def place(page):
+    """The capsule at the top of an upright phone's reader: the book, the chapter and what is left of it."""
+    return page.get_by_role("button", name=re.compile(r"^The Lantern, Chapter 1, .+ left$")).first
+
+
+def inspect_corners(page, folder, preset, width, height):
+    """An upright phone reads between four corners. A screen reader, which this check acts as, keeps them up."""
+    corners = {"Close book": (0, 0), "Add bookmark": (1, 0), "Reading mode": (0, 1), "More": (1, 1)}
+
+    def resting():
+        for name, (right, low) in corners.items():
+            box = button(page, name).bounding_box()
+            assert (box["x"] > width / 2, box["y"] > height / 2) == (bool(right), bool(low)), (preset, name, box)
+            assert box["width"] >= 44 and box["height"] >= 44, (preset, name, box)
+        expect(place(page)).to_be_in_viewport()
+        expect(button(page, "Reading mode Page")).to_be_in_viewport()
+
+    expect(button(page, "More")).to_be_in_viewport(timeout=15000)
+    resting()
+    page.screenshot(path=folder / f"{preset}.png")
+    page.touchscreen.tap(width / 2, height * .4)
+    page.wait_for_timeout(350)
+    resting()
+    expect(button(page, "Focus")).to_have_count(0)
+    reading_modes(page)
+    left = button(page, "Reading mode").bounding_box()
+    above = left["y"]
+    for name in ("Listen", "Focus"):
+        control = button(page, name)
+        expect(control).to_be_in_viewport()
+        box = control.bounding_box()
+        assert abs(box["x"] - left["x"]) < 2 and box["y"] + box["height"] <= above, (preset, name, box)
+        above = box["y"]
+    page.screenshot(path=folder / f"{preset}-controls.png")
+    button(page, "Reading mode").click()
+    expect(button(page, "Focus")).to_have_count(0)
+    button(page, "More").click()
+    for name in ("Ask", "X-Ray", "Contents", "Find in book"):
+        expect(button(page, name)).to_be_in_viewport()
+    page.wait_for_timeout(350)
+    page.screenshot(path=folder / f"{preset}-more.png")
+    page.keyboard.press("Escape")
+    expect(button(page, "Contents")).to_have_count(0)
+    resting()
+
+
 def inspect_controls(page, folder, preset, width, height, phone):
-    # This check turns on the accessibility tree, as a screen reader does. An upright phone then keeps its controls.
-    kept = phone and width < height
+    if phone and width < height:
+        return inspect_corners(page, folder, preset, width, height)
     # A phone on its side keeps only Display while its controls are hidden.
-    resting = "Display" if phone and not kept else "Contents"
+    resting = "Display" if phone else "Contents"
+    if phone:
+        # Turned from upright, it arrives with the controls still showing.
+        expect(button(page, "More")).to_be_in_viewport(timeout=15000)
+        page.touchscreen.tap(width / 2, height * .4)
     expect(button(page, resting)).to_be_in_viewport(timeout=15000)
-    if kept:
-        expect(button(page, "More")).to_be_in_viewport()
-    else:
-        expect(button(page, "More")).to_have_count(0)
+    expect(button(page, "More")).to_have_count(0)
     page.screenshot(path=folder / f"{preset}.png")
     pointer = page.touchscreen.tap if phone else page.mouse.click
     pointer(width / 2, height * .4)
@@ -59,8 +106,7 @@ def inspect_controls(page, folder, preset, width, height, phone):
     page.screenshot(path=folder / f"{preset}-controls.png")
     button(page, "Page").click()
     expect(button(page, "Focus")).to_have_count(0)
-    if not kept:
-        expect(button(page, "More")).to_have_count(0)
+    expect(button(page, "More")).to_have_count(0)
     expect(button(page, resting)).to_be_in_viewport()
 
 
@@ -72,7 +118,7 @@ def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
         pointer(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
 
     if enter:
-        expect(button(page, "Contents")).to_be_in_viewport(timeout=15000)
+        expect(place(page) if phone and width < height else button(page, "Contents")).to_be_in_viewport(timeout=15000)
         page.wait_for_timeout(650)
         pointer(width / 2, height * .4)
         reading_modes(page)
@@ -84,10 +130,15 @@ def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
     page.wait_for_timeout(650)
     box = button(page, "Play").bounding_box()
     assert abs(box["x"] + box["width"] / 2 - width / 2) < 3, (preset, box)
-    for name in ("More", "Back a sentence", "Ahead a sentence", "Contents"):
-        expect(button(page, name)).to_be_in_viewport()
-    for name in ("Playback speed", "Reading position"):
-        expect(page.get_by_role("slider", name=name)).to_be_in_viewport()
+    if phone and width < height:
+        for name in ("Close book", "Add bookmark", "Reading mode Focus", "Playback speed, 350 wpm", "More"):
+            expect(button(page, name)).to_be_in_viewport()
+        expect(place(page)).to_be_in_viewport()
+    else:
+        for name in ("More", "Back a sentence", "Ahead a sentence", "Contents"):
+            expect(button(page, name)).to_be_in_viewport()
+        for name in ("Playback speed", "Reading position"):
+            expect(page.get_by_role("slider", name=name)).to_be_in_viewport()
     page.screenshot(path=folder / f"{preset}.png")
     if play:
         tap(button(page, "Play"))
@@ -159,7 +210,7 @@ def inspect(browser, folder, *, phone, details, library, reader, search, noteboo
                 print(preset, "Focus passed", flush=True)
                 continue
             if reader:
-                expect(button(page, "Contents")).to_be_visible(timeout=15000)
+                expect(place(page) if phone and width < height else button(page, "Contents")).to_be_visible(timeout=15000)
                 page.wait_for_timeout(850)
                 inspect_controls(page, folder, preset, width, height, phone)
                 assert not errors, errors

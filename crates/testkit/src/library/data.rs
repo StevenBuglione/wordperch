@@ -261,7 +261,11 @@ pub fn series() -> Vec<Series> {
 
 #[must_use]
 pub fn visible(account: &Account) -> Vec<Series> {
-    series()
+    seen_by(account, series())
+}
+
+pub(crate) fn seen_by(account: &Account, series: Vec<Series>) -> Vec<Series> {
+    series
         .into_iter()
         .filter(|s| {
             account.sections.contains(&s.section) && account.age_limit.is_none_or(|limit| s.age_rating <= limit)

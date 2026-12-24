@@ -14,7 +14,7 @@ void main() {
       () async {
         final source = await File(path).readAsString();
         final pattern = RegExp(
-          r'"(\^\(alerts[^"]+\$)"',
+          r'"(\^\([^"]*alerts[^"]+\$)"',
         ).allMatches(source).single.group(1)!;
         final permitted = RegExp(pattern);
         final unsupported = <String>[];
