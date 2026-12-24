@@ -87,7 +87,7 @@ impl Harnesses for Shelved {
             if let Ok(ready) = host.harness(program).await {
                 return Ok(ready);
             }
-            self.install(host, program).await?;
+            Box::pin(self.install(host, program)).await?;
             host.harness(program).await
         })
     }
