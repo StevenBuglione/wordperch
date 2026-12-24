@@ -12,6 +12,7 @@
 | Size | Originals of any format may be up to 512 MiB, kept and backed up as EPUBs and PDFs are; EPUBs and PDFs still stop at 32 MiB. An issue has at most 2,000 pages of up to 64 MiB each and 120 megapixels each (`comic_page_limit`). |
 | 7z and RAR | These can't be read at one page without unpacking everything before it, so preparing the issue also keeps each page's bytes under `staging/pages/<digest>/src/`. A CBZ is read in place. |
 | Catalog | Books whose files are `.cbz`, `.cb7`, `.cbr`, `.zip`, `.7z` or `.rar` count as readable. |
+| Chapter names | A page's `Bookmark` in ComicInfo.xml names that page. See [Chapter names](chapter-names.md). |
 | Layout | `ReadingCopy.layout` and `DisplayBookOpen.layout` are `comic`. `PdfLayout` adds `comic`, `direction` (`ltr` or `rtl`), and the ComicInfo `series` and `number`. |
 
 ### Refusals
