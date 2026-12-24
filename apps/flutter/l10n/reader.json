@@ -6834,5 +6834,21 @@
   "pagesWaySampleTwoName": {
     "en": "Your own words",
     "es": "Tus propias palabras"
+  },
+  "clientSavingPercent": {
+    "en": "Saving… %1$s%",
+    "es": "Guardando… %1$s %"
+  },
+  "clientRemovedHere": {
+    "en": "Removed from this device.",
+    "es": "Se quitó de este dispositivo."
+  },
+  "clientReadWithoutServer": {
+    "en": "Read without your server.",
+    "es": "Léelo sin tu servidor."
+  },
+  "clientRemoveDownload": {
+    "en": "Remove download",
+    "es": "Quitar la descarga"
   }
 }
