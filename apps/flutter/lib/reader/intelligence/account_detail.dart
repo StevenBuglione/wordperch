@@ -10,12 +10,31 @@ import '../account_controls.dart' show confirmChange;
 import '../chat/terms.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../library_session.dart';
 import '../panel_row.dart';
+import '../settings/heading.dart';
 import 'account_question.dart';
 import 'consent.dart';
 import 'model_controls.dart';
 import 'phone_account.dart';
 import 'sign_in.dart';
+
+Future<bool> openAiAccount(
+  BuildContext context,
+  LibrarySession session,
+  String id,
+) async {
+  final store = AiAccounts(session.api, session.reader.id);
+  final list = await store.list();
+  if (!context.mounted || ModalRoute.isCurrentOf(context) == false) return true;
+  final account = list.find(id);
+  if (account == null || !list.personal || !account.available) return false;
+  await openPreference<void>(
+    context,
+    AccountDetail(store, id, session.reader.name, list),
+  );
+  return true;
+}
 
 class AccountDetail extends StatefulWidget {
   const AccountDetail(

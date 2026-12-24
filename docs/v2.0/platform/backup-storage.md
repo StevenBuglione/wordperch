@@ -70,7 +70,7 @@ As a last guard, the plugin host lets the storage plugin touch only the one file
 
 ## The storage contract
 
-Storage is a plugin contract, `backup-storage`, new in plugin API 2.3. S3 is its first plugin and is built into the server from [`plugins/s3-storage`](../../../plugins/s3-storage). WordPerch keeps everything that matters for safety: the schedule, the encryption, the checks, which copies to keep, and the restore.
+Storage is a plugin contract, `backup-storage`, new in plugin API 2.3. S3 is its first plugin, [`plugins/s3-storage`](../../../plugins/s3-storage). It comes with the server on the [shelf](plugin-marketplace.md#the-shelf) and is an ordinary plugin: installed, turned off, updated and removed under Plugins ([#349](https://github.com/StevenBuglione/wordperch/issues/349)). WordPerch keeps everything that matters for safety: the schedule, the encryption, the checks, which copies to keep, and the restore.
 
 | A storage plugin does | WordPerch does |
 |---|---|
@@ -95,6 +95,9 @@ To write one, run `wordperch-plugin new backup-storage my-storage` and follow th
 | A file comes back changed | The storage gave back something else than was sent | Doesn't write the record, deletes nothing and starts again in an hour |
 | A copy is damaged, incomplete or from a newer WordPerch when it is restored | Why, and that nothing was restored | Changes nothing on the server and removes what it fetched |
 
+| The S3 storage plugin is turned off or removed | Under Copies elsewhere: it is turned off or isn't installed, new backups aren't being copied, and the copies already made stay | Skips copying without a problem or an alert, because the owner chose this. Keeps the storage's details, its key and the copies. Copies again once the plugin is back |
+| The plugin is blocked, or can't start | The same place says so, and an alert once it has lasted a day | Tries again every hour |
+
 Copying never delays the local backup, and the local backup stays whatever happens to its copy.
 
 **A limit to know.** Every night the server compares the size of each book in the storage with what it sent, and reads back only what is new. If a service damaged a book it had already kept, without changing its size, that shows when a copy is restored. The restore then refuses the copy and changes nothing.
@@ -102,6 +105,8 @@ Copying never delays the local backup, and the local backup stays whatever happe
 ## Setting it up, copying and restoring
 
 The routes are under `/api/v2/admin/backup-storage`. All need the owner's signed-in session: an API key isn't enough, because the replies and requests carry keys.
+
+The storage plugin has to be running first. Without it, `PUT`, `find` and `restore` answer `storage_plugin_needed`, and `GET /admin/backups` names it in `storagePlugin`. Stopping and forgetting the storage work without it.
 
 1. **`PUT`** takes the address, the bucket, the region and the key. The region may be left out, and is then read from the address or is `us-east-1`. The server writes, reads and deletes a small test file first, and saves nothing if that fails. The first time, the reply holds the recovery key. That is the only time it leaves the server.
 2. **`POST /confirm`** takes the key's last four characters, so nobody turns this on without having written the key down. Copying starts then, from the newest local backup, or a new one if that is more than a day old.
@@ -117,6 +122,7 @@ On a new server, people sign in again with the passwords they had. The owner is 
 
 The owner finds this in **Settings → Backups → Copies elsewhere**. Only phones show it so far.
 
+- **The plugin comes first.** If S3 storage isn't installed, **Copy backups to storage** and **Restore from storage** show what it can see and offer **Install and continue**. The form follows at once. If it is turned off, they offer to turn it on.
 - **Copy backups to storage** asks for the address, bucket, region and key. The region may stay empty. The form stays open with what was typed if the storage refuses it.
 - **The recovery key** comes next, in groups that read on from line to line. **I've saved it** asks for its last four characters. Closing the sheet early loses nothing but the key: the page then says **Finish setting up copies**, which takes the four characters or makes a new key.
 - **What went wrong** is also a sentence in [**Your server › Problems**](diagnostics.md#the-problems-page). No record holds the storage's secret or the recovery key, in development mode either.

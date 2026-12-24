@@ -7,6 +7,7 @@ use common::Lab;
 use serde_json::{Value, json};
 use wordperch_backup_storage_api::{Failure, Place, Storage, Upload, contract};
 use wordperch_plugins::PluginStorage;
+use wordperch_plugins_api::host::S3_STORAGE;
 use wordperch_testkit::s3::{BUCKET, KEY_ID, REGION, S3, SECRET, Trouble};
 
 const NAME: &str = "wordperch-backups/a/books/b";
@@ -34,8 +35,12 @@ struct Bench {
 
 async fn bench() -> Bench {
     let lab = Lab::new(|_| {});
+    lab.stock("s3-storage/s3-storage.wasm").await;
     let s3 = S3::start(&lab.dir.path().join("s3")).await.expect("a storage service");
-    let storage = lab.host.s3_storage(&place(s3.address())).await.expect("the S3 plugin");
+    let storage = lab
+        .host
+        .plugin_storage(S3_STORAGE, &place(s3.address()))
+        .expect("the S3 plugin");
     Bench { lab, s3, storage }
 }
 
@@ -61,7 +66,8 @@ async fn keeps_every_rule_on(server: &str) {
         secret: text("secret"),
     };
     let lab = Lab::new(|_| {});
-    let storage = lab.host.s3_storage(&place).await.expect("the S3 plugin");
+    lab.stock("s3-storage/s3-storage.wasm").await;
+    let storage = lab.host.plugin_storage(S3_STORAGE, &place).expect("the S3 plugin");
     contract::every_rule(&storage, 5 * 1024 * 1024).await;
 }
 
@@ -132,13 +138,17 @@ async fn what_goes_wrong_is_told_apart() {
             Failure::Unreachable,
         ),
     ] {
-        let storage = bench.lab.host.s3_storage(&place).await.expect("the S3 plugin");
+        let storage = bench
+            .lab
+            .host
+            .plugin_storage(S3_STORAGE, &place)
+            .expect("the S3 plugin");
         assert_eq!(storage.read(NAME, 0, 4).await, Err(expected.clone()));
         assert_eq!(storage.delete(NAME).await, Err(expected));
     }
     let wrong = elsewhere(|place| place.address = "ftp://example.com".to_owned());
     assert!(matches!(
-        bench.lab.host.s3_storage(&wrong).await,
+        bench.lab.host.plugin_storage(S3_STORAGE, &wrong),
         Err(Failure::Failed(_))
     ));
 }

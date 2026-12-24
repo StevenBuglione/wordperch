@@ -133,6 +133,62 @@
       "sees": [
         "The files in the folders you choose. It can't change them, and nothing leaves your server."
       ]
+    },
+    {
+      "id": "wordperch-kavita",
+      "file": "wordperch-kavita.wasm",
+      "category": "LIBRARIES",
+      "icon": "kavita",
+      "name": "Kavita",
+      "summary": "Read the books on your Kavita server",
+      "gets": [
+        "Your Kavita library beside your other books",
+        "Each reader sees what their own Kavita account allows"
+      ],
+      "know": [
+        "It works with Kavita 0.9.1.4 and needs an administrator's API key from it.",
+        "Add the library under Libraries once this is installed."
+      ],
+      "sees": [
+        "The books, covers and reading lists on the Kavita server you connect"
+      ]
+    },
+    {
+      "id": "s3-storage",
+      "file": "s3-storage.wasm",
+      "category": "OTHER",
+      "icon": "s3_storage",
+      "name": "S3 storage",
+      "summary": "Keeps encrypted copies of your backups away from home",
+      "gets": [
+        "A copy of every new backup in Amazon S3 or a compatible storage service",
+        "A way back if the server is lost"
+      ],
+      "know": [
+        "You need a bucket and a key from your storage provider, who may charge for it.",
+        "Set it up under Backups, in Copies elsewhere."
+      ],
+      "sees": [
+        "Encrypted copies of the server's backups. Only your recovery key opens them."
+      ]
+    },
+    {
+      "id": "wordperch-realtime",
+      "file": "wordperch-realtime.wasm",
+      "category": "VOICES",
+      "icon": "voice_service",
+      "name": "Your own voice service",
+      "summary": "Talk about your books through a voice server you choose",
+      "gets": [
+        "Live voice conversations about what you're reading"
+      ],
+      "know": [
+        "You need a voice server of your own, or an account with a compatible voice service.",
+        "Enter its address and key under Live voice."
+      ],
+      "sees": [
+        "What you say or type, and the passage on your screen"
+      ]
     }
   ]
 }

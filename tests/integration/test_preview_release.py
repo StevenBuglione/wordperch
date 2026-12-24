@@ -23,6 +23,10 @@ class PreviewServer(unittest.TestCase):
             self.preview = runpy.run_path(str(ROOT / "tools/release/preview"))
         self.store = self.root / "store"
         self.store.mkdir()
+        self.shelf = self.store / "share/wordperch/shelf"
+        self.shelf.mkdir(parents=True)
+        (self.shelf / "shelf.json").write_text('{"format": 1, "items": [{"id": "lab", "file": "lab.wasm"}]}')
+        (self.shelf / "lab.wasm").write_bytes(b"\0asm synthetic plugin")
 
     def release(self, number, server=True):
         folder = self.root / "releases" / str(number)
@@ -46,6 +50,17 @@ class PreviewServer(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "pass --server rust"):
                 package(self.root / "releases/5", "keep", self.release(4, server=False))
             self.assertEqual(1, kept.call_count)
+
+    def test_a_server_without_its_whole_plugin_shelf_is_never_packaged(self):
+        package = self.preview["package_server"]
+        with patch.dict(package.__globals__, keep_store_path=lambda link, target: link.symlink_to(target)):
+            for number, gone in ((3, self.shelf / "lab.wasm"), (4, self.shelf / "shelf.json")):
+                gone.unlink()
+                dest = self.root / f"releases/{number}"
+                dest.mkdir(parents=True)
+                with self.assertRaisesRegex(SystemExit, "doesn't have all its plugins"):
+                    package(dest, "keep", self.release(number + 10))
+                self.assertFalse((dest / "server").exists())
 
     def test_ai_programs_get_the_previews_own_podman_or_none(self):
         package = self.preview["package_server"]

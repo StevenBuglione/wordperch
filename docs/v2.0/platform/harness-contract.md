@@ -135,6 +135,22 @@ The version in the status must be the one in `supply`. Another version ends the 
 its microphone is silent. The reader interrupts by tapping. A program that asks for a permission is stopped, because
 nobody can answer it.
 
+**A state a start passes through.** A program may report `authenticating` for a moment at every start, while it reads its
+saved sign-in. The server, not the plugin, decides when that means signed out, because a translator has no clock. It keeps
+the state from the translator and passes it on only when it has lasted 15 seconds, or when the program never gets ready
+while it is in it. The installed helper gives up after `patienceSeconds` of a still screen, which can come first. During a
+talk the state ends nothing by itself: the translator hears of it when voice ends. Any other unknown state is waited for
+in the same way as before, until the helper gives up. A plugin may list `authenticating` as signed out.
+
+**What the log shows.** Every start writes its steps to the server's log with the seconds since the program started, as
+`a step of a terminal's voice`: each state, page, key press, voice on, microphone and speaker opened, the reader's first
+sound, the first words and the program's first sound. A failure is the last step. Only names are written, never the
+program's report, its screen or the conversation. A state that isn't a plain name is logged as `unnamed`.
+
+The server adds the refusals it knows to the manifest's `phrases.refused` and logs them as `failed refused` with a name:
+`account_or_plan`, `location`, `live_mode_unavailable`, `microphone`, `speaker` or `conversation_not_started`. They are
+`SENTENCES` in `crates/intelligence/src/harness/starting.rs`. A plugin can list its own, which are logged as `other_words`.
+
 The SDK's `Call<T: Talker>` is the translator for this format. A plugin adds only what the program's states and
 transcript lines mean.
 

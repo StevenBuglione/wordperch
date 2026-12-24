@@ -80,9 +80,7 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::ForgetDiagnostics => forget_diagnostics(),
         Line::Usage => Err(USAGE.to_owned()),
         Line::Verify(source) => snapshot::verify(&source).map(|m| Some(m.to_line())).map_err(said),
-        Line::Restore(source, target) => snapshot::restore(&source, &target, wordperch_store::migrations())
-            .map(|m| Some(m.to_line()))
-            .map_err(said),
+        Line::Restore(source, target) => restore(&source, &target),
         Line::Create(target) => backup(&target, false),
         Line::CreateWithOriginals(target) => backup(&target, true),
         Line::Claim => issue(false),
@@ -92,6 +90,20 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::InitKey => init_key(std::env::var_os("WORDPERCH_KEY_FILE")).map(|()| None),
     };
     finish(answer)
+}
+
+fn restore(source: &Path, target: &Path) -> Result<Option<String>, String> {
+    let manifest = snapshot::restore(source, target, wordperch_store::migrations()).map_err(said)?;
+    let told = match crate::restored::note(target, &crate::restored::How::ByCommand) {
+        Ok(found) => crate::restored::words(&found),
+        Err(error) => vec![format!(
+            "The backup is restored. Which plugins it used couldn't be read ({error}), so check Plugins after WordPerch starts."
+        )],
+    };
+    for line in told {
+        drop(writeln!(io::stderr(), "{line}"));
+    }
+    Ok(Some(manifest.to_line()))
 }
 
 fn finish(answer: Result<Option<String>, String>) -> ExitCode {

@@ -8,6 +8,7 @@ import 'i18n/language.dart';
 import 'listen_controller.dart';
 import 'listen_options.dart';
 import 'listening_timeline.dart';
+import 'live/clear.dart';
 import 'page_modes.dart';
 
 class ListeningControls extends StatelessWidget {
@@ -199,15 +200,17 @@ class ListeningControls extends StatelessWidget {
         if (!compact) SizedBox(height: gapY * .46),
         reveal(
           .47,
-          ListeningTimeline(
-            p,
-            key: ObjectKey(p.track),
-            portrait: portrait,
-            height: portrait || d.short || d.sidePanels && compact
-                ? 44
-                : compact
-                ? 30
-                : 40,
+          KeepWhole(
+            child: ListeningTimeline(
+              p,
+              key: ObjectKey(p.track),
+              portrait: portrait,
+              height: portrait || d.short || d.sidePanels && compact
+                  ? 44
+                  : compact
+                  ? 30
+                  : 40,
+            ),
           ),
         ),
         SizedBox(height: gapY),

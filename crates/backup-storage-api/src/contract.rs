@@ -9,7 +9,7 @@ use crate::{FOLDER, Failure, Storage, Upload};
 pub use choices::{
     a_changed_key_keeps_the_copies_and_another_bucket_starts_over,
     a_new_recovery_key_replaces_the_old_one_once_it_is_confirmed,
-    nothing_is_copied_until_the_recovery_key_is_confirmed,
+    a_restore_without_storage_says_so_until_it_is_set_up_again, nothing_is_copied_until_the_recovery_key_is_confirmed,
 };
 
 fn named(name: &str) -> String {
@@ -157,6 +157,11 @@ pub async fn every_rule(storage: &dyn Storage, part: usize) {
 #[macro_export]
 macro_rules! backup_storage_choices_contract {
     ($db:ty, $choices:ty, $fresh:expr) => {
+        #[test]
+        fn a_restore_without_storage_says_so_until_it_is_set_up_again() {
+            $crate::contract::a_restore_without_storage_says_so_until_it_is_set_up_again::<$db, $choices>(&$fresh);
+        }
+
         #[test]
         fn nothing_is_copied_until_the_recovery_key_is_confirmed() {
             $crate::contract::nothing_is_copied_until_the_recovery_key_is_confirmed::<$db, $choices>(&$fresh);

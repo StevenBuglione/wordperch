@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/ai_accounts.dart';
 import '../../data/free_models.dart';
 import '../../data/remote.dart';
 import '../../data/spending.dart';
@@ -54,17 +53,7 @@ Future<void> reviewJob(
       }
       return;
     case JobFix.account:
-      final store = AiAccounts(api, reader);
-      final list = await store.list();
-      if (!context.mounted || ModalRoute.isCurrentOf(context) != true) return;
-      final account = list.find(job!.account!);
-      if (account != null && list.personal && account.available) {
-        await openPreference<void>(
-          context,
-          AccountDetail(store, account.id, session.reader.name, list),
-        );
-        return;
-      }
+      if (await openAiAccount(context, session, job!.account!)) return;
     case JobFix.settings:
     case null:
       break;

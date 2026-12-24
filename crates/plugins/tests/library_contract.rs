@@ -5,8 +5,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::Value;
+use wasmtime::component::Component;
 use wordperch_library_provider_api::{LibraryFailure, LibraryProvider};
-use wordperch_plugins::library_provider::{Refused, Upstream, WasmLibraryProvider};
+use wordperch_plugins::library_provider::{Refusal as LoadRefusal, Refused, Upstream, WasmLibraryProvider};
 use wordperch_testkit::library::data::READER;
 use wordperch_testkit::library::{ContractIds, ContractUpstream, Refusal, Subject};
 
@@ -31,12 +32,14 @@ impl Upstream for Service {
     }
 }
 
+fn opened(name: &str, service: &Arc<ContractUpstream>) -> Result<WasmLibraryProvider, LoadRefusal> {
+    let engine = wordperch_plugins::engine::ticking().expect("an engine");
+    let component = Component::new(&engine, component(name)).expect("a component");
+    WasmLibraryProvider::new(engine, &component, Arc::new(Service(Arc::clone(service))))
+}
+
 fn provider(service: &Arc<ContractUpstream>) -> WasmLibraryProvider {
-    WasmLibraryProvider::new(
-        &component("hello-library-contract"),
-        Arc::new(Service(Arc::clone(service))),
-    )
-    .expect("a library provider")
+    opened("hello-library-contract", service).expect("a library provider")
 }
 
 wordperch_testkit::library_contract!(ContractIds::Numbers, async {
@@ -61,7 +64,6 @@ async fn an_unreachable_library_is_unavailable_and_never_shows_the_credential() 
 #[test]
 fn a_component_that_imports_beyond_the_world_is_refused() {
     let service = Arc::new(ContractUpstream::new());
-    let refused = WasmLibraryProvider::new(&component("hello-library"), Arc::new(Service(service)))
-        .expect_err("hello-library is a plugin, not a library provider");
+    let refused = opened("hello-library", &service).expect_err("hello-library is a plugin, not a library provider");
     assert!(refused.to_string().contains("imports"), "{refused}");
 }

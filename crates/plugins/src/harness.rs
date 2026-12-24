@@ -13,7 +13,7 @@ mod convert;
 mod shipped;
 
 pub(crate) use shipped::loaded;
-pub use shipped::{Installed, Shelved, realtime};
+pub use shipped::{Installed, Shelved};
 
 mod world {
     wasmtime::component::bindgen!({
@@ -101,14 +101,7 @@ impl std::fmt::Debug for Translator {
 }
 
 impl Translator {
-    pub fn new(bytes: &[u8], bounds: Bounds) -> Result<Self, Refusal> {
-        let refused = |error: wasmtime::Error| Refusal(error.to_string());
-        let engine = crate::engine::engine().map_err(refused)?;
-        let component = crate::engine::compile(&engine, bytes).map_err(refused)?;
-        Self::of(engine, &component, bounds)
-    }
-
-    pub(crate) fn of(engine: Engine, component: &Component, bounds: Bounds) -> Result<Self, Refusal> {
+    pub fn of(engine: Engine, component: &Component, bounds: Bounds) -> Result<Self, Refusal> {
         let refused = |error: wasmtime::Error| Refusal(error.to_string());
         let imports: Vec<String> = component
             .component_type()
@@ -120,7 +113,6 @@ impl Translator {
         }
         let pre: InstancePre<State> = Linker::new(&engine).instantiate_pre(component).map_err(refused)?;
         let pre = HarnessPluginPre::new(pre).map_err(refused)?;
-        crate::engine::tick(&engine, "harness-epoch");
         Ok(Self { engine, pre, bounds })
     }
 

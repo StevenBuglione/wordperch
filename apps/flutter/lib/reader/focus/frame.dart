@@ -11,6 +11,7 @@ import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../live/clear.dart';
 import '../page_heading.dart';
 import '../page_icons.dart';
 import '../page_timeline.dart';
@@ -52,6 +53,8 @@ class _FocusFrameState extends State<FocusFrame> {
   final preview = ValueNotifier<double?>(null);
   bool hidden = false, rulerShown = false;
   final speedKey = GlobalKey();
+  final controlsHeight = ValueNotifier(0.0);
+  final headingHeight = ValueNotifier(0.0);
   void rulerChanged(bool shown) {
     if (mounted) setState(() => rulerShown = shown);
   }
@@ -61,6 +64,8 @@ class _FocusFrameState extends State<FocusFrame> {
   @override
   void dispose() {
     preview.dispose();
+    controlsHeight.dispose();
+    headingHeight.dispose();
     super.dispose();
   }
 
@@ -327,13 +332,15 @@ class _FocusFrameState extends State<FocusFrame> {
                     ],
                   ),
                 underRuler(
-                  PageTimeline(
-                    r,
-                    foreground: readableInk(progress, background),
-                    showLabel: elapsed,
-                    toggleInfo: toggle,
-                    hideInfo: hide,
-                    onPreview: (v) => preview.value = v,
+                  KeepWhole(
+                    child: PageTimeline(
+                      r,
+                      foreground: readableInk(progress, background),
+                      showLabel: elapsed,
+                      toggleInfo: toggle,
+                      hideInfo: hide,
+                      onPreview: (v) => preview.value = v,
+                    ),
                   ),
                 ),
                 if (stacked) ...[
@@ -365,6 +372,9 @@ class _FocusFrameState extends State<FocusFrame> {
                 child: FocusStage(
                   r,
                   preview: preview,
+                  controls: controlsHeight,
+                  heading: headingHeight,
+                  beneath: bottom,
                   toggle: () {
                     if (hidden) {
                       setState(() => hidden = false);
@@ -405,13 +415,23 @@ class _FocusFrameState extends State<FocusFrame> {
                                 : compact || short
                                 ? 8
                                 : 20,
-                            child: mobile ? header : dismissible(header),
+                            child: KeepClear(
+                              child: Measured(
+                                headingHeight,
+                                child: mobile ? header : dismissible(header),
+                              ),
+                            ),
                           ),
                           Positioned(
                             left: margin,
                             right: margin,
                             bottom: bottom,
-                            child: dismissible(controls),
+                            child: KeepClear(
+                              child: Measured(
+                                controlsHeight,
+                                child: dismissible(controls),
+                              ),
+                            ),
                           ),
                         ],
                       ),

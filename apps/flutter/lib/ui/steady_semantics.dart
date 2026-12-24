@@ -19,13 +19,18 @@ base class _SteadyOwner extends PipelineOwner {
   _SteadyOwner() : super(onSemanticsUpdate: (_) {});
   int finishedAgain = 0;
 
+  void _start(RenderObject? part) {
+    part?.markNeedsSemanticsUpdate();
+    part?.visitChildren(_start);
+  }
+
   @override
   void flushSemantics() {
     try {
       super.flushSemantics();
     } on TypeError {
       finishedAgain++;
-      visitChildren((view) => view.rootNode?.markNeedsSemanticsUpdate());
+      visitChildren((view) => _start(view.rootNode));
       super.flushSemantics();
     }
   }

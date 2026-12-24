@@ -30,12 +30,14 @@ See docs/contributing/parallel-work.md.
 """
 import argparse
 import contextlib
+import fcntl
 import importlib.machinery
 import importlib.util
 import os
 import re
 import secrets
 import shlex
+import signal
 import socket
 import socketserver
 import subprocess
@@ -110,13 +112,14 @@ def apart(m, command):
     return shlex.join([*box, "bash", "-c", command])
 
 
-def limited(m, command, tty=False):
+def limited(m, command, tty=False, unit=None):
     """The shell command that runs `command` under the machine's limits.
 
     Each job is a systemd scope with its own memory ceiling and no swap, inside one slice that caps every WordPerch
     job together. At the ceiling the kernel kills the largest process and OOMPolicy=continue leaves the rest of the
-    job running, so the runaway test fails and the checks after it still report. A Mac has no systemd and runs the
-    command as it is. A Linux machine that can't set the limits refuses the job.
+    job running, so the runaway test fails and the checks after it still report. The job as a whole never passes then:
+    a program that lost a process can still end with 0. A Mac has no systemd and runs the command as it is. A Linux
+    machine that can't set the limits refuses the job. `unit` names the scope, so stopped() can end it.
     """
     if m.get("memory_tmp"):
         # A new WordPerch database waits for the disk well over a hundred times, which takes many seconds on a busy
@@ -139,13 +142,15 @@ def limited(m, command, tty=False):
     refuse = "This machine can't limit a job's memory (systemd 254 or later with a user session is needed), so nothing ran."
     late = f"Stopped: the job ran longer than {minutes} minutes (job_minutes in the inventory)."
     short = f"Stopped at the memory limit ({memory} for one job, {ALL_MEMORY} for all of them). Processes stopped: "
+    unsure = "The command ended with 0, but it lost processes, so this doesn't count as a pass. Run it again."
     events = "/sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/memory.events"
     watched = (f"bash -c {shlex.quote(command)}; code=$?; killed=$(awk '$1==\"oom_kill\"{{print $2}}' {events}); "
-               f"[ \"${{killed:-0}}\" = 0 ] || echo {shlex.quote(short)}\"$killed\" >&2; exit $code")
+               f"[ \"${{killed:-0}}\" = 0 ] || {{ echo {shlex.quote(short)}\"$killed\" >&2; "
+               f"[ $code -ne 0 ] || {{ echo {shlex.quote(unsure)} >&2; code=98; }}; }}; exit $code")
     inner = f"bash -c {shlex.quote(watched)}"
     return (f"if [ \"$(uname -s)\" != Linux ]; then bash -c {shlex.quote(command)}; exit; fi; "
             f"{{ {cap} && {scope} true; }} || {{ echo {shlex.quote(refuse)} >&2; exit 96; }}; "
-            f"{scope} {clock} {inner}; code=$?; "
+            f"{scope}{f' --unit={unit}' if unit else ''} {clock} {inner}; code=$?; "
             f"[ $code -ne 124 ] || echo {shlex.quote(late)} >&2; exit $code")
 
 
@@ -223,8 +228,20 @@ def relayed(m, slot=0):
     return f"{port}:127.0.0.1:{server.server_address[1]}", env
 
 
+def stopped(there, unit):
+    """End everything a job still runs on its machine. Closing the connection alone leaves its processes there."""
+    end = f"command -v systemctl >/dev/null || exit 0; systemctl --user stop {unit}.scope 2>/dev/null; true"
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        subprocess.run([*there, f"bash -c {shlex.quote(end)}"], stdin=subprocess.DEVNULL, timeout=60)
+
+
 def execute(name, m, remote, stdin=None, wait=True):
-    """Run a shell command on the machine, with its relay and lock, and return the exit code."""
+    """Run a shell command on the machine, with its relay and lock, and return the exit code.
+
+    When this process is told to stop, or the connection drops, the job ends on the machine too.
+    """
+    for told in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(told, lambda number, _: sys.exit(128 + number))
     tty = ["-t"] if sys.stdout.isatty() and stdin is None else []
     slots, label = m.get("slots", 1), f"{m.get('ssh', 'here')}: {remote}"
     if slots == 1:
@@ -242,11 +259,15 @@ def execute(name, m, remote, stdin=None, wait=True):
         # It lasts as long as `cat` has input, so it also closes when this process is killed.
         tunnel = forward and subprocess.Popen([*SSH, "-o", "ExitOnForwardFailure=yes", "-R", forward, m["ssh"], "cat"],
                                               stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+        unit, code = f"wordperch-job-{secrets.token_hex(8)}", None
         try:
-            script = f"bash -lc {shlex.quote(TOOLS_ENV + env + limited(m, remote, tty=bool(tty)))}"
+            script = f"bash -lc {shlex.quote(TOOLS_ENV + env + limited(m, remote, tty=bool(tty), unit=unit))}"
             there = at(None) if m.get("local") else [*SSH, *tty, m["ssh"]]
-            return subprocess.run([*there, script], stdin=stdin).returncode
+            code = subprocess.run([*there, script], stdin=stdin).returncode
+            return code
         finally:
+            if code in (None, 255):
+                stopped(at(None) if m.get("local") else [*SSH, m["ssh"]], unit)
             if tunnel:
                 tunnel.terminate()
                 tunnel.wait()
@@ -304,6 +325,62 @@ def forget(target, where, files):
     subprocess.run([*at(target), f"cat > {shlex.quote(where)}/{MANIFEST}"], input=b"\0".join(sorted(now)), check=True)
 
 
+CHECKOUT = ".wordperch-remote-checkout"
+
+
+def building(target, where):
+    """Whether a process on that machine still works in the folder, also one whose connection here is gone."""
+    folder = shlex.quote(where)
+    look = (f"mkdir -p {folder} && (cd {folder} && pwd -P) && if [ -d /proc/self ]; then readlink /proc/[0-9]*/cwd; "
+            "else lsof -a -u \"$(id -u)\" -d cwd -Fn | sed -n 's/^n//p'; fi 2>/dev/null; true")
+    root, *cwds = subprocess.run([*at(target), look], text=True, capture_output=True, check=True).stdout.splitlines() or [""]
+    # The shell that looks is always in the answer itself, so an empty one means the machine couldn't tell.
+    return not root or not cwds or any(cwd == root or cwd.startswith(root + "/") for cwd in cwds)
+
+
+@contextlib.contextmanager
+def claimed(name, target, where):
+    """Keep the folder for this checkout while a job of it is sent, waits or runs. Stops when it is another's.
+
+    The folder is named only after the checkout's own folder. Two checkouts with the same name would mix their files
+    there, and each would test part of the other's work, so the folder keeps the name of the checkout it belongs to.
+    A checkout deleted from this computer gives its folder up, with the builds in it, once nothing of it runs.
+    """
+    here = socket.gethostname()
+    mine = f"{here}:{REPO.resolve()}"
+    mark = f"{shlex.quote(where)}/{CHECKOUT}"
+
+    def owner():
+        return subprocess.run([*at(target), f"cat {mark} 2>/dev/null; true"], text=True, capture_output=True, check=True).stdout.strip()
+
+    LOCK.LOCKS.mkdir(parents=True, exist_ok=True)
+    with open(LOCK.LOCKS / f"folder-{name}-{REPO.name}.lock", "a+") as use:
+        # Jobs of one checkout share the lock. Only a folder nobody here uses can change hands.
+        try:
+            fcntl.flock(use, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            alone = True
+        except BlockingIOError:
+            fcntl.flock(use, fcntl.LOCK_SH)
+            alone = False
+        theirs = owner()
+        if theirs != mine:
+            machine, _, path = theirs.partition(":")
+            deleted = machine == here and not Path(path, ".git").exists()
+            if theirs and not deleted:
+                sys.exit(f"The builder folder {where} belongs to another checkout, {path} on {machine}, so nothing was sent. "
+                         "Rename this checkout's folder and try again.")
+            if not alone or building(target, where):
+                sys.exit(f"A job of {path or 'an unknown checkout'} still uses the builder folder {where}, so nothing was sent. "
+                         "Try again when it has ended, or rename this checkout's folder.")
+            # With noclobber, only one of two computers that start together can write its name in a new folder.
+            write = f"cat > {mark}" if theirs else f"(set -C; cat > {mark}) 2>/dev/null; true"
+            subprocess.run([*at(target), write], input=mine, text=True, check=True)
+            if owner() != mine:
+                sys.exit(f"Another computer just took the builder folder {where}, so nothing was sent.")
+        fcntl.flock(use, fcntl.LOCK_SH)
+        yield
+
+
 def run(arg):
     every = machines()
     m = every.get(arg.machine) or sys.exit(f"{arg.machine} isn't in {INVENTORY}")
@@ -326,7 +403,13 @@ def run(arg):
                            capture_output=True, check=True).stdout
     # Git still lists a file deleted here but not committed yet, and rsync stops on a file it can't find.
     files = b"".join(p + b"\0" for p in files.split(b"\0") if p and os.path.lexists(REPO / os.fsdecode(p)))
-    subprocess.run([*at(target), f"mkdir -p {shlex.quote(where)}"], check=True)
+    with claimed(arg.machine, target, where):
+        send(arg, m, target, where, far, over, files)
+
+
+def send(arg, m, target, where, far, over, files):
+    """Copy the files there, run the command and bring back what was asked for."""
+    command = arg.command
     subprocess.run(["rsync", "-a", "--from0", "--files-from=-", *over, "./", f"{far}{where}/"],
                    cwd=REPO, input=files, check=True)
     forget(target, where, files)

@@ -25,9 +25,10 @@ This page describes how the server behaves and why. For how to build and check i
 | `admin appoint [<reader>] [<phone>]` | Lets a reader's signed-in phone [become the admin](devices.md#becoming-the-admin-with-a-new-account) within an hour. It prints whom it chose and no secret |
 | `admin password [<username>]` | Asks for a new password for the admin's account, or the one named, and prints a new recovery code. Devices stay signed in and trusted |
 | `backup create <dir>`, `backup create-with-originals <dir>` | Writes a snapshot and prints its manifest as one line of JSON |
-| `backup verify <dir>`, `backup restore <dir> <dest>` | Checks a snapshot; restores it into a new folder |
+| `backup verify <dir>`, `backup restore <dir> <dest>` | Checks a snapshot; restores it into a new folder and says on standard error which plugins come back and which to install |
 | `backup export-since <snapshot> <writes.json>`, `backup import-writes <writes.json>` | Carries a reader's writes made after a snapshot onto a restored database |
 | `plugins install FILE --grant P,Q` | Installs a plugin package into a stopped server and approves exactly those permissions |
+| `plugins shelf` | Fails unless every plugin that ships with this build is beside it, complete and reviewed. The Nix build runs it |
 | `agents check` | Reports whether this host can run the configured agent programs, as one JSON line |
 | `diagnostics export <file.jsonl.gz>`, `diagnostics delete` | Writes the server's [records of its own errors and timings](diagnostics.md) to a new file, without reading content; deletes them all |
 | `relay` | Runs the push relay for Apple devices (see [Push](#push)) |
@@ -351,7 +352,7 @@ Plugins are WebAssembly components ([Plugins become WebAssembly components](#plu
 - **Imports** check their grant when called; an ungranted one traps. `http` needs a `network:` grant: `https` only, no credentials, a granted host, 1 MiB out, 4 MiB in, `User-Agent: WordPerch-plugin/<id>`, no redirects. `library` (with `library:read`) finds a book only when the server confirmed the reader's access to it recently.
 - **Signatures and registries** (`signing`, `registry`): plugins come from OCI registries, and the catalog and every package carry a cosign signature by a P-256 key the owner added ([decision record](plugin-registry.md)). Registries are read over `https`; a catalog is at most 1 MiB and 500 entries.
 - **Routes.** Admin's plugins and registries; the upload (`application/wasm` or `application/octet-stream`; a JAR gets 422 `invalid_plugin`, another type 415 `expected_plugin_package`, more than 64 MiB 413); endpoints under `/plugins/{id}/api/{path…}`; views (`wordperch_plugins::view`, checked against `tests/fixtures/plugins/views.json`); metadata suggestions; reading assistants in `GET /providers`; and hooks as automation targets. Script keys get 401 or 403 on every plugin route.
-- **`wordperch plugins install`** installs a package into a stopped server and approves exactly the listed permissions. A package already installed with the same digest and grants is left alone, so an owner's choice to turn it off stands.
+- **`wordperch plugins install`** installs a package into a stopped server and approves exactly the listed permissions. A package already installed with the same digest and grants is left alone, so an owner's choice to turn it off stands. Without `--grant`, what the owner allowed before stays allowed. A package that asks for more than that leaves the working version in place and says to review the update under Plugins.
 - **The SDK and kit.** `plugins/sdk/rust` (`wordperch-plugin`) and `plugins/sdk/library` (`wordperch-plugin-library`) with test hosts and contract tests, the `wordperch-plugin` command (`new`, `test`, `pack`, `check`, `catalog`), and `tools/plugin-kit` ([Plugin developer kit](plugin-kit.md)). Open Library (`plugins/open-library/openlibrary.wasm`) and the samples are built by `nix build .#plugin-fixtures` and recorded in `plugins/fixtures/SHA256SUMS`. Open Library caches an answer only after it parses.
 
 ## Decisions

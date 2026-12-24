@@ -188,6 +188,9 @@ func pitch(heard []float64) int {
 
 func (t *talker) answer(tone int, asked time.Duration) {
 	t.step("USER_INPUT", fmt.Sprintf("tone %d", tone/10*10))
+	if t.mode == "signs-in-again" {
+		t.status("authenticating")
+	}
 	t.mu.Lock()
 	t.turns++
 	t.speaking, t.cut = true, false
@@ -274,6 +277,11 @@ func main() {
 	} else if t.mode == "signed-out" {
 		t.show(2, "You are currently not signed in.")
 		t.status("authenticating")
+	} else if t.mode == "signs-in" {
+		t.status("initializing")
+		t.status("authenticating")
+		time.Sleep(time.Second)
+		t.status("idle")
 	} else if t.mode != "stateless" {
 		t.status("initializing")
 		t.status("idle")
