@@ -505,4 +505,8 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             r#"INSERT INTO book_edit VALUES('own-alice','entry-diary','title','"My Diary"','alice',1700006200)"#,
         ],
     ),
+    (
+        129,
+        &["INSERT INTO reader_original_cover VALUES('alice','harbor',1700005200)"],
+    ),
 ];

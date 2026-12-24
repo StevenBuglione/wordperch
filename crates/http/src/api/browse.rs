@@ -1,5 +1,8 @@
 mod authors;
+mod covers;
 mod cursor;
+mod facts;
+mod genres;
 mod live;
 pub(super) mod own;
 mod rank;
@@ -22,6 +25,7 @@ use serde_json::json;
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Query, View};
 use wordperch_library_api::catalog::states::BookState;
+use wordperch_library_api::home::cinema::Writer;
 use wordperch_library_api::shelves;
 use wordperch_library_api::shelves::JavaDouble;
 use wordperch_library_provider_api::AgeLimit;
@@ -32,10 +36,15 @@ use super::account::{Stop, early, ok, token};
 use super::catalog::{Reader, Upstream, combined, reader};
 use super::support::{error, query as param};
 use crate::Services;
-pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, authors};
+pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, authors, cover_authors};
+pub(super) use covers::{CoverRow, Picker, covers_asked, shelf_covers};
 pub(super) use cursor::MAX_CURSOR;
 use cursor::{CURSOR_SECONDS, MAX_ID, context, decode, encode, int_long, url_decoder};
-pub(super) use series::{SeriesGroup, app_series, missing, series, series_detail, series_groups, series_list};
+pub(super) use facts::add_own_facts;
+pub(super) use genres::genres;
+pub(super) use series::{
+    SeriesGroup, app_series, cover_series, missing, series, series_detail, series_groups, series_list,
+};
 use shelf::{Lists, Owner, Shelf, Shelving, rules_query, shelf_page, split};
 
 pub(super) fn provider_json<S: serde::Serializer>(id: &str, out: S) -> Result<S::Ok, S::Error> {
@@ -63,6 +72,14 @@ pub(super) struct Ask {
     sort: String,
     shelf: Option<String>,
     wpm: Option<i64>,
+    genre: Option<String>,
+    minutes: Minutes,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Minutes {
+    least: Option<i64>,
+    most: Option<i64>,
 }
 
 fn int(text: &str) -> Option<i64> {
@@ -100,10 +117,20 @@ fn shelf_ask(parts: &Parts) -> Option<Ask> {
         None => None,
         Some(w) => Some(int(&w).filter(|w| (60..=2400).contains(w))?),
     };
+    let minutes = |name: &str| match get(name) {
+        None => Some(None),
+        Some(value) => int(&value)
+            .filter(|minutes| (1..=MOST_MINUTES).contains(minutes))
+            .map(Some),
+    };
+    let genre = match get("genre") {
+        None => None,
+        Some(name) => Some(Some(name).filter(|name| !utf16::is_blank(name) && utf16::utf16_len(name) <= 100)?),
+    };
     let sorts: &[&str] = if shelf.is_some() {
-        &["added", "title", "author", "shelf"]
+        &["added", "title", "author", "shelf", "opened", "length"]
     } else {
-        &["added", "title", "author"]
+        &["added", "title", "author", "opened", "length"]
     };
     let sort = get("sort").unwrap_or_else(|| if shelf.is_some() { "shelf" } else { "added" }.into());
     if utf16::utf16_len(&query) > 100
@@ -120,20 +147,37 @@ fn shelf_ask(parts: &Parts) -> Option<Ask> {
         sort,
         shelf,
         wpm,
+        genre,
+        minutes: Minutes {
+            least: minutes("minMinutes")?,
+            most: minutes("maxMinutes")?,
+        },
     })
 }
 
+const MOST_MINUTES: i64 = 600_000;
+
 impl Ask {
+    fn needs_the_catalog(&self) -> bool {
+        let Minutes { least, most } = self.minutes;
+        self.genre.is_some() || least.is_some() || most.is_some() || matches!(self.sort.as_str(), "opened" | "length")
+    }
+
     fn scope(&self, bound: &str, source: &str) -> String {
         let or_null = |v: &Option<String>| v.clone().unwrap_or_else(|| "null".into());
-        format!(
+        let mut scope = format!(
             "{bound}{source}|{}|{}|{}|{}|{}",
             self.query,
             or_null(&self.author),
             or_null(&self.series),
             self.status,
             self.sort
-        )
+        );
+        let Minutes { least, most } = self.minutes;
+        if self.genre.is_some() || least.is_some() || most.is_some() {
+            scope.push_str(&format!("|{:?}|{least:?}|{most:?}|{:?}", self.genre, self.wpm));
+        }
+        scope
     }
 }
 
@@ -151,6 +195,18 @@ pub(super) struct ShelfBook {
     number: Option<JavaDouble>,
     year: Option<i32>,
     pub(super) status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    words: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rating: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    finished_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cover_state: Option<&'static str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    authors: Vec<Writer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    first_published: Option<i32>,
 }
 
 #[derive(Serialize)]
@@ -172,6 +228,39 @@ struct AgentBook<'a> {
 }
 
 impl ShelfBook {
+    pub(super) fn named(id: String, title: String, library: String) -> Self {
+        Self {
+            id,
+            title,
+            library,
+            author: None,
+            progress_percent: 0,
+            series: None,
+            series_id: None,
+            number: None,
+            year: None,
+            status: "unread",
+            words: None,
+            rating: None,
+            finished_at: None,
+            cover_state: None,
+            authors: Vec::new(),
+            first_published: None,
+        }
+    }
+
+    pub(super) fn known(mut self, book: Option<&Book>, state: Option<&BookState>) -> Self {
+        if let Some(book) = book {
+            self.author = book.author().map(str::to_owned);
+            self.words = Some(book.word_count).filter(|words| *words > 0);
+            self.authors = book_authors(&book.writers);
+        }
+        if let Some(state) = state {
+            self.progress_percent = state.percent;
+            self.status = state.status;
+        }
+        self
+    }
     pub(super) fn agent(&self) -> String {
         let book = AgentBook {
             id: &self.id,
@@ -200,6 +289,16 @@ impl ShelfBook {
     }
 }
 
+pub(super) fn book_authors(writers: &[(String, String)]) -> Vec<Writer> {
+    writers
+        .iter()
+        .map(|(id, name)| Writer {
+            id: wordperch_accounts_api::permissions::provider_id(id),
+            name: name.clone(),
+        })
+        .collect()
+}
+
 pub(super) fn shelf_book(book: &Book, libraries: &[(String, String)], state: Option<&BookState>) -> ShelfBook {
     ShelfBook {
         id: book.id.clone(),
@@ -215,6 +314,12 @@ pub(super) fn shelf_book(book: &Book, libraries: &[(String, String)], state: Opt
         number: book.number.map(JavaDouble),
         year: book.year,
         status: state.map_or("unread", |s| s.status),
+        words: Some(book.word_count).filter(|words| *words > 0),
+        rating: None,
+        finished_at: None,
+        cover_state: None,
+        authors: book_authors(&book.writers),
+        first_published: None,
     }
 }
 
@@ -300,6 +405,8 @@ pub(super) async fn app_shelf<S: Services>(
         sort: "added".into(),
         shelf: None,
         wpm: None,
+        genre: None,
+        minutes: Minutes::default(),
     };
     let shelf = any_shelf(api, reader, &ask, cursor, "").await?;
     Ok((shelf.books, shelf.next_cursor))
@@ -374,7 +481,7 @@ pub(super) async fn app_search<S: Services>(
     if !ready(api, reader, None).await? {
         return live_search(api, reader, text).await;
     }
-    Ok(super::search::search_for(api, reader, text).await?.books)
+    Ok(super::search::search_for(api, reader, text, None).await?.books)
 }
 
 pub(super) async fn live_search<S: Services>(

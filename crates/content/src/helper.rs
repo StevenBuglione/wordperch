@@ -67,6 +67,9 @@ pub enum Job {
         size: u32,
         output: PathBuf,
     },
+    CoverCheck {
+        path: PathBuf,
+    },
     Portrait {
         from: PathBuf,
         small: PathBuf,
@@ -97,6 +100,7 @@ pub enum JobResult {
     Comic(crate::comic::ComicBook),
     ComicPage(crate::pdf::DrawnPage),
     Audio(crate::audio::Answer),
+    Cover(crate::cover::Checked),
     Portrait {
         width: u32,
         height: u32,

@@ -11,6 +11,7 @@ use wordperch_library_api::{
     notes::Notes as _,
 };
 use wordperch_reading_api::evidence::Evidence as _;
+use wordperch_reading_api::marks::MarksCalls as _;
 use wordperch_reading_api::position::Position as _;
 use wordperch_study_api::enrichments::Enrichments as _;
 
@@ -24,6 +25,9 @@ use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Query};
 use wordperch_library_api::catalog::states;
 use wordperch_library_api::catalog::states::Summary;
+use wordperch_library_api::cover_checks::CoverChecks as _;
+use wordperch_library_api::first_published::FirstPublished as _;
+use wordperch_library_api::home::cinema::Writer;
 use wordperch_library_api::shelves::JavaDouble;
 use wordperch_store::{Error, now};
 
@@ -31,13 +35,14 @@ use super::super::Api;
 use super::super::account::Stop;
 use super::super::annotations::Borrowed;
 use super::super::book::{book_copy, closed};
-use super::super::browse::{ShelfBook, provider_json, shelf_book};
+use super::super::browse::{ShelfBook, add_own_facts, book_authors, provider_json, shelf_book};
 use super::super::catalog::Reader;
 use super::super::prepare;
 use super::names;
 use crate::Services;
 use notes::{note_card, study_notes};
 
+const FINISHED_PERCENT: i32 = 99;
 const PATIENCE: Duration = Duration::from_secs(3);
 
 #[derive(Serialize)]
@@ -59,8 +64,20 @@ pub(in crate::api) struct CinemaBook {
     minutes: Option<i32>,
     words_left: Option<i32>,
     words: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter_words_left: Option<i32>,
     loan: Option<Borrowed>,
     note: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rating: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    finished_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cover_state: Option<&'static str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    authors: Vec<Writer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    first_published: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) chapter_title: Option<String>,
 }
@@ -221,10 +238,11 @@ pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &
                     ..Query::default()
                 };
                 let rows = S::LibraryCatalogQuery::view_books(&view, db, &query)?.rows;
-                let shelf = rows
+                let mut shelf: Vec<ShelfBook> = rows
                     .iter()
                     .map(|r| shelf_book(r, &libraries, states.get(&r.id)))
                     .collect();
+                add_own_facts::<S>(db, &p, &mut shelf)?;
                 Ok((rows, shelf))
             })
         })
@@ -285,6 +303,7 @@ struct Opened {
     label: String,
     can_read: bool,
     about: Option<About>,
+    authors: Vec<Writer>,
 }
 
 async fn opened<S: Services>(
@@ -310,6 +329,7 @@ async fn opened<S: Services>(
         about: facts
             .map(|f| about_of_book(&f.book))
             .or_else(|| meta.as_ref().and_then(about_of_series::<S>)),
+        authors: facts.map_or_else(Vec::new, |facts| book_authors(&facts.book.writers)),
         title: own.title,
     })
 }
@@ -380,6 +400,16 @@ fn page<S: Services>(
             can_renew: !loan.renewed,
         });
     }
+    if let Some(verdict) = S::ReadingMarks::verdicts(tx, p, &[id])?.remove(id) {
+        let finished = book.progress_percent >= FINISHED_PERCENT || S::ReadingMarks::marks(tx, p, id)?.finished;
+        book.rating = verdict.rating;
+        book.finished_at = verdict.finished_at.filter(|_| finished);
+    }
+    book.cover_state = S::LibraryCoverChecks::cover_states(tx, p, &[id])?
+        .get(id)
+        .map(|state| state.name());
+    book.authors.clone_from(&opened.authors);
+    book.first_published = S::LibraryFirstPublished::first_published(tx, &[id])?.remove(id);
     let mut detail = load_book_detail::<S>(tx, p, book, opened.can_read)?;
     detail.about.clone_from(&opened.about);
     Ok(detail)
@@ -416,8 +446,9 @@ fn kavita_progress<S: Services>(
         book.chapters = Some(at.chapters);
         book.minutes_left = Some(at.minutes_left);
         book.minutes = Some(at.minutes);
-        book.words_left = Some(at.words_left);
+        book.words_left = Some(at.words_left).filter(|_| at.words > 0);
         book.words = Some(at.words);
+        book.chapter_words_left = at.chapter_words_left;
         book.progress_percent = at.percent.clamp(1, 100);
     }
     Ok(())
@@ -439,10 +470,16 @@ fn cinema_book(id: &str, title: &str, library: &str, summary: Option<&Summary>, 
         chapters: position.map(|p| p.chapters),
         minutes_left: position.map(|p| p.minutes_left),
         minutes: position.map(|p| p.minutes),
-        words_left: position.map(|p| p.words_left),
+        words_left: position.filter(|p| p.words > 0).map(|p| p.words_left),
         words: position.map(|p| p.words),
+        chapter_words_left: position.and_then(|p| p.chapter_words_left),
         loan: None,
         note: None,
+        rating: None,
+        finished_at: None,
+        cover_state: None,
+        authors: Vec::new(),
+        first_published: None,
         chapter_title: None,
     }
 }

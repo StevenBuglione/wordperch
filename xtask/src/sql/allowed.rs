@@ -117,6 +117,56 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the catalogue query builder: filters chosen per request",
     ),
     allow(
+        "crates/library/src/catalog/query/genres.rs",
+        "view_genres",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/catalog/query/groups.rs",
+        "view_groups",
+        "the catalogue query builder: filters and order chosen per request",
+    ),
+    allow(
+        "crates/library/src/catalog/query/groups.rs",
+        "view_ids",
+        "the catalogue query builder: filters and order chosen per request",
+    ),
+    allow(
+        "crates/library/src/catalog/query/groups.rs",
+        "view_briefs",
+        "the reader's visible-libraries condition and one placeholder per book",
+    ),
+    allow(
+        "crates/library/src/catalog/query/groups.rs",
+        "view_writers",
+        "the reader's visible-libraries condition and one placeholder per book",
+    ),
+    allow(
+        "crates/library/src/cover_checks.rs",
+        "due",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/cover_checks.rs",
+        "due_count",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/cover_checks.rs",
+        "ever_seen",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/first_published.rs",
+        "first_published",
+        "the lookup of one year, from a helper",
+    ),
+    allow(
+        "crates/library/src/first_published.rs",
+        "series_published",
+        "the reader's visible-libraries condition and the lookup of one year, from a helper",
+    ),
+    allow(
         "crates/library/src/catalog/query/lookup.rs",
         "series_of",
         "one placeholder per book, from a helper",
@@ -254,6 +304,12 @@ pub(crate) const BUILT: &[Allowed] = &[
 ];
 
 pub(crate) const UNPREPARED: &[Allowed] = &[
+    piece(
+        "crates/library/src/catalog/query/groups.rs",
+        "view_ids",
+        "SELECT b.book_id FROM",
+        "the first piece of a statement the catalogue query builder completes",
+    ),
     piece(
         "crates/library/src/catalog/query.rs",
         "page_keys",

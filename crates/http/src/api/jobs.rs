@@ -152,7 +152,7 @@ impl Queue {
     }
 }
 
-async fn recover<S: Services>(api: &Arc<Api<S>>) {
+pub(super) async fn recover<S: Services>(api: &Arc<Api<S>>) {
     let recovered = api.db(|store| store.write(|tx| Ok(S::Jobs::recover(tx, now())?))).await;
     match recovered {
         Ok(count) => {

@@ -5,7 +5,7 @@ use wordperch_library_provider_api::{AgeLimit, BookListing, Person, SeriesListin
 
 use super::{BOOK, NOW, READER, SOURCE, TITLE, empty, held, refused, some, strings};
 use crate::catalog::Catalog;
-use crate::catalog::query::{Query, QueryCalls, View};
+use crate::catalog::query::{Brief, Group, Grouping, Query, QueryCalls, View};
 use crate::catalog::search::Search;
 use crate::catalog::sync::{Finish, Sync};
 
@@ -309,6 +309,81 @@ where
     Ok(())
 }
 
+fn the_books_of_each_group<D, L>(db: &D::Conn, synced: &View) -> Result<(), String>
+where
+    D: Db,
+    D::Error: Debug,
+    L: QueryCalls<D>,
+{
+    let groups = |by, only: Option<&[String]>| -> Result<Vec<(String, Vec<String>)>, String> {
+        let found = held("groups", <L as QueryCalls<D>>::view_groups(synced, db, by, only))?;
+        let books = |group: Group| group.books.into_iter().map(|book| book.id).collect::<Vec<_>>();
+        Ok(found
+            .into_iter()
+            .map(|group| (group.id.clone(), books(group)))
+            .collect())
+    };
+    let titled = |sort: &str| Query {
+        sort: sort.to_owned(),
+        ..Query::default()
+    };
+    let ids = held("ids", <L as QueryCalls<D>>::view_ids(synced, db, &titled("title")))?;
+    let [first, second, quiet] = ids.as_slice() else {
+        return Err(format!("three books, not {ids:?}"));
+    };
+    let harbour = vec![first.clone(), second.clone()];
+    assert_eq!(groups(Grouping::Series, None)?, [("1".to_owned(), harbour.clone())]);
+    let authors = [
+        ("7".to_owned(), harbour),
+        ("8".to_owned(), vec![second.clone()]),
+        ("9".to_owned(), vec![quiet.clone()]),
+    ];
+    assert_eq!(groups(Grouping::Author, None)?, authors);
+    assert_eq!(
+        groups(Grouping::Author, Some(&strings(&["8", "x"])))?,
+        authors.get(1..2).unwrap_or_default()
+    );
+    empty("no groups", &groups(Grouping::Author, Some(&[]))?);
+    let of = |genres: Vec<String>, least_words, most_words| Query {
+        genres: Some(genres),
+        least_words,
+        most_words,
+        sort: "length".to_owned(),
+        ..Query::default()
+    };
+    let spellings = held("spellings", <L as QueryCalls<D>>::genre_spellings(db, "no such genre"))?;
+    empty("an unknown genre", &spellings);
+    empty(
+        "books of an unknown genre",
+        &held(
+            "ids",
+            <L as QueryCalls<D>>::view_ids(synced, db, &of(spellings.clone(), None, None)),
+        )?,
+    );
+    for genre in held("genres", <L as QueryCalls<D>>::view_genres(synced, db))? {
+        let spellings = held(
+            "spellings",
+            <L as QueryCalls<D>>::genre_spellings(db, &genre.name.to_uppercase()),
+        )?;
+        let mut books = held(
+            "ids",
+            <L as QueryCalls<D>>::view_ids(synced, db, &of(spellings, None, None)),
+        )?;
+        let mut counted = genre.books.clone();
+        books.sort();
+        counted.sort();
+        assert_eq!(books, counted, "{}", genre.name);
+    }
+    let briefs = held("briefs", <L as QueryCalls<D>>::view_briefs(synced, db, &[second, BOOK]))?;
+    let brief = Brief {
+        series: "1".to_owned(),
+        title: "Harbour Lights 2".to_owned(),
+        author: Some("Ana Ruiz".to_owned()),
+    };
+    assert_eq!(briefs.into_iter().collect::<Vec<_>>(), [(second.clone(), brief)]);
+    Ok(())
+}
+
 pub fn a_synced_catalog_is_searched_by_writer_and_spelling<D, L>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
@@ -354,6 +429,7 @@ where
         ]
     );
     assert!(!all.iter().any(|name| name == TITLE));
+    the_books_of_each_group::<D, L>(db, &synced)?;
     assert_eq!(
         <L as Search<D>>::nearest_spelling("harbor", &all).as_deref(),
         Some("Harbour")
