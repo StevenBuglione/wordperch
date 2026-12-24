@@ -38,7 +38,7 @@ On a phone, a page's content reaches from the top edge of the screen to the bott
 
 The top has one exception, and it is the iPhone's own. Content fades into the page behind the clock, as it does under a native navigation bar. `ClearTop` (`lib/ui/clear_top.dart`) draws one layer over the scrolled content. It blurs what is behind the clock and the title, and mixes it with the page's own color. That color comes from the `ToneGround` or `Grounded` around the `ClearTop`, never from what scrolls under it, and is the canvas otherwise. Wrap every phone page's scroll view in it, once, and give it `clock`, the bottom of the clock area measured from its own top.
 
-- `lib/domain/top_veil.dart` holds the numbers, measured on iOS 27.2. How much of the page stays (`near`, `wide`, `rich`) comes from the bar in Settings and from a native sheet. How it ends (`holds`, `fall`) follows Photos, whose fade has no edge and never changes by more than 2.9 of 255 per point. Settings and Contacts end their bars at a line instead. Every WordPerch page uses the soft end, sheets included.
+- `lib/domain/top_veil.dart` holds the numbers, measured on iOS 27.2. How much of the page stays (`near`, `wide`, `rich`) comes from the bar in Settings and from a native sheet. How it ends (`holds`, `fall`, `ends`) follows Photos on iOS 27.2: it falls evenly to nothing 155 points from the top of the screen, with only its two ends rounded, and never changes by more than 2.9 of 255 per point. Settings and Contacts end their bars at a line instead. Every WordPerch page uses the soft end, sheets included.
 - How much it hides depends on the average brightness behind the bar. In dark appearance it hides 86% of a black page and 31% of a white one, and the clock and title stay white. In light appearance it hides 86% of a light page. Over darker content it hides nothing: it darkens the page by a quarter instead, and the clock and title turn white.
 - The blur is stronger than in Photos (`nearBlur`), so a row of text can't be read through a title. It stays whole to 48 points below the clock and clears over the next 40 (`blurHolds`, `blurFall`). `shaders/veil.frag` draws the blur and the color together. Without shaders, a plain gradient of the page's color takes its place. Reduce Transparency gives a solid bar with a straight edge, as iOS does.
 - If a real iPhone shows slow frames while scrolling, there are two ways to make the glass and the fade cheaper. Neither is built. Blurring inside `veil.frag` saves the engine's own blur, at about 60 picture reads per pixel and a fine grain of about 3.5 of 255. Sharing one copy of the page between the header buttons and the bottom bar, through one `BackdropKey`, saved at most .19 ms a frame in the simulator. It can show a wrong picture while pages change or a header fades. Compare slow frames per screen in the device report before choosing one.
@@ -130,7 +130,7 @@ The bar follows the one iPhone apps get from the system: a capsule with Home, Li
 - `PortraitDock` (`lib/reader/portrait_dock.dart`) holds the places. `TabRow` (`lib/ui/phone_tab_places.dart`) divides the capsule between the tabs by the width of their labels, and neighbours overlap to fit, as on iOS 27.2. Change numbers there, not in a widget.
 - `PhoneTabs` (`lib/ui/phone_tabs.dart`) draws the tabs and Search. The selection slides on a spring and stretches with its speed. A touch lifts a clear lens over the tab under the finger at once. Sliding carries it along, and lifting the finger opens the tab under it.
 - Glass under a finger swells by 16 points on its longest side, with everything on it, and leans a little toward a finger that moves away. `GlassPress` holds the measurements from iOS 27.2 and `GlassHold` runs the springs. Pieces taller than 64 points, such as menus, stay as they are. In the tab bar a quick tap still rises all the way before it settles (`finishes`), so the clear lens is seen moving to the tab, as it is on iOS. Reduce Motion turns it off.
-- `ScrollingPhoneBar` (`lib/reader/phone_bar.dart`) folds the bar while the page scrolls down. One spring moves all three pieces, and turning back mid-way starts from where they are, at the speed they have.
+- `ScrollingPhoneBar` (`lib/reader/phone_bar.dart`) folds the bar while the page scrolls down. First the bar shrinks under the finger, evenly around the middle of the tab row, to .955 of its size over 60 points (`DockScroll.run`, `squeezed`). Then it folds. That is measured on iOS 27.2. A finger lifted earlier lets the bar spring back. That part is ours, because it wasn't recorded natively. One spring moves all three pieces, and turning back mid-way starts from where they are, at the speed they have.
 - On a chat, the Search circle grows into the message box and the tabs tuck into a 50 point circle, on the same glass.
 - With Reduce Motion the pieces change places at once. The labels keep their size at large text, as the system's do, and the page's text grows around them.
 
@@ -141,7 +141,7 @@ The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dar
 | What | Names | Values |
 | --- | --- | --- |
 | Text | `PhoneText` | 34 page, 28 title, 22 heading, 20 lead, 17 body, 15 second, 13 note, 10 tab: Apple's own text styles |
-| Corners | `UiCorner` | 8 small, 12 cell, 18 card, 20 lifted, 24 group, 26 menu, 32 sheet, 40 floating |
+| Corners | `UiCorner` | 8 small, 12 cell, 18 card, 20 lifted, 24 group, 26 menu, 32 sheet, 37 full sheet, 40 floating. An open menu on a phone has 31 (`MenuDrop.corner`) |
 | Edges | `UiEdge` | 20 for a page's words, 16 for its groups |
 | Movement | `UiMotion.phone`, `UiSpring` | 140, 180, 220, 260, 320 and 420 ms, and the springs below |
 | Danger | `Tones.danger` | One red for each appearance |
@@ -159,17 +159,19 @@ The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dar
 | `press`, `follow` | A tab under a finger |
 | `touch`, `release` | Glass swelling under a finger, and letting go |
 | `turn` | The message box changing shape |
-| `grow`, `shrink` | A menu growing out of its button and going back, as on iOS 27.2 |
 | `lower` | A sheet closing, without a bounce |
 | `sheet` | A sheet opening |
 
 - `SpringCurve` turns a spring into a curve with its own length, for a route or an animation that takes a curve.
-- On a phone a menu opens through `openMenu` and `GrowingMenu` (`lib/ui/growing_menu.dart`). Its glass starts as the button that opened it, or as a small circle on a wide row, and grows to its place. The choices scale and fade with it. A round or joined glass button turns into the menu: the menu lies over the button and the button is gone until the menu has shrunk back to its size (`MenuSource`, `MenuGrowth`). This holds for glass up to 132 points wide. A menu from a row, or from a button without glass, opens beside it. The page isn't dimmed, because iOS 27.2 doesn't dim it. With Reduce Transparency it still is. Tablets and TV keep the earlier reveal.
+- On a phone a menu opens through `openMenu` and `GrowingMenu` (`lib/ui/growing_menu.dart`). It swells out of its button as a drop of glass and draws back into it. `MenuDrop` (`lib/domain/menu_drop.dart`) holds the drop frame by frame: the body, the tip still on the button, how far the two melt together, and how blurred the glass, the choices and the button's icon are. The numbers come from recordings of a native menu of 250 by 188 points on iOS 27.2. Menus of other sizes follow the same rule without a recording of their own. Opening takes 480 ms and closing 500.
+- `GrowingGlass` draws the glass. The choices and the icon are pictures while they move, so `shaders/drop.frag` can bend them at the edge (`lib/ui/glass_ink.dart`). A menu at rest is ordinary widgets again.
+- A round or joined glass button turns into the menu: the menu lies over the button and the button is gone until the drop is back (`MenuSource`). This holds for glass up to 132 points wide. A menu from a row, or from a button without glass, opens beside it without a tip. The model list on Chats opens this way too. The page isn't dimmed, because iOS 27.2 doesn't dim it. With Reduce Transparency it still is, and the drop has no tip. Tablets and TV keep the earlier reveal.
+- `settingsBounds` starts a full sheet, such as Settings, at the bottom of the clock area: 62 points on a 402 by 874 iPhone. Its title and close button are centered 38 points below that. Both follow a native sheet on iOS 27.2, and `test/settings_sheet_test.dart` keeps them.
 - With Reduce Motion, menus fade in place and sheets appear at once. An iPhone reports that setting as `MediaQueryData.reduceMotion`, not `disableAnimations`. `AccessibleInterface` joins the two, so read `MediaQuery.disableAnimationsOf` as before.
 - `Haptics` gives a light tap when a tab changes, a menu opens or a main button is pressed. `openMenu` and `Press` do this, so a page doesn't add its own. iOS and Android leave it out when the person has turned touch feedback off.
 - Corners that belong to the glass, menus and sheets are superellipses, like Apple's.
 
-`test/menu_growth_test.dart` checks that a menu starts at its button, fits its choices, taps once and stays in place with Reduce Motion.
+`test/domain/menu_drop_test.dart` compares the drop with Apple's recorded frames. `test/menu_growth_test.dart` checks that a menu starts at its button, fits its choices, taps once and only fades with Reduce Motion. `test/dock_squeeze_test.dart` covers the bar shrinking before it folds.
 
 ## Screen readers behind a sheet
 
