@@ -105,7 +105,11 @@ A single test that never stops asking for memory once made a builder unreachable
 
 At the memory limit, the kernel stops the largest process, which is normally the runaway test. That can take a few minutes, and `tools/dev/cargo` then tries the test once more with the standard compiler. The rest of the job carries on, that test fails, and the output ends with `Stopped at the memory limit`. A machine that can't set these limits refuses the job. It needs systemd 253 or later and a user session. A Mac has no systemd, so its jobs run without them.
 
-A run on your own computer doesn't go through `remote`. Limit a test you don't trust yet yourself:
+### Build on your own computer too
+
+List this computer in the inventory with `local = true`, and `tools/dev/remote run here -- COMMAND` queues jobs on it like on any builder. Each job runs in a copy of the worktree under `dir`, so put that on a disk with plenty of room. `slots`, `job_cpus` and `job_memory` keep the rest of the machine free, and the jobs give way to your own programs whenever the processor is busy.
+
+Anything you start without `remote` has no such limits. Limit a test you don't trust yet yourself:
 
 ```bash
 systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 timeout 150 tools/dev/cargo test -p <crate>
