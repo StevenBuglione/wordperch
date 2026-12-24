@@ -157,6 +157,37 @@ void main() {
     expect(on(GlassTone.largeDay, .4, danger), greaterThan(4.5));
   });
 
+  testWidgets('a dark menu with Increase Contrast has a red that reads', (
+    tester,
+  ) async {
+    late Color danger, quiet;
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(highContrast: true),
+        child: ToneScope(
+          Tones.phoneDark,
+          child: Builder(
+            builder: (context) {
+              danger = MenuLook.of(context).danger(context);
+              quiet = MenuLook.of(context).quiet;
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    for (var page = 0.0; page <= 1; page += .05) {
+      final grey = GlassTone.largeContrastNight.over(page);
+      final under = Color.from(alpha: 1, red: grey, green: grey, blue: grey);
+      for (final ink in [danger, quiet]) {
+        expect(
+          (ink.computeLuminance() + .05) / (under.computeLuminance() + .05),
+          greaterThan(4.5),
+        );
+      }
+    }
+  });
+
   testWidgets('one held fill serves every row', (tester) async {
     await tester.pumpWidget(_menu());
     final finger = await tester.startGesture(

@@ -29,9 +29,16 @@ class MenuLook {
 
   bool get pale => tone == Tones.paper;
   Color get ink => pale ? Colors.black : tone.ink;
-  Color get quiet => pale ? const Color(0xff212121) : tone.secondary;
-  Color danger(BuildContext context) =>
-      pale ? const Color(0xff960b0b) : Theme.of(context).colorScheme.error;
+  Color get quiet => switch (tone) {
+    Tones.paper => const Color(0xff212121),
+    Tones.contrast => tone.secondary,
+    _ => muted,
+  };
+  Color danger(BuildContext context) => pale
+      ? const Color(0xff960b0b)
+      : tone != Tones.contrast && MediaQuery.highContrastOf(context)
+      ? const Color(0xffffb3ad)
+      : Theme.of(context).colorScheme.error;
 
   Color get held => switch (tone) {
     Tones.paper => const Color(0x14000000),
