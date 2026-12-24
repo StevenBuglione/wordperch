@@ -13,7 +13,13 @@ class FrontServer {
     this.series = const ['The Quiet Coast', 'The Harbour'],
     this.saga = const {},
     this.found = const {},
+    this.home,
+    this.minutes,
+    this.facts = const {},
   });
+  Map<String, Object?>? home;
+  final List<int>? minutes;
+  final Map<String, Map<String, Object?>> facts;
   final Map<String, Object?> found;
   final Map<String, Object?> saga;
   final bool own;
@@ -123,9 +129,34 @@ class FrontServer {
           for (final (i, name) in authors.indexed) _group(name, i == 0 ? 1 : 0),
         ],
       }),
+      'home' when home != null => _json({
+        'readerName': 'Lee',
+        'canRead': true,
+        'notes': <Object>[],
+        'books': <Object>[],
+        ...home!,
+      }),
+      'me/stats' when minutes != null => _json({
+        'today': 20446,
+        'zone': '+00:00',
+        'days': [
+          for (final (i, value) in minutes!.indexed)
+            {'day': 20446 - minutes!.length + 1 + i, 'minutes': value},
+        ],
+      }),
       'me/shelves' => _json({'mine': <Object>[], 'shared': <Object>[]}),
       'me/lists' => _json({'lists': <Object>[]}),
       'search' => _json({'query': query['query'] ?? '', ...found}),
+      _
+          when path.endsWith('/detail') &&
+              facts.containsKey(path.split('/')[1]) =>
+        _json({
+          'book': FrontServer.book(int.parse(path.split('/')[1])),
+          'canRead': true,
+          'sections': <Object>[],
+          'notes': <Object>[],
+          ...?facts[path.split('/')[1]],
+        }),
       _ when path.startsWith('books/') && path.split('/').length == 2 => _json({
         'book': {
           ...books.firstWhere((b) => b['id'] == path.substring(6)),

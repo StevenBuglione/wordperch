@@ -81,3 +81,15 @@ pub struct FolderPatch {
 pub struct FolderDone {
     pub ok: bool,
 }
+
+pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<FolderSource>();
+    registry.include::<FolderUpload>();
+    registry.include::<FolderFile>();
+    registry.include::<FolderScan>();
+    registry.include::<FolderMetadata>();
+    registry.include::<FolderEntry>();
+    registry.include::<FolderEdit>();
+    registry.include::<FolderPatch>();
+    registry.include::<FolderDone>();
+}

@@ -7,8 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/reader/access_page.dart';
-import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/details.dart';
+import 'package:wordperch_playground/reader/front/seated_cover.dart';
 import 'package:wordperch_playground/reader/signed_in_check.dart';
 import 'package:wordperch_playground/reader/workspace.dart';
 
@@ -29,7 +29,7 @@ void main() {
   setUpAll(PhoneTour.loadFonts);
 
   Future<void> openBook(WidgetTester tester, PhoneTour tour) async {
-    await tester.tap(find.byType(BookCover).hitTestable().first);
+    await tester.tap(find.byType(SeatedCover).hitTestable().first);
     await tour.settle(20);
   }
 

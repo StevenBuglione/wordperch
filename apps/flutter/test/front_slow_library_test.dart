@@ -9,6 +9,13 @@ const _north = {
   'arrivingFrom': ['North'],
 };
 
+final _found = {
+  'featured': FrontServer.book(1),
+  'reading': [FrontServer.book(1)],
+  'books': [FrontServer.book(1)],
+  'shelves': <Object>[],
+};
+
 Future<void> _open(
   WidgetTester tester,
   FrontServer server,
@@ -89,6 +96,42 @@ void main() {
       });
     });
   }
+
+  testWidgets('Home says an only library is slow, then fills by itself', (
+    tester,
+  ) async {
+    final server = FrontServer(
+      const [],
+      home: const {'arriving': 'slow', 'featured': null, 'shelves': <Object>[]},
+    );
+    await _open(tester, server, 'Home', (tour) async {
+      expect(
+        find.text('Your library is slow to answer').hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text('No books yet'), findsNothing);
+      server.home = _found;
+      await _later(tester, tour, 11);
+      expect(find.text('Your library is slow to answer'), findsNothing);
+      expect(find.text('Tide 1').hitTestable(), findsWidgets);
+    });
+  });
+
+  testWidgets('Home names the slow library above the other books', (
+    tester,
+  ) async {
+    final server = FrontServer(const [], home: {..._found, ..._north});
+    await _open(tester, server, 'Home', (tour) async {
+      expect(
+        find.text('North is slow to answer').hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text('Tide 1').hitTestable(), findsWidgets);
+      server.home = _found;
+      await _later(tester, tour, 11);
+      expect(find.text('North is slow to answer'), findsNothing);
+    });
+  });
 
   testWidgets('books already shown stay when their library goes silent', (
     tester,

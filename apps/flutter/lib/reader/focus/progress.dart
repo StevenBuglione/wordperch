@@ -9,6 +9,7 @@ import '../i18n/language.dart';
 import '../listen_controller.dart';
 import '../page_room.dart';
 import '../reading_session.dart';
+import '../reading_time.dart';
 import 'chapter_clock.dart';
 
 class ProgressPopover extends StatefulWidget {
@@ -57,11 +58,7 @@ class _ProgressPopoverState extends State<ProgressPopover> {
     final left = widget.player?.minutesLeft ?? time.chapter;
     final chapter = readPercent(widget.player?.position ?? r.fraction);
     final share = r.bookFraction;
-    String duration(int m) => m < 60
-        ? w.readerDurationMinutes(m)
-        : m % 60 == 0
-        ? w.readerDurationHours(m ~/ 60)
-        : w.readerDurationHoursMinutes(m ~/ 60, m % 60);
+    String duration(int m) => spelledTime(w, m);
     final lines = [
       r.focus && displayOf(context).mobile
           ? chapterClock(w, r)

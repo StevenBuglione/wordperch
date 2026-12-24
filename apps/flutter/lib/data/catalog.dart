@@ -159,7 +159,11 @@ class CatalogBook {
       seriesId = null,
       number = null,
       year = null,
-      status = 'unread',
+      status = switch (book.progressPercent) {
+        >= 100 => 'finished',
+        > 0 => 'reading',
+        _ => 'unread',
+      },
       percent = book.progressPercent;
   final BorrowedCopy? loan;
   final String id, title, library, status;

@@ -186,10 +186,8 @@ class LibraryNotice extends StatelessWidget {
     final (icon, title, detail) = switch (home) {
       _ when reconnect => (
         Icons.link_off,
-        'Reconnect your library',
-        tv
-            ? 'Update your library connection on your phone, then try again.'
-            : 'You’re still signed in to WordPerch. Update your library key to see your books again.',
+        w.libraryReconnect,
+        tv ? w.libraryReconnectNoteTv : w.libraryReconnectNote,
       ),
       _ when failed => (
         Icons.wifi_off,
@@ -281,7 +279,7 @@ class LibraryNotice extends StatelessWidget {
           if (!loading) gap(wide ? 24 : 16),
           if (reconnect && !tv && !session.api.isDisplay) ...[
             action(
-              'Your libraries',
+              w.libraryYourLibraries,
               Icons.link,
               () => showPage<void>(context, LibraryAccounts(session)),
               primary: true,

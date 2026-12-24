@@ -215,6 +215,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_re_to_sa(registry);
     register_se_to_sp(registry);
     editions::register(registry);
+    folders::register(registry);
     note_pages::register(registry);
     notebook::register(registry);
     speech::register(registry);
@@ -229,15 +230,6 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
 
 fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<AcceptSuggestions>();
-    registry.include::<FolderSource>();
-    registry.include::<FolderUpload>();
-    registry.include::<FolderFile>();
-    registry.include::<FolderScan>();
-    registry.include::<FolderMetadata>();
-    registry.include::<FolderEntry>();
-    registry.include::<FolderEdit>();
-    registry.include::<FolderPatch>();
-    registry.include::<FolderDone>();
     registry.include::<AdminAiTasks>();
     registry.include::<AdminCredential>();
     registry.include::<AdminDevice>();
