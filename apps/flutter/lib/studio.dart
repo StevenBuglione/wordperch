@@ -24,6 +24,7 @@ import 'studio/music/replies.dart';
 import 'studio/music/steps.dart';
 import 'studio/sample_devices.dart';
 import 'studio/sample_plugins.dart';
+import 'studio/server/proposal.dart';
 import 'studio/speech.dart';
 import 'studio/symbol_review.dart';
 import 'studio/voice.dart';
@@ -106,7 +107,14 @@ Future<void> _start() async {
       () => active.value.name,
       (id) => active.value = preset(id),
     );
-    final child = scene == 'components'
+    final proposal = query['server'];
+    final child = proposal != null
+        ? ServerProposal(
+            proposal,
+            moment: query['moment'] ?? 'day',
+            paper: query['theme'] == 'paper',
+          )
+        : scene == 'components'
         ? Components(style)
         : scene == 'symbols'
         ? SymbolReview(style, step: query['step'])
