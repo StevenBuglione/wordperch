@@ -34,7 +34,7 @@ Future<void> showGroup(
   final content = Builder(
     builder: (context) {
       final now = displayOf(context);
-      return now.mobile && !now.short && type == GroupType.author
+      return now.mobile && !now.short
           ? FrontGroup(session, open, type, id)
           : CollectionPage(session, open, type, id, sheet: d.sidePanels);
     },

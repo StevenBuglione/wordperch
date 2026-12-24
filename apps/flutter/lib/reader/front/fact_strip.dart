@@ -6,6 +6,7 @@ import '../../kit.dart';
 import '../i18n/language.dart';
 import 'parts.dart';
 import 'reading_length.dart';
+import 'series_order.dart';
 
 typedef FactCell = ({String label, String value, String? note});
 
@@ -34,10 +35,12 @@ FactCell? readingTimeFact(BuildContext context, List<CatalogBook> books) {
   );
 }
 
+String _year(BuildContext context, int value) =>
+    value < 0 ? context.words.libraryYearBc(-value) : '$value';
+
 FactCell? livedFact(BuildContext context, CollectionDetail author) {
   final words = context.words;
-  String year(int value) =>
-      value < 0 ? words.libraryYearBc(-value) : value.toString();
+  String year(int value) => _year(context, value);
   return switch ((author.years?.born, author.years?.died)) {
     (final born?, final died?) => (
       label: words.libraryLived,
@@ -56,6 +59,35 @@ FactCell? livedFact(BuildContext context, CollectionDetail author) {
     ),
     _ => null,
   };
+}
+
+List<FactCell> seriesFacts(
+  BuildContext context,
+  CollectionDetail series,
+  SeriesOrder order,
+) {
+  final words = context.words;
+  final whole = order.ordered.length;
+  final held = order.ordered.where((v) => v.book != null).length;
+  final from = series.publishedFrom, to = series.publishedTo;
+  return [
+    (
+      label: words.libraryBooks,
+      value: grouped(context, held < whole ? whole : order.books.length),
+      note: held < whole
+          ? words.libraryOnYourShelf(grouped(context, held))
+          : null,
+    ),
+    ?readingTimeFact(context, order.books),
+    if (from != null && to != null)
+      (
+        label: words.libraryWritten,
+        value: {_year(context, from), _year(context, to)}.join('–'),
+        note: null,
+      ),
+    if (series.genres.firstOrNull case final genre?)
+      (label: words.libraryGenre, value: genre, note: null),
+  ];
 }
 
 class FactStrip extends StatelessWidget {
