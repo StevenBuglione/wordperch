@@ -179,6 +179,29 @@ void main() {
     });
   });
 
+  testWidgets('The longest usual words fit at their full size', (tester) async {
+    await _reading(tester, (tour) async {
+      final under = tester
+          .widgetList<Text>(
+            find.descendant(of: _pill, matching: find.byType(Text)),
+          )
+          .last;
+      final room = CornerRoom.of(tester.element(_pill)).topWidth - 32;
+      for (final words in [
+        'Chapter 23 · 12 pages left',
+        'Chapter 23 · About 12 pages left',
+        'Capítulo 23 · Quedan 12 páginas',
+      ]) {
+        final drawn = TextPainter(
+          text: TextSpan(text: words, style: under.style),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        expect(drawn.width, lessThan(room), reason: words);
+        drawn.dispose();
+      }
+    });
+  });
+
   for (final (scale, layout) in [
     (1.0, 'paged'),
     (3.0, 'paged'),
