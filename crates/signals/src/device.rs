@@ -57,6 +57,8 @@ const SCREENS: &[&str] = &[
     "tv_reader",
 ];
 
+const PAGE_TURNS: &[&str] = &["page_slide", "page_curl", "page_fade", "page_scroll"];
+
 const PLATFORMS: &[&str] = &["ios", "android", "web", "tv", "macos", "linux", "windows"];
 
 const NATIVE: &[&str] = &[
@@ -88,6 +90,10 @@ fn known(list: &'static [&'static str], text: &str) -> Label {
 
 pub fn screen(text: &str) -> Label {
     known(SCREENS, text)
+}
+
+pub fn part_of_reader(screen: &str) -> bool {
+    PAGE_TURNS.contains(&screen)
 }
 
 pub fn platform(text: &str) -> Label {
@@ -446,6 +452,7 @@ mod tests {
     fn a_screen_is_one_of_ours_and_reading_tells_its_page_turns_apart() {
         for name in ["reader", "focus", "page_slide", "page_curl", "page_fade", "page_scroll"] {
             assert_eq!(screen(name).as_str(), name);
+            assert_eq!(part_of_reader(name), name.starts_with("page_"), "{name}");
         }
         for text in ["Moby Dick", "page_", "page_flip", "Page_Curl"] {
             assert_eq!(screen(text).as_str(), "other", "{text}");
