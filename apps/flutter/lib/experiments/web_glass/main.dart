@@ -31,6 +31,7 @@ Future<void> main() async {
           child: WebGlassPage(
             covers: covers,
             route: route,
+            parts: ask['parts'] ?? '',
             pale: ask['tone'] == 'day',
             menu: ask['menu'] == '1',
             start: double.parse(ask['at'] ?? '300'),

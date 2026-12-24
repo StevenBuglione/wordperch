@@ -43,7 +43,7 @@ window.alive = () => {
   const out = Object.fromEntries(Object.entries(names).map(([i, n]) => [n, all[i]]));
   return out;
 };
-window.gl = {reads: 0, readBytes: 0, readMs: 0, uploads: 0, uploadBytes: 0};
+window.gl = {reads: 0, readBytes: 0, readMs: 0, uploads: 0, uploadBytes: 0, uploadMs: 0};
 for (const type of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
   if (!type) continue;
   const read = type.prototype.readPixels;
@@ -58,7 +58,10 @@ for (const type of [window.WebGL2RenderingContext, window.WebGLRenderingContext]
     type.prototype[name] = function(...a) {
       const pixels = a.find(v => ArrayBuffer.isView(v));
       if (pixels) { gl.uploads++; gl.uploadBytes += name === 'texImage2D' ? a[3] * a[4] * 4 : a[4] * a[5] * 4; }
-      return old.apply(this, a);
+      const from = performance.now();
+      const out = old.apply(this, a);
+      gl.uploadMs += performance.now() - from;
+      return out;
     };
   }
 }
@@ -135,7 +138,7 @@ class Files(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def launch(pw, name, uncapped):
+def launch(pw, name, uncapped, window=False):
     if name == "chromium":
         args = ["--ignore-gpu-blocklist", "--enable-gpu", "--use-angle=gl-egl", "--enable-precise-memory-info", "--js-flags=--expose-gc"]
         if uncapped:
@@ -147,7 +150,7 @@ def launch(pw, name, uncapped):
                  "privacy.reduceTimerPrecision": False}
         if uncapped:
             prefs["layout.frame_rate"] = 0
-        return pw.firefox.launch(firefox_user_prefs=prefs)
+        return pw.firefox.launch(firefox_user_prefs=prefs, headless=not window)
     return pw.webkit.launch()
 
 
@@ -240,6 +243,7 @@ if __name__ == "__main__":
     ask.add_argument("--size", default="402x874x3")
     ask.add_argument("--isolated", action="store_true")
     ask.add_argument("--uncapped", action="store_true")
+    ask.add_argument("--window", action="store_true")
     ask.add_argument("--quiet", type=float, default=12)
     ask.add_argument("--shots")
     ask.add_argument("query", nargs="+", help="for example route=capture&speed=2500")
@@ -247,7 +251,7 @@ if __name__ == "__main__":
     wide, tall, ratio = (int(x) for x in a.size.split("x"))
     port = serve(a.isolated)
     with sync_playwright() as pw:
-        browser = launch(pw, a.browser, a.uncapped)
+        browser = launch(pw, a.browser, a.uncapped, a.window)
         for query in a.query:
             values = {k: v[0] for k, v in parse_qs(query, keep_blank_values=True).items()}
             load = quiet(a.quiet)

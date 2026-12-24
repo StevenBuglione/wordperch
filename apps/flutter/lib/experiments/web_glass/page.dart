@@ -9,9 +9,10 @@ import 'package:flutter/widgets.dart';
 import '../../ui/glass_capture.dart';
 import '../../ui/glass_look.dart';
 import '../../ui/glass_pane.dart';
+import 'parts.dart';
 import 'rings.dart';
 
-enum GlassRoute { none, app, capture, rings }
+enum GlassRoute { none, app, capture, rings, parts }
 
 Future<List<ui.Image>> paintCovers(int count) async {
   final covers = <ui.Image>[];
@@ -71,6 +72,7 @@ class WebGlassPage extends StatefulWidget {
   const WebGlassPage({
     required this.covers,
     required this.route,
+    this.parts = '',
     this.pale = false,
     this.menu = false,
     this.start = 300,
@@ -83,6 +85,7 @@ class WebGlassPage extends StatefulWidget {
 
   final List<ui.Image> covers;
   final GlassRoute route;
+  final String parts;
   final bool pale, menu;
   final double start, speed;
   final int nudges;
@@ -147,6 +150,11 @@ class _WebGlassPageState extends State<WebGlassPage>
             shapes: shapes,
             look: look,
             child: child,
+          ),
+          GlassRoute.parts => FallbackParts(
+            shapes: shapes,
+            look: look,
+            parts: widget.parts,
           ),
           GlassRoute.rings => RingGlassPane(
             shapes: shapes,
