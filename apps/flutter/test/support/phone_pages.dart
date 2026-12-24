@@ -657,6 +657,7 @@ final phonePages = <PhonePage>[
   _settings('Help', ['Help']),
   _settings('Contact the admin', ['Help', 'Contact your server’s admin']),
   _settings('Licences', ['Help', 'Licenses']),
+  _settings('A licence', ['Help', 'Licenses', 'JetBrains Mono']),
   PhonePage('Forget a book', (t) => t.prefer(ForgetBook(t.session))),
   PhonePage('Reading log', (t) => t.prefer(ReadingLog(t.session.account))),
   PhonePage('Library accounts', (t) => t.prefer(LibraryConnections(t.session))),
