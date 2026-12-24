@@ -67,6 +67,7 @@ import 'settings/frame.dart';
 import 'settings/heading.dart';
 import 'shelf_player.dart';
 import 'shelves.dart';
+import 'step_aside.dart';
 import 'tablet_sidebar.dart';
 import 'tv_link.dart';
 import 'workspace_control.dart';
@@ -1267,7 +1268,14 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       leaveSearch: leaveSearch,
       sidebar: pinned,
       toggleSidebar: () => setState(() => sidebar = !sidebar),
-      player: player?.atCollapse,
+      player: player == null
+          ? null
+          : (fold) => StepAside(
+              session,
+              player,
+              fold,
+              home: selected == Destination.home && d.mobile && !d.short,
+            ),
       back: back,
       chatBar: chats && newChatOn(context)
           ? (dock) => ListenableBuilder(
