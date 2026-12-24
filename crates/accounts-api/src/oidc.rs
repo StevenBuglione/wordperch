@@ -27,7 +27,6 @@ impl std::fmt::Debug for Identity {
     }
 }
 
-#[derive(Debug)]
 pub enum Refresh {
     Rejected,
     Unavailable,
@@ -37,12 +36,27 @@ pub enum Refresh {
     },
 }
 
-#[derive(Debug)]
+impl std::fmt::Debug for Refresh {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Rejected => f.write_str("Rejected"),
+            Self::Unavailable => f.write_str("Unavailable"),
+            Self::Renewed { .. } => f.debug_struct("Renewed").finish_non_exhaustive(),
+        }
+    }
+}
+
 pub struct Authorization {
     pub url: String,
     pub state: String,
     pub nonce: String,
     pub code_verifier: String,
+}
+
+impl std::fmt::Debug for Authorization {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Authorization").finish_non_exhaustive()
+    }
 }
 
 pub trait OidcClient: std::fmt::Debug + Send + Sync + Sized + 'static {

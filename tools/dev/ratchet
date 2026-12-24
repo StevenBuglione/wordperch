@@ -7,9 +7,12 @@ from collections import defaultdict
 FILES = {
     "tools/dev/dart-lints-baseline.json": lambda key: key.rsplit("/", 1)[-1],
     "apps/flutter/tool/layers.allow.json": lambda key: "crossings",
+    "tools/dev/coverage-baseline.json": lambda key: key,
 }
 
 MOVABLE = {"tools/dev/dart-lints-baseline.json"}
+
+RISING = {"tools/dev/coverage-baseline.json"}
 
 
 def flatten(value, prefix=""):
@@ -44,12 +47,15 @@ def totals(entries, category):
 
 def main():
     base = sys.argv[1] if len(sys.argv) > 1 else "HEAD^"
-    grown = []
+    grown, lowered = [], []
     for path, category in FILES.items():
         before, after = load(base, path), load(None, path)
         if before is None or after is None:
             continue
         old, new = dict(flatten(before)), dict(flatten(after))
+        if path in RISING:
+            lowered += [f"{path}: {key}: {old[key]} -> {floor}" for key, floor in new.items() if floor < old.get(key, 0)]
+            continue
         for key, count in new.items():
             if path not in MOVABLE and key in old and count > old[key]:
                 grown.append(f"{path}: {key}: {old[key]} -> {count}")
@@ -60,8 +66,12 @@ def main():
     if grown:
         print("ratchet: these baselines may only shrink. Fix the new findings instead:", file=sys.stderr)
         print("\n".join(grown), file=sys.stderr)
+    if lowered:
+        print("ratchet: these floors may only rise. Add the missing tests instead:", file=sys.stderr)
+        print("\n".join(lowered), file=sys.stderr)
+    if grown or lowered:
         return 1
-    print(f"ratchet: no baseline grew since {base}")
+    print(f"ratchet: no baseline grew and no floor fell since {base}")
     return 0
 
 

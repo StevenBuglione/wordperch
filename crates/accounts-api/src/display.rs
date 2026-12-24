@@ -4,13 +4,19 @@ use wordperch_core::db::Db;
 
 pub const SESSION_SECONDS: i64 = 30 * 24 * 3600;
 
-#[derive(Debug, Serialize)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Code {
     pub id: String,
     pub code: String,
     pub proof: String,
     pub expires_at: i64,
+}
+
+impl std::fmt::Debug for Code {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Code").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Serialize)]
