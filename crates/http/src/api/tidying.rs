@@ -7,6 +7,7 @@ use std::time::Duration;
 use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
 use wordperch_intelligence_api::assistant::models::{Form, ModelsCalls as _, TIDY};
+use wordperch_intelligence_api::preferences::PreferencesCalls as _;
 use wordperch_intelligence_api::spaces::SpacesCalls as _;
 use wordperch_intelligence_api::tasks::model::{Status, StepKind, Task, TaskKind};
 use wordperch_intelligence_api::tasks::problems::{NOTES_CHANGED, NOTES_FULL, NOTES_MOVED_BACK, NOTES_UNUSABLE};
@@ -80,6 +81,10 @@ async fn claimed<S: Services>(api: &Arc<Api<S>>, now: i64) -> Result<Option<Run>
         .await
 }
 
+fn keeps_notes<S: Services>(db: &Connection, reader: &str) -> Result<bool> {
+    Ok(S::AiPreferences::read(db, reader)?.settings.keeps_notes())
+}
+
 fn resting<S: Services>(db: &Connection, now: i64) -> Result<Vec<Stopped>> {
     S::ReadingPosition::stopped(db, now - LATEST, now - QUIET)
 }
@@ -110,7 +115,7 @@ fn offer<S: Services>(store: &Store, now: i64) -> Result<()> {
 
 fn left_something<S: Services>(store: &Store, stopped: &Stopped, now: i64) -> Result<Option<i64>> {
     let Stopped { reader, book, at } = stopped;
-    if !store.read(|db| ai_on::<S>(db, reader, book))? {
+    if !store.read(|db| Ok::<_, Error>(ai_on::<S>(db, reader, book)? && keeps_notes::<S>(db, reader)?))? {
         return Ok(None);
     }
     settle::<S>(store, reader, book, None)?;

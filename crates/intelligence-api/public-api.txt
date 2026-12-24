@@ -161,13 +161,14 @@ openrouter::const API: & str
 openrouter::const MODELS: & str
 openrouter::fn api_refusal (var : & impl Fn (& str) -> Option < String >) -> Option < & 'static str >
 openrouter::impl Addresses::fn read (var : & impl Fn (& str) -> Option < String >) -> Result < Self , String >
-preferences::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Preferences { # [serde (default = "auto")] pub default_model : String , # [serde (default)] pub tasks : Map < String , Value > , # [serde (default)] pub favorites : Vec < String > , # [serde (default = "yes")] pub local_only : bool , # [serde (default)] pub rank_favorites : bool , # [serde (default = "yes")] pub open_router_free_only : bool , # [serde (default)] pub open_router_free_model : Option < String > , # [serde (default)] pub open_router_free_accepted_at : Option < i64 > , # [serde (default)] pub chat_favorites : Vec < ModelChoice > , }
+preferences::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Preferences { # [serde (default = "auto")] pub default_model : String , # [serde (default)] pub tasks : Map < String , Value > , # [serde (default)] pub favorites : Vec < String > , # [serde (default = "yes")] pub local_only : bool , # [serde (default)] pub rank_favorites : bool , # [serde (default = "yes")] pub open_router_free_only : bool , # [serde (default)] pub open_router_free_model : Option < String > , # [serde (default)] pub open_router_free_accepted_at : Option < i64 > , # [serde (default)] pub chat_favorites : Vec < ModelChoice > , # [serde (default)] pub keep_notes : Option < bool > , }
 preferences::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Stored { pub revision : i64 , pub settings : Preferences , }
 preferences::const fn yes () -> bool
 preferences::fn auto () -> String
 preferences::impl Preferences : Default
 preferences::impl Preferences::fn default () -> Self
 preferences::impl Preferences::fn encode (& self) -> String
+preferences::impl Preferences::fn keeps_notes (& self) -> bool
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >::fn read (db : & D :: Conn , reader : & str) -> Result < Stored , D :: Failure >
 rules::ahead::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Writing { # [default] Unreadable , Nothing , Latin , Other , WithoutCapitals , Chinese , Japanese , WithoutSpaces , }

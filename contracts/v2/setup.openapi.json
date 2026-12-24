@@ -15264,6 +15264,11 @@
             "items": {"$ref": "#/components/schemas/AiModelChoice"},
             "description": "The models the reader starred in the chat's model menu (#241), in the order they starred them. Changed only by PUT .../ai/models/favorites; a Settings save keeps them.",
             "maxItems": 24
+          },
+          "keepNotes": {
+            "type": "boolean",
+            "description": "Turn what the reader marks, writes and asks into notes once they stop reading (#330). A save without it keeps the reader's choice.",
+            "default": true
           }
         }
       },

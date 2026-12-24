@@ -106,6 +106,8 @@ Alternatives considered:
 
 [#330](https://github.com/StevenBuglione/wordperch/issues/330) turns a session's scraps into notes. It is **off** until the owner has seen what it costs. `WORDPERCH_NOTEBOOK_TIDYING=on` turns it on for a whole server. No screen shows this setting.
 
+Each reader also has their own choice, `keepNotes` in their AI preferences. It is on unless they turn it off, and a save from an older app that doesn't know it leaves it as it was. With it off nothing is sent, their scraps still collect, and Try again in Activity still works, because that is asked for by hand. Any change to the AI settings while a model writes stops that tidying, this one included.
+
 ### When it runs
 
 A loop looks once a minute for readers who have stopped. A reader has stopped when none of their books has moved for 15 minutes and they have left no scrap in that time. A book they read in the last two days, with scraps no tidying has looked at, gets one `notebook_tidy` job. A stop gets one job at most, whatever came of it.
@@ -202,7 +204,7 @@ The tool also judges the notes: what each session must mention, what it must not
 
 ### The live trial
 
-On December 23 and 24, 2026, the [notes trial](provider-lab.md#notes-trial) sent the made-up sessions to both accounts: 19 of the 20 approved requests, 10 to ChatGPT and 9 to Claude (Haiku, WordPerch's choice for this task). The last was left, because Claude sometimes makes a second call that shows only once it has begun.
+On December 23 and 24, 2026, a live trial sent the made-up sessions to both accounts: 19 of the 20 approved requests, 10 to ChatGPT and 9 to Claude (Haiku, WordPerch's choice for this task). The last was left, because Claude sometimes makes a second call that shows only once it has begun.
 
 | | ChatGPT | Claude |
 | --- | --- | --- |

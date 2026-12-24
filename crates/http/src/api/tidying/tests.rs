@@ -301,6 +301,47 @@ async fn ai_off_and_a_limit_already_reached_send_nothing_and_fail_nowhere() {
     }
 }
 
+fn keep_notes(session: &Session, on: bool) {
+    let settings = if on { "{}" } else { r#"{"keepNotes":false}"# };
+    session
+        .world
+        .db
+        .execute(
+            "INSERT INTO ai_preference VALUES(?1,1,?2)
+             ON CONFLICT(principal_id) DO UPDATE SET revision=revision+1,settings=excluded.settings",
+            params![ANN, settings],
+        )
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_reader_who_keeps_their_own_notes_has_nothing_sent() {
+    let session = Session::new();
+    keep_notes(&session, false);
+    session.passes(0).await;
+    assert_eq!(
+        (session.sent(), session.jobs("failed"), session.titles().len()),
+        (0, 0, 0)
+    );
+    assert_eq!(session.waiting().await, 2, "the scraps still collect");
+    keep_notes(&session, true);
+    session.will(vec![Step::Fill(answer())]);
+    session.passes(60).await;
+    assert_eq!((session.sent(), session.titles().len()), (1, 3), "turned on again");
+}
+
+#[tokio::test]
+async fn turning_it_off_while_the_model_writes_takes_nothing_from_it() {
+    let session = Session::new();
+    session.will(vec![Step::OwnNotes, Step::Fill(answer())]);
+    session.passes(0).await;
+    assert_eq!(
+        (session.sent(), session.titles().len(), session.jobs("failed")),
+        (1, 0, 0)
+    );
+    assert_eq!(newest(&session).await["status"], "refused");
+}
+
 #[tokio::test]
 async fn a_book_made_private_while_the_model_writes_takes_nothing_from_it() {
     let session = Session::new();
