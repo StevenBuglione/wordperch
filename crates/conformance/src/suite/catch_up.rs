@@ -32,12 +32,16 @@ fn caught_up(cx: &Context<'_>) -> anyhow::Result<()> {
         lines.len() == 1 && lines.iter().all(|line| line.at("state") == "none"),
         "no AI is connected: {lines:?}"
     );
-    for wrong in [
-        json!({}),
-        json!({"operationId": "one"}),
-        json!({"operationId": OPERATION, "place": 3}),
+    for (wrong, status) in [
+        (json!({}), 400),
+        (json!({"operationId": OPERATION, "place": 3}), 400),
+        (json!({"operationId": "one"}), 422),
     ] {
-        refused(&cx.client.post(cx.reader(), &path, &wrong)?, 422, "invalid_question")?;
+        refused(
+            &cx.client.post(cx.reader(), &path, &wrong)?,
+            status,
+            "invalid_question",
+        )?;
     }
     let missing = format!("/api/v2/books/{MISSING}/catch-up");
     refused(&cx.client.get(cx.reader(), &missing)?, 404, "book_not_found")?;
