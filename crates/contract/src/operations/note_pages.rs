@@ -352,7 +352,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 "Puts what the reader kept from a finished book on one page, or brings that page up to date. What they changed on it by hand stays.",
             ),
             description: Some(
-                "The page is made by the reader's chosen model as a task they can follow and stop. A book they haven't finished, a private book, a book they kept nothing from and a server that doesn't write pages are each refused.",
+                "The page is made by the reader's chosen model as a task they can follow and stop. A book they haven't finished, a private book and a book they kept nothing from are each refused.",
             ),
             needs: Needs::Permission(Permission::UseAi),
             parameters: &[BOOK],
