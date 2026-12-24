@@ -89,7 +89,7 @@ class CoverMenuState extends State<CoverMenu> with TickerProviderStateMixin {
     final safe = MediaQuery.viewPaddingOf(context);
     _room = Rect.fromLTRB(
       math.max(LiftLook.side, safe.left),
-      math.max(8, safe.top),
+      safe.top + LiftLook.gap,
       size.width - math.max(LiftLook.side, safe.right),
       size.height - safe.bottom - LiftLook.gap,
     );
