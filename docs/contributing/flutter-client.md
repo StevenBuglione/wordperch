@@ -737,10 +737,11 @@ tools/dev/flutter-native emulator-release-id
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_native.py phone
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_editor.py phone
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_editor.py tablet
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_focus.py
 tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
-Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The `emulator-release-id` build is the debug app under the released application ID, for the phone check only. Use it only on a disposable emulator. It must never be distributed. The phone check seeds Reduce transparency and reading settings before the first launch, signs in to the synthetic server, checks the account preview, alerts, a saved book, Ask, Listen and Focus, and verifies that every setting persists after a restart. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
+Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The `emulator-release-id` build is the debug app under the released application ID, for the phone check only. Use it only on a disposable emulator. It must never be distributed. The phone check seeds Reduce transparency and reading settings before the first launch, signs in to the synthetic server, checks the account preview, alerts, a saved book, Ask, Listen and Focus, and verifies that every setting persists after a restart. The focus check presses Tab on the welcome page of the emulator build and fails if most of the screen changes: Android lays a light highlight over a focused view, and here that view is the whole app, so `MainActivity` turns it off. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
 
 ### Android TV compatibility
 
