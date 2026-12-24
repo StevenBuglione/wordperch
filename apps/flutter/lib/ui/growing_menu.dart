@@ -110,7 +110,9 @@ class _GrowingMenuState extends State<GrowingMenu> {
   final _sheet = SnapshotController();
   late DropInkPainter _ink = _inkFor(widget.animation);
   ui.Image? _icon;
-  bool _closes = false, _still = false, _solid = false, _filled = false;
+  static const _fills = 1, _speaks = 3;
+  bool _closes = false, _still = false, _solid = false;
+  int _frame = 0;
   double _ratio = 1;
 
   DropInkPainter _inkFor(Animation<double> animation) => DropInkPainter(
@@ -136,7 +138,7 @@ class _GrowingMenuState extends State<GrowingMenu> {
     _still = MediaQuery.disableAnimationsOf(context);
     _solid = AccessScope.opaque(context);
     _ratio = MediaQuery.devicePixelRatioOf(context);
-    _filled = _filled || !_moves || MediaQuery.accessibleNavigationOf(context);
+    if (!_moves || MediaQuery.accessibleNavigationOf(context)) _frame = _speaks;
     _copy();
   }
 
@@ -170,7 +172,10 @@ class _GrowingMenuState extends State<GrowingMenu> {
   bool get _moves => !_still && widget.animation.isAnimating;
 
   void _ticked() {
-    if (!_filled) setState(() => _filled = true);
+    if (_frame < _speaks) {
+      _frame++;
+      if (_frame == _fills || _frame == _speaks) setState(() {});
+    }
     _copy();
   }
 
@@ -248,8 +253,11 @@ class _GrowingMenuState extends State<GrowingMenu> {
           mode: SnapshotMode.permissive,
           child: ClipRSuperellipse(
             borderRadius: BorderRadius.circular(MenuDrop.corner),
-            child: _filled
-                ? OnGlass(child: widget.child)
+            child: _frame >= _fills
+                ? ExcludeSemantics(
+                    excluding: _frame < _speaks,
+                    child: OnGlass(child: widget.child),
+                  )
                 : const SizedBox(height: UiSize.iconButton),
           ),
         ),

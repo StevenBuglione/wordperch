@@ -193,6 +193,24 @@ void main() {
     });
   });
 
+  testWidgets('the choices are announced after they are built', (tester) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.steps(['Library', 'Books']);
+      await tester.tapAt(tester.getCenter(filters().hitTestable().first));
+      await tester.pump();
+      for (final spoken in [false, false, true]) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(find.text('Author'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Author'),
+          spoken ? findsOneWidget : findsNothing,
+        );
+      }
+      await tour.settle();
+      expect(find.bySemanticsLabel('Author'), findsOneWidget);
+    });
+  });
+
   testWidgets('a screen reader finds every choice in the first frame', (
     tester,
   ) async {
