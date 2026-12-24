@@ -279,7 +279,8 @@ class _StepCodeState extends State<StepCode> {
                           l.text('text'),
                           maxLines: 1,
                           style: TextStyle(
-                            fontFamily: 'monospace',
+                            fontFamily: codeFamily,
+                            fontFeatures: const [FontFeature.disable('calt')],
                             fontSize: onPhone(context, 14, 14.5),
                             height: 1.2,
                             color: i == line

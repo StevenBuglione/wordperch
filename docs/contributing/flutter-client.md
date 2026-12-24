@@ -405,6 +405,28 @@ it doesn't have. By default it asks Google. WordPerch's reader asks its own serv
 - **After a Flutter upgrade.** The engine's list of files changes with the SDK, and `tools/dev/flutter-reader` stops when
   it no longer matches. Run `tools/letters/table.py write FLUTTER_ROOT` and commit `tools/letters/table.txt`.
 
+## Italics and code letters
+
+Inter and Newsreader each have a true italic, and code is set in JetBrains Mono. `pubspec.yaml` lists all three, so phones
+and TVs have them from the start. Their licences are on the open-source licences page (`lib/reader/licences.dart`).
+
+A browser would download 1.6 MB more before its first page. `tool/late_letters.py` therefore takes the three out of the
+built `FontManifest.json`, and `lib/data/late_letters.dart` brings them later.
+
+- **When.** They download at the first idle moment after the opening, five seconds after it at the latest, or as soon as
+  a chapter with italics opens.
+- **Without a jump.** New letters lay the text out again. They join only while nothing moves and no slanted or code words
+  are on screen (`lib/reader/letters_shown.dart`).
+- **Slow connections.** A chapter's text and styles are asked for together and shown together. The text waits half a second
+  at most for its styles and italics. After that the italics are slanted upright letters, and the true ones join with a
+  chapter that has none, a chapter opened from Contents, or when the book closes.
+- **Line height.** An italic or code word never moves its line. JetBrains Mono is taller than Inter, so `codeType` sets a
+  lower line height for it. `test/letters_test.dart` checks each size in use.
+- **Check.** `tests/integration/flutter_letters.py` watches them arrive in Chromium and WebKit, on a slow connection too.
+
+A page break depends on these letters, so `BookPages` keeps the letters in the key of its saved page counts. The counts are
+measured again when the letters change. A reading place is a position in the text, so it stays on the same word.
+
 ## Reader fonts
 
 Settings → Reading → Your fonts manages the signed-in reader’s typefaces. The book’s Display menu applies the same family to that book. Flutter resolves the existing family and file IDs after a rename and uses Newsreader when the selected face is gone. Paired displays can read the linked account’s fonts, with no upload or local retention. Personal devices verify the byte count and digest before using a server or saved face.

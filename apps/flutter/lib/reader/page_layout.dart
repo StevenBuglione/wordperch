@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/late_letters.dart';
 import '../domain/text_anchor.dart';
 import '../domain/writing_direction.dart';
 import 'chapter_style.dart';
@@ -35,6 +36,8 @@ class PageLayout {
     this.shape,
   }) : _markup = markup;
   final PageShape? shape;
+  final int _letters = LateLetters.joined;
+  bool get stale => _letters != LateLetters.joined;
   final List<int> hyphens;
   final bool autoHyphens;
   final _runs = <(int, int), ParagraphRun>{};

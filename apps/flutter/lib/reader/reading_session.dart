@@ -24,6 +24,7 @@ import '../domain/study_forms.dart';
 import '../domain/text_anchor.dart';
 import '../ui/reader_preferences.dart';
 import 'book_pages.dart';
+import 'chapter_letters.dart';
 import 'chapter_style.dart';
 import 'focus/playback.dart';
 import 'focus/turn_stage.dart';
@@ -550,6 +551,7 @@ class ReadingSession extends ChangeNotifier {
     final generation = ++_load;
     final anchor = edition.chapters[chapter];
     final current = book;
+    final marking = ready == null ? _fetchMarks(anchor) : null;
     final String source;
     if (ready != null) {
       source = ready.source;
@@ -565,45 +567,76 @@ class ReadingSession extends ChangeNotifier {
     if (!validOffsets(source, at, at)) {
       throw const ApiFailure(409, 'invalid_anchor');
     }
+    final marks = marking == null ? null : await letters.styled(marking);
+    if (_closed || generation != _load) return;
     section = chapter;
-    _setText(source, at, ready);
+    _setText(source, at, ready: ready, marking: marking, marks: marks);
   }
 
-  void _setText(String source, int at, [PageLayout? ready]) {
+  void _setText(
+    String source,
+    int at, {
+    PageLayout? ready,
+    Future<List<Json>?>? marking,
+    List<Json>? marks,
+  }) {
     pages = PageLayoutCache(ready);
     text = source;
-    markup = ready?.markup;
-    _decorations = [];
+    markup =
+        ready?.markup ??
+        (marks == null
+            ? null
+            : ChapterStyle(
+                source,
+                marks,
+                annotations: _annotations,
+                href: href,
+              ));
+    letters.show(leans: markup?.leaning ?? false);
+    _decorations = marks ?? [];
     _citation = null;
-    _marks = _loadStyle(_load, href);
+    _marks = _loadStyle(_load, href, marking);
     playback.layout(FocusLine(text), at);
     seek(at);
   }
 
-  Future<List<Json>?> _loadStyle(int generation, String anchor) async {
+  Future<List<Json>?> _fetchMarks(String anchor) async {
     try {
-      List<Json> marks;
-      try {
-        marks = await editions.markup(edition.id, anchor);
-      } on ApiFailure catch (e) {
-        if (!e.unavailable) rethrow;
-        marks =
-            (await downloads?.cached(
-              _book,
-              edition: edition.id,
-            ))?.marks(anchor) ??
-            [];
-      }
-      if (_closed || generation != _load || anchor != href) return marks;
-      _decorations = marks;
+      return await editions.markup(edition.id, anchor);
     } on ApiFailure catch (e) {
       if (e.signedOut) return null;
+      if (!e.unavailable) return const [];
+      final copy = await downloads?.cached(_book, edition: edition.id);
+      return copy?.marks(anchor) ?? const [];
     }
-    if (!_closed && generation == _load && anchor == href) {
-      unawaited(refreshMarks());
-    }
-    return _decorations;
   }
+
+  Future<List<Json>?> _loadStyle(
+    int generation,
+    String anchor,
+    Future<List<Json>?>? marking,
+  ) async {
+    bool current() => !_closed && generation == _load && anchor == href;
+    final marks = await (marking ?? _fetchMarks(anchor));
+    if (marks == null || !current()) return marks;
+    if (markup == null) await letters.before(marks);
+    if (!current()) return marks;
+    letters.show(leans: marks.any(ChapterStyle.leans));
+    _decorations = marks;
+    unawaited(refreshMarks());
+    return marks;
+  }
+
+  late final letters = ChapterLetters(
+    family: () => pageFamily != null
+        ? null
+        : look.serif
+        ? 'Newsreader'
+        : 'Inter',
+    changed: () {
+      if (!_closed) notifyListeners();
+    },
+  );
 
   void seek(int at) {
     pause();
@@ -768,6 +801,7 @@ class ReadingSession extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    letters.dispose();
     _beside?.dispose();
     _numbered?.dispose();
     music?.dispose();

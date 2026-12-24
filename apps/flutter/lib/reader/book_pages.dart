@@ -270,6 +270,7 @@ class BookPages extends ChangeNotifier {
       size.height,
       layout.shape?.spacing,
       layout.justify,
+      r.letters.arrived ? 'italic' : 'slanted',
     ];
     return sha256.convert(utf8.encode(parts.join('|'))).toString();
   }
