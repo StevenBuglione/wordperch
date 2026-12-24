@@ -288,6 +288,23 @@ async fn a_private_or_removed_cover_is_not_on_the_sign_in_page() {
 }
 
 #[tokio::test]
+async fn nobody_is_told_about_the_book_they_added() {
+    let home = Home::new().await;
+    home.add(&home.ada, "gate.epub", &volume("The Gate", "Ines Moor", None, ""))
+        .await;
+    let item = home.add(&home.bea, "road.epub", &lantern()).await;
+    for who in [&home.ada, &home.bea, &home.carl] {
+        let news = home.get(who, "me/inbox").await.to_string();
+        assert!(!news.contains("The Lantern Road"), "it is private: {news}");
+    }
+    home.show(&home.bea, &item, "everyone").await;
+    let own = home.get(&home.bea, "me/inbox").await;
+    assert!(!own.to_string().contains("The Lantern Road"), "{own}");
+    let told = home.get(&home.carl, "me/inbox").await;
+    assert!(told.to_string().contains("The Lantern Road"), "{told}");
+}
+
+#[tokio::test]
 async fn added_files_never_make_room_for_the_offline_cache() {
     let home = Home::new().await;
     let item = home.add(&home.bea, "road.epub", &lantern()).await;
