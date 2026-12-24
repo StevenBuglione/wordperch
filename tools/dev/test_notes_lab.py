@@ -7,10 +7,11 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
 import json
+import os
 import subprocess
 import tempfile
 from pathlib import Path
-from unittest import TestCase, main
+from unittest import TestCase, main, mock
 
 ROOT = Path(__file__).resolve().parents[2]
 import notes_lab  # noqa: E402
@@ -111,8 +112,25 @@ class Books(TestCase):
                 self.assertIn(scrap.get("quote") or "", chapter)
                 self.assertLessEqual(scrap["chapter"], one["upTo"])
 
+    def test_the_owner_is_renewed_only_in_the_labs_own_folder(self):
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.dict(os.environ, XDG_RUNTIME_DIR=temporary):
+            lab = notes_lab.NotesLab(Path(temporary) / "wordperch-stable")
+            env = {name: str(lab.folder) for name in ("HOME", "WORDPERCH_STATE_DIR", "WORDPERCH_ASSETS_DIR",
+                                                      "WORDPERCH_PLUGINS_DIR", "WORDPERCH_KEY_FILE")}
+            with mock.patch.object(lab, "environment", return_value=env), mock.patch.object(lab, "_admin") as admin:
+                with mock.patch.object(notes_lab.lab_state, "profile", return_value=Path(temporary) / "chat"):
+                    with self.assertRaisesRegex(notes_lab.Refused, "isn't the lab's folder"):
+                        lab.only_made_up()
+                lab.standing_in = True
+                env["WORDPERCH_STATE_DIR"] = temporary
+                with self.assertRaisesRegex(notes_lab.Refused, "outside the lab's folder"):
+                    lab.only_made_up()
+                with self.assertRaises(notes_lab.Refused):
+                    lab.renew_owner()
+                admin.assert_not_called()
+
     def test_the_trial_never_starts_inside_a_test(self):
-        for step in (["status"], ["rehearse"], ["run", "codex", "--sessions", "x", "--approved"]):
+        for step in (["status"], ["renew-owner"], ["rehearse"], ["run", "codex", "--sessions", "x", "--approved"]):
             done = subprocess.run([sys.executable, "-I", ROOT / "tools/dev/notes_lab.py", *step], capture_output=True, text=True)
             self.assertNotEqual(done.returncode, 0)
 

@@ -80,6 +80,7 @@ One thing to look for in the live chat: the app orders thinking and tools as the
 | --- | --- |
 | `notes rehearse` | Anyone, on a builder: every session with both programs' stand-ins, in a throwaway folder. Build the machine with `lab = "notes"` in [`tools/dev/chat_lab_vm.nix`](../../../tools/dev/chat_lab_vm.nix). |
 | `notes copy` | Copies the lab's database and plugins to `before-notes-trial` in the lab's folder. Needed once, before a newer server updates them. |
+| `notes renew-owner` | A new session for the lab server's made-up owner, when the old one ran out. It refuses any folder, owner or book that isn't the lab's, never shows the code, and checks that the provider connections stayed. |
 | `notes status` | Whether each program is signed in, and how many requests were made. |
 | `notes run codex --sessions the-last-bell-short --approved` | These sessions, live, after the owner approved the trial. |
 

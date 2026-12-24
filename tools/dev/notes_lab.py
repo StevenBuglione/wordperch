@@ -3,6 +3,7 @@
 
     tools/dev/intelligence-lab notes rehearse          every session with both programs' stand-ins, in a throwaway folder
     tools/dev/intelligence-lab notes copy              copies the lab's database and plugins, before a newer server updates them
+    tools/dev/intelligence-lab notes renew-owner       a new session for the lab's made-up owner, when the old one ran out
     tools/dev/intelligence-lab notes status            is each program signed in, and how many requests are left
     tools/dev/intelligence-lab notes run codex --sessions the-last-bell-short --approved     these sessions, live
 
@@ -57,6 +58,8 @@ STARTS_WITHIN, ANSWERS_WITHIN = 200, 600
 # A program or its provider says this when it is about to stop answering, or wants something from the owner.
 WARNING = re.compile(r"\b(rate.?limit|usage limit|limit reached|quota|too many requests|429|terms|billing|payment|credits?|"
                      r"upgrade|subscription|overage|suspended)\b", re.IGNORECASE)
+OWNERS = {"admin_session", "admin_session_device", "admin_account", "admin_approval", "admin_trusted_device",
+          "account_invitation", "bootstrap_challenge", "installation_audit"}
 TABLES = ("notebook_page", "notebook_block", "notebook_link", "notebook_source", "notebook_change", "notebook_change_page")
 
 
@@ -214,6 +217,45 @@ class NotesLab(chat_lab.Lab):
             [(whole,)] = copied.execute("PRAGMA integrity_check").fetchall()
         shutil.copytree(self.folder / "plugins", out / "plugins", symlinks=True)
         return out, schema, whole
+
+    def only_made_up(self):
+        """Refuses anything but the lab's own state: its folder, its owner, its one reader and the made-up books."""
+        lab, env = self.folder.resolve(), self.environment()
+        require(self.standing_in or lab == lab_state.profile("chat").resolve(), f"{lab} isn't the lab's folder")
+        for name in ("HOME", "WORDPERCH_STATE_DIR", "WORDPERCH_ASSETS_DIR", "WORDPERCH_PLUGINS_DIR", "WORDPERCH_KEY_FILE"):
+            require(Path(env[name]).resolve().is_relative_to(lab), f"{name} is outside the lab's folder")
+        file = self.folder / "db/wordperch.sqlite3"
+        require(file.is_file() and not file.is_symlink(), "The lab has no database of its own")
+        with self.database() as db:
+            [(owner,)] = db.execute("SELECT owner FROM installation").fetchall()
+            readers = db.execute("SELECT count(*) FROM library_reader").fetchone()[0]
+            titles = {title for (title,) in db.execute("SELECT title FROM catalog_book")}
+        require(owner == "Lab owner" and readers == 1, "This isn't the lab's made-up owner and reader")
+        require(titles <= {"The Lantern", *(one["told"]["title"] for one in sessions())}, "The lab holds a book that isn't made up")
+
+    def sizes(self):
+        """How many rows each table holds, but for those a renewed owner may change."""
+        with self.database() as db:
+            names = [name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'") if name not in OWNERS]
+            return {name: db.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0] for name in names}
+
+    def renew_owner(self):
+        """A new session for the made-up owner. The code goes from the server's own command straight into its claim."""
+        require((self.folder / "before-notes-trial").is_dir(), "Copy the lab's database first: notes copy")
+        self.only_made_up()
+        try:
+            self.owners("admin/agent-runtime")
+        except Refused as why:
+            require("owner_required" in str(why), str(why))
+        else:
+            raise Refused("The lab's owner is still signed in. Nothing to renew")
+        before = self.sizes()
+        _, owner = self.call("setup/claim", body={"code": self._admin("recover", self.environment()), "name": "Lab owner"})
+        self.keep(owner=owner)
+        after = self.sizes()
+        changed = sorted(name for name in before if after[name] < before[name] or name == "credential_audit" and after[name] != before[name])
+        require(not changed, f"Renewing the owner also changed {', '.join(changed)}")
+        return {program: self.status(program) for program in PROGRAMS}
 
     def stop(self):
         """Ends the server and everything it started, at once."""
@@ -491,14 +533,14 @@ def written_answers():
     return base64.b64encode(json.dumps(held).encode()).decode()
 
 
-def rehearse(programs, out):
+def rehearse(programs, out, only=None):
     with tempfile.TemporaryDirectory(prefix="wp-notes-", ignore_cleanup_errors=True) as temporary:
         lab = NotesLab(Path(temporary) / "lab")
         lab.prepare()
         lab.standing_in = True
         made = Path(temporary) / "made"
         made.mkdir()
-        files, problems, every = chat_lab.stand_ins(lab, made, written_answers()), [], [one["name"] for one in sessions()]
+        files, problems, every = chat_lab.stand_ins(lab, made, written_answers()), [], [one["name"] for one in sessions() if one["name"] in (only or [one["name"]])]
         try:
             with lab:
                 lab.owners("admin/plugin-developer", method="PUT", body={"on": True})
@@ -506,10 +548,17 @@ def rehearse(programs, out):
                     chat_lab.supply(lab, files[program])
                     lab.setup(program, chat_lab.StandInOwner())
             lab.copy()
+            with lab:
+                was = {program: lab.status(program) for program in PROGRAMS}
+                with lab.database() as db, db:
+                    db.execute("UPDATE admin_session SET expiry=1")
+                now = lab.renew_owner()
+                require(was == now, f"Renewing the owner changed a sign-in: {was} became {now}")
+                print(f"The owner was renewed and both sign-ins stayed: {[one['signIn'] for one in now.values()]}", flush=True)
             lab.tidying = True
             for program in programs:
                 # As it will be live: one session, then the rest in a run of their own.
-                for names in (every[:1], every[1:]):
+                for names in filter(None, (every[:1], every[1:])):
                     with lab:
                         results, ended = run(lab, program, names, git_needed=False)
                     problems += [f"{program}: {ended}"] if ended else []
@@ -548,7 +597,9 @@ def main(arguments=None):
     practice = steps.add_parser("rehearse")
     practice.add_argument("programs", nargs="*", metavar="claude|codex")
     practice.add_argument("--out", help="keep the results and the server's log in this folder")
+    practice.add_argument("--sessions", nargs="+", help="only these sessions")
     steps.add_parser("copy")
+    steps.add_parser("renew-owner")
     steps.add_parser("status")
     live = steps.add_parser("run")
     live.add_argument("program", choices=PROGRAMS)
@@ -559,7 +610,7 @@ def main(arguments=None):
     try:
         if options.step == "rehearse":
             require(set(options.programs) <= set(PROGRAMS), "Name claude, codex or both")
-            return rehearse(options.programs or list(MOST), options.out)
+            return rehearse(options.programs or list(MOST), options.out, options.sessions)
         lab = NotesLab(lab_state.profile("chat"))
         if options.step == "copy":
             out, schema, whole = lab.copy()
@@ -570,9 +621,9 @@ def main(arguments=None):
         lab.build()
         lab.tidying = options.step == "run"
         with lab:
-            if options.step == "status":
-                for program in PROGRAMS:
-                    one = lab.status(program)
+            if options.step in ("status", "renew-owner"):
+                known = lab.renew_owner() if options.step == "renew-owner" else {name: lab.status(name) for name in PROGRAMS}
+                for program, one in known.items():
                     print(f"{PROGRAMS[program]:<9}{one['state']}, version {one['installed']}, sign-in: {one['signIn']}")
                 ledger = Ledger(lab.folder)
                 print(f"{ledger.used()} of {LIMIT} requests were made, {ledger.used('claude')} of {MOST['claude']} to Claude")
