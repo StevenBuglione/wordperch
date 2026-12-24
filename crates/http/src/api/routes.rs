@@ -77,6 +77,7 @@ pub(super) enum SignIn {
 #[derive(Debug, Clone)]
 pub(super) enum Library {
     Adding(adding::Route),
+    SharedBooks(adding::shared::Route),
     Readers(readers::Route),
     Account(account::Route),
     Catalog(catalog::Route),
@@ -381,6 +382,11 @@ fn administered(method: &Method, local: &str) -> Found {
     if local.starts_with("admin/works/") || local.starts_with("admin/authors/") || local.starts_with("admin/libraries")
     {
         return Found::of(owner::route(method, local).map(|route| Route::Library(Library::Owner(route))));
+    }
+    if local.starts_with("admin/shared-books/") {
+        return Found::of(
+            adding::shared::route(method, local).map(|route| Route::Library(Library::SharedBooks(route))),
+        );
     }
     if local.starts_with("me/added-books") {
         return Found::of(adding::route(method, local).map(|route| Route::Library(Library::Adding(route))));

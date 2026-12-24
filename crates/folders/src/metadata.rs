@@ -14,6 +14,7 @@ pub(crate) enum Refusal {
     Unsupported,
     Protected,
     Damaged,
+    ChapterTooLong,
     Server,
 }
 
@@ -36,6 +37,7 @@ fn printed_refusal(code: &str, broken: bool) -> Refusal {
 fn epub_refusal(failure: &epub::Failure) -> Refusal {
     match failure {
         epub::Failure::Encrypted => Refusal::Protected,
+        epub::Failure::ChapterLimit => Refusal::ChapterTooLong,
         epub::Failure::Unsupported | epub::Failure::TextLimit => Refusal::Unsupported,
         epub::Failure::Invalid(_) => Refusal::Damaged,
     }
@@ -184,7 +186,7 @@ pub(crate) fn read(file: &File, name: &str) -> Inspected<Metadata> {
 pub(crate) fn inspect(file: &File, name: &str) -> Result<Metadata> {
     let read = read(file, name).map_err(|refusal| match refusal {
         Refusal::Server => OFFLINE,
-        Refusal::Unsupported | Refusal::Protected | Refusal::Damaged => INVALID,
+        Refusal::Unsupported | Refusal::Protected | Refusal::Damaged | Refusal::ChapterTooLong => INVALID,
     })?;
     Ok(if is_text(name) {
         read

@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 use wordperch_library_api::fitting::{About, Candidate, Known, NewBook, Refused, Shelf, ShelfBook, Verdict, Why};
 
 use super::author::{self, Agreement};
-use super::settle;
 use super::title::{self, Alike};
+use super::{others, settle};
 
 const SAME_IDENTIFIER: u32 = 100;
 const DOUBTFUL_IDENTIFIER: u32 = 65;
@@ -19,9 +19,7 @@ const OTHER_LANGUAGE: u32 = 30;
 pub(super) fn find(new: &NewBook, shelf: &Shelf, refused: &Refused) -> Verdict {
     let authors = author::split(&new.authors);
     settle(
-        shelf
-            .books
-            .iter()
+        others(new, shelf)
             .filter(|book| !refused.contains(&(About::Book, book.id.clone())))
             .filter_map(|book| candidate(new, &authors, book, shelf))
             .collect(),
@@ -94,6 +92,8 @@ fn candidate(new: &NewBook, authors: &[String], book: &ShelfBook, shelf: &Shelf)
         number: book.number,
         score: score.min(SAME_IDENTIFIER),
         why,
+        cover: Some(book.id.clone()),
+        library: book.library.clone(),
     })
 }
 

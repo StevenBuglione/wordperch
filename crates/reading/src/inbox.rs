@@ -114,9 +114,12 @@ fn new_books(news: &mut News<'_, '_>, now: i64) -> Result<()> {
     let rows = news
         .db
         .prepare_cached(
-            "SELECT book_id, title, added_at FROM catalog_book WHERE readable=1 ORDER BY added_at DESC LIMIT 400",
+            "SELECT b.book_id, b.title, b.added_at FROM catalog_book b WHERE b.readable=1
+             AND NOT EXISTS (SELECT 1 FROM private_copy own WHERE own.id=b.copy_id)
+             AND NOT EXISTS (SELECT 1 FROM added_copy a WHERE a.id=b.copy_id AND a.reader_id=?)
+             ORDER BY b.added_at DESC LIMIT 400",
         )?
-        .query_map([], |r| {
+        .query_map([news.principal], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, Option<String>>(1)?,

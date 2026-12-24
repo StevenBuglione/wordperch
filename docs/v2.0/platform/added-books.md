@@ -31,9 +31,22 @@ An item is `uploading`, `checking`, `added`, `already_there` or `failed`. The AP
 | What each source said | `book_record` and `book_identifier` |
 | What a person changed | `book_edit` |
 
-Details are worked out from the stored records every time: a person's change first, then the file, then the sources that look books up. Taking a change or a source away brings back the next best value. An identifier is a kind and a value, so a source can bring kinds WordPerch has never heard of.
+Details are worked out from the stored records every time: a person's change first, then the names the library already uses, then the file, then the sources that look books up. Taking a change or a source away brings back the next best value. An identifier is a kind and a value, so a source can bring kinds WordPerch has never heard of.
 
-The offline cache never deletes the file of an added book and doesn't count it. After a book is removed, its file stays for a day, because the same file added again brings back the same book with its progress, notes and changes.
+The offline cache never deletes the file of an added book and doesn't count it. After a book is removed, its file goes at once, unless someone else still has it. The same file added again brings back the same book with its progress, notes and changes.
+
+## Fitting a book in
+
+After a book is added, fixed rules compare it with the books its reader may see: first by identifier, then by title, author, series and number, each with a fixed score. `crates/library/src/fitting` holds them as a pure function, so the same shelf gives the same answer.
+
+- A clear match is placed: with the book it is another file of, in a series, or under the author's name as the library writes it. `copy_fit` keeps what was changed, and undo takes back exactly that. An undone placement isn't made again.
+- If it isn't clear, the book gets one question with up to four candidates. It never gets a second one, and it can be read meanwhile.
+- A series that belongs to a library stays as that library has it. `copy_series` only says that a copy is shown there.
+- When a book joins another file of the same book, it takes the id of the one that was there first. Its own id keeps working, and undo gives it back.
+- A private book is placed for its owner alone. Sharing it takes the placement off and places it again against what everyone may see.
+- After a library sync, added books are compared again with what the library now has. Only a clear match changes anything.
+
+An admin can remove a book someone shared with `DELETE /api/v2/admin/shared-books/{id}`. Private books aren't found there.
 
 ## Backups
 
@@ -46,5 +59,5 @@ Backups and copies elsewhere hold the files of all added books, private ones inc
 ## Code and checks
 
 - `wordperch-folders-api::adding` is the contract and `crates/folders/src/adding` the implementation. `crates/http/src/api/adding.rs` serves it.
-- The view `private_copy` names the copies only one person sees. Matching, linking and notifications in `crates/library` leave them out.
+- The view `private_copy` names the copies only one person sees. Matching, linking and notifications leave them out, and titles come from a copy everyone may see if there is one.
 - Run `tools/dev/cargo nextest run -p wordperch-folders -p wordperch-http adding` and `tools/dev/cargo nextest run -p wordperch-server --test restores added`.

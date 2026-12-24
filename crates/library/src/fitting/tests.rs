@@ -52,6 +52,7 @@ fn shelf(books: Vec<ShelfBook>, series: &[(&str, &str)]) -> Shelf {
             .map(|(id, name)| ShelfSeries {
                 id: (*id).to_owned(),
                 name: (*name).to_owned(),
+                library: None,
             })
             .collect(),
     }
@@ -258,9 +259,9 @@ fn an_authors_name_is_written_as_the_library_writes_it() {
             to: "Mara Ellison".to_owned()
         }]
     );
-    assert_eq!(found.credits, ["Mara Ellison"]);
-    let both = fitted(&new("Something New", &["Ellison, Mara", "Ada Wren"]), &river());
-    assert_eq!(both.credits, ["Mara Ellison", "Ada Wren"]);
+    let written = owned(&["Ellison, Mara", "Ada Wren"]);
+    assert_eq!(author::credits(&written, &found.authors), ["Mara Ellison", "Ada Wren"]);
+    assert_eq!(author::credits(&written, &[]), written);
     let same = fitted(&new("Something New", &["Mara Ellison"]), &river());
     assert_eq!(same, Fit::default());
 }
@@ -269,7 +270,7 @@ fn an_authors_name_is_written_as_the_library_writes_it() {
 fn a_shortened_name_is_asked_about_unless_the_series_settles_it() {
     let alone = fitted(&new("Something New", &["M. Ellison"]), &river());
     assert_eq!(asked(&alone), Some((About::Author, vec!["Mara Ellison"])));
-    assert!(alone.authors.is_empty() && alone.credits.is_empty());
+    assert_eq!(alone.authors, []);
     let middle = placed("The Lantern Road", &["Mara Jane Ellison"], "The River Gate", 3.0);
     assert_eq!(asked(&fitted(&middle, &river())), Some((About::Series, vec!["s1"])));
     for other in ["Zoe Ellison", "Mara Ellis", "Mara Ellison-Reed", "T. Ellison"] {
@@ -399,4 +400,34 @@ fn missing_and_double_numbers_are_told() {
         &[],
     );
     assert_eq!(numbers::numbers(&years, "s1"), Numbers::default());
+}
+
+#[test]
+fn a_book_is_never_compared_with_itself() {
+    let again = NewBook {
+        id: "b1".to_owned(),
+        ..placed("The Salt Door", &["Mara Ellison"], "The River Gate", 1.0)
+    };
+    let found = fitted(&again, &river());
+    assert_eq!(edition(&found), None);
+    assert_eq!(found.series.map(|joined| joined.series.books), Some(1));
+    let only = shelf(
+        vec![volume("b1", "The Salt Door", "Mara Ellison", "s1", 1.0)],
+        &[("s1", "The River Gate")],
+    );
+    assert_eq!(fitted(&again, &only), Fit::default());
+}
+
+#[test]
+fn a_book_that_is_another_file_of_one_that_is_there_asks_nothing_more() {
+    let unsure = NewBook {
+        identifiers: isbn("9780306406157"),
+        ..placed("The Salt Door", &["M. Ellison"], "River Gate Stories", 1.0)
+    };
+    let mut there = river();
+    if let Some(first) = there.books.first_mut() {
+        first.identifiers = isbn("9780306406157");
+    }
+    let found = fitted(&unsure, &there);
+    assert_eq!((edition(&found), asked(&found)), (Some("b1"), None));
 }

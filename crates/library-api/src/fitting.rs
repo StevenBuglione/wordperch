@@ -57,6 +57,7 @@ pub struct Known {
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct NewBook {
+    pub id: String,
     pub title: String,
     pub authors: Vec<String>,
     pub identifiers: Vec<Known>,
@@ -74,12 +75,14 @@ pub struct ShelfBook {
     pub series: Option<String>,
     pub number: Option<f64>,
     pub language: Option<String>,
+    pub library: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ShelfSeries {
     pub id: String,
     pub name: String,
+    pub library: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -90,7 +93,7 @@ pub struct Shelf {
 
 pub type Refused = BTreeSet<(About, String)>;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Candidate {
     pub id: String,
     pub name: String,
@@ -99,6 +102,10 @@ pub struct Candidate {
     pub number: Option<f64>,
     pub score: u32,
     pub why: Vec<Why>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -132,7 +139,6 @@ pub struct Fit {
     pub edition: Option<Candidate>,
     pub series: Option<Joined>,
     pub authors: Vec<Renamed>,
-    pub credits: Vec<String>,
     pub question: Option<Question>,
 }
 
@@ -145,6 +151,7 @@ pub struct Numbers {
 pub trait Fitting {
     fn fit(new: &NewBook, shelf: &Shelf, refused: &Refused) -> Fit;
     fn numbers(shelf: &Shelf, series: &str) -> Numbers;
+    fn credits(authors: &[String], renamed: &[Renamed]) -> Vec<String>;
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -153,13 +160,16 @@ pub struct Placement {
     pub edition: Option<Candidate>,
     pub series: Option<Joined>,
     pub authors: Vec<Renamed>,
+    pub by_person: Vec<About>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Placed {
     pub placement: Option<Placement>,
     pub question: Option<(String, Question)>,
+    pub asked: bool,
     pub undone: bool,
+    pub waiting: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -171,10 +181,19 @@ pub struct Copy<'a> {
 }
 
 pub trait Placing<D: Db> {
-    fn shelf(db: &D::Conn, view: &View, copy: Copy<'_>) -> Result<Shelf, D::Failure>;
+    fn shelf(db: &D::Conn, view: &View, private: bool) -> Result<Shelf, D::Failure>;
     fn refused(db: &D::Conn, copy: &str) -> Result<Refused, D::Failure>;
     fn placed(db: &D::Conn, copy: &str) -> Result<Option<Placed>, D::Failure>;
-    fn place(db: &D::Conn, copy: Copy<'_>, fit: &Fit) -> Result<Placement, D::Failure>;
+    fn place(db: &D::Conn, copy: Copy<'_>, fit: &Fit, ask: bool) -> Result<Placement, D::Failure>;
+    fn lift(db: &D::Conn, copy: Copy<'_>, forget: Option<About>) -> Result<(), D::Failure>;
+    fn leave(db: &D::Conn, copy: &str) -> Result<(), D::Failure>;
+    fn chosen(
+        db: &D::Conn,
+        view: &View,
+        copy: Copy<'_>,
+        about: About,
+        id: &str,
+    ) -> Result<Option<Candidate>, D::Failure>;
     fn answer(
         db: &D::Conn,
         copy: Copy<'_>,
@@ -182,4 +201,5 @@ pub trait Placing<D: Db> {
         chosen: Option<&Candidate>,
     ) -> Result<Placement, D::Failure>;
     fn undo(db: &D::Conn, copy: Copy<'_>) -> Result<Placement, D::Failure>;
+    fn held(db: &D::Conn, view: &View, main_library: &str, series: &str) -> Result<Numbers, D::Failure>;
 }

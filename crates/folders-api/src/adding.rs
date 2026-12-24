@@ -71,6 +71,7 @@ pub enum Reason {
     Unsupported,
     Protected,
     Damaged,
+    ChapterTooLong,
     Empty,
     Changed,
     NoSpace,
@@ -78,10 +79,11 @@ pub enum Reason {
 }
 
 impl Reason {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Unsupported,
         Self::Protected,
         Self::Damaged,
+        Self::ChapterTooLong,
         Self::Empty,
         Self::Changed,
         Self::NoSpace,
@@ -93,6 +95,7 @@ impl Reason {
             Self::Unsupported => "unsupported",
             Self::Protected => "protected",
             Self::Damaged => "damaged",
+            Self::ChapterTooLong => "chapter_too_long",
             Self::Empty => "empty",
             Self::Changed => "changed",
             Self::NoSpace => "no_space",
@@ -161,6 +164,7 @@ pub struct Part<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
     File,
+    Library,
     Person(Option<String>),
     Plugin(String),
 }
@@ -198,6 +202,12 @@ pub struct Edit<'a> {
     pub value: &'a Value,
     pub by: &'a str,
     pub now: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shared {
+    pub by: Option<String>,
+    pub added_at: i64,
 }
 
 pub type Elsewhere<'a, D> = dyn Fn(&<D as Db>::Conn, &str) -> Result<Option<String>, <D as Db>::Failure> + 'a;
@@ -250,6 +260,10 @@ pub trait Adding<D: Db> {
     fn details(db: &D::Conn, entry: &str) -> Result<Details, D::Failure>;
     fn metadata(db: &D::Conn, entry: &str) -> Result<Option<Metadata>, D::Failure>;
     fn edit(db: &D::Conn, edit: Edit<'_>) -> Result<(), D::Failure>;
+    fn unfitted(db: &D::Conn, entry: &str) -> Result<Option<Metadata>, D::Failure>;
+    fn fitted(db: &D::Conn, entry: &str, fields: &[(&str, Value)], now: i64) -> Result<bool, D::Failure>;
+    fn shared(db: &D::Conn, entry: &str) -> Result<Option<Shared>, D::Failure>;
+    fn take_down(db: &D::Conn, entry: &str, now: i64) -> Result<(), D::Failure>;
     fn take_back(db: &D::Conn, entry: &str, field: &str, now: i64) -> Result<(), D::Failure>;
     fn free(places: &Path) -> Result<u64, D::Failure>;
 }

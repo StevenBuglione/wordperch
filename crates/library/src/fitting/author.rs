@@ -1,9 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use wordperch_core::names::{Given, Parts, filed, fold, parts, people};
-use wordperch_library_api::fitting::{About, Candidate, Joined, NewBook, Refused, Shelf, ShelfBook, Verdict, Why};
+use wordperch_library_api::fitting::{
+    About, Candidate, Joined, NewBook, Refused, Renamed, Shelf, ShelfBook, Verdict, Why,
+};
 
-use super::settle;
+use super::{others, settle};
 
 const SAME: u32 = 100;
 const SHORTENED: u32 = 90;
@@ -104,6 +106,19 @@ pub(super) fn agreement(a: &[String], b: &[String]) -> Agreement {
     }
 }
 
+pub(super) fn credits(authors: &[String], renamed: &[Renamed]) -> Vec<String> {
+    let mut names = split(authors);
+    if names.is_empty() {
+        return authors.to_vec();
+    }
+    for name in &mut names {
+        if let Some(found) = renamed.iter().find(|renamed| renamed.from == *name) {
+            name.clone_from(&found.to);
+        }
+    }
+    names
+}
+
 struct Person {
     key: String,
     name: String,
@@ -111,10 +126,10 @@ struct Person {
     near: bool,
 }
 
-fn known(shelf: &Shelf, near: impl Fn(&ShelfBook) -> bool) -> Vec<Person> {
+fn known(new: &NewBook, shelf: &Shelf, near: impl Fn(&ShelfBook) -> bool) -> Vec<Person> {
     let mut spellings: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
     let mut beside = BTreeSet::new();
-    for book in &shelf.books {
+    for book in others(new, shelf) {
         for name in split(&book.authors) {
             let key = filed(&name).key;
             if near(book) {
@@ -146,7 +161,7 @@ pub(super) fn find(
     series: Option<&Joined>,
     refused: &Refused,
 ) -> Vec<(String, Verdict)> {
-    let mut known = known(shelf, |book| {
+    let mut known = known(new, shelf, |book| {
         edition.is_some_and(|edition| edition.id == book.id)
             || series.is_some_and(|joined| book.series.as_ref() == Some(&joined.series.id))
     });
@@ -182,10 +197,9 @@ fn candidate(score: u32, person: &Person) -> Candidate {
     Candidate {
         id: person.name.clone(),
         name: person.name.clone(),
-        authors: Vec::new(),
         books: person.books,
-        number: None,
         score,
         why: vec![Why::Name],
+        ..Candidate::default()
     }
 }

@@ -161,7 +161,8 @@ fn require_grant(db: &Connection, batch: &str, principal: &str, profile: &str, v
 pub fn admin_jobs(db: &Connection) -> Result<AdminJobs> {
     let jobs = db
         .prepare(
-            "SELECT j.id, j.series_id, COALESCE((SELECT title FROM catalog_book b WHERE b.book_id=j.series_id LIMIT 1),
+            "SELECT j.id, j.series_id, COALESCE((SELECT title FROM catalog_book b WHERE b.book_id=j.series_id
+                ORDER BY EXISTS(SELECT 1 FROM private_copy own WHERE own.id=b.copy_id) LIMIT 1),
                 'A book no longer on the server'),
                r.name, j.visibility, j.recipe, j.state, j.attempt, j.completed_stages, j.total_stages, j.reason,
                j.created_at, j.updated_at

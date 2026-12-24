@@ -11,6 +11,7 @@ use wordperch_store::now;
 
 use super::super::account::{Stop, personal};
 use super::super::{Api, catalog};
+use super::fitting::{self, Unreachable};
 use super::shown::at;
 use super::{asking, library};
 use crate::Services;
@@ -22,9 +23,10 @@ const TIDY_EVERY: u32 = 60;
 #[derive(Debug, Default)]
 pub(in crate::api) struct Checking {
     one: tokio::sync::Mutex<()>,
+    pub(super) unreachable: Unreachable,
 }
 
-async fn view<S: Services>(api: &Arc<Api<S>>, reader: Option<catalog::Reader>) -> Option<View> {
+pub(super) async fn view<S: Services>(api: &Arc<Api<S>>, reader: Option<catalog::Reader>) -> Option<View> {
     let reader = reader?;
     let found = tokio::time::timeout(ANSWER_WITHIN, Box::pin(catalog::combined(api, &reader))).await;
     Some(found.ok()?.ok()?.view())
@@ -76,6 +78,7 @@ pub(super) async fn begin<S: Services>(api: &Arc<Api<S>>, parts: &Parts, person:
 
 async fn check<S: Services>(api: &Arc<Api<S>>, reader: Option<catalog::Reader>, person: String, id: String) {
     let view = view(api, reader).await;
+    let seen = view.clone();
     let one = api.adding.one.lock().await;
     let (places, owner, file) = (api.places(), person.clone(), id.clone());
     let checked = api
@@ -98,8 +101,13 @@ async fn check<S: Services>(api: &Arc<Api<S>>, reader: Option<catalog::Reader>, 
     match checked {
         Ok(item) if item.state == State::Added => {
             api.added_changed();
-            if catalog::native::list(api, &person).await.is_err() {
-                tracing::warn!("An added book is not listed yet");
+            let listed = catalog::native::list(api, &person).await.is_ok();
+            let fitted = match seen {
+                Some(view) if listed => fitting::fit_in(api, &person, view, vec![item]).await.is_ok(),
+                _ => true,
+            };
+            if !listed || !fitted {
+                tracing::warn!("An added book is not listed or fitted in yet");
             }
         }
         Ok(_) | Err(wordperch_store::Error::Failure("added_book_not_found")) => {}

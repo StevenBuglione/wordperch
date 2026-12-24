@@ -127,16 +127,18 @@ pub use home::{
 };
 pub use loans::BorrowedLoan;
 pub use me::{
-    AddedBook, AddedBookAudience, AddedBookAudienceInput, AddedBookDetail, AddedBookDetailInput, AddedBookDetailSource,
-    AddedBookDetailSourceKind, AddedBookDetails, AddedBookFound, AddedBookIdentifier, AddedBookInput, AddedBookLimits,
-    AddedBookReason, AddedBookSeries, AddedBookState, AddedBooks, AgentActivity, AgentToken, AgentTokenChange,
-    AgentTokenCreated, AgentTokenInput, AgentTokenList, AiAccount, AiAccountState, AiAction, AiAgreement, AiAnswer,
-    AiBookSpace, AiCode, AiConnection, AiConnectionMethod, AiConnectionState, AiConnections, AiContext, AiDisclosure,
-    AiDisconnected, AiHandoff, AiHandoffRedeem, AiKnown, AiKnownChange, AiKnownSource, AiMessage, AiMessageRole,
-    AiModel, AiModelAccount, AiModelChoice, AiModelFavorites, AiModels, AiPart, AiPartSource, AiPartState, AiPartType,
-    AiQuestion, AiQuestionLink, AiQuestionState, AiQueue, AiReadEntry, AiReadLog, AiRefusal, AiRefusalReason, AiScope,
-    AiSend, AiSendResult, AiSent, AiSignInProgress, AiSignInProgressState, AiSignInStarted, AiSpaceNote, AiSpaceNotes,
-    AiStep, AiStepKind, AiTask, AiTaskError, AiTaskEvent, AiTaskEventSource, AiTaskEventType, AiTaskKind, AiTaskOrigin,
+    AddedBook, AddedBookAbout, AddedBookAnswer, AddedBookAudience, AddedBookAudienceInput, AddedBookCandidate,
+    AddedBookChange, AddedBookChangeKind, AddedBookDetail, AddedBookDetailInput, AddedBookDetailSource,
+    AddedBookDetailSourceKind, AddedBookDetails, AddedBookFitted, AddedBookFound, AddedBookIdentifier, AddedBookInput,
+    AddedBookLimits, AddedBookOf, AddedBookPlace, AddedBookQuestion, AddedBookReason, AddedBookSeries, AddedBookState,
+    AddedBookWhy, AddedBooks, AgentActivity, AgentToken, AgentTokenChange, AgentTokenCreated, AgentTokenInput,
+    AgentTokenList, AiAccount, AiAccountState, AiAction, AiAgreement, AiAnswer, AiBookSpace, AiCode, AiConnection,
+    AiConnectionMethod, AiConnectionState, AiConnections, AiContext, AiDisclosure, AiDisconnected, AiHandoff,
+    AiHandoffRedeem, AiKnown, AiKnownChange, AiKnownSource, AiMessage, AiMessageRole, AiModel, AiModelAccount,
+    AiModelChoice, AiModelFavorites, AiModels, AiPart, AiPartSource, AiPartState, AiPartType, AiQuestion,
+    AiQuestionLink, AiQuestionState, AiQueue, AiReadEntry, AiReadLog, AiRefusal, AiRefusalReason, AiScope, AiSend,
+    AiSendResult, AiSent, AiSignInProgress, AiSignInProgressState, AiSignInStarted, AiSpaceNote, AiSpaceNotes, AiStep,
+    AiStepKind, AiTask, AiTaskError, AiTaskEvent, AiTaskEventSource, AiTaskEventType, AiTaskKind, AiTaskOrigin,
     AiTaskProvider, AiTaskStatus, AiTaskStoppedBy, AiTasks, AiThread, AiThreadChange, AiThreadPage, AiThreads,
     AiToolCall, Automation, AutomationChange, AutomationChangeEventsItem, AutomationCreated, AutomationDeliveries,
     AutomationDelivery, AutomationDeliveryState, AutomationEventsItem, AutomationInput, AutomationInputEventsItem,
@@ -153,10 +155,10 @@ pub use me::{
     ReaderPlugins, ReaderPreferences, ReaderPreferencesChange, ReaderShelf, ReaderShelfKind, ReaderShelfSort,
     ReaderShelves, ReaderSignIn, ReaderSignInLinked, ReadingAppCreated, ReadingAppDownload, ReadingAppInput,
     ReadingAppList, ReadingAppPassword, ReadingDay, ReadingGoals, ReadingListAdd, ReadingListDetail,
-    ReadingListSummary, ReadingLists, ReadingStats, ReadingStreak, ReceiptResolution, ShelfBooksChange, ShelfInput,
-    ShelfInputKind, ShelfInputSort, ShelfLibrary, ShelfOrder, ShelfPreview, ShelfRules, ShelfRulesFormatsItem,
-    ShelfRulesRatingsItem, ShelfRulesStatesItem, SpendBounds, SpendConsent, StatsPeriod, UpNextOrder,
-    VoiceAvailability,
+    ReadingListSummary, ReadingLists, ReadingStats, ReadingStreak, ReceiptResolution, SharedBook, ShelfBooksChange,
+    ShelfInput, ShelfInputKind, ShelfInputSort, ShelfLibrary, ShelfOrder, ShelfPreview, ShelfRules,
+    ShelfRulesFormatsItem, ShelfRulesRatingsItem, ShelfRulesStatesItem, SpendBounds, SpendConsent, StatsPeriod,
+    UpNextOrder, VoiceAvailability,
 };
 pub use metadata::{
     CreateMetadataBatchRequest, CreateMetadataScheduleRequest, DeletedScheduleView, MetadataBatchList,
@@ -451,6 +453,7 @@ fn register_re_to_sa(registry: &mut crate::wire::Registry) {
     registry.include::<ReaderCapabilities>();
     registry.include::<ReaderData>();
     me::include_added_books(registry);
+    me::include_fitted_books(registry);
     registry.include::<ReaderFont>();
     registry.include::<ReaderFonts>();
     registry.include::<ReaderInvitation>();

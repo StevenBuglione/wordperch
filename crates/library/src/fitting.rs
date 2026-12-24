@@ -31,6 +31,10 @@ impl Fitting for Library {
     fn numbers(shelf: &Shelf, series: &str) -> Numbers {
         numbers::numbers(shelf, series)
     }
+    #[inline]
+    fn credits(authors: &[String], renamed: &[Renamed]) -> Vec<String> {
+        author::credits(authors, renamed)
+    }
 }
 
 pub fn fit(new: &NewBook, shelf: &Shelf, refused: &Refused) -> Fit {
@@ -48,8 +52,10 @@ pub fn fit(new: &NewBook, shelf: &Shelf, refused: &Refused) -> Fit {
                 number: placed.number,
             });
         }
-        Verdict::Unsure(candidates) => ask(&mut fit, About::Series, &placed.name, candidates),
-        Verdict::New => {}
+        Verdict::Unsure(candidates) if fit.edition.is_none() => {
+            ask(&mut fit, About::Series, &placed.name, candidates);
+        }
+        Verdict::Unsure(_) | Verdict::New => {}
     }
     credit(new, shelf, refused, &mut fit);
     fit
@@ -66,26 +72,22 @@ fn ask(fit: &mut Fit, about: About, subject: &str, candidates: Vec<Candidate>) {
 }
 
 fn credit(new: &NewBook, shelf: &Shelf, refused: &Refused, fit: &mut Fit) {
-    let mut credits = Vec::new();
     for (name, verdict) in author::find(new, shelf, fit.edition.as_ref(), fit.series.as_ref(), refused) {
         match verdict {
             Verdict::Sure(found) if found.name != name => {
-                credits.push(found.name.clone());
                 fit.authors.push(Renamed {
                     from: name,
                     to: found.name,
                 });
             }
-            Verdict::Unsure(candidates) => {
-                ask(fit, About::Author, &name, candidates);
-                credits.push(name);
-            }
-            Verdict::Sure(_) | Verdict::New => credits.push(name),
+            Verdict::Unsure(candidates) if fit.edition.is_none() => ask(fit, About::Author, &name, candidates),
+            Verdict::Sure(_) | Verdict::Unsure(_) | Verdict::New => {}
         }
     }
-    if !fit.authors.is_empty() {
-        fit.credits = credits;
-    }
+}
+
+fn others<'a>(new: &'a NewBook, shelf: &'a Shelf) -> impl Iterator<Item = &'a ShelfBook> {
+    shelf.books.iter().filter(|book| book.id != new.id)
 }
 
 fn settle(mut found: Vec<Candidate>) -> Verdict {

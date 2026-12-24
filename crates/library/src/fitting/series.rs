@@ -2,8 +2,8 @@ use wordperch_library_api::fitting::{About, Candidate, NewBook, Refused, Shelf, 
 
 use super::author::{self, Agreement};
 use super::book::same_number;
-use super::settle;
 use super::title;
+use super::{others, settle};
 use crate::matching::title_key;
 
 const SAME_NAME: u32 = 60;
@@ -60,11 +60,10 @@ fn by_name(new: &NewBook, series: &ShelfSeries) -> Option<(u32, Option<f64>)> {
 
 fn candidate(new: &NewBook, authors: &[String], series: &ShelfSeries, shelf: &Shelf) -> Option<Candidate> {
     let (name, number) = by_name(new, series)?;
-    let books = shelf
-        .books
-        .iter()
+    let books = others(new, shelf)
         .filter(|book| book.series.as_ref() == Some(&series.id))
         .collect::<Vec<_>>();
+    let first = books.iter().min_by(|a, b| in_order(a).total_cmp(&in_order(b)))?;
     let theirs = writers(&books);
     let agreement = author::agreement(authors, &theirs);
     let author = match agreement {
@@ -95,7 +94,13 @@ fn candidate(new: &NewBook, authors: &[String], series: &ShelfSeries, shelf: &Sh
         number,
         score: (name + author).saturating_sub(penalty),
         why,
+        cover: Some(first.id.clone()),
+        library: series.library.clone(),
     })
+}
+
+fn in_order(book: &ShelfBook) -> f64 {
+    book.number.unwrap_or(f64::MAX)
 }
 
 fn writers(books: &[&ShelfBook]) -> Vec<String> {

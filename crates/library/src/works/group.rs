@@ -84,6 +84,12 @@ fn private(db: &Connection, work: &str) -> rusqlite::Result<bool> {
     )
 }
 
+fn fitted(db: &Connection, copy: &str) -> rusqlite::Result<bool> {
+    db.query_row_cached("SELECT EXISTS(SELECT 1 FROM copy_fit WHERE copy_id=?)", [copy], |r| {
+        r.get(0)
+    })
+}
+
 pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> Result<String> {
     let (work, source): (String, String) = db.query_row_cached(
         "SELECT work_id,connection_id FROM library_copy WHERE id=?",
@@ -91,7 +97,7 @@ pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> R
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
     let target = canonical(db, &work)?;
-    if work != target || work != copy || private(db, &work)? {
+    if work != target || work != copy || private(db, &work)? || fitted(db, copy)? {
         return Ok(target);
     }
     let matched = db

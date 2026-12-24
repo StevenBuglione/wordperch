@@ -370,8 +370,9 @@
     {"type":"trigger","name":"notebook_page_search_gone","tbl_name":"notebook_page","sql":"CREATE TRIGGER notebook_page_search_gone AFTER DELETE ON notebook_page BEGIN\n    INSERT INTO notebook_page_search(notebook_page_search, rowid, title) VALUES ('delete', old.row, old.title);\nEND"},
     {"type":"trigger","name":"reader_session_alerts","tbl_name":"reader_session","sql":"CREATE TRIGGER reader_session_alerts AFTER DELETE ON reader_session BEGIN\n    DELETE FROM push_device WHERE session_verifier = OLD.verifier;\nEND"},
     {"type":"trigger","name":"reader_session_device","tbl_name":"reader_session","sql":"CREATE TRIGGER reader_session_device AFTER INSERT ON reader_session BEGIN\n    INSERT INTO session_device(verifier, id) VALUES (NEW.verifier,\n        lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' ||\n        substr(lower(hex(randomblob(2))), 2) || '-a' || substr(lower(hex(randomblob(2))), 2) || '-' ||\n        lower(hex(randomblob(6))));\nEND"},
+    {"type":"view","name":"added_copy","tbl_name":"added_copy","sql":"CREATE VIEW added_copy AS\n    SELECT c.id, b.reader_id FROM added_book b JOIN library_copy c\n    ON c.connection_id = 'native-folders' AND c.upstream_chapter = b.entry_id\n    WHERE b.state = 'added'"},
     {"type":"view","name":"ai_private_book","tbl_name":"ai_private_book","sql":"CREATE VIEW ai_private_book(principal_id, book_id, since) AS\n    WITH chosen AS (\n        SELECT p.principal_id, p.book_id, coalesce(a.work_id, p.book_id) AS work_id,\n            coalesce(h.since, 9223372036854775807) AS since\n        FROM ai_book_policy p LEFT JOIN work_alias a ON a.alias = p.book_id\n            LEFT JOIN ai_book_hidden h ON h.principal_id = p.principal_id AND h.book_id = p.book_id\n        WHERE p.private = 1\n    )\n    SELECT principal_id, book_id, since FROM chosen\n    UNION SELECT principal_id, work_id, since FROM chosen\n    UNION SELECT c.principal_id, a.alias, c.since FROM chosen c JOIN work_alias a ON a.work_id = c.work_id"},
-    {"type":"view","name":"private_copy","tbl_name":"private_copy","sql":"CREATE VIEW private_copy AS\n    SELECT c.id, c.work_id FROM library_copy c JOIN folder_entry f ON f.id = c.upstream_chapter\n    JOIN added_library a ON a.connection_id = f.connection_id\n    WHERE c.connection_id = 'native-folders' AND a.shared = 0"},
+    {"type":"view","name":"private_copy","tbl_name":"private_copy","sql":"CREATE VIEW private_copy AS\n    SELECT c.id, c.work_id, a.owner_id FROM library_copy c JOIN folder_entry f ON f.id = c.upstream_chapter\n    JOIN added_library a ON a.connection_id = f.connection_id\n    WHERE c.connection_id = 'native-folders' AND a.shared = 0"},
     {"type":"view","name":"reviewable_card","tbl_name":"reviewable_card","sql":"CREATE VIEW reviewable_card AS\n    SELECT principal_id, id, revision FROM reader_note\n    WHERE placement IS NULL AND substr(body, -12) = char(10,10) || '#flashcard'\n      AND instr(substr(body, 1, length(body)-12), char(10,10)) > 1\n      AND trim(substr(body, instr(body, char(10,10))+2, length(body)-13-instr(body, char(10,10)))) <> ''"}
   ],
   "steps": [
@@ -488,6 +489,6 @@
     {"version":"127","sha256":"fd91eca71ea8130347b205c8fd21b6e4fe57b29aab51e85c8dd15ab620399b60"},
     {"version":"128","sha256":"1fccc0f2892f8bb6b6782b8eb70184426d9d20ab2de7dacb37d182c2ed9c424e"},
     {"version":"129","sha256":"0a92c4c489bad77f472393b4b588bc9aa0a18898d574c90f095007fa382803dc"},
-    {"version":"131","sha256":"14a949069bbaa9d0343841f4503c252e563ff19479921476cb652001477859ac"}
+    {"version":"131","sha256":"3fe58fd331f0668cc71929a0b7373e315cab1c067323f13c4b81d69b9911d8f4"}
   ]
 }

@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime};
 
 use rusqlite::{Connection, params};
 use wordperch_folders_api::adding::{At, Forgotten, Places, State};
-use wordperch_store::{Result, Store};
+use wordperch_store::{Error, Result, Store};
 
 use super::items::MISSING;
 use super::{details, files, items, library};
@@ -17,20 +17,33 @@ pub(super) fn remove(db: &Connection, at: At<'_>, id: &str) -> Result<()> {
     let item = items::item(db, at, id)?;
     if item.state == State::Added {
         let entry = item.entry.ok_or(MISSING)?;
-        db.execute(
-            "INSERT INTO added_leftover(sha256,due_at) SELECT digest,?2 FROM folder_entry WHERE id=?1
-             ON CONFLICT(sha256) DO UPDATE SET due_at=excluded.due_at",
-            params![entry, at.now + DAY],
-        )?;
-        db.execute(
-            "UPDATE folder_entry SET missing_since=? WHERE id=? AND missing_since IS NULL
-             AND connection_id IN (SELECT connection_id FROM added_library)",
-            params![at.now, entry],
-        )?;
+        go_missing(db, &entry, at.now)?;
     }
     db.execute("DELETE FROM added_book WHERE id=? AND reader_id=?", [id, at.reader])?;
     files::discard(at.places, id);
     Ok(())
+}
+
+pub(super) fn take_down(db: &Connection, entry: &str, now: i64) -> Result<()> {
+    if !go_missing(db, entry, now)? {
+        return Err(Error::Failure("book_not_found"));
+    }
+    db.execute("DELETE FROM added_book WHERE entry_id=? AND state='added'", [entry])?;
+    Ok(())
+}
+
+fn go_missing(db: &Connection, entry: &str, now: i64) -> Result<bool> {
+    db.execute(
+        "INSERT INTO added_leftover(sha256,due_at) SELECT digest,?2 FROM folder_entry WHERE id=?1
+         ON CONFLICT(sha256) DO UPDATE SET due_at=excluded.due_at",
+        params![entry, now],
+    )?;
+    let gone = db.execute(
+        "UPDATE folder_entry SET missing_since=? WHERE id=? AND missing_since IS NULL
+         AND connection_id IN (SELECT connection_id FROM added_library)",
+        params![now, entry],
+    )?;
+    Ok(gone == 1)
 }
 
 pub(super) fn forget(db: &Connection, reader: &str, now: i64) -> Result<Option<Forgotten>> {

@@ -1,5 +1,8 @@
 mod checking;
 mod details;
+mod fitting;
+mod placed;
+pub(super) mod shared;
 mod shown;
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
@@ -31,6 +34,7 @@ use super::{Api, catalog};
 use crate::Services;
 
 pub(super) use checking::{Checking, start, tidy};
+pub(super) use fitting::again as fit_again;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -43,6 +47,8 @@ pub(super) enum Route {
     Details(String),
     Edit(String, String),
     Restore(String, String),
+    Answer(String),
+    Undo(String),
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
@@ -65,6 +71,8 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::DELETE, [id]) => Route::Remove((*id).to_owned()),
         (&Method::PUT, [id, "file"]) => Route::Send((*id).to_owned()),
         (&Method::PUT, [id, "audience"]) => Route::Share((*id).to_owned()),
+        (&Method::PUT, [id, "answer"]) => Route::Answer((*id).to_owned()),
+        (&Method::POST, [id, "undo"]) => Route::Undo((*id).to_owned()),
         (&Method::GET, [id, "details"]) => Route::Details((*id).to_owned()),
         (&Method::PUT, [id, "details", field]) => Route::Edit((*id).to_owned(), (*field).to_owned()),
         (&Method::DELETE, [id, "details", field]) => Route::Restore((*id).to_owned(), (*field).to_owned()),
@@ -93,6 +101,8 @@ async fn answer<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -
         Route::Details(id) => details::read(api, &call.parts, id).await,
         Route::Edit(id, field) => details::edit(api, call, id, field).await,
         Route::Restore(id, field) => details::restore(api, &call.parts, id, field).await,
+        Route::Answer(id) => fitting::answer(api, call, id).await,
+        Route::Undo(id) => fitting::undo(api, &call.parts, id).await,
     }
 }
 
@@ -261,8 +271,12 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> R
             reader: &grant.id,
             now,
         };
-        let entry = S::Adding::item(db, at, &item)?.entry;
-        if let (Audience::Private, Some(entry)) = (wanted, entry)
+        let known = S::Adding::item(db, at, &item)?;
+        let moved = known.entry.filter(|_| known.audience != wanted);
+        if let Some(entry) = &moved {
+            fitting::lift::<S>(db, entry, wanted, None, now)?;
+        }
+        if let (Audience::Private, Some(entry)) = (wanted, moved)
             && !S::LibraryCopies::alone(db, NATIVE, &entry)?
         {
             return Err(Error::Failure("book_joined"));
@@ -278,17 +292,34 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> R
 
 async fn remove<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     let places = api.places();
-    personal(api, parts, false, true, move |db, grant, now| {
+    let reader = personal(api, parts, false, true, move |db, grant, now| {
         let at = At {
             places: &places,
             reader: &grant.id,
             now,
         };
-        S::Adding::remove(db, at, &id)
+        if let Added {
+            state: State::Added,
+            entry: Some(entry),
+            ..
+        } = S::Adding::item(db, at, &id)?
+        {
+            fitting::leave::<S>(db, &entry, now)?;
+        }
+        S::Adding::remove(db, at, &id)?;
+        Ok(grant.id.clone())
     })
     .await?;
-    api.added_changed();
+    gone(api, &reader).await;
     Ok(no_content())
+}
+
+async fn gone<S: Services>(api: &Arc<Api<S>>, reader: &str) {
+    api.added_changed();
+    if catalog::native::list(api, reader).await.is_err() {
+        tracing::warn!("A removed book is still listed");
+    }
+    tidy(api).await;
 }
 
 pub(super) fn forget<S: Services>(db: &Connection, reader: &str, now: i64) -> wordperch_store::Result<Vec<String>> {

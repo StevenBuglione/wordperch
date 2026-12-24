@@ -1,19 +1,18 @@
 use super::*;
-use crate::api::adding::tidy;
 
 impl Home {
-    async fn edit(&self, who: &str, item: &Value, field: &str, value: Value) -> Reply {
+    pub(super) async fn edit(&self, who: &str, item: &Value, field: &str, value: Value) -> Reply {
         let path = format!("{PATH}/{}/details/{field}", text(item, "id"));
         self.ask(who, "PUT", &path, json!({ "value": value })).await
     }
 
-    async fn remove(&self, who: &str, item: &Value) {
+    pub(super) async fn remove(&self, who: &str, item: &Value) {
         let path = format!("{PATH}/{}", text(item, "id"));
         assert_eq!(self.ask(who, "DELETE", &path, Value::Null).await.status, 204);
     }
 }
 
-fn field<'a>(details: &'a Value, name: &str) -> &'a Value {
+pub(super) fn field<'a>(details: &'a Value, name: &str) -> &'a Value {
     details["fields"]
         .as_array()
         .unwrap()
@@ -95,24 +94,17 @@ async fn a_removed_book_added_again_is_the_same_book() {
 }
 
 #[tokio::test]
-async fn a_removed_books_file_goes_a_day_later_unless_someone_has_it() {
+async fn a_removed_books_file_goes_at_once_unless_someone_has_it() {
     let home = Home::new().await;
     let hers = home.add(&home.bea, "road.epub", &lantern()).await;
     let his = home.add(&home.carl, "road.epub", &lantern()).await;
     assert_eq!(home.originals(), 1);
     home.remove(&home.bea, &hers).await;
-    let due = "UPDATE added_leftover SET due_at=0";
-    home.house.db.execute(due, []).unwrap();
-    tidy(&home.house.server).await;
     assert_eq!(home.originals(), 1, "carl still reads it");
     home.remove(&home.carl, &his).await;
-    tidy(&home.house.server).await;
-    assert_eq!(home.originals(), 1, "a day to change one's mind");
-    home.house.db.execute(due, []).unwrap();
     for who in [&home.bea, &home.carl] {
         assert_eq!(home.titles(who).await, Vec::<String>::new());
     }
-    tidy(&home.house.server).await;
     assert_eq!(home.originals(), 0);
 }
 

@@ -98,7 +98,7 @@ pub fn household(db: &Connection, connection: &str) -> rusqlite::Result<Vec<Labe
     let mut statement = db.prepare_cached(
         "
             SELECT b.book_id, b.title, b.genres, b.tags FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
-            ORDER BY b.book_id, b.connection_id=? DESC
+            ORDER BY b.book_id, EXISTS(SELECT 1 FROM private_copy own WHERE own.id=b.copy_id), b.connection_id=? DESC
         ",
     )?;
     let mut out: Vec<Labelled> = Vec::new();

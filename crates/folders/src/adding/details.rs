@@ -13,6 +13,7 @@ use resolve::{Edited, Edits, Record, resolve};
 use super::items::{MISSING, UNREADABLE};
 
 const FILE: &str = "file";
+const LIBRARY: &str = "library";
 const SHAPE: i64 = 1;
 const INVALID: Error = Error::Failure("invalid_metadata");
 
@@ -62,7 +63,7 @@ pub(super) fn keep_file(db: &Connection, entry: &str, digest: &str, read: &Metad
 fn records(db: &Connection, entry: &str) -> Result<Vec<Record>> {
     let rows = db
         .prepare_cached(
-            "SELECT id,source,fields FROM book_record WHERE connection_id=? AND book=? ORDER BY source<>'file',source",
+            "SELECT id,source,fields FROM book_record WHERE connection_id=? AND book=? ORDER BY source<>'library',source<>'file',source",
         )?
         .query_map([NATIVE, entry], |r| {
             Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
@@ -73,10 +74,10 @@ fn records(db: &Connection, entry: &str) -> Result<Vec<Record>> {
     rows.into_iter()
         .map(|(id, source, fields)| {
             Ok(Record {
-                source: if source == FILE {
-                    Source::File
-                } else {
-                    Source::Plugin(source)
+                source: match source.as_str() {
+                    FILE => Source::File,
+                    LIBRARY => Source::Library,
+                    _ => Source::Plugin(source),
                 },
                 fields: serde_json::from_str(&fields).map_err(|_| UNREADABLE)?,
                 identifiers: named
@@ -119,6 +120,44 @@ pub(super) fn metadata(db: &Connection, entry: &str) -> Result<Option<Metadata>>
         .optional()?
         .map(|text| serde_json::from_str(&text).map_err(|_| UNREADABLE))
         .transpose()
+}
+
+pub(super) fn unfitted(db: &Connection, entry: &str) -> Result<Option<Metadata>> {
+    if metadata(db, entry)?.is_none() {
+        return Ok(None);
+    }
+    let mut records = records(db, entry)?;
+    records.retain(|record| record.source != Source::Library);
+    Ok(Some(resolve(&records, &edits(db, entry)?).metadata))
+}
+
+pub(super) fn fitted(db: &Connection, entry: &str, fields: &[(&str, Value)], now: i64) -> Result<bool> {
+    let wanted = fields
+        .iter()
+        .map(|(field, value)| ((*field).to_owned(), value.clone()))
+        .collect::<BTreeMap<_, _>>();
+    let known = records(db, entry)?
+        .into_iter()
+        .find(|record| record.source == Source::Library)
+        .map(|record| record.fields)
+        .unwrap_or_default();
+    if known == wanted {
+        return Ok(false);
+    }
+    db.execute(
+        "DELETE FROM book_record WHERE connection_id=? AND book=? AND source=?",
+        params![NATIVE, entry, LIBRARY],
+    )?;
+    if !wanted.is_empty() {
+        let fields = serde_json::to_string(&wanted).map_err(|_| UNREADABLE)?;
+        db.execute(
+            "INSERT INTO book_record(id,connection_id,book,source,reference,shape,fetched_at,fields)
+             VALUES(?,?,?,?,'',?,?,?)",
+            params![wordperch_store::uuid()?, NATIVE, entry, LIBRARY, SHAPE, now, fields],
+        )?;
+    }
+    settle(db, entry, now)?;
+    Ok(true)
 }
 
 fn settle(db: &Connection, entry: &str, now: i64) -> Result<()> {

@@ -29,6 +29,7 @@ pub fn candidates(db: &Connection, work: &str, principal: &str, edition: Option<
         LEFT JOIN library_copy_edition ce ON ce.copy_id=c.id
         LEFT JOIN reading_checkpoint cp ON cp.edition_id=ce.edition_id AND cp.principal_id=?2
         WHERE (c.work_id=?1 OR c.work_id IN (SELECT alias FROM work_alias WHERE work_id=?1)) AND c.missing_since IS NULL
+        AND NOT EXISTS(SELECT 1 FROM private_copy own WHERE own.id=c.id AND own.owner_id IS NOT ?2)
         AND (?3 IS NULL OR ce.edition_id=?3 OR
         (c.work_id=(SELECT series_id FROM reading_edition WHERE id=?3) AND NOT EXISTS(SELECT 1 FROM library_copy_edition WHERE edition_id=?3)))
         GROUP BY c.id ORDER BY MAX(cp.saved_at) DESC, COALESCE(p.rank,m.position,0),c.linked_at,c.id")?
@@ -39,7 +40,7 @@ pub fn of(db: &Connection, connection: &str, work: &str) -> rusqlite::Result<Opt
     one(
         db,
         &format!(
-            "SELECT {COLUMNS} FROM library_copy WHERE connection_id=? AND work_id=? ORDER BY missing_since IS NOT NULL, linked_at, id LIMIT 1"
+            "SELECT {COLUMNS} FROM library_copy WHERE connection_id=? AND work_id=? ORDER BY missing_since IS NOT NULL, id IN (SELECT id FROM private_copy), linked_at, id LIMIT 1"
         ),
         &[connection, work],
     )
@@ -85,6 +86,20 @@ pub fn open_to_all(db: &Connection, book: &str) -> rusqlite::Result<Option<Strin
          ORDER BY copy_id LIMIT 1",
         [crate::works::canonical(db, book)?],
         |r| r.get(0),
+    )
+    .optional()
+}
+
+pub fn added(db: &Connection, book: &str) -> rusqlite::Result<Option<(String, bool)>> {
+    let book = crate::works::canonical(db, book)?;
+    db.query_row_cached(
+        "SELECT b.upstream_chapter,EXISTS(SELECT 1 FROM catalog_book o WHERE o.book_id=b.book_id AND o.copy_id<>b.copy_id
+            AND o.copy_id NOT IN (SELECT id FROM private_copy))
+         FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
+         JOIN library_member m ON m.connection_id=s.library_id AND m.provider='added'
+         WHERE b.book_id=? AND b.connection_id='native-folders' ORDER BY b.copy_id LIMIT 1",
+        [book],
+        |r| Ok((r.get(0)?, r.get(1)?)),
     )
     .optional()
 }
