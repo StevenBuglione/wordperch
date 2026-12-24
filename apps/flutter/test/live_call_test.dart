@@ -250,6 +250,19 @@ void main() {
     });
   });
 
+  testWidgets('a call that ends never offers Unmute on its way out', (
+    tester,
+  ) async {
+    await call(tester, (tour, line) async {
+      await controls(tour);
+      await tester.tap(named('End').hitTestable());
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(named('Unmute').hitTestable(), findsNothing);
+      }
+    });
+  });
+
   for (final (size, look) in [(1.0, 'PAPER'), (1.9, 'DARK')]) {
     testWidgets('the call fits at text size $size in $look', (tester) async {
       await call(tester, appearance: look, textScale: size, (tour, _) async {
