@@ -48,16 +48,8 @@ class GlassLook {
     pale: true,
     phone: PhoneGlass.contrasted,
   );
-  static const _nightSolid = GlassLook._(
-    pale: false,
-    phone: PhoneGlass.solid,
-    fill: Color(0xff141414),
-  );
-  static const _daySolid = GlassLook._(
-    pale: true,
-    phone: PhoneGlass.solid,
-    fill: Color(0xfff2f2f2),
-  );
+  static const _nightSolid = GlassLook._(pale: false, phone: PhoneGlass.solid);
+  static const _daySolid = GlassLook._(pale: true, phone: PhoneGlass.solid);
   static const nightLens = GlassLook._(
     pale: false,
     phone: PhoneGlass.nightLens,
@@ -119,7 +111,7 @@ class GlassLook {
       ? dayLens
       : nightLens;
 
-  bool get bends => phone != null && fill == null;
+  bool get bends => phone != null;
   bool get lens => phone == PhoneGlass.nightLens || phone == PhoneGlass.dayLens;
   double get bendShare => lens ? .27 : GlassForm.bend;
 
@@ -135,9 +127,34 @@ class GlassLook {
   GlassTone get large => switch (phone) {
     PhoneGlass.contrasted =>
       pale ? GlassTone.largeContrastDay : GlassTone.largeContrastNight,
+    PhoneGlass.solid =>
+      pale ? GlassTone.largeSolidDay : GlassTone.largeSolidNight,
     PhoneGlass.clear => pale ? GlassTone.largeDay : GlassTone.largeNight,
     _ => small,
   };
+
+  (double, double, double) get mark => !pale
+      ? GlassForm.nightMark
+      : phone == PhoneGlass.clear
+      ? GlassForm.dayMark
+      : GlassForm.firmDayMark;
+
+  Color chosen(Tones tone, [double? grey]) {
+    if (tone == Tones.contrast) return tone.ink;
+    final (red, green, blue) = switch (phone) {
+      PhoneGlass.contrasted =>
+        pale ? ChosenTab.contrastDay : ChosenTab.contrastNight,
+      PhoneGlass.solid => pale ? ChosenTab.solidDay : ChosenTab.solidNight,
+      _ when tone == Tones.paper => ChosenTab.day(grey ?? .945),
+      _ => ChosenTab.night(grey ?? .087),
+    };
+    return Color.from(
+      alpha: 1,
+      red: red.clamp(0, 1),
+      green: green.clamp(0, 1),
+      blue: blue.clamp(0, 1),
+    );
+  }
 
   Rect reach(Rect shapes) {
     const spread = GlassForm.shadeOutside + 1;

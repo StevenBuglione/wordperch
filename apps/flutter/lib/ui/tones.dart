@@ -105,12 +105,6 @@ class ToneScope extends InheritedWidget {
       oldWidget.tones != tones || oldWidget.around != around;
 }
 
-Color tabTint(Tones tone) => switch (tone) {
-  Tones.paper => const Color(0xff0070e0),
-  Tones.contrast => tone.ink,
-  _ => const Color(0xff2fc0ff),
-};
-
 Color tabFill(Tones tone) => tone == Tones.paper
     ? const Color(0x0f000000)
     : tone == Tones.contrast

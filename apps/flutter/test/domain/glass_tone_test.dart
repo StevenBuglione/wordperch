@@ -33,6 +33,27 @@ void main() {
     ]);
   });
 
+  test(
+    'Increase Contrast and Reduce Transparency show the greys of iOS 27.2',
+    () {
+      const pages = [0, 72, 128, 192, 255];
+      void near(GlassTone tone, List<int> shown) {
+        for (final (i, page) in pages.indexed) {
+          expect(255 * tone.over(page / 255), closeTo(shown[i], 2));
+        }
+      }
+
+      near(GlassTone.contrastNight, [28, 35, 40, 44, 46]);
+      near(GlassTone.contrastDay, [185, 205, 221, 238, 255]);
+      near(GlassTone.largeContrastNight, [30, 45, 55, 65, 75]);
+      near(GlassTone.largeContrastDay, [191, 212, 227, 242, 255]);
+      near(GlassTone.solidNight, [20, 20, 20, 20, 20]);
+      near(GlassTone.solidDay, [250, 252, 253, 255, 255]);
+      near(GlassTone.largeSolidNight, [20, 20, 20, 20, 20]);
+      near(GlassTone.largeSolidDay, [250, 252, 253, 255, 255]);
+    },
+  );
+
   test('a brighter page never makes small glass darker', () {
     for (final tone in [GlassTone.night, GlassTone.day]) {
       for (var grey = 0; grey < 255; grey++) {
@@ -57,6 +78,22 @@ void main() {
         );
       }
     }
+  });
+
+  test("the chosen tab's blue brightens with the page as on iOS 27.2", () {
+    void near((double, double, double) color, List<int> shown) {
+      final (red, green, blue) = color;
+      for (final (i, part) in [red, green, blue].indexed) {
+        expect(255 * part, closeTo(shown[i], 4));
+      }
+    }
+
+    near(ChosenTab.night(0), [6, 151, 255]);
+    near(ChosenTab.night(128 / 255), [59, 204, 255]);
+    near(ChosenTab.night(1), [85, 230, 255]);
+    near(ChosenTab.day(0), [0, 93, 199]);
+    near(ChosenTab.day(128 / 255), [0, 112, 224]);
+    near(ChosenTab.day(1), [0, 130, 248]);
   });
 
   test('a piece changes from small to large glass by its shortest side', () {

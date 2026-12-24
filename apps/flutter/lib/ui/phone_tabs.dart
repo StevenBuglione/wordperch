@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'glass_layer.dart' show GlassBend;
 import 'glass_look.dart';
 import 'glass_pane.dart';
-import 'ground_sheet.dart' show Groundless;
+import 'ground_sheet.dart';
 import 'haptics.dart';
 import 'motion.dart';
 import 'navigation_mark.dart';
@@ -58,7 +58,9 @@ class PhoneTabs extends StatefulWidget {
   State<PhoneTabs> createState() => _PhoneTabsState();
 }
 
-class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
+class _PhoneTabsState extends State<PhoneTabs>
+    with TickerProviderStateMixin
+    implements GroundWatcher {
   late final place = AnimationController.unbounded(
     vsync: this,
     value: math.max(0, widget.chosen).toDouble(),
@@ -70,6 +72,11 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
   late final held = AnimationController.unbounded(vsync: this);
   int? pointer;
   bool dragging = false;
+  List<double> _labels = const [0];
+  final under = ValueNotifier<double?>(null);
+  GroundView? _view;
+  Rect? _chosen;
+  Duration? _seen;
   int crossed = 0;
 
   bool get still => MediaQuery.disableAnimationsOf(context);
@@ -77,6 +84,7 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(PhoneTabs old) {
     super.didUpdateWidget(old);
+    _measure();
     if (old.chosen == widget.chosen || dragging) return;
     if (widget.chosen >= 0) {
       if (old.chosen < 0) {
@@ -93,14 +101,54 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     place.dispose();
     shown.dispose();
     held.dispose();
+    _view?.remove(this);
+    under.dispose();
     super.dispose();
+  }
+
+  @override
+  void look(GroundView view, Duration now) {
+    final seen = _seen, chosen = _chosen;
+    if (seen != null && now >= seen && now - seen < GroundView.every) return;
+    _seen = now;
+    final box = context.findRenderObject(), sheet = view.box;
+    if (chosen == null || sheet == null) return;
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    final area = MatrixUtils.transformRect(box.getTransformTo(sheet), chosen);
+    final grey = view.greyUnder(area)?.seen;
+    under.value = grey == null ? null : (grey * 32).round() / 32;
+  }
+
+  TabRow _tabs(double width) => TabRow(width, _labels);
+
+  void _measure() {
+    final scale = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.35);
+    _labels = [
+      for (final tab in widget.tabs)
+        if (widget.labels) _wide(tab.title, scale) else 0,
+    ];
+  }
+
+  double _wide(String title, TextScaler scale) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: title,
+        style: type(10, optical: true, weight: FontWeight.w600, tracking: .05),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scale,
+      maxLines: 1,
+    )..layout();
+    final wide = painter.width;
+    painter.dispose();
+    return wide;
   }
 
   double _at(double x, double width) {
     final logical = Directionality.of(context) == TextDirection.rtl
         ? width - x
         : x;
-    return TabRow(width, widget.tabs.length).indexAt(logical);
+    return _tabs(width).indexAt(logical);
   }
 
   void _begin(DragStartDetails event, double width) {
@@ -137,6 +185,14 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _measure();
+    _view?.remove(this);
+    _view = GroundSheet.of(context)?..add(this);
+  }
+
+  @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final fold = PhoneTabFold.of(context);
@@ -148,6 +204,7 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
             place,
             shown,
             held,
+            under,
             fold?.motion,
             GlassBend.ready,
           ]),
@@ -170,7 +227,14 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     final row = places.row, look = places.search;
     final search = widget.search;
     final chosen = _capsule(row.size, places.full, folded);
-    final strength = _strength(folded) * (1 - held.value.clamp(0.0, 1.0));
+    final strength =
+        _strength(folded) *
+        (GlassLook.lensOf(context) == null
+            ? 1
+            : 1 - held.value.clamp(0.0, 1.0));
+    _chosen = widget.chosen < 0
+        ? null
+        : _directed(chosen.shift(row.topLeft), places.full);
     final marked = _shaded(context) && places.presence > 0 && strength > 0;
     return Stack(
       clipBehavior: Clip.none,
@@ -246,7 +310,9 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
                         final tone = Tones.of(context);
                         return NavigationMark(
                           search.icon,
-                          search.selected ? tabTint(tone) : tone.ink,
+                          search.selected
+                              ? GlassLook.of(context).chosen(tone)
+                              : tone.ink,
                           26 - 2 * folded,
                         );
                       },
@@ -271,14 +337,14 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
       shown.value.clamp(0.0, 1.0) * (1 - _gone(folded));
 
   Rect _capsule(Size size, double full, double folded) {
-    final row = TabRow(full, widget.tabs.length);
+    final row = _tabs(full);
     final lens = held.value.clamp(0.0, 1.0);
     final speed = place.isAnimating ? place.velocity.abs() : 0.0;
     final stretch = still ? 0.0 : math.min(speed * .028, .32);
-    final middle = row.center(
-      place.value.clamp(-.12, widget.tabs.length - .88),
-    );
-    final wide = row.capsule + (size.height - 8 - row.capsule) * folded;
+    final at = place.value.clamp(-.12, widget.tabs.length - .88);
+    final middle = row.center(at);
+    final open = row.capsule(at);
+    final wide = open + (size.height - 8 - open) * folded;
     return Rect.fromCenter(
       center: Offset(
         middle + (size.height / 2 - middle) * folded,
@@ -302,11 +368,12 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
     DockButton? start,
   ) {
     final tone = Tones.of(context);
-    final row = TabRow(full, widget.tabs.length);
+    final row = _tabs(full);
     final chosen = widget.chosen;
     final gone = _gone(folded);
     final lens = held.value.clamp(0.0, 1.0);
     final bent = GlassLook.lensOf(context);
+    final glass = GlassLook.of(context);
     final capsule = _capsule(size, full, folded);
     final fade = _strength(folded);
 
@@ -316,11 +383,12 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
       final near = (1 - (place.value - i).abs() * 1.5).clamp(0.0, 1.0);
       final color = Color.lerp(
         tone.ink,
-        tabTint(tone),
+        glass.chosen(tone, under.value),
         near * shown.value.clamp(0.0, 1.0),
       )!;
       final kept = mine && chosen >= 0;
       final middle = row.center(i.toDouble());
+      final room = row.capsule(i.toDouble());
       final x = kept
           ? middle + (size.height / 2 - middle) * folded
           : middle - (middle - size.height / 2) * folded * .5;
@@ -328,8 +396,8 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
       final icon = large ? 25.0 : 27.0;
       return PositionedDirectional(
         key: ValueKey(tab.title),
-        start: x - row.capsule / 2,
-        width: row.capsule,
+        start: x - room / 2,
+        width: room,
         top: 0,
         bottom: 0,
         child: IgnorePointer(
@@ -362,7 +430,7 @@ class _PhoneTabsState extends State<PhoneTabs> with TickerProviderStateMixin {
                                 heightFactor: 1 - folded,
                                 child: Opacity(
                                   opacity: 1 - gone,
-                                  child: _label(tab.title, color, row.capsule),
+                                  child: _label(tab.title, color, room),
                                 ),
                               ),
                             ),

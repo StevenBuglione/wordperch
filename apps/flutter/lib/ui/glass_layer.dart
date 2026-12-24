@@ -228,9 +228,7 @@ class BentGlassLayer extends BackdropShaderLayer {
     } else {
       final middle = place(chosen.box.center);
       final (reach, curve) = chosen.corner;
-      final (gain, body, color) = look.pale
-          ? GlassForm.dayMark
-          : GlassForm.nightMark;
+      final (gain, body, color) = look.mark;
       put(middle.dx, middle.dy, chosen.box.width / 2, chosen.box.height / 2);
       put(GlassForm.markBlur, 0, reach, curve);
       put(gain, body, color, chosen.presence);

@@ -523,12 +523,7 @@ class _GlassPainter {
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13),
         )
         ..restore();
-      if (look.fill case final fill?) {
-        context.canvas.drawRSuperellipse(
-          edge,
-          Paint()..color = fill.withValues(alpha: fill.a * shape.presence),
-        );
-      } else if (shape.presence > .5) {
+      if (shape.presence > .5) {
         _clipped(context, offset, shape, i, GlassLook.frosted(tone), backdrop);
       }
       final canvas = context.canvas;

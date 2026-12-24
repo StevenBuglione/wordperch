@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/glass_look.dart';
 import '../ui/navigation_mark.dart';
 import '../ui/phone_tab_places.dart';
 import '../ui/phone_tabs.dart';
@@ -371,7 +372,7 @@ class _DockCircle extends StatelessWidget {
           child: NavigationMark(
             button.icon,
             button.selected
-                ? tabTint(Tones.of(context))
+                ? GlassLook.of(context).chosen(Tones.of(context))
                 : Tones.of(context).ink,
             25,
           ),
