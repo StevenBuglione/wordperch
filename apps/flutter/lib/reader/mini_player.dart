@@ -233,6 +233,7 @@ class MiniPlayer extends ShelfPlayer {
           row: row(choices: choices),
           collapse: collapse,
         ),
+        carriesCover: true,
         lifted: (lift) => LiftedPlayer(
           session,
           item,

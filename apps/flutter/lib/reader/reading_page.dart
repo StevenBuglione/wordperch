@@ -335,10 +335,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!arrived) controls = pageMeetsEdges(context);
-    arrived = true;
     mobilePace = displayOf(context).mobile;
     reader?.playback.mobilePace = mobilePace;
+    if (!arrived) {
+      controls = pageMeetsEdges(context);
+      opened = open();
+    }
+    arrived = true;
     if (mobilePace) unawaited(widget.session.focusProfile.ready);
   }
 
@@ -351,7 +354,6 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       unawaited(widget.session.alerts.opened(widget.book.title));
     }
     returning = widget.resume;
-    opened = open();
   }
 
   Future<ReadingSession> open() async {

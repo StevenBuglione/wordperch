@@ -105,6 +105,7 @@ class ChatRow extends StatelessWidget {
               Icons.more_horiz,
               () => menu(anchor),
               flat: true,
+              menu: true,
             ),
           ),
       ],

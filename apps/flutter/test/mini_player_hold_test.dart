@@ -4,6 +4,7 @@ import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/held_bar.dart';
 import 'package:wordperch_playground/reader/held_card.dart';
+import 'package:wordperch_playground/reader/listening_stage.dart';
 import 'package:wordperch_playground/reader/reading_index.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 
@@ -202,6 +203,32 @@ void main() {
       expect(find.byType(BookDetails), findsOneWidget);
     });
   });
+
+  for (final way in ['tap', 'hold']) {
+    testWidgets('a $way takes the listening bar back to the player', (
+      tester,
+    ) async {
+      await evening(tester, (evening) async {
+        final tour = evening.tour;
+        await keepListening(tour);
+        if (way == 'tap') {
+          await tester.tapAt(tester.getCenter(bar.first).translate(-20, 0));
+        } else {
+          final finger = await hold(tour);
+          final edge = tester.getRect(find.text('Listen')).top - 24;
+          for (var i = 0; i <= 20; i++) {
+            await finger.moveTo(Offset(200, edge - i * 8));
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          await finger.up();
+        }
+        await tour.settle(20);
+        expect(find.byType(ListeningStage), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tour.settle(20);
+      });
+    });
+  }
 
   testWidgets('less motion fades the card in where it stands', (tester) async {
     await parked(tester, (tour) async {

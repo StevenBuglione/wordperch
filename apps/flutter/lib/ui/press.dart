@@ -4,7 +4,7 @@ import 'access_scope.dart';
 import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'haptics.dart';
-import 'hold_slide.dart';
+import 'hold_menu.dart';
 import 'motion.dart';
 import 'tokens.dart';
 import 'tones.dart';
@@ -25,6 +25,7 @@ class Press extends StatefulWidget {
     this.grow = true,
     this.pointerFeedback = true,
     this.feel = false,
+    this.menu = false,
   });
   final String name;
   final Widget child;
@@ -35,7 +36,7 @@ class Press extends StatefulWidget {
   final bool solidFocus;
   final bool grow;
   final bool pointerFeedback;
-  final bool feel;
+  final bool feel, menu;
   final double radius;
   final bool first;
   @override
@@ -45,26 +46,6 @@ class Press extends StatefulWidget {
 class _PressState extends State<Press> {
   bool focus = false, over = false, down = false;
   bool _focused = false;
-  HoldSlide? _slide;
-  int? _pointer;
-
-  void _hold(LongPressStartDetails touch) {
-    final pointer = _pointer;
-    if (pointer != null) HoldSlide.keepTouch(context, pointer);
-    _slide = HoldSlide(context, touch.globalPosition);
-    widget.onLongPress?.call();
-  }
-
-  void _letGo(Offset finger) {
-    _slide?.release(finger);
-    _slide = null;
-  }
-
-  @override
-  void dispose() {
-    _slide?.cancel();
-    super.dispose();
-  }
 
   Object? _activate(Intent _) {
     widget.run();
@@ -79,7 +60,6 @@ class _PressState extends State<Press> {
   @override
   Widget build(BuildContext context) {
     final tv = televisionOf(context);
-    final holds = widget.onLongPress != null;
     final onGlass = displayOf(context).mobile && OnGlass.of(context);
     return Semantics(
       button: true,
@@ -121,18 +101,10 @@ class _PressState extends State<Press> {
             onInvoke: _activate,
           ),
         },
-        child: Listener(
-          onPointerDown: holds ? (touch) => _pointer = touch.pointer : null,
-          onPointerCancel: holds ? (_) => _slide?.cancel() : null,
+        child: HoldMenu(
+          open: widget.onLongPress ?? (widget.menu ? widget.run : null),
           child: GestureDetector(
             onTap: _tapped,
-            onLongPressStart: holds ? _hold : null,
-            onLongPressMoveUpdate: holds
-                ? (touch) => _slide?.move(touch.globalPosition)
-                : null,
-            onLongPressEnd: holds
-                ? (touch) => _letGo(touch.globalPosition)
-                : null,
             behavior: HitTestBehavior.opaque,
             onTapDown: (_) => setState(() => down = true),
             onTapCancel: () => setState(() => down = false),

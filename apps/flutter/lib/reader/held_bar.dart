@@ -35,6 +35,7 @@ class HeldBar extends StatefulWidget {
     required this.lifted,
     required this.open,
     required this.choose,
+    this.carriesCover = false,
     super.key,
   });
 
@@ -45,6 +46,7 @@ class HeldBar extends StatefulWidget {
   final Widget Function(HeldLift lift) lifted;
   final ValueChanged<Rect?> open;
   final ValueChanged<HeldMove> choose;
+  final bool carriesCover;
 
   @override
   State<HeldBar> createState() => HeldBarState();
@@ -511,9 +513,16 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
               rtl: rtl,
             ).translate(0, _scroll.hasClients ? -_scroll.offset : 0),
           ),
-          child: FittedBox(
-            fit: BoxFit.fill,
-            child: BookCover(facts.session, facts.book, 56),
+          child: AnimatedBuilder(
+            animation: _pull,
+            child: FittedBox(
+              fit: BoxFit.fill,
+              child: BookCover(facts.session, facts.book, 56),
+            ),
+            builder: (_, cover) => Visibility.maintain(
+              visible: !widget.carriesCover || _pull.value <= 0,
+              child: cover!,
+            ),
           ),
         ),
       ),

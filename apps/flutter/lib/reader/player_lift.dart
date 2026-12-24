@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/faded_picture.dart';
 import 'artwork.dart';
 import 'held_bar.dart';
 import 'library_session.dart';
@@ -226,8 +227,8 @@ class LiftedPlayer extends StatelessWidget {
                       children: [
                         LayoutId(
                           id: LiftPart.controls,
-                          child: Opacity(
-                            opacity: const Interval(.35, 1).transform(carried),
+                          child: FadedPicture(
+                            const Interval(.35, 1).transform(carried),
                             child: ListeningControls.lifting(
                               player,
                               title: item.book.title,

@@ -128,6 +128,7 @@ class PluginFolderGroup extends StatelessWidget {
                     : tones.secondary,
               ),
               onTap: () => _manage(anchor, folder),
+              menu: true,
             ),
           ),
         if (given.reachable)
