@@ -199,13 +199,7 @@ async fn live<S: Services>(api: &Arc<Api<S>>, mut call: Call) -> Response {
 
 async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket: &mut Socket) {
     if !connection.trusted {
-        drop(
-            socket
-                .outgoing
-                .send(Outgoing::Close(voice::session::POLICY, "untrusted_origin".into()))
-                .await,
-        );
-        return;
+        return closed(socket, voice::session::POLICY, "untrusted_origin").await;
     }
     let Some((token, reader)) = admitted(api, &connection, socket).await else {
         return;
@@ -313,8 +307,11 @@ async fn refused<S: Services>(socket: &Socket, code: &'static str) {
 
 async fn failed(socket: &Socket, part: &str) {
     tracing::warn!(part, "a live talk could not be prepared");
-    let closed = Outgoing::Close(voice::session::INTERNAL, String::new());
-    drop(socket.outgoing.send(closed).await);
+    closed(socket, voice::session::INTERNAL, "").await;
+}
+
+async fn closed(socket: &Socket, code: u16, words: &str) {
+    drop(socket.outgoing.send(Outgoing::Close(code, words.to_owned())).await);
 }
 
 async fn backing<S: Services>(
