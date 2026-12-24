@@ -93,7 +93,13 @@ class _NoteSuggestions extends State<NoteSuggestions> {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final intro = text(w.notesSuggestionsIntro, 16, color: muted, height: 1.45);
+    final intro = text(
+      w.notesSuggestionsIntro,
+      16,
+      color: muted,
+      height: 1.45,
+      phone: PhoneText.second,
+    );
     final suggestions = Pending(pending, comparisons, retry: reload);
     if (displayOf(context).mobile) {
       return Subpage.flowing(

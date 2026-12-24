@@ -44,6 +44,9 @@ def check(browser, wp, reader, book, phone, screens):
             if (request.method == "POST" and request.url == f"{wp.origin}/api/v2/books/{book}/study"
                     and (request.post_data_json or {}).get("mode") == "progress"):
                 return
+            # The app sends its own start and frame times to the reader's server.
+            if request.url.endswith("/me/diagnostics/reports"):
+                return
             writes.append(request.url)
 
         page.on("request", record)

@@ -9,7 +9,7 @@ import time
 
 from playwright.sync_api import sync_playwright, expect
 
-from flutter_reader import accessible, button, click, focus_field
+from flutter_reader import accessible, button, click, focus_field, note_errors
 from kavita_contract import PASSPHRASE
 from intelligence_demo import ComparisonBooks, fixture_server, sample_publication, stop, wait_for_server
 
@@ -37,7 +37,7 @@ def verify(browser, width, height):
         page = browser.new_page(viewport={"width": width, "height": height})
         page.set_default_timeout(9500)
         errors = []
-        page.on("pageerror", lambda e: errors.append(type(e).__name__))
+        note_errors(page.context, wp.origin, errors)
 
         def enter(label, value):
             page.get_by_role("textbox", name=label, exact=True).click()
@@ -111,7 +111,7 @@ def verify_phone(browser, screens=None, text=1):
                                  f"document.documentElement.style.fontSize = '{16 * text}px')")
         page.set_default_timeout(15000)
         errors = []
-        page.on("pageerror", lambda e: errors.append(type(e).__name__))
+        note_errors(page.context, wp.origin, errors)
         count = 0
 
         def shot(name):

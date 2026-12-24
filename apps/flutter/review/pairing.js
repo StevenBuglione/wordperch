@@ -77,6 +77,10 @@ const pairing = (() => {
     return null;
   }
   function stepTitle(display,title) {
+    if(['phone','small','landscape'].includes(display)){
+      if(title==='Check the original words')return 'Return to the same line';
+      if(title==='Save and revisit the answer')return 'Save the note';
+    }
     if(display!=='tv')return title;
     if(title==='Cancel a short pull')return 'Focus Minimize with the remote';
     if(title==='Review a saved note')return 'Open the passage from a saved note';

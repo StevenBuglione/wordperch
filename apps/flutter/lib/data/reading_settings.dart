@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../domain/home_rows.dart';
+import '../domain/home_shape.dart';
 import '../domain/personalization.dart';
 import '../domain/reading_pace.dart';
 import 'device_storage.dart';
@@ -97,7 +98,7 @@ class ReadingSettings {
           ],
           for (final name in accessibility) 'a11y.$name',
           'mode',
-          if (book == null) ...['home.rows', Personalization.key],
+          if (book == null) ...['home.rows', 'home.shape', Personalization.key],
           'reader.way',
           'reader.wpm',
           ?wayKey,
@@ -168,6 +169,13 @@ class ReadingSettings {
 
   HomeRows get homeRows => HomeRows.read(_values['home.rows']);
   void setHomeRows(HomeRows rows) => _apply({'home.rows': rows.stored});
+  HomeShape? get homeShape => HomeShape.read(_values['home.shape']);
+  void rememberHome(HomeShape? shape) {
+    if (_values['home.shape'] != shape?.stored) {
+      _apply({'home.shape': shape?.stored});
+    }
+  }
+
   bool get rearranged =>
       homeRows.rearranged || chrome.rearranged || way != ReadingWay.page;
   void useUsualLayout() => _apply({

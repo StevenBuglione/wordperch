@@ -70,15 +70,16 @@ impl Threads {
             .or_else(|| before.choice.clone())
             .ok_or(Error::Failure("ai_model_required"))?;
         let stop = self.claim(id, &input.operation_id)?;
-        let first = earlier.is_empty() && before.title == UNTITLED;
+        let first = earlier.is_empty();
         let saved = self.tasks.store().write(|tx| {
             insert(tx, reader, &message)?;
             tx.execute(
-                "UPDATE ai_thread SET updated_at=?, choice=?, title=CASE WHEN ? THEN ? ELSE title END WHERE id=?",
+                "UPDATE ai_thread SET updated_at=?, choice=?, title=CASE WHEN ? AND title=? THEN ? ELSE title END WHERE id=?",
                 rusqlite::params![
                     message.created_at,
                     choice_text(&choice),
                     first,
+                    UNTITLED,
                     clean_title(&question).ok(),
                     id
                 ],

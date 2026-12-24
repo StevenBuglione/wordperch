@@ -41,14 +41,16 @@ class HighlightFilters extends StatelessWidget {
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                text(title, tv ? 32 : 22, bold: true),
+                text(title, tv ? 32 : 22, bold: true, phone: PhoneText.lead),
                 gap(14),
                 for (final entry in items.entries)
                   ListTile(
                     autofocus: entry.key == (selected ?? ''),
                     title: Text(
                       entry.value,
-                      style: TextStyle(fontSize: tv ? 25 : 16),
+                      style: TextStyle(
+                        fontSize: tv ? 25 : onPhone(context, 17, 16),
+                      ),
                     ),
                     trailing: entry.key == (selected ?? '')
                         ? const WpGlyph(Icons.check)

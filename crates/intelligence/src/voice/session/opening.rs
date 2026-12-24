@@ -42,12 +42,16 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
     let voices = &able.voices;
     let asks = talk.backing.is_some() && able.functions;
     let acts = talk.reading.tracked && talk.book.is_some();
+    let worked = || {
+        let (known, brief) = (talk.known.as_deref(), talk.brief.as_deref());
+        work((acts, shows), &talk.language, known, brief)
+    };
     let mut said = if asks {
-        asks_for(&offered)
+        asks_for(&offered, &talk.language)
     } else if able.tools {
-        work(acts, shows, talk.known.as_deref(), talk.brief.as_deref())
+        worked()
     } else {
-        instructions(&offered, able.hands_off)
+        instructions(&offered, able.hands_off, &talk.language)
     };
     let draws = able.functions && shows && !asks;
     if draws {
@@ -61,11 +65,7 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
         } else {
             Vec::new()
         },
-        work: if able.hands_off {
-            work(acts, shows, talk.known.as_deref(), talk.brief.as_deref())
-        } else {
-            String::new()
-        },
+        work: if able.hands_off { worked() } else { String::new() },
         earlier: talk.earlier.clone(),
         tools: Tools::default(),
         instructions: said,

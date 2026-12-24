@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 
 import '../../data/api.dart';
 import '../../reader/voice/conversation.dart';
+import '../sample_owner_voice.dart';
+import '../sample_speech.dart';
 import 'answers.dart';
 import 'cards.dart';
 import 'chats.dart';
@@ -14,9 +16,19 @@ import 'covers.dart';
 import 'heavy.dart';
 import 'memory.dart';
 import 'stage/books.dart';
+import 'tables.dart';
 import 'thinking/scripts.dart';
 
-enum SampleHistory { none, one, many, heavy, heavyLoose, heavyGone, heavyBare }
+enum SampleHistory {
+  none,
+  one,
+  many,
+  heavy,
+  heavyLoose,
+  heavyGone,
+  heavyBare,
+  tables,
+}
 
 class ChatPreviewState extends ChangeNotifier {
   SampleHistory _history = SampleHistory.many;
@@ -97,10 +109,15 @@ class ChatPreviewClient extends http.BaseClient {
       'costLine': 'Uses your Claude plan',
       'privacyLine': '',
       'models': [
-        _model('opus', 'Opus 5.6', 'Careful with long, layered books'),
-        _model('sonnet', 'Sonnet 5.6', 'Quick, and good for most questions'),
-        _model('haiku', 'Haiku 5.5', 'The fastest answers', thinks: false),
-        _model('fable', 'Fable 5.2', 'For the hardest questions'),
+        _model('opus', 'Opus 5.6', 'Most capable for ambitious work'),
+        _model('sonnet', 'Sonnet 5.6', 'Efficient for everyday tasks'),
+        _model(
+          'haiku',
+          'Haiku 5.5',
+          'Fastest for quick answers',
+          thinks: false,
+        ),
+        _model('fable', 'Fable 5.2', 'For your toughest challenges'),
       ],
     },
     {
@@ -111,8 +128,8 @@ class ChatPreviewClient extends http.BaseClient {
       'costLine': 'Uses your ChatGPT plan',
       'privacyLine': '',
       'models': [
-        _model('gpt-6.3', 'GPT-6.3', 'Strong on themes and connections'),
-        _model('gpt-6.1-sol', 'GPT-6.1 Sol', 'Short, direct answers'),
+        _model('gpt-6.3', 'GPT-6.3', 'Latest frontier agentic model'),
+        _model('gpt-6.1-sol', 'GPT-6.1 Sol', 'Fast and affordable model'),
       ],
     },
     {
@@ -174,7 +191,7 @@ class ChatPreviewClient extends http.BaseClient {
     'interrupts': interrupts,
     'actions': <String>[],
     'problem': ?problem,
-    if (problem != null) 'account': id,
+    if (provider != null) 'account': id,
   };
 
   final _agents = <Json>[
@@ -182,7 +199,7 @@ class ChatPreviewClient extends http.BaseClient {
       'chatgpt',
       'ChatGPT',
       'OpenAI',
-      'chatgpt',
+      'ChatGPT',
       _speakers([
         ('Marin', 'Warm and unhurried'),
         ('Cedar', 'Low and steady'),
@@ -201,6 +218,9 @@ class ChatPreviewClient extends http.BaseClient {
     ),
   ];
   String speaker = 'chatgpt';
+  final ownerVoice = SampleOwnerVoice();
+
+  void own() => _agents.add(ownerVoice.agent);
 
   void allow({required bool yes}) {
     for (final agent in _agents) {
@@ -219,7 +239,9 @@ class ChatPreviewClient extends http.BaseClient {
       if (!keepsVoices) return _reply({'code': 'unavailable'}, 503);
       final change = jsonDecode(request.body) as Json;
       agent['voice'] = change['voice'] ?? agent['voice'];
-      agent['allowed'] = change['allowed'] ?? agent['allowed'];
+      if (agent['typed'] == true) {
+        agent['allowed'] = change['allowed'] ?? agent['allowed'];
+      }
       if (change['chosen'] == true) speaker = id;
     }
     return _reply({'agents': _agents, 'chosen': speaker});
@@ -302,7 +324,7 @@ class ChatPreviewClient extends http.BaseClient {
         'choice': _choice('claude', 'opus'),
         'createdAt': at,
         'updatedAt': at,
-        'preview': _preview(chat.turns.last.answer),
+        'preview': tablePreviews[chat.id] ?? _preview(chat.turns.last.answer),
         'messages': chat.turns.length * 2,
       };
       _messages[chat.id] = [
@@ -331,6 +353,7 @@ class ChatPreviewClient extends http.BaseClient {
     });
     add(bridgeChat(gate.body), cited: gate.cited);
     if (state.history == SampleHistory.one) return;
+    if (state.history == SampleHistory.tables) return tableChats.forEach(add);
     sampleChats.forEach(add);
   }
 
@@ -359,6 +382,9 @@ class ChatPreviewClient extends http.BaseClient {
     if (context.isNotEmpty) 'context': context,
     'parts': [
       {'type': 'text', 'text': body},
+      if (role == 'assistant' && thread == 'tables')
+        for (final (label, quote) in tableSources)
+          {'type': 'citation', 'label': label, 'quote': ?quote},
       if (cited != null)
         {
           'type': 'citation',
@@ -410,12 +436,17 @@ class ChatPreviewClient extends http.BaseClient {
         return http.StreamedResponse(Stream.value(bytes), 200);
       }
     }
+    if (path.startsWith('admin/voice/owner/')) {
+      return _reply({
+        'ownerVoices': [ownerVoice.turn(on: true)],
+      });
+    }
     if (path.startsWith('me/voice/agents') && !path.endsWith('/sample')) {
       return _voices(request);
     }
     if (path.endsWith('/sample') && path.startsWith('me/voice/')) {
       samples++;
-      return http.StreamedResponse(Stream.value(List.filled(148000, 0)), 200);
+      return http.StreamedResponse(Stream.value(sampleSpeech), 200);
     }
     if (await stageCover(path) case final cover?) {
       return http.StreamedResponse(Stream.value(cover), 200);

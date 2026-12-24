@@ -290,6 +290,7 @@ class _AdminEntrance extends State<AdminEntrance> {
                 26,
                 bold: true,
                 align: TextAlign.center,
+                phone: PhoneText.heading,
               ),
             ),
             gap(8),

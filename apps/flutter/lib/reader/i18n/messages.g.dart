@@ -15,6 +15,8 @@ class ReaderStrings {
   String get accessPairStep => _language == 'es' ? "Inicia sesión en WordPerch en tu teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ îñ ţö ŴöŕđÞéŕçĥ öñ ýöûŕ þĥöñé ŏñé ţŵŏ ţĥ⟧" : "Sign in to WordPerch on your phone";
   String get accessPersonalAccount => _language == 'es' ? "Tu cuenta de WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ŴöŕđÞéŕçĥ åççöûñţ ŏñé ţŵŏ⟧" : "Your WordPerch account";
   String get accessReadyAddBooks => _language == 'es' ? "Tu cuenta está lista. Añade libros para empezar a leer." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ åççöûñţ îš ŕéåđý. Åđđ ƀööķš ţö šţåŕţ ŕéåđîñĝ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Your account is ready. Add books to start reading.";
+  String accountBadgeNew(Object? v1) => _language == 'es' ? "Novedades: $v1" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ñéŵ ŏ⟧" : "$v1 new";
+  String get accountKind => _language == 'es' ? "Cuenta de WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ åççöûñţ ŏñé ţ⟧" : "WordPerch account";
   String accountSignsInAs(Object? v1) => _language == 'es' ? "Cuenta de WordPerch: $v1" : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ åççöûñţ: $v1 ŏñé ţŵ⟧" : "WordPerch account: $v1";
   String get adminAddALibrary => _language == 'es' ? "Añadir una biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ļîƀŕåŕý ŏñé⟧" : "Add a library";
   String get adminAddARegistry => _language == 'es' ? "Añadir un registro" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ŕéĝîšţŕý ŏñé⟧" : "Add a registry";
@@ -444,6 +446,7 @@ class ReaderStrings {
   String get adminOwnerSessionEnded => _language == 'es' ? "Tu sesión de propietario terminó. Vuelve a iniciar sesión como propietario." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ öŵñéŕ šéššîöñ éñđéđ. Šîĝñ îñ åš ţĥé öŵñéŕ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Your owner session ended. Sign in as the owner again.";
   String adminOwnerVoice(Object? v1) => _language == 'es' ? "Voz de $v1" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ʋöîçé ŏñ⟧" : "$v1 voice";
   String get adminOwnerVoiceChanged => _language == 'es' ? "Estos puntos han cambiado. Vuelve a leerlos." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéšé þöîñţš ĥåʋé çĥåñĝéđ. Ŕéåđ ţĥéɱ åĝåîñ. ŏñé ţŵŏ ţĥŕéé⟧" : "These points have changed. Read them again.";
+  String adminOwnerVoiceConfirm(Object? v1) => _language == 'es' ? "Activar la voz de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ţûŕñ öñ $v1 ʋöîçé ŏñé⟧" : "Turn on $v1 voice";
   String get adminOwnerVoiceOther => _language == 'es' ? "Activada para otro lector" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ƒöŕ åñöţĥéŕ ŕéåđéŕ ŏñé ţŵ⟧" : "On for another reader";
   String get adminOwnerVoiceReader => _language == 'es' ? "Primero inicia sesión con tu propia cuenta de lectura y después actívala." : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ îñ åš ýöûŕšéļƒ îñ ţĥé ŕéåđéŕ ƒîŕšţ, ţĥéñ ţûŕñ ţĥîš öñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Sign in as yourself in the reader first, then turn this on.";
   String get adminOwnerVoiceTaken => _language == 'es' ? "Solo la persona que administra este servidor puede usar esta voz." : kDebugMode && _language == 'en-XA' ? "⟦Öñļý ţĥé þéŕšöñ ŵĥö ŕûñš ţĥîš šéŕʋéŕ çåñ ûšé ţĥîš ʋöîçé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Only the person who runs this server can use this voice.";
@@ -845,6 +848,7 @@ class ReaderStrings {
   String get aiChatgptPrivacy => _language == 'es' ? "Envía a OpenAI el pasaje que elijas y tu pregunta." : kDebugMode && _language == 'en-XA' ? "⟦Šéñđš ţĥé þåššåĝé ýöû çĥööšé åñđ ýöûŕ ǫûéšţîöñ ţö ÖþéñÅÎ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Sends the passage you choose and your question to OpenAI.";
   String aiChatsAbout(Object? v1) => _language == 'es' ? "Chats sobre $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåţš åƀöûţ $v1 ŏñé⟧" : "Chats about $v1";
   String aiChatsAndMore(Object? v1, Object? v2) => _language == 'es' ? "$v1 y $v2 más" : kDebugMode && _language == 'en-XA' ? "⟦$v1 åñđ $v2 ɱöŕé ŏñé⟧" : "$v1 and $v2 more";
+  String get aiChatsCard => _language == 'es' ? "Una tarjeta con imagen" : kDebugMode && _language == 'en-XA' ? "⟦Å þîçţûŕé çåŕđ ŏñé⟧" : "A picture card";
   String get aiChatsDeleted => _language == 'es' ? "Chat eliminado" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåţ đéļéţéđ ŏñé⟧" : "Chat deleted";
   String get aiChatsDraft => _language == 'es' ? "Borrador" : kDebugMode && _language == 'en-XA' ? "⟦Đŕåƒţ ŏñ⟧" : "Draft";
   String get aiChatsDraftDeleted => _language == 'es' ? "Borrador eliminado" : kDebugMode && _language == 'en-XA' ? "⟦Đŕåƒţ đéļéţéđ ŏñé⟧" : "Draft deleted";
@@ -862,6 +866,7 @@ class ReaderStrings {
   String aiChatsMore(Object? v1) => _language == 'es' ? "$v1 más" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱöŕé ŏñ⟧" : "$v1 more";
   String aiChatsMoreDrafts(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 borrador" : "$v1 borradores") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 đŕåƒţ ŏñ⟧" : "⟦$v1 đŕåƒţš ŏñ⟧") : (count == 1 ? "$v1 draft" : "$v1 drafts");
   String aiChatsMoreUnread(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 respuesta nueva" : "$v1 respuestas nuevas") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ñéŵ åñšŵéŕ ŏñé⟧" : "⟦$v1 ñéŵ åñšŵéŕš ŏñé⟧") : (count == 1 ? "$v1 new answer" : "$v1 new answers");
+  String get aiChatsNoAnswer => _language == 'es' ? "Aún sin respuesta" : kDebugMode && _language == 'en-XA' ? "⟦Ñö åñšŵéŕ ýéţ ŏñé⟧" : "No answer yet";
   String aiChatsNoneFound(Object? v1) => _language == 'es' ? "Ningún chat coincide con “$v1”" : kDebugMode && _language == 'en-XA' ? "⟦Ñö çĥåţš ɱåţçĥ “$v1” ŏñé ţ⟧" : "No chats match “$v1”";
   String get aiChatsNoneFoundBody => _language == 'es' ? "Prueba con un nombre, un lugar o una palabra de la respuesta." : kDebugMode && _language == 'en-XA' ? "⟦Ţŕý å ñåɱé, å þļåçé öŕ å ŵöŕđ ƒŕöɱ ţĥé åñšŵéŕ. ŏñé ţŵŏ ţĥŕéé⟧" : "Try a name, a place or a word from the answer.";
   String get aiChatsOffline => _language == 'es' ? "Sin conexión. Estos son los chats de antes." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé öƒƒļîñé. Ţĥéšé åŕé ţĥé çĥåţš ƒŕöɱ ƀéƒöŕé. ŏñé ţŵŏ ţĥŕéé⟧" : "You’re offline. These are the chats from before.";
@@ -1582,7 +1587,6 @@ class ReaderStrings {
   String get commonYes => _language == 'es' ? "Sí" : kDebugMode && _language == 'en-XA' ? "⟦Ýéš ŏ⟧" : "Yes";
   String get composerAdd => _language == 'es' ? "Añadir a tu pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ ţö ýöûŕ ǫûéšţîöñ ŏñé ţŵ⟧" : "Add to your question";
   String get composerAddAccount => _language == 'es' ? "Añadir una cuenta" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ åñ åççöûñţ ŏñé⟧" : "Add an account";
-  String composerAllFrom(Object? v1, Object? v2) => _language == 'es' ? "Los $v1 de $v2" : kDebugMode && _language == 'en-XA' ? "⟦Åļļ $v2 ƒŕöɱ $v1 ŏñé⟧" : "All $v2 from $v1";
   String get composerAnotherBook => _language == 'es' ? "Otro libro" : kDebugMode && _language == 'en-XA' ? "⟦Åñöţĥéŕ ƀööķ ŏñé⟧" : "Another book";
   String get composerAnswering => _language == 'es' ? "Escribe la siguiente pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕîţé ţĥé ñéхţ ǫûéšţîöñ ŏñé ţŵŏ⟧" : "Write the next question";
   String get composerAnyBook => _language == 'es' ? "Pregunta sobre un libro\no sobre todos" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åƀöûţ åñý ƀööķ,\nöŕ åļļ öƒ ţĥéɱ ŏñé ţŵŏ ţĥ⟧" : "Ask about any book,\nor all of them";
@@ -1633,6 +1637,7 @@ class ReaderStrings {
   String get composerMicDenied => _language == 'es' ? "WordPerch no puede usar el micrófono. Permítelo en los ajustes de este dispositivo o escribe." : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ çåñ'ţ ûšé ţĥé ɱîçŕöþĥöñé. Åļļöŵ îţ îñ Šéţţîñĝš öñ ţĥîš đéʋîçé, öŕ ţýþé îñšţéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "WordPerch can't use the microphone. Allow it in Settings on this device, or type instead.";
   String get composerMicFailed => _language == 'es' ? "El micrófono no se activó. Inténtalo de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ɱîçŕöþĥöñé đîđñ'ţ šţåŕţ. Ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕé⟧" : "The microphone didn't start. Try again.";
   String get composerMicOff => _language == 'es' ? "Silenciado" : kDebugMode && _language == 'en-XA' ? "⟦Ṁûţéđ ŏñ⟧" : "Muted";
+  String composerMoreFrom(Object? v1) => _language == 'es' ? "Más de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöŕé ƒŕöɱ $v1 ŏñé⟧" : "More from $v1";
   String get composerMute => _language == 'es' ? "Silenciar" : kDebugMode && _language == 'en-XA' ? "⟦Ṁûţé ŏ⟧" : "Mute";
   String get composerNeedsAccount => _language == 'es' ? "Los resúmenes, los cuestionarios y las respuestas necesitan una cuenta de IA." : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçåþš, ǫûîžžéš åñđ åñšŵéŕš ñééđ åñ ÅÎ åççöûñţ. ŏñé ţŵŏ ţĥŕéé⟧" : "Recaps, quizzes and answers need an AI account.";
   String get composerNext => _language == 'es' ? "A continuación" : kDebugMode && _language == 'en-XA' ? "⟦Ûþ ñéхţ ŏñ⟧" : "Up next";
@@ -1666,6 +1671,8 @@ class ReaderStrings {
   String get composerSend => _language == 'es' ? "Enviar" : kDebugMode && _language == 'en-XA' ? "⟦Šéñđ ŏ⟧" : "Send";
   String get composerShowTabs => _language == 'es' ? "Mostrar pestañas" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ ţåƀš ŏñé⟧" : "Show tabs";
   String get composerSignIn => _language == 'es' ? "Iniciar sesión" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ îñ ŏñ⟧" : "Sign in";
+  String get composerSourcesFewer => _language == 'es' ? "Mostrar menos" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ ƒéŵéŕ ŏñé⟧" : "Show fewer";
+  String composerSourcesMore(Object? v1) => _language == 'es' ? "$v1 más" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱöŕé ŏñ⟧" : "$v1 more";
   String get composerSpeaking => _language == 'es' ? "Hablando" : kDebugMode && _language == 'en-XA' ? "⟦Šþéåķîñĝ ŏñ⟧" : "Speaking";
   String get composerStartTalking => _language == 'es' ? "Empezar a hablar" : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţ ţåļķîñĝ ŏñé⟧" : "Start talking";
   String get composerStarting => _language == 'es' ? "Abriendo el libro" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñîñĝ ţĥé ƀööķ ŏñé ţ⟧" : "Opening the book";
@@ -1682,7 +1689,6 @@ class ReaderStrings {
   String get composerWaitTurn => _language == 'es' ? "No puede oírte hasta que termine la respuesta. Toca el libro para detenerla." : kDebugMode && _language == 'en-XA' ? "⟦Îţ çåñ’ţ ĥéåŕ ýöû ûñţîļ ţĥé åñšŵéŕ éñđš. Ţåþ ţĥé ƀööķ ţö šţöþ îţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "It can’t hear you until the answer ends. Tap the book to stop it.";
   String get composerWhatAbout => _language == 'es' ? "¿De qué trata?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îš îţ åƀöûţ? ŏñé ţ⟧" : "What is it about?";
   String get composerWithoutAccount => _language == 'es' ? "Tus notas, subrayados y tarjetas de repaso funcionan sin ella." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţéš, ĥîĝĥļîĝĥţš åñđ ŕéʋîéŵ çåŕđš ŵöŕķ ŵîţĥöûţ öñé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Your notes, highlights and review cards work without one.";
-  String get composerWrite => _language == 'es' ? "Escribir una pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕîţé å ǫûéšţîöñ ŏñé ţ⟧" : "Write a question";
   String get composerXray => _language == 'es' ? "X-Ray" : kDebugMode && _language == 'en-XA' ? "⟦Х-Ŕåý ŏñ⟧" : "X-Ray";
   String get composerXrayHint => _language == 'es' ? "Las personas que has conocido" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé þéöþļé ýöû’ʋé ɱéţ ŏñé ţŵ⟧" : "The people you’ve met";
   String get composerYourVoice => _language == 'es' ? "Voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé ŏñ⟧" : "Voice";
@@ -1799,6 +1805,7 @@ class ReaderStrings {
   String get devicesConnectPhoneNote => _language == 'es' ? "En el otro teléfono, abre WordPerch, toca Escanear código QR e inicia sesión. También puedes escanearlo con la cámara para leer en el navegador." : kDebugMode && _language == 'en-XA' ? "⟦Öñ ţĥé öţĥéŕ þĥöñé, öþéñ ŴöŕđÞéŕçĥ, ţåþ Šçåñ ǪŔ çöđé åñđ šîĝñ îñ. Ýöû çåñ åļšö šçåñ îţ ŵîţĥ ţĥé çåɱéŕå ţö ŕéåđ îñ ţĥé ƀŕöŵšéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥ⟧" : "On the other phone, open WordPerch, tap Scan QR code and sign in. You can also scan it with the camera to read in the browser.";
   String get devicesConnectTvNote => _language == 'es' ? "Abre WordPerch en tu TV para ver su código." : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ŴöŕđÞéŕçĥ öñ ýöûŕ ŢṼ ţö šéé îţš çöđé. ŏñé ţŵŏ ţĥŕéé⟧" : "Open WordPerch on your TV to see its code.";
   String get devicesDevice => _language == 'es' ? "Dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Đéʋîçé ŏñ⟧" : "Device";
+  String get devicesEmulator => _language == 'es' ? "Dispositivo de prueba" : kDebugMode && _language == 'en-XA' ? "⟦Ţéšţ đéʋîçé ŏñé⟧" : "Test device";
   String get devicesGone => _language == 'es' ? "Ese dispositivo ya cerró la sesión" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ đéʋîçé îš åļŕéåđý šîĝñéđ öûţ ŏñé ţŵŏ ţĥ⟧" : "That device is already signed out";
   String get devicesHandhelds => _language == 'es' ? "Teléfonos y tabletas" : kDebugMode && _language == 'en-XA' ? "⟦Þĥöñéš åñđ ţåƀļéţš ŏñé ţ⟧" : "Phones and tablets";
   String get devicesHouseholdNote => _language == 'es' ? "Ves un nombre, un tipo y cuándo se usó por última vez. Nunca dónde está ni qué se está leyendo." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû šéé å ñåɱé, å ţýþé åñđ ŵĥéñ îţ ŵåš ļåšţ ûšéđ. Ñéʋéŕ ŵĥéŕé îţ îš öŕ ŵĥåţ îš ƀéîñĝ ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "You see a name, a type and when it was last used. Never where it is or what is being read.";
@@ -1834,6 +1841,11 @@ class ReaderStrings {
   String get devicesTvs => _language == 'es' ? "Televisores" : kDebugMode && _language == 'en-XA' ? "⟦ŢṼš ŏ⟧" : "TVs";
   String get devicesType => _language == 'es' ? "Tipo" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé ŏ⟧" : "Type";
   String get devicesUnknown => _language == 'es' ? "Dispositivo desconocido" : kDebugMode && _language == 'en-XA' ? "⟦Ûñķñöŵñ đéʋîçé ŏñé⟧" : "Unknown device";
+  String get devicesUnused => _language == 'es' ? "Sin uso últimamente" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ ûšéđ ļåţéļý ŏñé⟧" : "Not used lately";
+  String get devicesUnusedNote => _language == 'es' ? "Sin uso desde hace 90 días o más. Siguen con la sesión iniciada hasta que la cierres." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ ûšéđ ƒöŕ 90 đåýš öŕ ɱöŕé. Ţĥéý šţåý šîĝñéđ îñ ûñţîļ ýöû šîĝñ ţĥéɱ öûţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "Not used for 90 days or more. They stay signed in until you sign them out.";
+  String get devicesUnusedSignOut => _language == 'es' ? "Cerrar sesión en todos estos" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ öûţ åļļ öƒ ţĥéšé ŏñé ţŵ⟧" : "Sign out all of these";
+  String get devicesUnusedSignOutAsk => _language == 'es' ? "¿Cerrar sesión en los dispositivos sin uso reciente?" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ öûţ ţĥé đéʋîçéš ñöţ ûšéđ ļåţéļý? ŏñé ţŵŏ ţĥŕ⟧" : "Sign out the devices not used lately?";
+  String get devicesUnusedSignOutNote => _language == 'es' ? "Eliminarán sus libros guardados la próxima vez que se conecten. Los televisores necesitarán un código nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéý đéļéţé ţĥéîŕ šåʋéđ ƀööķš ţĥé ñéхţ ţîɱé ţĥéý çöññéçţ. ŢṼš ñééđ å ñéŵ çöđé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "They delete their saved books the next time they connect. TVs need a new code.";
   String get diagnosticsAppVersion => _language == 'es' ? "Aplicación" : kDebugMode && _language == 'en-XA' ? "⟦Åþþ ŏ⟧" : "App";
   String get diagnosticsBefore => _language == 'es' ? "Justo antes" : kDebugMode && _language == 'en-XA' ? "⟦Ĵûšţ ƀéƒöŕé ŏñé⟧" : "Just before";
   String get diagnosticsBeforeNote => _language == 'es' ? "Lo que hay guardado de la media hora anterior." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ éʋéŕýđåý ŕéçöŕđš ĥöļđ ƒŕöɱ ţĥé ĥåļƒ ĥöûŕ ƀéƒöŕé. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "What everyday records hold from the half hour before.";
@@ -1974,6 +1986,8 @@ class ReaderStrings {
   String languageDeviceDetail(Object? v1) => _language == 'es' ? "Sigue a este dispositivo: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöļļöŵš ţĥîš đéʋîçé: $v1 ŏñé ţŵ⟧" : "Follows this device: $v1";
   String get languageNote => _language == 'es' ? "Tus libros, notas y respuestas de IA se quedan en su propio idioma." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ƀööķš, ñöţéš åñđ ÅÎ åñšŵéŕš šţåý îñ ţĥéîŕ öŵñ ļåñĝûåĝé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Your books, notes and AI answers stay in their own language.";
   String get languageTitle => _language == 'es' ? "Idioma" : kDebugMode && _language == 'en-XA' ? "⟦Ļåñĝûåĝé ŏñ⟧" : "Language";
+  String get libraryAddBooks => _language == 'es' ? "Añadir libros" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ ƀööķš ŏñé⟧" : "Add books";
+  String get libraryAddBooksNote => _language == 'es' ? "Añade una biblioteca y sus libros aparecerán aquí para todas las personas con quienes la compartas." : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ļîƀŕåŕý åñđ îţš ƀööķš åþþéåŕ ĥéŕé ƒöŕ éʋéŕýöñé ýöû šĥåŕé îţ ŵîţĥ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧" : "Add a library and its books appear here for everyone you share it with.";
   String get libraryAsk => _language == 'es' ? "Preguntar" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ ŏ⟧" : "Ask";
   String libraryAuthorAsk(Object? v1) => _language == 'es' ? "Preguntar sobre $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åƀöûţ $v1 ŏñé⟧" : "Ask about $v1";
   String get libraryAuthorAskHeading => _language == 'es' ? "Pregunta sobre sus libros" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åƀöûţ ţĥéîŕ ƀööķš ŏñé ţŵ⟧" : "Ask about their books";
@@ -2010,6 +2024,7 @@ class ReaderStrings {
   String libraryBookCount(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 libro" : "$v1 libros") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ƀööķ ŏñ⟧" : "⟦$v1 ƀööķš ŏñ⟧") : (count == 1 ? "$v1 book" : "$v1 books");
   String libraryBookDownloadFailed(Object? v1) => _language == 'es' ? "No se pudo descargar. $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ'ţ đöŵñļöåđ îţ. $v1 ŏñé ţŵŏ⟧" : "Couldn't download it. $v1";
   String get libraryBookDownloadOriginal => _language == 'es' ? "Descargar el original" : kDebugMode && _language == 'en-XA' ? "⟦Đöŵñļöåđ öŕîĝîñåļ ŏñé ţ⟧" : "Download original";
+  String libraryBookEarlierChapters(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 capítulo anterior" : "$v1 capítulos anteriores") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 éåŕļîéŕ çĥåþţéŕ ŏñé ţ⟧" : "⟦$v1 éåŕļîéŕ çĥåþţéŕš ŏñé ţ⟧") : (count == 1 ? "$v1 earlier chapter" : "$v1 earlier chapters");
   String libraryBookFactAuthors(int count) => _language == 'es' ? (count == 1 ? "Autor" : "Autores") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦Åûţĥöŕ ŏñ⟧" : "⟦Åûţĥöŕš ŏñ⟧") : (count == 1 ? "Author" : "Authors");
   String get libraryBookFactGenres => _language == 'es' ? "Géneros" : kDebugMode && _language == 'en-XA' ? "⟦Ĝéñŕéš ŏñ⟧" : "Genres";
   String get libraryBookFactLanguage => _language == 'es' ? "Idioma" : kDebugMode && _language == 'en-XA' ? "⟦Ļåñĝûåĝé ŏñ⟧" : "Language";
@@ -2241,6 +2256,7 @@ class ReaderStrings {
   String get librarySearchShorter => _language == 'es' ? "Prueba con una palabra más corta o con el apellido del autor." : kDebugMode && _language == 'en-XA' ? "⟦Ţŕý å šĥöŕţéŕ ŵöŕđ, öŕ ţĥé åûţĥöŕ'š ļåšţ ñåɱé. ŏñé ţŵŏ ţĥŕéé⟧" : "Try a shorter word, or the author's last name.";
   String get librarySearchShorterAsk => _language == 'es' ? "Prueba con una palabra más corta o con el apellido del autor. O pregunta sobre ello, hasta donde vas." : kDebugMode && _language == 'en-XA' ? "⟦Ţŕý å šĥöŕţéŕ ŵöŕđ, öŕ ţĥé åûţĥöŕ'š ļåšţ ñåɱé. Öŕ åšķ åƀöûţ îţ, ûþ ţö ŵĥéŕé ýöû åŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "Try a shorter word, or the author's last name. Or ask about it, up to where you are.";
   String get librarySearchStudyNote => _language == 'es' ? "Nota de estudio" : kDebugMode && _language == 'en-XA' ? "⟦Šţûđý ñöţé ŏñé⟧" : "Study note";
+  String get librarySearchSuggestions => _language == 'es' ? "Sugerencias" : kDebugMode && _language == 'en-XA' ? "⟦Šûĝĝéšţîöñš ŏñé⟧" : "Suggestions";
   String get librarySearchTopResult => _language == 'es' ? "Mejor resultado" : kDebugMode && _language == 'en-XA' ? "⟦Ţöþ ŕéšûļţ ŏñé⟧" : "Top result";
   String get librarySearchTopResults => _language == 'es' ? "Mejores resultados" : kDebugMode && _language == 'en-XA' ? "⟦Ţöþ ŕéšûļţš ŏñé⟧" : "Top results";
   String get librarySearchYourHighlight => _language == 'es' ? "Tu resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ĥîĝĥļîĝĥţ ŏñé⟧" : "Your highlight";
@@ -2385,10 +2401,12 @@ class ReaderStrings {
   String get libraryVolumeRead => _language == 'es' ? "Leído" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ŏ⟧" : "Read";
   String libraryVolumeReading(Object? v1) => _language == 'es' ? "Leyendo · $v1%" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ · $v1% ŏñé⟧" : "Reading · $v1%";
   String get libraryVolumeUnread => _language == 'es' ? "Sin leer" : kDebugMode && _language == 'en-XA' ? "⟦Ûñŕéåđ ŏñ⟧" : "Unread";
+  String get listenCarryOn => _language == 'es' ? "Seguir escuchando" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ļîšţéñîñĝ ŏñé⟧" : "Keep listening";
   String get listenFallbackConsent => _language == 'es' ? "Permite de nuevo esta voz en Voz. Por ahora lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥîš ʋöîçé åĝåîñ îñ Ṽöîçé. Ýöûŕ đéʋîçé îš ŕéåđîñĝ ƒöŕ ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Allow this voice again in Voice. Your device is reading for now.";
   String get listenFallbackCredit => _language == 'es' ? "El servicio de voz no tiene saldo. Por ahora lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ʋöîçé šéŕʋîçé îš öûţ öƒ çŕéđîţ. Ýöûŕ đéʋîçé îš ŕéåđîñĝ ƒöŕ ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "The voice service is out of credit. Your device is reading for now.";
   String get listenFallbackOther => _language == 'es' ? "La voz del servidor no está disponible. Por ahora lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé šéŕʋéŕ’š ʋöîçé îšñ’ţ åʋåîļåƀļé. Ýöûŕ đéʋîçé îš ŕéåđîñĝ ƒöŕ ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "The server’s voice isn’t available. Your device is reading for now.";
   String get listenFallbackPrivate => _language == 'es' ? "Este libro es privado, así que lo lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ƀööķ îš þŕîʋåţé, šö ýöûŕ đéʋîçé îš ŕéåđîñĝ îţ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "This book is private, so your device is reading it.";
+  String get listenPausedForCall => _language == 'es' ? "La lectura en voz alta está en pausa" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţéñîñĝ îš þåûšéđ ŏñé ţŵ⟧" : "Listening is paused";
   String get listenServerAllow => _language == 'es' ? "Permitir estas voces" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥéšé ʋöîçéš ŏñé ţ⟧" : "Allow these voices";
   String get listenServerElsewhere => _language == 'es' ? "Permite primero estas voces en WordPerch desde tu teléfono o un navegador." : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥéšé ʋöîçéš îñ ŴöŕđÞéŕçĥ öñ ýöûŕ þĥöñé öŕ îñ å ƀŕöŵšéŕ ƒîŕšţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "Allow these voices in WordPerch on your phone or in a browser first.";
   String listenServerKept(Object? v1) => _language == 'es' ? "Qué ocurre con ellos: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ĥåþþéñš ţö ţĥéɱ: $v1 ŏñé ţŵŏ⟧" : "What happens to them: $v1";
@@ -2416,6 +2434,7 @@ class ReaderStrings {
   String get liveControls => _language == 'es' ? "Controles" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţŕöļš ŏñ⟧" : "Controls";
   String get liveFoldControls => _language == 'es' ? "Cerrar los controles" : kDebugMode && _language == 'en-XA' ? "⟦Çļöšé çöñţŕöļš ŏñé⟧" : "Close controls";
   String liveFrom(Object? v1) => _language == 'es' ? "De $v1, no del libro" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ $v1, ñöţ ţĥé ƀööķ ŏñé ţŵ⟧" : "From $v1, not the book";
+  String get liveHeld => _language == 'es' ? "En pausa mientras escuchas" : kDebugMode && _language == 'en-XA' ? "⟦Þåûšéđ ŵĥîļé ýöû ļîšţéñ ŏñé ţŵŏ⟧" : "Paused while you listen";
   String get liveHere => _language == 'es' ? "Estás aquí" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé ĥéŕé ŏñé⟧" : "You’re here";
   String liveInChapter(Object? v1) => _language == 'es' ? "¿Qué pasa en el capítulo $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ĥåþþéñš îñ çĥåþţéŕ $v1? ŏñé ţŵŏ⟧" : "What happens in chapter $v1?";
   String liveLeftOf(Object? v1, Object? v2) => _language == 'es' ? "quedan de $v1 $v2" : kDebugMode && _language == 'en-XA' ? "⟦ļéƒţ öƒ $v1 $v2 ŏñé⟧" : "left of $v1 $v2";
@@ -2598,6 +2617,16 @@ class ReaderStrings {
   String marketWants(Object? v1) => _language == 'es' ? "La versión $v1 quiere:" : kDebugMode && _language == 'en-XA' ? "⟦Ṽéŕšîöñ $v1 ŵåñţš ţö: ŏñé ţ⟧" : "Version $v1 wants to:";
   String marketWentBack(Object? v1) => _language == 'es' ? "Se volvió a $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŵéñţ ƀåçķ ţö $v1 ŏñé⟧" : "Went back to $v1";
   String get marketYouGet => _language == 'es' ? "Qué obtienes" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ýöû ĝéţ ŏñé⟧" : "What you get";
+  String get modelEveryday => _language == 'es' ? "Para preguntas del día a día" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöŕ éʋéŕýđåý ǫûéšţîöñš ŏñé ţŵŏ⟧" : "For everyday questions";
+  String get modelFree => _language == 'es' ? "Gratis" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕéé ŏ⟧" : "Free";
+  String get modelHeavy => _language == 'es' ? "Usa más de tu plan" : kDebugMode && _language == 'en-XA' ? "⟦Ûšéš ɱöŕé öƒ ýöûŕ þļåñ ŏñé ţŵŏ⟧" : "Uses more of your plan";
+  String get modelOlder => _language == 'es' ? "Un modelo anterior" : kDebugMode && _language == 'en-XA' ? "⟦Åñ öļđéŕ ɱöđéļ ŏñé⟧" : "An older model";
+  String get modelPaid => _language == 'es' ? "Pagas cada respuesta" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû þåý ƒöŕ éåçĥ åñšŵéŕ ŏñé ţŵŏ⟧" : "You pay for each answer";
+  String get modelPicks => _language == 'es' ? "Elige un modelo por ti" : kDebugMode && _language == 'en-XA' ? "⟦Þîçķš å ɱöđéļ ƒöŕ ýöû ŏñé ţŵ⟧" : "Picks a model for you";
+  String get modelQuick => _language == 'es' ? "Respuestas rápidas" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûîçķ åñšŵéŕš ŏñé⟧" : "Quick answers";
+  String get modelQuickEveryday => _language == 'es' ? "Rápido, para preguntas del día a día" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûîçķ, ƒöŕ éʋéŕýđåý ǫûéšţîöñš ŏñé ţŵŏ ţ⟧" : "Quick, for everyday questions";
+  String get modelThorough => _language == 'es' ? "A fondo, para preguntas difíciles" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥöŕöûĝĥ, ƒöŕ ĥåŕđéŕ ǫûéšţîöñš ŏñé ţŵŏ ţ⟧" : "Thorough, for harder questions";
+  String get modelThoroughEveryday => _language == 'es' ? "A fondo, para preguntas del día a día y difíciles" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥöŕöûĝĥ, ƒöŕ éʋéŕýđåý åñđ ĥåŕđéŕ ǫûéšţîöñš ŏñé ţŵŏ ţĥŕéé⟧" : "Thorough, for everyday and harder questions";
   List<String> get monthsLong => _language == 'es' ? const <String>["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"] : kDebugMode && _language == 'en-XA' ? const <String>["⟦Ĵåñûåŕý ŏñ⟧", "⟦Ƒéƀŕûåŕý ŏñ⟧", "⟦Ṁåŕçĥ ŏñ⟧", "⟦Åþŕîļ ŏñ⟧", "⟦Ṁåý ŏ⟧", "⟦Ĵûñé ŏ⟧", "⟦Ĵûļý ŏ⟧", "⟦Åûĝûšţ ŏñ⟧", "⟦Šéþţéɱƀéŕ ŏñé⟧", "⟦Öçţöƀéŕ ŏñ⟧", "⟦Ñöʋéɱƀéŕ ŏñ⟧", "⟦Đéçéɱƀéŕ ŏñ⟧"] : const <String>["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   List<String> get monthsShort => _language == 'es' ? const <String>["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"] : kDebugMode && _language == 'en-XA' ? const <String>["⟦Ĵåñ ŏ⟧", "⟦Ƒéƀ ŏ⟧", "⟦Ṁåŕ ŏ⟧", "⟦Åþŕ ŏ⟧", "⟦Ṁåý ŏ⟧", "⟦Ĵûñ ŏ⟧", "⟦Ĵûļ ŏ⟧", "⟦Åûĝ ŏ⟧", "⟦Šéþ ŏ⟧", "⟦Öçţ ŏ⟧", "⟦Ñöʋ ŏ⟧", "⟦Đéç ŏ⟧"] : const <String>["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   String get musicAlbums => _language == 'es' ? "Álbumes" : kDebugMode && _language == 'en-XA' ? "⟦Åļƀûɱš ŏñ⟧" : "Albums";
@@ -3513,10 +3542,15 @@ class ReaderStrings {
   String get phoneAdvanced => _language == 'es' ? "Avanzado" : kDebugMode && _language == 'en-XA' ? "⟦Åđʋåñçéđ ŏñ⟧" : "Advanced";
   String get phoneAdvancedNote => _language == 'es' ? "Para enviar tus notas a otros sitios y para tus propios scripts. La mayoría no los necesita." : kDebugMode && _language == 'en-XA' ? "⟦Ƒöŕ šéñđîñĝ ýöûŕ ñöţéš éļšéŵĥéŕé åñđ ƒöŕ ýöûŕ öŵñ šçŕîþţš. Ṁöšţ þéöþļé ñéʋéŕ ñééđ ţĥéšé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧" : "For sending your notes elsewhere and for your own scripts. Most people never need these.";
   String get phoneAiAccounts => _language == 'es' ? "Cuentas de IA" : kDebugMode && _language == 'en-XA' ? "⟦ÅÎ åççöûñţš ŏñé⟧" : "AI accounts";
+  String get phoneAiActivity => _language == 'es' ? "Actividad de la IA" : kDebugMode && _language == 'en-XA' ? "⟦ÅÎ åçţîʋîţý ŏñé⟧" : "AI activity";
+  String get phoneAiActivityEmpty => _language == 'es' ? "Las respuestas, los resúmenes y los cuestionarios aparecen aquí mientras se escriben y durante una semana más." : kDebugMode && _language == 'en-XA' ? "⟦Åñšŵéŕš, ŕéçåþš åñđ ǫûîžžéš šĥöŵ ĥéŕé ŵĥîļé ţĥéý’ŕé ƀéîñĝ ŵŕîţţéñ, åñđ ƒöŕ å ŵééķ åƒţéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧" : "Answers, recaps and quizzes show here while they’re being written, and for a week after.";
+  String get phoneAiActivityEmptyTitle => _language == 'es' ? "Nada en la última semana" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ îñ ţĥé ļåšţ ŵééķ ŏñé ţŵŏ⟧" : "Nothing in the last week";
+  String get phoneAiActivityNeedsYou => _language == 'es' ? "Te necesita" : kDebugMode && _language == 'en-XA' ? "⟦Ñééđš ýöû ŏñé⟧" : "Needs you";
   String get phoneAiApps => _language == 'es' ? "Otras apps de IA" : kDebugMode && _language == 'en-XA' ? "⟦Öţĥéŕ ÅÎ åþþš ŏñé⟧" : "Other AI apps";
   String get phoneAiAppsNote => _language == 'es' ? "Permite que otra app de IA consulte tu biblioteca." : kDebugMode && _language == 'en-XA' ? "⟦Ļéţ åñöţĥéŕ ÅÎ åþþ ļööķ ţĥîñĝš ûþ îñ ýöûŕ ļîƀŕåŕý. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Let another AI app look things up in your library.";
   String get phoneAiOff => _language == 'es' ? "La IA está desactivada para ti. Quien administra el servidor puede activarla." : kDebugMode && _language == 'en-XA' ? "⟦ÅÎ îš ţûŕñéđ öƒƒ ƒöŕ ýöû. Ýöûŕ šéŕʋéŕ’š åđɱîñ çåñ ţûŕñ îţ öñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "AI is turned off for you. Your server’s admin can turn it on.";
   String get phoneAiOffline => _language == 'es' ? "Conéctate a tu servidor para usar la IA." : kDebugMode && _language == 'en-XA' ? "⟦Çöññéçţ ţö ýöûŕ šéŕʋéŕ ţö ûšé ÅÎ. ŏñé ţŵŏ ţĥ⟧" : "Connect to your server to use AI.";
+  String get phoneAiRequests => _language == 'es' ? "Solicitudes y costes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéǫûéšţš åñđ çöšţš ŏñé ţ⟧" : "Requests and costs";
   String get phoneAiVoice => _language == 'es' ? "IA y voz" : kDebugMode && _language == 'en-XA' ? "⟦ÅÎ & ʋöîçé ŏñé⟧" : "AI & voice";
   String get phoneAskHistory => _language == 'es' ? "Historial de preguntas" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ ĥîšţöŕý ŏñé⟧" : "Ask history";
   String get phoneContactAdmin => _language == 'es' ? "Contactar con quien administra tu servidor" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţåçţ ýöûŕ šéŕʋéŕ’š åđɱîñ ŏñé ţŵŏ⟧" : "Contact your server’s admin";
@@ -3526,6 +3560,7 @@ class ReaderStrings {
   String get phoneLicenses => _language == 'es' ? "Licencias" : kDebugMode && _language == 'en-XA' ? "⟦Ļîçéñšéš ŏñ⟧" : "Licenses";
   String get phoneModelAuto => _language == 'es' ? "Elegido para ti" : kDebugMode && _language == 'en-XA' ? "⟦Þîçķéđ ƒöŕ ýöû ŏñé⟧" : "Picked for you";
   String get phoneModelNone => _language == 'es' ? "Ninguno conectado" : kDebugMode && _language == 'en-XA' ? "⟦Ñöñé çöññéçţéđ ŏñé⟧" : "None connected";
+  String get phoneModelNote => _language == 'es' ? "Se usa en resúmenes, cuestionarios, X-Ray y ayuda con palabras. Un chat nuevo empieza con el modelo que elegiste por última vez en un chat." : kDebugMode && _language == 'en-XA' ? "⟦Ûšéđ ƒöŕ ŕéçåþš, ǫûîžžéš, Х-Ŕåý åñđ ŵöŕđ ĥéļþ. Å ñéŵ çĥåţ šţåŕţš ŵîţĥ ţĥé ɱöđéļ ýöû ļåšţ çĥöšé îñ å çĥåţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧" : "Used for recaps, quizzes, X-Ray and word help. A new chat starts with the model you last chose in a chat.";
   String get phoneNewsNote => _language == 'es' ? "Todo sigue apareciendo en tu bandeja de entrada. Los ajustes del teléfono deciden cuándo guarda silencio." : kDebugMode && _language == 'en-XA' ? "⟦Éʋéŕýţĥîñĝ îš šţîļļ ļîšţéđ îñ ýöûŕ Îñƀöх. Ýöûŕ þĥöñé’š öŵñ šéţţîñĝš đéçîđé ŵĥéñ îţ šţåýš ǫûîéţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Everything is still listed in your Inbox. Your phone’s own settings decide when it stays quiet.";
   String get phoneOneModel => _language == 'es' ? "Usar este modelo en todo" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥîš ɱöđéļ éʋéŕýŵĥéŕé ŏñé ţŵŏ⟧" : "Use this model everywhere";
   String get phoneOneModelNote => _language == 'es' ? "Algunas funciones siguen usando un modelo que elegiste antes." : kDebugMode && _language == 'en-XA' ? "⟦Šöɱé ƒéåţûŕéš šţîļļ ûšé å ɱöđéļ ýöû þîçķéđ ƒöŕ ţĥéɱ ƀéƒöŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Some features still use a model you picked for them before.";
@@ -3535,6 +3570,8 @@ class ReaderStrings {
   String get phoneReadHighlights => _language == 'es' ? "Leer en voz alta las palabras resaltadas" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ öûţ ĥîĝĥļîĝĥţéđ ŵöŕđš ŏñé ţŵŏ⟧" : "Read out highlighted words";
   String get phoneReadingApps => _language == 'es' ? "Otras apps de lectura" : kDebugMode && _language == 'en-XA' ? "⟦Öţĥéŕ ŕéåđîñĝ åþþš ŏñé ţ⟧" : "Other reading apps";
   String get phoneReminder => _language == 'es' ? "Recordatorio diario de lectura" : kDebugMode && _language == 'en-XA' ? "⟦Đåîļý ŕéåđîñĝ ŕéɱîñđéŕ ŏñé ţŵŏ⟧" : "Daily reading reminder";
+  String get phoneRequestUncertain => _language == 'es' ? "No pudimos confirmar si se cobró." : kDebugMode && _language == 'en-XA' ? "⟦Ŵé çöûļđñ’ţ çöñƒîŕɱ ŵĥéţĥéŕ ţĥîš ŵåš çĥåŕĝéđ. ŏñé ţŵŏ ţĥŕéé⟧" : "We couldn’t confirm whether this was charged.";
+  String get phoneRequestsNote => _language == 'es' ? "Las últimas 20 solicitudes de los últimos 30 días. Aquí no se guardan el texto de los libros ni las respuestas." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ļåšţ 20 ŕéǫûéšţš ƒŕöɱ ţĥé þåšţ 30 đåýš. Ɓööķ ţéхţ åñđ åñšŵéŕš åŕéñ’ţ ķéþţ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "The last 20 requests from the past 30 days. Book text and answers aren’t kept here.";
   String get phoneRunServer => _language == 'es' ? "Yo administro este servidor" : kDebugMode && _language == 'en-XA' ? "⟦Î ŕûñ ţĥîš šéŕʋéŕ ŏñé ţ⟧" : "I run this server";
   String get phoneRunServerNote => _language == 'es' ? "Necesita un código de un solo uso del equipo donde funciona." : kDebugMode && _language == 'en-XA' ? "⟦Ţåķéš å öñé-ţîɱé çöđé ƒŕöɱ ţĥé çöɱþûţéŕ ţĥåţ ŕûñš îţ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Takes a one-time code from the computer that runs it.";
   String get phoneSignOutAsk => _language == 'es' ? "¿Cerrar sesión en WordPerch?" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ öûţ öƒ ŴöŕđÞéŕçĥ? ŏñé ţŵŏ⟧" : "Sign out of WordPerch?";
@@ -3545,6 +3582,8 @@ class ReaderStrings {
   String get phoneSpoilersNote => _language == 'es' ? "Las respuestas, los resúmenes y X-Ray se detienen donde estás leyendo, para no adelantarte nada." : kDebugMode && _language == 'en-XA' ? "⟦Åñšŵéŕš, ŕéçåþš åñđ Х-Ŕåý šţöþ ŵĥéŕé ýöû’ŕé ŕéåđîñĝ, šö ñöţĥîñĝ åĥéåđ îš ĝîʋéñ åŵåý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "Answers, recaps and X-Ray stop where you’re reading, so nothing ahead is given away.";
   String get phoneTextNote => _language == 'es' ? "El espaciado, los márgenes y el color de la página están en el menú Aa mientras lees." : kDebugMode && _language == 'en-XA' ? "⟦Šþåçîñĝ, ɱåŕĝîñš åñđ þåĝé çöļöŕ åŕé îñ ţĥé Åå ɱéñû ŵĥîļé ýöû ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "Spacing, margins and page color are in the Aa menu while you read.";
   String get phoneThemeText => _language == 'es' ? "Tema y texto" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéɱé & ţéхţ ŏñé⟧" : "Theme & text";
+  String get phoneUsageCost => _language == 'es' ? "Coste, últimos 30 días" : kDebugMode && _language == 'en-XA' ? "⟦Çöšţ, ļåšţ 30 đåýš ŏñé ţ⟧" : "Cost, last 30 days";
+  String get phoneUsageNote => _language == 'es' ? "Solicitudes que enviaste a un modelo. En Solicitudes y costes están los detalles de cada una." : kDebugMode && _language == 'en-XA' ? "⟦Ŕéǫûéšţš ýöû šéñţ ţö å ɱöđéļ. Ŕéǫûéšţš åñđ çöšţš ĥåš ţĥé đéţåîļš öƒ éåçĥ öñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "Requests you sent to a model. Requests and costs has the details of each one.";
   String get phoneUsualLayout => _language == 'es' ? "Usar el diseño habitual" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥé ûšûåļ ļåýöûţ ŏñé ţŵ⟧" : "Use the usual layout";
   String get phoneUsualLayoutBody => _language == 'es' ? "Inicio, las pestañas y cómo se abren los libros vuelven a la normalidad en este dispositivo. Tus libros y notas no cambian." : kDebugMode && _language == 'en-XA' ? "⟦Ĥöɱé, ţĥé ţåƀš åñđ ĥöŵ ƀööķš öþéñ ĝö ƀåçķ ţö ñöŕɱåļ öñ ţĥîš đéʋîçé. Ýöûŕ ƀööķš åñđ ñöţéš đöñ’ţ çĥåñĝé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋ⟧" : "Home, the tabs and how books open go back to normal on this device. Your books and notes don’t change.";
   String get phoneUsualLayoutNote => _language == 'es' ? "Antes cambiaste Inicio, las pestañas o cómo se abren los libros. Eso sigue activo." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû çĥåñĝéđ Ĥöɱé, ţĥé ţåƀš öŕ ĥöŵ ƀööķš öþéñ ƀéƒöŕé. Ţĥåţ šţîļļ åþþļîéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "You changed Home, the tabs or how books open before. That still applies.";
@@ -3560,6 +3599,8 @@ class ReaderStrings {
   String get readerAlignment => _language == 'es' ? "Alineación" : kDebugMode && _language == 'en-XA' ? "⟦Åļîĝñɱéñţ ŏñé⟧" : "Alignment";
   String get readerAppliesThisBook => _language == 'es' ? "Se aplica a este libro" : kDebugMode && _language == 'en-XA' ? "⟦Åþþļîéš ţö ţĥîš ƀööķ ŏñé ţŵ⟧" : "Applies to this book";
   String get readerAsk => _language == 'es' ? "Preguntar" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ ŏ⟧" : "Ask";
+  String get readerAskSelection => _language == 'es' ? "Preguntar sobre la selección" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åƀöûţ šéļéçţîöñ ŏñé ţŵ⟧" : "Ask about selection";
+  String readerAskWordHere(Object? v1) => _language == 'es' ? "¿Qué significa «$v1» aquí?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ đöéš “$v1” ɱéåñ ĥéŕé? ŏñé ţŵŏ⟧" : "What does “$v1” mean here?";
   String get readerAutoRotate => _language == 'es' ? "Girar automáticamente" : kDebugMode && _language == 'en-XA' ? "⟦Åûţö-ŕöţåţé ŏñé⟧" : "Auto-rotate";
   String readerBackToChapter(Object? v1) => _language == 'es' ? "Volver al capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ ţö Çĥåþţéŕ $v1 ŏñé ţ⟧" : "Back to Chapter $v1";
   String get readerBackToPlace => _language == 'es' ? "Volver a donde estabas" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ ţö ŵĥéŕé ýöû ŵéŕé ŏñé ţŵŏ⟧" : "Back to where you were";
@@ -3615,6 +3656,7 @@ class ReaderStrings {
   String get readerChromePlay => _language == 'es' ? "Reproducir" : kDebugMode && _language == 'en-XA' ? "⟦Þļåý ŏ⟧" : "Play";
   String get readerChromeSettings => _language == 'es' ? "Ajustes" : kDebugMode && _language == 'en-XA' ? "⟦Šéţţîñĝš ŏñ⟧" : "Settings";
   String get readerChromeStay => _language == 'es' ? "Quedarme" : kDebugMode && _language == 'en-XA' ? "⟦Šţåý ŏ⟧" : "Stay";
+  String get readerCloseSelection => _language == 'es' ? "Cerrar selección" : kDebugMode && _language == 'en-XA' ? "⟦Çļöšé šéļéçţîöñ ŏñé⟧" : "Close selection";
   String readerCodeAsk(Object? v1) => _language == 'es' ? "¿Crear un nuevo código de inicio de sesión para $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåķé å ñéŵ šîĝñ-îñ çöđé ƒöŕ $v1? ŏñé ţŵŏ ţ⟧" : "Make a new sign-in code for $v1?";
   String readerCodeFirst(Object? v1) => _language == 'es' ? "Elige un nombre de usuario para $v1. Conserva sus libros, notas y progreso." : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé å ûšéŕñåɱé ƒöŕ $v1. Ţĥéý ķééþ ţĥéîŕ ƀööķš, ñöţéš åñđ þŕöĝŕéšš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "Choose a username for $v1. They keep their books, notes and progress.";
   String readerCodeFor(Object? v1) => _language == 'es' ? "Código para $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöđé ƒöŕ $v1 ŏñé⟧" : "Code for $v1";
@@ -3682,6 +3724,7 @@ class ReaderStrings {
   String get readerGesturesSlideToCancel => _language == 'es' ? "Desliza hacia arriba para cancelar" : kDebugMode && _language == 'en-XA' ? "⟦Šļîđé ûþ ţö çåñçéļ ŏñé ţ⟧" : "Slide up to cancel";
   String get readerHighlight => _language == 'es' ? "Resaltar" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţ ŏñé⟧" : "Highlight";
   String get readerHighlighted => _language == 'es' ? "Resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ ŏñé⟧" : "Highlighted";
+  String get readerHighlightedHere => _language == 'es' ? "Resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ ŏñé⟧" : "Highlighted";
   String readerHighlightedWords(Object? v1) => _language == 'es' ? "Resaltado: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ: $v1 ŏñé⟧" : "Highlighted: $v1";
   String get readerHoldToPlace => _language == 'es' ? "Mantén pulsado el párrafo al que pertenece tu nota." : kDebugMode && _language == 'en-XA' ? "⟦Þŕéšš åñđ ĥöļđ ţĥé þåŕåĝŕåþĥ ýöûŕ ñöţé ƀéļöñĝš ţö. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Press and hold the paragraph your note belongs to.";
   String get readerHyphenation => _language == 'es' ? "Separación silábica" : kDebugMode && _language == 'en-XA' ? "⟦Ĥýþĥéñåţîöñ ŏñé⟧" : "Hyphenation";
@@ -4055,6 +4098,7 @@ class ReaderStrings {
   String get serverAllowAiNote => _language == 'es' ? "Preguntas, estudio, resúmenes y X-Ray" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ, šţûđý, ŕéçåþš åñđ Х-Ŕåý ŏñé ţŵŏ⟧" : "Ask, study, recaps and X-Ray";
   String get serverAutomaticTasks => _language == 'es' ? "Tareas automáticas" : kDebugMode && _language == 'en-XA' ? "⟦Åûţöɱåţîç ţåšķš ŏñé⟧" : "Automatic tasks";
   String get serverCompanySignIn => _language == 'es' ? "Inicio de sesión de empresa y grupos" : kDebugMode && _language == 'en-XA' ? "⟦Çöɱþåñý šîĝñ-îñ åñđ ĝŕöûþš ŏñé ţŵŏ⟧" : "Company sign-in and groups";
+  String get serverConnectionDetails => _language == 'es' ? "Detalles de la conexión" : kDebugMode && _language == 'en-XA' ? "⟦Çöññéçţîöñ đéţåîļš ŏñé ţ⟧" : "Connection details";
   String get serverDetails => _language == 'es' ? "Detalles del servidor" : kDebugMode && _language == 'en-XA' ? "⟦Šéŕʋéŕ đéţåîļš ŏñé⟧" : "Server details";
   String get serverFinishSetup => _language == 'es' ? "Termina de configurar tu servidor" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥ šéţţîñĝ ûþ ýöûŕ šéŕʋéŕ ŏñé ţŵŏ ţ⟧" : "Finish setting up your server";
   String get serverGroupBody => _language == 'es' ? "Hoy sus permisos vienen de un grupo. Después de esto, los cambios del grupo no les llegarán. Puedes volver atrás en Permisos." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéîŕ þéŕɱîššîöñš çöɱé ƒŕöɱ å ĝŕöûþ ţöđåý. Åƒţéŕ ţĥîš, ĝŕöûþ çĥåñĝéš ŵöñ’ţ ŕéåçĥ ţĥéɱ. Ýöû çåñ ĝö ƀåçķ ûñđéŕ Þéŕɱîššîöñš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éî⟧" : "Their permissions come from a group today. After this, group changes won’t reach them. You can go back under Permissions.";
@@ -5696,16 +5740,21 @@ class ReaderStrings {
   String get talkAccountMissing => _language == 'es' ? "Este servidor ya no ofrece esa cuenta." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš šéŕʋéŕ đöéšñ’ţ öƒƒéŕ ţĥåţ åççöûñţ åñý ɱöŕé. ŏñé ţŵŏ ţĥŕéé⟧" : "This server doesn’t offer that account any more.";
   String get talkAgent => _language == 'es' ? "Agente de voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé åĝéñţ ŏñé⟧" : "Voice agent";
   String get talkAllow => _language == 'es' ? "Permitir y usar" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ åñđ ûšé ŏñé⟧" : "Allow and use";
+  String talkAlsoTurnOn(Object? v1) => _language == 'es' ? "También puedes activar $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû çåñ ţûŕñ öñ $v1 ţöö ŏñé ţŵ⟧" : "You can turn on $v1 too";
+  String get talkAnswer => _language == 'es' ? "Responder" : kDebugMode && _language == 'en-XA' ? "⟦Åñšŵéŕ ŏñ⟧" : "Answer";
   String get talkChoose => _language == 'es' ? "Elegir" : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé ŏñ⟧" : "Choose";
   String talkNeedsAccount(Object? v1) => _language == 'es' ? "Necesita tu cuenta de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñééđš ýöûŕ $v1 åççöûñţ ŏñé ţŵ⟧" : "Needs your $v1 account";
   String talkNeedsConsent(Object? v1) => _language == 'es' ? "Pregunta antes de enviar tu voz a $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åšķš ƀéƒöŕé šéñđîñĝ ýöûŕ ʋöîçé ţö $v1 ŏñé ţŵŏ ţĥ⟧" : "Asks before sending your voice to $v1";
   String get talkNoAgents => _language == 'es' ? "Este servidor aún no tiene un agente de voz. El propietario del servidor puede añadir uno." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ʋöîçé åĝéñţ îš šéţ ûþ öñ ţĥîš šéŕʋéŕ ýéţ. Ţĥé šéŕʋéŕ’š öŵñéŕ çåñ åđđ öñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "No voice agent is set up on this server yet. The server’s owner can add one.";
   String get talkNote => _language == 'es' ? "Pregunta sobre la página que lees, en voz alta o por escrito. No escucha hasta que tocas Hablar." : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åƀöûţ ţĥé þåĝé ýöû’ŕé ŕéåđîñĝ, öûţ ļöûđ öŕ ƀý ţýþîñĝ. Îţ ñéʋéŕ ļîšţéñš ûñţîļ ýöû ţåþ Šþéåķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Ask about the page you’re reading, out loud or by typing. It never listens until you tap Speak.";
   String get talkOff => _language == 'es' ? "Hablar está desactivado. Los libros ya no muestran el botón Hablar." : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ îš öƒƒ. Ɓööķš ñö ļöñĝéŕ šĥöŵ ţĥé Ţåļķ ƀûţţöñ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Talk is off. Books no longer show the Talk button.";
+  String talkSends(Object? v1) => _language == 'es' ? "Cuando hablas, tu voz y pasajes que ya leíste se envían a $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéñ ýöû ţåļķ, ýöûŕ ʋöîçé åñđ þåššåĝéš ýöû’ʋé ŕéåđ ĝö ţö $v1. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "When you talk, your voice and passages you’ve read go to $v1.";
+  String get talkService => _language == 'es' ? "Servicio de voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé šéŕʋîçé ŏñé⟧" : "Voice service";
   String get talkSetUp => _language == 'es' ? "Configurar un agente de voz" : kDebugMode && _language == 'en-XA' ? "⟦Šéţ ûþ å ʋöîçé åĝéñţ ŏñé ţŵ⟧" : "Set up a voice agent";
   String get talkSetUpNote => _language == 'es' ? "Conecta un servicio de voz o añade un complemento de agente de voz. Después, cada lector podrá elegir aquí." : kDebugMode && _language == 'en-XA' ? "⟦Çöññéçţ å ʋöîçé šéŕʋîçé öŕ åđđ å ʋöîçé åĝéñţ þļûĝîñ. Ţĥéñ éʋéŕý ŕéåđéŕ çåñ çĥööšé ƒŕöɱ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Connect a voice service or add a voice agent plugin. Then every reader can choose from here.";
   String get talkThisServer => _language == 'es' ? "En este servidor" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ţĥîš šéŕʋéŕ ŏñé⟧" : "On this server";
   String get talkTitle => _language == 'es' ? "Hablar sobre tu libro" : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ åƀöûţ ýöûŕ ƀööķ ŏñé ţŵ⟧" : "Talk about your book";
+  String get talkTurnOnNote => _language == 'es' ? "Desactivada hasta que aceptes" : kDebugMode && _language == 'en-XA' ? "⟦Öƒƒ ûñţîļ ýöû åĝŕéé ŏñé ţŵ⟧" : "Off until you agree";
   String get talkVoice => _language == 'es' ? "Voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé ŏñ⟧" : "Voice";
   String get thinkingAChapterDoing => _language == 'es' ? "Leyendo un capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ å çĥåþţéŕ ŏñé ţ⟧" : "Reading a chapter";
   String get thinkingAChapterDone => _language == 'es' ? "Leyó un capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ å çĥåþţéŕ ŏñé⟧" : "Read a chapter";
@@ -5980,7 +6029,7 @@ class ReaderStrings {
   String get voiceMovedLast => _language == 'es' ? "Es el final del libro." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ’š ţĥé éñđ öƒ ţĥé ƀööķ. ŏñé ţŵŏ⟧" : "That’s the end of the book.";
   String voiceMovedTo(Object? v1) => _language == 'es' ? "Estás en el capítulo $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé îñ çĥåþţéŕ $v1. ŏñé ţŵ⟧" : "You’re in chapter $v1.";
   String get voiceMuted => _language == 'es' ? "Tu micrófono está silenciado. Actívalo para hablar." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû'ŕé ɱûţéđ. Ûñɱûţé ţö ţåļķ. ŏñé ţŵŏ ţ⟧" : "You're muted. Unmute to talk.";
-  String get voiceNeverKept => _language == 'es' ? "Todo lo que se diga se guarda en tu chat. La voz también recibe los mensajes anteriores de ese chat y lo que ya quedó claro en tus chats sobre este libro. WordPerch nunca guarda el audio y los libros privados nunca se envían." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ýöû ƀöţĥ šåý îš šåʋéđ îñ ýöûŕ çĥåţ. Ţĥé ʋöîçé åļšö ĝéţš ţĥåţ çĥåţ’š éåŕļîéŕ ɱéššåĝéš åñđ ŵĥåţ ýöûŕ çĥåţš åƀöûţ ţĥîš ƀööķ ĥåʋé šéţţļéđ. ŴöŕđÞéŕçĥ ñéʋéŕ ķééþš ţĥé åûđîö, åñđ þŕîʋåţé ƀööķš åŕé ñéʋéŕ šéñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţéñ éļéʋéñ ţŵéļʋé⟧" : "What you both say is saved in your chat. The voice also gets that chat’s earlier messages and what your chats about this book have settled. WordPerch never keeps the audio, and private books are never sent.";
+  String get voiceNeverKept => _language == 'es' ? "Todo lo que se diga se guarda en tu chat. La voz también recibe los mensajes anteriores de ese chat. Cuando hablas de un libro, también recibe partes de tus otros chats sobre ese libro. WordPerch nunca guarda el audio y los libros privados nunca se envían." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ýöû ƀöţĥ šåý îš šåʋéđ îñ ýöûŕ çĥåţ. Ţĥé ʋöîçé åļšö ĝéţš ţĥåţ çĥåţ’š éåŕļîéŕ ɱéššåĝéš. Ŵĥéñ ýöû ţåļķ åƀöûţ å ƀööķ, îţ åļšö ĝéţš þåŕţš öƒ ýöûŕ öţĥéŕ çĥåţš åƀöûţ ţĥåţ ƀööķ. ŴöŕđÞéŕçĥ ñéʋéŕ ķééþš ţĥé åûđîö, åñđ þŕîʋåţé ƀööķš åŕé ñéʋéŕ šéñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţéñ éļéʋéñ ţŵéļʋé ţĥîŕţééñ⟧" : "What you both say is saved in your chat. The voice also gets that chat’s earlier messages. When you talk about a book, it also gets parts of your other chats about that book. WordPerch never keeps the audio, and private books are never sent.";
   String get voiceNotSure => _language == 'es' ? "Se perdió la conexión y aún no sabemos si se guardó." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé çöññéçţîöñ đŕöþþéđ, šö ŵé çåñ’ţ ţéļļ ýéţ îƒ îţ ŵåš šåʋéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "The connection dropped, so we can’t tell yet if it was saved.";
   String get voiceNoteAsk => _language == 'es' ? "¿Guardar esta nota?" : kDebugMode && _language == 'en-XA' ? "⟦Šåʋé ţĥîš ñöţé? ŏñé⟧" : "Save this note?";
   String get voiceNoteFailed => _language == 'es' ? "No se pudo guardar la nota." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ñöţé çöûļđñ’ţ ƀé šåʋéđ. ŏñé ţŵŏ⟧" : "The note couldn’t be saved.";
@@ -6008,6 +6057,7 @@ class ReaderStrings {
   String get voicePickSaving => _language == 'es' ? "Cambiando la voz" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝîñĝ ţĥé ʋöîçé ŏñé ţ⟧" : "Changing the voice";
   String voicePickStop(Object? v1) => _language == 'es' ? "Detener $v1" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ $v1 ŏñ⟧" : "Stop $v1";
   String get voicePickSwipe => _language == 'es' ? "Desliza hasta la voz que quieras. Tócala para escucharla." : kDebugMode && _language == 'en-XA' ? "⟦Šŵîþé ţö ţĥé ʋöîçé ýöû ŵåñţ. Ţåþ îţ ţö ĥéåŕ îţ. ŏñé ţŵŏ ţĥŕéé⟧" : "Swipe to the voice you want. Tap it to hear it.";
+  String get voicePickSwipeOnly => _language == 'es' ? "Desliza hasta la voz que quieras." : kDebugMode && _language == 'en-XA' ? "⟦Šŵîþé ţö ţĥé ʋöîçé ýöû ŵåñţ. ŏñé ţŵŏ⟧" : "Swipe to the voice you want.";
   String get voiceReadAsk => _language == 'es' ? "¿Leer en voz alta desde aquí?" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ åļöûđ ƒŕöɱ ĥéŕé? ŏñé ţŵ⟧" : "Read aloud from here?";
   String get voiceReadingOn => _language == 'es' ? "Sigue la lectura." : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ öñ. ŏñé⟧" : "Reading on.";
   String get voiceReturnAsk => _language == 'es' ? "¿Volver a donde estabas?" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ƀåçķ ţö ŵĥéŕé ýöû ŵéŕé? ŏñé ţŵŏ⟧" : "Go back to where you were?";

@@ -79,8 +79,8 @@ class FocusSlider extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             spacing: 8,
             children: [
-              text(label, 16, weight: FontWeight.w500),
-              text('$value$suffix', 16, color: muted),
+              text(label, 16, weight: FontWeight.w500, phone: PhoneText.body),
+              text('$value$suffix', 16, color: muted, phone: PhoneText.second),
             ],
           ),
           slider,
@@ -127,7 +127,13 @@ class FocusGroup extends StatelessWidget {
             padding: const EdgeInsets.only(left: 5, top: 18, bottom: 10),
             child: Semantics(
               header: true,
-              child: text(heading!, 19, bold: true, tracking: -.4),
+              child: text(
+                heading!,
+                19,
+                bold: true,
+                tracking: -.4,
+                phone: PhoneText.body,
+              ),
             ),
           ),
         DecoratedBox(
@@ -203,7 +209,7 @@ class FocusRow extends StatelessWidget {
                       ).copyWith(fontFamily: typeface),
                     ),
                     if (value case final detail?)
-                      text(detail, 16, color: muted),
+                      text(detail, 16, color: muted, phone: PhoneText.second),
                   ],
                 ),
               ),

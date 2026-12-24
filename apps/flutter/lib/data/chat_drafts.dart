@@ -4,8 +4,19 @@ import '../domain/chat_draft.dart';
 import 'api.dart';
 import 'offline/storage.dart';
 
+typedef DraftChanged = void Function(String thread, ChatDraft draft);
+
 class ChatDrafts {
   ChatDrafts(this.store, this.owner);
+
+  static final _shared = Expando<ChatDrafts>();
+  static ChatDrafts of(Object session, ChatDrafts Function() open) =>
+      _shared[session] ??= open();
+
+  final _desks = <DraftChanged>{};
+  void follow(DraftChanged desk) => _desks.add(desk);
+  void leave(DraftChanged desk) => _desks.remove(desk);
+
   final QueueStore? store;
   final String owner;
   static const _key = 'chat.drafts', _place = 'chat.place';
@@ -48,13 +59,24 @@ class ChatDrafts {
     return _next ?? _last;
   }
 
-  Future<void> keep(String thread, ChatDraft draft, {String? place}) {
+  Future<void> keep(
+    String thread,
+    ChatDraft draft, {
+    String? place,
+    DraftChanged? by,
+  }) {
     final now = DateTime.now().millisecondsSinceEpoch;
-    final next = draft.stamped(all[thread], now);
+    final before = all[thread];
+    final next = draft.stamped(before, now);
     _waiting
       ..remove(thread)
       ..[thread] = next;
     if (place != null) _next = place;
+    if (!next.saysTheSameAs(before)) {
+      for (final desk in [..._desks]) {
+        if (desk != by) desk(thread, next);
+      }
+    }
     return _writing ??= _drain().whenComplete(() => _writing = null);
   }
 

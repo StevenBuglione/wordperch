@@ -296,6 +296,7 @@ class _Heading extends StatelessWidget {
             weight: FontWeight.w700,
             tracking: -.6,
             height: 1.12,
+            phone: PhoneText.title,
           ),
         ),
         const SizedBox(height: 5),

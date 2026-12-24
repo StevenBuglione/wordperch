@@ -157,7 +157,7 @@ class _SetupPageState extends State<SetupPage> {
                                       selected: step == item.key,
                                       child: text(
                                         '${state.status(item.key) == 'done' ? '✓ ' : ''}${item.value}',
-                                        narrow ? 13 : 16,
+                                        narrow ? 13 : onPhone(context, 15, 16),
                                         bold: item.key == step,
                                         color: item.key == step ? gold : muted,
                                       ),
@@ -241,7 +241,10 @@ class _StepState extends State<_Step> {
         onChanged: (_) => setState(() {}),
       );
   List<Widget> heading(String title, String detail) => [
-    Semantics(header: true, child: text(title, 32, weight: FontWeight.w600)),
+    Semantics(
+      header: true,
+      child: text(title, 32, weight: FontWeight.w600, phone: PhoneText.title),
+    ),
     gap(12),
     Text(
       detail,

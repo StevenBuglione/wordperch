@@ -264,6 +264,7 @@ class _BookActions extends State<BookActions> {
             bold: true,
             lines: 2,
             align: TextAlign.center,
+            phone: PhoneText.lead,
           ),
           gap(14),
           Wrap(

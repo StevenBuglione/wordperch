@@ -133,7 +133,7 @@ def exercise(browser, wp, book, reader, chapter, *, local_voice=True):
             else:
                 button(page, "Read passage").tap()
             page.wait_for_url(f"{wp.origin}/reader/#/reader/{book}")
-            button(page, "Display").wait_for()
+            button(page, "Reading mode").wait_for()
             page.go_back()
             button(page, "Resume explanation").wait_for()
             page.wait_for_timeout(450)

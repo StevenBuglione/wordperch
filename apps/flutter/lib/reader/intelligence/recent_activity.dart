@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/model_usage.dart';
+import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../connections/activity.dart' show ago;
 import '../i18n/language.dart';
+import '../market/parts.dart' show MarketCapsule;
+import '../settings/heading.dart';
+import '../settings/phone_rows.dart';
 import 'sign_in.dart';
 
 class RecentActivity extends StatefulWidget {
@@ -77,6 +81,112 @@ class _RecentActivityState extends State<RecentActivity> {
     if (mounted) setState(() => busy = null);
   }
 
+  String get title => displayOf(context).mobile
+      ? context.words.phoneAiRequests
+      : context.words.settingsRecentActivity;
+
+  Widget phone(
+    List<ModelReceipt> rows,
+    List<ModelReceipt> review,
+    List<ModelReceipt> rest,
+  ) {
+    final words = context.words;
+    PhoneRow receipt(ModelReceipt r) => PhoneRow(
+      r.taskName,
+      key: ValueKey(r.id),
+      value: ago(r.time),
+      subtitle: [
+        r.line(true),
+        ?r.comparison(rows),
+        if (r.uncertain) words.phoneRequestUncertain,
+      ].join('\n'),
+      below: !r.uncertain && r.resolution != 'not_charged'
+          ? null
+          : Wrap(
+              spacing: 8,
+              children: [
+                if (r.uncertain)
+                  MarketCapsule(
+                    busy == r.id
+                        ? words.optionsChecking
+                        : words.optionsCheckAgain,
+                    busy == null ? () => unawaited(act(r)) : null,
+                  ),
+                MarketCapsule(
+                  r.uncertain
+                      ? words.optionsReceiptMarkNotCharged
+                      : words.optionsReceiptUndo,
+                  busy == null
+                      ? () => unawaited(act(r, mark: r.uncertain))
+                      : null,
+                ),
+              ],
+            ),
+    );
+    return PhoneSettingsPage(title, [
+      if (notice case final said?)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 18, 20),
+          child: Semantics(
+            liveRegion: true,
+            child: text(said, PhoneType.row, height: 1.3),
+          ),
+        ),
+      if (rows.any((r) => r.destination == 'openai'))
+        PhoneGroup(
+          [
+            PhoneRow(
+              words.optionsManageUsage,
+              subtitle: review.isEmpty
+                  ? words.optionsPlanActivityCheck
+                  : words.optionsPlanActivityReview,
+              disclosure: false,
+              trailing: const WpGlyph(
+                Icons.open_in_new,
+                size: 20,
+                color: muted,
+              ),
+              onTap: () => unawaited(
+                openProvider(
+                  context,
+                  Uri.parse('https://chatgpt.com/settings/usage'),
+                ),
+              ),
+            ),
+            ...review.map(receipt),
+          ],
+          title: review.isEmpty
+              ? words.optionsProcessingPlan
+              : words.settingsChatgptPlanUnconfirmed,
+          footer: review.isEmpty ? null : words.settingsChatgptPlanNote,
+        ),
+      if (rest.isNotEmpty)
+        PhoneGroup(rest.map(receipt).toList(), footer: words.phoneRequestsNote)
+      else if (rows.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(28, 28, 28, 44),
+          child: Column(
+            spacing: 6,
+            children: [
+              text(
+                words.settingsNoRecentRequests,
+                20,
+                weight: FontWeight.w600,
+                align: TextAlign.center,
+              ),
+              text(
+                words.phoneRequestsNote,
+                15,
+                color: muted,
+                height: 1.35,
+                align: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (displayOf(context).couch || widget.store.api.isDisplay) {
@@ -85,7 +195,7 @@ class _RecentActivityState extends State<RecentActivity> {
     final rows = receipts;
     if (rows == null) {
       return Subpage.flowing(
-        context.words.settingsRecentActivity,
+        title,
         (context) => notice == null
             ? const Center(child: CircularProgressIndicator.adaptive())
             : Notice(notice!, retry: reload),
@@ -94,6 +204,7 @@ class _RecentActivityState extends State<RecentActivity> {
     final review = rows.where((r) => r.review).toList();
     final rest = rows.where((r) => !r.review).toList();
     final local = rest.every((r) => r.destination == 'local');
+    if (displayOf(context).mobile) return phone(rows, review, rest);
     Widget item(ModelReceipt r) => _ReceiptTile(
       r,
       comparison: r.comparison(rows),
@@ -104,7 +215,7 @@ class _RecentActivityState extends State<RecentActivity> {
       key: ValueKey(r.id),
     );
     return Subpage.flowing(
-      context.words.settingsRecentActivity,
+      title,
       (context) => Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

@@ -8,6 +8,7 @@ import '../../data/voice_receipts.dart';
 import '../../domain/text_anchor.dart';
 import '../artwork.dart';
 import '../components.dart';
+import '../composer/switch.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../place_store.dart';
@@ -39,6 +40,7 @@ Future<void> talkHere(
   required Places places,
   ReadRange? selection,
 }) async {
+  assert(!newChatOn(context), 'Phones open the new chat and live voice');
   if (reader.text.isEmpty ||
       displayOf(context).couch ||
       session.api.isDisplay ||
@@ -72,13 +74,6 @@ Future<void> talkHere(
     heading:
         '${book.title} · ${context.words.notesChapter(reader.section + 1)}',
     at: (bookId: book.id, href: href, offset: offset),
-    excerpt: selected != null
-        ? words.substring(selected.start, selected.end)
-        : voiceExcerpt(
-            words,
-            visible,
-            firstBody: reader.markup?.firstBody ?? 0,
-          ),
     actions: {'bookmark': () => places.keep(href, offset, words)},
   );
   final first = desk.offer.current;
@@ -135,7 +130,6 @@ class _Talk {
     required this.desk,
     required this.heading,
     required this.at,
-    required this.excerpt,
     required this.actions,
   });
   final VoiceDeeds deeds;
@@ -144,7 +138,6 @@ class _Talk {
   final VoiceDesk desk;
   final String heading;
   final Passage at;
-  final String? excerpt;
   final VoiceActions actions;
 
   Future<bool> hold(BuildContext context, VoiceAgentInfo agent) async {
@@ -175,7 +168,6 @@ class _Talk {
             heading,
             options: options,
             jacket: BookCover(session, book, 50),
-            excerpt: display.mobile && !display.short ? excerpt : null,
           ),
         );
       } else {

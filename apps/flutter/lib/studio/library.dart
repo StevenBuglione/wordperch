@@ -19,6 +19,7 @@ import 'owner.dart';
 import 'printed.dart';
 import 'reading_actions.dart';
 import 'sample_accounts.dart';
+import 'sample_activity.dart';
 import 'sample_books.dart';
 import 'sample_chapter.dart';
 import 'sample_devices.dart';
@@ -40,6 +41,7 @@ class StudioLibrary {
     this.state, {
     this.layout,
     this.focusPractice = false,
+    this.antigravity = false,
     bool signedOut = false,
     bool paired = false,
     this.music,
@@ -50,7 +52,7 @@ class StudioLibrary {
   final SampleMusic? music;
   final SampleNovel? novel;
   final String? layout;
-  final bool focusPractice;
+  final bool focusPractice, antigravity;
   final printed = PrintedSamples();
   final String state;
   final covers = Covers();
@@ -63,6 +65,7 @@ class StudioLibrary {
   final _owner = SampleOwner();
   final _diagnostics = SampleDiagnostics();
   late final _devices = SampleDevices(state);
+  late final _activity = SampleActivity();
   final study = SampleStudy();
   bool _signedOut;
   Json? _kavita;
@@ -79,8 +82,8 @@ class StudioLibrary {
     if (state == 'edition') 'test': {'href': 'b', 'offset': 0, 'revision': 1},
     'test': ?novel?.place,
   };
-  final _talk = SampleTalk();
-  final _agreement = SampleAgreement();
+  late final _talk = SampleTalk(ownersVoice: antigravity);
+  late final _agreement = SampleAgreement(signedIn: antigravity);
   late final _organize = SampleBookLists(books, _places);
   var _failed = false;
   late String _libraryLink = state == 'reconnect'
@@ -541,6 +544,9 @@ class StudioLibrary {
       final values = (jsonDecode(r.body) as Json)['values'] as Json;
       _talk.off = (values['voice.talk'] ?? _talk.switched) == 'off';
     }
+    if (path.startsWith('admin/voice/owner/') && _administers && !tv) {
+      _talk.ownerVoice.turn(on: (jsonDecode(r.body) as Json)['on'] == true);
+    }
     if ((path.startsWith('me/voice/agents') ||
             path.startsWith('me/voice/actions')) &&
         !tv) {
@@ -606,7 +612,9 @@ class StudioLibrary {
       if (tv || _signedOut || state == 'restricted') {
         return http.Response('{}', 403);
       }
-      return jsonReply(<Json>[]);
+      return jsonReply(
+        state == 'activity' ? SampleActivity.receipts : <Json>[],
+      );
     }
     if (path == 'me/intelligence') {
       if (state == 'restricted' || _signedOut) return http.Response('{}', 403);
@@ -637,6 +645,13 @@ class StudioLibrary {
               },
         ],
       });
+    }
+    if (state == 'activity' && !tv && path.startsWith('me/ai/tasks')) {
+      if (path == 'me/ai/tasks') return jsonReply(_activity.list);
+      if (path == 'me/ai/tasks/events') return http.Response('', 200);
+      if (r.method == 'POST') {
+        return jsonReply(_activity.stop(path.split('/')[3]));
+      }
     }
     if (path.startsWith('me/ai/')) {
       if (state == 'restricted') return http.Response('{}', 403);

@@ -99,7 +99,12 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
         Row(
           children: [
             Expanded(
-              child: text(context.words.adminPermissions, 22, bold: true),
+              child: text(
+                context.words.adminPermissions,
+                22,
+                bold: true,
+                phone: PhoneText.lead,
+              ),
             ),
             IconButton(
               tooltip: context.words.commonClose,

@@ -13,6 +13,8 @@ Every voice can use all five kinds. What differs is time. So a conversation star
 
 A known picture never states a role, a relationship, or whether a name is a person or a place. "Appears with" is the most it can say. It must look finished with only a name, some chapters and one quote.
 
+When the reader asks to see something, the picture shows exactly that. Asked for the great houses and how they connect, the agent draws the houses and their ties, after looking up what it hasn't read. The brief it starts with covers only the pages around the reader's place, so it may not draw those pages instead. If the book hasn't told it yet, the voice says so and nothing is drawn. Titles, details and labels are in the language of the answer.
+
 ## An event
 
 A picture travels as [A2UI](https://a2ui.org) 1.0 messages inside a cue. The cue says when the picture belongs, and the messages say what it is.
@@ -141,6 +143,12 @@ A quantity that grows, with one point for each thing counted. The crowd spreads 
 - **What two people share.** Under two names the known book says "Both in 4 chapters". It says "Never in the same chapter so far" only when every chapter either of them is in is known.
 - **Spoken actions.** The line at the bottom left, where the source stands, says what was done and offers Undo for eight seconds. A question about an action offers Save and Don't. A call from a chat offers bookmarks, notes and undo. Moving through the book and reading aloud aren't offered there.
 - **No AI account needed to talk.** Talk stands beside "Connect an AI account" when a voice is ready.
+- **The controls grow out of the orb.** One movement takes the glass from the orb to its place and back. The buttons are fixed in the glass, and both fade together, so no empty glass is left behind the orb (`live/fold.dart`). With Reduce Motion the controls fade in where they stand.
+- **The page beneath isn't drawn.** Once the call covers the screen, its overlay entry is opaque and Flutter leaves out the page below, with its blurred glass. It is drawn again as soon as the call is lowered.
+- **Typing.** The orb sits at the start of the typed line. The line takes the whole width and grows to five lines, and Return sends.
+- **On a sideways phone.** The orb and the question take the left half and the controls the right, clear of the notch (`live/seats.dart`). Text in both grows to 1.3 times at most there, because the screen is only about 400 points tall.
+- **Muted.** While the controls are folded, an Unmute button stands by the orb.
+- **Back.** While the call fills the screen, Back, the browser's Back and Escape fold it into its orb and leave the page underneath alone (`live/back.dart`). The call takes a place on `ReaderNavigation`, which every way back asks first, and which adds a step to the browser's history. It isn't a route: about forty places ask whether their page is the current route, and a route over them would stop them, the call's own search for its orb's place among them. The app lock still comes first.
 - **The edges.** Nothing is painted behind the clock, the orb or its panel. Spoken words run to both edges, and the screen tells the clock how light it is.
 
 ## What stays in the chat

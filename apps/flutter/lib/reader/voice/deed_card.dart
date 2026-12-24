@@ -52,7 +52,12 @@ class DeedCard extends StatelessWidget {
                         children: [
                           Semantics(
                             liveRegion: true,
-                            child: text(line, 16, weight: FontWeight.w600),
+                            child: text(
+                              line,
+                              16,
+                              weight: FontWeight.w600,
+                              phone: PhoneText.body,
+                            ),
                           ),
                           if (deed != null && deed.asks) ...[
                             if (deed.words case final words?)

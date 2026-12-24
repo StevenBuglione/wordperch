@@ -46,7 +46,13 @@ class _BookEvidenceState extends State<BookEvidence> {
     );
     Widget passage(String label, Json source) => group([
       text(label, size, color: muted, bold: true),
-      text(source['quote'] as String, tv ? 32 : 21, book: true, height: 1.4),
+      text(
+        source['quote'] as String,
+        tv ? 32 : 21,
+        book: true,
+        height: 1.4,
+        phone: PhoneText.lead,
+      ),
       action(
         w.studyReadPassage,
         Icons.menu_book,
@@ -102,6 +108,7 @@ class _BookEvidenceState extends State<BookEvidence> {
           tv ? 32 : 22,
           book: true,
           height: 1.4,
+          phone: PhoneText.lead,
         ),
         action(
           w.studyReadPassage,
@@ -145,6 +152,7 @@ class _BookEvidenceState extends State<BookEvidence> {
             tv ? 32 : 21,
             book: true,
             height: 1.4,
+            phone: PhoneText.lead,
           ),
           action(
             revealed ? w.commonTryAgain : w.studyRevealWord,

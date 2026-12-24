@@ -86,7 +86,14 @@ class Option extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(child: text(label, tv ? 26 : 16, bold: true)),
+                  Expanded(
+                    child: text(
+                      label,
+                      tv ? 26 : 16,
+                      bold: true,
+                      phone: PhoneText.body,
+                    ),
+                  ),
                   if (trailing != null)
                     Flexible(
                       child: Align(
@@ -156,6 +163,7 @@ class Options<T> extends StatelessWidget implements InlineChoice {
                   tv ? 23 : 14,
                   bold: entry.key == current,
                   color: entry.key == current ? white : muted,
+                  phone: PhoneText.second,
                 ),
               ),
             ),
@@ -202,7 +210,7 @@ class OptionPicker<T> extends StatelessWidget {
                       header: true,
                       child: text(
                         label,
-                        displayOf(c).mobile ? 18 : 22,
+                        displayOf(c).mobile ? 17 : 22,
                         bold: true,
                       ),
                     ),

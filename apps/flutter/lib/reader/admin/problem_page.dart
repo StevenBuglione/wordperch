@@ -130,7 +130,7 @@ class _ProblemPageState extends State<ProblemPage> {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
         child: Semantics(
           header: true,
-          child: text(problem.text, 23, bold: true),
+          child: text(problem.text, 23, bold: true, phone: PhoneText.heading),
         ),
       ),
       _facts(problem),

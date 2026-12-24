@@ -107,6 +107,7 @@ class _StudyModelsState extends State<StudyModels> {
                         : context.words.settingsChooseModel,
                     tv ? 30 : 19,
                     bold: true,
+                    phone: PhoneText.body,
                   ),
                   gap(12),
                   if (!compare && private && !display && widget.highlight)
@@ -132,6 +133,7 @@ class _StudyModelsState extends State<StudyModels> {
                           : context.words.clientNoAIAccountIsConnected,
                       tv ? 23 : 16,
                       color: muted,
+                      phone: PhoneText.second,
                     ),
                   for (final model in choices)
                     ListTile(
@@ -217,7 +219,12 @@ class _StudyModelsState extends State<StudyModels> {
                         horizontal: 12,
                         vertical: 10,
                       ),
-                      child: text(w.settingsSourcesOnlyNote, 16, height: 1.32),
+                      child: text(
+                        w.settingsSourcesOnlyNote,
+                        16,
+                        height: 1.32,
+                        phone: PhoneText.body,
+                      ),
                     ),
                     if (!display)
                       GlassMenuChoices<bool>([

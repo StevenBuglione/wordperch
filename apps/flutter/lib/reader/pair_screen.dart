@@ -167,6 +167,7 @@ class _PairScreen extends State<PairScreen> {
                               ),
                         44,
                         bold: true,
+                        phone: PhoneText.page,
                       ),
                     ),
                   ],
@@ -191,6 +192,7 @@ class _PairScreen extends State<PairScreen> {
                               'Waiting for your phone. The code refreshes every few minutes.',
                           24,
                           color: muted,
+                          phone: PhoneText.heading,
                         ),
                       ),
                     ),
@@ -235,14 +237,19 @@ class _Instructions extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      text('WordPerch', 30, bold: true),
+      text('WordPerch', 30, bold: true, phone: PhoneText.title),
       gap(28),
       Semantics(
         header: true,
         child: text(context.words.settingsScanToSignIn, 56, bold: true),
       ),
       gap(28),
-      text(context.words.clientUseYourPhoneSCamera, 30, color: muted),
+      text(
+        context.words.clientUseYourPhoneSCamera,
+        30,
+        color: muted,
+        phone: PhoneText.title,
+      ),
       gap(40),
       for (final step in [
         context.words.setupPairStepPoint,
@@ -256,10 +263,15 @@ class _Instructions extends StatelessWidget {
               CircleAvatar(
                 radius: 22,
                 backgroundColor: glass,
-                child: text('${step.$1 + 1}', 24, bold: true),
+                child: text(
+                  '${step.$1 + 1}',
+                  24,
+                  bold: true,
+                  phone: PhoneText.heading,
+                ),
               ),
               gap(18),
-              Expanded(child: text(step.$2, 26)),
+              Expanded(child: text(step.$2, 26, phone: PhoneText.heading)),
             ],
           ),
         ),

@@ -78,15 +78,26 @@ class PhoneAccountPage extends StatelessWidget {
           children: [
             ExcludeSemantics(child: AccountPortrait(name, 86)),
             const SizedBox(height: 10),
-            text(name, 27, bold: true, tracking: -.5, align: TextAlign.center),
+            text(
+              name,
+              27,
+              bold: true,
+              tracking: -.5,
+              align: TextAlign.center,
+              phone: PhoneText.title,
+            ),
             text(
               switch (session.reader.username) {
-                final username? => w.accountSignsInAs(username),
+                final username?
+                    when username.toLowerCase() != name.trim().toLowerCase() =>
+                  w.accountSignsInAs(username),
+                _? => w.accountKind,
                 null => w.clientReadingAccount,
               },
               18,
               color: muted,
               align: TextAlign.center,
+              phone: PhoneText.body,
             ),
           ],
         ),

@@ -339,7 +339,7 @@ void main() {
   testWidgets('Spanish', (tester) async {
     await calling(tester, (call) async {
       StyleScope.of(
-        tester.element(find.byType(ChatStage)),
+        tester.element(find.byType(ChatStage, skipOffstage: false)),
       )!.change((settings) => settings.setLanguage('es'));
       await call.ask(question);
       await call.step('Reading chapter 2', 'running');

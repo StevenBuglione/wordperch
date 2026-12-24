@@ -146,7 +146,10 @@ class _ComparisonState extends State<Comparison> {
                   true,
                 )
               : problem != null
-              ? Semantics(liveRegion: true, child: text(problem!, tv ? 24 : 16))
+              ? Semantics(
+                  liveRegion: true,
+                  child: text(problem!, tv ? 24 : 16, phone: PhoneText.body),
+                )
               : approval != null
               ? _Cost(approval!, (allow) {
                   if (!response.isCompleted) response.complete(allow);
@@ -208,12 +211,19 @@ class _AnswerState extends State<_Answer> {
           widget.plan.answerLabel ?? widget.plan.recipient,
           tv ? 28 : 19,
           bold: true,
+          phone: PhoneText.body,
         ),
         gap(12),
         if (b['kind'] == 'Detail')
           QuotedLine(source['quote'] as String, value, detail: true)
         else
-          text(value, tv ? 31 : 21, book: true, height: 1.42),
+          text(
+            value,
+            tv ? 31 : 21,
+            book: true,
+            height: 1.42,
+            phone: PhoneText.lead,
+          ),
         gap(16),
         if (lines.length > 1)
           Row(
@@ -305,6 +315,7 @@ class _Cost extends StatelessWidget {
           'Sends the same passages to $service${shared ? '' : ' on your account'}. $pays Your first answer isn’t asked again.',
           tv ? 23 : 16,
           height: 1.4,
+          phone: PhoneText.body,
         ),
         gap(16),
         Wrap(

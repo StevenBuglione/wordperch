@@ -144,6 +144,10 @@
         <item quantity="other">%1$s, %2$s libros</item>
     </plurals>
     <string name="library_book_chapters">Capítulos</string>
+    <plurals name="library_book_earlier_chapters">
+        <item quantity="one">%1$d capítulo anterior</item>
+        <item quantity="other">%1$d capítulos anteriores</item>
+    </plurals>
     <string name="library_book_notebook">Cuaderno</string>
     <string name="library_book_guide">Guía del libro</string>
     <string name="library_book_before_you_begin">Antes de empezar</string>
@@ -346,6 +350,7 @@
     <string name="library_search_top_results">Mejores resultados</string>
     <string name="library_search_recent">Búsquedas recientes</string>
     <string name="library_search_clear">Borrar</string>
+    <string name="library_search_suggestions">Sugerencias</string>
     <string name="library_search_current_book">Libro actual</string>
     <string name="library_search_ask_book">Preguntar sobre este libro</string>
     <string name="library_search_hint">Prueba con el apellido de un autor o una frase de tus notas.</string>
@@ -507,4 +512,6 @@
     <!-- The TV's version, read across the room. %1$s is the reader's name. -->
     <string name="library_home_no_library_title_tv">Aún no se ha compartido ninguna biblioteca con %1$s</string>
     <string name="library_check_again">Volver a comprobar</string>
+    <string name="library_add_books">Añadir libros</string>
+    <string name="library_add_books_note">Añade una biblioteca y sus libros aparecerán aquí para todas las personas con quienes la compartas.</string>
 </resources>

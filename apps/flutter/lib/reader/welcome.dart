@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
 import '../kit.dart';
+import '../ui/clear_top.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
 import 'perch/look.dart';
@@ -29,38 +30,41 @@ class Welcome extends StatelessWidget {
     if (perchSignIn(context)) {
       final edge = MediaQuery.paddingOf(context);
       final room = EdgeInsets.fromLTRB(
-        24,
+        UiEdge.page,
         edge.top + (short ? 12 : 20),
-        24,
+        UiEdge.page,
         edge.bottom + (short ? 12 : 20),
       );
       return LayoutBuilder(
-        builder: (context, box) => SingleChildScrollView(
-          padding: room,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: math.max(0, box.maxHeight - room.vertical),
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PerchHeading(
-                      label,
-                      short ? null : context.words.setupWelcomeBody,
-                      bird: false,
-                    ),
-                    gap(short ? 16 : 24),
-                    const ReadingChoices(),
-                    gap(20),
-                    PerchButton(
-                      context.words.libraryStartReading,
-                      () => style.change((s) => s.welcome()),
-                    ),
-                  ],
+        builder: (context, box) => ClearTop(
+          clock: edge.top,
+          child: SingleChildScrollView(
+            padding: room,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: math.max(0, box.maxHeight - room.vertical),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      PerchHeading(
+                        label,
+                        short ? null : context.words.setupWelcomeBody,
+                        bird: false,
+                      ),
+                      gap(short ? 16 : 24),
+                      const ReadingChoices(),
+                      gap(20),
+                      PerchButton(
+                        context.words.libraryStartReading,
+                        () => style.change((s) => s.welcome()),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -106,7 +110,13 @@ class Welcome extends StatelessWidget {
 List<Widget> _choices(BuildContext context, String label, bool short) => [
   Semantics(
     header: true,
-    child: text(label, short ? 28 : 40, book: true, height: 1.1),
+    child: text(
+      label,
+      short ? 28 : 40,
+      book: true,
+      height: 1.1,
+      phone: short ? null : PhoneText.page,
+    ),
   ),
   if (!short) ...[
     gap(10),
@@ -198,7 +208,7 @@ class ReadingChoice<T> extends StatelessWidget {
         children: [
           text(title, 15, bold: true),
           gap(10),
-          text(subtitle, 14, color: muted),
+          text(subtitle, 14, color: muted, phone: PhoneText.second),
           gap(10),
           LayoutBuilder(
             builder: (ctx, box) {

@@ -126,6 +126,7 @@ class _CardRound extends State<CardRound> {
                 tv ? 54 : 32,
                 book: true,
                 align: TextAlign.center,
+                phone: PhoneText.title,
               ),
               gap(12),
               Semantics(
@@ -135,6 +136,7 @@ class _CardRound extends State<CardRound> {
                   tv ? 26 : 18,
                   align: TextAlign.center,
                   lines: 5,
+                  phone: PhoneText.body,
                 ),
               ),
               gap(26),
@@ -178,6 +180,7 @@ class _CardRound extends State<CardRound> {
                   tv ? 25 : 16,
                   color: gold,
                   lines: 2,
+                  phone: PhoneText.body,
                 ),
                 gap(26),
                 text(
@@ -187,6 +190,7 @@ class _CardRound extends State<CardRound> {
                   height: 1.28,
                   align: TextAlign.center,
                   lines: 100,
+                  phone: PhoneText.title,
                 ),
                 if (revealed) ...[
                   gap(24),
@@ -198,6 +202,7 @@ class _CardRound extends State<CardRound> {
                     height: 1.5,
                     align: TextAlign.center,
                     lines: 200,
+                    phone: PhoneText.lead,
                   ),
                 ],
                 gap(35),

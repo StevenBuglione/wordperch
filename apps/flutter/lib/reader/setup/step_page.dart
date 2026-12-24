@@ -172,6 +172,7 @@ class SetupStepPage extends StatelessWidget {
             weight: FontWeight.w700,
             tracking: -1,
             height: 1.13,
+            phone: PhoneText.page,
           ),
         ),
         if (about case final line?) ...[
@@ -210,6 +211,7 @@ class SetupStepPage extends StatelessWidget {
             weight: FontWeight.w600,
             align: TextAlign.center,
             color: Tones.of(context).secondary,
+            phone: PhoneText.body,
           ),
         ),
       ),
@@ -239,7 +241,13 @@ class _Problem extends StatelessWidget {
     liveRegion: true,
     child: Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 20),
-      child: text(message, 16, height: 1.3, color: Tones.of(context).notice),
+      child: text(
+        message,
+        16,
+        height: 1.3,
+        color: Tones.of(context).notice,
+        phone: PhoneText.body,
+      ),
     ),
   );
 }

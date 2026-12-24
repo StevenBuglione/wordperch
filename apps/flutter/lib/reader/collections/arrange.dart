@@ -101,7 +101,9 @@ class Arrange extends StatelessWidget {
                   Expanded(
                     child: Text(
                       entry.name,
-                      style: TextStyle(fontSize: tv ? 23 : 16),
+                      style: TextStyle(
+                        fontSize: tv ? 23 : onPhone(context, 17, 16),
+                      ),
                     ),
                   ),
                   IconButton(

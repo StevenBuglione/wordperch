@@ -65,7 +65,7 @@ echo "$(basename "$0") $*" >> "$TRACE"
 if [ "$(basename "$0")" = xcodebuild ]; then
     test -f Accounts/PlanDevice.swift
     test -e ../lib/native_main.dart
-    test -f ../shaders/tab_ink.frag
+    test -f ../shaders/glass.frag
     test ! -e ../assets/river-gate.jpg
     test ! -e Pods/local-secret
     test ! -e release.jks
@@ -79,7 +79,7 @@ fi
                 shutil.copy2(ROOT / name, root / name)
             for name in ("lib/native_main.dart", "pubspec.yaml", "pubspec.lock", "assets/river-gate.jpg",
                          "ios/Flutter/Debug.xcconfig", "ios/Flutter/Release.xcconfig", "ios/Accounts/PlanDevice.swift",
-                         "shaders/tab_ink.frag", "ios/release.jks",
+                         "shaders/glass.frag", "ios/release.jks",
                          "ios/Pods/local-secret"):
                 file = root / "apps/flutter" / name
                 file.parent.mkdir(parents=True, exist_ok=True)

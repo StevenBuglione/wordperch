@@ -17,7 +17,7 @@ The Linux desktop app (WordPerch Personal), its Explain preview, the Notes model
   - **By feature** chooses the model for each task.
   - Each account the server offers opens a page with the tasks it may run, who pays and what it receives. For a key that sends text off the server, the page also has **Sending your text**, the one-time consent and spend limits from [#17](implementation.md). The wording is what the provider declared for consent screens, and the server sends it with each account.
   - The sign-in sheet shows the same who-pays and what-it-receives lines before the reader connects.
-- **Usage.** The reader's totals and limits, reported and unknown costs, and **Recent activity** with any unconfirmed charge.
+- **Usage.** The reader's totals and limits, reported and unknown costs, and **Requests and costs** (**Recent activity** on wider screens) with any unconfirmed charge.
 
 **Settings → Connected accounts** keeps only the library account. A TV shows the accounts and permissions without controls, and never shows usage. The owner sees each reader's totals in **Admin → Readers**.
 
@@ -62,7 +62,7 @@ The personal Linux Explain preview that sent one placed highlight to ChatGPT aft
 
 **Default model** shows the effective default and where it runs. Tap it to change the model. **By feature** lists exceptions. A favorite has no effect on automatic selection until you turn on **Use favorites for Automatic**. When the selected model is unavailable, WordPerch keeps the preference. You can use the source passages instead.
 
-**Recent activity** shows the last 20 study requests from the past 30 days. A count marked **unconfirmed** means WordPerch lost the outcome. It does not tell you whether a provider deducted credits. For a ChatGPT request, open **Manage usage** before trying again. The account preview cannot estimate or spend credits on books.
+**Requests and costs**, called **Recent activity** on wider screens, shows the last 20 study requests from the past 30 days. A count marked **unconfirmed** means WordPerch lost the outcome. It does not tell you whether a provider deducted credits. For a ChatGPT request, open **Manage usage** before trying again. The account preview cannot estimate or spend credits on books.
 
 A row marked **On this device** reads the connection state on this device. It checks each account without refreshing tokens, listing provider models or sending text. When only a secondary workspace is connected, opening ChatGPT takes you straight to it. An expired or inaccessible connection takes priority for recovery. Select **Switch or add** to manage another one. Always check the selected number before signing out.
 

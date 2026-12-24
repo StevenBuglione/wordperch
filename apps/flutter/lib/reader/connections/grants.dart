@@ -7,6 +7,7 @@ import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 import 'activity.dart';
 import 'copy.dart';
 import 'form.dart';
@@ -91,7 +92,7 @@ class GrantPage extends StatelessWidget {
                 title: Text(context.words.settingsAgents),
                 subtitle: Text(context.words.clientConnectAnAIAppOverMCP),
                 trailing: const WpGlyph(Icons.chevron_right),
-                onTap: () => showPage<void>(
+                onTap: () => openPreference<void>(
                   context,
                   GrantPage(api, ReaderGrant.agent, agents: agents),
                 ),

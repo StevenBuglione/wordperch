@@ -118,6 +118,8 @@ class Display {
       ? 70
       : split
       ? 46
+      : mobile
+      ? 20
       : narrow
       ? 24
       : 22;

@@ -13,12 +13,16 @@ from kavita_contract import PASSPHRASE
 READING_MODE = re.compile("^Reading mode( (Page|Focus|Listen))?$")
 
 
+# An upright phone adds the mode in use to the button's name. Other layouts don't.
+READING_MODE = re.compile("^Reading mode( (Page|Focus|Listen))?$")
+
+
 def button(page, name):
     """A button by its whole name. The account button counts what is new."""
     if name == "Reading mode":
         return page.get_by_role("button", name=READING_MODE).first
     if name == "Account":
-        return page.get_by_role("button", name=re.compile("^Account( Inbox, .*)?$")).first
+        return page.get_by_role("button", name=re.compile(r"^Account( \d+ new)?$")).first
     return page.get_by_role("button", name=name, exact=True).first
 
 
@@ -30,12 +34,15 @@ def speed(page, wpm):
 
 def click(page, name):
     """Press a button. "Reading mode" brings the book's controls up, so it is left alone where they already show:
-    a phone keeps them up while assistive technology is on."""
+    a phone keeps them up while assistive technology is on. A phone keeps some reading tools in the More menu."""
     target = button(page, name)
     if name == "Reading mode":
         target.wait_for()
         if not page.get_by_role("button", name=name, exact=True).count():
             return
+    if name in ("Display", "X-Ray", "Talk") and not target.count() and button(page, "More").count():
+        button(page, "More").click()
+        page.wait_for_timeout(350)
     target.click()
     page.wait_for_timeout(350)
 
@@ -67,7 +74,7 @@ def settings(page):
 
 def sign_out(page):
     """Sign out from the account menu, or from a phone's Settings, which ask first."""
-    account = page.get_by_role("button", name=re.compile("^Account (?!Inbox, )"))
+    account = page.get_by_role("button", name=re.compile(r"^Account (?!\d+ new$)"))
     if account.count():
         account.first.click()
         page.wait_for_timeout(350)
@@ -115,10 +122,20 @@ def accessible(page):
     page.locator("flt-semantics-placeholder").first.evaluate("(node) => node.click()")
 
 
+def note_errors(context, origin, errors):
+    """Add every error a page raises to errors."""
+    # The app reports how it ran as its page goes away. WebKit refuses that request and writes this line itself, which
+    # Playwright passes on as a page error, split at the first colon. The app keeps the report and sends it again.
+    refused = ("Fetch API cannot load http", origin.removeprefix("http:/") +
+               "/api/v2/me/diagnostics/reports due to access control checks.")
+    context.on("weberror", lambda e: errors.append(str(e.error)[:120])
+               if (e.error.name, e.error.message) != refused else None)
+
+
 def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(), service_workers='allow'):
     context = browser.new_context(viewport=dict(width=width, height=height), service_workers=service_workers)
     context.set_default_timeout(9000)
-    context.on("weberror", lambda e: errors.append(str(e.error)[:120]))
+    note_errors(context, origin, errors)
     page = context.new_page()
 
     def inspect(req):

@@ -71,22 +71,22 @@ class MarketCapsule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
-    return Semantics(
-      label: about == null ? null : '$label, $about',
-      child: TextButton(
-        onPressed: run,
-        style: TextButton.styleFrom(
-          backgroundColor: tones.surface(context),
-          foregroundColor: tones.accent,
-          shape: const StadiumBorder(),
-          alignment: Alignment.center,
-          minimumSize: const Size(74, 34),
-          visualDensity: VisualDensity.standard,
-          tapTargetSize: MaterialTapTargetSize.padded,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          textStyle: type(15, weight: FontWeight.w600, tracking: -.1),
-        ),
-        child: ExcludeSemantics(excluding: about != null, child: Text(label)),
+    return TextButton(
+      onPressed: run,
+      style: TextButton.styleFrom(
+        backgroundColor: tones.surface(context),
+        foregroundColor: tones.accent,
+        shape: const StadiumBorder(),
+        alignment: Alignment.center,
+        minimumSize: const Size(74, 34),
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.padded,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        textStyle: type(15, weight: FontWeight.w600, tracking: -.1),
+      ),
+      child: Text(
+        label,
+        semanticsLabel: about == null ? null : '$label, $about',
       ),
     );
   }
@@ -181,9 +181,10 @@ class MarketRow extends StatelessWidget {
       _ => null,
     };
     final status = stateName(w, item);
+    final said = !summary && item.state == MarketplaceState.installed;
     final about = [
       if (summary) item.summary,
-      if (large || !summary && label == null) status,
+      if (!said && (large || !summary && label == null)) status,
     ];
     return PhoneRow(
       item.name_,

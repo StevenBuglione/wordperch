@@ -80,6 +80,7 @@ class _Passage extends State<Passage> {
                       tv ? 22 : 14,
                       lines: 1,
                       color: soft,
+                      phone: PhoneText.note,
                     ),
                     gap(8),
                     Container(
@@ -94,6 +95,7 @@ class _Passage extends State<Passage> {
                         lines: 5,
                         height: 1.32,
                         color: ink,
+                        phone: PhoneText.body,
                       ),
                     ),
                     if (body.isNotEmpty) ...[
@@ -112,6 +114,7 @@ class _Passage extends State<Passage> {
                         context.words.notesHighlightsWaiting,
                         tv ? 21 : 14,
                         color: soft,
+                        phone: PhoneText.second,
                       ),
                     ],
                   ],

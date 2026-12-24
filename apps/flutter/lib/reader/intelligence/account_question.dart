@@ -54,6 +54,7 @@ class _QuestionSheet extends StatelessWidget {
           24,
           weight: FontWeight.w700,
           align: TextAlign.center,
+          phone: PhoneText.heading,
         ),
       ),
       gap(8),
@@ -124,7 +125,9 @@ class _AccountQuestionState extends State<AccountQuestion> {
               children: [
                 WpGlyph(Icons.info_outline, size: 22, color: tone.accent),
                 const SizedBox(width: 14),
-                Expanded(child: text(point, 16, height: 1.35)),
+                Expanded(
+                  child: text(point, 16, height: 1.35, phone: PhoneText.body),
+                ),
               ],
             ),
           ),

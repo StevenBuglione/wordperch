@@ -18,6 +18,15 @@ number=${WORDPERCH_BUILD_NUMBER:-0}
   echo "Invalid WordPerch release version or build number." >&2
   exit 2
 }
+# The letters of scripts Inter and Newsreader don't have, which the engine would otherwise fetch from Google (#351).
+# Nix cuts them once from the pinned Noto fonts. WORDPERCH_LETTERS names a finished folder for a machine without Nix.
+letters=${WORDPERCH_LETTERS:-}
+if [[ -n $letters ]] || command -v nix >/dev/null; then
+  python3 ../../tools/letters/table.py check "$(dirname "$(dirname "$(readlink -f "$(command -v flutter)")")")"
+  letters=${letters:-$(nix build --no-link --print-out-paths "$(../../tools/dev/rust-flake letters)#reader-letters")}
+else
+  echo "No Nix here: this reader shows boxes for Japanese, Arabic and other scripts it has no letters for." >&2
+fi
 mkdir -p build
 cache_root="${WORDPERCH_FLUTTER_STAGE:-${XDG_CACHE_HOME:-$HOME/.cache}/wordperch/flutter-reader-stage}"
 mkdir -p "$(dirname "$cache_root")"
@@ -60,7 +69,7 @@ rsync -a --checksum pubspec.yaml pubspec.lock "$cache_root/"
   fi
   flutter build web --release --no-pub --no-web-resources-cdn -O1 "${options[@]}" --target="lib/$entry.dart" \
     --dart-define="WORDPERCH_VERSION=$version" --dart-define="WORDPERCH_BUILD=$number"
-  for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/AssetManifest.bin.json assets/shaders/tab_ink.frag; do
+  for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/AssetManifest.bin.json assets/shaders/glass.frag; do
     test -s "build/web/$file"
   done
   grep -Fq "wordperch-flutter-$output" build/web/index.html
@@ -72,6 +81,14 @@ test -s "$cache_root/build/web/main.dart.mjs"
 out_tmp=$(mktemp -d "$PWD/build/$output.XXXXXX")
 trap 'rm -rf -- "$out_tmp"' EXIT
 cp -a "$cache_root/build/web/." "$out_tmp/"
+if [[ -n $letters ]]; then
+  edition=$(basename "$letters"/*/)
+  [[ $edition =~ ^[0-9a-f]{16}$ ]] || { echo "Expected one folder of letters in $letters" >&2; exit 1; }
+  mkdir "$out_tmp/letters"
+  cp -r --no-preserve=mode "$letters/$edition" "$out_tmp/letters/"
+  sed -i "s/@LETTERS@/$edition/" "$out_tmp/flutter_bootstrap.js" "$out_tmp/sw.js"
+  grep -Fq "letters/$edition/" "$out_tmp/flutter_bootstrap.js" && grep -Fq "letters/$edition/" "$out_tmp/sw.js"
+fi
 WORDPERCH_GZIP_CACHE="$cache_root/.gz-cache" python3 tool/offline_shell.py "$out_tmp"
 rm -rf "build/$output.previous"
 if test -d "build/$output"; then mv "build/$output" "build/$output.previous"; fi

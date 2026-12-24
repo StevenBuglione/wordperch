@@ -11,6 +11,8 @@ mod common;
 #[expect(dead_code, reason = "the tests use the program's answers, not its main function")]
 #[path = "../../../plugins/samples/hello-agent/examples/hello-agent.rs"]
 mod hello_agent;
+#[path = "harness_plugin/real_containers.rs"]
+mod real_containers;
 #[path = "../../../plugins/harnesses/antigravity/src/stand_in.rs"]
 mod stand_in;
 

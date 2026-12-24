@@ -79,6 +79,20 @@ class SampleDevices {
       'current': false,
     },
     {'id': 'old', 'kind': 'unknown', 'current': false},
+    {
+      'id': 'old-tv',
+      'name': 'sdk_google_atv64_x86_64',
+      'kind': 'tv',
+      'current': false,
+    },
+    {
+      'id': 'old-laptop',
+      'name': 'Firefox on Windows',
+      'kind': 'browser',
+      'signedInAt': _now - 20000000,
+      'lastActiveAt': _now - 12000000,
+      'current': false,
+    },
   ];
 
   List<Json> list({required bool paired, String? reading}) => [

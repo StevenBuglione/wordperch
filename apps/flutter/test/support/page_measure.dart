@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/composer/dock.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
 import 'package:wordperch_playground/reader/settings/heading.dart';
@@ -31,7 +32,7 @@ String? _drawn(Element element) {
   };
 }
 
-bool _hidden(Element element) => switch (element.widget) {
+bool hidden(Element element) => switch (element.widget) {
   TickerMode(enabled: false) ||
   Offstage(offstage: true) ||
   Visibility(visible: false) => true,
@@ -83,12 +84,15 @@ class PageMeasure {
     Element? largest;
     var area = 0.0;
     void look(Element element) {
-      if (_hidden(element)) return;
+      if (hidden(element)) return;
       if (element.widget case Scrollable(:final axisDirection)
           when axisDirectionToAxis(axisDirection) == Axis.vertical &&
               _current(element)) {
         final place = placeOf(element);
-        final size = place == null ? 0.0 : place.width * place.height;
+        final seen = place != null && place.overlaps(_screen)
+            ? place.intersect(_screen)
+            : Rect.zero;
+        final size = seen.width * seen.height;
         if (size > area) {
           area = size;
           largest = element;
@@ -165,7 +169,7 @@ class PageMeasure {
     required bool inside,
     required Rect clip,
   }) {
-    if (_hidden(element)) return;
+    if (hidden(element)) return;
     final widget = element.widget;
     if (widget is ModalBarrier) return;
     kinds.add('${widget.runtimeType}'.split('<').first);
@@ -183,8 +187,9 @@ class PageMeasure {
         widget is SingleChildScrollView) {
       if (placeOf(element) case final place?) bounds = clip.intersect(place);
     }
-    if (element is RenderObjectElement) {
-      final name = _drawn(element);
+    final cover = widget is PlainCover;
+    if (element is RenderObjectElement || cover) {
+      final name = cover ? 'a picture' : _drawn(element);
       final place = name == null ? null : placeOf(element);
       if (name != null && place != null && _current(element)) {
         final seen = place.intersect(bounds);
@@ -206,6 +211,7 @@ class PageMeasure {
         }
       }
     }
+    if (cover) return;
     element.visitChildren(
       (child) => _visit(child, bar: held, inside: within, clip: bounds),
     );

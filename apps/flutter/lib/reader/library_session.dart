@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
@@ -88,7 +89,24 @@ class LibrarySession extends ChangeNotifier {
   TaskFeed? _feed;
   TaskFeed? get activity {
     if (_disposed || offline || !reader.canAsk) return null;
-    return _feed ??= TaskFeed(Conversations(api, reader.id))..start();
+    return _feed ??=
+        TaskFeed(
+            Conversations(api, reader.id),
+            memory: api.isDisplay ? null : const SeenActivity(),
+          )
+          ..addListener(_attend)
+          ..start();
+  }
+
+  final _attention = ValueNotifier(0);
+  ValueListenable<int> get attention {
+    final _ = activity;
+    return _attention;
+  }
+
+  void _attend() {
+    if (_disposed) return;
+    _attention.value = account.unread.value + (_feed?.activity.attention ?? 0);
   }
 
   final Access access;
@@ -123,7 +141,7 @@ class LibrarySession extends ChangeNotifier {
     MusicShelf(api),
     allowed: !offline && !api.isDisplay,
   );
-  late final account = ReaderAccount(api);
+  late final account = ReaderAccount(api)..unread.addListener(_attend);
   late final alerts = DeviceAlerts(account, reader.id);
   late final shelves = ShelfRepository(api);
   late final browse = Browse(api);
@@ -308,6 +326,7 @@ class LibrarySession extends ChangeNotifier {
     readingSpot.dispose();
     alerts.dispose();
     _feed?.dispose();
+    _attention.dispose();
     cancelReconnect?.call();
     downloads?.dispose();
     tv?.dispose();

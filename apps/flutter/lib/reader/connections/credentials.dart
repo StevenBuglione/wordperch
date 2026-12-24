@@ -79,6 +79,7 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
                       context.words.settingsOnYourServer,
                       tv ? 27 : 18,
                       bold: true,
+                      phone: PhoneText.body,
                     ),
                   ),
                   gap(12),
@@ -256,7 +257,13 @@ class _DetailState extends State<_Detail> {
               ...details,
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: text(detail, 16, color: muted, height: 1.4),
+                child: text(
+                  detail,
+                  16,
+                  color: muted,
+                  height: 1.4,
+                  phone: PhoneText.second,
+                ),
               ),
               ...actions,
             ],

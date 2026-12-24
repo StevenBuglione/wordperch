@@ -5,10 +5,10 @@ use wordperch_intelligence_api::providers::accounts::{Answer, Asked};
 use wordperch_store::{Error, Result, now};
 
 use super::Accounts;
+use super::voices::owner;
 use crate::providers::agreements::{self, Agreement};
 use crate::providers::plugged::voice::OWNER_ONLY;
 use crate::providers::questions;
-use crate::settings;
 
 impl Accounts {
     fn asking(&self, id: &str) -> Option<(Arc<Supplied>, String)> {
@@ -18,16 +18,12 @@ impl Accounts {
         Some((supplied, version))
     }
 
-    pub fn question(&self, id: &str, reader: &str, owner: bool) -> Result<Option<Asked>> {
+    pub fn question(&self, id: &str, reader: &str, owns: bool) -> Result<Option<Asked>> {
         let Some((supplied, version)) = self.asking(id) else {
             return Ok(None);
         };
         self.wiring.store.read(|db| {
-            let holder = match settings::program_voice(db, id)? {
-                Some(holder) => Some(holder),
-                None => settings::codex_operator(db)?,
-            };
-            let theirs = holder.map_or(owner, |holder| holder == reader);
+            let theirs = owner(db, id)?.map_or(owns, |holder| holder == reader);
             if !theirs {
                 return Ok(None);
             }

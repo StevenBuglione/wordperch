@@ -103,7 +103,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
         return;
       }
     } else {
-      await showPage<void>(
+      await openPreference<void>(
         context,
         AccountDetail(remote, account.id, s.reader.name, list),
       );
@@ -186,7 +186,13 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
           if (widget.reason case final reason?)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
-              child: text(reason, 16, color: muted, height: 1.4),
+              child: text(
+                reason,
+                16,
+                color: muted,
+                height: 1.4,
+                phone: PhoneText.second,
+              ),
             ),
           if (!chat && !phone) models,
           if (!chat &&
@@ -236,7 +242,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: text(title, 21, bold: true),
+                  child: text(title, 21, bold: true, phone: PhoneText.lead),
                 ),
               ),
               IconButton(
@@ -291,6 +297,7 @@ class AccountRow extends StatelessWidget {
         16,
         weight: connects ? FontWeight.w600 : null,
         color: connects ? gold : muted,
+        phone: PhoneText.body,
       ),
     );
   }
@@ -321,9 +328,11 @@ class AccountRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 5,
           children: [
-            text(a.status, tv ? 21 : 14, color: muted),
-            if (chat && cost != null) text(cost, 14, color: muted),
-            if (chat && handling != null) text(handling, 14, color: muted),
+            text(a.status, tv ? 21 : 14, color: muted, phone: PhoneText.second),
+            if (chat && cost != null)
+              text(cost, 14, color: muted, phone: PhoneText.second),
+            if (chat && handling != null)
+              text(handling, 14, color: muted, phone: PhoneText.second),
             if (chat && open != null) text(a.action, 15, bold: true),
           ],
         ),

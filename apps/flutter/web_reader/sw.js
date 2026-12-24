@@ -18,6 +18,18 @@ function needed(path) {
 }
 const assets = new Map(Object.entries(PATHS).filter(([path]) => needed(path)).map(([path, hash]) => [new URL(path, scope).href, hash]));
 const entry = new URL('index.html', scope).href;
+// Letters of other scripts are too many to fetch ahead. Each file is kept once a page has needed it, so a book in
+// that script opens offline. Their folder is named after their contents, so a kept file is never out of date.
+const LETTERS = 'wordperch-letters';
+const letters = new URL('letters/@LETTERS@/', scope).href;
+async function letter(request, url) {
+  const cache = await caches.open(LETTERS);
+  const kept = await cache.match(url).catch(() => null);
+  if (kept) return kept;
+  const response = await fetch(request);
+  if (response.status === 200) await cache.put(url, response.clone()).catch(() => {});
+  return response;
+}
 // A client ID is scoped to one navigation. Forgetting it on a worker
 // restart is safe. That document resumes network-first requests.
 const current = new Map();
@@ -84,6 +96,10 @@ self.addEventListener('activate', event => {
     for (const name of await caches.keys()) {
       if (name.startsWith('wordperch-flutter-shell-') && name !== SHELL) await caches.delete(name);
     }
+    const kept = await caches.open(LETTERS);
+    for (const request of await kept.keys()) {
+      if (!request.url.startsWith(letters)) await kept.delete(request);
+    }
     await self.clients.claim();
   })());
 });
@@ -95,6 +111,10 @@ self.addEventListener('fetch', event => {
   const atRoot = url.origin + url.pathname === scope;
   const navigation = request.mode === 'navigate';
   const key = atRoot && navigation ? entry : url.origin + url.pathname;
+  if (key.startsWith(letters) && !url.search && !request.headers.has('range')) {
+    event.respondWith(letter(request, key));
+    return;
+  }
   if (!assets.has(key) || request.headers.has('range')) return;
   event.respondWith((async () => {
     const cached = () => caches.match(key, { cacheName: SHELL });

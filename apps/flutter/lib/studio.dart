@@ -119,7 +119,6 @@ Future<void> _start() async {
         child: VoiceScope(
           sampleConversation,
           audio: SampleAudio.new,
-          bookAction: query['state'] == 'restricted' ? null : sampleBookTalk,
           child: child,
         ),
         builder: (context, display, app) {

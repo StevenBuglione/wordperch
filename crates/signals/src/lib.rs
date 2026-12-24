@@ -7,6 +7,7 @@ pub mod fault;
 pub mod hub;
 pub mod log;
 pub mod metric;
+pub mod pace;
 pub mod record;
 pub mod trace;
 pub mod turn;

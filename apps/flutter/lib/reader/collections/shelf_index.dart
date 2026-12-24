@@ -91,8 +91,14 @@ class ShelfIndex extends StatelessWidget {
         if (row['home'] == true) 'On Home',
       ].join(' · ');
       return ListTile(
-        title: Text(title, style: TextStyle(fontSize: d.couch ? 26 : 18)),
-        subtitle: Text(meta, style: TextStyle(fontSize: d.couch ? 20 : 14)),
+        title: Text(
+          title,
+          style: TextStyle(fontSize: d.couch ? 26 : onPhone(context, 17, 18)),
+        ),
+        subtitle: Text(
+          meta,
+          style: TextStyle(fontSize: d.couch ? 20 : onPhone(context, 13, 14)),
+        ),
         trailing: const WpGlyph(Icons.chevron_right),
         onTap: () => openShelf(context, session, open, id, title, list: lists),
       );
@@ -143,6 +149,7 @@ class ShelfIndex extends StatelessWidget {
               context.words.libraryShelfSharedWithYou,
               d.couch ? 26 : 19,
               bold: true,
+              phone: PhoneText.body,
             ),
             for (final row in shared) tile(row),
           ],

@@ -21,20 +21,28 @@ class TurnStage extends ChangeNotifier {
   TurnActs? _acts;
   TurnActs? get acts => _acts;
   VoidCallback? go;
-  bool _dark = false;
+  bool _dark = false, _waiting = false;
   bool get active => _turn != null;
+  bool get moving => active && (_dark || !_waiting);
   bool get dark => _dark;
 
   void show(FocusTurn turn, TurnActs acts) {
     _turn = turn;
     _acts = acts;
     _dark = false;
+    _waiting = turn.waits || turn.ending;
     notifyListeners();
   }
 
   void darken({required bool dark}) {
     if (_dark == dark || _turn == null) return;
     _dark = dark;
+    notifyListeners();
+  }
+
+  void wait() {
+    if (_waiting || _turn == null) return;
+    _waiting = true;
     notifyListeners();
   }
 

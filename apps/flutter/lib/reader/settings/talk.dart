@@ -70,7 +70,7 @@ class _TalkSettingsState extends State<TalkSettings> {
   }
 
   Future<void> setUp() async {
-    await showPage<void>(
+    await openPreference<void>(
       context,
       OwnerPage(widget.session.access, reader: true, initial: 'intelligence'),
       location: ReaderLocation.admin,
@@ -110,6 +110,10 @@ class _TalkSettingsState extends State<TalkSettings> {
         PhoneRow(
           w.talkVoice,
           value: voice?.name_ ?? current?.name_ ?? w.talkChoose,
+          subtitle: switch (offer.waiting) {
+            final waiting? => w.talkAlsoTurnOn(waiting.name_),
+            null => null,
+          },
           onTap: choose,
         ),
     ], footer: problem ?? (on ? w.talkNote : w.talkOff));

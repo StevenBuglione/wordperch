@@ -83,7 +83,13 @@ class _PassagePickerState extends State<PassagePicker> {
                           PhoneType.detail,
                           color: muted,
                         ),
-                        text(widget.quote, 18, book: true, lines: 4),
+                        text(
+                          widget.quote,
+                          18,
+                          book: true,
+                          lines: 4,
+                          phone: PhoneText.body,
+                        ),
                       ],
                     ),
                   ),
@@ -157,10 +163,16 @@ class _ParagraphsState extends State<_Paragraphs> {
                 ),
                 child: SizedBox(
                   width: double.infinity,
-                  child: text(paragraph.text, 18, book: true, height: 1.45),
+                  child: text(
+                    paragraph.text,
+                    18,
+                    book: true,
+                    height: 1.45,
+                    phone: PhoneText.body,
+                  ),
                 ),
               ),
-              radius: 16,
+              radius: onPhone(context, UiCorner.card, 16),
               grow: false,
             );
           },

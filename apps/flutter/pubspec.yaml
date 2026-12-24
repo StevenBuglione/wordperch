@@ -41,8 +41,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   shaders:
+    - shaders/glass.frag
     - shaders/orb.frag
-    - shaders/tab_ink.frag
+    - shaders/veil.frag
   assets:
     - assets/
     - assets/reader-fonts/

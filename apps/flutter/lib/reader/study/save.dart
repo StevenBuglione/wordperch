@@ -57,6 +57,7 @@ class _ParagraphSaveState extends State<ParagraphSave> {
                 busy ? context.words.commonSaving : context.words.studySaved,
                 tv ? 24 : 16,
                 color: muted,
+                phone: PhoneText.second,
               ),
             ),
           )

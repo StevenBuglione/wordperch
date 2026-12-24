@@ -16,7 +16,20 @@ class CallSound {
   static ValueListenable<bool> get busy => _busy;
   _Part? _line, _sounding;
   Future<void>? _closing;
-  bool _closed = false;
+  bool _closed = false, _held = false;
+
+  bool get held => _held;
+  set held(bool value) {
+    if (_held == value) return;
+    _held = value;
+    if (!value) return;
+    final cut = _sounding;
+    _sounding = null;
+    _phone
+      ..stopHearing()
+      ..silence();
+    cut?._cut();
+  }
 
   static void _tell() => _busy.value = _calls.isNotEmpty;
 
@@ -69,7 +82,7 @@ class _Part implements VoiceAudio, SoundRoutes {
 
   @override
   Future<Microphone> hear(ValueChanged<Uint8List> chunk, {Lost? lost}) async =>
-      _open && speaks
+      _open && speaks && !_call._held
       ? _call._phone.hear(chunk, lost: lost)
       : const MicrophoneFailed('closed');
 
@@ -81,7 +94,9 @@ class _Part implements VoiceAudio, SoundRoutes {
   @override
   void play(Uint8List pcm, VoidCallback drained) {
     final other = _call._sounding;
-    if (!_open || !speaks && (other?.speaks ?? false)) return drained();
+    if (!_open || _call._held || !speaks && (other?.speaks ?? false)) {
+      return drained();
+    }
     if (other != this) {
       if (other != null) _call._phone.silence();
       _call._sounding = this;
@@ -97,7 +112,7 @@ class _Part implements VoiceAudio, SoundRoutes {
 
   @override
   void chime(Uint8List pcm, {VoidCallback? over}) =>
-      _open && _call._sounding == null
+      _open && !_call._held && _call._sounding == null
       ? _call._phone.chime(pcm, over: over)
       : over?.call();
 

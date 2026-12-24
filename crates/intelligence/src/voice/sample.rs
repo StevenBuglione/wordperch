@@ -18,11 +18,10 @@ const CONTEXT: &str = "There is no book here. This is a voice sample.";
 const LINE: &str = "Hello. Pick a passage, and we can talk about it together.";
 
 fn asked(language: &str) -> String {
-    if language.is_empty() {
-        format!("Say: {LINE}")
-    } else {
-        format!("Say this in the language with the tag {language}: {LINE}")
-    }
+    super::tongue::named(language).map_or_else(
+        || format!("Say: {LINE}"),
+        |language| format!("Say this in {language}: {LINE}"),
+    )
 }
 
 pub async fn sample<C: crate::Config>(sample: Sample, tell: impl FnOnce(Result<Vec<u8>, Unheard>) + Send) {

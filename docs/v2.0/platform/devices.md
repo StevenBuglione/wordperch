@@ -15,6 +15,12 @@ On a phone, **Connect a phone** on the same page shows the server's address as a
 - Sign-ins from before this change stay signed in. They read as "Unknown device" until they are next used.
 - An admin sees a name, a type and the last use of someone else's devices. The book open on a TV is told only to its own reader.
 
+## Devices not used lately
+
+On a phone, a device last used more than 90 days ago moves to **Not used lately**, which opens on a tap. So does one with no recorded use or sign-in time, such as a sign-in from before devices were recorded that never came back. The device in your hand and a TV with a book open never move there. Each can be renamed or signed out as before, and **Sign out all of these** asks once for the whole group. WordPerch never removes one by itself. `DeviceGroups` in `lib/domain/device_groups.dart` has the rule.
+
+An Android emulator reports a build name such as `sdk_google_atv64_x86_64`. Lists show **Test device** instead.
+
 ## Signing a device out
 
 Signing out one device ends that session, its push registration and its access to administration. The session's verifier stays in `signed_out_session`, so `GET auth/session` can answer `signed_out_remotely` when the device next connects. The app then deletes every saved book, including books with an unsent reading place, and its administration secret. A sign-in that simply expired, or that the reader ended on the device itself, deletes nothing.

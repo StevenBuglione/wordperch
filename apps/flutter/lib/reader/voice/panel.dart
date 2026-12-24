@@ -15,14 +15,12 @@ class TalkPanel extends StatefulWidget {
     this.conversation,
     this.heading, {
     this.jacket,
-    this.excerpt,
     this.options,
     super.key,
   });
   final VoidCallback? options;
   final Conversation conversation;
   final String heading;
-  final String? excerpt;
   final Widget? jacket;
   @override
   State<TalkPanel> createState() => _Panel();
@@ -86,7 +84,6 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
           finish: finish,
           send: send,
           jacket: cover,
-          excerpt: widget.excerpt,
           options: options,
         );
       }
@@ -105,6 +102,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
             tracking: -.6,
             bold: true,
             align: TextAlign.center,
+            phone: PhoneText.heading,
           ),
           text(
             widget.heading,
@@ -128,6 +126,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
                           : context.words.studyVoiceMicOn,
                       14,
                       bold: true,
+                      phone: PhoneText.second,
                     ),
                   ),
                 ],
@@ -140,6 +139,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
               18,
               height: 1.35,
               align: TextAlign.center,
+              phone: PhoneText.body,
             ),
           ),
           if (talk.hearing.trim().isNotEmpty || talk.lines.isNotEmpty)
@@ -352,6 +352,7 @@ class _Transcript extends StatelessWidget {
           21,
           height: 1.3,
           lines: 6,
+          phone: PhoneText.lead,
         ),
       ],
     );

@@ -13,6 +13,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
+import '../settings/phone_disclosure.dart';
 import '../settings/phone_rows.dart';
 import 'approval_prompt.dart';
 import 'connect_phone.dart';
@@ -103,6 +104,30 @@ class _PhoneDevices extends State<PhoneDevices> {
     refresh();
   }
 
+  Future<void> signOutUnused(List<SignedInDevice> unused) async {
+    if (busy) return;
+    final w = context.words;
+    final agreed = await ownerDecision(
+      context,
+      w.devicesUnusedSignOutAsk,
+      w.devicesUnusedSignOutNote,
+      w.devicesSignOutOthersDo,
+      destructive: true,
+    );
+    if (agreed != true || !mounted) return;
+    setState(() => busy = true);
+    try {
+      for (final device in unused) {
+        await service.signOut(device.id);
+      }
+    } on Object catch (e) {
+      if (mounted) toast(context, humanError(e));
+    }
+    if (!mounted) return;
+    busy = false;
+    refresh();
+  }
+
   Widget row(SignedInDevice device) {
     final w = context.words;
     final activity = deviceActivity(context, device.lastActiveAt);
@@ -135,7 +160,7 @@ class _PhoneDevices extends State<PhoneDevices> {
       Pending(
         devices,
         (all) {
-          final found = DeviceGroups(all.devices);
+          final found = DeviceGroups(all.devices, DateTime.now());
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -167,6 +192,23 @@ class _PhoneDevices extends State<PhoneDevices> {
               ),
               group(w.devicesBrowsers, found.browsers),
               group(w.devicesOther, found.unknown),
+              if (found.unused.isNotEmpty)
+                PhoneDisclosure(
+                  w.devicesUnused,
+                  key: const ValueKey('devices.unused'),
+                  value: '${found.unused.length}',
+                  indent: 60,
+                  footer: w.devicesUnusedNote,
+                  [
+                    for (final device in found.unused) row(device),
+                    if (found.unused.length > 1)
+                      SettingsItem(
+                        w.devicesUnusedSignOut,
+                        action: SettingAction.destructive,
+                        onTap: busy ? null : () => signOutUnused(found.unused),
+                      ),
+                  ],
+                ),
               if (!found.alone)
                 PhoneGroup([
                   SettingsItem(

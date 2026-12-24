@@ -24,6 +24,7 @@ Pin the SDK and package lock for review. Use [flutter_lints](https://pub.dev/pac
 | --- | --- |
 | Navigation | Keep review host events separate from app navigation. Compare the SDK Navigator and [go_router](https://pub.dev/packages/go_router) stateful shell for independent branch history, deep links, redirect after authentication, browser back, remote Back and a complete reset at logout. A URL may never grant a role. |
 | Reader icons | `lib/ui/wp_symbol.dart` keeps the original 24-unit stroke paths and filled play control. `WpGlyph` uses `path_parsing` 1.1.0 from the lockfile and caches each vector. Keep the Lucide license. Use Flutter's platform glyph only when the original kit has no matching symbol. `flutter_svg` still renders bundled provider marks. Check icons in `test/visual_tokens_test.dart` and `flutter_home.py --reader`. |
+| Glass | One surface of our own, `GlassSurface` in the Flutter kit, drawn by `shaders/glass.frag`. No glass package. See [the glass](#the-glass) for what was compared and why. |
 | Type | Use the bundled Inter and Newsreader files. Match the source weight axis, default tracking and optical size. Apply title tracking per screen. Reader preferences and accessible text still take precedence. |
 | Editor | Use [AppFlowy Editor](https://pub.dev/packages/appflowy_editor) for block editing, selection, IME and undo. WordPerch owns the versioned Paper adapter, structured study blocks and plain-text fallback. Require multiline IME, paste, keyboard, accessible selection, undo, table edits, anchored passages, export round trips and reviewed changes across platforms. Keep the server schema independent of the editor. |
 | Data | Evaluate [http](https://pub.dev/packages/http) with injected transports and cancellation. Keep cookies same-origin on web and native secrets behind [secure storage](https://pub.dev/packages/flutter_secure_storage). Test [Drift](https://pub.dev/packages/drift) for per-profile durable queues, schema upgrades, browser worker availability, crash replay, conflicts and account isolation with disposable data. |
@@ -33,17 +34,28 @@ Install a candidate when a feature exercises it. Record the tested version, plat
 
 ## Nothing behind the bars
 
-On a phone, a page's content scrolls from the top edge of the screen to the bottom edge. It passes under the clock and the controls at the top, and under the tab bar, the book player, the write button and the message box at the bottom. Only glass controls float over it. Never put a fade, gradient, scrim, solid band, blurred strip or safe-area gap between a page and its bars.
+On a phone, a page's content reaches from the top edge of the screen to the bottom edge. It passes under the tab bar, the Search circle, the book player and the message box at the bottom. Only glass controls float over it. Never paint a gradient, scrim, solid band or blurred strip between a page and its bars, and never leave a safe-area gap.
+
+The top has one exception, and it is the iPhone's own. Content fades into the page behind the clock, as it does under a native navigation bar. `ClearTop` (`lib/ui/clear_top.dart`) makes the scrolled content itself partly transparent, so the page's own color or artwork shows through. Wrap every phone page's scroll view in it, once, and give it `clock`, the bottom of the clock area measured from its own top.
+
+- `lib/domain/top_veil.dart` holds the numbers, measured on a plain native scroll page in the iOS 26.5 simulator. The fade is even down to the bottom of the clock, at half strength 44 points lower, and gone after 88.
+- How much it hides depends on the average brightness behind the bar. In dark appearance it hides 86% of a black page and 31% of a white one, and the clock and title stay white. In light appearance it hides 86% of a light page. Over darker content it hides nothing: it darkens the page by a quarter instead, and the clock and title turn white.
+- The page is also softened, by about 1.9 points at the clock and less further down, through `shaders/veil.frag`. Where shader filters aren't available the fade has no blur.
+- At rest a page is untouched. The fade arrives between 6 and 16 points of scrolling. With Reduce Transparency it is the page's colour, solid to a hard edge at the bottom of the bar. Increase Contrast doesn't change it. That is what iOS does.
+- An open book has no fade while its controls are hidden. `TopBarShown` carries that, and Apple shows none without a bar either.
+- `tool/glass.dart` rejects a second fade layer, and the page checks below reject any other fade at the top or bottom of a phone page. `test/clear_top_test.dart` checks the curve and that it has no visible edge.
 
 - End a scrolling page with empty space, so its last item stops above the bar: `CollectionClearance` on pushed pages, `PhoneChrome.clearanceOf` on tab pages and `DockRoom` on Chats. Don't end it with a bottom `SafeArea`, which cuts the page off above the home bar. Use `Subpage.flowing` for the same reason.
-- If words behind a pill make it hard to read, change the glass in `lib/ui/phone_glass.dart` or `lib/ui/glass_surface.dart`, so every page changes together. High contrast and reduced transparency make the pills solid.
-- A title has no glass, so it leaves with the page. Put it in the scrolling content, or wrap it in `RidingTitle` inside `RidingTitles` when it shares a row with buttons that stay. A title that has to stay goes in a `GlassSurface`, like the one in a chat. When every button beside the title can wait at the top of the page, put the whole row in one `RidingTitle`, like search on Chats.
-- A list on a tab page starts at the top of the screen, not below the clock. Otherwise its rows vanish when they reach the clock. Build it in `ReachTop` and begin it with `StatusRoom`, or with the slivers of `PageTop` in Notebook. On pushed and settings pages, `UnderHeading` does this and the list begins with `HeadingRoom`. A `Subpage.flowing` list takes its padding from `flowInsets` instead, with the `context` the builder receives. The page's own context doesn't know the heading's height, so the first rows would sit under the title.
+- If words behind a pill make it hard to read, change the glass in `lib/ui/glass_look.dart`, so every page changes together. Reduced transparency makes the pills solid, and high contrast nearly so.
+- A tab page's large title leaves as the page scrolls, and the same words come back small in the middle of the row, as plain words on the fade. Only buttons are glass. `SmallTitle` draws them and `VeilInk` turns them light or dark with the fade. `TopRow` (`lib/ui/top_row.dart`) draws both from one title, with the buttons held in place. The small title is centred on the row when that clears the buttons, and otherwise starts at the leading edge, as on Library and Notebook. It never overlaps a button. At large text a tab's title shrinks to fit instead of being cut, and a book's title ends in an ellipsis. `BarRow` holds this rule, a book's page uses it too, and Chats uses `PlacedTitle` with the same `titleStart`. On Search the field takes the title's place. `test/small_titles_test.dart` checks each main page at three widths and two text sizes.
+- Build a tab page in `ReachTop` and pass it that row as `heading`, and anything that stays under the row, such as a search field, as `held`. Both float over the list. The builder receives their height, and the list begins with that much empty space. Notebook uses `PageTop`, which takes the same two parts. A page that draws its own controls passes neither.
+- A page that opens on a cover or a picture marks its own title with `LargeTitle` and puts an `ArrivingTitle` between the buttons. The small title appears once the marked one has passed under them.
+- On settings pages the title stays. A longer heading, such as a note's, leaves with the page through `RidingTitle`. In `UnderHeading` the list begins with `HeadingRoom`. A `Subpage.flowing` list takes its padding from `flowInsets` instead, with the `context` the builder receives. The page's own context doesn't know the heading's height, so the first rows would sit under the title.
 - `UnderFloating` is for a header whose height isn't fixed, such as a note's title with its tabs. It measures the header, and the page beneath reads the room from `HeadingRoom.inset`. Pass `floats: false` where the header sits above the page instead. Keep one widget and change that flag when the size class changes. Two different trees would discard the open answer, scroll position or draft when a window or an iPad split is resized. `test/page_resize_test.dart` checks this.
-- Controls that stay while a list scrolls, such as a search field, go in a `PinnedHeaderSliver` with their own glass.
-- A page's one main action stays in reach as the round button beside the tabs: the pencil on Chats, new note on Notebook. A page names it with a `SideMark`.
+- Controls that stay while a list scrolls have their own glass.
+- A page's one main action is a button at the top right: new chat on Chats, new note on Notebook. The space beside the tabs belongs to Search on every page.
 - Tapping the tab that is already open, or the clock on an iPhone, takes the page to its top through `climb` in `lib/reader/climb.dart`. It moves the first upright list in view, except in an open book, where `KeepsPlace` protects the reader's place. While the bar is folded, the first tap unfolds it.
-- The clock, signal and battery turn light or dark to suit what is behind them. `ClockInk` looks at four spots on every frame it draws. A surface that isn't the page's own colour has to say what it is: `ToneGround` for a plain colour, `Grounded` with a `PictureGround` for a cover. The system allows one colour for the whole row, so `clockInk` picks the one that reads at more of the spots.
+- The clock, signal and battery turn light or dark to suit what is behind them. `ClockInk` looks at four spots on every frame it draws. A surface that isn't the page's own colour has to say what it is: `ToneGround` for a plain colour, `Grounded` with a `PictureGround` for a cover. The system allows one colour for the whole row, so `clockInk` picks the one that reads at more of the spots. Once `ClearTop` covers the clock, its own choice of light or dark counts instead, so the clock and the title always agree.
 
 The open book follows the same rule on an upright phone, and so does the listening guide.
 
@@ -59,7 +71,7 @@ An upright tablet, a phone on its side and a wide browser still use the older sh
 
 `test/bar_background_test.dart` opens the phone pages in every appearance, at rest and scrolled. It fails if anything is painted there, or if a page stops short of either edge of the screen. Add a new phone page to it. `test/reading_edges_test.dart` does the same for the open book in both layouts, at two widths and two text sizes, and checks that no line rests under the dock. `test/reading_controls_test.dart` checks hiding and showing the controls, the clock, the keyboard, a screen reader and Back.
 
-`test/page_tops_test.dart` opens every phone page, sheet and menu listed in `test/support/phone_pages.dart` in the running application with sample books, a 59-point status bar and a 34-point home indicator. At rest the first content must start below the title and buttons. At the end of the scroll the last content must clear the bottom bar. `page_tops_small_test.dart` repeats this at 375 by 667 and `page_tops_large_text_test.dart` at twice the text size. Each of the three has a `_light_test.dart` twin for the light appearance, in its own file so that `flutter test` runs them side by side. A final check reads the source of `lib/reader` and fails when a class builds a page that no entry opens, so add each new page to the list, or to `unopened` with the reason. That check recognizes the shared page frames. It can't see a sheet or full-screen view built from other widgets, so add those by hand.
+`test/page_tops_test.dart` opens every phone page, sheet and menu listed in `test/support/phone_pages.dart` in the running application with sample books, a 59-point status bar and a 34-point home indicator. At rest the first content must start below the title and buttons. At the end of the scroll the last content must clear the bottom bar. A list that reaches the clock must sit in a `ClearTop` that covers it, and nothing else may fade it. `page_tops_small_test.dart` repeats this at 375 by 667 and `page_tops_large_text_test.dart` at twice the text size. Each of the three has a `_light_test.dart` twin for the light appearance, in its own file so that `flutter test` runs them side by side. A final check reads the source of `lib/reader` and fails when a class builds a page that no entry opens, so add each new page to the list, or to `unopened` with the reason. That check recognizes the shared page frames. It can't see a sheet or full-screen view built from other widgets, so add those by hand.
 
 Set `PAGE_PICTURES` to a folder to save each page at rest, scrolled and at its end, and run the `_light_test.dart` file for the light appearance.
 
@@ -76,6 +88,92 @@ On a phone, connecting to a server and signing in are one page in `lib/reader/pe
 - Signing in never waits for the picture. `PerchFarewell` draws the letters over Home without taking touches.
 - **Scan QR code** reads the links WordPerch already makes: the reader's address, `/reader/#/setup?code=…` and `/reader/#/join?invite=…`. `scannedCode` in `lib/native/installation.dart` accepts those and nothing else, over https only. The app then asks that server for its state, so a code never carries it. A new server gets its own step before anything is remembered or created.
 - The iPhone camera is `CodeScanner.swift`, which uses AVFoundation and looks for QR codes only. It runs from the tap on the button until a code is found, the page closes or the app leaves the screen. Other devices report no scanner and hide the button. The iPhone simulator has no camera: start the app with `WORDPERCH_SCAN` set to a link, and the scanner finds that link after two seconds. Device builds leave this out.
+
+## Answers and models on a phone
+
+- **Tables:** `AnswerText` keeps a table on a phone when its header and first row fit the width at the reader's text size. Otherwise it draws a list: the first column is a heading, and each other cell is a line labelled with its column ([`answer_table.dart`](../../apps/flutter/lib/domain/answer_table.dart)). An empty first cell continues the group above. Only the first row decides, so a table never changes shape while its answer arrives, and an unfinished table waits until that row is whole. Other displays keep the table in a sideways scroller.
+- **Models:** the first view of the model list holds up to five models: the one in use, those used lately and the first of each other service. They stay in the services' own order, so a choice never moves a row. **More from** opens everything a service has ([`model_words.dart`](../../apps/flutter/lib/domain/model_words.dart)).
+- **What a model is for:** the line under a name comes from words in the service's own description, such as "fastest" or "complex tasks". A model with no description, or with other words, shows its name alone. Don't add names of models to these rules.
+
+## The glass
+
+Everything that floats over a page on the phone is the same material: the bar, the player, the round buttons at the top, menus and the message box. Pages use `GlassSurface`. `tool/glass.dart`, part of `tools/dev/flutter-review check`, fails when a file outside the kit blurs or bends what is behind it, so a second recipe can't appear.
+
+- `lib/domain/glass_tone.dart` holds the numbers, measured from the native controls in the iOS 26.5 simulator over greys, plain colours and book covers. Apple takes one average brightness behind a whole piece and picks a colour rule for it: a body, how much of the light behind comes through and how much of its colour. Small pieces and menus have their own tables, each for dark and light appearance. Measure again after a new iOS version and change the numbers there. Every page and every platform follows.
+- A small piece also turns. In dark appearance it becomes light glass with dark marks when the page behind it passes a brightness of 220 of 255, and goes back below 148. In light appearance the two points are 124 and 52. The gap keeps it from flickering while covers scroll past. A menu never turns. Tone and turn follow one spring, `lib/domain/settling.dart`, with the response of the native one.
+- `lib/ui/ground_sheet.dart` answers how bright the page is under a rectangle, from the colours each `Grounded` part of the page reports. It is read at most 25 times a second. Pixels are never read back from the screen. A piece's own contents are left out through `Groundless`. Something new that covers much of a page, such as a picture, needs a `Grounded` around it, or the glass won't know about it.
+- What sits on glass takes its colours from `Tones.of(context)` or from the text and glyph helpers, inside the glass. Then it turns with the piece.
+- `lib/ui/glass_pane.dart` draws it. With Impeller, on iPhone and on Android devices that use it, `shaders/glass.frag` reads what is behind the control, softens it, bends it near the edge, and adds the rim and the shadow. The browser and older Android devices can't run a shader over live content (`ImageFilter.isShaderFilterSupported` is false), so they get a blur with the same colour rule and a drawn rim, in the same shape and size.
+- `GlassGroup` draws neighbouring pieces in one pass. Pieces in a group run together as they meet, which is how the Search circle becomes the message box. Put buttons that share a row in one group. Fade a piece inside a group with `GlassFade`. An `Opacity` around it fades only its contents, because the group draws the glass.
+- Cards and lists carry no glass. A `GlassSurface` inside something that scrolls, or on another piece of glass, draws a plain fill on the phone. A control that stays in place while the page scrolls, such as a pinned toolbar, is wrapped in `FloatingControls` and keeps its glass.
+- With Reduce Transparency the pieces are solid and never turn, and the fade behind the clock is a solid band with a hard edge, as on iOS. With Increase Contrast they keep a trace of the colour behind them and still turn. With Reduce Motion the light under a finger appears without following it and a turn happens at once.
+- `PageBlur` softens a whole page behind a lifted row. It is the only other blur of live content.
+- A tablet, a wide browser and TV keep the look they had.
+
+**Why not a package.** On December 23, 2026 we compared the packages again. We need one surface in one shape family, not a widget set.
+
+| Package | Licence | What we found |
+| --- | --- | --- |
+| [liquid_glass_widgets 1.32.1](https://pub.dev/packages/liquid_glass_widgets) | MIT | 214 releases in a year, about 112,000 lines and a native iOS plugin, for some 60 widgets we would not use. Its folding bar lost our player and Search in the [earlier trial](flutter-design.md#first-material-trial--289). |
+| [liquid_glass_shader 0.4.1](https://pub.dev/packages/liquid_glass_shader) | MIT | Six versions and few users. Closest in size to what we need, but no merging of neighbours. |
+| [liquid_glass_renderer 1.0.0-dev.3](https://pub.dev/packages/liquid_glass_renderer) | Apache 2.0 | A pre-release that depends on the preview Flutter GPU path. |
+
+Our shader is under 150 lines and has no dependency to keep up with. `flutter test --enable-impeller` draws it on Linux.
+
+A layer that is clipped and then faded has its own origin, and a shader sees positions from that origin. `BentGlassLayer` works the origin out from the clips above it. Without this the glass vanishes while a page fades in.
+
+## The phone's bottom bar
+
+The bar follows the one iPhone apps get from the system: a capsule with Home, Library, Chats and Notebook, a separate Search circle, and the book being read in a capsule above both. The sizes were measured from a native SwiftUI sample on a 402 by 874 point screen, open and folded, and `test/domain/phone_tab_places_test.dart` keeps every piece within one point of them.
+
+| Piece | Open | Folded |
+| --- | --- | --- |
+| Tabs | 290 × 62 at 21, 791 | a 48 circle at 28, 798 |
+| Search | a 62 circle at 319, 791 | a 48 circle at 326, 798 |
+| Book player | 360 × 48 at 21, 735 | 234 × 48 at 84, 798 |
+| Selected tab | 76 × 54, four points inside the capsule | |
+
+- `PortraitDock` (`lib/reader/portrait_dock.dart`) holds the places. `TabRow` (`lib/ui/phone_tab_places.dart`) divides the capsule between the tabs. Change numbers there, not in a widget.
+- `PhoneTabs` (`lib/ui/phone_tabs.dart`) draws the tabs and Search. The selection slides on a spring and stretches with its speed. Sliding a finger along the tabs carries a clear lens, and lifting the finger opens the tab under it.
+- `ScrollingPhoneBar` (`lib/reader/phone_bar.dart`) folds the bar while the page scrolls down. One spring moves all three pieces, and turning back mid-way starts from where they are, at the speed they have.
+- On a chat, the Search circle grows into the message box and the tabs tuck into a 50 point circle, on the same glass.
+- With Reduce Motion the pieces change places at once. The labels keep their size at large text, as the system's do, and the page's text grows around them.
+
+## Sizes, corners and springs
+
+The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dart`, and the glass in `lib/ui/glass_look.dart`. On a phone every page uses this one short list:
+
+| What | Names | Values |
+| --- | --- | --- |
+| Text | `PhoneText` | 34 page, 28 title, 22 heading, 20 lead, 17 body, 15 second, 13 note, 10 tab: Apple's own text styles |
+| Corners | `UiCorner` | 8 small, 12 cell, 18 card, 20 lifted, 24 group, 26 menu, 32 sheet, 40 floating |
+| Edges | `UiEdge` | 20 for a page's words, 16 for its groups |
+| Movement | `UiMotion.phone`, `UiSpring` | 140, 180, 220, 260, 320 and 420 ms, and the springs below |
+| Danger | `Tones.danger` | One red for each appearance |
+
+- `text(…, 16, phone: PhoneText.body)` gives the phone its size and leaves tablet, web and TV with theirs. `onPhone(context, UiCorner.card, 16)` does the same for any other number.
+- `motion` moves a phone in the nearest of the six lengths. Much shorter or longer times, such as a slow glow, stay as written.
+- Covers, icons, album art and letters drawn as a picture grow with their own size, so the list doesn't apply to them. Neither does text whose size the reader chose. The scenes in `lib/ui/cards` keep their own type.
+
+`test/phone_look_test.dart` opens every page in `test/support/phone_pages.dart`, scrolls through it, and names the source line of anything outside the list. Add a new page there. Its two short lists name the drawings that are left out and why.
+
+| Spring | Moves |
+| --- | --- |
+| `fold` | The bar as it folds and unfolds |
+| `slide` | The chosen tab |
+| `press`, `follow` | A tab under a finger |
+| `turn` | The message box changing shape |
+| `grow` | A menu opening, with a slight bounce |
+| `shrink` | A menu or a sheet closing, faster and without a bounce |
+| `sheet` | A sheet opening |
+
+- `SpringCurve` turns a spring into a curve with its own length, for a route or an animation that takes a curve.
+- On a phone a menu opens through `openMenu` and `GrowingMenu` (`lib/ui/growing_menu.dart`). Its glass starts as the button that opened it, or as a small circle on a wide row, and grows to its place. The choices scale and fade with it. Tablets and TV keep the earlier reveal.
+- With Reduce Motion, menus fade in place and sheets appear at once. An iPhone reports that setting as `MediaQueryData.reduceMotion`, not `disableAnimations`. `AccessibleInterface` joins the two, so read `MediaQuery.disableAnimationsOf` as before.
+- `Haptics` gives a light tap when a tab changes, a menu opens or a main button is pressed. `openMenu` and `Press` do this, so a page doesn't add its own. iOS and Android leave it out when the person has turned touch feedback off.
+- Corners that belong to the glass, menus and sheets are superellipses, like Apple's.
+
+`test/menu_growth_test.dart` checks that a menu starts at its button, fits its choices, taps once and stays in place with Reduce Motion.
 
 ## Screen readers behind a sheet
 

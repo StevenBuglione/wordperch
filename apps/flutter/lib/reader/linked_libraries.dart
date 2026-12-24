@@ -172,12 +172,13 @@ class _LinkFormState extends State<_LinkForm> {
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      text(widget.library.name, 22, bold: true),
+      text(widget.library.name, 22, bold: true, phone: PhoneText.lead),
       gap(10),
       text(
         context.words.clientYourReadingServerStoresThisKeyTo,
         16,
         color: muted,
+        phone: PhoneText.second,
       ),
       gap(16),
       TextField(

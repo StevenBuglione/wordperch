@@ -31,13 +31,7 @@ class ReaderWelcome extends StatelessWidget {
       builder: (context, snapshot) {
         final book = chat.book ?? (suggest ? snapshot.data?.askBook : null);
         final selected = chat.bookContext != null;
-        final width =
-            d.h *
-            (tv
-                ? .126
-                : d.mobile
-                ? .122
-                : .111);
+        final width = d.h * (tv ? .126 : .111);
         void attach() {
           if (selected || book == null) {
             pick();
@@ -65,18 +59,12 @@ class ReaderWelcome extends StatelessWidget {
                         composer != null &&
                         MediaQuery.textScalerOf(context).scale(17) <= 21
                   ? d.h * (d.narrow ? .07 : .16)
-                  : d.mobile &&
-                        composer != null &&
-                        book != null &&
-                        !selected &&
-                        MediaQuery.textScalerOf(context).scale(17) <= 21
-                  ? d.h * (d.short ? .12 : .078)
                   : 10,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (!d.short && book != null) ...[
+                if (book != null) ...[
                   Press(
                     selected ? words.aiAskAboutBook(book.title) : book.title,
                     attach,
@@ -91,25 +79,22 @@ class ReaderWelcome extends StatelessWidget {
                       ? 40
                       : d.panelLayout
                       ? 28
-                      : d.mobile
-                      ? 25
                       : 32,
+                  phone: PhoneText.title,
                   align: TextAlign.center,
                   lines: 2,
                   height: 1.14,
                   tracking: -.85,
                   bold: true,
                 ),
-                if (book != null && !(selected && d.mobile && composer != null))
+                if (book != null)
                   action(
                     selected ? 'Change book' : words.aiAskAboutBook(book.title),
                     null,
                     attach,
                     flat: true,
                     tv: tv,
-                    caption: d.mobile && !selected
-                        ? words.aiAskAboutBook(book.title)
-                        : book.title,
+                    caption: book.title,
                     tint: muted,
                   )
                 else if (book == null &&
@@ -120,16 +105,11 @@ class ReaderWelcome extends StatelessWidget {
                     tv ? 24 : 16,
                     color: muted,
                     align: TextAlign.center,
+                    phone: PhoneText.second,
                   ),
                 if (composer != null) ...[
                   gap(
-                    d.short
-                        ? 6
-                        : d.mobile
-                        ? selected
-                              ? 4
-                              : 45
-                        : d.portraitTablet
+                    d.portraitTablet
                         ? 95
                         : d.sidePanels
                         ? (d.h * .22 - 136).clamp(46.0, 95.0)
@@ -138,7 +118,7 @@ class ReaderWelcome extends StatelessWidget {
                   composer!,
                   gap(12),
                 ],
-                if (book != null && !d.mobile)
+                if (book != null)
                   ValueListenableBuilder(
                     valueListenable: chat.draft,
                     builder: (context, value, child) {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../data/voice_agents.dart';
+import '../../domain/loudness.dart';
 import 'audio.dart';
 
 class VoiceSampler extends ChangeNotifier {
@@ -11,6 +12,8 @@ class VoiceSampler extends ChangeNotifier {
   final VoiceAudio Function() makeAudio;
   VoiceAudio? _audio;
   final _heard = <String, Uint8List>{};
+  final _since = Stopwatch();
+  Loudness? _loud;
   Future<void> _last = Future.value();
   int _turn = 0;
   bool _closed = false;
@@ -19,6 +22,8 @@ class VoiceSampler extends ChangeNotifier {
 
   static String key(VoiceAgentInfo agent, String? voice) =>
       '${agent.id}\n${agent.destination}\n${voice ?? ''}';
+
+  double get level => playing == null ? 0 : _loud?.at(_since.elapsed) ?? 0;
 
   bool get active => loading != null || playing != null;
 
@@ -67,6 +72,10 @@ class VoiceSampler extends ChangeNotifier {
   }
 
   void _play(VoiceAudio audio, String id, Uint8List sound, int turn) {
+    _loud = Loudness(sound);
+    _since
+      ..reset()
+      ..start();
     _show(playing: id);
     audio.play(sound, () {
       if (turn == _turn) _show();

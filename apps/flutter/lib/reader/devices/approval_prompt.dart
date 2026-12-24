@@ -131,6 +131,7 @@ class _IsThisYou extends State<IsThisYou> {
                 26,
                 bold: true,
                 align: TextAlign.center,
+                phone: PhoneText.heading,
               ),
             ),
             gap(8),

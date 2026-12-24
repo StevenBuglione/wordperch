@@ -113,6 +113,7 @@ class ChatGroupView extends StatelessWidget {
                 color: Tones.of(context).coverCaption,
                 tracking: -.1,
                 lines: 1,
+                phone: PhoneText.note,
               ),
             ),
           )
@@ -133,6 +134,7 @@ class ChatGroupView extends StatelessWidget {
                             color: Tones.of(context).coverCaption,
                             tracking: -.1,
                             lines: 1,
+                            phone: PhoneText.note,
                           ),
                         ),
                         if (room != null) ...[
@@ -156,6 +158,7 @@ class ChatGroupView extends StatelessWidget {
                       color: muted,
                       tracking: -.05,
                       lines: 1,
+                      phone: PhoneText.note,
                     ),
                   ],
                 ],

@@ -60,18 +60,21 @@ class _FixedSheetState extends State<FixedSheet> {
   Widget _content() => SingleChildScrollView(
     controller: _scroll,
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-    padding: const EdgeInsets.fromLTRB(22, 0, 22, 16),
+    padding: const EdgeInsets.fromLTRB(UiEdge.page, 0, UiEdge.page, 16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: text(widget.title, 23, bold: true)),
+        Semantics(
+          header: true,
+          child: text(widget.title, 23, bold: true, phone: PhoneText.heading),
+        ),
         ...widget.children,
       ],
     ),
   );
 
   Widget _choices() => Padding(
-    padding: const EdgeInsets.fromLTRB(22, 14, 22, 12),
+    padding: const EdgeInsets.fromLTRB(UiEdge.page, 14, UiEdge.page, 12),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -3,7 +3,7 @@ import re
 
 from playwright.sync_api import sync_playwright, expect
 
-from flutter_reader import accessible, button, click, focus_field, reading_server, sign_in, signed_out
+from flutter_reader import accessible, button, click, focus_field, note_errors, reading_server, sign_in, signed_out
 
 
 def verify(browser):
@@ -12,7 +12,7 @@ def verify(browser):
         page = browser.new_page(viewport={"width": 402, "height": 874})
         page.set_default_timeout(9500)
         errors, approvals = [], []
-        page.on("pageerror", lambda e: errors.append(type(e).__name__))
+        note_errors(page.context, wp.origin, errors)
         page.on("request", lambda req: approvals.append(True) if req.url.endswith("/approve") else None)
 
         def pending():
@@ -47,7 +47,7 @@ def verify(browser):
             expect(button(page, "Connect")).to_have_count(0)
             assert not pending() and not errors and len(approvals) == 1
             remote(page, wp, display, book)
-            assert not errors
+            assert not errors, errors
             print(browser.browser_type.name, "pair link, reload, approval, remote, playback and passage note passed",
                   flush=True)
         finally:

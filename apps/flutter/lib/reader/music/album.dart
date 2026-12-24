@@ -181,6 +181,7 @@ class _AlbumPageState extends State<AlbumPage> {
                           weight: FontWeight.w700,
                           tracking: -.6,
                           align: TextAlign.center,
+                          phone: PhoneText.heading,
                         ),
                       ),
                       if (item.details?.artist case final artist?) ...[
@@ -190,11 +191,18 @@ class _AlbumPageState extends State<AlbumPage> {
                           18,
                           tracking: -.3,
                           align: TextAlign.center,
+                          phone: PhoneText.body,
                         ),
                       ],
                       if (facts.isNotEmpty) ...[
                         gap(5),
-                        text(facts, 14, color: muted, align: TextAlign.center),
+                        text(
+                          facts,
+                          14,
+                          color: muted,
+                          align: TextAlign.center,
+                          phone: PhoneText.second,
+                        ),
                       ],
                       gap(18),
                       Row(
@@ -304,7 +312,13 @@ class _Track extends StatelessWidget {
                       color: tones.accent,
                     ),
                   )
-                : text('$number', 16, color: muted, lines: 1),
+                : text(
+                    '$number',
+                    16,
+                    color: muted,
+                    lines: 1,
+                    phone: PhoneText.second,
+                  ),
           ),
           Expanded(
             child: text(
@@ -315,7 +329,10 @@ class _Track extends StatelessWidget {
               weight: hearing ? FontWeight.w600 : FontWeight.w400,
             ),
           ),
-          if (seconds > 0) ...[gap(10), text(clock(seconds), 14, color: muted)],
+          if (seconds > 0) ...[
+            gap(10),
+            text(clock(seconds), 14, color: muted, phone: PhoneText.second),
+          ],
         ],
       ),
     );

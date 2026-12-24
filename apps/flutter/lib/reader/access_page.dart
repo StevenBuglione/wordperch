@@ -227,9 +227,9 @@ class _AccessPage extends State<AccessPage> {
           child: text(
             w.signInTitle,
             short
-                ? 24
+                ? 28
                 : width < 600
-                ? 32
+                ? 34
                 : 36,
             tracking: -1,
             weight: FontWeight.w600,
@@ -277,7 +277,12 @@ class _AccessPage extends State<AccessPage> {
             liveRegion: true,
             child: Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: text(message, 16, color: Tones.of(context).notice),
+              child: text(
+                message,
+                16,
+                color: Tones.of(context).notice,
+                phone: PhoneText.body,
+              ),
             ),
           ),
         if (busy)
