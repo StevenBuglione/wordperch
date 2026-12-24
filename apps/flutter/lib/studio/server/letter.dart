@@ -10,10 +10,10 @@ import 'bird.dart';
 import 'facts.dart';
 
 class LetterOpening extends StatefulWidget {
-  const LetterOpening(this.from, this.facts, {required this.close, super.key});
+  const LetterOpening(this.from, {required this.page, this.paper, super.key});
   final Rect from;
-  final HomeFacts facts;
-  final VoidCallback close;
+  final Widget page;
+  final Color? paper;
 
   @override
   State<LetterOpening> createState() => _LetterOpeningState();
@@ -52,7 +52,7 @@ class _LetterOpeningState extends State<LetterOpening>
     final full = Offset.zero & MediaQuery.sizeOf(context);
     return AnimatedBuilder(
       animation: _along,
-      child: LetterPage(widget.facts, close: widget.close),
+      child: widget.page,
       builder: (context, page) {
         final t = _along.value;
         final near = Rect.fromCenter(
@@ -120,7 +120,7 @@ class _LetterOpeningState extends State<LetterOpening>
             const Color(0xffcdb48a),
             palette.dark ? seg(grown, .1, .6) : 0,
           ),
-          LetterPage.paper(palette),
+          widget.paper ?? LetterPage.paper(palette),
           smooth(seg(grown, .3, 1)),
         )!,
         child: Opacity(

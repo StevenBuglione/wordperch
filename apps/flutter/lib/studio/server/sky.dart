@@ -8,7 +8,13 @@ import '../../reader/perch/stage.dart';
 typedef _Hour = (double, Color, Color, Color, double);
 
 class HomeSky {
-  HomeSky(this.now, {required this.dark}) {
+  HomeSky(
+    this.now, {
+    required this.dark,
+    this.peak = 115,
+    this.horizon = 300,
+    this.clear = 0,
+  }) {
     final hours = dark ? _nightHours : _dayHours;
     final hour = _hour(now);
     final next = hours.indexWhere((h) => h.$1 > hour);
@@ -23,6 +29,7 @@ class HomeSky {
 
   final DateTime now;
   final bool dark;
+  final double peak, horizon, clear;
   late final Color top, middle, low;
   late final double stars;
 
@@ -39,12 +46,22 @@ class HomeSky {
   Offset? get sun => _place(_hour(now));
   Offset? get moon => _place(_hour(now) - moonAge * 24);
 
-  static Offset? _place(double hour) {
+  Offset? _place(double hour) {
     final along = (hour % 24 - 6) / 12;
     if (along < -.02 || along > 1.02) return null;
     final height =
         1 - math.pow(1 - math.sin(math.pi * within(along)), 2).toDouble();
-    return Offset(mix(26, frameWidth - 26, along), mix(300, 115, height));
+    return Offset(
+      _beside(mix(26, frameWidth - 26, along)),
+      mix(horizon, peak, height),
+    );
+  }
+
+  double _beside(double x) {
+    if (clear == 0) return x;
+    const middle = frameWidth / 2;
+    final far = (x - middle).abs() / clear;
+    return middle + (x - middle).sign * clear * math.sqrt(far);
   }
 
   static const _nightHours = <_Hour>[
@@ -103,7 +120,7 @@ class HomeSky {
   void paintLights(Stage stage, double t, double shown) {
     if (stars > 0) {
       for (final (i, (at, size, light)) in _stars.indexed) {
-        final low = 1 - smooth(seg(at.dy, 150, 310));
+        final low = 1 - smooth(seg(at.dy, horizon * .5, horizon * 1.03));
         final twinkle = 1 - .3 * math.max(0, math.sin(t * 1.7 + i * 2.4));
         stage.canvas.drawCircle(
           at,
@@ -122,7 +139,7 @@ class HomeSky {
   }
 
   void _paintSun(Stage stage, Offset at, double shown) {
-    final high = 1 - seg(at.dy, 115, 300);
+    final high = 1 - seg(at.dy, peak, horizon);
     final color = Color.lerp(
       const Color(0xffffb46a),
       const Color(0xfffff3cf),

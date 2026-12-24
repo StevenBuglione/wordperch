@@ -66,18 +66,11 @@ class _ServerHomeAState extends State<ServerHomeA>
     if (facts.state != HomeState.update || widget.openLetter == null) return;
     final box = _scene.currentContext!.findRenderObject()! as RenderBox;
     widget.openLetter?.call(
-      HomeScene.letterAt(
-        box.size.width,
-      ).shift(box.localToGlobal(const Offset(0, HomeScene.above))),
+      SceneFit.page
+          .letterAt(box.size.width)
+          .shift(box.localToGlobal(Offset(0, SceneFit.page.above))),
     );
   }
-
-  String get _picture => switch (facts.state) {
-    HomeState.update => 'The bird holds a letter in its beak.',
-    HomeState.trouble => 'The bird is looking at you.',
-    _ when facts.late => 'The bird is asleep on its book. It’s night.',
-    _ => 'The bird is sitting on its book.',
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -99,13 +92,13 @@ class _ServerHomeAState extends State<ServerHomeA>
                   clipBehavior: Clip.none,
                   children: [
                     Positioned(
-                      top: -HomeScene.above,
+                      top: -SceneFit.page.above,
                       left: 0,
                       right: 0,
-                      height: HomeScene.above + HomeScene.tall,
+                      height: SceneFit.page.above + SceneFit.page.tall,
                       child: Semantics(
                         image: true,
-                        label: _picture,
+                        label: birdWords(facts),
                         child: HomeScene(
                           director,
                           facts,
@@ -116,7 +109,7 @@ class _ServerHomeAState extends State<ServerHomeA>
                       ),
                     ),
                     Positioned.fromRect(
-                      rect: HomeScene.birdAt(width),
+                      rect: SceneFit.page.birdAt(width),
                       child: ExcludeSemantics(
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
@@ -140,7 +133,7 @@ class _ServerHomeAState extends State<ServerHomeA>
   Widget _below(BuildContext context, PerchPalette palette) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, HomeScene.book + 30, 0, bottom + 24),
+      padding: EdgeInsets.fromLTRB(20, SceneFit.page.book + 30, 0, bottom + 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

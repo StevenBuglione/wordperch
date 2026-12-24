@@ -65,3 +65,10 @@ String updateWords(HomeFacts facts) =>
 
 String problemWords(HomeFacts facts) =>
     facts.problems == 0 ? 'None in two weeks' : '${facts.problems}';
+
+String birdWords(HomeFacts facts) => switch (facts.state) {
+  HomeState.update => 'The bird holds a letter in its beak.',
+  HomeState.trouble => 'The bird is looking at you.',
+  _ when facts.late => 'The bird is asleep on its book. It’s night.',
+  _ => 'The bird is sitting on its book.',
+};

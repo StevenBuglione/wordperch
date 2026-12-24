@@ -104,38 +104,42 @@ class PeopleOnLine extends LedgeArt {
 
   void _egg(Canvas canvas, Offset at, double shown) {
     if (shown <= 0) return;
-    final shell = Path()
-      ..moveTo(0, 0)
-      ..cubicTo(-10.5, 0, -10, -12, -6.4, -17.6)
-      ..cubicTo(-3.4, -22.4, 3.4, -22.4, 6.4, -17.6)
-      ..cubicTo(10, -12, 10.5, 0, 0, 0);
     canvas
       ..save()
       ..translate(at.dx, at.dy)
-      ..rotate(.1)
-      ..drawPath(
-        shell,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xffd9ecea), Color(0xff93bfc0)],
-          ).createShader(const Rect.fromLTWH(-9, -21, 18, 21)),
-      );
-    for (final (x, y, r) in const [
-      (-3.0, -12.0, 1.1),
-      (2.6, -15.4, .8),
-      (3.6, -8.2, 1.2),
-      (-1.0, -5.2, .8),
-      (-4.8, -7.4, .7),
-    ]) {
-      canvas.drawCircle(
-        Offset(x, y),
-        r,
-        Paint()..color = const Color(0xff5b7f86).withValues(alpha: .75),
-      );
-    }
+      ..rotate(.1);
+    paintEgg(canvas);
     canvas.restore();
+  }
+}
+
+void paintEgg(Canvas canvas) {
+  final shell = Path()
+    ..moveTo(0, 0)
+    ..cubicTo(-10.5, 0, -10, -12, -6.4, -17.6)
+    ..cubicTo(-3.4, -22.4, 3.4, -22.4, 6.4, -17.6)
+    ..cubicTo(10, -12, 10.5, 0, 0, 0);
+  canvas.drawPath(
+    shell,
+    Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xffd9ecea), Color(0xff93bfc0)],
+      ).createShader(const Rect.fromLTWH(-9, -21, 18, 21)),
+  );
+  for (final (x, y, r) in const [
+    (-3.0, -12.0, 1.1),
+    (2.6, -15.4, .8),
+    (3.6, -8.2, 1.2),
+    (-1.0, -5.2, .8),
+    (-4.8, -7.4, .7),
+  ]) {
+    canvas.drawCircle(
+      Offset(x, y),
+      r,
+      Paint()..color = const Color(0xff5b7f86).withValues(alpha: .75),
+    );
   }
 }
 

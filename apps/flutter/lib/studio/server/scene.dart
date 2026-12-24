@@ -12,24 +12,22 @@ import 'director.dart';
 import 'facts.dart';
 import 'sky.dart';
 
-class HomeScene extends StatefulWidget {
-  const HomeScene(
-    this.director,
-    this.facts, {
-    required this.palette,
-    required this.sky,
-    super.key,
+@immutable
+class SceneFit {
+  const SceneFit({
+    required this.above,
+    required this.book,
+    required this.tall,
+    required this.size,
   });
-  final HomeDirector director;
-  final HomeFacts facts;
-  final PerchPalette palette;
-  final HomeSky sky;
+  final double above, book, tall, size;
 
-  static const above = 320.0, book = 318.0, tall = 500.0, size = .88;
+  static const page = SceneFit(above: 320, book: 318, tall: 500, size: .88);
+  static const card = SceneFit(above: 0, book: 152, tall: 214, size: .62);
 
   static double unit(double width) => width / frameWidth;
 
-  static Rect birdAt(double width) {
+  Rect birdAt(double width) {
     final scale = unit(width) * size;
     return Rect.fromLTRB(
       width / 2 - 100 * scale,
@@ -39,7 +37,7 @@ class HomeScene extends StatefulWidget {
     );
   }
 
-  static Rect letterAt(double width) {
+  Rect letterAt(double width) {
     final scale = unit(width) * size * logoScale;
     final beak = Offset(
       width / 2 + (757 - 516) * scale,
@@ -52,6 +50,24 @@ class HomeScene extends StatefulWidget {
       118 * scale,
     );
   }
+}
+
+class HomeScene extends StatefulWidget {
+  const HomeScene(
+    this.director,
+    this.facts, {
+    required this.palette,
+    required this.sky,
+    this.fit = SceneFit.page,
+    this.ground,
+    super.key,
+  });
+  final HomeDirector director;
+  final HomeFacts facts;
+  final PerchPalette palette;
+  final HomeSky sky;
+  final SceneFit fit;
+  final Color? ground;
 
   @override
   State<HomeScene> createState() => _HomeSceneState();
@@ -80,36 +96,45 @@ class _HomeSceneState extends State<HomeScene> {
         widget.facts,
         _set(widget.palette),
         widget.sky,
+        widget.fit,
+        widget.ground ?? widget.palette.ground,
       ),
     ),
   );
 }
 
 class _ScenePainter extends CustomPainter {
-  _ScenePainter(this.director, this.facts, this.stage, this.sky)
-    : super(repaint: director);
+  _ScenePainter(
+    this.director,
+    this.facts,
+    this.stage,
+    this.sky,
+    this.fit,
+    this.ground,
+  ) : super(repaint: director);
   final HomeDirector director;
   final HomeFacts facts;
   final Stage stage;
   final HomeSky sky;
+  final SceneFit fit;
+  final Color ground;
 
   @override
   void paint(Canvas canvas, Size size) {
     final t = director.seconds;
-    final palette = stage.palette;
     final day = director.arrives ? smooth(seg(t, 0, 1.4)) : 1.0;
-    final unit = HomeScene.unit(size.width);
+    final unit = SceneFit.unit(size.width);
     canvas
       ..drawRect(
-        Rect.fromLTWH(0, 0, size.width, HomeScene.above + 1),
-        Paint()..color = Color.lerp(palette.ground, sky.top, day)!,
+        Rect.fromLTWH(0, 0, size.width, fit.above + 1),
+        Paint()..color = Color.lerp(ground, sky.top, day)!,
       )
       ..save()
-      ..translate(0, HomeScene.above);
+      ..translate(0, fit.above);
     sky.paintAir(
       canvas,
-      Rect.fromLTWH(0, 0, size.width, HomeScene.tall),
-      palette.ground,
+      Rect.fromLTWH(0, 0, size.width, fit.tall),
+      ground,
       day,
     );
     canvas.scale(unit);
@@ -119,8 +144,8 @@ class _ScenePainter extends CustomPainter {
       ..bookLift = 0;
     sky.paintLights(stage, director.drift, day);
     canvas
-      ..translate(perchX, HomeScene.book / unit)
-      ..scale(HomeScene.size)
+      ..translate(perchX, fit.book / unit)
+      ..scale(fit.size)
       ..translate(-perchX, -perchY);
     _light(t);
     _book(t);
@@ -185,8 +210,8 @@ class _ScenePainter extends CustomPainter {
     final sun = sky.sun ?? sky.moon;
     if (sun == null) return 1;
     final seen = Offset(
-      perchX + (letter.dx - perchX) * HomeScene.size,
-      HomeScene.book + (letter.dy - perchY) * HomeScene.size,
+      perchX + (letter.dx - perchX) * fit.size,
+      fit.book + (letter.dy - perchY) * fit.size,
     );
     return seg((seen - sun).distance, 24, 40);
   }
@@ -221,5 +246,7 @@ class _ScenePainter extends CustomPainter {
       old.director != director ||
       old.stage != stage ||
       old.facts != facts ||
+      old.fit != fit ||
+      old.ground != ground ||
       old.sky != sky;
 }
