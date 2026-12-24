@@ -53,19 +53,19 @@ pub use admin::{
     MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep, MarketplaceStepName,
     MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PersonRole, PluginChange,
     PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange,
-    PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginPayer, PluginProblem, PluginProgram,
-    PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall,
-    PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate,
-    PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted,
-    ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem,
-    ReaderUsage, RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState, SavedBackup, SentCopy, ServerAlert,
-    ServerAlerts, ServerBackups, ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState,
-    ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate, SettingInfo, SettingSpec, SettingType,
-    SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
-    SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice,
-    TrustedAdminDevices, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches,
-    WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
-    WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
+    PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginNeed, PluginPayer, PluginProblem,
+    PluginProgram, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput,
+    PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus,
+    PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates, PluginUpdatesChange,
+    PluginUpdatesStarted, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
+    ReaderPermissionsPageLibrariesItem, ReaderUsage, RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState,
+    SavedBackup, SentCopy, ServerAlert, ServerAlerts, ServerBackups, ServerHealth, ServerInstall, ServerJob,
+    ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate,
+    SettingInfo, SettingSpec, SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep,
+    SourceReplacementInput, SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult,
+    TrustedAdminDevice, TrustedAdminDevices, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits,
+    WorkMatches, WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem,
+    WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
 };
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
@@ -423,6 +423,7 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PluginFolder>();
     registry.include::<PluginFolderChoice>();
     registry.include::<PluginFolders>();
+    registry.include::<PluginNeed>();
     registry.include::<PluginList>();
     registry.include::<PluginDeveloper>();
     registry.include::<PluginContract>();

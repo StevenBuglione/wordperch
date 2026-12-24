@@ -9842,7 +9842,7 @@
       },
       "put": {
         "operationId": "setAdminVoice",
-        "description": "Connects a live voice service the owner runs or pays for. It takes realtime JSON events over a WebSocket. The server opens a session first, with no book and no sound, and saves nothing if that fails.",
+        "description": "Connects a live voice service the owner runs or pays for. It takes realtime JSON events over a WebSocket. The server opens a session first, with no book and no sound, and saves nothing if that fails. Answers 409 while the plugin for voice services isn't installed and on.",
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceServiceChange"}}}
@@ -9855,6 +9855,7 @@
           "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
@@ -11404,6 +11405,10 @@
             "description": "How many readers have linked their account there.",
             "minimum": 0,
             "default": 0
+          },
+          "plugin": {
+            "$ref": "#/components/schemas/PluginNeed",
+            "description": "The plugin it needs, while that isn't running. Its books, progress and accounts are kept."
           }
         }
       },
@@ -14940,6 +14945,10 @@
             "type": "boolean",
             "description": "It has accounts of its own, so each reader can link theirs.",
             "default": false
+          },
+          "plugin": {
+            "$ref": "#/components/schemas/PluginNeed",
+            "description": "The plugin to install or turn on before a library of this kind can be added"
           }
         }
       },
@@ -15049,6 +15058,18 @@
           "gets": {"type": "array", "items": {"type": "string"}, "description": "What you get, one line each"},
           "know": {"type": "array", "items": {"type": "string"}, "description": "Good to know, one line each"},
           "sees": {"type": "array", "items": {"type": "string"}, "description": "What it can see, one line each"},
+          "stops": {
+            "type": "string",
+            "description": "What stops while it is turned off or once it is removed, and what is kept"
+          },
+          "keeps": {
+            "type": "boolean",
+            "description": "True when it has settings, keys or data of its own, so removing it can delete them too"
+          },
+          "missing": {
+            "type": "boolean",
+            "description": "True when it was on before and isn't on this server now, as after a restore. Its settings are kept, and problem says what to do."
+          },
           "data": {
             "$ref": "#/components/schemas/PluginData",
             "description": "What leaves the server, who receives it and who pays"
@@ -16531,6 +16552,17 @@
           "developer": {"$ref": "#/components/schemas/PluginDeveloper"}
         }
       },
+      "PluginNeed": {
+        "type": "object",
+        "description": "A plugin something here needs that isn't running. GET: not installed; the marketplace item of this ID says what it asks for.",
+        "required": ["id", "name", "state"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "state": {"$ref": "#/components/schemas/MarketplaceState"},
+          "problem": {"type": "string"}
+        }
+      },
       "PluginPayer": {"type": "string", "enum": ["NOBODY", "OWNER", "READER"]},
       "PluginProblem": {
         "type": "object",
@@ -17754,6 +17786,14 @@
           "fetching": {
             "oneOf": [{"$ref": "#/components/schemas/CopyFetch"}, {"type": "null"}],
             "description": "The copy being fetched from the storage to restore it, or why the last one couldn't be. The restore itself follows in restore."
+          },
+          "storagePlugin": {
+            "$ref": "#/components/schemas/PluginNeed",
+            "description": "The plugin that keeps the copies, while it isn't running. Nothing is copied until it is."
+          },
+          "storageLost": {
+            "type": "boolean",
+            "description": "True after a restore until the storage is set up again, because no backup holds its address and keys"
           }
         }
       },
@@ -19585,6 +19625,10 @@
             "type": "array",
             "items": {"$ref": "#/components/schemas/OwnerVoice"},
             "description": "Voices that only the person who runs this server may use, with their own account. Each is off until they read its points and agree."
+          },
+          "plugin": {
+            "$ref": "#/components/schemas/PluginNeed",
+            "description": "The plugin the voice service needs, while it isn't running. The service's details are kept."
           }
         }
       },

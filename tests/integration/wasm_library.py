@@ -174,8 +174,10 @@ def check(wp, invite, owner, state, service, other):
     assert not offered()
     books(wp, alice, [other.name])
     count = len(service.calls)
-    wp.request(path + "/prepare", session=alice, body={}, status=(403, 404, 503))
-    assert len(service.calls) == count
+    kept = wp.request(path + "/prepare", session=alice, body={})[0]
+    assert kept["editionId"] == opened["editionId"], "a saved copy opens without the plugin"
+    wp.request(path + "/prepare", session=limited, body={}, status=(403, 404, 503))
+    assert len(service.calls) == count, "a plugin that is off is never asked"
     toggle("enable")
     assert books(wp, alice, rows.keys()) == rows
     for version in [data + b"\x00\x04\x03v02", data]:

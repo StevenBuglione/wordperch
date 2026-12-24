@@ -334,6 +334,14 @@ class WordPerch(Kavita):
         """Signs in to an account [join] made. Returns the profile and a session of its own."""
         return self.request("auth/wordperch", body={"username": username, "password": PASSPHRASE}, **kwargs)
 
+    def add_plugin(self, plugin, session):
+        items = self.request("admin/marketplace", session=session)[0]["items"]
+        item = next(item for item in items if item["id"] == plugin)
+        if item["state"] != "INSTALLED":
+            body = {"version": item["version"], "permissions": item["permissions"]}
+            item, _ = self.request(f"admin/marketplace/{plugin}/get", body=body, session=session, status=202)
+        assert item["state"] == "INSTALLED", item
+
     def indexed_books(self, session):
         # The initial live list and the indexed shelf have separate sort orders and cursors.
         deadline = monotonic() + 30
@@ -484,6 +492,8 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
         "WORDPERCH_CATALOG_PAGE_SIZE": "1",
         "WORDPERCH_BASE_PATH": "/private",
         "WORDPERCH_WEB_DIR": str(reader_distribution()),
+        "WORDPERCH_PLUGINS_DIR": str(directory / "wp-plugins"),
+        "WORDPERCH_SHELF_DIR": str(Path(__file__).resolve().parents[2] / "plugins/shelf"),
         "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
         "WORDPERCH_PORT": str(port),
         "WORDPERCH_LOCAL_PORT": str(port),
@@ -517,6 +527,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request("admin/library", body=config, status=403)
             if ca_file:
                 _, trial_owner = wp.request("setup/claim", body={"code": code, "name": "Independent owner"}, status=201)
+                wp.add_plugin("wordperch-kavita", trial_owner)
                 mismatch, _ = wp.request("admin/library", body={**config, "origin": origin.replace("localhost", "127.0.0.1")},
                                          session=trial_owner, status=503)
                 assert mismatch["code"] == "upstream_tls_error", mismatch
@@ -529,6 +540,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                     ca_file.write_bytes(bundle)
                 code = subprocess.check_output([str(executable), "admin", "recover"], text=True, env=env).strip()
             _, initial_owner = wp.request("setup/claim", body={"code": code, "name": "Independent owner"}, status=201)
+            wp.add_plugin("wordperch-kavita", initial_owner)
             wp.request("admin/library", body=config, session=initial_owner)
             joined, _ = wp.join("alice", alice_key, owner=initial_owner)
             recovery = subprocess.check_output([str(executable), "admin", "recover"], text=True, env=env).strip()

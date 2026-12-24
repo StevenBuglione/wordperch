@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use sha2::{Digest, Sha256};
-use wasmtime::component::{HasSelf, Linker};
+use wasmtime::component::{Component, HasSelf, Linker};
 use wasmtime::{Engine, Store};
 use wordperch_plugins::bindings::WordperchPlugin;
 use wordperch_plugins::bindings::exports::wordperch::plugin::assistants::Passage;
@@ -51,7 +51,7 @@ fn minimal_bytes() -> Vec<u8> {
 }
 
 async fn start(engine: &Engine) -> (Store<Host>, WordperchPlugin) {
-    let component = engine::compile(engine, &minimal_bytes()).expect("the fixture compiles");
+    let component = Component::new(engine, minimal_bytes()).expect("the fixture compiles");
     let mut linker = Linker::<Host>::new(engine);
     types::add_to_linker::<_, HasSelf<Host>>(&mut linker, |state| state).expect("types");
     log::add_to_linker::<_, HasSelf<Host>>(&mut linker, |state| state).expect("log");
@@ -204,7 +204,7 @@ async fn hooks_metadata_and_assistants(store: &mut Store<Host>, plugin: &Wordper
 #[test]
 fn an_sdk_plugin_imports_only_what_it_calls() {
     let engine = engine::engine().expect("engine");
-    let component = engine::compile(&engine, &minimal_bytes()).expect("the fixture compiles");
+    let component = Component::new(&engine, minimal_bytes()).expect("the fixture compiles");
     let imports: Vec<String> = component
         .component_type()
         .imports(&engine)

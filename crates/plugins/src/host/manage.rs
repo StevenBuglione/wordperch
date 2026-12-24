@@ -4,9 +4,9 @@ use std::time::SystemTime;
 
 use wordperch_contract::types::{PluginChangeHow, PluginInfo};
 
+use super::package::{self, InvalidPlugin, Package};
 use super::{Entry, Host, HostError, lock};
 use crate::manifest::{SettingType, length};
-use crate::package::{self, InvalidPlugin, Package};
 use crate::reviewed;
 use crate::state::{self, Record};
 
@@ -97,8 +97,13 @@ impl Host {
         }
         self.reconcile_locked().await?;
         self.forget_previous(id)?;
+        let store = &self.0.services.store;
+        crate::versions::no_longer_waits(store, id)?;
         if !keep_data {
-            state::delete(&self.0.services.store, id)?;
+            state::delete(store, id)?;
+        } else if let Some(record) = state::record(store, id)? {
+            let enabled = false;
+            state::save(store, &Record { enabled, ..record })?;
         }
         Ok(true)
     }

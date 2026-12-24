@@ -202,6 +202,7 @@ fn conflicts(code: &str) -> Option<u16> {
         | "file_exists"
         | "folder_unavailable"
         | "first_library_fixed"
+        | "library_plugin_off"
         | "font_limit"
         | "shelf_limit"
         | "shelf_full"

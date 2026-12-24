@@ -136,6 +136,7 @@ class HouseholdTest(unittest.TestCase):
         (store / "bin").mkdir(parents=True)
         (store / "bin/wordperch").write_text(program)
         (store / "bin/wordperch").chmod(0o755)
+        self.add_shelf(store)
         self.h["ROOTS"].mkdir(exist_ok=True)
         self.h["server_root"](number).symlink_to(store)
         plugin = self.root / "openlibrary.wasm"
@@ -144,6 +145,35 @@ class HouseholdTest(unittest.TestCase):
             self.h["stage"](number, commit, self.h["front_door"](Path(src)), web or self.root / "web",
                             self.root / "app.apk", ROOT / "deploy/household/start", store=store, plugins=[plugin])
         return self.h["release"](number)
+
+    @staticmethod
+    def add_shelf(store):
+        shelf = store / "share/wordperch/shelf"
+        shelf.mkdir(parents=True)
+        (shelf / "shelf.json").write_text(json.dumps({"format": 1, "items": [{"id": "lab", "file": "lab.wasm"}]}))
+        (shelf / "lab.wasm").write_bytes(b"\0asm synthetic plugin")
+        return shelf
+
+    def test_a_server_without_its_whole_plugin_shelf_is_never_released(self):
+        store = self.root / "nix/store/shelfless-wordperch-server"
+        (store / "bin").mkdir(parents=True)
+        (store / "bin/wordperch").write_text(STUB_SERVER)
+        stage = lambda: self.h["stage"](230, "fixture", self.root / "server", self.root / "web", store=store)
+        refused = lambda: self.assertRaisesRegex(RuntimeError, "doesn't have all its plugins")
+        with refused():
+            stage()
+        shelf = self.add_shelf(store)
+        self.h["require_shelf"](store)
+        (shelf / "lab.wasm").write_bytes(b"")
+        with refused():
+            stage()
+        (shelf / "lab.wasm").unlink()
+        with refused():
+            stage()
+        (shelf / "shelf.json").write_text('{"format": 1, "items": []}')
+        with refused():
+            stage()
+        self.assertFalse((self.h["BUILDS"] / "230").exists())
 
     def edit(self):
         with closing(sqlite3.connect(self.db)) as conn:
@@ -160,6 +190,7 @@ class HouseholdTest(unittest.TestCase):
         store = self.root / "nix/store/0123-wordperch-server-0.1.0"
         (store / "bin").mkdir(parents=True)
         (store / "bin/wordperch").write_text("server")
+        self.add_shelf(store)
         tools = self.root / "tools"
         tools.mkdir()
         seen = self.root / "nix-seen.json"

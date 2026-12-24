@@ -147,7 +147,9 @@ class SampleOwner {
   final market = SampleMarket();
   final folders = SampleFolders();
   final musicFolders = SampleMusicFolders();
-  final upkeep = SampleUpkeep();
+  late final upkeep = SampleUpkeep(
+    storagePlugin: () => market.need(SampleMarket.storage),
+  );
   String? _match;
   final _keys = <Json>[];
   final _pages = <String, Object>{};
@@ -201,6 +203,14 @@ class SampleOwner {
       return market.reply(method, path, input);
     }
     if (musicFolders.reply(method, path, input) case final given?) return given;
+    if (path.split('/') case [
+      'admin',
+      'plugins',
+      final id,
+      final verb,
+    ] when method == 'POST') {
+      if (market.turn(id, verb) case final turned?) return turned;
+    }
     if (path.startsWith('admin/plugins') ||
         path == 'admin/plugin-developer' ||
         path.startsWith('admin/plugin-registries')) {
@@ -217,6 +227,10 @@ class SampleOwner {
       if (result != null) return result;
     }
     if (upkeep.reply(method, path) case final answer?) return answer;
+    if (method == 'GET' && path == 'admin/libraries') return _shelves();
+    if (method == 'GET' && path == 'admin/voice') {
+      return {..._page(path), 'plugin': market.need(SampleMarket.voice)};
+    }
     if (method == 'GET') return _read(path);
     if (path == 'admin/sign-in/groups' && method == 'PUT' && input is List) {
       return _page('admin/sign-in')..['groups'] = input;
@@ -324,6 +338,23 @@ class SampleOwner {
       return item;
     }
     return null;
+  }
+
+  Json _shelves() {
+    final page = _page('admin/libraries');
+    final need = market.need(SampleMarket.kavita);
+    return {
+      ...page,
+      for (final list in ['kinds', 'libraries'])
+        list: [
+          for (final row in (page[list] as List).cast<Json>())
+            {
+              ...row,
+              if ('${row['kind'] ?? row['id']}'.toLowerCase() == 'kavita')
+                'plugin': need,
+            },
+        ],
+    };
   }
 
   Json? _libraries(String method, String path, Json input) {

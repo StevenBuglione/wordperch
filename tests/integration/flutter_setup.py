@@ -66,6 +66,7 @@ def verify(browser, width, height):
             enter("Kavita address", address)
             enter("Administrator Auth Key", "synthetic-reader")
             click(page, "Connect your library")
+            click(page, "Install and continue")
             click(page, "Continue")
             expect(button(page, "Make an invitation")).to_be_visible()
             click(page, "Skip for now")

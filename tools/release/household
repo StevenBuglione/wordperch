@@ -825,7 +825,8 @@ def placed(package, folder):
 def trial_plugins(build, env, work):
     """Installs the build's plugins on the trial copy as the switch will on the live data (install_plugins). A plugin
     the new server won't install doesn't stop the update: the switch reports it for the owner to install from Admin →
-    Plugins, as it would an upgrade of a plugin the owner approved, which needs their approval again."""
+    Plugins. An upgrade that asks for nothing new keeps the owner's approval. One that asks for more isn't installed:
+    the version before keeps working and Plugins offers the update for review."""
     for package in plugin_packages(build):
         if placed(package, Path(env["WORDPERCH_PLUGINS_DIR"])):
             continue
@@ -1132,6 +1133,8 @@ def stage(number, source, server, web, apk=None, start=None, *, store=None, plug
     of the server that folder runs, linked as `rust`; [plugins] the WebAssembly packages it installs."""
     dest = BUILDS / str(number)
     require(not dest.exists(), "Build number already used")
+    if store is not None:
+        require_shelf(store)
     with tempfile.TemporaryDirectory(dir=BUILDS) as temp:
         path = Path(temp)
         for name, folder in (("server", server), ("web", web)):
@@ -1329,6 +1332,17 @@ def pin_server_root(number, store):
     return Path(store)
 
 
+def require_shelf(server):
+    """A server without its plugin shelf can't put plugins back after an upgrade or a restore (#349)."""
+    shelf = Path(server) / "share/wordperch/shelf"
+    try:
+        listed = [shelf / item["file"] for item in json.loads((shelf / "shelf.json").read_text())["items"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        listed = []
+    require(listed and all(file.is_file() and file.stat().st_size for file in listed),
+            "The server doesn't have all its plugins in share/wordperch/shelf. Build it again before releasing it")
+
+
 def build_server(src, number):
     """`nix build .#wordperch-server` for this commit. Returns its Nix store path, pinned by gcroots/server-<number>."""
     flake = subprocess.check_output([str(src / "tools/dev/rust-flake"), "source"], cwd=src, text=True).strip()
@@ -1345,6 +1359,7 @@ def build_server(src, number):
     store = Path(built.strip().splitlines()[-1])
     require(root.is_symlink() and os.readlink(root) == str(store) and (store / "bin/wordperch").is_file(),
             "The server build didn't produce the server")
+    require_shelf(store)
     return store
 
 

@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
+use wasmtime::component::Component;
 use wordperch_harness_api::{Harness as _, Input, Operation, Outcome, Output, Problem, Task, Tools};
 use wordperch_plugins::harness::{Bounds, Translator};
 
@@ -39,7 +40,9 @@ struct Replayed {
 
 async fn replay(frames: &[Value]) -> Replayed {
     let package = read("../../plugins/harnesses/antigravity/wordperch-antigravity.wasm");
-    let translator = Translator::new(&package, Bounds::default()).unwrap();
+    let engine = wordperch_plugins::engine::ticking().unwrap();
+    let component = Component::new(&engine, package).unwrap();
+    let translator = Translator::of(engine, &component, Bounds::default()).unwrap();
     let (mut session, _) = translator.open(question()).await.unwrap();
     let mut replayed = Replayed::default();
     let lines = frames.iter().map(|frame| Input::Line(frame.to_string()));

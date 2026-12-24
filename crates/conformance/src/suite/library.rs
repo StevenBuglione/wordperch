@@ -4,7 +4,9 @@ use anyhow::{bail, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
 
+use super::music::quietly;
 use super::owner::owner_body_refusals;
+use super::plugins::install;
 use super::{Context, Scenario, refused, text};
 use crate::client::As;
 use crate::json::Lookup as _;
@@ -12,6 +14,7 @@ use crate::json::Lookup as _;
 const CONNECT: &str = "/api/v2/admin/library";
 const PREVIEW: &str = "/api/v2/admin/library/replacement/preview";
 const ACTIVATE: &str = "/api/v2/admin/library/replacement/activate";
+const KAVITA: &str = "wordperch-kavita";
 const ADMIN: &str = "synthetic-admin";
 const MOVED: &str = "synthetic-admin-moved";
 const READER: &str = "synthetic-reader";
@@ -175,6 +178,14 @@ fn connect_fresh(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let post = |path: &str, body: Value| cx.client.post(As::Cookie(&owner), path, &body);
     let kavita = &cx.descriptor.kavita;
+    refused(&post(CONNECT, configuration(kavita, ADMIN))?, 409, "library_plugin_off")?;
+    let client = cx.client.unrecorded()?;
+    install(
+        &quietly(cx, &client),
+        KAVITA,
+        KAVITA,
+        &["library:provide", "library:write"],
+    )?;
     refused(
         &post(PREVIEW, configuration(kavita, ADMIN))?,
         409,

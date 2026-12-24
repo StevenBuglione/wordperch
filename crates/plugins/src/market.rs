@@ -1,4 +1,5 @@
 mod items;
+pub mod missing;
 mod setups;
 
 use std::collections::BTreeSet;
@@ -8,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use wordperch_contract::types::{
     MarketplaceGet, PluginChange, PluginChangeHow, PluginInfo, PluginStatus, PluginUpdateKind,
 };
+use wordperch_plugins_api::host::S3_STORAGE;
 use wordperch_plugins_api::market::{Changed, Connector, Decision, ShelfSource};
 use wordperch_plugins_api::registry::Failure;
 use wordperch_plugins_api::registry::wire::InstallRequest;
@@ -18,6 +20,7 @@ use crate::host::Host;
 use crate::host::registry::failure;
 use crate::registry::{Consent, Error, Registries, compare_versions};
 use crate::shelf::{Shelf, Shelved};
+use crate::state;
 use crate::versions::{self, Change, Choice};
 
 #[derive(Debug, Clone)]
@@ -138,6 +141,7 @@ impl Market {
         .map_err(failure)?;
         self.registries.uninstalled(id, false)?;
         self.settled(id, &mark(&shelved))?;
+        versions::adopted(&self.store, id)?;
         if let Some(program) = shelved.connects() {
             versions::settle_connector(&self.store, program)?;
         }
@@ -323,6 +327,7 @@ impl Market {
     }
 
     pub async fn adopt_waiting(&self) -> Result<Vec<String>, Error> {
+        self.put_back()?;
         let waiting = versions::waiting(&self.store)?;
         if waiting.is_empty() {
             return Ok(Vec::new());
@@ -346,7 +351,10 @@ impl Market {
 
     async fn moved_in(&self, id: &str, shelved: Option<&Shelved>) -> bool {
         let Some(shelved) = shelved else {
-            tracing::warn!(id, "a part of the server isn't on the shelf; trying again next start");
+            tracing::warn!(
+                id,
+                "a plugin that was in use isn't on this server; install it under Plugins to use it again"
+            );
             return false;
         };
         let moved = self.move_in(shelved).await;
@@ -371,6 +379,29 @@ impl Market {
             to: info.version,
             how,
         })
+    }
+
+    pub fn settle(&self, parts: &[(&str, bool)]) -> Result<(), Error> {
+        for (id, used) in parts {
+            versions::settle(&self.store, id, *used)?;
+        }
+        Ok(())
+    }
+
+    fn put_back(&self) -> Result<(), Error> {
+        if !versions::restored(&self.store)? {
+            return Ok(());
+        }
+        for id in state::turned_on(&self.store)? {
+            if self.host.info(&id).map_err(failure)?.is_none() {
+                versions::wait(&self.store, &id)?;
+            }
+        }
+        let fetched_with = self.host.info(S3_STORAGE).map_err(failure)?;
+        if fetched_with.is_some_and(|info| info.status == PluginStatus::AwaitingApproval) {
+            versions::wait(&self.store, S3_STORAGE)?;
+        }
+        Ok(versions::settle_restore(&self.store)?)
     }
 
     pub async fn adopt(&self, programs: &[String]) -> Result<Vec<String>, Error> {

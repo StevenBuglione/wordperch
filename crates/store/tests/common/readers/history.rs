@@ -424,7 +424,7 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
     ),
     (
         98,
-        &["INSERT INTO plugin_block_list VALUES('wordperch',3,'{}',1700002300)"],
+        &[r#"INSERT INTO plugin_block_list VALUES('wordperch',3,'{"format":1,"serial":3}',1700002300)"#],
     ),
     (
         100,

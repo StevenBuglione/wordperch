@@ -45,6 +45,10 @@ pub const CATALOG_SYNC: Kind = Kind {
             "The library this sync was for has been replaced or removed. Nothing to do: the current library syncs when its readers open it.",
         ),
         (
+            "library_plugin_off",
+            "This library's plugin isn't running. Open Plugins to turn it on or install it, then try again.",
+        ),
+        (
             "library_unreachable",
             "The library didn't answer. Check that Kavita is running and that the server can reach it, then try again.",
         ),

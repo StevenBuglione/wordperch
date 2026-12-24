@@ -132,7 +132,10 @@ pub(super) mod tests {
             automation: crate::AutomationOptions::read(&|_| None),
             intelligence: crate::api::Intelligence::default(),
             ai: crate::AiOptions::default(),
-            plugins: crate::api::Plugins::default(),
+            plugins: crate::api::Plugins {
+                folder: state.join("plugins"),
+                shelf: crate::api::marketplace::tests::shelf::repository(),
+            },
             shared: state.join("music-files"),
             upkeep: crate::api::Upkeep::default(),
             development_mode: false,

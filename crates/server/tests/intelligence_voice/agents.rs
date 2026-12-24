@@ -6,7 +6,7 @@ use serde_json::Value;
 use wordperch_intelligence::Intelligence;
 use wordperch_plugins::Host;
 use wordperch_plugins_api::folders::Lent;
-use wordperch_plugins_api::host::Host as Hosted;
+use wordperch_plugins_api::host::{Host as Hosted, VOICE_SERVICE};
 use wordperch_store::Store;
 use wordperch_testkit::engine::{Program, Reaction, Transcript};
 use wordperch_testkit::voice::{Calls, KEY, VoiceServer, run};
@@ -57,7 +57,16 @@ pub(crate) async fn linked() -> (World, Arc<AtomicBool>) {
 }
 
 pub(crate) async fn format() -> VoiceFormat {
-    wordperch_plugins::harness::realtime().await.unwrap()
+    let folder = tempfile::tempdir().unwrap();
+    wordperch_store::migrate(folder.path(), &folder.path().join("assets")).unwrap();
+    let store = Arc::new(Store::open(folder.path().join(wordperch_store::DATABASE_FILE)).unwrap());
+    let host = host(&store, folder.path());
+    let package = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/shelf/wordperch-realtime.wasm");
+    let bytes = std::fs::read(package).unwrap();
+    let asked = wordperch_plugins::package::manifest(&bytes).unwrap().permissions;
+    host.install(bytes.into()).await.unwrap();
+    host.approve(VOICE_SERVICE, &asked).await.unwrap();
+    host.voice_format(VOICE_SERVICE).unwrap()
 }
 
 pub(crate) async fn endpoint(server: &VoiceServer, key: Option<&str>) -> Arc<dyn VoiceAgent> {

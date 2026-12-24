@@ -1,21 +1,51 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use rusqlite::Connection;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::vault::Vault as _;
 use wordperch_agents::host::AgentHost;
 use wordperch_agents::images::FileLedger;
 use wordperch_agents::recipes::programs::PROGRAMS;
+use wordperch_backup_storage_api::Choices as _;
+use wordperch_contract::types::{MarketplaceState, PluginNeed};
 use wordperch_intelligence_api::settings::{Providers, SettingsCalls as _};
+use wordperch_library_api::members::Members as _;
+use wordperch_plugins_api::host::{KAVITA, S3_STORAGE, VOICE_SERVICE};
 use wordperch_plugins_api::market::Market as _;
 use wordperch_store::now;
+use wordperch_voice_api::Choices as _;
 
 use crate::Services;
 use crate::api::Api;
+use crate::api::plugins::blocking;
 
 const AI: &str = "intelligence";
 
 pub(in crate::api) async fn adopt<S: Services>(api: &Arc<Api<S>>, market: &S::PluginMarket) {
+    mark_parts(api, market).await;
+    move_parts::<S>(market).await;
+    let programs = in_use(api).await;
+    take_over::<S>(market, &programs).await;
+}
+
+async fn mark_parts<S: Services>(api: &Arc<Api<S>>, market: &S::PluginMarket) {
+    let parts = match parts_in_use(api).await {
+        Ok(parts) => parts,
+        Err(error) => {
+            tracing::warn!(%error, "the parts of the server in use could not be read");
+            return;
+        }
+    };
+    if let Err(why) = market.settle(&parts) {
+        tracing::warn!(
+            ?why,
+            "the parts of the server in use could not be marked; trying again next start"
+        );
+    }
+}
+
+async fn move_parts<S: Services>(market: &S::PluginMarket) {
     match market.adopt_waiting().await {
         Ok(adopted) if adopted.is_empty() => {}
         Ok(adopted) => tracing::info!(?adopted, "parts of the server already in use are now installed plugins"),
@@ -24,8 +54,63 @@ pub(in crate::api) async fn adopt<S: Services>(api: &Arc<Api<S>>, market: &S::Pl
             "a part of the server in use could not become a plugin; trying again next start"
         ),
     }
-    let programs = in_use(api).await;
-    take_over::<S>(market, &programs).await;
+}
+
+async fn parts_in_use<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<[(&'static str, bool); 3]> {
+    let bound = api.config.kavita_url.is_some();
+    api.db(move |store| {
+        store.read(|db| {
+            let [kavita, storage, voice] = parts_used::<S>(db);
+            Ok([
+                (KAVITA, bound || kavita?),
+                (S3_STORAGE, storage?),
+                (VOICE_SERVICE, voice?),
+            ])
+        })
+    })
+    .await
+}
+
+fn parts_used<S: Services>(db: &Connection) -> [wordperch_store::Result<bool>; 3] {
+    [
+        S::LibraryMembers::libraries(db, true)
+            .map(|found| {
+                let mut libraries = found.libraries.iter();
+                libraries.any(|library| library.first || library.kind == "kavita")
+            })
+            .map_err(Into::into),
+        S::BackupStorage::status(db).map(|set| set.is_some()),
+        S::VoiceChoices::service(db).map(|set| set.is_some()),
+    ]
+}
+
+pub fn copies_stop_with_a_restore<S: Services>(db: &Connection) -> wordperch_store::Result<bool> {
+    S::BackupStorage::restored(db)
+}
+
+pub fn parts_in_a_backup<S: Services>(db: &Connection) -> Vec<&'static str> {
+    let used = parts_used::<S>(db).map(|found| found.unwrap_or(false));
+    [KAVITA, S3_STORAGE, VOICE_SERVICE]
+        .into_iter()
+        .zip(used)
+        .filter_map(|(id, used)| used.then_some(id))
+        .collect()
+}
+
+pub(in crate::api) async fn need<S: Services>(api: &Arc<Api<S>>, id: &str) -> Option<PluginNeed> {
+    let nothing = || PluginNeed {
+        id: id.to_owned(),
+        name: id.to_owned(),
+        state: MarketplaceState::Failed,
+        problem: Some("The server couldn't start its plugins.".to_owned()),
+    };
+    let Some(market) = api.plugin_market().await else {
+        return Some(nothing());
+    };
+    let wanted = id.to_owned();
+    blocking(move || market.need(&wanted))
+        .await
+        .unwrap_or_else(|_| Some(nothing()))
 }
 
 pub(in crate::api) async fn adopt_signed_in<S: Services>(api: &Arc<Api<S>>, host: &AgentHost) {

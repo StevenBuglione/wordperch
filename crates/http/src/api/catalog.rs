@@ -2,7 +2,7 @@ use wordperch_library_api::offline::Offline as _;
 mod components;
 pub(super) mod native;
 mod sources;
-pub(super) use components::{connection, endpoint, present};
+pub(super) use components::{connection, endpoint, plugin_of, present};
 pub(super) use sources::{available, borrowed_books, combined};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -231,7 +231,7 @@ where
         .await?;
     let kavita = connection(api, &reader.connection, base)
         .await
-        .ok_or(Stop::Library("upstream_not_found"))?;
+        .map_err(|why| Stop::Library(why.or("upstream_not_found")))?;
     let (c, l) = (reader.connection.clone(), reader.linked.clone());
     let key = api
         .db(move |store| Ok(S::AccountsUpstream::key(store, &aead, &l, &c, now())))

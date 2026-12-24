@@ -45,6 +45,7 @@ mod local;
 pub(crate) use fallback::{Respelled, decoded as decoded_segment};
 mod lists;
 mod marketplace;
+pub use marketplace::{copies_stop_with_a_restore, parts_in_a_backup};
 mod mcp;
 mod metadata;
 mod music;
@@ -123,7 +124,6 @@ pub struct ApiConfig {
 #[derive(Debug, Clone, Default)]
 pub struct Plugins {
     pub folder: PathBuf,
-    pub native_kavita: bool,
     pub shelf: wordperch_plugins_api::market::ShelfSource,
 }
 

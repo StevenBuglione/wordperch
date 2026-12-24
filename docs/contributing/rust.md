@@ -67,7 +67,7 @@ RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 - build folders whose worktree no longer exists (each folder records its worktree in `.worktree`);
 - the longest unused folders, while all of them together take more than 150 GB.
 
-A build holds its folder's `.in-use` lock until it ends, and a held folder is never removed. A folder used in the last three hours is only removed if its worktree is gone. A removed folder costs one full build.
+A build holds its folder's `.in-use` lock until it ends, and a held folder is never removed. A folder used in the last hour is only removed if its worktree is gone. A removed folder costs one full build.
 
 Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entries older than 21 days.
 

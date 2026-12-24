@@ -88,6 +88,7 @@ class Install:
         env = {"HOME": str(self.folder), "PATH": os.environ["PATH"], "LANG": "C.UTF-8",
                "WORDPERCH_STATE_DIR": str(self.folder / "db"), "WORDPERCH_ASSETS_DIR": str(self.folder / "assets"),
                "WORDPERCH_PLUGINS_DIR": str(self.folder / "plugins"), "WORDPERCH_WEB_DIR": str(self.web),
+               "WORDPERCH_SHELF_DIR": str(ROOT / "plugins/shelf"),
                "WORDPERCH_KEY_FILE": str(self.folder / "key"), "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
                "WORDPERCH_PORT": str(port), "WORDPERCH_LOCAL_PORT": str(port), "WORDPERCH_KAVITA_URL": self.base,
                "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
