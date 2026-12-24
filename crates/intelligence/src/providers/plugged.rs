@@ -1,7 +1,8 @@
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use wordperch_harness_api::{AccountState, Launch, Model, Problem as Told, ProgramSignIn, Supplied, Task, Values};
+use wordperch_signals::pace::Stage;
 
 use super::formats::{RouterFormat, written_tasks};
 use super::hosting::Hosting;
@@ -110,6 +111,12 @@ fn status_of(state: AccountState) -> AccountStatus {
         AccountState::SignedOut => AccountStatus::SignedOut,
         AccountState::Connected => AccountStatus::Connected,
         AccountState::OtherAccount => AccountStatus::OtherAccount,
+    }
+}
+
+fn took(stage: Stage, begun: Instant) {
+    if let Some(trace) = wordperch_signals::current() {
+        trace.took(stage, begun.elapsed());
     }
 }
 
@@ -253,6 +260,7 @@ impl Inner {
         }
         let quiet = self.rooms.shared(&request.reader);
         let _quiet = quiet.ok_or_else(|| unavailable(format!("{} is in a live conversation", supply.name)))?;
+        let begun = Instant::now();
         let sandbox = self.open(&request.reader, false).await?;
         let mut sandbox = sandbox.ok_or(Failure::new(Problem::SignedOut))?;
         let desk = self.hosting.desk.connect(&self.supplied.id, &mut request).await;
@@ -284,8 +292,11 @@ impl Inner {
         };
         let limit = request.patience(self.times.answer);
         let listener = Listening::to(&request, &sandbox.loaded);
+        took(Stage::Checks, begun);
+        let begun = Instant::now();
         sandbox.configure().await?;
         let run = sandbox.start(format.name, &arguments).await?;
+        took(Stage::Container, begun);
         let answered = harness::answer(&sandbox.loaded, run.driven(), task, limit, &listener).await;
         run.close().await;
         let answer = answered.map_err(|failure| told(&supply.name, &failure))?;
