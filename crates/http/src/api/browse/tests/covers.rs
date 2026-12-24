@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use wordperch_content::cover::{Checked, Verdict};
 use wordperch_content::helper::{Helper, JobResult, Limits, Reply};
 use wordperch_folders_api::{Folders as _, Job};
+use wordperch_library_api::members::Members as _;
 use wordperch_store::now;
 
 use super::linked::Linked;
@@ -130,29 +131,23 @@ async fn a_book_added_to_a_folder_is_checked_too() {
     let root = ada.house.server.config.state.join("library-files");
     fs::create_dir_all(root.join("Attic")).unwrap();
     fs::write(root.join("Attic/orchard.epub"), ORCHARD).unwrap();
-    ada.house
-        .db
-        .execute_batch(
-            "INSERT INTO library_connection(id,base_url) VALUES('member-attic','folder:Attic');
-             INSERT INTO library_member(connection_id,key,name,provider,position,owner_link,added_at)
-             VALUES('member-attic','attic','Attic','folder',2,X'',0);",
-        )
+    let connection = store
+        .write(|tx| <Tested as Services>::LibraryMembers::register(tx, "Attic", "Attic", "folder", now()))
         .unwrap();
     let job = Job {
         root: &root,
-        connection: "member-attic",
+        connection: &connection,
     };
     store
         .write(|tx| <Tested as Services>::Folders::connect(tx, job, "Attic", false))
         .unwrap();
-    assert_eq!(
-        <Tested as Services>::Folders::scan(&store, job, 10, now())
-            .unwrap()
-            .indexed,
-        1
-    );
+    let scanned = <Tested as Services>::Folders::scan(&store, job, 10, now()).unwrap();
+    assert_eq!(scanned.indexed, 1);
     checked(&ada).await;
     ended(&ada, 2).await;
+    let own = "SELECT count(*) FROM server_job WHERE kind='cover_check' AND state='done'
+               AND subject LIKE 'native-folders/%'";
+    assert_eq!(ada.house.count(own), 1, "the folders have a check of their own");
     let without = "SELECT count(*) FROM cover_check c JOIN library_copy l ON l.id=c.copy_id
                    WHERE l.connection_id='native-folders' AND c.verdict='none'";
     assert_eq!(ada.house.count(without), 1, "the orchard has no cover");
