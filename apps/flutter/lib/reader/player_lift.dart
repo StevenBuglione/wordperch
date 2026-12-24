@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/faded_picture.dart';
 import 'artwork.dart';
-import 'held_bar.dart';
+import 'held_shape.dart';
 import 'library_session.dart';
 import 'listening_controls.dart';
 import 'listening_dock.dart';

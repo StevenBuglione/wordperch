@@ -268,7 +268,7 @@ abstract final class GlassForm {
   static const nightMark = (.877, -.067, 1.22), dayMark = (1.134, -.19, 1.22);
   static const firmDayMark = (1.128, -.207, 1.22);
   static const markBlur = 1.8;
-  static const dayLineOver = .28, dayLineFall = .48;
+  static const dayLineOver = .25, dayLineFall = .6;
 
   static double lit(double grey, double upright) =>
       grey + lightAt(upright) * (rim + shine * grey);

@@ -52,6 +52,7 @@ class _PlacePillState extends State<PlacePill> {
   static const _line = 1.25;
   static const _most = 1.35, _side = 16.0;
   final _face = GlobalKey();
+  bool _clear = false;
 
   ReadingSession get r => widget.r;
   bool get _listens => widget.way == ReadingWay.listen;
@@ -148,8 +149,20 @@ class _PlacePillState extends State<PlacePill> {
     _open(_place);
   }
 
+  void _folds(Rect card) {
+    if (_clear || card.overlaps(CornerRoom.of(context).close)) return;
+    _clear = true;
+    const PillOpened(open: false).dispatch(context);
+  }
+
   void _shown(VoidCallback? close) {
-    r.openOver.show(this, open: close != null, close: close ?? () {});
+    _clear = false;
+    r.openOver.show(
+      this,
+      open: close != null,
+      close: close ?? () {},
+      above: true,
+    );
     PillOpened(open: close != null).dispatch(context);
   }
 
@@ -177,6 +190,7 @@ class _PlacePillState extends State<PlacePill> {
         row: row,
         margin: EdgeInsets.symmetric(vertical: _spare(context)),
         shown: _shown,
+        folding: _folds,
         open: _open,
         choose: (_) => widget.contents(),
         bar: (show) => _button(context, words, left, show, row),

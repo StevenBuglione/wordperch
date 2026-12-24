@@ -63,12 +63,15 @@ abstract final class UiSpring {
   static final follow = _spring(120, 0);
   static final lower = _spring(260, 0);
   static final sheet = _spring(440, 0);
+  static final unfold = _spring(350, 0);
   static const touch = SpringDescription(mass: 1, stiffness: 568, damping: 30);
   static const release = SpringDescription(
     mass: 1,
     stiffness: 247,
     damping: 11.8,
   );
+
+  static const sway = SpringDescription(mass: 1, stiffness: 115, damping: 10.6);
 
   static SpringDescription _spring(int milliseconds, double bounce) =>
       SpringDescription.withDurationAndBounce(

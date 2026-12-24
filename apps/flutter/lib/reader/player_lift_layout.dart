@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import 'held_bar.dart' show HeldLift;
+import 'held_shape.dart' show HeldLift;
 import 'listening_layout.dart';
 import 'portrait_dock.dart';
 

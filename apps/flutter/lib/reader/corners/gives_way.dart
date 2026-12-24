@@ -12,7 +12,7 @@ class GivesWay extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: r.openOver,
     builder: (context, child) {
-      final covered = r.openOver.any;
+      final covered = r.openOver.crowds;
       return IgnorePointer(
         ignoring: covered,
         child: AnimatedOpacity(

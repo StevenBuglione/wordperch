@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/hold_menu.dart';
+import '../../ui/menu_source.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../perch/look.dart';
@@ -227,6 +228,23 @@ class PhoneRow extends StatelessWidget {
       tracking: -.12,
       color: tint ?? tone.ink,
     );
+    final shown = text(
+      value ?? '',
+      PhoneType.row,
+      tracking: -.2,
+      color: valueColor ?? quiet,
+    );
+    final choice = menu && trailing != null
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 10,
+            children: [
+              Flexible(child: shown),
+              trailing!,
+            ],
+          )
+        : shown;
+    final joined = menu && (value?.isNotEmpty ?? false);
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -240,12 +258,7 @@ class PhoneRow extends StatelessWidget {
               runSpacing: 2,
               children: [
                 label,
-                text(
-                  value!,
-                  PhoneType.row,
-                  tracking: -.2,
-                  color: valueColor ?? quiet,
-                ),
+                if (menu) MenuLabel(child: choice) else choice,
               ],
             ),
           )
@@ -299,7 +312,10 @@ class PhoneRow extends StatelessWidget {
               children: [
                 if (leading != null) ...[leading!, const SizedBox(width: 14)],
                 Expanded(child: content),
-                if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+                if (trailing != null && !joined) ...[
+                  const SizedBox(width: 10),
+                  trailing!,
+                ],
                 if (forward) ...[
                   const SizedBox(width: 5),
                   ExcludeSemantics(

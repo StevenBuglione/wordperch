@@ -8,6 +8,14 @@ import 'held_card.dart';
 import 'player_motion.dart';
 import 'portrait_dock.dart';
 
+typedef HeldLift = ({
+  Rect frame,
+  Rect jacket,
+  double corner,
+  double carried,
+  double finished,
+});
+
 enum HeldGrowth {
   up,
   down;
