@@ -9,6 +9,7 @@ import 'package:wordperch_playground/reader/adding/card.dart';
 import 'package:wordperch_playground/reader/adding/details.dart';
 import 'package:wordperch_playground/reader/adding/question.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
+import 'package:wordperch_playground/reader/front/seated_cover.dart';
 import 'package:wordperch_playground/reader/front/series_page.dart';
 import 'package:wordperch_playground/reader/front/series_place.dart';
 
@@ -151,6 +152,50 @@ void main() {
           book: 'book-a1',
         )!;
         expect((Offset.zero & _phone).contains(place.center), isTrue);
+      },
+    );
+  });
+
+  testWidgets('nothing flies to a series that can’t show the book yet', (
+    tester,
+  ) async {
+    final door = AddingStandIn(
+      landings: const {
+        'crossing.epub': Landing(title: 'The Winter Crossing', fit: _series),
+      },
+    );
+    await _visit(
+      tester,
+      door,
+      saga: {
+        'books': [
+          for (var i = 1; i < 4; i++)
+            {
+              ...FrontServer.book(i, status: 'finished', percent: 100),
+              'number': i,
+            },
+        ],
+      },
+      (visit) async {
+        await visit.pick(['crossing.epub']);
+        await tester.tap(
+          find.bySemanticsLabel('Added to The Harbour Novels, book 4'),
+        );
+        await tester.pump();
+        expect(SeriesPlace.awaited.value, 'book-a1');
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(find.byType(SeriesFace), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(Overlay).first,
+            matching: find.byWidgetPredicate(
+              (widget) => widget is SeatedCover && widget.book.id == 'book-a1',
+            ),
+          ),
+          findsNothing,
+        );
+        await visit.tour.settle(30);
+        expect(SeriesPlace.awaited.value, isNull);
       },
     );
   });
