@@ -2251,6 +2251,10 @@
     "en": "%1$s needs you to sign in again before you can talk.",
     "es": "%1$s necesita que vuelvas a iniciar sesión antes de hablar."
   },
+  "voiceNotRecognized": {
+    "en": "WordPerch didn’t recognize what %1$s showed, so it stopped the call.",
+    "es": "WordPerch no reconoció lo que mostró %1$s, así que detuvo la llamada."
+  },
   "voiceSignIn": {
     "en": "Sign in",
     "es": "Iniciar sesión"

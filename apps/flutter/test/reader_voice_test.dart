@@ -226,6 +226,19 @@ void main() {
     expect(talk.status(w), contains('Far voice needs you to sign in again'));
     expect(talk.signedOut, 'far-account');
   });
+  testWidgets('a screen nobody knows is told apart from a missing voice', (
+    t,
+  ) async {
+    await ready(t);
+    wire().say({
+      'type': 'denied',
+      'code': 'voice_not_recognized',
+      'reason': 'Unknown',
+    });
+    await t.pump();
+    expect(talk.status(w), contains('didn’t recognize what Home voice showed'));
+    expect(talk.signedOut, isNull);
+  });
   testWidgets('only explicit reconnect reopens, text mode never plays', (
     t,
   ) async {
