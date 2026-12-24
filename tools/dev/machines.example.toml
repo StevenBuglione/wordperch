@@ -15,7 +15,8 @@
 # job_cpus: how many processors one job may use (default: no limit).
 # job_minutes: how long one job may run before it is stopped (default 180).
 # local: true for this computer. It needs no ssh, and dir must be an absolute folder on a disk with room.
-#        Its jobs give way to your own programs.
+#        Its jobs give way to your own programs, and can't reach your session or its containers (needs bwrap).
+# hide: with local, more folders its jobs must not see, such as the data of a server you use.
 # relay: true when the machine has no internet; its HTTPS downloads go through this computer per job.
 # relay_port: the machine's loopback port for that relay (default 18443).
 
@@ -33,6 +34,7 @@ job_cpus = 8
 job_memory = "30G"
 min_free_gb = 100
 dir = "/big/disk/wordperch-builds"
+hide = ["~/wordperch-stable"]
 
 [machines.mac]
 ssh = "you@mac.local"

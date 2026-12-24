@@ -56,6 +56,16 @@ class Limits(unittest.TestCase):
         done = job("cat /sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)/../cpu.weight", local=True)
         self.assertEqual(done.stdout, "20\n")
 
+    def test_jobs_on_this_computer_cannot_reach_its_session_or_hidden_folders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "library.sqlite3").write_text("mine")
+            session = shlex.quote(SESSION["XDG_RUNTIME_DIR"])
+            look = f"ls -A {session} {shlex.quote(tmp)} | grep -v :; systemctl --user is-system-running; podman ps; kill -0 {os.getpid()}"
+            done = job(look, local=True, hide=[tmp])
+            self.assertEqual(done.stdout.strip(), "offline" if "offline" in done.stdout else "")
+            self.assertNotEqual(done.returncode, 0)
+            self.assertEqual(Path(tmp, "library.sqlite3").read_text(), "mine")
+
     def test_this_computer_builds_in_a_copy_and_brings_results_back(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo, big = Path(tmp, "repo"), Path(tmp, "big disk")

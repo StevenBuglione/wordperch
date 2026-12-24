@@ -13,7 +13,9 @@ the command asks for with --role, accept work. A machine with one slot is locked
 A machine with several slots runs that many jobs at once.
 
 This computer can be a builder too: list it with `local = true` and an absolute `dir` on a disk with room. Its jobs run
-in a copy there, never in the worktree, with the same slots and limits.
+in a copy there, never in the worktree, with the same slots and limits. They run in Bubblewrap without your session, its
+containers or the folders listed in `hide`: a WordPerch server started by a test removes its user's WordPerch containers,
+and yours may belong to the server you read with.
 
 On Linux every job runs under a memory and a time limit, so a runaway test is stopped instead of taking the
 machine down. See "Limits on a builder" in docs/contributing/parallel-work.md.
@@ -82,6 +84,23 @@ def place(m):
     return None, str(base)
 
 
+def apart(m, command):
+    """The shell command that runs `command` out of reach of this computer's own session, containers and servers.
+
+    The session folder holds the sockets of Podman, Docker and systemd, so with it gone nothing in the job can reach
+    them, and Bubblewrap's no_new_privs keeps a rootless Podman from starting inside.
+    """
+    session = f"/run/user/{os.getuid()}"
+    hidden = [session, "/run/podman", str(Path.home() / ".local/share/containers"), *m.get("hide", [])]
+    box = ["bwrap", "--die-with-parent", "--unshare-pid", "--dev-bind", "/", "/", "--proc", "/proc",
+           "--unsetenv", "DBUS_SESSION_BUS_ADDRESS", "--unsetenv", "DOCKER_HOST", "--unsetenv", "CONTAINER_HOST"]
+    for folder in hidden:
+        folder = Path(folder).expanduser()
+        if folder.is_dir():
+            box += ["--tmpfs", str(folder)]
+    return shlex.join([*box, "bash", "-c", command])
+
+
 def limited(m, command, tty=False):
     """The shell command that runs `command` under the machine's limits.
 
@@ -90,6 +109,8 @@ def limited(m, command, tty=False):
     job running, so the runaway test fails and the checks after it still report. A Mac has no systemd and runs the
     command as it is. A Linux machine that can't set the limits refuses the job.
     """
+    if m.get("local"):
+        command = apart(m, command)
     memory, minutes = m.get("job_memory", JOB_MEMORY), m.get("job_minutes", JOB_MINUTES)
     scope = ("systemd-run --user --scope --quiet --collect "
              f"--slice={SLICE} -p MemoryMax={shlex.quote(str(memory))} -p MemorySwapMax=0 -p OOMPolicy=continue"
