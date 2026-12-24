@@ -11,6 +11,7 @@ import 'catch_up.dart';
 import 'collections/arrange.dart';
 import 'collections/shelf_index.dart';
 import 'components.dart';
+import 'composer/hub.dart' show ChatHub;
 import 'cover_grid.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
@@ -52,7 +53,7 @@ class DiscoveryView extends StatelessWidget {
   final OpenStudyNote notebook;
   final AskFromBook ask;
   final OpenPassage passage;
-  final TalkAbout? talk;
+  final ChatHub? talk;
   final FocusNode? resume;
   final String? listeningBook;
   final ScrollController? scroll;

@@ -30,6 +30,7 @@ class ReadingCorners extends StatefulWidget {
     this.mark,
     this.reveal,
     this.top,
+    this.covered = false,
     this.bottom,
     this.edge,
     this.tall = false,
@@ -46,6 +47,7 @@ class ReadingCorners extends StatefulWidget {
   final Future<void> Function(BuildContext anchor) more;
   final Places? places;
   final Widget? top, bottom, edge;
+  final bool covered;
 
   @override
   State<ReadingCorners> createState() => _ReadingCornersState();
@@ -136,6 +138,7 @@ class _ReadingCornersState extends State<ReadingCorners>
               room,
               widget.tall ? room.close.center.dy : room.topMiddle,
               widget.top,
+              away: widget.covered,
               width: room.topWidth,
             ),
           },

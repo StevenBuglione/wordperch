@@ -48,8 +48,9 @@ class _ReturnCardState extends State<ReturnCard> {
   @override
   void didUpdateWidget(ReturnCard old) {
     super.didUpdateWidget(old);
-    if (old.book.id == widget.book.id) return;
-    _purposes = const {};
+    final same = old.book.id == widget.book.id;
+    if (same && (old.talk != null || widget.talk == null)) return;
+    if (!same) _purposes = const {};
     unawaited(_voices());
   }
 
@@ -66,7 +67,7 @@ class _ReturnCardState extends State<ReturnCard> {
   }
 
   VoidCallback? _held(BuildContext card) =>
-      _purposes.contains(VoicePurpose.remember)
+      widget.talk != null && _purposes.contains(VoicePurpose.remember)
       ? () => unawaited(
           chooseReturnTalk(
             card,
@@ -103,7 +104,8 @@ class _ReturnCardState extends State<ReturnCard> {
   );
 
   Widget _card(BuildContext context) {
-    final talks = _purposes.contains(VoicePurpose.catchUp);
+    final talks =
+        widget.talk != null && _purposes.contains(VoicePurpose.catchUp);
     final (now, ago) = _said(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(UiEdge.page, 30, UiEdge.page, 0),

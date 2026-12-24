@@ -14,12 +14,12 @@ import '../activity_page.dart';
 import '../collections/arrange.dart';
 import '../collections/shelf_index.dart';
 import '../components.dart';
+import '../composer/hub.dart' show ChatHub;
 import '../cover_grid.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_notice.dart';
 import '../library_session.dart';
-import '../live/talk.dart' show TalkReason;
 import '../on_tv.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
@@ -34,7 +34,6 @@ import 'home_words.dart';
 import 'parts.dart';
 import 'reading_length.dart';
 
-typedef TalkAbout = void Function(CatalogBook book, TalkReason reason);
 typedef OpenPassage = void Function(HomeHighlight mark);
 
 class FrontHome extends StatefulWidget {
@@ -58,7 +57,7 @@ class FrontHome extends StatefulWidget {
   final BookAction details, read, listen;
   final VoidCallback library;
   final OpenPassage passage;
-  final TalkAbout? talk;
+  final ChatHub? talk;
   final Future<void> Function() refresh;
   final ScrollController? scroll;
 
@@ -290,12 +289,17 @@ class _FrontHomeState extends State<FrontHome> {
     if (book == null || returning == null || !home.canRead) return null;
     if (session.offline || !returning.showsAt(DateTime.now())) return null;
     final talk = widget.talk;
-    return ReturnCard(
-      session,
-      book,
-      returning,
-      read: () => widget.read(book),
-      talk: talk == null ? null : (reason) => talk(book, reason),
+    return ListenableBuilder(
+      listenable: Listenable.merge([talk?.live]),
+      builder: (context, _) => ReturnCard(
+        session,
+        book,
+        returning,
+        read: () => widget.read(book),
+        talk: talk == null || !talk.live.mayTalk
+            ? null
+            : (reason) => unawaited(talk.talkAbout(book, reason)),
+      ),
     );
   }
 
