@@ -13,6 +13,7 @@ import 'reading_session.dart';
 class PageFormat {
   PageFormat(BuildContext context, this.r) {
     final d = displayOf(context), look = r.look;
+    final turns = pagesTurn(context, look);
     paragraphGap =
         look.paragraphGap ??
         (d.couch
@@ -20,8 +21,8 @@ class PageFormat {
             : d.mobile
             ? .9
             : .82);
-    continuous = d.couch || !look.paged;
-    columns = !d.couch && look.paged && d.w >= 980 && look.columns == 2 ? 2 : 1;
+    continuous = d.couch || !turns;
+    columns = !d.couch && turns && d.w >= 980 && look.columns == 2 ? 2 : 1;
     final tabletSpread =
         columns == 2 && d.sidePanels && look.get('margins') == null;
     const columnWidth = 525.0, outerMargin = 98.0;
