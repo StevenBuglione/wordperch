@@ -55,7 +55,7 @@ pub(in crate::api) async fn owns<S: Services>(api: &Arc<Api<S>>, parts: &Parts, 
     }
     let reader = reader.to_owned();
     let found = api
-        .db(move |store| store.read(|db| S::AccountsAdminTrust::linked_accounts(db)))
+        .db(move |store| store.read(S::AccountsAdminTrust::linked_accounts))
         .await?;
     Ok(found.contains(&reader))
 }
