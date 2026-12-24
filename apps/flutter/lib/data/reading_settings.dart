@@ -23,6 +23,17 @@ enum ReadingWay {
       values.where((v) => v.key == key).firstOrNull;
 }
 
+enum PageTurn {
+  slide,
+  curl,
+  fade,
+  scroll;
+
+  static PageTurn parse(String? layout, String? turn) => layout != 'pages'
+      ? scroll
+      : values.where((v) => v != scroll && v.name == turn).firstOrNull ?? slide;
+}
+
 enum Appearance {
   dark('DARK', 'Dark'),
   paper('PAPER', 'Paper'),
@@ -56,6 +67,7 @@ class ReadingSettings {
     'hyphens',
     'margins',
     'layout',
+    'turn',
     'columns',
     'justify',
     'dropCaps',
@@ -341,7 +353,13 @@ class ReadingSettings {
     return n != null && n >= low && n <= high ? n : null;
   }
 
-  bool get paged => get('layout') == 'pages';
+  PageTurn get turn => PageTurn.parse(get('layout'), get('turn'));
+  bool get paged => turn != PageTurn.scroll;
+  void chooseTurn(PageTurn choice) {
+    set('layout', choice == PageTurn.scroll ? 'scroll' : 'pages');
+    if (choice != PageTurn.scroll) set('turn', choice.name);
+  }
+
   int get columns => _number('columns', 1, 2, 2);
   double get tvMeasure {
     final margins = get('margins');
@@ -362,9 +380,9 @@ class ReadingSettings {
     _ => phone ? 680 : 650,
   };
   double pageMargin(bool phone) => switch (get('margins')) {
-    'wide' => phone ? 40 : 72,
-    'narrow' => phone ? 16 : 24,
-    _ => inset(phone ? 26 : 40),
+    'wide' => phone ? 56 : 72,
+    'narrow' => 24,
+    _ => inset(40),
   };
   double get scale => _decimal('textScale', .5, 2, 1);
   double get spacing => switch (get('spacing')) {

@@ -568,6 +568,11 @@ class ReadingSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  void chooseTurn(PageTurn choice) {
+    look.chooseTurn(choice);
+    notifyListeners();
+  }
+
   void defaults({bool promote = false}) {
     look.reset(promote: promote);
     unawaited(_loadFont());
