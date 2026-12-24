@@ -530,6 +530,7 @@ impl ReaderProviders {
                     settling.settle(Outcome::Refused);
                 }
                 tracing::debug!(provider = self.id(), %failure, "a reader's task failed");
+                crate::harness::warn_of_the_image(self.id(), failure.detail.as_deref());
                 if let Some(trace) = &trace {
                     crate::harness::supply(trace, failure.detail.as_deref());
                 }

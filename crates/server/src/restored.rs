@@ -47,16 +47,20 @@ pub(crate) fn words(restored: &Restored) -> Vec<String> {
     words
 }
 
+fn log(restored: &Restored) {
+    let AfterRestore { come_back, missing } = &restored.plugins;
+    tracing::info!(plugins = ?come_back, "plugins the backup used and this server has");
+    if !missing.is_empty() {
+        tracing::warn!(plugins = ?missing, "this server doesn't have these plugins; install them under Plugins");
+    }
+    if restored.copies_stopped {
+        tracing::warn!("backups aren't being copied to storage; set copying up again under Backups");
+    }
+}
+
 pub(crate) fn note_in_the_log(state: &Path) {
     match note(state) {
-        Ok(found) => {
-            let told = words(&found).join(" ");
-            if found.plugins.missing.is_empty() {
-                tracing::info!("{told}");
-            } else {
-                tracing::warn!("{told}");
-            }
-        }
+        Ok(restored) => log(&restored),
         Err(error) => tracing::warn!(%error, "plugins the backup used may need installing again under Plugins"),
     }
 }

@@ -59,6 +59,8 @@ pub struct PluginPlayer {
     pub source: Arc<dyn Source>,
 }
 
+pub type NextChange = std::pin::Pin<Box<dyn Future<Output = Option<u64>> + Send>>;
+
 pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     type Running: Running;
     type Provider: wordperch_library_provider_api::LibraryProvider + Clone + std::fmt::Debug + 'static;
@@ -81,6 +83,8 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     fn reconcile(&self) -> impl Future<Output = Result<Vec<PluginInfo>, HostError<D::Failure>>> + Send;
 
     fn watch(&self);
+
+    fn next_change(&self, seen: Option<u64>) -> NextChange;
 
     fn close(&self) -> impl Future<Output = ()> + Send;
 

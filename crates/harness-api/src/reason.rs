@@ -58,7 +58,7 @@ const PROGRAM_TOOLS: [&str; 36] = [
     "write_to_file",
 ];
 
-pub const REASONS: [(&str, &str); 107] = [
+pub const REASONS: [(&str, &str); 114] = [
     ("started with more than WordPerch allows", OPEN),
     ("sent something WordPerch doesn't know", "unknown_form"),
     ("sent something before it said how it started", "too_early"),
@@ -178,7 +178,21 @@ pub const REASONS: [(&str, &str); 107] = [
     ("voice connection timed out", "connection_failed"),
     ("voice connection dropped", "connection_closed"),
     ("voice connection closed", "connection_closed"),
+    (
+        "The image was built from a recipe this server no longer trusts",
+        "image_untrusted",
+    ),
+    ("The image is no longer on this server", "image_missing"),
+    ("There is no image of ", "image_missing"),
+    ("The image on the engine is not the one recorded", "image_changed"),
+    ("The image's labels don't match what it was built from", "image_changed"),
+    ("The image is not labelled as ", "image_changed"),
+    ("The image of ", "image_unrecorded"),
 ];
+
+pub fn of_the_image(reason: &str) -> bool {
+    reason.starts_with("image_")
+}
 
 fn named(sentence: &str) -> Option<&'static str> {
     let plain = sentence.split(": ").next().unwrap_or(sentence);
@@ -231,6 +245,28 @@ mod tests {
         ] {
             assert_eq!(reason(detail), name, "{detail}");
         }
+    }
+
+    #[test]
+    fn every_way_an_image_is_refused_has_a_name() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let source = std::fs::read_to_string(root.join("crates/agents/src/images.rs")).unwrap();
+        let (_, verify) = source.split_once("async fn verify(").unwrap();
+        let (verify, _) = verify.split_once("async fn prune(").unwrap();
+        let said: Vec<&str> = verify
+            .split('"')
+            .filter(|words| words.starts_with("The image"))
+            .collect();
+        assert!(said.len() > 4, "{said:?}");
+        for words in said {
+            assert!(of_the_image(reason(words)), "{words}");
+        }
+        assert_eq!(reason("There is no image of claude yet"), "image_missing");
+        assert_eq!(
+            reason("The image of claude has no build record. Update it from Admin"),
+            "image_unrecorded"
+        );
+        assert!(!of_the_image(reason("refused the key")));
     }
 
     #[test]
