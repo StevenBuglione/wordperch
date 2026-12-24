@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use wordperch_core::numeric::Approx as _;
+use wordperch_core::numeric::Saturate as _;
 use wordperch_library_api::fitting::{Numbers, Shelf};
 
 const WIDEST_GAP: usize = 50;
@@ -45,5 +45,5 @@ pub(super) fn numbers(shelf: &Shelf, series: &str) -> Numbers {
 }
 
 fn whole(number: f64) -> Option<i64> {
-    (number.fract().abs() < f64::EPSILON && number.abs() < 1_000_000.0).then(|| number.approx())
+    (number.fract().abs() < f64::EPSILON && number.abs() < 1_000_000.0).then(|| number.saturate())
 }

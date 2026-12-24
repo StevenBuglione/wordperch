@@ -74,9 +74,8 @@ pub(super) fn alike(a: &str, b: &str) -> Option<Alike> {
         return Some(Alike::Same);
     }
     let ((main_a, rest_a), (main_b, rest_b)) = (halves(a), halves(b));
-    let rest = match (rest_a, rest_b) {
-        (Some(rest), None) | (None, Some(rest)) => rest,
-        _ => return None,
+    let ((Some(rest), None) | (None, Some(rest))) = (rest_a, rest_b) else {
+        return None;
     };
     (title_key(main_a) == title_key(main_b) && !tells_books_apart(rest)).then_some(Alike::WithoutSubtitle)
 }
