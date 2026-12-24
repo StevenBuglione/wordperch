@@ -91,6 +91,7 @@ if [[ -n $letters ]]; then
   sed -i "s/@LETTERS@/$edition/" "$out_tmp/flutter_bootstrap.js" "$out_tmp/sw.js"
   grep -Fq "letters/$edition/" "$out_tmp/flutter_bootstrap.js" && grep -Fq "letters/$edition/" "$out_tmp/sw.js"
 fi
+python3 tool/openings.py "$out_tmp"
 WORDPERCH_GZIP_CACHE="$cache_root/.gz-cache" python3 tool/offline_shell.py "$out_tmp"
 rm -rf "build/$output.previous"
 if test -d "build/$output"; then mv "build/$output" "build/$output.previous"; fi

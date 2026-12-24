@@ -53,7 +53,8 @@ class _PerchArtState extends State<PerchArt> {
   bool _watched = true, _foreground = true;
 
   PerchDirector get director => widget.director;
-  bool get _running => _watched && _foreground && !director.still;
+  bool get _running =>
+      _watched && _foreground && !director.still && !director.waiting;
 
   @override
   void initState() {

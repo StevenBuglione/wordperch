@@ -50,17 +50,30 @@
     html.paper #opening, html.paper #recovery { background: #F4F1EA; color: #1D1B18; }
     html.contrast #opening, html.contrast #recovery { background: #000; color: #fff; }
     html.installed:not(.paper) #opening, html.installed:not(.paper) #recovery { background: #151518; }
-    #opening { box-sizing: border-box; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
-      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-      font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #A1A1A6; pointer-events: none; }
-    html.paper #opening { color: #5B554E; }
-    html.contrast #opening { color: #B9B9BC; }
-    #opening .mark { font: 600 28px/1 Georgia, "Times New Roman", serif; color: #F5F5F7; letter-spacing: -0.01em; }
-    html.paper #opening .mark { color: #1D1B18; }
-    #opening .bar { width: 120px; height: 3px; border-radius: 2px; background: rgba(142,142,147,.25); overflow: hidden; }
-    #opening .bar::after { content: ""; display: block; width: 40%; height: 100%; background: #A1A1A6; border-radius: 2px; animation: wp-load 1.1s ease-in-out infinite; }
-    @media (prefers-reduced-motion: reduce) { #opening .bar::after { animation: none; width: 100%; } }
-    @keyframes wp-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    #opening { overflow: hidden; pointer-events: none; }
+    #opening > *, #opening .stage > * { position: absolute; }
+    #opening canvas { inset: 0; width: 100%; height: 100%; }
+    #opening .stage { left: 0; top: 0; width: 0; height: 0; }
+    #opening svg { left: -198.66px; top: -201.74px; width: 397.32px; height: 233.31px; overflow: visible; transform-origin: 198.66px 201.74px; }
+    #opening .light { left: -330px; top: -420px; width: 660px; height: 720px;
+      background: radial-gradient(closest-side, var(--glow), var(--glow2) 40%, transparent) 0 0, radial-gradient(190px 88px at 330px 414px, var(--heart), var(--heart2) 42%, transparent) 0 0; }
+    #opening { --glow: rgb(246 178 80 / .09); --glow2: rgb(246 178 80 / .04); --heart: rgb(255 214 130 / .2); --heart2: rgb(255 214 130 / .08); --track: rgb(255 255 255 / .14); --fill: #f6c35c; }
+    html.paper #opening { --glow: rgb(255 196 84 / .15); --glow2: rgb(255 196 84 / .06); --heart: rgb(255 184 56 / .22); --heart2: rgb(255 184 56 / .09); --track: rgb(60 60 67 / .16); --fill: #d9932f; }
+    /* The settled light, rays and letters of the sign-in page, for the picture the page draws alone. */
+    #opening { --lamp: 246 178 80; --lamp-share: .24; --core: 255 214 130; --core-share: .32; --ray: 255 206 120; --ink: #ffe3a0; --halo: 0 0 7px rgb(255 180 70 / .75);
+      --b0: #f7f6f7; --b1: #fff; --b2: #e7e6e8; --b3: #f0eff0; --b4: #d9d8db; --b5: #f8f7f7; }
+    html.paper #opening { --lamp: 255 196 84; --lamp-share: .36; --core: 255 184 56; --core-share: .3; --ray: 255 178 50; --ink: #a86a12; --halo: none;
+      --b0: #2b2b30; --b1: #1f1f22; --b2: #1c1c1e; --b3: #19191b; --b4: #141416; --b5: #121214; }
+    #opening .more { background: radial-gradient(330px 360px at 330px 360px, rgb(var(--lamp) / var(--lamp-share)), rgb(var(--lamp) / calc(var(--lamp-share) * .8)) 18%, rgb(var(--lamp) / calc(var(--lamp-share) * .42)) 40%, rgb(var(--lamp) / calc(var(--lamp-share) * .14)) 65%, rgb(var(--lamp) / calc(var(--lamp-share) * .03)) 85%, transparent) 0 0,
+        radial-gradient(190px 88px at 330px 414px, rgb(var(--core) / var(--core-share)), rgb(var(--core) / calc(var(--core-share) * .8)) 18%, rgb(var(--core) / calc(var(--core-share) * .42)) 40%, rgb(var(--core) / calc(var(--core-share) * .14)) 65%, transparent) 0 0; }
+    #opening .rays { left: -548px; top: -558px; width: 1096px; height: 548px; transform-origin: 50% 100%; }
+    #opening .rays i { position: absolute; inset: 0; -webkit-mask: radial-gradient(548px 548px at 50% 100%, #000 2%, rgb(0 0 0 / .4) 46%, transparent 82%); mask: radial-gradient(548px 548px at 50% 100%, #000 2%, rgb(0 0 0 / .4) 46%, transparent 82%); }
+    #opening .motes b { position: absolute; font: 500 17px/1 Georgia, 'Times New Roman', serif; color: var(--ink); text-shadow: var(--halo); }
+    #opening .bird, #opening .line, #opening .more, #opening .rays, #opening .motes { opacity: 0; }
+    #opening .line { scroll-margin-top: env(safe-area-inset-top); left: 50%; width: 132px; height: 3px; margin-left: -66px; border-radius: 2px; background: var(--track); overflow: hidden; }
+    #opening .line i { display: block; height: 100%; border-radius: 2px; background: var(--fill); transform: translateX(-100%); transition: transform .5s ease-out; }
+    #opening .words { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    @media (prefers-reduced-motion: reduce) { #opening .line i { transition: none; } }
     #recovery[open] { box-sizing: border-box; border: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
       padding: calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right))
         calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); overflow: auto; text-align: center; font: 400 16px/1.45 system-ui, sans-serif; }
@@ -142,7 +155,262 @@
   </script>
 </head>
 <body>
-  <div id="opening" role="status" aria-label="Loading WordPerch"><div class="mark">WordPerch</div><div class="bar"></div></div>
+  <div id="opening">
+    <div class="stage" aria-hidden="true">
+      <div class="light"></div><div class="light more"></div><div class="rays"><i></i></div><div class="rays"><i></i></div><div class="motes"></div>
+      <svg class="left" viewBox="0 250 1032 606"><defs><linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="151" y1="728" x2="871" y2="669"><stop stop-color="#cc8730"/><stop offset=".13" stop-color="#f4b449"/><stop offset=".23" stop-color="#fff29d"/><stop offset=".35" stop-color="#ffd36b"/><stop offset=".48" stop-color="#e7aa43"/><stop offset=".67" stop-color="#ecb04a"/><stop offset=".8" stop-color="#fff199"/><stop offset=".91" stop-color="#ffce62"/><stop offset="1" stop-color="#d39034"/></linearGradient></defs><path fill="url(#gold)" d="M151 728C223 611 426 605 516 748L516 774C469 686 285 662 151 728Z"/></svg>
+      <svg class="right" viewBox="0 250 1032 606"><path fill="url(#gold)" d="M516 748C586 613 790 599 871 727C740 663 567 685 516 774Z"/></svg>
+      <svg class="bird" viewBox="0 250 1032 606"><defs><linearGradient id="plume" gradientUnits="userSpaceOnUse" x1="360" y1="307" x2="688" y2="642"><stop style="stop-color:var(--b0)"/><stop offset=".34" style="stop-color:var(--b1)"/><stop offset=".56" style="stop-color:var(--b2)"/><stop offset=".73" style="stop-color:var(--b3)"/><stop offset=".93" style="stop-color:var(--b4)"/><stop offset="1" style="stop-color:var(--b5)"/></linearGradient></defs><path fill="url(#plume)" fill-rule="evenodd" d="M280 601C325 503 429 462 487 406C538 356 553 301 600 280C643 259 679 278 709 304C713 308 743 314 765 320C704 332 685 369 686 418C691 509 641 583 549 615C540 618 537 621 533 635C524 671 520 708 516 749C510 708 507 671 498 635C494 623 489 620 477 620L422 620C531 576 611 526 616 425C582 505 509 529 442 540C381 549 325 568 280 601ZM646 320C646 300 676 300 676 320C676 341 646 341 646 320Z"/><path class="wing" fill="url(#plume)" d="M650 450C625 330 520 185 322 92C332 140 340 172 356 205C326 192 300 188 270 190C298 238 322 266 352 292C330 290 308 294 286 304C350 400 455 500 560 524C615 534 655 500 650 450Z"/></svg>
+    </div>
+    <canvas aria-hidden="true"></canvas>
+    <div class="line" aria-hidden="true"><i></i></div>
+    <div class="words" role="status">WordPerch is opening</div>
+  </div>
+  <script>
+    // The opening. The book is drawn by the page itself at once. A worker then plays one of the scenes over it, so the
+    // app's start can't hold it up. The page's own bird lands on the book instead where that isn't possible, where the
+    // scene stood still last time, and in a shorter way where the app was ready before a scene could be told.
+    window.wordperchOpening = (() => {
+      const names = @OPENINGS@, sizes = @SIZES@;
+      const root = document.getElementById('opening'), part = name => root.querySelector(name);
+      const stage = part('.stage'), left = part('.left'), right = part('.right'), bird = part('.bird'), canvas = part('canvas'), line = part('.line');
+      const stored = name => { try { return localStorage.getItem('wordperch.' + name); } catch (_) { return null; } };
+      // After a graphics problem the app draws without the graphics chip. The opening leaves it all the time there is.
+      let plain = false;
+      try { plain = sessionStorage.getItem('wordperch.compatible') === '1'; } catch (_) { /* The app decides alone. */ }
+      const still = plain || matchMedia('(prefers-reduced-motion: reduce)').matches || stored('a11y.motion') === 'on';
+      const paper = document.documentElement.classList.contains('paper'), rayShare = paper ? .63 : 1, began = performance.timeOrigin + performance.now();
+      const END = 1.5, CALM = 3.4, waits = 1, SHORT = .6;
+      let off = waits;
+      // What the last visit was like: the seconds until the app was ready, how long the scene stood still, and how many
+      // visits have gone without a scene since. A first visit loads far more, so it is remembered apart.
+      const visit = navigator.serviceWorker?.controller ? 'again' : 'first';
+      let known = {};
+      try { known = JSON.parse(stored('opening')) || {}; } catch (_) { /* Start afresh. */ }
+      const past = known[visit] || {};
+      const remember = facts => {
+        try { localStorage.setItem('wordperch.opening', JSON.stringify({ ...known, [visit]: Object.assign(past, facts) })); } catch (_) { /* Nothing is remembered. */ }
+      };
+      const quick = past.ready < 1;
+      const stuck = !quick && past.still > .1 && (past.without || 0) < 8;
+      let away = document.hidden;
+      addEventListener('visibilitychange', () => { away = true; }, { once: true });
+      const { min, max, exp, cos, sin, ceil, random } = Math;
+      const elapsed = () => (performance.timeOrigin + performance.now() - began) / 1000;
+      let worker, played = null, late = 0, gone = false, report = null;
+      const steps = [], own = [], lit = [part('.more'), ...root.querySelectorAll('.rays'), part('.motes')];
+      let endsAt = null, playing = false;
+      const ending = () => endsAt ?? (playing ? late : off) + END;
+      // Lets what is left of the scene pass in this many seconds.
+      function hurry(within) {
+        const left = ending() - elapsed();
+        if (still || left <= within) return;
+        endsAt = elapsed() + within;
+        if (playing) worker?.postMessage({ within });
+        else for (const move of own) move.updatePlaybackRate(move.playbackRate * left / within);
+      }
+      addEventListener('flutter-first-frame', () => hurry(.45), { once: true });
+      let over;
+      const done = new Promise(resolve => { over = resolve; });
+
+      // Where the sign-in page puts its book on a phone held upright, and the middle of any other window.
+      function seat() {
+        const wide = innerWidth, tall = innerHeight, probe = getComputedStyle(line);
+        if (wide < 600 && tall > wide) {
+          const top = parseFloat(probe.scrollMarginTop) || 0, art = max(top + 110, tall * 414 / 852);
+          const scale = min(max(.85, min(1.15, wide / 393)), max(.3, (art - top - 8) / 230));
+          return { x: wide / 2, y: art - max(20, 40 * scale), scale, wide, tall, dots: min(3, devicePixelRatio || 1) };
+        }
+        return { x: wide / 2, y: tall * .56, scale: max(.6, min(1.35, tall / 720)), wide, tall, dots: min(2, devicePixelRatio || 1) };
+      }
+      function settle() {
+        const place = seat();
+        stage.style.transform = `translate(${place.x}px, ${place.y}px) scale(${place.scale})`;
+        line.style.top = place.y + 58 * place.scale + 'px';
+        worker?.postMessage({ place });
+        return place;
+      }
+
+      // Never the same scene twice in a row, and all of them before one comes back.
+      function choose() {
+        const mixed = all => { for (let i = all.length; i > 1;) { const j = random() * i-- | 0; [all[i], all[j]] = [all[j], all[i]]; } return all; };
+        const [last, ...waiting] = (stored('openings') || '').split(',').filter(name => names.includes(name));
+        let order = waiting;
+        if (!last) order = [names[0], ...mixed(names.slice(1))];
+        else if (!waiting.length) {
+          order = mixed([...names]);
+          if (order[0] === last && order.length > 1) order.push(order.shift());
+        }
+        try { localStorage.setItem('wordperch.openings', order.join(',')); } catch (_) { return names[random() * names.length | 0]; }
+        return order[0];
+      }
+
+      const place = settle();
+      addEventListener('resize', settle);
+      // The thirteen rays of the sign-in page and some of its letters, from the same steady numbers.
+      const from = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647, beam = from(21), sown = from(103958108);
+      const rays = Array.from({ length: 13 }, (_, i) => {
+        const at = 180 + (-1.12 + 2.24 * (i + .5) / 13 + (beam() - .5) * .12) * 180 / Math.PI, wide = (.035 + beam() * .07) * 180 / Math.PI;
+        beam();
+        const shown = (.05 + beam() * .05) * 5;
+        return `rgb(var(--ray) / 0) ${at - wide}deg, rgb(var(--ray) / ${shown}) ${at}deg, rgb(var(--ray) / 0) ${at + wide}deg`;
+      });
+      const settled = [1, .5, .34, 1];
+      lit.slice(1, 3).forEach((ray, i) => {
+        ray.firstChild.style.background = `conic-gradient(from 180deg at 50% 100%, ${rays.join(', ')})`;
+        if (!still) ray.animate([{ transform: `rotate(${i ? 3 : -2.6}deg)` }, { transform: `rotate(${i ? -3 : 2.6}deg)` }], { duration: 7400 + i * 2600, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
+      });
+      for (let i = 0; i < 14; i++) {
+        const mote = document.createElement('b'), x = (i % 2 ? 1 : -1) * (46 + 112 * sown()), size = .7 + sown() * .7, tall = 210 + sown() * 130, turn = sown() * 50 - 25;
+        mote.textContent = 'itwasthebestof'[i];
+        lit[3].append(mote);
+        const at = p => `translate(${x * (.8 + .25 * p)}px, ${-60 - tall * p}px) rotate(${turn * (1 - p)}deg) scale(${size * (1 - .28 * p)})`;
+        const drift = mote.animate([0, .12, .3, .6, 1].map((p, n) => ({ offset: p, transform: at(p), opacity: [0, .6, .85, .6, 0][n] })), { duration: 6000 + sown() * 5000, iterations: Infinity });
+        drift.currentTime = sown() * 11000;
+        if (still) drift.pause();
+      }
+      if (still) {
+        bird.style.opacity = 1;
+        lit.forEach((light, i) => { light.style.opacity = settled[i] * (i === 1 || i === 2 ? rayShare : 1); });
+        bird.lastElementChild.remove();
+      } else {
+        const turns = (count, frame) => Array.from({ length: count + 1 }, (_, i) => frame(i / count));
+        const smooth = t => t * t * (3 - 2 * t), hold = { fill: 'both' };
+        for (const [page, side] of [[left, 1], [right, -1]]) {
+          page.animate(turns(20, u => {
+            const t = u * .9, angle = (1 - (1 - exp(-8.05 * (t + .04)) * cos(10.85 * (t + .04)))) * 1.34 * side;
+            return { transform: `rotate(${angle}rad) scale(${1 - .28 * (1 - min(1, t / .5)) ** 3})` };
+          }), { duration: quick ? 520 : 900, ...hold });
+          page.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, ...hold });
+        }
+        const flight = { duration: quick ? 480 : 940, delay: waits * 1000, ...hold };
+        // The light swells as the bird touches the book, then settles.
+        lit.forEach((light, i) => {
+          const beams = i === 1 || i === 2, rest = settled[i] * (beams ? rayShare : 1);
+          own.push(light.animate([{ opacity: 0 }, { opacity: 0, offset: i === 3 ? .4 : .2 }, { opacity: beams ? min(1, rest * 1.7) : rest, offset: .62 }, { opacity: rest }], { ...flight, duration: flight.duration * 1.6, easing: 'ease-in-out' }));
+        });
+        own.push(quick ? bird.animate(turns(16, u => {
+          const m = (1 - u) ** 2.6;
+          return { opacity: min(1, u * 3.2), transform: `translate(${-26 * m}px, ${-46 * m}px) rotate(${.1 * m}rad) scale(${1 - .06 * m})` };
+        }), flight) : bird.animate(turns(24, u => {
+          const e = 1 - (1 - u) ** 1.75, m = 1 - e;
+          return { opacity: min(1, u * 5), transform: `translate(${-262 * m ** 3 - 558 * m * m * e - 186 * m * e * e}px, ${-196 * m ** 3 - 186 * m * m * e - 252 * m * e * e}px) ` +
+            `rotate(${.2 * m - .3 * exp(-(((u - .78) / .14) ** 2))}rad) scale(${.52 + .48 * smooth(e)})` };
+        }), flight));
+        bird.lastElementChild.style.cssText = 'transform-box: view-box; transform-origin: 612px 482px';
+        // Three beats and a fold. A short visit has time for the fold alone.
+        const wing = u => quick ? { transform: `scaleY(${.85 - .75 * smooth(min(1, u * 1.25))})`, opacity: 1 - smooth(max(0, u * 2 - 1)) }
+          : { transform: `scaleY(${u < .8 ? .2 + .8 * cos(u * 25) : 1 - (u - .8) * 4.5})`, opacity: u < .85 ? 1 : (1 - u) / .15 };
+        own.push(bird.lastElementChild.animate(turns(40, wing), { ...flight, duration: flight.duration * (quick ? .9 : 1.32) }));
+        // Without a worker there is nothing to wait for.
+        const alone = () => {
+          const was = playing;
+          worker = played = null;
+          playing = false;
+          canvas.remove();
+          if (was) for (const move of own) { move.play(); move.finish(); }
+          if (was || gone || elapsed() >= waits) return;
+          off = elapsed();
+          if (quick) endsAt = off + SHORT;
+          for (const move of own) move.currentTime = waits * 1000;
+        };
+        part('.light').animate([{ opacity: 1 }, { opacity: .84 }, { opacity: 1 }], { duration: 4800, iterations: Infinity });
+        try {
+          if (names.length && !quick && !stuck && canvas.transferControlToOffscreen && new OffscreenCanvas(1, 1).getContext) {
+            played = choose();
+            const ground = getComputedStyle(root).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(v => v / 255);
+            worker = new Worker('opening/' + played + '.js');
+            worker.onmessage = ({ data }) => {
+              // A canvas's first picture has to come through this thread, so the scene begins when this thread says so.
+              // Once the page's own bird has taken off, the scene waits until it has landed.
+              if (data.ready && !gone) {
+                const missed = max(0, waits + 1.3 - elapsed());
+                if (elapsed() < waits) {
+                  late = max(0, elapsed() - .16);
+                  playing = true;
+                  for (const move of own) move.cancel();
+                  worker.postMessage({ from: min(elapsed(), .16) });
+                  if (endsAt !== null) { endsAt = null; hurry(.45); }
+                } else setTimeout(() => { if (!gone) worker?.postMessage({ from: max(END, elapsed() - waits) }); }, missed * 1000);
+              }
+              if (data.closed) {
+                report = data;
+                worker = null;
+                if (!data.problem && data.still !== null && !away) remember({ still: data.still, without: 0 });
+                if (data.problem) alone();
+              }
+            };
+            worker.onerror = event => { event.preventDefault(); alone(); };
+            const surface = canvas.transferControlToOffscreen();
+            worker.postMessage({ canvas: surface, place, began, ground, dark: !paper }, [surface]);
+          } else alone();
+        } catch (_) { worker?.terminate(); alone(); }
+      }
+
+      // Real progress, shown only when the wait is long enough to wonder about: bytes of the app and its engine.
+      const loaded = {};
+      const progress = () => {
+        const all = Object.keys(loaded).reduce((sum, name) => sum + sizes[name], 0);
+        const whole = Math.max(all, sizes['main.dart.wasm'] || 0);
+        return whole ? min(1, Object.values(loaded).reduce((sum, n) => sum + n, 0) / whole) : 0;
+      };
+      const fill = setInterval(() => { line.firstElementChild.style.transform = `translateX(${progress() * 100 - 100}%)`; }, 250);
+      const slow = setTimeout(() => line.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: 'forwards' }), 2200);
+      const fetched = window.fetch;
+      if (!navigator.serviceWorker?.controller) {
+        window.fetch = async (...request) => {
+          const answer = await fetched(...request), name = Object.keys(sizes).find(name => answer.url.endsWith('/' + name));
+          if (name && answer.body) {
+            loaded[name] = 0;
+            const reader = answer.clone().body.getReader(), read = ({ done, value }) => {
+              if (done) return;
+              loaded[name] += value.length;
+              return reader.read().then(read);
+            };
+            reader.read().then(read).catch(() => {});
+          }
+          return answer;
+        };
+      }
+
+      return {
+        // Settles once the opening is gone and the page belongs to the app.
+        done,
+        // The sign-in page's clock at this moment, so its picture goes on from this one.
+        clock: () => still ? CALM : max(0, CALM + elapsed() - ending()),
+        // The app says at its start that it will end the opening itself.
+        held: false,
+        // Drawn without the graphics chip, where every moving picture takes time from the reader.
+        plain,
+        hold() { this.held = true; },
+        warmed(step, ms) { steps.push([step, ms]); },
+        // Lets the page through at once, wherever the scene is, and the reader can be used from the first moment.
+        // `whole` lets the scene come to its end first, for the sign-in page, which goes on from there.
+        finish(whole = false) {
+          if (gone) return Promise.resolve();
+          gone = true;
+          clearInterval(fill);
+          clearTimeout(slow);
+          window.fetch = fetched;
+          if (!away) remember({ ready: elapsed(), without: played ? 0 : (past.without || 0) + 1 });
+          const fade = still ? 80 : 120, left = still || !whole ? 0 : max(0, ending() - elapsed());
+          hurry(whole ? .3 : fade / 1000);
+          return new Promise(settled => {
+            const end = () => {
+              root.remove();
+              removeEventListener('resize', settle);
+              worker?.postMessage({ stop: true });
+              over();
+              settled();
+            };
+            const leaving = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, delay: max(0, min(left, .3) * 1000 - fade), easing: 'ease-in-out', fill: 'both' });
+            leaving.finished.then(end, end);
+          });
+        },
+        get report() { return { played, late, still, quick, stuck, steps, ...report }; },
+      };
+    })();
+  </script>
   <dialog id="recovery" role="alertdialog" aria-labelledby="problem" aria-describedby="detail" oncancel="event.preventDefault()">
     <h1 id="problem">WordPerch couldn’t open</h1>
     <p id="detail">Check your connection and try again. If this keeps happening, close other tabs and reopen WordPerch.</p>
