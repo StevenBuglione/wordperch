@@ -320,8 +320,7 @@ class _GuideTransport extends StatelessWidget {
                       text(
                         book.title,
                         short ? 20 : 22,
-                        book: true,
-                        weight: FontWeight.w500,
+                        label: true,
                         lines: 1,
                         align: TextAlign.center,
                         height: 1.2,

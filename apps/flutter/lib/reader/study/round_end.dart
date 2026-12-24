@@ -126,7 +126,7 @@ class _RoundEndState extends State<RoundEnd> {
                       score,
                       tv ? 56 : 38,
                       phone: PhoneText.page,
-                      book: true,
+                      label: true,
                     ),
                   ),
                 ),
@@ -189,7 +189,7 @@ class _RoundEndState extends State<RoundEnd> {
             text(
               context.words.studyQuizAllCorrect,
               tv ? 34 : 24,
-              book: true,
+              label: true,
               phone: PhoneText.heading,
             )
           else ...[

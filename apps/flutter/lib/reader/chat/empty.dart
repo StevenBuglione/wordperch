@@ -59,7 +59,7 @@ class EmptyChat extends StatelessWidget {
               title,
               tv ? 52 : 38,
               phone: PhoneText.page,
-              book: true,
+              label: true,
               align: TextAlign.center,
               height: 1.12,
               lines: 3,

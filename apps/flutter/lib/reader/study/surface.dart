@@ -421,7 +421,7 @@ class _StudySurfaceState extends State<StudySurface> {
           text(
             context.words.clientContinueYourQuiz,
             tv ? 35 : 24,
-            book: true,
+            label: true,
             phone: PhoneText.heading,
           ),
           gap(12),
@@ -456,7 +456,7 @@ class _StudySurfaceState extends State<StudySurface> {
           text(
             context.words.studyFallbackTitle,
             tv ? 34 : 23,
-            book: true,
+            label: true,
             phone: PhoneText.lead,
           ),
           gap(12),

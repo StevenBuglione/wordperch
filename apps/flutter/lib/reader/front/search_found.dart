@@ -266,18 +266,15 @@ class _BestGroup extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (author)
-                  WrittenName(group.name, PhoneText.heading.size)
-                else
-                  WholeWords(
-                    group.name,
-                    PhoneText.heading.size,
-                    room: pageRoom(context, giantText(context) ? 36 : 168),
-                    weight: FontWeight.w700,
-                    tracking: -.65,
-                    height: 1.1,
-                    lines: 4,
-                  ),
+                WholeWords(
+                  group.name,
+                  PhoneText.heading.size,
+                  room: pageRoom(context, giantText(context) ? 36 : 168),
+                  weight: FontWeight.w700,
+                  tracking: -.65,
+                  height: 1.1,
+                  lines: 4,
+                ),
                 gap(5),
                 text(
                   standing,

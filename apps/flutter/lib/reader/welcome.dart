@@ -113,7 +113,7 @@ List<Widget> _choices(BuildContext context, String label, bool short) => [
     child: text(
       label,
       short ? 28 : 40,
-      book: true,
+      label: true,
       height: 1.1,
       phone: short ? null : PhoneText.page,
     ),

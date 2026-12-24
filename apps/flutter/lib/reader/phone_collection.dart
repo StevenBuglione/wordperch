@@ -263,7 +263,13 @@ class PhoneCollectionHeading extends StatelessWidget {
           ],
           if (group.summary case final String about when about.isNotEmpty) ...[
             gap(18),
-            text(about, 19, book: true, height: 1.45, phone: PhoneText.body),
+            text(
+              about,
+              19,
+              book: !displayOf(context).mobile,
+              height: 1.45,
+              phone: PhoneText.body,
+            ),
           ],
         ],
       ),
