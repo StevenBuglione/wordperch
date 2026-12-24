@@ -25,10 +25,7 @@ where
     assert!(held("kept", T::kept(db))?.is_empty());
     assert!(held("shared library", T::library(db, None))?.is_none());
     assert!(held("own library", T::library(db, Some("someone")))?.is_none());
-    assert_eq!(
-        held("own sections", T::own_sections(db, "someone"))?,
-        Vec::<String>::new()
-    );
+    assert_eq!(held("own sections", T::own_sections(db, "someone"))?, []);
     assert!(held("nothing to forget", T::forget(db, "someone", 1))?.is_none());
     assert!(held("no metadata", T::metadata(db, "unknown"))?.is_none());
     Ok(())
