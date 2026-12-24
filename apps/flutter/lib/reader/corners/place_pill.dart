@@ -16,6 +16,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../listen_controller.dart';
 import '../reading_session.dart';
+import '../reading_time.dart';
 import 'capsule.dart';
 import 'room.dart';
 
@@ -125,11 +126,7 @@ class _PlacePillState extends State<PlacePill> {
   }
 
   static String _bookLeft(ReaderStrings words, int minutes) =>
-      switch (minutes) {
-        < 60 => words.readerPillBookMinutes(math.max(1, minutes)),
-        _ when minutes % 60 == 0 => words.readerPillBookHours(minutes ~/ 60),
-        _ => words.readerPillBookHoursMinutes(minutes ~/ 60, minutes % 60),
-      };
+      words.readerPillBook(spelledTime(words, math.max(1, minutes)));
 
   Rect? get _place => switch (_face.currentContext?.findRenderObject()) {
     final RenderBox box when !MediaQuery.disableAnimationsOf(context) =>

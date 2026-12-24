@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/front/home_page.dart';
 import 'package:wordperch_playground/ui/tokens.dart';
 
 import 'support/phone_tour.dart';
@@ -40,17 +41,21 @@ void main() {
     tester,
   ) async {
     await PhoneTour.run(tester, (t) async {
-      final since = look(tester, heading('Since you last read'));
-      expect((since.edge, since.size), (UiEdge.page, PhoneText.heading.size));
-      await Scrollable.ensureVisible(
-        tester.element(find.text('Continue Reading')),
-        alignment: .5,
+      await tester.scrollUntilVisible(
+        heading('Recently Added'),
+        240,
+        scrollable: find
+            .descendant(
+              of: find.byType(FrontHome),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
-      await t.settle();
-      expect(look(tester, find.text('Continue Reading').hitTestable()), since);
+      final since = look(tester, heading('Recently Added'));
+      expect((since.edge, since.size), (UiEdge.page, PhoneText.heading.size));
       await t.tap('Search');
       final browse = look(tester, heading('Browse your library'));
-      expect((browse.edge, browse.size), (since.edge, since.size));
+      expect(browse, since);
     }, screen: screen);
   });
 

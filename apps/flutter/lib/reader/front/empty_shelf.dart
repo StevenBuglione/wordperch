@@ -31,13 +31,15 @@ class EmptyShelf extends StatelessWidget {
             (found.data?.$2 == true
                 ? () => unawaited(openOwnerLibraries(context, session))
                 : null),
+        session.refresh,
       );
     },
   );
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty(this.add);
+  const _Empty(this.add, this.again);
+  final VoidCallback again;
   final VoidCallback? add;
 
   @override
@@ -93,10 +95,11 @@ class _Empty extends StatelessWidget {
             tracking: -.3,
           ),
         ),
-        if (add case final run?) ...[
-          gap(24),
-          FrontButton(words.libraryAddBooks, run, icon: null),
-        ],
+        gap(24),
+        if (add case final run?)
+          FrontButton(words.libraryAddBooks, run, icon: null)
+        else
+          FrontButton(words.libraryCheckAgain, again, icon: null),
       ],
     );
   }

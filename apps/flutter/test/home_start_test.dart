@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/home_shape.dart';
-import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
+import 'package:wordperch_playground/reader/front/seated_cover.dart';
 import 'package:wordperch_playground/reader/home_outline.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/owner_page.dart';
@@ -38,7 +38,7 @@ void main() {
           await t.settle();
           expect(find.byType(HomeOutline), findsNothing);
           expect(tester.getRect(title()).topLeft, heading.topLeft);
-          final real = tester.getRect(find.byType(BookCover).first);
+          final real = tester.getRect(find.byType(SeatedCover).first);
           expect((real.top - cover.top).abs(), lessThan(1.5));
           expect((real.height - cover.height).abs(), lessThan(1.5));
           expect((real.center.dx - cover.center.dx).abs(), lessThan(1.5));
@@ -116,7 +116,7 @@ void main() {
     await PhoneTour.run(tester, (t) async {
       final style = StyleScope.of(t.context)!;
       final shape = style.settings.homeShape!;
-      expect((shape.book, shape.catchUp), (true, true));
+      expect((shape.book, shape.catchUp), (true, false));
       expect(shape.stored, matches(RegExp(r'^[01],[01],\d$')));
     }, screen: screen);
   });

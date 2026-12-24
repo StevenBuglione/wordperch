@@ -4,6 +4,7 @@ import '../../data/pairing.dart';
 import '../../data/reading_settings.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../reading_time.dart';
 
 class SettingsSummary {
   final ReadingActivity? activity;
@@ -48,12 +49,7 @@ class SettingsSummary {
     if (stats.streak > 1) return w.settingsStreakSummary(stats.streak);
     final m = stats.periods['week']?['minutes'] ?? 0;
     if (m is! int) return '';
-    final duration = m < 60
-        ? w.optionsTimeMinutes(m)
-        : m >= 600 || m % 60 == 0
-        ? w.optionsTimeHours(m ~/ 60)
-        : w.optionsTimeHoursMinutes(m ~/ 60, m % 60);
-    return w.settingsThisWeekSummary(duration);
+    return w.settingsThisWeekSummary(spelledTime(w, m, rounded: m >= 600));
   }
 
   int count(String key) => data?[key] is int ? data![key] as int : 0;

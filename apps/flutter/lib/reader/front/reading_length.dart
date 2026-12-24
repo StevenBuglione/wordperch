@@ -3,17 +3,18 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
+import '../reading_time.dart';
 import 'parts.dart';
 
 String? spellMinutes(BuildContext context, int? minutes) {
-  final words = context.words;
-  return switch (minutes) {
-    null => null,
-    < 60 => words.libraryMinutesShort(minutes),
-    _ when minutes % 60 < 5 || minutes >= 600 || giantText(context) =>
-      words.libraryHoursShort((minutes / 60).round()),
-    _ => words.libraryHoursMinutesShort(minutes ~/ 60, minutes % 60),
-  };
+  if (minutes == null) return null;
+  final giant = giantText(context);
+  final time = spelledTime(
+    context.words,
+    minutes,
+    rounded: giant || minutes >= 600 || minutes % 60 < 5,
+  );
+  return giant ? time.replaceAll(' ', '\u00a0') : time;
 }
 
 int? readingMinutes(BuildContext context, CatalogBook book) =>

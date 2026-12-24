@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'cover_lift.dart';
 import 'glass_menu.dart';
 import 'growing_menu.dart';
+import 'held_shade.dart';
 import 'motion.dart';
 import 'tones.dart';
 
@@ -61,10 +62,6 @@ class CoverMenu extends StatefulWidget {
 }
 
 class CoverMenuState extends State<CoverMenu> with TickerProviderStateMixin {
-  late final _dim = AnimationController(
-    vsync: this,
-    animationBehavior: AnimationBehavior.preserve,
-  );
   late final _rise = AnimationController.unbounded(
     vsync: this,
     value:
@@ -78,8 +75,6 @@ class CoverMenuState extends State<CoverMenu> with TickerProviderStateMixin {
   Rect? _from, _to;
 
   LiftedPicture get _picture => widget.picture;
-  double get dim => _dim.value;
-  Tones get tones => Tones.of(context);
 
   @override
   void didChangeDependencies() {
@@ -89,7 +84,7 @@ class CoverMenuState extends State<CoverMenu> with TickerProviderStateMixin {
     final safe = MediaQuery.viewPaddingOf(context);
     _room = Rect.fromLTRB(
       math.max(LiftLook.side, safe.left),
-      math.max(8, safe.top),
+      safe.top + LiftLook.gap,
       size.width - math.max(LiftLook.side, safe.right),
       size.height - safe.bottom - LiftLook.gap,
     );
@@ -102,23 +97,13 @@ class CoverMenuState extends State<CoverMenu> with TickerProviderStateMixin {
         widget.hold.land(_picture);
       }).ignore();
     }
-    _shade(1, LiftLook.dims, LiftLook.dimming);
     if (!_still) _rise.spring(1, LiftLook.rises, still: false, speed: 0);
   }
-
-  void _shade(double to, Duration time, Curve curve) => _dim
-      .animateTo(
-        to,
-        duration: _still ? crossfade : time,
-        curve: _still ? Curves.linear : curve,
-      )
-      .ignore();
 
   void _turned(AnimationStatus status) {
     if (status == AnimationStatus.dismissed) widget.hold.land(_picture);
     if (status != AnimationStatus.reverse || _closes) return;
     _closes = true;
-    _shade(0, LiftLook.clears, LiftLook.clearing);
     if (!_still) _rise.spring(0, LiftLook.lands, still: false, speed: 0);
   }
 
@@ -153,7 +138,6 @@ class CoverMenuState extends State<CoverMenu> with TickerProviderStateMixin {
   @override
   void dispose() {
     widget.animation.removeStatusListener(_turned);
-    _dim.dispose();
     _rise.dispose();
     _shift.dispose();
     _picture.dispose();
@@ -164,18 +148,13 @@ class CoverMenuState extends State<CoverMenu> with TickerProviderStateMixin {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: () {
-          if (ModalRoute.isCurrentOf(context) == true) Navigator.pop(context);
-        },
+      HeldShade(
+        widget.animation,
         child: CustomPaint(
           painter: _HeldPainter(
             _picture,
             place: _now,
-            shade: () => _dim.value * LiftLook.shade(tones),
-            moves: Listenable.merge([_dim, _rise, _shift, _picture.shown]),
+            moves: Listenable.merge([_rise, _shift, _picture.shown]),
           ),
         ),
       ),
@@ -196,19 +175,13 @@ class _HeldPainter extends CustomPainter {
   const _HeldPainter(
     this.picture, {
     required this.place,
-    required this.shade,
     required Listenable moves,
   }) : super(repaint: moves);
   final LiftedPicture picture;
   final ValueGetter<Rect> place;
-  final ValueGetter<double> shade;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = Color.fromRGBO(0, 0, 0, shade()),
-    );
     final now = place();
     if (!picture.shown.value) return;
     final image = picture.image;

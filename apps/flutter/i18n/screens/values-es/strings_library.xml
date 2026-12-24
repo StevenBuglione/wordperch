@@ -68,9 +68,7 @@
     <string name="library_hours_minutes_short">%1$d h %2$d min</string>
 
     <!-- Where the reader is in a book -->
-    <string name="library_left_minutes">quedan unos %1$d min</string>
-    <string name="library_left_hours">quedan unas %1$d h</string>
-    <string name="library_left_hours_minutes">quedan unas %1$d h %2$d min</string>
+    <string name="library_about_left">quedan aprox. %1$s</string>
     <string name="library_chapter">Capítulo %1$d</string>
     <string name="library_chapter_and_time">Capítulo %1$d, %2$s</string>
     <string name="library_percent_read">%1$d % leído</string>
@@ -355,9 +353,9 @@
     <string name="library_search_ask_book">Preguntar sobre este libro</string>
     <string name="library_search_hint">Prueba con el apellido de un autor o una frase de tus notas.</string>
     <string name="library_search_no_matches_for">No hay resultados para “%1$s”</string>
-    <string name="library_search_did_you_mean_ask">¿Quisiste decir “%1$s”? O pregunta sobre ello, hasta donde vas.</string>
+    <string name="library_search_did_you_mean_ask">¿Quisiste decir “%1$s”? O pregunta sobre ello, hasta tu página.</string>
     <string name="library_search_did_you_mean">¿Quisiste decir “%1$s”?</string>
-    <string name="library_search_shorter_ask">Prueba con una palabra más corta o con el apellido del autor. O pregunta sobre ello, hasta donde vas.</string>
+    <string name="library_search_shorter_ask">Prueba con una palabra más corta o con el apellido del autor. O pregunta sobre ello, hasta tu página.</string>
     <string name="library_search_shorter">Prueba con una palabra más corta o con el apellido del autor.</string>
     <string name="library_search_for">Buscar “%1$s”</string>
     <string name="library_search_ask_about">Preguntar sobre “%1$s”</string>
@@ -367,7 +365,7 @@
     <string name="library_search_ask_question">¿Qué dice el libro sobre %1$s hasta ahora?</string>
     <string name="library_search_person_once">%1$s, desde el capítulo %2$d, una vez hasta ahora</string>
     <string name="library_search_person_times">%1$s, desde el capítulo %2$d, %3$d veces hasta ahora</string>
-    <string name="library_search_answers_stop">Las respuestas llegan hasta donde vas.</string>
+    <string name="library_search_answers_stop">Las respuestas llegan hasta tu página.</string>
 
     <!-- Inbox -->
     <plurals name="library_inbox_hours_ago">
@@ -589,4 +587,46 @@
     <string name="library_also_matching">También coinciden</string>
     <string name="library_in_your_highlights">En tus subrayados</string>
     <string name="library_read_now">Leer</string>
+    <string name="library_time_to_go">quedan %1$s</string>
+    <string name="library_next_in_your_series">Lo siguiente en tu serie</string>
+    <string name="library_you_finished">Terminaste %1$s.</string>
+    <string name="library_you_finished_on">Terminaste %1$s el %2$s.</string>
+    <string name="library_volume_of">Libro %1$s de %2$s</string>
+    <string name="library_finish_tonight">Termina uno esta noche</string>
+    <string name="library_marked_in">Lo marcaste en %1$s</string>
+    <string name="library_also_open">También abiertos</string>
+    <string name="library_also_on_shelf">También en tu estantería</string>
+    <string name="library_read_this_week">de lectura esta semana</string>
+    <plurals name="library_minutes_to_go">
+        <item quantity="one">queda %1$s minuto</item>
+        <item quantity="other">quedan %1$s minutos</item>
+    </plurals>
+    <string name="library_because_you_read">Porque leíste %1$s</string>
+    <string name="library_season_halloween">Para noches de octubre</string>
+    <string name="library_season_thanksgiving">Lecturas acogedoras para Acción de Gracias</string>
+    <string name="library_season_holiday">Lecturas navideñas</string>
+    <string name="library_season_new_year">Un nuevo comienzo</string>
+    <string name="library_season_love">Historias de amor</string>
+    <string name="library_season_school">Vuelta a clase</string>
+    <string name="library_season_winter">Para tardes de invierno</string>
+    <string name="library_season_spring">Lecturas de primavera</string>
+    <string name="library_season_summer">Lecturas de verano</string>
+    <string name="library_season_autumn">Lecturas de otoño</string>
+    <string name="library_season_until">Hasta el %1$s</string>
+    <string name="library_season_on">El %1$s</string>
+    <string name="library_season_halloween_on">Halloween es el %1$s</string>
+    <string name="library_season_thanksgiving_on">Acción de Gracias es el %1$s</string>
+    <string name="library_season_christmas_on">Navidad es el %1$s</string>
+    <string name="library_season_new_year_on">El año nuevo empieza el %1$s</string>
+    <string name="library_season_valentines_on">San Valentín es el %1$s</string>
+    <string name="library_season_it_is_school">Es época de volver a clase</string>
+    <string name="library_season_it_is_winter">Es invierno</string>
+    <string name="library_season_it_is_spring">Es primavera</string>
+    <string name="library_season_it_is_summer">Es verano</string>
+    <string name="library_season_it_is_autumn">Es otoño</string>
+    <string name="library_season_pinned">Lo eligió quien lleva tu servidor</string>
+    <string name="library_reconnect">Vuelve a conectar tu biblioteca</string>
+    <string name="library_reconnect_note">Tu sesión en WordPerch sigue abierta. Actualiza la clave de tu biblioteca para volver a ver tus libros.</string>
+    <string name="library_reconnect_note_tv">Actualiza la conexión de tu biblioteca en el teléfono y vuelve a intentarlo.</string>
+    <string name="library_your_libraries">Tus bibliotecas</string>
 </resources>
