@@ -1,3 +1,5 @@
+use std::fmt;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -108,11 +110,36 @@ pub struct Status {
     pub notes: Vec<Note>,
 }
 
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Connection {
+    #[schemars(
+        description = "Opens the server. While needsOwner is true it holds a one-time code: never log or save it."
+    )]
+    pub link: String,
+    pub needs_owner: bool,
+    pub expires_at: Option<i64>,
+    #[schemars(description = "Whether the phone app can read the link, so that a QR code of it is worth showing.")]
+    pub phone: bool,
+    pub notes: Vec<Note>,
+}
+
+impl fmt::Debug for Connection {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Connection")
+            .field("needs_owner", &self.needs_owner)
+            .field("expires_at", &self.expires_at)
+            .field("phone", &self.phone)
+            .finish_non_exhaustive()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 #[expect(clippy::large_enum_variant, reason = "one answer is made for each command")]
 pub enum Result {
     Status(Status),
+    Connection(Connection),
     Change(Change),
 }
 

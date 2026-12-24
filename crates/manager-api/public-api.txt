@@ -2,11 +2,12 @@ contract::fn a_computer_without_wordperch_says_so (manager : & impl Manager) -> 
 impl () : Watch
 impl ()::fn told (& self , _ : & Progress)
 macro manager_contract
-pub use answer :: { Answer , Change , KeptWrites , Note , Operation , Outcome , Release , Result as Answered , Service , Status , schema , } ;
+pub use answer :: { Answer , Change , Connection , KeptWrites , Note , Operation , Outcome , Release , Result as Answered , Service , Status , schema , } ;
 pub use problem :: { Code , Details , Exit , Problem } ;
 pub use request :: { Bundle , Install , Removal , Trust } ;
 pub use step :: { Kind , Progress , Step } ;
 trait Manager
+trait Manager::fn connect (& self) -> Result < Connection , Problem >
 trait Manager::fn install (& self , request : & Install , watch : & dyn Watch) -> Result < Change , Problem >
 trait Manager::fn rollback (& self , dry_run : bool , watch : & dyn Watch) -> Result < Change , Problem >
 trait Manager::fn start (& self , dry_run : bool) -> Result < Change , Problem >

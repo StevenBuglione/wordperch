@@ -100,19 +100,47 @@ fn port(var: &impl Fn(&str) -> Option<String>) -> anyhow::Result<u16> {
         .context("WORDPERCH_PORT")
 }
 
-fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Result<ApiConfig> {
-    let state = std::path::absolute(var("WORDPERCH_STATE_DIR").unwrap_or_else(|| "data/state".into()))?;
-    let assets = std::path::absolute(var("WORDPERCH_ASSETS_DIR").unwrap_or_else(|| "data/assets".into()))?;
-    let local: u16 = var("WORDPERCH_LOCAL_PORT")
+fn local_port(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Result<u16> {
+    var("WORDPERCH_LOCAL_PORT")
         .map_or(Ok(port), |p| p.parse())
-        .context("WORDPERCH_LOCAL_PORT")?;
-    let mut origins = vec![format!("http://127.0.0.1:{local}"), format!("http://localhost:{local}")];
+        .context("WORDPERCH_LOCAL_PORT")
+}
+
+fn public_origin() -> String {
     let public = std::env::var("WORDPERCH_PUBLIC_ORIGIN").unwrap_or_default();
     let public = public.trim();
-    let public = public.strip_suffix('/').unwrap_or(public);
+    public.strip_suffix('/').unwrap_or(public).to_owned()
+}
+
+fn origins(local: u16, public: &str) -> Vec<String> {
+    let mut origins = vec![format!("http://127.0.0.1:{local}"), format!("http://localhost:{local}")];
     if !public.is_empty() {
         origins.push(public.to_owned());
     }
+    origins
+}
+
+fn reader_address(origins: &[String], base: &str) -> String {
+    let origin = origins.last().map_or_default(String::as_str);
+    format!("{origin}{base}/reader/")
+}
+
+pub(crate) fn own_reader_address() -> anyhow::Result<String> {
+    let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
+    let origins = origins(local_port(&var, port(&var)?)?, &public_origin());
+    Ok(reader_address(
+        &origins,
+        &var("WORDPERCH_BASE_PATH").unwrap_or_default(),
+    ))
+}
+
+fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Result<ApiConfig> {
+    let state = std::path::absolute(var("WORDPERCH_STATE_DIR").unwrap_or_else(|| "data/state".into()))?;
+    let assets = std::path::absolute(var("WORDPERCH_ASSETS_DIR").unwrap_or_else(|| "data/assets".into()))?;
+    let local = local_port(var, port)?;
+    let public = public_origin();
+    let public = public.as_str();
+    let origins = origins(local, public);
     let raw = |name: &str| std::env::var(name).ok();
     let base = raw("WORDPERCH_BASE_PATH").unwrap_or_default();
     let identity = wordperch_accounts::identity::Environment::read(&raw, &origins, public, &base, local)
@@ -351,8 +379,7 @@ async fn serve(settings: Settings, mut stop: watch::Receiver<bool>, started: Ins
         .with_context(|| format!("could not listen on {}", settings.bind))?;
     let release = running_release();
     let rehearsal = settings.api.upkeep.rehearsal;
-    let public = settings.api.origins.last().cloned().unwrap_or_default();
-    let reader = format!("{public}{}/reader/", settings.base);
+    let reader = reader_address(&settings.api.origins, &settings.base);
     let (app, closer) = wordperch_http::serving::<wordperch_server::Wired>(FrontDoor {
         base: settings.base,
         web: settings.web,
@@ -366,7 +393,8 @@ async fn serve(settings: Settings, mut stop: watch::Receiver<bool>, started: Ins
         took: started.elapsed(),
     });
     if !rehearsal {
-        commands::greet_first_owner(&reader);
+        let managed = std::env::var("WORDPERCH_MANAGED").as_deref() == Ok("1");
+        commands::greet_first_owner(&reader, managed);
     }
     let (closing, mut told) = watch::channel(false);
     let server = axum::serve(listener, app).with_graceful_shutdown(async move {

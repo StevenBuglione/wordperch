@@ -10,7 +10,7 @@ use wordperch_store::{DATABASE_FILE, Folders, Store};
 use wordperch_telemetry::Kept;
 use wordperch_telemetry_api::{Erase, Records as _};
 
-pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin init-key|agents check|\
+pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin link|admin init-key|agents check|\
 backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|\
 backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|\
 backup import-writes <writes.json>|backup before-update <directory>|\
@@ -24,6 +24,7 @@ pub(crate) enum Line {
     Create(PathBuf),
     CreateWithOriginals(PathBuf),
     Claim,
+    Link,
     Recover,
     Appoint(Option<String>, Option<String>),
     Password(Option<String>),
@@ -56,6 +57,7 @@ impl Line {
             (["backup", "create", _], [_, _, target]) => Self::Create(target.into()),
             (["backup", "create-with-originals", _], [_, _, target]) => Self::CreateWithOriginals(target.into()),
             (["admin", "claim"], _) => Self::Claim,
+            (["admin", "link"], _) => Self::Link,
             (["admin", "recover"], _) => Self::Recover,
             (["admin", "appoint"], _) => Self::Appoint(None, None),
             (["admin", "appoint", reader], _) if name(reader) => Self::Appoint(Some((*reader).to_owned()), None),
@@ -93,6 +95,7 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::Create(target) => backup(&target, false),
         Line::CreateWithOriginals(target) => backup(&target, true),
         Line::Claim => issue(false),
+        Line::Link => link(),
         Line::Recover => issue(true),
         Line::Appoint(reader, phone) => crate::appoint::command(reader.as_deref(), phone.as_deref()),
         Line::Password(username) => crate::password::command(username.as_deref()),
@@ -229,7 +232,40 @@ fn issue(recovery: bool) -> Result<Option<String>, String> {
         .map_err(|e| e.to_string())
 }
 
-pub(crate) fn greet_first_owner(reader: &str) {
+fn setup_link(reader: &str, code: &str) -> String {
+    format!("{reader}#/setup?code={code}")
+}
+
+fn link() -> Result<Option<String>, String> {
+    let reader = crate::own_reader_address().map_err(|error| format!("{error:#}"))?;
+    let (store, _) = store()?;
+    let now = wordperch_store::now();
+    let code = store
+        .write(|tx| match owner::name(tx)? {
+            Some(_) => Ok(None),
+            None => owner::issue(tx, false, now).map(Some),
+        })
+        .map_err(|e: wordperch_accounts::Error| e.to_string())?;
+    let answer = serde_json::json!({
+        "link": code.as_deref().map_or_else(|| reader.clone(), |code| setup_link(&reader, code)),
+        "needsOwner": code.is_some(),
+        "expiresAt": code.is_some().then_some(now + owner::CODE_SECONDS),
+    });
+    Ok(Some(answer.to_string()))
+}
+
+pub(crate) fn greet_first_owner(reader: &str, managed: bool) {
+    if managed {
+        let owned = store().and_then(|(store, _)| {
+            store
+                .read(|db| owner::name(db).map(|name| name.is_some()))
+                .map_err(|e: wordperch_accounts::Error| e.to_string())
+        });
+        if owned == Ok(false) {
+            tracing::info!("this server has no owner yet; run `wordperch connect` on this computer to set it up");
+        }
+        return;
+    }
     let offered = store().and_then(|(store, _)| {
         store
             .write(|tx| owner::first_start(tx, wordperch_store::now()))
@@ -254,8 +290,9 @@ fn welcome(reader: &str, code: &str) -> String {
     };
     format!(
         "\n  Set up WordPerch\n\n  {how}\n  \
-         {reader}#/setup?code={code}\n\n  Or enter this setup code:\n  {code}\n\n  \
-         It works once, for {minutes} minutes. Restart WordPerch for a new one. Keep it private.\n"
+         {link}\n\n  Or enter this setup code:\n  {code}\n\n  \
+         It works once, for {minutes} minutes. Restart WordPerch for a new one. Keep it private.\n",
+        link = setup_link(reader, code)
     )
 }
 
@@ -316,6 +353,7 @@ mod tests {
             Line::CreateWithOriginals("s".into())
         );
         assert_eq!(line(&["admin", "claim"]), Line::Claim);
+        assert_eq!(line(&["admin", "link"]), Line::Link);
         assert_eq!(line(&["admin", "recover"]), Line::Recover);
         assert_eq!(line(&["admin", "init-key"]), Line::InitKey);
         let words = |reader: Option<&str>, phone: Option<&str>| {
@@ -354,6 +392,7 @@ mod tests {
             &["admin"],
             &["admin", "claim", "now"],
             &["admin", "Claim"],
+            &["admin", "link", "now"],
             &["admin", "appoint", "--help"],
             &["admin", "appoint", ""],
             &["admin", "appoint", "Ada", "phone", "now"],

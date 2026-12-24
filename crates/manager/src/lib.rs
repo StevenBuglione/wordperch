@@ -2,6 +2,7 @@ use workspace_hack as _;
 
 mod back;
 pub mod bundle;
+mod connect;
 mod files;
 mod health;
 pub mod host;
@@ -24,7 +25,9 @@ mod update;
 use std::io;
 use std::path::PathBuf;
 
-use wordperch_manager_api::{Bundle, Change, Code, Install, Manager, Problem, Removal, Status, Trust, Watch};
+use wordperch_manager_api::{
+    Bundle, Change, Code, Connection, Install, Manager, Problem, Removal, Status, Trust, Watch,
+};
 
 pub use health::Expected;
 pub use host::{Host, Run, System};
@@ -82,6 +85,10 @@ impl<H: Host> Manager for Installer<H> {
 
     fn status(&self) -> Result<Status, Problem> {
         self.look()
+    }
+
+    fn connect(&self) -> Result<Connection, Problem> {
+        self.make_link()
     }
 }
 

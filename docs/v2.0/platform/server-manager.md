@@ -148,15 +148,14 @@ A problem has a stable `code`, what happened, the likely cause, the command that
 
 A command never waits for typing without a terminal.
 
-## The setup code, for part 2
+## The link and its QR code
 
-[#344](https://github.com/StevenBuglione/wordperch/issues/344) adds a QR code that the phone app's sign-in page scans. These points are settled:
+`wordperch connect` gives the link that opens this server, and draws it as a QR code for the phone app's sign-in page.
 
-- It holds a link and nothing else: `https://<server>/reader/#/setup?code=<one-time code>`, as `crates/server/src/commands.rs` builds it, or only the reader's address once the server is set up. The app asks the server for everything else.
-- The iPhone app accepts only `https`. Until the server has a secure address ([#345](https://github.com/StevenBuglione/wordperch/issues/345)), the command says so and prints no QR code.
-- One function returns the link, for people and for `--json`, which also warns that it holds a one-time code. The link is printed beside the QR code, and both read on dark and light terminals.
-- The command can make a fresh code when the old one has expired or been used.
-- The link is never written to a log. Today the server prints its first setup link and code to standard error, and under systemd that is the journal. In #344 a managed installation stops printing it at start, and the command prints it on request. Docker keeps the greeting, because its guide tells people to read it with `docker compose logs`.
+- **The link:** `https://<server>/reader/#/setup?code=<one-time code>` while nobody owns the server, or only the reader's address after that. It says nothing else, because the app asks the server for its state. The server makes the link (`admin link`), so the manager never builds one. Each run makes a fresh code and ends the one before.
+- **Only what the app can use:** without an `https` address, or with one the app can't read, the command says so and draws nothing. `phone` says which it is in the `--json` answer. [`tests/fixtures/server-links.json`](../../../tests/fixtures/server-links.json) holds the links the app and the command both test against.
+- **The picture:** a standard QR code with medium error correction and four light modules around it. Every block sets both its colours by number, so a dark or light theme never changes it. It is drawn only in a terminal wide enough for it, never into a file or a pipe. The link is always printed under it.
+- **Kept out of logs:** a managed installation (`WORDPERCH_MANAGED=1`) prints no link when it starts. It logs only that nobody owns the server yet and names the command. Docker keeps its greeting, because its guide tells people to read it with `docker compose logs`. The `--json` answer has a note that the link holds a one-time code.
 
 ## Where the code is
 

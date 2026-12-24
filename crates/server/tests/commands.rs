@@ -80,7 +80,7 @@ impl Install {
 #[test]
 fn an_unknown_command_line_is_refused_and_touches_nothing() {
     let install = Install::new();
-    let usage = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin init-key|agents check|backup create \
+    let usage = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin link|admin init-key|agents check|backup create \
                  <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore \
                  <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|backup import-writes \
                  <writes.json>|backup before-update <directory>|backup return-to <snapshot> <new-directory>|diagnostics export <file.jsonl.gz>|diagnostics delete]";
@@ -144,6 +144,55 @@ fn claim_and_recover_print_a_code_for_the_state_they_fit() {
         .collect::<Result<_, _>>()
         .unwrap();
     assert_eq!(audit, ["claim-issued", "recovery-issued"]);
+}
+
+#[test]
+fn link_gives_a_new_server_a_code_and_a_finished_one_its_address() {
+    let install = Install::new();
+    let link = |origin: &str, base: &str| -> serde_json::Value {
+        let output = Command::new(env!("CARGO_BIN_EXE_wordperch"))
+            .args(["admin", "link"])
+            .current_dir(&install.root)
+            .env("WORDPERCH_STATE_DIR", install.state())
+            .env("WORDPERCH_ASSETS_DIR", install.root.join("assets"))
+            .env("WORDPERCH_PORT", "8800")
+            .env("WORDPERCH_PUBLIC_ORIGIN", origin)
+            .env("WORDPERCH_BASE_PATH", base)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let answer: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let code = answer["link"]
+            .as_str()
+            .unwrap()
+            .split_once("code=")
+            .map(|(_, code)| code);
+        let log = String::from_utf8(output.stderr).unwrap();
+        assert!(code.is_none_or(|code| !log.contains(code)), "{log}");
+        answer
+    };
+    let first = link("https://books.example.com/", "/team");
+    let code = first["link"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("https://books.example.com/team/reader/#/setup?code=")
+        .unwrap();
+    assert_eq!(code.len(), 43);
+    assert_eq!(first["needsOwner"], true);
+    assert!(first["expiresAt"].as_i64().unwrap() > wordperch_store::now());
+    let second = link("", "");
+    assert!(
+        second["link"]
+            .as_str()
+            .unwrap()
+            .starts_with("http://localhost:8800/reader/#/setup?code=")
+    );
+    let db = Connection::open(install.state().join("wordperch.sqlite3")).unwrap();
+    db.execute("UPDATE installation SET owner='Fixture Owner'", []).unwrap();
+    assert_eq!(
+        link("https://books.example.com", ""),
+        serde_json::json!({ "link": "https://books.example.com/reader/", "needsOwner": false, "expiresAt": null })
+    );
 }
 
 #[test]

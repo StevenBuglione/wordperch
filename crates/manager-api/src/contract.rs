@@ -17,6 +17,7 @@ pub fn a_computer_without_wordperch_says_so(manager: &impl Manager) -> Result<()
     assert_eq!(code(manager.rollback(false, &())), Some(Code::NotInstalled));
     assert_eq!(code(manager.start(false)), Some(Code::NotInstalled));
     assert_eq!(code(manager.stop(false)), Some(Code::NotInstalled));
+    assert_eq!(code(manager.connect()), Some(Code::NotInstalled));
     let removed = manager
         .uninstall(&Removal::default())
         .map_err(|problem| problem.to_string())?;

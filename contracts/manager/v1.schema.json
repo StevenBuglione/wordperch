@@ -57,6 +57,9 @@
           "$ref": "#/$defs/Status"
         },
         {
+          "$ref": "#/$defs/Connection"
+        },
+        {
           "$ref": "#/$defs/Change"
         }
       ]
@@ -419,6 +422,41 @@
       "required": [
         "message",
         "needsPerson"
+      ]
+    },
+    "Connection": {
+      "type": "object",
+      "properties": {
+        "link": {
+          "type": "string",
+          "description": "Opens the server. While needsOwner is true it holds a one-time code: never log or save it."
+        },
+        "needsOwner": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "phone": {
+          "type": "boolean",
+          "description": "Whether the phone app can read the link, so that a QR code of it is worth showing."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Note"
+          }
+        }
+      },
+      "required": [
+        "link",
+        "needsOwner",
+        "phone",
+        "notes"
       ]
     },
     "Change": {

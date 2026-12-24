@@ -78,6 +78,8 @@ struct State {
     points: Vec<(Step, String)>,
     broken: Vec<u32>,
     commands: Vec<String>,
+    codes: u32,
+    owner: Option<&'static str>,
 }
 
 #[derive(Debug, Clone)]
@@ -167,6 +169,28 @@ impl Computer {
             return Some(Service::Failed);
         }
         Some(Service::Running)
+    }
+
+    fn link(&self, run: &Run) -> String {
+        assert_eq!(value(run, "WORDPERCH_MANAGED"), Path::new("1"));
+        let public = run
+            .environment
+            .iter()
+            .rev()
+            .find(|(name, _)| name == "WORDPERCH_PUBLIC_ORIGIN");
+        let origin = public.map_or_else(
+            || "http://localhost:8785".to_owned(),
+            |(_, set)| set.to_string_lossy().into_owned(),
+        );
+        let mut state = self.inner();
+        state.codes += 1;
+        let answer = if state.owner.is_some() {
+            serde_json::json!({ "link": format!("{origin}/reader/"), "needsOwner": false, "expiresAt": null })
+        } else {
+            let link = format!("{origin}/reader/#/setup?code=code-{}", state.codes);
+            serde_json::json!({ "link": link, "needsOwner": true, "expiresAt": 900 })
+        };
+        answer.to_string()
     }
 
     fn run_updater(&self) {
@@ -272,6 +296,7 @@ impl Host for Computer {
                     .map(drop)
                     .map_err(|error| said(&error))
             }
+            ["admin", "link"] => return Ok(self.link(run)),
             other => Err(format!("unknown: {other:?}")),
         }
         .map(|()| String::new())
@@ -488,6 +513,10 @@ impl Home {
 
     pub(crate) fn has_space(&self, bytes: u64) {
         self.computer.inner().space = Some(bytes);
+    }
+
+    pub(crate) fn has_an_owner(&self) {
+        self.computer.inner().owner = Some("ada");
     }
 
     pub(crate) fn as_root(&self) {

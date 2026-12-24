@@ -15,11 +15,13 @@ tar -xf wordperch-0.1.0-9001-linux-x86_64.tar wordperch
 
 If you built the bundle yourself, add `--unsigned`. WordPerch then says that it runs a local build. Never add it to a file from somewhere else.
 
-WordPerch starts now and each time the computer starts. On some systems, such as Fedora, an administrator has to allow that once. The answer then shows the command. Open the address it prints. To see the code that makes you the owner, run:
+WordPerch starts now and each time the computer starts. On some systems, such as Fedora, an administrator has to allow that once. The answer then shows the command. To set it up, run:
 
 ```sh
-wordperch admin claim
+wordperch connect
 ```
+
+It prints a link that makes you the owner. Open it in a browser. The link works once, for 15 minutes, and whoever opens it first owns the server, so share it with nobody else. Run the command again for a new one.
 
 You can delete the small `wordperch` file next to the bundle. The installed command is in `~/.local/bin`. If your terminal doesn't find `wordperch`, sign out and in again.
 
@@ -32,6 +34,14 @@ wordperch status
 ```
 
 It shows the version, the address, whether the server works, and what to do if something is wrong. `wordperch start` and `wordperch stop` do what they say.
+
+## Connect a phone
+
+```sh
+wordperch connect
+```
+
+Once the server has a secure address, one that starts with `https`, this also shows a QR code for the phone app. The app can't use an address without `https`, so until then the command says so and shows only the link. After someone owns the server, the link is just its address, and the phone asks you to sign in.
 
 ## Update
 

@@ -77,6 +77,10 @@ pub(crate) enum Command {
     },
     #[command(about = "Show what is installed and whether it works")]
     Status,
+    #[command(
+        about = "Show the link and QR code that open WordPerch on a phone, with a new setup code if nobody owns it yet"
+    )]
+    Connect,
     #[command(about = "Start the server")]
     Start {
         #[command(flatten)]
@@ -156,6 +160,7 @@ impl Command {
             Self::Update { .. } => "update",
             Self::Rollback { .. } => "rollback",
             Self::Status => "status",
+            Self::Connect => "connect",
             Self::Start { .. } => "start",
             Self::Stop { .. } => "stop",
             Self::Uninstall { .. } => "uninstall",

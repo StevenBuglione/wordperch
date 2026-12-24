@@ -1,6 +1,8 @@
-use std::io::{self, Write};
+use std::io::{self, IsTerminal as _, Write};
 
-use wordperch_manager_api::{Answered, Change, Note, Outcome, Problem, Release, Service, Status};
+use wordperch_manager_api::{Answered, Change, Connection, Note, Outcome, Problem, Release, Service, Status};
+
+use crate::picture::Picture;
 
 fn version(release: Option<&Release>) -> String {
     release.map_or_else(|| "WordPerch".to_owned(), Release::words)
@@ -94,10 +96,46 @@ fn status(out: &mut dyn Write, status: &Status) -> io::Result<()> {
     notes(out, &status.notes)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Window {
+    None,
+    Columns(usize),
+}
+
+fn window() -> Window {
+    let plain = std::env::var_os("TERM").is_none_or(|kind| kind == "dumb");
+    if plain || !io::stdout().is_terminal() {
+        return Window::None;
+    }
+    let columns = rustix::termios::tcgetwinsize(io::stdout()).map_or(0, |size| usize::from(size.ws_col));
+    Window::Columns(if columns == 0 { 80 } else { columns })
+}
+
+fn connection(out: &mut dyn Write, made: &Connection, window: Window) -> io::Result<()> {
+    if made.phone
+        && let Window::Columns(columns) = window
+        && let Some(picture) = Picture::of(&made.link)
+    {
+        if picture.width() > columns {
+            writeln!(
+                out,
+                "Make this window at least {} columns wide and run this again to see the QR code.\n",
+                picture.width()
+            )?;
+        } else {
+            writeln!(out, "{}", picture.drawn())?;
+            writeln!(out, "Scan this in the WordPerch app, or open the link in a browser:")?;
+        }
+    }
+    writeln!(out, "  {}", made.link)?;
+    notes(out, &made.notes)
+}
+
 pub(crate) fn answer(out: &mut dyn Write, answered: &Answered) -> io::Result<()> {
     match answered {
         Answered::Status(found) => status(out, found),
         Answered::Change(done) => change(out, done),
+        Answered::Connection(made) => connection(out, made, window()),
     }
 }
 
@@ -118,4 +156,41 @@ pub(crate) fn problem(out: &mut dyn Write, problem: &Problem) -> io::Result<()> 
         writeln!(out, "Try:\n  {fix}")?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn made(phone: bool) -> Connection {
+        Connection {
+            link: "https://books.example.com/reader/#/setup?code=secret".to_owned(),
+            needs_owner: true,
+            expires_at: Some(1),
+            phone,
+            notes: Vec::new(),
+        }
+    }
+
+    fn said(made: &Connection, window: Window) -> String {
+        let mut out = Vec::new();
+        connection(&mut out, made, window).unwrap();
+        String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn the_picture_is_only_for_a_window_that_can_show_it_and_the_link_is_always_there() {
+        let (link, blocks) = ("https://books.example.com/reader/#/setup?code=secret", '\u{2580}');
+        for (phone, window, drawn) in [
+            (true, Window::Columns(80), true),
+            (true, Window::Columns(30), false),
+            (true, Window::None, false),
+            (false, Window::Columns(80), false),
+        ] {
+            let text = said(&made(phone), window);
+            assert_eq!(text.contains(blocks), drawn, "{phone} {window:?}");
+            assert!(text.contains(link), "{phone} {window:?}");
+        }
+        assert!(said(&made(true), Window::Columns(30)).contains("columns wide"));
+    }
 }

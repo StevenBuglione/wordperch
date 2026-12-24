@@ -1,6 +1,7 @@
 use workspace_hack as _;
 
 mod args;
+mod picture;
 mod words;
 
 use std::ffi::OsString;
@@ -116,6 +117,7 @@ fn run(line: Line) -> Result<Said, Problem> {
             Said::Nothing
         }
         Command::Status => Said::Answer(Box::new(Answered::Status(manager()?.status()?))),
+        Command::Connect => Said::Answer(Box::new(Answered::Connection(manager()?.connect()?))),
         Command::Install {
             source,
             port,

@@ -7,7 +7,7 @@ use crate::layout::SERVER_PROGRAM;
 use crate::record::Installation;
 use crate::{Expected, Host, Installer, Run, failed};
 
-const MANAGED: [&str; 11] = [
+const MANAGED: [&str; 12] = [
     "WORDPERCH_STATE_DIR",
     "WORDPERCH_ASSETS_DIR",
     "WORDPERCH_PLUGINS_DIR",
@@ -15,6 +15,7 @@ const MANAGED: [&str; 11] = [
     "WORDPERCH_WEB_DIR",
     "WORDPERCH_BUILD",
     "WORDPERCH_LOCAL_BUILD",
+    "WORDPERCH_MANAGED",
     "WORDPERCH_PORT",
     "WORDPERCH_LOCAL_PORT",
     "WORDPERCH_REHEARSAL",
@@ -118,6 +119,7 @@ impl<H: Host> Installer<H> {
             ("WORDPERCH_BUILD", release.build.to_string().into()),
             ("WORDPERCH_PORT", port.clone()),
             ("WORDPERCH_LOCAL_PORT", port),
+            ("WORDPERCH_MANAGED", "1".into()),
         ] {
             set.push((name.to_owned(), value));
         }

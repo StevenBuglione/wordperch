@@ -8,7 +8,8 @@ mod request;
 mod step;
 
 pub use answer::{
-    Answer, Change, KeptWrites, Note, Operation, Outcome, Release, Result as Answered, Service, Status, schema,
+    Answer, Change, Connection, KeptWrites, Note, Operation, Outcome, Release, Result as Answered, Service, Status,
+    schema,
 };
 pub use problem::{Code, Details, Exit, Problem};
 pub use request::{Bundle, Install, Removal, Trust};
@@ -30,4 +31,5 @@ pub trait Manager {
     fn stop(&self, dry_run: bool) -> Result<Change, Problem>;
     fn uninstall(&self, removal: &Removal) -> Result<Change, Problem>;
     fn status(&self) -> Result<Status, Problem>;
+    fn connect(&self) -> Result<Connection, Problem>;
 }

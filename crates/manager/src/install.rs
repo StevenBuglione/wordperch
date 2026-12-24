@@ -221,6 +221,11 @@ impl<H: Host> Installer<H> {
         }
         record.complete = true;
         self.save(record)?;
+        notes.push(note(
+            "To set it up, and to connect a phone:",
+            Some("wordperch connect"),
+            true,
+        ));
         Ok(notes)
     }
 
