@@ -114,7 +114,13 @@ impl Board {
         }
     }
 
-    pub(super) fn painted(&self, number: u32, sight: Sight) {
+    pub(super) fn painted(&self, number: u32, out_of_sight: Option<&str>) {
+        let sight = match out_of_sight {
+            None => Sight::Showing,
+            Some("above") => Sight::Above,
+            Some("below") => Sight::Below,
+            Some(_) => Sight::Unknown,
+        };
         if number > self.wrote.load(Ordering::Acquire) {
             return;
         }

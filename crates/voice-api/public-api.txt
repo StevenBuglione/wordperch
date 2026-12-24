@@ -2,5 +2,5 @@ contract::pub use choices :: { a_reader_agrees_to_one_destination_at_a_time , a_
 pub use actions :: ActionGate ;
 pub use agent :: { Abilities , About , Codes , Obstacle , Opened , Payer , Pending , Refusal , SAMPLE_RATE , Talking , VoiceAgent } ;
 pub use choices :: { Choices , Chosen , Consent , KeyChange , Saved , Service } ;
-pub use live :: { Asked , Behind , LiveTool , LiveTools , OpenPage , Said , Unmet , Wrote } ;
+pub use live :: { Asked , Behind , LiveTool , LiveTools , OpenPage , Said , Sight , Unmet , Wrote } ;
 pub use service :: { Connect , Dial , Line , Plugged , VoiceFormat } ;

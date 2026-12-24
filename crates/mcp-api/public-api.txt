@@ -93,6 +93,7 @@ tools::trait Tools< D : Db >::fn explain (reason : & str) -> String
 tools::trait Tools< D : Db >::fn turn_names (offers : Offers) -> Vec < & 'static str >
 tools::trait Tools< D : Db >::fn turn_title (name : & str) -> & 'static str
 turn::# [derive (Clone)] pub struct Live { pub tools : Vec < Tool > , pub call : LiveCall , pub question : LiveQuestion , pub pages : Arc < dyn LivePages > , }
+turn::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Sight { # [default] Unknown , Showing , Above , Below , }
 turn::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Limit { Steps , Text , }
 turn::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct TurnBudget { pub calls : i32 , pub chars : i32 , pub seconds : u64 , pub whole : i32 , pub whole_chars : i32 , }
 turn::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct OpenPage { pub page : String , pub line : Option < String > , }
@@ -133,4 +134,4 @@ turn::trait LivePages
 turn::trait LivePages::fn open (& self) -> Option < OpenPage >
 turn::trait LivePages::fn picture (& self , name : & str) -> Option < String >
 turn::trait LivePages::fn said (& self) -> Soon < Said >
-turn::trait LivePages::fn wrote (& self , wrote : Wrote) -> Soon < bool >
+turn::trait LivePages::fn wrote (& self , wrote : Wrote) -> Soon < Sight >

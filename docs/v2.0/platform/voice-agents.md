@@ -408,10 +408,12 @@ the page and the block the reader has chosen.
 | --- | --- | --- |
 | `page` | App | The page that is open now, and the chosen block. Without a page, the reader has left it. |
 | `wrote` | Server | The agent changed a page or undid a change: its `number`, the `page`, the `change` and the page's `revision` |
-| `painted` | App | That `wrote`, and every one before it, is on screen |
+| `painted` | App | That `wrote`, and every one before it, is on the page. `outOfSight` is `above` or `below` when the reader can't see this one |
 
-The tool answers the agent after `painted`, so the agent can't say something is written before the reader sees it. If the
-page isn't open, or `painted` doesn't come in time, the tool says that the page was changed but isn't on screen. An app that
+The tool answers the agent after `painted`, so the agent can't say something is written before it is there. If the
+page isn't open, or `painted` doesn't come in time, the tool says that the page was changed but isn't on screen. While the
+reader types or scrolls, the app leaves the page where it is and sends `outOfSight` for a change they can't see. The tool
+then gives the agent `onScreen: false` and `where`, which tells it to say that the change is further down or up. An app that
 doesn't send `pages` gets the same messages as before.
 
 ### For the screen
