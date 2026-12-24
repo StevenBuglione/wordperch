@@ -467,4 +467,10 @@
     <string name="reader_place_closest_chapter">Closest in this edition, Chapter %1$s</string>
     <string name="reader_place_no_match">Nothing close to it is in this edition.</string>
     <string name="reader_place_other_edition">Your place was in another edition.</string>
+    <!-- The card the bar above the tabs opens into when it is held -->
+    <string name="reader_hold_minutes_left">%1$s min left</string>
+    <string name="reader_hold_almost">Under a minute left</string>
+    <string name="reader_hold_bookmark">Bookmark this place</string>
+    <string name="reader_hold_choices">Choices for %1$s</string>
+    <string name="reader_hold_open">Open %1$s</string>
 </resources>

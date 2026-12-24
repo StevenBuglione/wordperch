@@ -467,4 +467,10 @@
     <string name="reader_place_closest_chapter">Lo más parecido en esta edición, capítulo %1$s</string>
     <string name="reader_place_no_match">No hay nada parecido en esta edición.</string>
     <string name="reader_place_other_edition">Tu lugar estaba en otra edición.</string>
+    <!-- The card the bar above the tabs opens into when it is held -->
+    <string name="reader_hold_minutes_left">%1$s min restantes</string>
+    <string name="reader_hold_almost">Menos de un minuto</string>
+    <string name="reader_hold_bookmark">Marcar este lugar</string>
+    <string name="reader_hold_choices">Opciones de %1$s</string>
+    <string name="reader_hold_open">Abrir %1$s</string>
 </resources>

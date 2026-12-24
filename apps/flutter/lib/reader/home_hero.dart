@@ -302,12 +302,7 @@ class _PositionLabel extends StatelessWidget {
     final minutes = StyleScope.pace(
       context,
     ).minutes(book.wordsLeft, book.minutesLeft);
-    final time = switch (minutes) {
-      null => null,
-      < 60 => words.libraryLeftMinutes(minutes),
-      _ when minutes % 60 == 0 => words.libraryLeftHours(minutes ~/ 60),
-      _ => words.libraryLeftHoursMinutes(minutes ~/ 60, minutes % 60),
-    };
+    final time = minutes == null ? null : bookTimeLeft(words, minutes);
     final position = book.chapter != null
         ? time == null
               ? words.libraryChapter(book.chapter)

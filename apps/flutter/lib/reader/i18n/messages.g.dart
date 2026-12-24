@@ -3683,6 +3683,11 @@ class ReaderStrings {
   String get readerHighlighted => _language == 'es' ? "Resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ ŏñé⟧" : "Highlighted";
   String get readerHighlightedHere => _language == 'es' ? "Resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ ŏñé⟧" : "Highlighted";
   String readerHighlightedWords(Object? v1) => _language == 'es' ? "Resaltado: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ: $v1 ŏñé⟧" : "Highlighted: $v1";
+  String get readerHoldAlmost => _language == 'es' ? "Menos de un minuto" : kDebugMode && _language == 'en-XA' ? "⟦Ûñđéŕ å ɱîñûţé ļéƒţ ŏñé ţŵ⟧" : "Under a minute left";
+  String get readerHoldBookmark => _language == 'es' ? "Marcar este lugar" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ ţĥîš þļåçé ŏñé ţŵ⟧" : "Bookmark this place";
+  String readerHoldChoices(Object? v1) => _language == 'es' ? "Opciones de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çĥöîçéš ƒöŕ $v1 ŏñé⟧" : "Choices for $v1";
+  String readerHoldMinutesLeft(Object? v1) => _language == 'es' ? "$v1 min restantes" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱîñ ļéƒţ ŏñé⟧" : "$v1 min left";
+  String readerHoldOpen(Object? v1) => _language == 'es' ? "Abrir $v1" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ $v1 ŏñ⟧" : "Open $v1";
   String get readerHoldToPlace => _language == 'es' ? "Mantén pulsado el párrafo al que pertenece tu nota." : kDebugMode && _language == 'en-XA' ? "⟦Þŕéšš åñđ ĥöļđ ţĥé þåŕåĝŕåþĥ ýöûŕ ñöţé ƀéļöñĝš ţö. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Press and hold the paragraph your note belongs to.";
   String get readerHyphenation => _language == 'es' ? "Separación silábica" : kDebugMode && _language == 'en-XA' ? "⟦Ĥýþĥéñåţîöñ ŏñé⟧" : "Hyphenation";
   String get readerJumpNotRead => _language == 'es' ? "Saltar no cuenta como leído" : kDebugMode && _language == 'en-XA' ? "⟦Ĵûɱþîñĝ đöéšñ'ţ çöûñţ åš ŕéåđ ŏñé ţŵŏ ţ⟧" : "Jumping doesn't count as read";
