@@ -5711,6 +5711,42 @@
     "en": "%1$s more",
     "es": "%1$s más"
   },
+  "pagesWhole": {
+    "en": "This book on one page",
+    "es": "Este libro en una página"
+  },
+  "pagesWholeAbout": {
+    "en": "What you made of it, who and what mattered, and what you wondered",
+    "es": "Qué te pareció, quién y qué importó, y lo que te preguntaste"
+  },
+  "pagesWholeMake": {
+    "en": "Put this book on one page",
+    "es": "Poner este libro en una página"
+  },
+  "pagesWholeMaking": {
+    "en": "Putting this book on one page…",
+    "es": "Poniendo este libro en una página…"
+  },
+  "pagesWholeAgain": {
+    "en": "Bring it up to date",
+    "es": "Ponerla al día"
+  },
+  "pagesWholeAgainAbout": {
+    "en": "What you changed by hand stays.",
+    "es": "Lo que cambiaste a mano se queda."
+  },
+  "pagesWholeFailed": {
+    "en": "The page couldn’t be made. Your notes are as they were.",
+    "es": "No se pudo hacer la página. Tus notas siguen como estaban."
+  },
+  "pagesWholeSources": {
+    "en": "Where this comes from",
+    "es": "De dónde viene"
+  },
+  "pagesWholeEdit": {
+    "en": "Edit",
+    "es": "Editar"
+  },
   "pagesOlder": {
     "en": "Show older ones",
     "es": "Mostrar anteriores"

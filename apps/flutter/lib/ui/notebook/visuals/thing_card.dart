@@ -59,16 +59,14 @@ class ThingCard extends StatelessWidget {
     return tallest;
   }
 
-  String? _from(ThingMoment? moment) => switch (moment?.sources) {
-    [final one] => copy.source(one),
-    [_, _, ...] => copy.sources(moment!.sources.length),
-    _ => null,
-  };
+  String? _from(List<NoteSource> sources) =>
+      sources.isEmpty ? null : NoteSourceLine.told(sources, copy);
 
   @override
   Widget build(BuildContext context) {
     final moment = thing.at(chapter);
-    final from = _from(moment);
+    final sources = map.sourcesOf(thing.id, chapter);
+    final from = _from(sources);
     final still = MediaQuery.disableAnimationsOf(context);
     final more = [
       for (final tie in map.ties)
@@ -155,7 +153,6 @@ class ThingCard extends StatelessWidget {
         ],
       ),
     );
-    final sources = moment?.sources ?? const <NoteSource>[];
     final spoken = told([thing.name, words, ...more]);
     if (open == null || sources.isEmpty) {
       return Semantics(

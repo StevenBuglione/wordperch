@@ -32,6 +32,7 @@ import 'page_picker.dart';
 import 'quote_picker.dart';
 import 'talk.dart';
 import 'tools.dart';
+import 'whole.dart';
 import 'words_sheet.dart';
 
 enum _Move {
@@ -64,7 +65,9 @@ Future<void> openNotePage(
   if (steps.isNotEmpty) writer.act(steps);
   final deleted = await showPage<String>(
     context,
-    NotePageView(doors, writer),
+    id == null
+        ? NotePageView(doors, writer)
+        : Builder(builder: (context) => _door(context, doors, writer)),
     allowSnapshotting: false,
   ).whenComplete(() => desk.close(writer));
   if (deleted == null || !context.mounted) return;
@@ -78,6 +81,28 @@ Future<void> openNotePage(
           if (context.mounted) _tellUndone(context, result);
         }),
       ),
+    ),
+  );
+}
+
+Widget _door(BuildContext context, NotesDoors doors, PageWriter writer) {
+  Future<void> edit() async {
+    final deleted = await showPage<String>(
+      context,
+      NotePageView(doors, writer),
+      allowSnapshotting: false,
+    );
+    if (deleted != null && context.mounted) Navigator.of(context).pop(deleted);
+  }
+
+  return NotePageDoor(
+    writer,
+    page: (_) => NotePageView(doors, writer),
+    whole: (_) => WholeBookView(
+      doors,
+      writer,
+      edit: () => unawaited(edit()),
+      open: (page) => unawaited(openNotePage(context, doors, id: page)),
     ),
   );
 }

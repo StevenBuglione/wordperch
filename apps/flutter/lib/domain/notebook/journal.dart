@@ -48,6 +48,7 @@ class Journal {
     this.scraps = const [],
     this.scrapCount = 0,
     this.next,
+    this.canMakeOnePage = false,
   });
 
   factory Journal.fromJson(Json json) => Journal(
@@ -61,6 +62,7 @@ class Journal {
     scraps: [for (final scrap in items(json, 'scraps')) Scrap(scrap)],
     scrapCount: (json['scrapCount'] as num?)?.toInt() ?? 0,
     next: json['next'] as String?,
+    canMakeOnePage: json['canMakeOnePage'] == true,
   );
 
   final String book, title;
@@ -69,6 +71,10 @@ class Journal {
   final List<Scrap> scraps;
   final int pageCount, scrapCount;
   final String? next;
+  final bool canMakeOnePage;
+
+  PageCard? get onePage =>
+      pages.where((page) => page.kind == PageKind.book).firstOrNull;
 
   bool get empty => pages.isEmpty && scraps.isEmpty;
 
@@ -85,6 +91,7 @@ class Journal {
     ],
     scrapCount: scrapCount,
     next: more.next,
+    canMakeOnePage: canMakeOnePage,
   );
 }
 
@@ -109,7 +116,9 @@ JournalThread threadOf(Journal journal, {int? here}) {
       stretches[chapter] ??= JournalStretch(chapter);
   final chapters = {for (final page in journal.pages) page.id: page.chapter};
   for (final page in journal.pages.reversed) {
-    if (page.kind != PageKind.person) at(page.chapter).pages.add(page);
+    if (page.kind != PageKind.person && page.kind != PageKind.book) {
+      at(page.chapter).pages.add(page);
+    }
   }
   for (final question in journal.questions) {
     at(question.chapter ?? chapters[question.page]).questions.add(question);
