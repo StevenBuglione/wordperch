@@ -2,8 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../approval/provider_mark.dart';
 import '../../domain/chat_models.dart';
+import '../../domain/model_words.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
+import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
+import '../../ui/hint_ink.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'desk.dart';
@@ -18,6 +22,11 @@ Future<PickedModel?> pickModel(
   ValueNotifier<ThinkingLevel>? thinking,
   Listenable? leaving,
 }) async {
+  if (displayOf(context).mobile) {
+    final picked = await _grow(context, models, current, thinking, leaving);
+    _remember(models, current, picked);
+    return picked;
+  }
   final navigator = Navigator.of(context);
   final route = _PickerRoute(
     models,
@@ -32,11 +41,44 @@ Future<PickedModel?> pickModel(
 
   leaving?.addListener(leave);
   try {
-    return await navigator.push(route);
+    final picked = await navigator.push(route);
+    _remember(models, current, picked);
+    return picked;
   } finally {
     leaving?.removeListener(leave);
   }
 }
+
+void _remember(ChatModels models, ModelId? current, PickedModel? picked) {
+  if (current == null || (picked?.model?.id ?? current) == current) return;
+  models.recent
+    ..remove(current)
+    ..insert(0, current);
+}
+
+Future<PickedModel?> _grow(
+  BuildContext button,
+  ChatModels models,
+  ModelId? current,
+  ValueNotifier<ThinkingLevel>? thinking,
+  Listenable? leaving,
+) => showGlassPopover<PickedModel>(
+  button,
+  dismiss: button.words.composerCloseAdd,
+  origin: AlignmentDirectional.topCenter,
+  width: 380,
+  horizontalMargin: 20,
+  scrolls: false,
+  leaving: leaving,
+  builder: (context) {
+    final view = MediaQuery.of(context);
+    final room = view.size.height - view.padding.top - view.viewInsets.bottom;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: room * .8),
+      child: _Picker(models, current, thinking),
+    );
+  },
+);
 
 class _PickerRoute extends PopupRoute<PickedModel> {
   _PickerRoute(
@@ -114,34 +156,15 @@ class _Picker extends StatefulWidget {
 }
 
 class _PickerState extends State<_Picker> {
-  static const few = 5;
+  static const searched = 12, listed = 80;
   final search = TextEditingController();
-  final open = <String>{};
-  ChatModels get models => widget.models;
-
-  late final List<ModelId> latest = [
-    ?widget.current,
-    ...models.recent.where((id) => id != widget.current),
-  ];
+  MoreModels? inside;
+  late final shelf = ModelShelf(widget.models, widget.current);
 
   @override
   void dispose() {
     search.dispose();
     super.dispose();
-  }
-
-  int _age(ModelId id) {
-    final at = latest.indexOf(id);
-    return at < 0 ? latest.length : at;
-  }
-
-  List<T> _ordered<T>(Iterable<T> values, int Function(T) age) {
-    final rows = values.indexed.toList()
-      ..sort((a, b) {
-        final by = age(a.$2).compareTo(age(b.$2));
-        return by == 0 ? a.$1.compareTo(b.$1) : by;
-      });
-    return [for (final row in rows) row.$2];
   }
 
   void choose(Model model) {
@@ -151,87 +174,132 @@ class _PickerState extends State<_Picker> {
 
   void connect() => Navigator.pop(context, (model: null, connect: true));
 
+  void turn(MoreModels? next) => setState(() {
+    search.clear();
+    inside = next;
+  });
+
   @override
-  Widget build(BuildContext context) {
-    final accounts = _ordered(
-      models.accounts,
-      (account) => account.models.fold(
-        latest.length + (account.models.any((m) => m.enabled) ? 0 : 1),
-        (best, m) => _age(m.id) < best ? _age(m.id) : best,
-      ),
+  Widget build(BuildContext context) => PopScope(
+    canPop: inside == null,
+    onPopInvokedWithResult: (left, _) {
+      if (!left) turn(null);
+    },
+    child: AnimatedSize(
+      duration: motion(context, 240),
+      curve: curve,
+      alignment: Alignment.topCenter,
+      child: switch (inside) {
+        final service? => _service(service),
+        null => _first(),
+      },
+    ),
+  );
+
+  Widget _first() {
+    final w = context.words;
+    ModelAccount? above;
+    final rows = <Widget>[];
+    for (final model in shelf.inUse) {
+      rows.add(_row(model, marked: model.owner != above));
+      above = model.owner;
+    }
+    return ListView(
+      key: const ValueKey('models'),
+      shrinkWrap: true,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children: [
+        ...rows,
+        if (rows.isNotEmpty) _line(),
+        for (final service in shelf.more)
+          if (service.models.isEmpty)
+            _PlainRow(
+              service.account.label,
+              leading: _mark(service.account),
+              trailing: text(
+                w.composerSignIn,
+                16,
+                weight: FontWeight.w500,
+                color: Tones.of(context).accent,
+                phone: PhoneText.body,
+              ),
+              label: '${w.composerSignIn}, ${service.account.label}',
+              run: connect,
+            )
+          else
+            _PlainRow(
+              w.composerMoreFrom(service.account.label),
+              leading: _mark(service.account),
+              trailing: const WpGlyph(
+                Icons.chevron_right,
+                size: 18,
+                color: muted,
+              ),
+              run: () => turn(service),
+            ),
+        _PlainRow(
+          w.composerAddAccount,
+          leading: WpGlyph(
+            Icons.add_rounded,
+            size: 20,
+            color: Tones.of(context).accent,
+          ),
+          accent: true,
+          run: connect,
+        ),
+      ],
     );
-    final many = accounts.any((a) => a.models.length > 20);
+  }
+
+  Widget _service(MoreModels service) {
     final words = search.text.toLowerCase().trim().split(RegExp(r'\s+'))
       ..removeWhere((word) => word.isEmpty);
-    final rows = <Widget>[
-      for (final account in accounts) ..._account(account, words),
-    ];
+    final found = service.models.where((model) => model.matches(words));
     return Column(
+      key: ValueKey(service.account.id),
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (many)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 2),
-            child: TextField(
-              controller: search,
-              onChanged: (_) => setState(() {}),
-              style: type(17, color: Tones.of(context).ink),
-              cursorColor: Tones.of(context).accent,
-              decoration: InputDecoration(
-                isCollapsed: true,
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                hintText: context.words.composerFindModel,
-                hintStyle: type(17, color: Tones.of(context).secondary),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 6, 48, 0),
+          child: Row(
+            children: [
+              circle(
+                context.words.appBack,
+                Icons.arrow_back_ios_new,
+                () => turn(null),
+                flat: true,
               ),
-            ),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: text(
+                    service.account.label,
+                    17,
+                    weight: FontWeight.w600,
+                    tracking: -.2,
+                    lines: 2,
+                    align: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
           ),
+        ),
+        if (service.models.length > searched) _find(),
         Flexible(
           child: ListView(
             shrinkWrap: true,
-            padding: const EdgeInsets.only(top: 6, bottom: 8),
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
             children: [
-              if (rows.isEmpty)
+              for (final model in found.take(listed)) _row(model),
+              if (found.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(18),
-                  child: text(context.words.composerNoModel, 16, color: muted),
-                ),
-              ...rows,
-              if (words.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: InkWell(
-                    onTap: connect,
-                    splashColor: Colors.transparent,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 13,
-                      ),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 20,
-                            child: WpGlyph(
-                              Icons.add_rounded,
-                              size: 20,
-                              color: Tones.of(context).accent,
-                            ),
-                          ),
-                          gap(12),
-                          Expanded(
-                            child: text(
-                              context.words.composerAddAccount,
-                              17,
-                              tracking: -.2,
-                              color: Tones.of(context).accent,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  child: text(
+                    context.words.composerNoModel,
+                    16,
+                    color: muted,
+                    phone: PhoneText.second,
                   ),
                 ),
             ],
@@ -241,102 +309,118 @@ class _PickerState extends State<_Picker> {
     );
   }
 
-  Iterable<Widget> _account(ModelAccount account, List<String> words) {
-    final ready = account.models.where((m) => m.enabled);
-    if (account.models.isEmpty) return const [];
-    final found = words.isEmpty
-        ? _ordered(ready, (m) => _age(m.id))
-        : ready.where((m) => m.matches(words)).toList();
-    if (words.isNotEmpty && found.isEmpty) return const [];
-    final whole = words.isNotEmpty || open.contains(account.id);
-    final shown = whole || found.length <= few + 1
-        ? found.take(80).toList()
-        : found.take(few).toList();
-    return [
-      _heading(account, signedIn: ready.isNotEmpty),
-      for (final model in shown)
-        _ModelRow(
-          model,
-          chosen: model.id == widget.current,
-          thinking: widget.thinking,
-          run: () => choose(model),
-        ),
-      if (shown.length < found.length && !whole)
-        InkWell(
-          onTap: () => setState(() => open.add(account.id)),
-          splashColor: Colors.transparent,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(50, 11, 18, 11),
-            child: text(
-              context.words.composerAllFrom(account.label, found.length),
-              16,
-              color: Tones.of(context).accent,
-            ),
+  Widget _find() => Padding(
+    padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+    child: TextField(
+      controller: search,
+      onChanged: (_) => setState(() {}),
+      style: type(17, color: Tones.of(context).ink),
+      cursorColor: Tones.of(context).accent,
+      decoration: InputDecoration(
+        isCollapsed: true,
+        filled: false,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        hintText: context.words.composerFindModel,
+        hintStyle: type(17, color: hintInk(context)),
+      ),
+    ),
+  );
+
+  Widget _line() => Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(50, 6, 18, 6),
+    child: Divider(
+      height: 1,
+      color: Tones.of(context).ink.withValues(alpha: .12),
+    ),
+  );
+
+  Widget _mark(ModelAccount account) => DefaultTextStyle(
+    style: TextStyle(color: Tones.of(context).ink),
+    child:
+        ProviderMark.of(account.provider)?.glyph(18, tinted: true) ??
+        const WpGlyph(Icons.auto_awesome_outlined, size: 18, color: muted),
+  );
+
+  Widget _row(Model model, {bool marked = false}) => _ModelRow(
+    model,
+    mark: marked ? _mark(model.owner) : null,
+    chosen: model.id == widget.current,
+    thinking: widget.thinking,
+    run: () => choose(model),
+  );
+}
+
+class _PlainRow extends StatelessWidget {
+  const _PlainRow(
+    this.title, {
+    required this.leading,
+    required this.run,
+    this.trailing,
+    this.label,
+    this.accent = false,
+  });
+  final String title;
+  final String? label;
+  final Widget leading;
+  final Widget? trailing;
+  final bool accent;
+  final VoidCallback run;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label ?? title,
+    onTap: run,
+    excludeSemantics: true,
+    child: InkWell(
+      onTap: run,
+      splashColor: Colors.transparent,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 46),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          child: Row(
+            children: [
+              SizedBox(width: 20, child: Center(child: leading)),
+              gap(12),
+              Expanded(
+                child: text(
+                  title,
+                  17,
+                  tracking: -.2,
+                  color: accent
+                      ? Tones.of(context).accent
+                      : Tones.of(context).ink,
+                ),
+              ),
+              if (trailing case final trailing?) ...[gap(10), trailing],
+            ],
           ),
         ),
-    ];
-  }
-
-  Widget _heading(ModelAccount account, {required bool signedIn}) {
-    final tone = Tones.of(context);
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(18, 6, 10, 0),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 38),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 20,
-              child: DefaultTextStyle(
-                style: TextStyle(color: tone.ink),
-                child:
-                    ProviderMark.of(
-                      account.provider,
-                    )?.glyph(18, tinted: true) ??
-                    WpGlyph(
-                      Icons.auto_awesome_outlined,
-                      size: 18,
-                      color: tone.secondary,
-                    ),
-              ),
-            ),
-            gap(12),
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: text(
-                  account.label,
-                  15,
-                  weight: FontWeight.w500,
-                  color: muted,
-                ),
-              ),
-            ),
-            if (!signedIn)
-              Press(
-                '${context.words.composerSignIn}, ${account.label}',
-                connect,
-                SizedBox(
-                  height: 44,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Center(
-                      child: text(
-                        context.words.composerSignIn,
-                        16,
-                        weight: FontWeight.w500,
-                        color: tone.accent,
-                      ),
-                    ),
-                  ),
-                ),
-                grow: false,
-              ),
-          ],
-        ),
       ),
-    );
-  }
+    ),
+  );
+}
+
+String? modelPurpose(ReaderStrings words, Model model) {
+  final said = [
+    for (final trait in traitsOf(model))
+      switch (trait) {
+        ModelTrait.picks => words.modelPicks,
+        ModelTrait.quickEveryday => words.modelQuickEveryday,
+        ModelTrait.thoroughEveryday => words.modelThoroughEveryday,
+        ModelTrait.quick => words.modelQuick,
+        ModelTrait.thorough => words.modelThorough,
+        ModelTrait.everyday => words.modelEveryday,
+        ModelTrait.older => words.modelOlder,
+        ModelTrait.heavy => words.modelHeavy,
+        ModelTrait.paid => words.modelPaid,
+        ModelTrait.free => words.modelFree,
+      },
+  ];
+  return said.isEmpty ? null : said.join('. ');
 }
 
 class _ModelRow extends StatelessWidget {
@@ -344,62 +428,73 @@ class _ModelRow extends StatelessWidget {
     this.model, {
     required this.chosen,
     required this.run,
+    this.mark,
     this.thinking,
   });
   final Model model;
   final bool chosen;
   final VoidCallback run;
+  final Widget? mark;
   final ValueNotifier<ThinkingLevel>? thinking;
 
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
-    final about = model.description;
-    return Semantics(
-      selected: chosen,
-      child: InkWell(
-        onTap: run,
-        splashColor: Colors.transparent,
-        highlightColor: tone.ink.withValues(alpha: .08),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(50, 8, 18, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    final about = modelPurpose(context.words, model);
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 46),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(18, 7, 18, 7),
+        child: Row(
+          children: [
+            SizedBox(width: 20, child: Center(child: mark)),
+            gap(12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        text(
-                          model.label,
-                          17,
-                          tracking: -.2,
-                          height: 1.22,
-                          weight: chosen ? FontWeight.w600 : null,
-                        ),
-                        if (about != null)
-                          text(about, 15, color: muted, height: 1.28, lines: 2),
-                      ],
-                    ),
+                  text(
+                    model.label,
+                    17,
+                    tracking: -.2,
+                    height: 1.22,
+                    weight: chosen ? FontWeight.w600 : null,
                   ),
-                  if (chosen) ...[
-                    gap(10),
-                    WpGlyph(Icons.check, size: 19, color: tone.accent),
-                  ],
+                  if (about != null)
+                    text(about, 15, color: muted, height: 1.28),
                 ],
               ),
-              if (thinking case final level?
-                  when chosen && model.reasoning) ...[
-                gap(10),
-                ThinkingControl(level),
-                gap(4),
-              ],
+            ),
+            if (chosen) ...[
+              gap(10),
+              WpGlyph(Icons.check, size: 19, color: tone.accent),
             ],
-          ),
+          ],
         ),
       ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          selected: chosen,
+          label: [model.label, model.owner.label, ?about].join(', '),
+          onTap: run,
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: run,
+            splashColor: Colors.transparent,
+            highlightColor: tone.ink.withValues(alpha: .08),
+            child: row,
+          ),
+        ),
+        if (thinking case final level? when chosen && model.reasoning)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(50, 3, 18, 10),
+            child: ThinkingControl(level),
+          ),
+      ],
     );
   }
 }

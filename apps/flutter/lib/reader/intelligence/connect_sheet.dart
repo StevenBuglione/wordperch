@@ -150,6 +150,7 @@ class _ConnectSheetState extends State<ConnectSheet> {
                   24,
                   weight: FontWeight.w700,
                   align: TextAlign.center,
+                  phone: PhoneText.heading,
                 ),
               ),
               gap(8),
@@ -376,6 +377,7 @@ class _Line extends StatelessWidget {
       color: muted,
       height: 1.35,
       align: TextAlign.center,
+      phone: PhoneText.second,
     ),
   );
 }
@@ -435,7 +437,13 @@ class _Code extends StatelessWidget {
                 Expanded(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: text(code, 30, weight: FontWeight.w600, tracking: 2),
+                    child: text(
+                      code,
+                      30,
+                      weight: FontWeight.w600,
+                      tracking: 2,
+                      phone: PhoneText.title,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),

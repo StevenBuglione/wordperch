@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/reader_account.dart';
 import '../data/reading_settings.dart';
+import '../data/solid_glass.dart';
 import '../domain/reading_pace.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
@@ -74,24 +77,56 @@ class StyleScope extends InheritedNotifier<DeviceStyle> {
       context.dependOnInheritedWidgetOfExactType<StyleScope>()?.notifier;
 }
 
-class AccessibleInterface extends StatelessWidget {
+class AccessibleInterface extends StatefulWidget {
   const AccessibleInterface(this.child, {super.key});
   final Widget child;
   @override
+  State<AccessibleInterface> createState() => _AccessibleInterfaceState();
+}
+
+class _AccessibleInterfaceState extends State<AccessibleInterface>
+    with WidgetsBindingObserver {
+  bool _solid = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_ask());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_ask());
+  }
+
+  Future<void> _ask() async {
+    final solid = await systemWantsSolidGlass();
+    if (mounted && solid != _solid) setState(() => _solid = solid);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final look = StyleScope.of(context)?.settings;
-    if (look == null) return child;
+    if (look == null) return widget.child;
     final data = MediaQuery.of(context);
+    final still = data.disableAnimations || data.reduceMotion;
     return AccessScope(
-      solid: look.enabled('solid'),
+      solid: _solid || look.enabled('solid'),
       boldRing: look.enabled('ring'),
-      platformMotion: data.disableAnimations,
+      platformMotion: still,
       child: MediaQuery(
         data: data.copyWith(
           boldText: data.boldText || look.enabled('bold'),
-          disableAnimations: data.disableAnimations || look.enabled('motion'),
+          disableAnimations: still || look.enabled('motion'),
         ),
-        child: child,
+        child: widget.child,
       ),
     );
   }
@@ -185,8 +220,28 @@ ThemeData _phoneTheme(ThemeData theme, Tones tones) {
   const pill = StadiumBorder();
   const inset = EdgeInsets.symmetric(horizontal: 22, vertical: 12);
   final rule = tones.ink.withValues(alpha: tones == Tones.contrast ? .55 : .14);
+  final words = theme.textTheme;
   return theme.copyWith(
+    colorScheme: theme.colorScheme.copyWith(error: tones.danger),
+    textTheme: words.copyWith(
+      headlineSmall: words.headlineSmall?.copyWith(fontSize: 22),
+      titleLarge: words.titleLarge?.copyWith(fontSize: 20),
+      titleMedium: words.titleMedium?.copyWith(fontSize: 17),
+      bodyLarge: words.bodyLarge?.copyWith(fontSize: 17),
+      bodyMedium: words.bodyMedium?.copyWith(fontSize: 15),
+      bodySmall: words.bodySmall?.copyWith(fontSize: 13),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(UiCorner.sheet),
+        ),
+      ),
+    ),
     splashFactory: NoSplash.splashFactory,
+    inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+      hintStyle: TextStyle(color: tones.phoneHint),
+    ),
     dividerColor: rule,
     dividerTheme: DividerThemeData(color: rule, thickness: .6, space: 1),
     listTileTheme: ListTileThemeData(

@@ -6,7 +6,6 @@ import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
-import '../composer/book_tint.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../portrait_dock.dart';
@@ -27,7 +26,7 @@ class CallStrip extends ShelfPlayer {
       CallStrip(session, live, collapse: fraction, key: key);
 
   @override
-  Widget build(BuildContext context) => _Present(
+  Widget build(BuildContext context) => OrbHome(
     live,
     ListenableBuilder(
       listenable: live,
@@ -49,12 +48,7 @@ class CallStrip extends ShelfPlayer {
                         spacing: 10,
                         children: [
                           if (book != null) BookCover(session, book, 35),
-                          BookTint(
-                            session,
-                            book?.id,
-                            (context, tint) =>
-                                LiveOrb(live.motion, tint: tint, size: 34),
-                          ),
+                          LiveOrb(live.motion, size: 34),
                           Expanded(
                             child: text(
                               status,
@@ -70,33 +64,7 @@ class CallStrip extends ShelfPlayer {
                     grow: false,
                   ),
                 ),
-                Press(
-                  context.words.composerEndTalk,
-                  () {
-                    Haptics.commit();
-                    unawaited(live.end());
-                  },
-                  SizedBox.square(
-                    dimension: PortraitDock.height,
-                    child: Center(
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: endRed,
-                        ),
-                        child: const WpGlyph(
-                          Icons.close_rounded,
-                          size: 17,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                  grow: false,
-                ),
+                EndCall(live),
               ],
             ),
           ),
@@ -106,16 +74,50 @@ class CallStrip extends ShelfPlayer {
   );
 }
 
-class _Present extends StatefulWidget {
-  const _Present(this.live, this.child);
+class EndCall extends StatelessWidget {
+  const EndCall(this.live, {super.key});
+  final LiveTalk live;
+
+  @override
+  Widget build(BuildContext context) => Press(
+    context.words.composerEndTalk,
+    () {
+      Haptics.commit();
+      unawaited(live.end());
+    },
+    SizedBox.square(
+      dimension: PortraitDock.height,
+      child: Center(
+        child: Container(
+          width: 32,
+          height: 32,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: endRed,
+          ),
+          child: const WpGlyph(
+            Icons.close_rounded,
+            size: 17,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    ),
+    grow: false,
+  );
+}
+
+class OrbHome extends StatefulWidget {
+  const OrbHome(this.live, this.child, {super.key});
   final LiveTalk live;
   final Widget child;
 
   @override
-  State<_Present> createState() => _PresentState();
+  State<OrbHome> createState() => _OrbHomeState();
 }
 
-class _PresentState extends State<_Present> {
+class _OrbHomeState extends State<OrbHome> {
   @override
   void initState() {
     super.initState();

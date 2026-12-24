@@ -4,6 +4,7 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../domain/home_rows.dart';
+import '../domain/home_shape.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
@@ -21,6 +22,7 @@ import 'library_notice.dart';
 import 'library_session.dart';
 import 'on_tv.dart';
 import 'page_top.dart';
+import 'phone_chrome.dart';
 import 'plugins/views.dart';
 import 'shelf_navigation.dart';
 
@@ -55,10 +57,30 @@ class DiscoveryView extends StatelessWidget {
       session.home,
       (home) {
         final d = displayOf(context), book = home.featured;
+        final portrait = d.mobile && !d.short;
         final rows =
-            StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null);
-        if (!home.hasBooks) return HomeStatus(session, home: home);
+            (StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null))
+                .arranged(phone: portrait);
+        if (!home.hasBooks) {
+          StyleScope.of(context)?.settings.rememberHome(
+            const HomeShape(book: false, catchUp: false, shelves: 0),
+          );
+          return HomeStatus(session, home: home);
+        }
+        final style = StyleScope.of(context);
+        if (portrait && style != null) {
+          style.settings.rememberHome(
+            HomeShape(
+              book: book != null,
+              catchUp: rows.layout.contains('catchup'),
+              shelves: [
+                for (final group in rows.layout) ...?home.groups[group],
+              ].length,
+            ),
+          );
+        }
         return ReachTop(
+          heading: d.mobile && !d.short ? const PhoneHomeTitle() : null,
           (context, status) => RefreshIndicator(
             edgeOffset: status,
             onRefresh: () async {
@@ -70,11 +92,11 @@ class DiscoveryView extends StatelessWidget {
             child: ListView(
               key: const PageStorageKey('discovery'),
               controller: scroll,
-              clipBehavior: d.mobile && !d.short ? Clip.none : Clip.hardEdge,
+              clipBehavior: portrait ? Clip.none : Clip.hardEdge,
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 if (status > 0) SizedBox(height: status),
-                if (d.mobile) const PhoneHomeTitle(),
+                if (d.mobile && d.short) const PhoneHomeTitle(),
                 if (home.offline)
                   ListTile(
                     leading: const WpGlyph(Icons.cloud_off),
@@ -102,6 +124,7 @@ class DiscoveryView extends StatelessWidget {
                       context.words.clientYourLibrary,
                       d.couch ? 54 : 34,
                       book: true,
+                      phone: PhoneText.page,
                     ),
                   ),
                 if (!session.api.isDisplay) OnTv(session),
@@ -166,7 +189,13 @@ class DiscoveryView extends StatelessWidget {
                       ),
                 if (d.couch && !session.offline)
                   PluginSurface(PluginViews(session.api, PluginSlot.home)),
-                gap(d.mobile ? 148 : 108),
+                gap(
+                  portrait
+                      ? PhoneChrome.clearanceOf(context) + 20
+                      : d.mobile
+                      ? 148
+                      : 108,
+                ),
               ],
             ),
           ),
@@ -271,7 +300,7 @@ class _BookShelf extends State<BookShelf> {
     final labelSize = d.couch
         ? 23.0
         : compact
-        ? 16.0
+        ? onPhone(context, 15, 16)
         : phone || d.panelLayout
         ? 17.0
         : 15.0;
@@ -288,7 +317,10 @@ class _BookShelf extends State<BookShelf> {
       final caption = '$volume · $year';
       if (!compact) return caption;
       final label = TextPainter(
-        text: TextSpan(text: caption, style: type(14, tracking: -.2)),
+        text: TextSpan(
+          text: caption,
+          style: type(onPhone(context, 13, 14), tracking: -.2),
+        ),
         textDirection: Directionality.of(context),
         textScaler: scale,
         maxLines: 1,
@@ -305,11 +337,7 @@ class _BookShelf extends State<BookShelf> {
         final selected = widget.seriesBook == book.id;
         final child = Stack(
           children: [
-            BookCover(widget.session, book, height),
-            if (selected)
-              const Positioned.fill(
-                child: ColoredBox(color: Color(0x59000000)),
-              ),
+            BookCover(widget.session, book, height, dimmed: selected),
             Positioned(
               left: 6,
               bottom: 6,
@@ -318,23 +346,27 @@ class _BookShelf extends State<BookShelf> {
                 decoration: pane(fill: Colors.black87),
                 child: Text(
                   book.volumeNumber ?? '${i + 1}',
-                  style: type(d.couch ? 24 : 14),
+                  style: type(d.couch ? 24 : onPhone(context, 13, 14)),
                 ),
               ),
             ),
           ],
         );
-        return Semantics(
-          selected: selected,
-          child: selected
-              ? child
-              : CoverPress(
-                  widget.session,
-                  book,
-                  book.title,
-                  () => widget.open(book),
-                  child,
-                ),
+        return Align(
+          alignment: AlignmentDirectional.topStart,
+          widthFactor: 1,
+          child: Semantics(
+            selected: selected,
+            child: selected
+                ? child
+                : CoverPress(
+                    widget.session,
+                    book,
+                    book.title,
+                    () => widget.open(book),
+                    child,
+                  ),
+          ),
         );
       }
       return CoverPress(
@@ -397,6 +429,7 @@ class _BookShelf extends State<BookShelf> {
                 text(
                   byline,
                   widget.authorShelf ? 14 : labelSize - 1,
+                  phone: widget.authorShelf ? PhoneText.note : PhoneText.second,
                   tracking: widget.authorShelf ? -.2 : 0,
                   color: muted,
                   lines: 1,
@@ -533,11 +566,11 @@ class _ShelfHeading extends StatelessWidget {
       d.couch
           ? 32
           : d.mobile && d.short
-          ? 21
-          : 25,
+          ? 20
+          : onPhone(context, 22, 25),
       bold: true,
-      book: editorial,
-      tracking: !editorial && d.readerChrome ? -.6 : 0,
+      book: editorial && !d.mobile,
+      tracking: d.mobile || !editorial && d.readerChrome ? -.6 : 0,
     );
     if (open == null) return heading;
     return Align(
@@ -560,7 +593,7 @@ class _ShelfHeading extends StatelessWidget {
             ],
           ),
         ),
-        radius: 10,
+        radius: onPhone(context, UiCorner.cell, 10),
         grow: false,
       ),
     );

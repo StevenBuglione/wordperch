@@ -6,23 +6,22 @@
 #   tools/dev/rust-flake source   # plus the Rust and Go helper sources: enough for `nix build .#wordperch-server`
 #   tools/dev/rust-flake plugins  # plus the plugin guests' workspace and the plugin kit: enough for `nix build
 #                                 # .#plugin-fixtures` and `.#plugin-kit-templates`
+#   tools/dev/rust-flake letters  # plus tools/letters: enough for `nix build .#reader-letters`
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 config=${XDG_CONFIG_HOME:-$HOME/.config}/wordperch/rust.env
 # shellcheck disable=SC1090
 [[ -f $config ]] && . "$config"
 root=${RUST_BUILD_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/wordperch/rust}
-kind=${1:?usage: tools/dev/rust-flake shell|source|plugins}
+kind=${1:?usage: tools/dev/rust-flake shell|source|plugins|letters}
 stage=$root/flake/$kind-$(printf %s "$repo" | sha256sum | cut -c1-12)
 mkdir -p "$stage"
 files=(flake.nix flake.lock)
 if [[ $kind == source ]]; then
-  files+=(Cargo.toml Cargo.lock .cargo/config.toml VERSION crates tools/board xtask plugins/wit plugins/kavita/wordperch-kavita.wasm
-    plugins/voice-agents/realtime/wordperch-realtime.wasm
-    plugins/s3-storage/s3-storage.wasm
+  files+=(Cargo.toml Cargo.lock .cargo/config.toml VERSION crates tools/board xtask plugins/wit
     # The digests of the packages this repository builds, which run without the developer setting (#309).
     plugins/fixtures/SHA256SUMS
-    # The plugin shelf (#316): its catalog, plugins/shelf/blocked.json and links to packages, which are added below.
+    # The plugin shelf (#316): its catalog plugins/shelf/shelf.json, plugins/shelf/blocked.json and links to packages, which are added below.
     plugins/shelf
     # What a plugin declares, which the host and the SDK read from one file.
     plugins/sdk/rust/src/manifest/backup.rs
@@ -43,6 +42,8 @@ if [[ $kind == source ]]; then
   while read -r package; do
     files+=("$(realpath --relative-to="$repo" "$package")")
   done < <(find "$repo/plugins/shelf" -type l -name '*.wasm')
+elif [[ $kind == letters ]]; then
+  files+=(tools/letters/{cut.py,table.py,table.txt,OFL.txt})
 elif [[ $kind == plugins ]]; then
   files+=(VERSION plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/sdk plugins/fixtures
     plugins/samples plugins/open-library/{Cargo.toml,plugin.json,src}

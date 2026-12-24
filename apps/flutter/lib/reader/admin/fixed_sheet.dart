@@ -25,12 +25,14 @@ class FixedSheet extends StatefulWidget {
     this.children, {
     required this.main,
     required this.second,
+    this.danger,
     this.busy = false,
     super.key,
   });
   final String title;
   final List<Widget> children;
   final SheetChoice main, second;
+  final SheetChoice? danger;
   final bool busy;
 
   @override
@@ -60,18 +62,21 @@ class _FixedSheetState extends State<FixedSheet> {
   Widget _content() => SingleChildScrollView(
     controller: _scroll,
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-    padding: const EdgeInsets.fromLTRB(22, 0, 22, 16),
+    padding: const EdgeInsets.fromLTRB(UiEdge.page, 0, UiEdge.page, 16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: text(widget.title, 23, bold: true)),
+        Semantics(
+          header: true,
+          child: text(widget.title, 23, bold: true, phone: PhoneText.heading),
+        ),
         ...widget.children,
       ],
     ),
   );
 
   Widget _choices() => Padding(
-    padding: const EdgeInsets.fromLTRB(22, 14, 22, 12),
+    padding: const EdgeInsets.fromLTRB(UiEdge.page, 14, UiEdge.page, 12),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -90,6 +95,15 @@ class _FixedSheetState extends State<FixedSheet> {
               : Text(widget.main.label, textAlign: TextAlign.center),
         ),
         gap(4),
+        if (widget.danger case final danger?)
+          TextButton(
+            style: TextButton.styleFrom(
+              alignment: Alignment.center,
+              foregroundColor: Tones.of(context).danger,
+            ),
+            onPressed: widget.busy ? null : danger.run,
+            child: Text(danger.label, textAlign: TextAlign.center),
+          ),
         TextButton(
           style: TextButton.styleFrom(alignment: Alignment.center),
           onPressed: widget.second.run,

@@ -42,6 +42,7 @@ One gate checks `main`, so task lanes don't each run the full suite.
   - The gate also copies the builder's web reader back and opens its JavaScript build in Chromium (`tools/dev/test-files run --browser`), because the builders have no browser. Safari before 26.2 and browsers without WebGL run that build, and its whole numbers are JavaScript's: `1 << 32` is 0 there. A failure is named `browser`. It needs Chromium or Chrome on the path, or `CHROME_BIN`.
   - Once a day, a commit that passed everything else also has its [coverage floors](rust-architecture.md#coverage-floors) checked. A failure is named `coverage`, and each later commit is checked until the floors hold.
   - No test file is left out quietly. `tools/dev/test-files` finds and runs every `test_*.py`, `*.test.mjs` and Go test. Any other test file must be in [tests/gate.toml](../../tests/gate.toml), which says what runs it or why the gate doesn't: a browser, a device, a container engine. `tools/dev/test-files check` fails on a file that is in neither, in under a second. A skipped test is named with its reason. One is skipped by load: the delay a terminal program's sound device adds can only fail on a machine that isn't too busy to judge it.
+  - It needs 5 GB free on this computer for what comes back (`MAIN_GATE_MIN_FREE_GB`). With less it says `no space on this computer` and starts nothing, and a disk that fills during the last copy is named the same way in the log.
   - results: one line per commit in `~/.cache/wordperch/main-gate.log`. A household update of a commit the gate passed skips that suite and only builds and smoke-tests the packages.
 - **When the gate fails,** the lane whose commit broke it fixes forward at once, and the other lanes keep going. Household updates take only commits the gate passed.
 
@@ -89,7 +90,8 @@ tools/dev/remote run mac --role ios -- tools/dev/flutter-native iphone
 tools/dev/remote run builder -- tools/dev/flutter-review check
 ```
 
-- **How `run` works.** It copies the worktree's tracked and untracked files (not ignored ones) to the machine with rsync, then runs the command over key-only SSH. With `--back` it copies results home.
+- **How `run` works.** It copies the worktree's tracked and untracked files (not ignored ones) to the machine with rsync, then runs the command over key-only SSH. With `--back` it copies results home, and a copy that fails makes the run fail and says why.
+- **One folder per checkout.** The copy goes in a folder named after the worktree's own folder, and that folder remembers which checkout it belongs to. `run` refuses a second checkout with the same name instead of mixing their files, so give one of them another name. A checkout you deleted gives its folder up, with the builds in it, but only when none of its jobs is waiting or still running there. A builder folder from before this rule belongs to the first checkout that uses it.
 - **Who accepts work.** A machine needs the `build` role, or the role named with `--role`, and it must not be marked `no-dev`.
 - **Single-slot machines** are locked per job.
 - **iPhone builds** on the Mac reuse each other's work across worktrees, and a new worktree starts from the last build. See [Fast iPhone builds](ios-builds.md), which also covers clearing old folders there.
@@ -108,7 +110,7 @@ On a builder with plenty of memory, set `memory_tmp = true`. Each job then keeps
 
 With `--no-wait`, `tools/dev/remote run` exits with 75 when every place on that machine is taken, so a script can try another machine.
 
-At the memory limit, the kernel stops the largest process, which is normally the runaway test. That can take a few minutes, and `tools/dev/cargo` then tries the test once more with the standard compiler. The rest of the job carries on, that test fails, and the output ends with `Stopped at the memory limit`. A machine that can't set these limits refuses the job. It needs systemd 254 or later and a user session. A Mac has no systemd, so its jobs run without them.
+At the memory limit, the kernel stops the largest process, which is normally the runaway test. That can take a few minutes, and `tools/dev/cargo` then tries the test once more with the standard compiler. The rest of the job carries on, that test fails, and the output ends with `Stopped at the memory limit`. If the command still ends with 0, the job exits with 98, because a program that lost a process can report success. Run it again. Stopping `tools/dev/remote` also ends the job on the other machine. A machine that can't set these limits refuses the job. It needs systemd 254 or later and a user session. A Mac has no systemd, so its jobs run without them.
 
 ### Keep the Mac for iPhone and iPad builds
 

@@ -9,6 +9,7 @@ A task is one run that sends a reader's text, a book's text or audio to a model.
 | Task kind | Where it registers | Stop |
 |---|---|---|
 | `ask`, `explain`, `recap`, `quiz`, `compare`, `word`, `describe`, `study_prompt` | `Library.runLocal`, the one path every reader-facing model call takes. Ask, Word and Describe are titled with the question, the word or the person. | It cancels the model call on the server. Ask, Word and Describe then answer `409 ai_task_stopped` instead of dropping the request. The study stream ends with "Stopped". The receipt is settled `cancelled`. |
+| `tidy` | [Tidying notes](notebook.md#tidying) after a reader stops reading, titled "Tidy notes on" and the book. | It cancels the model call. Nothing is saved, and the receipt is settled `cancelled`. |
 | `prepare_books` | One background task per book in a metadata job. Each chapter is a step. | The owner stops it in Admin. The job ends partial or failed with `ai_task_stopped`. |
 | `home_edition` | Each Home rows or Home tags call, as a background task. | Stopping it falls back to the rules, as any model failure does. |
 | `talk` | One task per live voice session, with a listening or answering step. | It ends the session, as End does. |
@@ -29,7 +30,7 @@ A task is one run that sends a reader's text, a book's text or audio to a model.
   - A run on a model this server runs itself names no provider: AI in the apps means the reader's own Claude, ChatGPT or OpenRouter account, so the apps never offer or mention another (#211).
 - **What was sent:** every model run records `sent` when its request leaves the server: how many passages and notes, and the destination by name ("Anthropic", "OpenAI", "OpenRouter", "your server"). A SENDING step says "Sent 6 passages to <model>" before "Writing". When the run ends, `summary` gives the collapsed line, such as "Read 6 passages".
 - **Queue:** a queued task carries `queue`, its place in line and the reason (`model_busy` or `after_task`).
-- **Retry:** `retryable` is set when the failure was the provider's, the network's or a restart's, or when a busy free model refused it.
+- **Retry:** `retryable` is set when the failure was the provider's, the network's or a restart's, or when a busy free model refused it. Activity offers **Try again** only for [tidying](notebook.md#when-it-fails), which has no chat to ask in.
 - **Mode:** the thread preset the run belongs to: ask, explain, words, xray, recap, study or talk.
 
 ## Storage
@@ -48,6 +49,7 @@ The paired TV uses the same routes under `/api/v2/display/me/ai/tasks`. The type
 | `GET /api/v2/me/ai/tasks/events` | NDJSON. A `snapshot` of what is running comes first. Then a `task` frame (the whole task) on each start and status change, a `step` per step, `text` deltas while an answer streams, and a `ping` every 25 s. |
 | `GET /api/v2/me/ai/tasks/{id}` | One task. Another reader's task is `404`. |
 | `POST /api/v2/me/ai/tasks/{id}/cancel` | Stops the task on the server and returns it. A task that already ended comes back unchanged. |
+| `POST /api/v2/me/ai/tasks/{id}/retry` | Tries a failed tidying again as a new task and returns that. Asked twice, it returns the same one. Any other task is `409 ai_task_not_retryable`. The TV doesn't have it. |
 | `GET /api/v2/admin/ai/tasks` | `AdminAiTasks`: background work in full, plus a count of readers' running tasks. It never includes a reader's question or book. |
 | `POST /api/v2/admin/ai/tasks/{id}/cancel` | Stops a background task. |
 
@@ -65,7 +67,7 @@ It reconnects with backoff and reads the list again after each reconnect. A disc
 
 Saved conversations (#211) are threads the reader keeps on their server: `ai_thread` and `ai_message` (migration V83), deleted with the reader, with a book's data when it is forgotten, or when the reader deletes them.
 
-- **Thread:** a title (the first question until the reader renames it), a mode (ask, explain, words, xray, recap, study, notes or talk), the book, pinned, archived, and the model picked for it (`AiModelChoice`: an account's choice id and a model). The list's `preview` is the mode and the live state or the last answer, "Ask · writing". `liveTask` names the task writing an answer now.
+- **Thread:** a title ([how chats get their names](#names-and-last-lines)), a mode (ask, explain, words, xray, recap, study, notes or talk), the book, pinned, archived, and the model picked for it (`AiModelChoice`: an account's choice id and a model). The list's `preview` is the mode and the live state or [the last answer in plain words](#names-and-last-lines), "Ask · writing". `liveTask` names the task writing an answer now.
 - **Message:** the reader's (their words, and the context chips they attached: the book up to a chapter, a selection with its quote and locator) or the assistant's, as ordered parts:
   - `text`;
   - `openui`, a server-checked OpenUI Lang program;
@@ -105,6 +107,18 @@ Saved conversations (#211) are threads the reader keeps on their server: `ai_thr
 | `PUT /api/v2/me/ai/models/favorites` | `AiModelFavorites`: the starred models, at most 24. |
 
 The paired TV has the same routes under `/api/v2/display/me/ai`, and answers Ask and Explain there. In the Flutter client, [`Conversations`](../../../apps/flutter/lib/data/conversations.dart) reads the thread list, the reader's tasks and the model menu, and sends, stops, changes, picks models and deletes. `TaskFeed` keeps open threads current from the task stream, and Activity's Open goes to a task's thread.
+
+
+### Names and last lines
+
+The server names a chat by rule when the list is read, so nothing is spent on a model and older chats get good names without a migration ([`titles.rs`](../../../crates/intelligence-api/src/rules/titles.rs), [`names.rs`](../../../crates/intelligence/src/threads/names.rs)).
+
+- **From the first question:** the greeting and the filler go, and the first sentence stays, up to 44 characters. A greeting alone waits for the next question. "Explain this passage" takes the first words of the passage instead.
+- **Two alike in one book** are numbered in the order they began: "Who's who so far? (2)".
+- **A name the reader typed is never replaced.** It's stored with a space at the end, which no answer shows. A chat whose stored title is the book's own, its first question or "New conversation" was named automatically and gets a name by these rules. A chat renamed before this rule to exactly its book's title can't be told apart from those, so it is named again.
+- **Spoilers:** a name comes from a message, so it follows that message's place. If the reader goes back to before it, the list shows only a name that was there from the first question. A model is told a name only if it may read the message.
+
+The last line is the first readable sentence of the last answer, without citations or formatting. For an answer that is only data or a card, it's what the card is about, and for one that failed or never came, "No answer yet" ([`preview.rs`](../../../crates/intelligence/src/threads/preview.rs)).
 
 ## Thinking and the reader's place
 

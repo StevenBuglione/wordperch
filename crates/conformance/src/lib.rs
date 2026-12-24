@@ -1,5 +1,6 @@
 use workspace_hack as _;
 
+pub mod age;
 pub mod client;
 pub mod clock;
 pub mod compare;
@@ -27,8 +28,6 @@ pub struct Descriptor {
     pub oidc: Option<Oidc>,
     #[serde(default)]
     pub kavita_accounts: std::collections::BTreeMap<String, KavitaAccount>,
-    #[serde(default = "open")]
-    pub reader_admission: String,
     #[serde(default)]
     pub expired_invitation: Option<String>,
     #[serde(default)]
@@ -39,6 +38,8 @@ pub struct Descriptor {
     pub receivers: Option<Receivers>,
     #[serde(default)]
     pub plugin_fixtures: std::collections::BTreeMap<String, PluginFixture>,
+    #[serde(default)]
+    pub prepared_at: Option<u64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -69,10 +70,6 @@ pub struct Oidc {
     pub name: String,
     pub admin_group: String,
     pub control: String,
-}
-
-fn open() -> String {
-    "open".into()
 }
 
 #[derive(Debug, Clone, Deserialize)]

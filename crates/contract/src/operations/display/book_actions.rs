@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "getDisplayCoversId",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -61,7 +63,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayNextIssue",
             summary: None,
             description: Some("As readerNextIssue, for the paired reader on a TV (#125)."),
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -99,7 +101,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "The paired reader's highlights and notes in this book, which a TV shows over a PDF's pages without changing them (#124).",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -131,7 +133,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "postDisplayBooksIdNotes",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -177,7 +179,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "postDisplayBooksIdNoteDrafts",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -222,7 +224,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "postDisplayBooksIdReadToPlace",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -259,7 +261,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "postDisplayBooksIdOpen",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,

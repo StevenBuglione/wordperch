@@ -7,12 +7,13 @@ import '../data/reader_lookup.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'book_search.dart';
-import 'chat/reader_pane.dart';
 import 'components.dart';
+import 'composer/book_chat.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
 import 'listening_guide.dart';
+import 'page_toned.dart';
 import 'phone_book_panel.dart';
 import 'phone_listening_guide.dart';
 import 'phone_xray_list.dart';
@@ -50,7 +51,10 @@ Future<void> openXray(
         )
       : listening == null
       ? phone
-            ? await showBookPanel<XrayTarget>(context, guide)
+            ? await showBookPanel<XrayTarget>(
+                context,
+                PageToned(reader, child: guide),
+              )
             : await showPanel<XrayTarget>(context, guide)
       : phone
       ? await Navigator.of(context).push(
@@ -89,7 +93,7 @@ Future<void> openXray(
         citation: citation,
       );
     case Question(:final prompt):
-      await askFromReading(context, session, book, prompt);
+      await askInBook(context, session, book, question: prompt);
   }
 }
 
@@ -295,6 +299,7 @@ class _GuideState extends State<_Guide> {
                   tv ? 36 : 23,
                   bold: true,
                   lines: 2,
+                  phone: PhoneText.heading,
                 ),
               ),
               if (wide && name == null) scopeControl,
@@ -335,7 +340,12 @@ class _GuideState extends State<_Guide> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (data['behind'] == true) ...[
-          text(context.words.clientReadFurtherOnAnotherDevice, 18, bold: true),
+          text(
+            context.words.clientReadFurtherOnAnotherDevice,
+            18,
+            bold: true,
+            phone: PhoneText.body,
+          ),
           gap(6),
           text(context.words.clientCountTheTextUpToYourSaved, 15, color: muted),
           gap(10),
@@ -360,6 +370,7 @@ class _GuideState extends State<_Guide> {
               'No people or places found in this $scope so far.',
               16,
               color: muted,
+              phone: PhoneText.second,
             ),
           if (widget.player != null)
             PhoneXrayList(entries, scope, select)
@@ -413,6 +424,7 @@ class _GuideState extends State<_Guide> {
                                   : '${e['mentions']} here · ${e['total']} so far',
                               14,
                               color: muted,
+                              phone: PhoneText.second,
                             ),
                             onTap: () => select(e['name'] as String),
                           ),
@@ -528,9 +540,22 @@ class _TvEntryState extends State<_TvEntry> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            text(name, 30, bold: true, lines: 1, color: ink),
+            text(
+              name,
+              30,
+              bold: true,
+              lines: 1,
+              color: ink,
+              phone: PhoneText.title,
+            ),
             gap(6),
-            text(detail, 24, color: ink.withValues(alpha: .82), lines: 1),
+            text(
+              detail,
+              24,
+              color: ink.withValues(alpha: .82),
+              lines: 1,
+              phone: PhoneText.heading,
+            ),
           ],
         ),
       ),

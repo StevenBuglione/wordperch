@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
-import '../ui/phone_tab_fold.dart';
 import '../ui/scroll_value.dart';
 import 'artwork.dart';
 import 'components.dart';
@@ -13,7 +12,6 @@ import 'library_session.dart';
 import 'phone_bar.dart';
 import 'phone_chrome.dart';
 import 'portrait_dock.dart';
-import 'side_button.dart';
 
 class WorkspaceFrame extends StatelessWidget {
   const WorkspaceFrame({
@@ -35,19 +33,15 @@ class WorkspaceFrame extends StatelessWidget {
     required this.toggleSidebar,
     this.player,
     this.chatBar,
-    this.side,
   });
   final LibrarySession session;
   final ScrollController homeScroll;
   final double safeBottom;
-  final DockButton? side;
   final Destination selected;
   final bool expandedNote, searching, sidebar;
   final Widget nav, body, account, activity;
   final Widget Function(double)? player;
-  final Widget Function(
-    Widget? Function(double beside, ValueNotifier<double> fold) dock,
-  )?
+  final Widget Function(Widget? Function(ValueNotifier<double> fold) dock)?
   chatBar;
   final VoidCallback search, back, leaveSearch, toggleSidebar;
   @override
@@ -122,6 +116,7 @@ class WorkspaceFrame extends StatelessWidget {
                       32,
                       bold: true,
                       tracking: -.8,
+                      phone: PhoneText.title,
                     ),
                   ),
                   activity,
@@ -197,6 +192,12 @@ class WorkspaceFrame extends StatelessWidget {
                                 ? 0
                                 : safeBottom,
                           )
+                        : d.mobile && selected == Destination.notebook
+                        ? EdgeInsets.only(
+                            top: MediaQuery.paddingOf(
+                              Navigator.of(context).context,
+                            ).top,
+                          )
                         : EdgeInsets.zero,
                     child: body,
                   ),
@@ -205,7 +206,8 @@ class WorkspaceFrame extends StatelessWidget {
               if (chatBar case final bar?)
                 Positioned.fill(
                   child: bar(
-                    (beside, fold) => !visible || keyboard
+                    (fold) =>
+                        expandedNote || keyboard && selected != Destination.ask
                         ? null
                         : ScrollingPhoneBar(
                             nav: nav,
@@ -214,7 +216,6 @@ class WorkspaceFrame extends StatelessWidget {
                             search: search,
                             back: leaveSearch,
                             player: playing,
-                            beside: beside,
                             fold: fold,
                           ),
                   ),
@@ -231,24 +232,19 @@ class WorkspaceFrame extends StatelessWidget {
                         maxWidth: d.short
                             ? LandscapeDock.limit
                             : d.mobile
-                            ? 440
+                            ? PortraitDock.limit
                             : tv
                             ? 950
                             : 690,
                       ),
                       child: d.mobile
-                          ? SideButton(
-                              side,
-                              (beside, fold) => ScrollingPhoneBar(
-                                nav: nav,
-                                dest: selected,
-                                searching: searching,
-                                search: search,
-                                back: leaveSearch,
-                                player: playing,
-                                beside: beside,
-                                fold: fold,
-                              ),
+                          ? ScrollingPhoneBar(
+                              nav: nav,
+                              dest: selected,
+                              searching: searching,
+                              search: search,
+                              back: leaveSearch,
+                              player: playing,
                             )
                           : playing!(0),
                     ),

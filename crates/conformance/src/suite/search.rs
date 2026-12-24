@@ -131,11 +131,16 @@ fn people_and_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     let long = format!("query={}", "a".repeat(101));
     let wide = format!("query={}", "%F0%9F%98%80".repeat(51));
     for query in [&long, &wide] {
-        for who in [cx.reader(), As::Nobody, As::Cookie(&tv)] {
+        refused(
+            &cx.client.get(cx.reader(), &format!("/api/v2/search?{query}"))?,
+            422,
+            "invalid_catalog_query",
+        )?;
+        for who in [As::Nobody, As::Cookie(&tv)] {
             refused(
                 &cx.client.get(who, &format!("/api/v2/search?{query}"))?,
-                422,
-                "invalid_catalog_query",
+                401,
+                "sign_in_required",
             )?;
         }
         refused(

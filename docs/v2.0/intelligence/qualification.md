@@ -630,7 +630,7 @@ These install results still hold, because they concern the binary, not a run:
 | Live voice: only the owner's account, only after agreeing | Enforced and tested with a stand-in engine | `voice_is_off_until_the_owner_agrees_and_then_theirs_alone`, `turning_voice_off_ends_the_conversation_that_is_running` |
 | Live voice: the interactive program loads WordPerch's tools and permission rules | Seen in the real program, signed out, no network | `tools/dev/antigravity_voice_lab.py --check` |
 | Sign-in with `agy login --no-browser` and a pasted code | Worked with the owner's account in the lab, December 22, 2026 | `tools/dev/antigravity_explain_lab.py --sign-in` |
-| Live voice: Google's first pages are answered as the owner chose, and an unknown page ends the start | Stand-in program only, with the real pages' words | `pages_test.go` in the helper, `antigravity_question.rs` |
+| Live voice: Google's first pages are answered as the owner chose, and an unknown page ends the start | Seen in the real program with an invented sign-in and no network, December 24, 2026, for both answers. The stand-in copies that recording. | `pages_test.go` in the helper, `antigravity_question.rs` |
 | Live voice: a real conversation, tools used while talking, a picture on request | **Unproven** | Needs the [owner's live test](#the-owners-live-voice-test) |
 
 Still to do, each with the owner's approval and account:

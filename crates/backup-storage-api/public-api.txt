@@ -5,7 +5,7 @@ contract::async fn every_rule (storage : & dyn Storage , part : usize)
 contract::async fn giving_up_leaves_nothing_and_keeps_finished_files (storage : & dyn Storage)
 contract::async fn names_outside_the_folder_are_refused (storage : & dyn Storage)
 contract::async fn parts_become_a_file_only_when_finished (storage : & dyn Storage , part : usize)
-contract::pub use choices :: { a_changed_key_keeps_the_copies_and_another_bucket_starts_over , a_new_recovery_key_replaces_the_old_one_once_it_is_confirmed , nothing_is_copied_until_the_recovery_key_is_confirmed , } ;
+contract::pub use choices :: { a_changed_key_keeps_the_copies_and_another_bucket_starts_over , a_new_recovery_key_replaces_the_old_one_once_it_is_confirmed , a_restore_without_storage_says_so_until_it_is_set_up_again , nothing_is_copied_until_the_recovery_key_is_confirmed , } ;
 macro backup_storage_choices_contract
 pub use choices :: { Choices , Confirmed , Last , Opened , Ready , Set , Shown , Status , Trouble } ;
 pub use copies :: { Copier , Fetched , Found , Job , Problem , Sent , Watch } ;

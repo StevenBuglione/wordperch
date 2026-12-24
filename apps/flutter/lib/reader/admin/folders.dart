@@ -9,6 +9,7 @@ import '../../data/api/models.g.dart'
 import '../../data/book_picker.dart'
     if (dart.library.js_interop) '../../data/web_book_picker.dart';
 import '../../ui/wp_glyph.dart';
+import '../settings/fresh.dart';
 import 'common.dart';
 
 Future<String?> chooseFolder(BuildContext c, OwnerSectionState page) async {
@@ -250,7 +251,8 @@ class LibraryInbox extends StatefulWidget {
   State<LibraryInbox> createState() => _LibraryInboxState();
 }
 
-class _LibraryInboxState extends State<LibraryInbox> {
+class _LibraryInboxState extends State<LibraryInbox>
+    with KeepsFresh<LibraryInbox> {
   List<FolderUpload>? _files;
   void Function()? _stop;
   ApiCalls get _api => ApiCalls(widget.page.api);
@@ -271,6 +273,17 @@ class _LibraryInboxState extends State<LibraryInbox> {
       if (mounted) setState(() => _files = files);
     } on Object catch (error) {
       _failed(error);
+    }
+  }
+
+  @override
+  Future<void> look() async {
+    if (_files == null) return;
+    try {
+      final files = await _api.folderInbox();
+      if (mounted && _files != null) setState(() => _files = files);
+    } on Object {
+      return;
     }
   }
 
@@ -333,7 +346,7 @@ class _LibraryInboxState extends State<LibraryInbox> {
         icon: const WpGlyph(Icons.inbox),
         label: Text(_files == null ? 'Review inbox' : 'Close inbox'),
       ),
-      if (_files != null)
+      if (_files != null && FreshScope.of(context) == null)
         IconButton(
           tooltip: 'Refresh inbox',
           onPressed: _reload,

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/sentences.dart';
 import '../../../domain/thinking.dart';
 import '../../../kit.dart';
+import '../../../ui/clear_top.dart';
 import '../../../ui/settling_text.dart';
 import '../../../ui/stage/look.dart';
 import '../../thinking/aloud.dart';
@@ -94,66 +95,71 @@ class _SpokenWordsState extends State<SpokenWords> {
         _follow(room);
         return ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-          child: CustomScrollView(
-            controller: scroll,
-            physics: const BouncingScrollPhysics(),
-            slivers: [
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  StageLook.margin,
-                  room * .2 + widget.over,
-                  StageLook.margin,
-                  0,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (reader != null && reader.text.isNotEmpty)
-                        _Line(
-                          key: lines.isEmpty ? newest : const ValueKey('asked'),
-                          lit: lines.isEmpty ? 1 : .42,
-                          child: SettlingText(
-                            reader.text,
-                            style: look.title().copyWith(
-                              fontSize: 30,
-                              fontWeight: FontWeight.w600,
+          child: ClearTop(
+            clock: ClearTop.status(context),
+            child: CustomScrollView(
+              controller: scroll,
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    StageLook.margin,
+                    room * .2 + widget.over,
+                    StageLook.margin,
+                    0,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (reader != null && reader.text.isNotEmpty)
+                          _Line(
+                            key: lines.isEmpty
+                                ? newest
+                                : const ValueKey('asked'),
+                            lit: lines.isEmpty ? 1 : .42,
+                            child: SettlingText(
+                              reader.text,
+                              style: look.title().copyWith(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ),
-                      for (final (i, line) in lines.indexed)
-                        _Line(
-                          key: i == lines.length - 1 ? newest : ValueKey(i),
-                          lit: widget.run.stopped
-                              ? .42
-                              : !speaking || i == lines.length - 1
-                              ? 1
-                              : .42,
-                          child: Padding(
-                            padding: EdgeInsets.only(top: i == 0 ? 30 : 20),
-                            child: SettlingText(line, style: look.spoken(35)),
+                        for (final (i, line) in lines.indexed)
+                          _Line(
+                            key: i == lines.length - 1 ? newest : ValueKey(i),
+                            lit: widget.run.stopped
+                                ? .42
+                                : !speaking || i == lines.length - 1
+                                ? 1
+                                : .42,
+                            child: Padding(
+                              padding: EdgeInsets.only(top: i == 0 ? 30 : 20),
+                              child: SettlingText(line, style: look.spoken(35)),
+                            ),
                           ),
-                        ),
-                      if (thinking != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: SpokenThinkingLine(
-                            thinking,
-                            open: open,
-                            toggle: widget.run.watch,
+                        if (thinking != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: SpokenThinkingLine(
+                              thinking,
+                              open: open,
+                              toggle: widget.run.watch,
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              if (thinking != null && open)
-                _trail(context, thinking)
-              else
-                SliverToBoxAdapter(
-                  child: SizedBox(height: room * .5 + widget.under),
-                ),
-            ],
+                if (thinking != null && open)
+                  _trail(context, thinking)
+                else
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: room * .5 + widget.under),
+                  ),
+              ],
+            ),
           ),
         );
       },

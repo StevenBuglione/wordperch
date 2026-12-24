@@ -19,6 +19,9 @@ class MarketIcon extends StatelessWidget {
   static (IconData, Color) _drawn(String name) => switch (name) {
     'stump' => (Icons.library_books_outlined, const Color(0xffff8b12)),
     'open_library' => (Icons.menu_book_outlined, const Color(0xff3979ea)),
+    'kavita' => (Icons.menu_book_outlined, const Color(0xff4ac694)),
+    's3_storage' => (Icons.cloud_outlined, const Color(0xff2f80ed)),
+    'voice_service' => (Icons.mic_none, const Color(0xff8b5cf6)),
     'music' => (Icons.music_note, const Color(0xffef3261)),
     'voice' => (Icons.graphic_eq, const Color(0xffef3261)),
     _ => (Icons.extension_outlined, const Color(0xff00a5b9)),
@@ -71,22 +74,22 @@ class MarketCapsule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
-    return Semantics(
-      label: about == null ? null : '$label, $about',
-      child: TextButton(
-        onPressed: run,
-        style: TextButton.styleFrom(
-          backgroundColor: tones.surface(context),
-          foregroundColor: tones.accent,
-          shape: const StadiumBorder(),
-          alignment: Alignment.center,
-          minimumSize: const Size(74, 34),
-          visualDensity: VisualDensity.standard,
-          tapTargetSize: MaterialTapTargetSize.padded,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          textStyle: type(15, weight: FontWeight.w600, tracking: -.1),
-        ),
-        child: ExcludeSemantics(excluding: about != null, child: Text(label)),
+    return TextButton(
+      onPressed: run,
+      style: TextButton.styleFrom(
+        backgroundColor: tones.surface(context),
+        foregroundColor: tones.accent,
+        shape: const StadiumBorder(),
+        alignment: Alignment.center,
+        minimumSize: const Size(74, 34),
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.padded,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        textStyle: type(15, weight: FontWeight.w600, tracking: -.1),
+      ),
+      child: Text(
+        label,
+        semanticsLabel: about == null ? null : '$label, $about',
       ),
     );
   }
@@ -178,12 +181,18 @@ class MarketRow extends StatelessWidget {
     final label = switch (action) {
       MarketplaceAction.get => w.marketGet,
       MarketplaceAction.update => w.marketUpdate,
+      MarketplaceAction.approve => w.marketReview,
       _ => null,
     };
     final status = stateName(w, item);
+    final said = !summary && item.state == MarketplaceState.installed;
     final about = [
-      if (summary) item.summary,
-      if (large || !summary && label == null) status,
+      if (summary) (item.isMissing ? item.problem : null) ?? item.summary,
+      if (!said &&
+          (large ||
+              action == MarketplaceAction.approve ||
+              !summary && label == null))
+        status,
     ];
     return PhoneRow(
       item.name_,
@@ -195,7 +204,7 @@ class MarketRow extends StatelessWidget {
           ? null
           : label != null
           ? MarketCapsule(label, open, about: item.name_)
-          : summary
+          : summary && !item.isMissing
           ? ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 112),
               child: text(

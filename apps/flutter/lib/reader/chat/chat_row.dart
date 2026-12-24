@@ -80,6 +80,7 @@ class ChatRow extends StatelessWidget {
                             tv ? 24 : 14,
                             color: task?['status'] == 'queued' ? gold : muted,
                             lines: 1,
+                            phone: PhoneText.note,
                           ),
                         if (d.mobile && book != null)
                           text(book, phone ? 15 : 13, color: muted, lines: 1),
@@ -141,7 +142,10 @@ Future<ThreadAction?> chatOptions(BuildContext context, ChatSummary t) {
     Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(header: true, child: text(t.title, 19, bold: true, lines: 2)),
+        Semantics(
+          header: true,
+          child: text(t.title, 19, bold: true, lines: 2, phone: PhoneText.body),
+        ),
         gap(12),
         ListTile(
           leading: const Icon(Icons.push_pin_outlined),

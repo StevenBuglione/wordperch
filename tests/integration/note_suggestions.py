@@ -7,10 +7,9 @@ import subprocess
 import sys
 from uuid import uuid4
 
-from playwright.sync_api import sync_playwright
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from flutter_reader import accessible
+from browser import sync_playwright
+from flutter_reader import accessible, older_notes
 from intelligence_demo import STORY, fixture_server, painted, stop, synthetic_reading, wait_for_server
 
 
@@ -44,11 +43,16 @@ def check(browser, wp, reader, book, phone, screens):
             if (request.method == "POST" and request.url == f"{wp.origin}/api/v2/books/{book}/study"
                     and (request.post_data_json or {}).get("mode") == "progress"):
                 return
+            # The app sends its own start and frame times to the reader's server.
+            if request.url.endswith("/me/diagnostics/reports"):
+                return
             writes.append(request.url)
 
         page.on("request", record)
         page.goto(wp.origin + "/reader/#/notebook")
         accessible(page)
+        if phone:
+            older_notes(page)
         row = page.get_by_role("button", name="1 suggested change", exact=True)
         row.wait_for()
         page.wait_for_timeout(450)
@@ -93,7 +97,7 @@ def run(browser, phone, screens):
         try:
             wait_for_server(wp, process)
             wp.request("setup/claim", body=dict(code=owner, name="Synthetic"), status=201)
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.join("reader")
             book = synthetic_reading(tmp / "db", open_book=lambda b: wp.request(
                 f"books/{b}/prepare", method="POST", session=reader)[0])
             check(browser, wp, reader, book, phone, screens)

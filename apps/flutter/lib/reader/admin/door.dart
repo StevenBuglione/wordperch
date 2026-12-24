@@ -6,7 +6,6 @@ import '../../data/access.dart';
 import '../../data/admin_door.dart';
 import '../../data/api.dart' show ApiFailure;
 import '../../data/biometrics.dart';
-import '../../data/wordperch_accounts.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
@@ -124,11 +123,12 @@ class _AdminEntrance extends State<AdminEntrance> {
   Future<String?> _withPassword() async {
     if (!mounted) return null;
     final w = context.words;
-    final password = await adminPassword(context);
-    if (password == null) return null;
-    final result = await door.openWithPassword(password);
-    if (result == DoorResult.opened) enter();
-    return doorProblem(w, result);
+    final opened = await adminPassword(
+      context,
+      (password) async => doorProblem(w, await door.openWithPassword(password)),
+    );
+    if (opened) enter();
+    return null;
   }
 
   void enter() {
@@ -146,9 +146,7 @@ class _AdminEntrance extends State<AdminEntrance> {
         latest = await door.access();
         if (latest?.afterCode == true) {
           name = (await widget.access.restore())?.name;
-          accounts =
-              !latest!.password &&
-              await WordPerchAccounts(widget.access.api).supported();
+          accounts = !latest!.password;
         }
       } on Object catch (_) {}
     }
@@ -158,7 +156,12 @@ class _AdminEntrance extends State<AdminEntrance> {
       return;
     }
     if (accounts) {
-      final result = await openNewAccount(context, door, name, afterCode: true);
+      final result = await openNewAccount(
+        context,
+        door,
+        name,
+        reason: NewAccountReason.code,
+      );
       if (!mounted) return;
       if (result == NewAccountResult.newCode) {
         setState(() => code = true);
@@ -288,6 +291,7 @@ class _AdminEntrance extends State<AdminEntrance> {
                 26,
                 bold: true,
                 align: TextAlign.center,
+                phone: PhoneText.heading,
               ),
             ),
             gap(8),

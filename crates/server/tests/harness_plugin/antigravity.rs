@@ -29,6 +29,9 @@ pub(super) enum First {
     Settled,
     Changed,
     Unknown,
+    SignsIn,
+    SignedOut,
+    KeepsSigningIn,
 }
 
 #[derive(Default)]
@@ -81,7 +84,7 @@ impl Program for FakeAgy {
                 account.running.insert(whose, agy);
                 (0..64).fold(Transcript::new(0), |held, _| held.input()).held()
             }
-            [description, program, "--sandbox"] => {
+            [description, program, "--sandbox", "--effort", "low"] => {
                 assert_eq!(*program, "/opt/agent/program");
                 super::antigravity_voice::started(description, account.first)
             }
@@ -100,7 +103,7 @@ impl Program for FakeAgy {
             account.signed_in.push(whose);
             return Reaction::default().exit(0);
         }
-        if words.last().is_some_and(|word| word == "--sandbox") && words.len() == 3 {
+        if words.get(1).is_some_and(|word| word == "/opt/agent/program") {
             return super::antigravity_voice::heard(&line);
         }
         if account.drops && line.contains("session/prompt") {
@@ -296,6 +299,34 @@ async fn a_revoked_or_signed_out_account_asks_for_a_sign_in() {
     agy.program.account().signed_in.clear();
     assert_eq!(agy.provider.status("ann").await.unwrap(), AccountStatus::SignedOut);
     assert_eq!(agy.problem().await, Problem::SignedOut);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn each_part_of_the_wait_for_an_answer_is_timed() {
+    let agy = Antigravity::signed_in().await;
+    let trace = wordperch_signals::Trace::fresh();
+    let begun = std::time::Instant::now();
+    trace.clone().scope(agy.provider.run(question())).await.unwrap();
+    let pace = trace.pace();
+    let parts = [pace.checks, pace.container, pace.program, pace.session, pace.model];
+    let parts = parts.into_iter().map(Option::unwrap);
+    assert!(parts.sum::<Duration>() <= begun.elapsed(), "{pace:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_word_reaches_the_reader_while_the_program_is_still_writing() {
+    let agy = Antigravity::signed_in().await;
+    let (told, mut words) = tokio::sync::mpsc::unbounded_channel();
+    let mut request = question();
+    request.prose = true;
+    request.question = Some(HOLD.into());
+    request.on_text = Arc::new(move |piece| drop(told.send(piece.to_owned())));
+    let provider = agy.provider.clone();
+    let running = tokio::spawn(async move { provider.run(request).await });
+    let first = tokio::time::timeout(Duration::from_secs(20), words.recv()).await;
+    assert_eq!(first.unwrap().unwrap(), "By ");
+    assert!(!running.is_finished());
+    running.abort();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

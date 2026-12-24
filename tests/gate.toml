@@ -17,7 +17,6 @@ server = [
   "tests/integration/database_backup.py",
   "tests/integration/flutter_contract.py",
   "tests/integration/flutter_music.py",
-  "tests/integration/kavita_component.py",
   "tests/integration/unified_library.py",
   "tests/integration/wasm_library.py",
 ]
@@ -25,6 +24,7 @@ server = [
 # Scripts that open the gate's web reader in Chromium, where the gate's Git clone is. A builder has no browser.
 browser = [
   "tests/integration/reader_javascript.py",
+  "tests/integration/reader_firefox_canvas.py",
 ]
 
 # Tests that another part of the gate runs.
@@ -99,6 +99,7 @@ files = [
   "tests/integration/flutter_highlights.py",
   "tests/integration/flutter_history.py",
   "tests/integration/flutter_home.py",
+  "tests/integration/flutter_home_screen.py",
   "tests/integration/flutter_independent_accounts.py",
   "tests/integration/flutter_install.py",
   "tests/integration/flutter_language.py",
@@ -112,6 +113,7 @@ files = [
   "tests/integration/flutter_model_menu.py",
   "tests/integration/flutter_motion.py",
   "tests/integration/flutter_notebook.py",
+  "tests/integration/flutter_notes_tab.py",
   "tests/integration/flutter_owner.py",
   "tests/integration/flutter_pages.py",
   "tests/integration/flutter_pair.py",
@@ -122,6 +124,8 @@ files = [
   "tests/integration/flutter_receipt.py",
   "tests/integration/flutter_review.py",
   "tests/integration/flutter_saved.py",
+  "tests/integration/flutter_saved_passwords.py",
+  "tests/integration/flutter_screen.py",
   "tests/integration/flutter_setup.py",
   "tests/integration/flutter_shell_update.py",
   "tests/integration/flutter_shelves.py",
@@ -129,6 +133,7 @@ files = [
   "tests/integration/flutter_startup.py",
   "tests/integration/flutter_study.py",
   "tests/integration/flutter_suggestion_retry.py",
+  "tests/integration/flutter_typing.py",
   "tests/integration/flutter_usage.py",
   "tests/integration/flutter_vault.py",
   "tests/integration/flutter_version.py",
@@ -136,6 +141,7 @@ files = [
   "tests/integration/note_suggestions.py",
   "tests/integration/queue_visibility.py",
   "tests/integration/study_home.py",
+  "tests/integration/typing_handover.py",
 ]
 
 [[by_hand]]

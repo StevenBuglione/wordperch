@@ -6,14 +6,41 @@ use super::draw::unmet;
 pub(super) const LONGEST_TOUCH: usize = 200;
 const LONGEST_CALL: usize = 16 * 1_024;
 
-pub(in crate::voice) const HOW: &str = "The reader sees a stage while you talk. For most answers about people, places, \
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Draws {
+    #[default]
+    Never,
+    Often,
+    WhenAsked,
+}
+
+const OFTEN: &str = "The reader sees a stage while you talk. For most answers about people, places, \
 a quote, what caused what, or when things happen, draw one picture with show. Draw it before you answer, as soon as \
 you've found what it needs, so it's up while the answer is spoken. Leave it out for small talk and one-word answers. Then \
-keep the same picture and change it as you go on. passage is for the book's own words, edge for where people or moments \
+";
+const WHEN_ASKED: &str = "The reader hears nothing until you have finished everything, so every step and every picture \
+keeps them waiting. Answer in words as soon as you can. There is a stage for pictures: draw one with show only when the \
+reader's latest words ask to see, show or draw something. Make it small and call show once, then answer. After that \
+";
+const HOW: &str = "keep the same picture and change it as you go on. passage is for the book's own words, edge for where people or moments \
 are in the book, ties for who or what is joined to what, place for a chart of a place, count for a number that grows. \
-Point at the part you're talking about. Use ask when the reader should guess first. Copy every quote exactly from the \
+When the reader asks to see something, the picture shows exactly that: each of the things they \
+named, such as every house, and how they are joined, and never something else in its place, such as the page they are on. \
+Look up what you haven't read yet before you draw it. If the book hasn't told it so far, say so and draw nothing. Write \
+titles, details and labels in the language you're answering in. Point at the part you're talking about. Use ask when the reader should guess first. Copy every quote exactly from the \
 book. Say nothing in a picture that the reader hasn't read. Your spoken answer stands on its own: never mention the \
 picture, its tools or that you're drawing.";
+
+impl Draws {
+    pub(in crate::voice) fn how(self) -> Option<String> {
+        let first = match self {
+            Self::Never => return None,
+            Self::Often => OFTEN,
+            Self::WhenAsked => WHEN_ASKED,
+        };
+        Some(format!("{first}{HOW}"))
+    }
+}
 
 fn show(spoken: bool) -> Value {
     let text = |about: &str| json!({"type": "string", "description": about});

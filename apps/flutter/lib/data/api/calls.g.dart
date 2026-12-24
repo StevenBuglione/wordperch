@@ -86,6 +86,11 @@ final class ApiCalls {
     return _decode(() => AiTask.fromJson(_json(reply) as Json));
   }
 
+  Future<AiTask> retryReaderAiTask({required String id, String? reader}) async {
+    final reply = await api.call(Operation.retryReaderAiTask, path: {'id': id}, reader: reader);
+    return _decode(() => AiTask.fromJson(_json(reply) as Json));
+  }
+
   Future<AiModels> readerAiModels({String? reader}) async {
     final reply = await api.call(Operation.readerAiModels, reader: reader);
     return _decode(() => AiModels.fromJson(_json(reply) as Json));
@@ -809,6 +814,11 @@ final class ApiCalls {
     return _decode(() => MetadataImportSummary.fromJson(_json(reply) as Json));
   }
 
+  Future<AccountRecoveryCode> choosePassword({required NewPasswordRequest body, String? reader}) async {
+    final reply = await api.call(Operation.choosePassword, body: body.toJson(), reader: reader);
+    return _decode(() => AccountRecoveryCode.fromJson(_json(reply) as Json));
+  }
+
   Future<ReaderInvitation> inviteAccount({required AccountInvitationRequest body, String? reader}) async {
     final reply = await api.call(Operation.inviteAccount, body: body.toJson(), reader: reader);
     return _decode(() => ReaderInvitation.fromJson(_json(reply) as Json));
@@ -816,6 +826,11 @@ final class ApiCalls {
 
   Future<AccountRecoveryCode> enrollAccount({required AccountEnrollment body, String? reader}) async {
     final reply = await api.call(Operation.enrollAccount, body: body.toJson(), reader: reader);
+    return _decode(() => AccountRecoveryCode.fromJson(_json(reply) as Json));
+  }
+
+  Future<AccountRecoveryCode> finishAccount({required AccountFinish body, String? reader}) async {
+    final reply = await api.call(Operation.finishAccount, body: body.toJson(), reader: reader);
     return _decode(() => AccountRecoveryCode.fromJson(_json(reply) as Json));
   }
 
@@ -854,11 +869,6 @@ final class ApiCalls {
 
   Future<void> clearPasskeys({required PasskeyPassword body, String? reader}) async {
     await api.call(Operation.clearPasskeys, body: body.toJson(), reader: reader);
-  }
-
-  Future<Reader> signInKavita({required SignInRequest body, String? reader}) async {
-    final reply = await api.call(Operation.signInKavita, body: body.toJson(), reader: reader);
-    return _decode(() => Reader.fromJson(_json(reply) as Json));
   }
 
   Future<void> signOut({String? reader}) async {
@@ -1699,11 +1709,6 @@ final class ApiCalls {
     return _decode(() => SetupProgress.fromJson(_json(reply) as Json));
   }
 
-  Future<ReaderInvitation> inviteReader({required InviteReaderRequest body, String? reader}) async {
-    final reply = await api.call(Operation.inviteReader, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderInvitation.fromJson(_json(reply) as Json));
-  }
-
   Future<LibraryConfigured> connectKavita({required LibraryConfiguration body, String? reader}) async {
     final reply = await api.call(Operation.connectKavita, body: body.toJson(), reader: reader);
     return _decode(() => LibraryConfigured.fromJson(_json(reply) as Json));
@@ -1866,9 +1871,9 @@ final class ApiCalls {
     return _decode(() => ReaderPermissionsPage.fromJson(_json(reply) as Json));
   }
 
-  Future<ReaderPermissionsPage> setReaderSignInEmail({required String id, required ReaderSignInEmail body, String? reader}) async {
-    final reply = await api.call(Operation.setReaderSignInEmail, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderPermissionsPage.fromJson(_json(reply) as Json));
+  Future<AdminReaders> changeReaderRole({required String id, required AdminRoleChange body, String? reader}) async {
+    final reply = await api.call(Operation.changeReaderRole, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => AdminReaders.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderPermissionsPage> unlinkReaderProviderAccount({required String id, String? reader}) async {
@@ -1888,11 +1893,6 @@ final class ApiCalls {
 
   Future<IdentitySetup> removeAdminSignIn({String? reader}) async {
     final reply = await api.call(Operation.removeAdminSignIn, reader: reader);
-    return _decode(() => IdentitySetup.fromJson(_json(reply) as Json));
-  }
-
-  Future<IdentitySetup> setPasswordSignIn({required PasswordSignInChange body, String? reader}) async {
-    final reply = await api.call(Operation.setPasswordSignIn, body: body.toJson(), reader: reader);
     return _decode(() => IdentitySetup.fromJson(_json(reply) as Json));
   }
 
@@ -2508,6 +2508,55 @@ final class ApiCalls {
     await api.call(Operation.deleteNoteDraftsDraft, path: {'draft': draft}, reader: reader);
   }
 
+  Future<NotebookHome> readerNotebookHome({String? reader}) async {
+    final reply = await api.call(Operation.readerNotebookHome, reader: reader);
+    return _decode(() => NotebookHome.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePages> readerNotePages({String? q, String? book, String? kind, String? before, String? reader}) async {
+    final reply = await api.call(Operation.readerNotePages, query: {'q': ?q, 'book': ?book, 'kind': ?kind, 'before': ?before}, reader: reader);
+    return _decode(() => NotePages.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePageChanged> createNotePage({required NotePageInput body, String? reader}) async {
+    final reply = await api.call(Operation.createNotePage, body: body.toJson(), reader: reader);
+    return _decode(() => NotePageChanged.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePage> readerNotePage({required String page, String? reader}) async {
+    final reply = await api.call(Operation.readerNotePage, path: {'page': page}, reader: reader);
+    return _decode(() => NotePage.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePageChanged> deleteNotePage({required String page, String? reader}) async {
+    final reply = await api.call(Operation.deleteNotePage, path: {'page': page}, reader: reader);
+    return _decode(() => NotePageChanged.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePageHistory> notePageHistory({required String page, int? before, String? reader}) async {
+    final reply = await api.call(Operation.notePageHistory, path: {'page': page}, query: {'before': ?before?.toString()}, reader: reader);
+    return _decode(() => NotePageHistory.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotePageChanged> changeNotePage({required String page, required NotePageEdit body, String? reader}) async {
+    final reply = await api.call(Operation.changeNotePage, path: {'page': page}, body: body.toJson(), reader: reader);
+    return _decode(() => NotePageChanged.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> notePageMarkdown({required String page, String? reader}) async {
+    return api.call(Operation.notePageMarkdown, path: {'page': page}, reader: reader);
+  }
+
+  Future<NotePageUndone> undoNotePageChange({required String change, String? reader}) async {
+    final reply = await api.call(Operation.undoNotePageChange, path: {'change': change}, reader: reader);
+    return _decode(() => NotePageUndone.fromJson(_json(reply) as Json));
+  }
+
+  Future<BookJournal> readerBookJournal({required String book, String? before, String? reader}) async {
+    final reply = await api.call(Operation.readerBookJournal, path: {'book': book}, query: {'before': ?before}, reader: reader);
+    return _decode(() => BookJournal.fromJson(_json(reply) as Json));
+  }
+
   Future<PluginViews> pluginViews({required String slot, String? book, String? href, String? reader}) async {
     final reply = await api.call(Operation.pluginViews, query: {'slot': slot, 'book': ?book, 'href': ?href}, reader: reader);
     return _decode(() => PluginViews.fromJson(_json(reply) as Json));
@@ -2549,6 +2598,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.listReaderAiTasks, 200) => AiTasks.fromJson(json as Json),
     (Operation.readReaderAiTask, 200) => AiTask.fromJson(json as Json),
     (Operation.cancelReaderAiTask, 200) => AiTask.fromJson(json as Json),
+    (Operation.retryReaderAiTask, 200) => AiTask.fromJson(json as Json),
     (Operation.readerAiModels, 200) => AiModels.fromJson(json as Json),
     (Operation.readerAiModelFavorites, 200) => AiModelFavorites.fromJson(json as Json),
     (Operation.listReaderAiThreads, 200) => AiThreads.fromJson(json as Json),
@@ -2668,14 +2718,15 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.updateMetadataSchedule, 200) => MetadataScheduleView.fromJson(json as Json),
     (Operation.deleteMetadataSchedule, 200) => DeletedScheduleView.fromJson(json as Json),
     (Operation.importMetadataBundle, 200) => MetadataImportSummary.fromJson(json as Json),
+    (Operation.choosePassword, 200) => AccountRecoveryCode.fromJson(json as Json),
     (Operation.inviteAccount, 200) => ReaderInvitation.fromJson(json as Json),
     (Operation.enrollAccount, 200) => AccountRecoveryCode.fromJson(json as Json),
+    (Operation.finishAccount, 200) => AccountRecoveryCode.fromJson(json as Json),
     (Operation.signInWordPerch, 200) => Reader.fromJson(json as Json),
     (Operation.recoverAccount, 200) => AccountRecoveryCode.fromJson(json as Json),
     (Operation.beginPasskeyRegistration, 200) => PasskeyChallenge.fromJson(json as Json),
     (Operation.beginPasskeySignIn, 200) => PasskeyChallenge.fromJson(json as Json),
     (Operation.signInWithPasskey, 200) => Reader.fromJson(json as Json),
-    (Operation.signInKavita, 200) => Reader.fromJson(json as Json),
     (Operation.signInMethods, 200) => SignInMethods.fromJson(json as Json),
     (Operation.requestDisplayPairing, 201) => DisplayCode.fromJson(json as Json),
     (Operation.reviewDisplayPairing, 200) => DisplayCandidate.fromJson(json as Json),
@@ -2814,7 +2865,6 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.activateSourceReplacement, 200) => SourceReplacementResult.fromJson(json as Json),
     (Operation.setupProgress, 200) => SetupProgress.fromJson(json as Json),
     (Operation.changeSetup, 200) => SetupProgress.fromJson(json as Json),
-    (Operation.inviteReader, 201) => ReaderInvitation.fromJson(json as Json),
     (Operation.connectKavita, 200) => LibraryConfigured.fromJson(json as Json),
     (Operation.adminApiKeysList, 200) => ApiKeyList.fromJson(json as Json),
     (Operation.adminApiKeyCreate, 201) => ApiKeyCreated.fromJson(json as Json),
@@ -2846,12 +2896,11 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminReaderPermissions, 200) => ReaderPermissionsPage.fromJson(json as Json),
     (Operation.changeAdminReaderPermissions, 200) => ReaderPermissionsPage.fromJson(json as Json),
     (Operation.useGroupPermissions, 200) => ReaderPermissionsPage.fromJson(json as Json),
-    (Operation.setReaderSignInEmail, 200) => ReaderPermissionsPage.fromJson(json as Json),
+    (Operation.changeReaderRole, 200) => AdminReaders.fromJson(json as Json),
     (Operation.unlinkReaderProviderAccount, 200) => ReaderPermissionsPage.fromJson(json as Json),
     (Operation.adminSignIn, 200) => IdentitySetup.fromJson(json as Json),
     (Operation.setAdminSignIn, 200) => IdentitySetup.fromJson(json as Json),
     (Operation.removeAdminSignIn, 200) => IdentitySetup.fromJson(json as Json),
-    (Operation.setPasswordSignIn, 200) => IdentitySetup.fromJson(json as Json),
     (Operation.setGroupPermissions, 200) => IdentitySetup.fromJson(json as Json),
     (Operation.adminFolders, 200) => [for (final e in json as List) FolderSource.fromJson(e as Json)],
     (Operation.folderInbox, 200) => [for (final e in json as List) FolderUpload.fromJson(e as Json)],
@@ -2956,6 +3005,15 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerStudyCancel, 200) => StudyOperation.fromJson(json as Json),
     (Operation.postAssistantTurns, 200) => AssistantTurnResponse.fromJson(json as Json),
     (Operation.getNoteDrafts, 200) => NoteDrafts.fromJson(json as Json),
+    (Operation.readerNotebookHome, 200) => NotebookHome.fromJson(json as Json),
+    (Operation.readerNotePages, 200) => NotePages.fromJson(json as Json),
+    (Operation.createNotePage, 201) => NotePageChanged.fromJson(json as Json),
+    (Operation.readerNotePage, 200) => NotePage.fromJson(json as Json),
+    (Operation.deleteNotePage, 200) => NotePageChanged.fromJson(json as Json),
+    (Operation.notePageHistory, 200) => NotePageHistory.fromJson(json as Json),
+    (Operation.changeNotePage, 200) => NotePageChanged.fromJson(json as Json),
+    (Operation.undoNotePageChange, 200) => NotePageUndone.fromJson(json as Json),
+    (Operation.readerBookJournal, 200) => BookJournal.fromJson(json as Json),
     (Operation.pluginViews, 200) => PluginViews.fromJson(json as Json),
     (Operation.pluginViewAction, 200) => PluginViewOut.fromJson(json as Json),
     (Operation.pluginEndpointGet, 200) => json,

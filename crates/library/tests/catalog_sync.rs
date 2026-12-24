@@ -5,6 +5,7 @@
 
 use rusqlite::Connection;
 use wordperch_library::catalog::sync;
+use wordperch_library::members;
 use wordperch_library_provider_api::{BookListing, Person, SeriesListing};
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 
@@ -92,6 +93,84 @@ fn rows(db: &Connection, sql: &str) -> Vec<String> {
         .unwrap()
         .collect::<Result<_, _>>()
         .unwrap()
+}
+
+fn counted(store: &Store) -> Option<i64> {
+    store
+        .read(|db| -> wordperch_store::Result<_> { Ok(members::libraries(db, true)?.books()) })
+        .unwrap()
+}
+
+fn synced(store: &Store, listed: &[SeriesListing], at: i64) {
+    store
+        .write(|tx| -> wordperch_store::Result<()> {
+            sync::begin(tx, "ann", "c1", at)?;
+            for listing in sync::store_listed(tx, "ann", "c1", listed, at)? {
+                let changed = listed.iter().find(|one| one.id == listing).unwrap();
+                sync::store_books(
+                    tx,
+                    "ann",
+                    "c1",
+                    changed,
+                    &[book(&format!("{listing}0"), None, "Frank")],
+                    at,
+                )?;
+            }
+            Ok(())
+        })
+        .unwrap();
+}
+
+fn ended(store: &Store, at: i64) {
+    store
+        .write(|tx| -> wordperch_store::Result<()> {
+            let libraries = ["1".to_owned()];
+            sync::finish(
+                tx,
+                sync::Finish {
+                    generation: at,
+                    ..finished(&libraries)
+                },
+                at + 1,
+            )?;
+            Ok(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn the_books_are_counted_once_the_first_sync_ends_though_nobody_opened_the_library() {
+    let (_dir, store) = store();
+    synced(
+        &store,
+        &[
+            series("1", "Dune", "2024-03-01"),
+            series("2", "The Hobbit", "2024-03-02"),
+        ],
+        1_000,
+    );
+    assert_eq!(counted(&store), None);
+    ended(&store, 1_000);
+    assert_eq!(counted(&store), Some(2));
+}
+
+#[test]
+fn books_added_or_taken_away_later_change_the_count() {
+    let (_dir, store) = store();
+    let mut listed = vec![
+        series("1", "Dune", "2024-03-01"),
+        series("2", "The Hobbit", "2024-03-02"),
+    ];
+    synced(&store, &listed, 1_000);
+    ended(&store, 1_000);
+    listed.push(series("3", "Emma", "2024-04-01"));
+    synced(&store, &listed, 2_000);
+    ended(&store, 2_000);
+    assert_eq!(counted(&store), Some(3));
+    listed.truncate(1);
+    synced(&store, &listed, 3_000);
+    ended(&store, 3_000);
+    assert_eq!(counted(&store), Some(1));
 }
 
 #[test]
@@ -313,4 +392,55 @@ fn entries_stored_before_isbn13_are_filled_once_for_their_library() {
         .write(|tx| sync::fill_isbn13(tx, "c1").map_err(wordperch_store::StoreError::from))
         .unwrap();
     assert_eq!(again, 0);
+}
+
+#[test]
+fn an_older_refresh_that_ends_first_takes_no_book_from_the_newer_one() {
+    let (_dir, store) = store();
+    let all = vec![
+        series("1", "Dune", "2024-03-01"),
+        series("2", "The Hobbit", "2024-03-02"),
+    ];
+    let shared = &all[..1];
+    store
+        .write(|tx| -> wordperch_store::Result<()> {
+            tx.execute(
+                "INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active) VALUES('ben','c1',2,'Ben',x'01',1)",
+                [],
+            )?;
+            sync::begin(tx, "ben", "c1", 100)?;
+            sync::begin(tx, "ann", "c1", 100)?;
+            sync::store_listed(tx, "ann", "c1", &all, 1_000)?;
+            sync::store_listed(tx, "ben", "c1", shared, 999)?;
+            for (at, listing) in all.iter().enumerate() {
+                sync::store_books(tx, "ann", "c1", listing, &[book(&format!("{at}0"), None, "Frank")], 101)?;
+            }
+            let libraries = ["1".to_owned()];
+            sync::finish(
+                tx,
+                sync::Finish {
+                    principal: "ben",
+                    generation: 999,
+                    restricted: true,
+                    ..finished(&libraries)
+                },
+                102,
+            )?;
+            sync::finish(tx, finished(&libraries), 103)?;
+            Ok(())
+        })
+        .unwrap();
+    store
+        .read(|db| -> wordperch_store::Result<()> {
+            assert_eq!(
+                rows(db, "SELECT name FROM catalog_series ORDER BY upstream_id"),
+                ["Dune", "The Hobbit"]
+            );
+            assert_eq!(
+                rows(db, "SELECT title FROM catalog_book ORDER BY upstream_series"),
+                ["Dune", "The Hobbit"]
+            );
+            Ok(())
+        })
+        .unwrap();
 }

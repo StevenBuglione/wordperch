@@ -37,9 +37,39 @@ pub fn telling(turn: &str, reader: &str) -> Option<(Trace, Development)> {
 }
 
 #[derive(Default)]
+struct Tooling {
+    open: u32,
+    since: Option<Instant>,
+    took: Duration,
+    last: Option<Duration>,
+}
+
+impl Tooling {
+    fn began(&mut self) {
+        self.open += 1;
+        self.since.get_or_insert_with(Instant::now);
+    }
+
+    fn ended(&mut self, at: Duration) {
+        self.open = self.open.saturating_sub(1);
+        if self.open == 0
+            && let Some(since) = self.since.take()
+        {
+            self.took += since.elapsed();
+            self.last = Some(at);
+        }
+    }
+}
+
+#[derive(Default)]
 struct Heard {
     prompt: Option<Record>,
+    sent: Option<Duration>,
+    first_thought: Option<Duration>,
     first: Option<Duration>,
+    last: Option<Duration>,
+    pieces: u32,
+    tooling: Tooling,
     thinking: String,
     thoughts: u32,
     amid: bool,
@@ -173,7 +203,10 @@ impl Turn {
     }
 
     pub fn sent(&self) {
-        let prompt = self.heard().prompt.take();
+        let mut held = self.heard();
+        held.sent = Some(self.started.elapsed());
+        let prompt = held.prompt.take();
+        drop(held);
         if let Some(prompt) = prompt.filter(|_| self.trace.development().is_some()) {
             crate::send(prompt);
         }
@@ -181,6 +214,9 @@ impl Turn {
 
     pub fn thinks(&self) {
         let mut held = self.heard();
+        if held.first_thought.is_none() {
+            held.first_thought = Some(self.started.elapsed());
+        }
         if !std::mem::replace(&mut held.amid, true) {
             held.thoughts += 1;
         }
@@ -210,9 +246,10 @@ impl Turn {
     pub fn said(&self, delta: &str) {
         let mut held = self.heard();
         held.amid = false;
-        if held.first.is_none() {
-            held.first = Some(self.started.elapsed());
-        }
+        let at = self.started.elapsed();
+        held.first.get_or_insert(at);
+        held.last = Some(at);
+        held.pieces += 1;
         if self.trace.development().is_some() {
             heard(&mut held.answer, delta);
         }
@@ -222,6 +259,12 @@ impl Turn {
         let mut held = self.heard();
         held.amid = false;
         held.tools += 1;
+        held.tooling.began();
+    }
+
+    pub fn tool_ended(&self) {
+        let at = self.started.elapsed();
+        self.heard().tooling.ended(at);
     }
 
     pub fn failed(&self, text: &str) {
@@ -252,15 +295,23 @@ impl Turn {
             crate::metric::observe("wordperch.ai.first_word", self.task, outcome, first);
         }
         let why = ended.problem.and_then(|_| self.trace.why());
+        let pace = self.trace.pace();
         let filled = |record: Record| {
-            let record = record
+            let record = pace
+                .told(record)
                 .of(&self.trace)
                 .with("gen_ai.operation.name", self.task)
                 .maybe("gen_ai.provider.name", ended.provider.map(Name::of))
                 .maybe("gen_ai.request.model", ended.model.map(Name::of))
                 .with("wordperch.outcome", outcome.label())
                 .maybe("error.type", ended.problem.map(Name::of))
+                .maybe("wordperch.ai.asked.ms", heard.sent)
+                .maybe("wordperch.ai.first_thought.ms", heard.first_thought)
+                .maybe("wordperch.ai.tools.ms", heard.tooling.last.map(|_| heard.tooling.took))
+                .maybe("wordperch.ai.last_tool.ms", heard.tooling.last)
                 .maybe("wordperch.ai.first_word.ms", heard.first)
+                .maybe("wordperch.ai.last_word.ms", heard.last)
+                .with("wordperch.ai.pieces", heard.pieces)
                 .with("wordperch.ai.tools", heard.tools)
                 .with("wordperch.ai.thoughts", heard.thoughts)
                 .maybe("wordperch.ai.thinking.held_back", heard.held)
@@ -306,6 +357,7 @@ impl Drop for Turn {
 mod tests {
     use super::*;
     use crate::hub::{Forget, develop, drain, forget};
+    use crate::pace::Stage;
     use crate::record::{Field, Level, Severity};
 
     const ASKED: Asked<'static> = Asked {
@@ -382,6 +434,7 @@ mod tests {
         assert!(!format!("{everyday:?}").contains("Ishmael"));
         assert_eq!(field(&everyday[0], "wordperch.ai.tools"), Some(Field::Number(1)));
         assert_eq!(field(&everyday[0], "wordperch.ai.thoughts"), Some(Field::Number(2)));
+        assert_eq!(field(&everyday[0], "wordperch.ai.pieces"), Some(Field::Number(2)));
         let full = run("ann");
         assert_eq!(told(&full), ["prompt", "turn", "thinking", "answer", "turn"]);
         let Some(Field::Content(thinking)) = field(&full[2], "message") else {
@@ -389,6 +442,55 @@ mod tests {
         };
         assert_eq!(thinking.as_str(), "The narrator, surely.\n\nYes.");
         assert_eq!(full[2].book(), Some("book-1"));
+    }
+
+    #[test]
+    fn the_everyday_record_says_where_the_time_went() {
+        let turn = Turn::begin(begun("turn-8", "bo"));
+        turn.sent();
+        let millis = Duration::from_millis;
+        for (stage, took) in [
+            (Stage::Checks, 20),
+            (Stage::Container, 300),
+            (Stage::Program, 900),
+            (Stage::Session, 400),
+            (Stage::Model, 5_000),
+        ] {
+            turn.trace().child().took(stage, millis(took));
+        }
+        turn.used_tool();
+        turn.used_tool();
+        let working = Instant::now();
+        while working.elapsed() < millis(20) {
+            std::hint::spin_loop();
+        }
+        turn.tool_ended();
+        turn.tool_ended();
+        turn.tool_ended();
+        turn.said("He tells");
+        turn.ended(DONE);
+        let [record] = drain().records.try_into().unwrap();
+        let number = |name| match field(&record, name) {
+            Some(Field::Number(number)) => number,
+            other => panic!("{name}: {other:?}"),
+        };
+        for (name, took) in [
+            ("wordperch.ai.checks.ms", 20),
+            ("wordperch.ai.container.ms", 300),
+            ("wordperch.ai.program.ms", 900),
+            ("wordperch.ai.session.ms", 400),
+            ("wordperch.ai.model.ms", 5_000),
+        ] {
+            assert_eq!(number(name), took, "{name}");
+        }
+        let tools = number("wordperch.ai.tools.ms");
+        assert!((20..5_000).contains(&tools), "two tools at once count once: {tools}");
+        assert!(number("wordperch.ai.last_tool.ms") >= tools);
+        assert!(number("wordperch.ai.first_word.ms") >= number("wordperch.ai.last_tool.ms"));
+        assert!(number("wordperch.ai.last_word.ms") >= number("wordperch.ai.asked.ms"));
+        assert_eq!(field(&record, "wordperch.ai.first_thought.ms"), None);
+        turn.trace().starts_over();
+        assert_eq!(turn.trace().pace(), crate::pace::Pace::default());
     }
 
     #[test]

@@ -111,7 +111,7 @@ rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S >::fn started 
 rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S >::fn stop (& mut self) -> impl Future < Output = () >
 rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S >::fn text (& mut self , words : & str) -> impl Future < Output = () >
 terminal::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Spoken { Reader (String) , Program (String) , }
-terminal::# [derive (Debug)] pub struct Call < T > { stage : Stage , floor : Floor , hushing : u32 , turn : u32 , unheard : bool , answer : u32 , said : String , asked : bool , talker : PhantomData < T > , }
+terminal::# [derive (Debug)] pub struct Call < T > { stage : Stage , floor : Floor , hushing : u32 , turn : u32 , unheard : bool , answer : u32 , said : String , question : String , reply : Reply , speaking : bool , asked : bool , talker : PhantomData < T > , }
 terminal::impl < T : Talker >Call < T >::fn handle (& mut self , input : Input , replies : & mut Replies)
 terminal::impl < T >Call < T > : Default
 terminal::impl < T >Call < T >::fn default () -> Self

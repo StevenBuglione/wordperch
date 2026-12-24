@@ -122,8 +122,8 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<()> {
     let tv = tv(cx)?;
     refused(
         &cx.client.post(As::Cookie(&tv), &path, &json!({}))?,
-        403,
-        "ai_sign_in_on_tv",
+        401,
+        "sign_in_required",
     )?;
     let flow = begin(cx)?;
     let at = format!("{path}/{flow}");
@@ -166,7 +166,7 @@ fn disconnect(cx: &Context<'_>) -> anyhow::Result<()> {
     untrusted(cx, Method::DELETE, &path, None)?;
     signed_out(cx, &Method::DELETE, &path, None)?;
     let tv = tv(cx)?;
-    refused(&cx.client.delete(As::Cookie(&tv), &path)?, 403, "ai_sign_in_on_tv")?;
+    refused(&cx.client.delete(As::Cookie(&tv), &path)?, 401, "sign_in_required")?;
     let removed = cx.client.delete(cx.reader(), &path)?.expect(200)?;
     ensure!(removed.json()?.at("provider") == "openrouter", "{:?}", removed.body);
     let after = cx.client.get(cx.reader(), BASE)?.expect(200)?;
@@ -195,7 +195,7 @@ fn handoff(cx: &Context<'_>) -> anyhow::Result<()> {
     let tv = tv(cx)?;
     let made = cx.client.post(As::Cookie(&tv), &path, &json!({}))?.expect(200)?;
     let reference = text(made.json()?, "reference")?;
-    refused(&redeem(cx, As::Cookie(&tv), &reference)?, 403, "ai_sign_in_on_tv")?;
+    refused(&redeem(cx, As::Cookie(&tv), &reference)?, 401, "sign_in_required")?;
     let started = redeem(cx, cx.reader(), &reference)?.expect(200)?;
     ensure!(started.json()?.at("domain") == "openrouter.ai", "{:?}", started.body);
     refused(&redeem(cx, cx.reader(), &reference)?, 404, "openrouter_handoff_invalid")?;

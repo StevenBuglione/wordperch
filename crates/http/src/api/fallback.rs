@@ -1,5 +1,4 @@
 use wordperch_accounts_api::reader::Reader as _;
-mod permission;
 mod tree;
 
 #[cfg(test)]
@@ -16,9 +15,8 @@ use axum::response::{IntoResponse as _, Response};
 use tree::{Answer, Resolved};
 pub(crate) use tree::{Tree, decoded};
 
-use super::account::Stop;
 use super::support::{self, error};
-use super::{Api, edition, script_keys};
+use super::{Api, access, script_keys};
 use crate::Services;
 
 #[derive(Debug, Clone)]
@@ -80,36 +78,20 @@ impl<S: Services> Api<S> {
             Ok(checked) => checked,
             Err(refusal) => return refusal,
         };
+        let opened = key.as_ref().is_none_or(|key| {
+            access::scope_of(&request, &self.base).is_some_and(|scope| key.scopes().contains(&scope))
+        });
         let (parts, _) = request.into_parts();
-        let reply = match self.permitted(&parts).await {
-            Err(refusal) => refusal,
-            Ok(()) => match resolved {
-                None => undecodable_path(&parts),
-                Some(Resolved::Missed(status)) => status.into_response(),
-                Some(Resolved::Found(_)) if query => crate::query::refused(),
-                Some(Resolved::Found(Answer::Redirect)) => redirect(&self.base),
-                Some(Resolved::Found(Answer::Ready)) => self.ready().await,
-                Some(Resolved::Found(_)) => StatusCode::NOT_FOUND.into_response(),
-            },
+        let reply = match resolved {
+            _ if !opened => error(StatusCode::FORBIDDEN, "api_key_scope"),
+            None => undecodable_path(&parts),
+            Some(Resolved::Missed(status)) => status.into_response(),
+            Some(Resolved::Found(_)) if query => crate::query::refused(),
+            Some(Resolved::Found(Answer::Redirect)) => redirect(&self.base),
+            Some(Resolved::Found(Answer::Ready)) => self.ready().await,
+            Some(Resolved::Found(_)) => StatusCode::NOT_FOUND.into_response(),
         };
         script_keys::logged(self, key, reply)
-    }
-
-    pub(super) async fn permitted(self: &Arc<Self>, parts: &Parts) -> Result<(), Response> {
-        let path = Respelled::path_of(&parts.extensions, &parts.uri);
-        let local = match path.strip_prefix(self.base.as_str()) {
-            Some(local) if !self.base.is_empty() && local.starts_with('/') => local,
-            _ => path,
-        };
-        let Some(allows) = permission::required(&parts.method, local) else {
-            return Ok(());
-        };
-        match edition::checked(self, parts, allows).await {
-            Ok(()) => Ok(()),
-            Err(Stop::Reply(reply)) => Err(reply),
-            Err(Stop::Fail(failure)) => Err(support::failure(&failure)),
-            Err(Stop::Library(code)) => Err(support::library_failure(code)),
-        }
     }
 
     async fn ready(self: &Arc<Self>) -> Response {

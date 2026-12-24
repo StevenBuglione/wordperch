@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/admin_door.dart';
 import '../../domain/settings_map.dart';
 import '../activity_page.dart';
-import '../admin/new_account.dart';
 import '../components.dart';
 import '../device_style.dart';
+import '../finish_account.dart' as account;
 import '../i18n/language.dart';
 import '../inbox.dart';
+import '../intelligence/activity_standing.dart';
 import '../library_session.dart';
 import '../owner_page.dart' if (dart.library.js_interop) '../owner_web.dart';
 import '../primary_bar.dart';
@@ -32,6 +32,7 @@ extension SettingsRowLook on SettingsRow {
     SettingsRow.account => Icons.person_outline,
     SettingsRow.inbox => Icons.inbox_outlined,
     SettingsRow.activity => Icons.insights,
+    SettingsRow.aiActivity => Icons.history_rounded,
     SettingsRow.theme => Icons.format_size,
     SettingsRow.intelligence => Icons.auto_awesome_outlined,
     SettingsRow.devices => Icons.devices_rounded,
@@ -45,6 +46,7 @@ extension SettingsRowLook on SettingsRow {
     SettingsRow.account => w.settingsAccount,
     SettingsRow.inbox => w.appTabInbox,
     SettingsRow.activity => w.clientReadingActivity,
+    SettingsRow.aiActivity => w.phoneAiActivity,
     SettingsRow.theme => w.phoneThemeText,
     SettingsRow.intelligence => w.phoneAiVoice,
     SettingsRow.devices => w.settingsSectionDevices,
@@ -65,6 +67,7 @@ extension SettingsRowLook on SettingsRow {
     SettingsRow.account => PhoneAccountPage(session),
     SettingsRow.inbox => Inbox(session, open),
     SettingsRow.activity => ActivityPage(session, open),
+    SettingsRow.aiActivity => aiActivityPage(session),
     SettingsRow.theme => PhoneThemePage(session),
     SettingsRow.intelligence => PhoneAiPage(session),
     SettingsRow.devices => devicesPage(session),
@@ -120,8 +123,7 @@ class _PhoneSettingsState extends State<PhoneSettings> {
   Future<void> open(SettingsRow row) async {
     await Navigator.of(context).push(
       SettingsDetail<void>(
-        sheet:
-            !row.administers && ModalRoute.of(context) is ModalBottomSheetRoute,
+        sheet: staysInSettingsSheet(context),
         builder: (_) => row.page(session, widget.open),
         settings: RouteSettings(arguments: row.location(context.words)),
         reduced: MediaQuery.disableAnimationsOf(context),
@@ -134,14 +136,15 @@ class _PhoneSettingsState extends State<PhoneSettings> {
   }
 
   Future<void> finishAccount() async {
-    final result = await openNewAccount(
+    final admin = standing.finishes;
+    final made = await account.finishAccount(
       context,
-      AdminDoor(session.api),
-      session.reader.name,
+      session.api,
+      session.reader,
     );
-    if (result == NewAccountResult.made) await session.refreshReader();
+    if (made) await session.refreshReader();
     if (!mounted) return;
-    if (result == NewAccountResult.made) {
+    if (made && admin) {
       setState(() => standing = const ServerStanding(linked: true));
       await open(SettingsRow.server);
     } else {
@@ -159,16 +162,18 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     final w = context.words;
     final sheet = ModalRoute.of(context) is ModalBottomSheetRoute;
     final name = session.reader.name;
-    final rows = SettingsRow.visible(standing);
+    final rows = SettingsRow.visible(standing, asks: session.activity != null);
     Widget item(SettingsRow row, int? paired) => PhoneRow(
       row.title(w),
       leading: PreferenceIcon(row.name, row.icon),
       value: row == SettingsRow.devices && paired != 0
           ? paired?.toString()
           : null,
-      trailing: row == SettingsRow.inbox
-          ? UnreadCount(session.account.unread)
-          : null,
+      trailing: switch (row) {
+        SettingsRow.inbox => UnreadCount(session.account.unread),
+        SettingsRow.aiActivity => ActivityStanding(session.activity!),
+        _ => null,
+      },
       onTap: () => unawaited(open(row)),
     );
     Widget group(Set<SettingsRow> wanted, [int? paired]) => PhoneGroup(
@@ -180,7 +185,7 @@ class _PhoneSettingsState extends State<PhoneSettings> {
       future: summary,
       builder: (context, facts) {
         return PhoneSettingsPage(w.settingsTitle, [
-          if (standing.finishes)
+          if (standing.finishes || session.reader.finishAccount)
             PhoneGroup([
               PhoneRow(
                 w.finishAccountTitle,
@@ -189,7 +194,9 @@ class _PhoneSettingsState extends State<PhoneSettings> {
                   SettingsRow.server.name,
                   Icons.person_add_alt_1_outlined,
                 ),
-                subtitle: w.finishAccountRow,
+                subtitle: standing.finishes
+                    ? w.finishAccountRow
+                    : w.finishAccountReaderRow,
                 onTap: () => unawaited(finishAccount()),
               ),
             ], elevated: sheet),
@@ -202,7 +209,11 @@ class _PhoneSettingsState extends State<PhoneSettings> {
               onTap: () => unawaited(open(SettingsRow.account)),
             ),
           ], elevated: sheet),
-          group({SettingsRow.inbox, SettingsRow.activity}),
+          group({
+            SettingsRow.inbox,
+            SettingsRow.activity,
+            SettingsRow.aiActivity,
+          }),
           group({SettingsRow.theme, SettingsRow.intelligence}),
           group({
             SettingsRow.devices,

@@ -335,6 +335,23 @@
           cp -rL ${src}/shelf $out
         '';
 
+      # The letters of the web reader (#351): Noto's scripts, which its own two typefaces don't have, in the 713 small files
+      # Flutter's web engine asks for one by one when a page needs them. tools/dev/flutter-reader puts them beside the
+      # reader, so a browser never asks anyone but the reader's own server. The fonts come from the pinned nixpkgs.
+      readerLetters = pkgs:
+        let
+          cutter = pkgs.lib.fileset.toSource {
+            root = ./tools/letters;
+            fileset = pkgs.lib.fileset.unions [ ./tools/letters/cut.py ./tools/letters/table.py ./tools/letters/table.txt ./tools/letters/OFL.txt ];
+          };
+        in
+        pkgs.runCommand "wordperch-reader-letters"
+          { nativeBuildInputs = [ (pkgs.python3.withPackages (python: [ python.fonttools python.brotli ])) ]; } ''
+          mkdir -p "$out"
+          python3 ${cutter}/cut.py ${cutter}/table.txt ${pkgs.noto-fonts}/share/fonts/noto \
+            ${pkgs.noto-fonts-cjk-sans}/share/fonts/opentype/noto-cjk/NotoSansCJK-VF.otf.ttc ${cutter}/OFL.txt "$out"
+        '';
+
       server = pkgs:
         let
           craneLib = (crane.mkLib pkgs).overrideToolchain (_: shipToolchain pkgs);
@@ -350,11 +367,10 @@
               ./xtask
               # wordperch-plugins generates its host bindings from the plugin API's WIT at build time.
               ./plugins/wit
-              ./plugins/kavita/wordperch-kavita.wasm
-              ./plugins/voice-agents/realtime/wordperch-realtime.wasm
-              ./plugins/s3-storage/s3-storage.wasm
               ./plugins/fixtures/SHA256SUMS
               ./plugins/shelf/blocked.json
+              # What each plugin on the shelf is called, for a server whose shelf is missing.
+              ./plugins/shelf/shelf.json
               # The host and the SDK read one definition of what a plugin declares.
               ./plugins/sdk/rust/src/manifest/backup.rs
               ./plugins/sdk/rust/src/manifest/declared.rs
@@ -396,6 +412,8 @@
             mkdir -p $out/share/wordperch
             ln -s ${pluginShelf pkgs} $out/share/wordperch/shelf
             wrapProgram $out/bin/wordperch --set TZDIR ${zoneinfo pkgs}
+            # A server without its whole plugin shelf can't put plugins back after an upgrade or a restore (#349).
+            $out/bin/wordperch plugins shelf
           '';
           meta.mainProgram = "wordperch";
         });
@@ -443,6 +461,7 @@
         wordperch-image = image pkgs;
         # Plain nixpkgs, without this flake's overlays: its rustc and LLD are the ones the fixtures were always built with.
         plugin-fixtures = pluginFixtures nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+        reader-letters = readerLetters nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         guest-libraries = guestLibraries nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         plugin-kit-templates = pluginKitTemplates nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         # The S3-compatible servers tests/integration/test_storage_servers.py copies backups to and restores them from.

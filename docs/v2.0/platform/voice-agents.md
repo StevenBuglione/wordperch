@@ -16,9 +16,10 @@ answers.
 | **The owner's voice service** | The owner enters an address, an optional key, a model and voices under Admin › AI and X-Ray › Live voice | A service that speaks the common realtime events over a WebSocket, whether at home or online |
 | **A voice agent plugin** | A plugin that translates another format | The owner approves it and enters its service's address |
 
-A plugin is only needed when the service's format isn't supported already. The built-in realtime format is itself an
-included plugin, [`plugins/voice-agents/realtime`](../../../plugins/voice-agents/realtime), so the last two ways
-are the same code path.
+The common realtime format is itself a plugin, [`plugins/voice-agents/realtime`](../../../plugins/voice-agents/realtime),
+listed under Plugins as **Your own voice service**. Connecting a service installs it first, in the same flow. While it is
+turned off or removed, live voice through that service stops and Live voice says why. The address, key, model and voices
+are kept. So the last two ways are the same code path, and another plugin is only needed for another format.
 
 ## The contract
 
@@ -60,7 +61,9 @@ take no taps that would need words. Without voices there is no voice list. Stop 
 
 An agent program that also talks, such as Codex, lists its voices in the `voices` field of its `harness` part. The picked
 voice's `id` takes the place of `$voice` in the `conversation` arguments. An argument group with `$voice` is left out when
-the manifest lists no voices, and a voice the manifest doesn't list never reaches the command line.
+the manifest lists no voices, and a voice the manifest doesn't list never reaches the command line. A program that takes
+its voice from a settings file has `$voice` as a whole value in its [`terminal.files`](harness-contract.md) instead,
+which needs `"apiMinor": 4`. Without a voice that field is left out.
 
 An agent that lists voices is always opened with one: the reader's pick or, without one, the first in its list. A saved
 voice that is no longer listed gives way to that first voice too. Talks, samples and the owner's test all use this rule,
@@ -94,6 +97,16 @@ small format of its own and offers two agents.
   saved at all.
 - **Actions.** An agent only asks for them. The server decides, and the app or the server does them. See
   [Spoken actions](#spoken-actions).
+
+## The language of a talk
+
+The app sends its own language in `open`. The server names it in what every voice and every agent behind a voice is told
+("The reader uses WordPerch in English, so speak English until they use another language"), then asks them to answer in
+the language of the reader's latest words, spoken or typed, and to change when the reader does. A language the reader
+asks for wins. The book's language, its title, a passage, a tool's result and an earlier answer never decide. The words
+are in [`voice/tongue.rs`](../../../crates/intelligence/src/voice/tongue.rs), and the same ones reach a call with
+ChatGPT, a plugin's voice, the owner's service and the agent that draws the pictures. A talk opened without a language
+starts in English if the voice can't tell.
 
 ## Spoken actions
 
@@ -248,10 +261,11 @@ keeps the one-question windows above.
 | Message | From | Meaning |
 | --- | --- | --- |
 | `listen` | App | The microphone is open, until `mute` |
-| `mute` | App | The microphone is closed. The answer goes on. The server gives the agent a second of silence, so a sentence that was cut off is still answered. `fault` is a short code when the microphone failed instead of being muted, and the server logs it. |
+| `mute` | App | The microphone is closed. The answer goes on. The server gives the agent a second of silence, so a sentence that was cut off is still answered. `fault` is a short code when the microphone failed instead of being muted. Otherwise `why` says what closed it. The server logs either one. |
 | `cancel` | App | Silence this answer. The microphone stays open. |
 | `speech` | Server | The reader started turn `turn`. Every answer up to `answer` is over. |
-| `heard` | Server | Carries its `turn`, because the words of one turn can arrive after the next has started. An empty last one is a false start. |
+| `missed` | Server | The reader spoke, and for 8 seconds nothing came of it: no turn, answer or tool. The app asks them to say it again. |
+| `heard` | Server | Carries its `turn`, because the words of one turn can arrive after the next has started. An empty last one is a false start. `cut` marks a line that may be only the start of the question; see below. |
 
 ### Ready before the call
 
@@ -281,6 +295,19 @@ new number.
 
 Stop, Mute and typing work at any time. Typing over an answer stops it first. An agent without `interrupts` gets no sound
 from the microphone while it answers. Both the server and the app hold it back, so it never hears itself.
+
+### A question that arrives in pieces
+
+Antigravity's program hands a question over as soon as its voice does, so the reader's line may stop after "Who is the".
+It writes no fuller line during the call. For a voice that hands its words over like this (`Abilities.speaks_last`), the
+server marks a line with `cut` when it has fewer than four words and no closing mark. "Who is the" is marked. "Why?" and
+"What happens?" aren't. A longer line can still lack its beginning or end, and nothing shows that, so it is not marked.
+
+The app never shows a marked line. It shows that the voice is looking, and then the answer. The saved chat keeps the words
+with "…" after them.
+
+While the agent works, the line that says what it is doing stays until the answer, also over a picture and after the voice
+has said that it will look. The new question is written over the picture, which dims.
 
 ### The work behind an answer
 
@@ -383,6 +410,14 @@ Each talk leaves one line when it ends, at info level: `a live talk ended`. It h
 | `microphone_wait_ms` | The most sound that ever waited to be sent. Only for ChatGPT's voice. |
 | `tool_calls`, `tools_ms` | The agent's tool calls and the time in them |
 
+Each time the microphone closes, the log says why:
+
+- At info level, `the microphone was closed during a live talk`, with `why`: `reader` (the reader tapped Mute), `choosing` (a voice), `reading` (reading aloud began), `sound` (another sound began), `away` (the app or page went out of sight), `interrupted` (a phone call or the like), `ended` (the browser's microphone went away) or `refused` (not allowed). An older app says nothing, which is logged as `unsaid`.
+- At warning level, `a phone's microphone stopped during a live talk`, with the `fault`.
+
+A page that was out of sight only for a moment also comes back muted. The microphone never opens again by itself. The
+controls open, say "Muted while you were away" and stay open until the reader taps Unmute or closes them.
+
 ### Call sounds
 
 A rising pair of notes says the voice is ready and the microphone is open. It plays once in a call. What the microphone
@@ -391,12 +426,63 @@ reopens the call without the falling pair. On an iPhone the rising pair waits ab
 settled. The app makes both sounds itself, in
 [`tones.dart`](../../../apps/flutter/lib/reader/voice/tones.dart).
 
+### A color for every voice
+
+Each voice has its own pair of colors, in Settings, in a call's voice page and on every orb of a live call.
+`lib/reader/voice/voice_colors.dart` is the only place that decides it. A plugin has no field for it, and a reader has no
+setting.
+
+- The palette has 28 pairs. A voice's id picks where to start looking, and the first free pair that differs enough from
+  the voice before it is taken. No two voices of a service share a pair, and the answer depends only on the service's
+  list of voices, so every device agrees.
+- A voice added at the end of the list leaves the others as they were. One added in the middle can move some of them, so
+  add new ones at the end. The owner approved the pairs and the shipped voices' colors on December 23, 2026, and
+  `test/voice_colors_test.dart` pins both.
+- A service with more than 28 voices gets new combinations of the same colors.
+- `marin`, and a service that names no voice, get teal and gold.
+
+`LiveMotion.wear` changes the color, and `advance` blends to it over 0.7 seconds by turning through the hues. The blend
+runs while the call is muted and with reduced motion too, because it moves nothing. The name is always shown and read
+aloud beside the color.
+
+The Voice page in Settings draws the call's own `LiveOrb`. Its light follows the loudness of the sample
+(`lib/domain/loudness.dart`). Only the voice in the middle moves at rest, and two move during a swipe. All of them stop
+when the page is covered or the orbs are scrolled out of sight, and with reduced motion until a sample plays.
+
+The page names a voice's language only when the service's voices speak more than one.
+
 ### Changing the voice during a call
 
 **Voice** is one of the call's buttons, next to Mute, also while it is muted or the microphone failed. It shows the
 voices of the service in use and every other service the reader can use. Swiping anywhere from the orb to the names
 moves between the voices. The pick is saved on leaving the page, ending the call or leaving the app, and the page says
 when saving failed. The call goes on with the same conversation, and an unchanged voice doesn't reopen it.
+
+A program that runs one conversation at a time is still closing the old one when the new one starts. The new one waits up
+to 12 seconds for that. A conversation that is running somewhere else is still refused after a second.
+
+A voice that [only the owner may use](harness-contract.md) is listed while it's off for an administrator who has connected
+its account. Its row says **Turn on**. In a call the points and **I agree** appear on the same page, then its voices. In
+`GET /api/v2/me/voice/agents` such an agent has `turnOn`, with the points and their version. `question` is true when the
+vendor's own question still waits for an answer, and the row says **Answer**.
+
+### Writing on a page
+
+An app that sends `pages` in `open`, together with `live`, can show what the agent writes in the
+[notebook](../intelligence/notebook.md#the-agents-tools) (#329). The server answers `pages` in `connected`. `open` can name
+the page and the block the reader has chosen.
+
+| Message | From | Meaning |
+| --- | --- | --- |
+| `page` | App | The page that is open now, and the chosen block. Without a page, the reader has left it. |
+| `wrote` | Server | The agent changed a page or undid a change: its `number`, the `page`, the `change` and the page's `revision` |
+| `painted` | App | That `wrote`, and every one before it, is on the page. `outOfSight` is `above` or `below` when the reader can't see this one |
+
+The tool answers the agent after `painted`, so the agent can't say something is written before it is there. If the
+page isn't open, or `painted` doesn't come in time, the tool says that the page was changed but isn't on screen. While the
+reader types or scrolls, the app leaves the page where it is and sends `outOfSight` for a change they can't see. The tool
+then gives the agent `onScreen: false` and `where`, which tells it to say that the change is further down or up. An app that
+doesn't send `pages` gets the same messages as before.
 
 ### For the screen
 

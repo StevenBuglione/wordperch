@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use wordperch_agents::sha256;
+use wordperch_agents::tar::TarFile;
 use wordperch_harness_api::{Conversation, Input, Outcome, Output, Problem, Tools};
 use wordperch_intelligence::gate::{self, Receipt};
 use wordperch_intelligence::providers::accounts::{Accounts, Wiring};
@@ -39,20 +40,33 @@ impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for 
 pub(super) const BOOK: &str = "b1";
 const THREAD: &str = "t1";
 const TALK: &str = "talk-1";
+const SETTINGS: &str = ".gemini/antigravity-cli/settings.json";
 const QUESTION: &str = "Where is the key?";
+const REQUEST: &str = include_str!("../../../../tools/dev/opencode/talkerstub/request.txt");
 const ANSWER: &str = "By the river.";
 
 fn event(value: &Value) -> String {
     format!("{value}\n")
 }
 
+fn signing_in() -> Value {
+    json!({"event": "state", "state": "authenticating", "version": "1.5.29", "on": false})
+}
+
 #[expect(clippy::indexing_slicing, reason = "a missing field fails the test")]
 pub(super) fn started(description: &str, first: First) -> Transcript {
     let told: Value = serde_json::from_str(description).unwrap();
     assert_eq!(told["version"], "1.5.29");
-    assert_eq!(told["keys"], json!({"start": "/voice live\r", "stop": "/voice stop\r"}));
+    assert_eq!(told["keys"], json!({"start": "/voice live\r", "stop": "\u{1b}"}));
     assert_eq!(told["pages"][1]["name"], "terms");
+    let box_of_terms = &told["pages"][1]["box"];
+    assert_eq!(
+        (&box_of_terms["button"], &box_of_terms["others"]),
+        (&json!("Done"), &json!(["Previous"]))
+    );
     assert!(told["answer"].is_boolean(), "only a reader's own answer starts it");
+    let refusals = told["phrases"]["refused"].as_array().unwrap();
+    assert!(refusals.contains(&json!("Voice is not available for this account or plan.")));
     let failed = |why: &str, line: &str| json!({"event": "failed", "why": why, "line": line, "on": false});
     let ready = json!({"event": "state", "state": "idle", "version": "1.5.29", "on": false});
     let events = match first {
@@ -60,6 +74,9 @@ pub(super) fn started(description: &str, first: First) -> Transcript {
         First::Settled => vec![ready],
         First::Changed => vec![failed("changed_page", "terms: mark")],
         First::Unknown => vec![failed("unknown_page", "colors")],
+        First::SignsIn => vec![signing_in(), ready],
+        First::SignedOut => vec![signing_in(), failed("unknown_page", "")],
+        First::KeepsSigningIn => vec![signing_in()],
     };
     let said = events.iter().map(event).collect::<String>();
     (0..64)
@@ -74,14 +91,22 @@ pub(super) fn heard(line: &str) -> Reaction {
         return Reaction::default();
     };
     let wrote = |kind: &str, text: &str| {
-        let step = json!({"type": kind, "text": text}).to_string();
+        let step = json!({"type": kind, "status": "DONE", "content": text}).to_string();
         json!({"event": "transcript", "line": step, "on": false})
     };
+    let lines = [
+        r#"[2026-12-24T05:56:43-08:00] user: "Hello.""#.to_owned(),
+        r#"[2026-12-24T05:56:45-08:00] talker: "Hello! I'm here.""#.to_owned(),
+        format!("[2026-12-24T05:56:53-08:00] user: {}", json!(QUESTION)),
+        r#"[2026-12-24T05:56:55-08:00] talker: "To find out, I'll look in""#.to_owned(),
+    ];
+    let asked = REQUEST.replace("%s", &lines.join("\n"));
     let events = match order["do"].as_str().unwrap() {
         "press" => vec![json!({"event": "voice", "on": true})],
         "hush" => vec![json!({"event": "hushed", "on": false})],
         "sound" => vec![
-            wrote("USER_INPUT", QUESTION),
+            signing_in(),
+            wrote("USER_INPUT", &asked),
             json!({"event": "speaking", "on": true}),
             json!({"event": "sound", "pcm": "AQIDBA==", "on": false}),
             wrote("PLANNER_RESPONSE", ANSWER),
@@ -112,7 +137,7 @@ pub(super) struct Booth {
 
 pub(super) fn talk() -> Conversation {
     Conversation {
-        instructions: "Answer briefly.".into(),
+        instructions: wordperch_intelligence::voice::instructions(&[], false, "en-GB"),
         context: PASSAGE.into(),
         language: "en-GB".into(),
         model: None,
@@ -203,6 +228,10 @@ impl Booth {
         shown.version
     }
 
+    async fn waiting(&self, reader: &str, owns: bool) -> usize {
+        self.accounts.waiting_owner_voices(reader, owns).await.unwrap().len()
+    }
+
     pub(super) fn allow(&self) {
         self.accounts.allow_owner_voice(&self.id, ANN, &self.version()).unwrap();
     }
@@ -234,12 +263,43 @@ impl Booth {
         refusal.map(|refusal| refusal.code)
     }
 
+    fn unpacks(&self) {
+        let unpacker = format!("sha256:{}", sha256(b"prepare"));
+        self.agy.world.engine.program(&unpacker, Arc::new(UnpacksLines));
+    }
+
+    fn placed(&self) -> Vec<Vec<TarFile>> {
+        let inputs = self.agy.world.engine.inputs().into_iter();
+        let mut archives = vec![Vec::new()];
+        for piece in inputs.filter(|one| one.command.first().is_some_and(|word| word == "-x")) {
+            if piece.bytes.is_empty() {
+                archives.push(Vec::new());
+            } else {
+                archives.last_mut().unwrap().extend(&piece.bytes);
+            }
+        }
+        archives.retain(|archive| !archive.is_empty());
+        let read = |archive: &Vec<u8>| wordperch_agents::tar::read(archive, 1 << 20).unwrap();
+        archives.iter().map(read).collect()
+    }
+
     pub(super) fn calls(&self) -> Vec<Value> {
         let created = self.agy.world.engine.created().into_iter();
         created
             .filter(|spec| spec["Entrypoint"] == json!(["/opt/agent/terminal"]))
             .collect()
     }
+}
+
+fn text(files: &[TarFile], path: &str) -> String {
+    let file = files.iter().find(|file| file.path == path).unwrap();
+    String::from_utf8(file.bytes.clone()).unwrap()
+}
+
+#[expect(clippy::indexing_slicing, reason = "a missing field fails the test")]
+fn voice_settings(files: &[TarFile]) -> Value {
+    let settings: Value = serde_json::from_str(&text(files, SETTINGS)).unwrap();
+    settings["voice"].clone()
 }
 
 pub(super) async fn problem(voice: &Arc<dyn VoiceAgent>, reader: &str) -> Problem {
@@ -269,6 +329,15 @@ async fn voice_is_off_until_the_owner_agrees_and_then_theirs_alone() {
 
     let [shown] = booth.accounts.owner_voices().unwrap().try_into().unwrap();
     assert_eq!((shown.reader, shown.points.len()), (None, 4));
+    assert_eq!(
+        booth.waiting(ANN, false).await,
+        0,
+        "only an owner is told it can be turned on"
+    );
+    assert_eq!(booth.waiting(ANN, true).await, 0, "the account's own points come first");
+    booth.agree();
+    assert_eq!(booth.waiting(ANN, true).await, 1);
+    assert_eq!(booth.refused(ANN).await, Some(OFF), "being told turns nothing on");
     let allow = |reader: &str, version: &str| booth.accounts.allow_owner_voice(&booth.id, reader, version);
     assert_eq!(code(allow(ANN, "")), "voice_agreement_changed");
     assert_eq!(
@@ -276,9 +345,9 @@ async fn voice_is_off_until_the_owner_agrees_and_then_theirs_alone() {
         "voice_agent_not_found"
     );
     allow(ANN, &shown.version).unwrap();
-    booth.agree();
     booth.answer(false).unwrap();
     assert_eq!(booth.refused(ANN).await, None);
+    assert_eq!((booth.waiting(ANN, true).await, booth.waiting(BOB, true).await), (0, 0));
 
     assert_eq!(booth.refused(BOB).await, Some(OWNER_ONLY));
     assert_eq!(problem(&voice, BOB).await, Problem::NotAllowed);
@@ -297,13 +366,61 @@ async fn voice_is_off_until_the_owner_agrees_and_then_theirs_alone() {
         OWNER_ONLY,
         "the server knows its owner"
     );
+    assert_eq!((booth.waiting(ANN, true).await, booth.waiting(BOB, true).await), (1, 0));
+    booth.agy.program.account().signed_in.clear();
+    assert_eq!(booth.waiting(ANN, true).await, 0, "an account that isn't connected");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_picked_voice_starts_the_call_and_a_new_pick_waits_for_the_old_call_to_close() {
+    let booth = booth().await;
+    booth.unpacks();
+    let voice = booth.on().await;
+    let voices = &voice.abilities().voices;
+    let names: Vec<_> = voices.iter().map(|voice| voice.id.as_str()).collect();
+    assert_eq!(
+        names,
+        ["Fola", "Arlo", "Cleo", "Finn", "Gero", "Lora", "Neno", "Olin", "Tari"]
+    );
+    let described = voices.iter().filter(|voice| voice.description.is_some());
+    assert_eq!(described.count(), 1, "only what the vendor says about them");
+    assert!(!voice.abilities().typed, "no samples to play");
+
+    let with = |picked: Option<&str>| Conversation {
+        voice: picked.map(str::to_owned),
+        ..talk()
+    };
+    let live = voice.open(ANN, with(Some("Arlo")), Some(behind())).await.unwrap();
+    let (closed, next) = tokio::join!(live.close(), voice.open(ANN, with(Some("Tari")), Some(behind())));
+    let () = closed;
+    next.unwrap().close().await;
+    for unknown in [None, Some("juniper")] {
+        let live = voice.open(ANN, with(unknown), Some(behind())).await.unwrap();
+        live.close().await;
+    }
+
+    let placed = booth.placed();
+    let told: Vec<Value> = placed.iter().map(|files| voice_settings(files)).collect();
+    let speaking: Vec<&Value> = told.iter().filter(|voice| voice.is_object()).collect();
+    for files in placed.iter().filter(|files| voice_settings(files).is_object()) {
+        let tools: Value = serde_json::from_str(&text(files, ".gemini/config/mcp_config.json")).unwrap();
+        let loaded = tools.pointer("/mcpServers/wordperch/tools").and_then(Value::as_object);
+        assert_eq!(
+            loaded.map(serde_json::Map::len),
+            Some(27),
+            "with every tool, whichever voice"
+        );
+    }
+    let live = json!({"voiceMode": "live", "fullDuplex": false});
+    let chosen = |name: &str| json!({"voiceMode": "live", "fullDuplex": false, "voice": name});
+    assert_eq!(speaking, [&chosen("Arlo"), &chosen("Tari"), &live, &live]);
+    assert_eq!(told.last(), Some(&Value::Null), "nothing stays behind after a call");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_command() {
     let booth = booth().await;
-    let unpacker = format!("sha256:{}", sha256(b"prepare"));
-    booth.agy.world.engine.program(&unpacker, Arc::new(UnpacksLines));
+    booth.unpacks();
     let voice = booth.on().await;
     let mut live = voice.open(ANN, talk(), Some(behind())).await.unwrap();
     assert_eq!(
@@ -343,54 +460,56 @@ async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_co
     assert_eq!(booth.turns.renewed(), 1, "one question, one new budget");
 
     let [spec] = booth.calls().try_into().unwrap();
-    assert_eq!(command(&spec)[1..], ["/opt/agent/program", "--sandbox"]);
+    assert_eq!(
+        command(&spec)[1..],
+        ["/opt/agent/program", "--sandbox", "--effort", "low"]
+    );
     assert!(!spec.to_string().contains(TOKEN) && !spec.to_string().contains(PASSAGE));
     assert_eq!(spec["HostConfig"]["ReadonlyRootfs"], true);
 
     let inputs = booth.agy.world.engine.inputs();
     let orders = inputs
         .iter()
-        .filter(|one| one.command.last().is_some_and(|word| word == "--sandbox"));
+        .filter(|one| one.command.get(1).is_some_and(|word| word == "/opt/agent/program"));
     let orders: Vec<Value> = orders
         .filter_map(|one| serde_json::from_slice(&one.bytes).ok())
         .filter(|order: &Value| order["do"] == "press")
         .collect();
     assert_eq!(orders, [json!({"do": "press", "key": "start"})]);
 
-    let pieces = inputs
-        .iter()
-        .filter(|one| one.command.first().is_some_and(|word| word == "-x"));
-    let mut archives = vec![Vec::new()];
-    for piece in pieces {
-        if piece.bytes.is_empty() {
-            archives.push(Vec::new());
-        } else {
-            archives.last_mut().unwrap().extend(&piece.bytes);
-        }
-    }
-    archives.retain(|archive| !archive.is_empty());
-    let placed: Vec<_> = archives
-        .iter()
-        .map(|archive| wordperch_agents::tar::read(archive, 1 << 20).unwrap())
-        .collect();
+    let placed = booth.placed();
     let [.., talking, resting] = placed.as_slice() else {
         panic!("{}", placed.len())
-    };
-    let text = |files: &[wordperch_agents::tar::TarFile], path: &str| {
-        let file = files.iter().find(|file| file.path == path).unwrap();
-        String::from_utf8(file.bytes.clone()).unwrap()
     };
     let tools: Value = serde_json::from_str(&text(talking, ".gemini/config/mcp_config.json")).unwrap();
     let server = &tools["mcpServers"]["wordperch"];
     assert!(server["serverUrl"].as_str().unwrap().contains(ADDRESS));
     assert_eq!(server["headers"]["Authorization"], format!("Bearer {TOKEN}"));
-    let settings: Value = serde_json::from_str(&text(talking, ".gemini/antigravity-cli/settings.json")).unwrap();
+    let settings: Value = serde_json::from_str(&text(talking, SETTINGS)).unwrap();
     assert_eq!(settings["permissions"]["allow"], json!(["mcp(wordperch/*)"]));
-    assert_eq!(settings["toolPermission"], "strict");
+    assert_eq!(settings["toolPermission"], "request-review");
+    assert!(text(talking, ".gemini/config/hooks.json").contains("wordperch-allow /toolCall/name mcp_wordperch_"));
     let rules = text(talking, ".gemini/GEMINI.md");
-    assert!(rules.contains("read_passage") && rules.contains("en-GB") && !rules.contains(PASSAGE));
+    assert!(rules.contains("read_passage") && !rules.contains(PASSAGE));
+    assert!(
+        rules.contains("speak English until they use another language")
+            && rules.contains("Never take the language from the book")
+    );
     assert_eq!(text(resting, ".gemini/config/mcp_config.json"), "{}");
     assert_eq!(text(resting, ".gemini/GEMINI.md"), "");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn reading_the_saved_sign_in_is_waited_for_and_only_a_lasting_one_asks_for_a_new_sign_in() {
+    let booth = booth().await;
+    let voice = booth.on().await;
+    booth.agy.program.account().first = First::SignsIn;
+    let live = voice.open(ANN, talk(), Some(behind())).await.unwrap();
+    live.close().await;
+    for first in [First::SignedOut, First::KeepsSigningIn] {
+        booth.agy.program.account().first = first;
+        assert_eq!(problem(&voice, ANN).await, Problem::SignedOut);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

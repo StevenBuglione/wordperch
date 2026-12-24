@@ -11,7 +11,9 @@ class HomeSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = StyleScope.of(context)!;
-    final rows = style.settings.homeRows;
+    final saved = style.settings.homeRows;
+    final display = displayOf(context);
+    final rows = saved.arranged(phone: display.mobile && !display.short);
     final words = context.words;
     String label(String key) => switch (key) {
       'catchup' => words.appRowCatchup,
@@ -28,7 +30,7 @@ class HomeSettings extends StatelessWidget {
       _ => key,
     };
     void save(HomeRows next) => style.change((s) => s.setHomeRows(next));
-    final tv = displayOf(context).couch;
+    final tv = display.couch;
     return Subpage.flowing(
       context.words.settingsHome,
       (context) => Align(
@@ -53,7 +55,7 @@ class HomeSettings extends StatelessWidget {
                   key: ValueKey(row.key),
                   title: Text(label(row.key)),
                   value: row.value,
-                  onChanged: (v) => save(rows.show(row.key, v)),
+                  onChanged: (v) => save(saved.show(row.key, v)),
                 ),
               ListTile(
                 title: Text(context.words.settingsRowOrder),

@@ -6,7 +6,6 @@ import 'package:wordperch_playground/data/device_storage.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/composer/dock.dart';
-import 'package:wordperch_playground/reader/composer/switch.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
 import 'package:wordperch_playground/studio/chat_preview/server.dart';
@@ -14,7 +13,7 @@ import 'package:wordperch_playground/studio/library.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
 
 const _screen = Size(402, 874);
-const _dock = 152.0, _header = 123.0, _margin = 16.0;
+const _dock = 139.0, _header = 123.0, _margin = 16.0;
 
 bool _paints(Widget widget) => switch (widget) {
   ColoredBox(:final color) => color.a > 0,
@@ -102,7 +101,7 @@ List<String> _behindTheBars(WidgetTester tester, String page) {
         found.add('$page has ${element.widget.runtimeType} at $place');
       }
     }
-    element.visitChildren(visit);
+    element.debugVisitOnstageChildren(visit);
   }
 
   tester.binding.rootElement!.visitChildren(visit);
@@ -114,8 +113,6 @@ void main() {
     testWidgets(
       'Nothing is painted between a page and its bars in $appearance',
       (tester) async {
-        newChatInTests = true;
-        addTearDown(() => newChatInTests = null);
         tester.view
           ..physicalSize = _screen
           ..devicePixelRatio = 1
@@ -180,7 +177,7 @@ void main() {
           await back();
           await back();
           await visit('Notebook', find.text('Notebook'));
-          await visit('Search', find.text('Search'));
+          await visit('Search', find.bySemanticsLabel('Search'));
           await tester.tap(find.text('Chats').hitTestable().first);
           await settle();
           await visit('All chats', find.bySemanticsLabel('All chats'));

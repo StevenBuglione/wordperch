@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api/models.g.dart';
+import '../../domain/marketplace.dart' show PluginNeedFacts;
 import '../i18n/language.dart';
+import '../market/part.dart';
 import '../settings/phone_choice.dart';
 import 'common.dart';
 import 'owner_voices.dart';
@@ -10,6 +12,7 @@ String voiceRefusal(ReaderStrings w, ApiFailure failure) =>
     switch (failure.code) {
       'voice_address_refused' || 'invalid_voice_service' => w.adminVoiceRefused,
       'voice_key_rejected' => w.adminSpeechKeyRejected,
+      'voice_plugin_needed' => w.adminVoicePlugin,
       'voice_key_needed' => w.adminSpeechKeyNeeded,
       'voice_out_of_credit' => w.adminVoiceCredit,
       'voice_unavailable' || 'voice_failed' => w.adminSpeechUnavailable,
@@ -39,7 +42,12 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
         if (mounted) setState(() => said = words);
       });
 
+  Future<void> bring(PluginNeed need, OwnerSectionState page) async {
+    if (await addPart(context, widget.api, need)) await page.reload();
+  }
+
   Future<void> edit(VoiceService service, OwnerSectionState page) async {
+    if (!await addPart(context, widget.api, service.plugin) || !mounted) return;
     final w = context.words;
     final entered = await ownerForm(context, w.adminVoiceConnect, [
       OwnerField(
@@ -146,7 +154,7 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
       if (displayOf(context).readerChrome)
         PhoneChoice(w.adminVoiceFirst, names, current, choose)
       else ...[
-        text(w.adminVoiceFirst, 16, bold: true),
+        text(w.adminVoiceFirst, 16, bold: true, phone: PhoneText.body),
         gap(8),
         actions([
           for (final MapEntry(key: id, value: name) in names.entries)
@@ -179,10 +187,17 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
                   Text('${w.adminSpeechModel} · ${service.model}'),
                 if (service.voices.isNotEmpty)
                   Text('${w.adminSpeechVoices} · ${service.voices.join(', ')}'),
-                Text(
-                  w.adminVoiceTestHelp,
-                  style: const TextStyle(color: muted),
-                ),
+                if (service.plugin case final need?) ...[
+                  Text(partState(w, need)),
+                  Text(
+                    w.adminVoicePlugin,
+                    style: const TextStyle(color: muted),
+                  ),
+                ] else
+                  Text(
+                    w.adminVoiceTestHelp,
+                    style: const TextStyle(color: muted),
+                  ),
               ] else
                 Text(w.adminVoiceNone),
               if (said case final words?)
@@ -195,10 +210,22 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
                   ),
                 ),
                 if (connected) ...[
-                  TextButton(
-                    onPressed: () => test(page),
-                    child: Text(w.adminVoiceTest),
-                  ),
+                  if (service.plugin case final need?)
+                    TextButton(
+                      onPressed: () => bring(need, page),
+                      child: Text(
+                        need.off
+                            ? w.marketTurnOn
+                            : need.missing
+                            ? w.marketInstall
+                            : w.partOpen,
+                      ),
+                    )
+                  else
+                    TextButton(
+                      onPressed: () => test(page),
+                      child: Text(w.adminVoiceTest),
+                    ),
                   TextButton(
                     style: destructiveStyle(c),
                     onPressed: () => disconnect(c, page),

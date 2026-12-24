@@ -2,7 +2,7 @@
 from contextlib import closing
 import re
 import sqlite3
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, open_reader, reading_server
 
 
@@ -41,7 +41,8 @@ def verify(engine, width, height):
             accessible(page)
             if width < 600:
                 page.get_by_role("button", name=re.compile("^AI accounts")).first.click()
-            page.get_by_role("button", name=re.compile("Recent activity")).click()
+            requests = re.compile("Requests and costs" if width < 600 else "Recent activity")
+            page.get_by_role("button", name=requests).click()
             expect(button(page, "Check again")).to_be_visible()
             assert "Plan allowance, not confirmed" in page.locator("body").aria_snapshot()
             assert inspect("GET", "Check again") is None
@@ -51,7 +52,7 @@ def verify(engine, width, height):
             assert inspect("PUT", "Undo") is None
             expect(button(page, "Check again")).to_be_visible()
             click(page, "Back")
-            expect(page.get_by_role("button", name=re.compile("Recent activity"))).to_be_visible()
+            expect(page.get_by_role("button", name=requests)).to_be_visible()
             assert mutations == [("PUT", resource)] * 2
             assert not errors, errors
             print(engine.name, "uncertain plan receipt, status check, mark and undo passed", flush=True)

@@ -71,11 +71,7 @@ class _BookPrivacySwitchState extends State<BookPrivacySwitch> {
     required bool phone,
   }) {
     final w = context.words;
-    final note = confirm
-        ? w.optionsPrivacyConfirm
-        : current.blocked
-        ? w.optionsPrivacyOnNote
-        : w.optionsPrivacyOffNote;
+    final note = confirm ? w.optionsPrivacyConfirm : w.optionsPrivacyNote;
     void choose(bool blocked) {
       if (blocked) {
         unawaited(update());

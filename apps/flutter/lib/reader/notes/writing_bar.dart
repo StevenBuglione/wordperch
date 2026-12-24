@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/editor/manuscript.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/small_title.dart';
+import '../../ui/top_row.dart';
 import '../i18n/language.dart';
 
 class WritingBar extends StatelessWidget implements PreferredSizeWidget {
@@ -62,102 +65,112 @@ class WritingBar extends StatelessWidget implements PreferredSizeWidget {
       bottom: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 5, 16, 7),
-        child: Row(
-          children: [
-            Tooltip(
-              message: w.commonClose,
-              excludeFromSemantics: true,
-              child: GlassSurface(
-                child: circle(
-                  w.commonClose,
-                  Icons.close_rounded,
-                  close,
-                  flat: true,
+        child: BarRow(
+          gap: 12,
+          leading: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Tooltip(
+                message: w.commonClose,
+                excludeFromSemantics: true,
+                child: GlassSurface(
+                  child: circle(
+                    w.commonClose,
+                    Icons.close_rounded,
+                    close,
+                    flat: true,
+                  ),
                 ),
               ),
-            ),
-            ?sidebar,
-            gap(12),
-            Expanded(
-              child: RidingTitle(
-                Semantics(
-                  header: true,
-                  child: text(title, 17, weight: FontWeight.w600, lines: 1),
-                ),
-              ),
-            ),
-            ListenableBuilder(
-              listenable: Listenable.merge([?manuscript, promptFocus, changes]),
-              builder: (c, _) {
-                final buffer = promptFocus.hasFocus ? null : manuscript;
-                final edits = promptFocus.hasFocus ? promptHistory : history;
-                final stack = buffer?.state.undoManager;
-                final undo = stack?.undoStack.isNonEmpty ?? edits.value.canUndo;
-                final redo = stack?.redoStack.isNonEmpty ?? edits.value.canRedo;
-                if (saving || (!undo && !redo && option == null)) {
-                  return const SizedBox.shrink();
-                }
-                return Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 10),
-                  child: GlassSurface(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (undo)
-                          circle(
-                            w.readerUndo,
-                            Icons.undo,
-                            buffer?.undo ?? edits.undo,
-                            flat: true,
-                          ),
-                        if (redo)
-                          circle(
-                            w.notesRedo,
-                            Icons.redo,
-                            buffer?.redo ?? edits.redo,
-                            flat: true,
-                          ),
-                        if (option != null)
-                          Builder(
-                            builder: (anchor) => Tooltip(
-                              message: w.notesNoteOptions,
-                              excludeFromSemantics: true,
-                              child: circle(
-                                w.notesNoteOptions,
-                                Icons.more_horiz,
-                                () => menu(anchor),
-                                flat: true,
+              ?sidebar,
+            ],
+          ),
+          title: RidingTitle(SmallTitle(title)),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListenableBuilder(
+                listenable: Listenable.merge([
+                  ?manuscript,
+                  promptFocus,
+                  changes,
+                ]),
+                builder: (c, _) {
+                  final buffer = promptFocus.hasFocus ? null : manuscript;
+                  final edits = promptFocus.hasFocus ? promptHistory : history;
+                  final stack = buffer?.state.undoManager;
+                  final undo =
+                      stack?.undoStack.isNonEmpty ?? edits.value.canUndo;
+                  final redo =
+                      stack?.redoStack.isNonEmpty ?? edits.value.canRedo;
+                  if (saving || (!undo && !redo && option == null)) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 10),
+                    child: GlassSurface(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (undo)
+                            circle(
+                              w.readerUndo,
+                              Icons.undo,
+                              buffer?.undo ?? edits.undo,
+                              flat: true,
+                            ),
+                          if (redo)
+                            circle(
+                              w.notesRedo,
+                              Icons.redo,
+                              buffer?.redo ?? edits.redo,
+                              flat: true,
+                            ),
+                          if (option != null)
+                            Builder(
+                              builder: (anchor) => Tooltip(
+                                message: w.notesNoteOptions,
+                                excludeFromSemantics: true,
+                                child: circle(
+                                  w.notesNoteOptions,
+                                  Icons.more_horiz,
+                                  () => menu(anchor),
+                                  flat: true,
+                                ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                );
-              },
-            ),
-            SizedBox(
-              height: 44,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 114),
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    backgroundColor: t.ink,
-                    foregroundColor: t.canvas,
-                    disabledBackgroundColor: t.raised,
-                    disabledForegroundColor: t.secondary,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    textStyle: type(16, weight: FontWeight.w600),
-                  ),
-                  onPressed: saving ? null : save,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(saving ? w.commonSaving : w.commonSave),
+                  );
+                },
+              ),
+              SizedBox(
+                height: 44,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 114),
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      backgroundColor: t.ink,
+                      foregroundColor: t.canvas,
+                      disabledBackgroundColor: t.raised,
+                      disabledForegroundColor: t.secondary,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      textStyle: type(
+                        onPhone(context, 17, 16),
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    onPressed: saving ? null : save,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(saving ? w.commonSaving : w.commonSave),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

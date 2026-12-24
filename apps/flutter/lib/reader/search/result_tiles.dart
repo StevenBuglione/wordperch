@@ -84,6 +84,7 @@ class MatchTile extends StatelessWidget {
                         : null,
                     tracking: d.mobile ? -.45 : 0,
                     lines: 2,
+                    phone: PhoneText.body,
                   ),
                   if (detail.isNotEmpty)
                     text(
@@ -102,6 +103,7 @@ class MatchTile extends StatelessWidget {
                           : featured
                           ? 2
                           : 1,
+                      phone: PhoneText.second,
                     ),
                   if (featured && percent > 0)
                     LinearProgressIndicator(
@@ -354,6 +356,7 @@ class NoteMatch extends StatelessWidget {
               24,
               bold: true,
               lines: 1,
+              phone: PhoneText.heading,
             ),
           if (quote != null)
             Text(
@@ -361,7 +364,7 @@ class NoteMatch extends StatelessWidget {
               maxLines: tv ? 3 : 4,
               overflow: TextOverflow.ellipsis,
               style: type(
-                tv ? 26 : 16,
+                tv ? 26 : onPhone(context, 17, 16),
                 book: true,
                 height: 1.45,
                 color: Tones.of(context).resolve(body.isEmpty ? white : muted),
@@ -430,7 +433,7 @@ class AskMatch extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  text(title, tv ? 26 : 16, lines: 1),
+                  text(title, tv ? 26 : 16, lines: 1, phone: PhoneText.body),
                   text(
                     w.librarySearchAnswersStop,
                     tv ? 20 : 13,

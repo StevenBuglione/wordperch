@@ -8,6 +8,7 @@ import 'i18n/language.dart';
 import 'listen_controller.dart';
 import 'listen_options.dart';
 import 'listening_timeline.dart';
+import 'live/clear.dart';
 import 'page_modes.dart';
 
 class ListeningControls extends StatelessWidget {
@@ -104,7 +105,8 @@ class ListeningControls extends StatelessWidget {
             children: [
               text(
                 title,
-                (portrait ? 20.0 : 19.0) - (2 + collapse) * mini,
+                onPhone(context, 20, portrait ? 20 : 19) -
+                    (2 + collapse) * mini,
                 weight: expanded > .5 ? FontWeight.w600 : FontWeight.w500,
                 tracking: -.45 + .15 * mini,
                 height: 1.26 - .11 * mini,
@@ -114,7 +116,8 @@ class ListeningControls extends StatelessWidget {
                   MediaQuery.textScalerOf(context).scale(1) < 1.35)
                 text(
                   w.libraryChapter(p.r.section + 1),
-                  (portrait ? 19.0 : 18.0) - (2 + collapse) * mini,
+                  onPhone(context, 17, portrait ? 19 : 18) -
+                      (onPhone(context, 0, 2) + collapse) * mini,
                   tracking: -.35,
                   height: 1.26 - .11 * mini,
                   color: Color.lerp(dim, ink, mini)!,
@@ -197,15 +200,17 @@ class ListeningControls extends StatelessWidget {
         if (!compact) SizedBox(height: gapY * .46),
         reveal(
           .47,
-          ListeningTimeline(
-            p,
-            key: ObjectKey(p.track),
-            portrait: portrait,
-            height: portrait || d.short || d.sidePanels && compact
-                ? 44
-                : compact
-                ? 30
-                : 40,
+          KeepWhole(
+            child: ListeningTimeline(
+              p,
+              key: ObjectKey(p.track),
+              portrait: portrait,
+              height: portrait || d.short || d.sidePanels && compact
+                  ? 44
+                  : compact
+                  ? 30
+                  : 40,
+            ),
           ),
         ),
         SizedBox(height: gapY),
@@ -294,6 +299,7 @@ class ListeningControls extends StatelessWidget {
                                   18,
                                   weight: FontWeight.w600,
                                   lines: 1,
+                                  phone: PhoneText.body,
                                 ),
                               ),
                             ),
@@ -372,11 +378,10 @@ class _ListenMode extends StatelessWidget {
       child: Press(
         w.clientReadingMode,
         () async {
-          player.pause();
           await showGlassPopover<void>(
             context,
             dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-            origin: AlignmentDirectional.bottomCenter,
+            origin: AlignmentDirectional.center,
             width: 316,
             builder: (menu) => Padding(
               padding: const EdgeInsets.all(5),
@@ -398,7 +403,13 @@ class _ListenMode extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 4,
                 children: [
-                  text(w.settingsListen, 16, bold: true, lines: 1),
+                  text(
+                    w.settingsListen,
+                    16,
+                    bold: true,
+                    lines: 1,
+                    phone: PhoneText.body,
+                  ),
                   const WpGlyph(Icons.expand_more, size: 17),
                 ],
               ),

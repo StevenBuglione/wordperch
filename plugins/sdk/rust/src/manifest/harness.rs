@@ -9,11 +9,12 @@ use super::voice::{VoiceName, voices};
 const MODEL: &str = "$model";
 const INSTRUCTIONS: &str = "$instructions";
 const SCHEMA: &str = "$schema";
-const VOICE: &str = "$voice";
+pub(super) const VOICE: &str = "$voice";
 pub(super) const TOOLS_URL: &str = "$toolsUrl";
 pub(super) const TOOLS_TOKEN: &str = "$toolsToken";
 const MOST_ARGUMENTS: usize = 80;
 const LONGEST_ARGUMENT: usize = 4096;
+const RESULT_BYTES: std::ops::RangeInclusive<u32> = 4_096..=1_000_000;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -33,6 +34,8 @@ pub struct HarnessSpec {
     pub terminal: Option<Terminal>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner_only: Option<OwnerOnly>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_result_bytes: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supply: Option<Supply>,
 }
@@ -110,7 +113,7 @@ fn model(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b':' | b'/' | b'-'))
 }
 
-fn speaker(id: &str) -> bool {
+pub(super) fn speaker(id: &str) -> bool {
     model(id) && id.bytes().all(|b| !matches!(b, b':' | b'/'))
 }
 
@@ -199,6 +202,10 @@ impl HarnessSpec {
             || self.supply.as_ref().is_some_and(Supply::is_newer)
     }
 
+    pub fn places_voice(&self) -> bool {
+        self.terminal.as_ref().is_some_and(Terminal::places_voice)
+    }
+
     pub fn names_thinking(&self) -> bool {
         [&self.task, &self.conversation, &self.account, &self.models]
             .into_iter()
@@ -228,9 +235,10 @@ impl HarnessSpec {
                 Argument::WhenKnown(group) => group.iter().any(|text| text.contains(VOICE)),
             })
         };
-        if !self.voices.is_empty() && !self.conversation.as_ref().is_some_and(takes) {
+        if !self.voices.is_empty() && !self.conversation.as_ref().is_some_and(takes) && !self.places_voice() {
             out.push(format!(
-                "harness.voices needs {VOICE} in a list of its own in harness.conversation.arguments"
+                "harness.voices needs {VOICE} in a list of its own in harness.conversation.arguments, or as a value in \
+                 harness.terminal.files"
             ));
         }
     }
@@ -289,6 +297,9 @@ impl HarnessSpec {
                 "harness.task must connect the program to WordPerch's tools; put {TOOLS_URL} and {TOOLS_TOKEN} in its \
                  arguments or in a protocol.lines message"
             ));
+        }
+        if self.tool_result_bytes.is_some_and(|most| !RESULT_BYTES.contains(&most)) {
+            out.push("harness.toolResultBytes must be from 4096 to 1000000".into());
         }
         self.speaks(&mut out);
         self.talks_in_a_terminal(&mut out);
@@ -391,6 +402,7 @@ mod tests {
             voices: vec![voice("calm"), voice("bright")],
             terminal: None,
             owner_only: None,
+            tool_result_bytes: None,
             supply: None,
         };
         assert_eq!(spec.problems(), Vec::<String>::new());
@@ -402,7 +414,9 @@ mod tests {
         spec.conversation = Some(launch());
         assert_eq!(
             spec.problems(),
-            ["harness.voices needs $voice in a list of its own in harness.conversation.arguments"]
+            [
+                "harness.voices needs $voice in a list of its own in harness.conversation.arguments, or as a value in harness.terminal.files"
+            ]
         );
     }
 
@@ -417,6 +431,7 @@ mod tests {
             voices: Vec::new(),
             terminal: None,
             owner_only: None,
+            tool_result_bytes: None,
             supply: None,
         };
         assert_eq!(spec.problems(), Vec::<String>::new());

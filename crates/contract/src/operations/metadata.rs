@@ -1,4 +1,6 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
@@ -11,7 +13,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "createMetadataBatch",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::EditDetails),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -46,7 +48,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "getMetadataBatches",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadLibrary),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -81,7 +83,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getMetadataBatch",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[],
             body: None,
             responses: &[
@@ -114,7 +116,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getMetadataJob",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[],
             body: None,
             responses: &[
@@ -147,7 +149,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "cancelMetadataJob",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::EditDetails),
             parameters: &[],
             body: None,
             responses: &[
@@ -181,7 +183,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "retryMetadataJob",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::EditDetails),
             parameters: &[],
             body: None,
             responses: &[
@@ -210,7 +212,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "listMetadataSchedules",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadLibrary),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -231,7 +233,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "createMetadataSchedule",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::EditDetails),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -278,7 +280,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "getMetadataSchedule",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadLibrary),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -300,7 +302,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "updateMetadataSchedule",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::EditDetails),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -331,7 +333,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "deleteMetadataSchedule",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::EditDetails),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -359,7 +361,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "exportMetadataBundle",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -393,7 +395,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "importMetadataBundle",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::Upload),
             parameters: &[
                 Parameter {
                     name: "audience",

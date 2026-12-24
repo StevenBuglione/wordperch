@@ -63,7 +63,7 @@ These are versioned with the plugin API, but the server builds their implementat
 | Speech, transcription and image description | Speech, transcription and image description providers (`wordperch_testkit::provider::modality`), each declaring one task with exactly its modalities. Audio and images arrive only in a request built from the reader's own choice. | Declare another modality shape, make images, take live voice (that stays the conversation's), send what it doesn't support, or repeat text in a failure. Slots for #104 and #72; nothing registers them yet. | The modality contracts against their stand-ins (`wordperch_testkit::provider::modality`) |
 | [Voice agents](voice-agents.md) (`wordperch_voice_api::VoiceAgent`) | Hold a live conversation about one passage, through a harness's own voice, the owner's voice service or a `voice-agent` plugin. Declare languages, voices, typed questions and the actions they may propose. | Reach the network or see the service's key, write a message the manifest doesn't describe, hear anything outside a listening window, get a private book or an unread passage, have a stopped answer played, or carry out an action. Core takes an action only if it was offered, for a finished turn, once. | `voice_agent_checks!` for Codex Talk, the owner's service and `hello-talk` in `crates/server/tests/intelligence_voice`; the SDK's `wordperch_harness::checks` in each plugin |
 | [Background music](background-music.md) (`wordperch_music_api::Source`) | Stream music to a reader's device, or control another player, for readers the owner chose. Declare artwork, metadata, each control and destinations separately. | Learn what is being read, start music without that reader's action, move it to another destination, use one another reader holds, or be asked for something it didn't declare. | `music_contract!`, run for the Music files plugin (`crates/plugins/tests/music_files.rs`) and for others (`crates/plugins/tests/music.rs`) |
-| [Backup storage](backup-storage.md) (`wordperch_backup_storage_api::Storage`) | Store, read, list and delete the encrypted files WordPerch asks about, whole or in parts. | See what is in a file, the owner's address, bucket or key, touch another file, decide when to copy or what to delete, or ask for any other permission. | `wordperch_backup_storage_api::contract`, run for the built-in S3 plugin and in memory; `backup_storage_contract!` in the SDK |
+| [Backup storage](backup-storage.md) (`wordperch_backup_storage_api::Storage`) | Store, read, list and delete the encrypted files WordPerch asks about, whole or in parts. | See what is in a file, the owner's address, bucket or key, touch another file, decide when to copy or what to delete, or ask for any other permission. | `wordperch_backup_storage_api::contract`, run for the S3 plugin and in memory; `backup_storage_contract!` in the SDK |
 
 ### Beside the plugin API
 
@@ -76,7 +76,7 @@ These are versioned with the plugin API, but the server builds their implementat
 
 ### Versioning
 
-- The plugin API has a major and a minor: today 2.4, with the WIT package `wordperch:plugin@2.0.0`. A minor only adds: new interfaces, new functions, new parts, new manifest fields. A component imports only the interfaces
+- The plugin API has a major and a minor: today 2.6, with the WIT package `wordperch:plugin@2.0.0`. A minor only adds: new interfaces, new functions, new parts, new manifest fields. A component imports only the interfaces
   it uses, and the SDK exports every interface with an empty answer for those a plugin doesn't write, so a plugin
   built for an older minor keeps loading. A plugin names the minor it needs in `apiMinor`, and an older server refuses
   it with a plain message (#110).
@@ -86,7 +86,12 @@ These are versioned with the plugin API, but the server builds their implementat
 - 2.4 adds [`folders`, `audio-files` and `records`](background-music.md#folders-for-any-plugin), for plugins that work from
   files the owner chose (#337).
 - 2.4 lets a harness [allow one of WordPerch's own tools](harness-contract.md#allowing-one-of-wordperchs-tools) when
-  its program asks first (#320).
+  its program asks first, and lets a program that talks in its terminal get the [picked voice](voice-agents.md) in its
+  settings file (#320).
+- 2.5 lets a program that talks in its terminal [guard its tools with hooks](harness-contract.md#a-program-that-talks-only-in-its-terminal)
+  (#320). A server without it would start the program with nobody answering those hooks, so it must refuse the plugin.
+- 2.6 lets a harness say [how long a tool result may be](harness-contract.md#keeping-tool-results-whole) before its
+  program cuts it (#320).
 - A new major keeps a shim for the previous major for one major, as #88 decided. Plugin API 1 had no shim: its Java
   plugins are not supported, and the host lists a leftover `.jar` as failed, with the reason.
 - Registries list each package's API range; a server installs only packages whose range includes its own version.
@@ -98,7 +103,9 @@ becomes a plugin gets there by itself, as [music from files](background-music.md
 
 1. Put the plugin on the shelf.
 2. In a migration, move what the part kept to the plugin's id, and add the `server_setting` row
-   `plugins.adopt.<plugin id>` = `waiting`, only where the part was in use.
+   `plugins.adopt.<plugin id>` = `waiting`, only where the part was in use. If nothing has to move, name the part in
+   `parts_in_use` (`crates/http/src/api/marketplace/adoption.rs`) instead, and the start records it without a migration.
+   [Kavita, S3 storage and the voice service](plugin-marketplace.md#what-was-part-of-the-server-before) did that (#349).
 3. The next start installs the plugin with the permissions its package asks for and adds it to the recent changes
    (`Market::adopt_waiting`). It does this once, so a plugin the owner removes stays removed. If one can't be installed yet,
    its row stays `waiting` for the next start and the others still move.

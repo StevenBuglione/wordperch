@@ -116,7 +116,13 @@ class RestoreProgress extends StatelessWidget {
             liveRegion: true,
             child: Column(
               children: [
-                text(title, 23, bold: true, align: TextAlign.center),
+                text(
+                  title,
+                  23,
+                  bold: true,
+                  align: TextAlign.center,
+                  phone: PhoneText.heading,
+                ),
                 gap(10),
                 text(
                   note,

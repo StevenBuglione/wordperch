@@ -1,7 +1,7 @@
 """Exercise one-shot browser speech with synthetic results and no audio."""
 import json
 from urllib.parse import quote
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, focus_field, open_reader, reading_server
 
 
@@ -142,8 +142,12 @@ def verify(engine, width, height, name):
                 click(page, "Start")
                 click(page, "Reading mode")
                 click(page, "Ask")
-                speak("Speak a question")
-                leave("Speak a question", "Close")
+                holds(SAID)
+                click(page, "New chat")
+                speak("Dictate", done="Done")
+                page.keyboard.press("Control+a")
+                page.keyboard.press("Backspace")
+                leave("Dictate", "Back")
             else:
                 visit("ask/" + quote(book, safe=""))
                 speak("Speak a question")

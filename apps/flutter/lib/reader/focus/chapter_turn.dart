@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/book_line.dart';
 import '../../domain/focus_turn.dart';
 import '../../kit.dart';
+import '../../ui/faded_glass.dart';
 import '../../ui/haptics.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
@@ -153,6 +154,7 @@ class _ChapterTurnState extends State<ChapterTurn>
     if (turn == null || leaving || held) return;
     if (!quiet) Haptics.press();
     setState(() => held = true);
+    stage.wait();
     sweep.stop();
     unawaited(sweep.animateTo(1, duration: motion(context, 380), curve: curve));
     hold.duration = motion(context, 420);
@@ -464,8 +466,8 @@ class _ChapterTurnState extends State<ChapterTurn>
               child: SizedBox(
                 width: extra,
                 height: circle,
-                child: Opacity(
-                  opacity: (1 - 2 * open).clamp(0, 1),
+                child: FadedGlass(
+                  1 - 2 * open,
                   child: OverflowBox(
                     minWidth: circle,
                     maxWidth: circle,
@@ -496,8 +498,8 @@ class _ChapterTurnState extends State<ChapterTurn>
       ignoring: !ready,
       child: ExcludeSemantics(
         excluding: !ready,
-        child: Opacity(
-          opacity: shown,
+        child: FadedGlass(
+          shown,
           child: Transform.translate(
             offset: Offset(0, still ? 0 : (1 - shown) * 26),
             child: SizedBox(
@@ -513,8 +515,8 @@ class _ChapterTurnState extends State<ChapterTurn>
                       height: 54,
                       child: IgnorePointer(
                         ignoring: open < .8,
-                        child: Opacity(
-                          opacity: ((open - .35) / .65).clamp(0, 1),
+                        child: FadedGlass(
+                          (open - .35) / .65,
                           child: Row(
                             spacing: 10,
                             children: [

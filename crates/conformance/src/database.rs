@@ -6,7 +6,7 @@ use rusqlite::{Connection, OpenFlags};
 use serde_json::{Map, Value};
 
 use crate::client::fnv;
-use crate::compare::{Difference, Ids, clip, normalize};
+use crate::compare::{Difference, Ids, clip, normalize, unmatched};
 
 const RUNTIME: &[&str] = &["flyway_schema_history", "sqlite_sequence"];
 
@@ -90,46 +90,53 @@ pub fn compare(first: &Dump, second: &Dump, ids_a: &mut Ids, ids_b: &mut Ids, li
             });
             continue;
         };
-        let rows = |rows: &[Map<String, Value>], ids: &mut Ids| {
-            let mut out: Vec<String> = rows
-                .iter()
-                .map(|r| normalize(&Value::Object(r.clone()), None, ids).to_string())
-                .collect();
-            out.sort();
-            out
-        };
-        let (left, right) = (rows(left, ids_a), rows(right, ids_b));
-        if left == right {
-            continue;
-        }
-        let only = |these: &[String], those: &[String]| -> Vec<String> {
-            let mut remaining = those.to_vec();
-            these
-                .iter()
-                .filter(|row| match remaining.iter().position(|other| other == *row) {
-                    Some(index) => {
-                        remaining.swap_remove(index);
-                        false
-                    }
-                    None => true,
-                })
-                .cloned()
-                .collect()
-        };
-        for (side, rows) in [("first", only(&left, &right)), ("second", only(&right, &left))] {
-            for row in rows.iter().take(limit) {
-                found.push(Difference {
-                    scenario: "database".into(),
-                    what: format!("{table}: only the {side} server has {}", clip(row, 400)),
-                });
-            }
-            if rows.len() > limit {
-                found.push(Difference {
-                    scenario: "database".into(),
-                    what: format!("{table}: {} more rows on the {side}", rows.len() - limit),
-                });
-            }
+        let marks = (ids_a.mark(), ids_b.mark());
+        let before = found.len();
+        let forms = [forms(left, &mut ids_a.frozen()), forms(right, &mut ids_b.frozen())];
+        let extra = [unmatched(&forms[0], &forms[1]), unmatched(&forms[1], &forms[0])];
+        note(table, &forms, &extra, limit, &mut found);
+        let kept = [numbered(left, &extra[0], ids_a), numbered(right, &extra[1], ids_b)];
+        let other = [unmatched(&kept[0], &kept[1]), unmatched(&kept[1], &kept[0])];
+        note(table, &kept, &other, limit, &mut found);
+        if found.len() > before {
+            ids_a.forget_since(marks.0);
+            ids_b.forget_since(marks.1);
         }
     }
     found
+}
+
+type Row = Map<String, Value>;
+
+fn forms(rows: &[Row], ids: &mut Ids) -> Vec<String> {
+    rows.iter()
+        .map(|row| normalize(&Value::Object(row.clone()), None, ids).to_string())
+        .collect()
+}
+
+fn numbered(rows: &[Row], extra: &[usize], ids: &mut Ids) -> Vec<String> {
+    let kept: Vec<Row> = rows
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| !extra.contains(index))
+        .map(|(_, row)| row.clone())
+        .collect();
+    forms(&kept, ids)
+}
+
+fn note(table: &str, rows: &[Vec<String>; 2], only: &[Vec<usize>; 2], limit: usize, found: &mut Vec<Difference>) {
+    let mut add = |what: String| {
+        found.push(Difference {
+            scenario: "database".into(),
+            what,
+        });
+    };
+    for (side, (rows, only)) in ["first", "second"].into_iter().zip(rows.iter().zip(only)) {
+        for row in only.iter().take(limit).filter_map(|index| rows.get(*index)) {
+            add(format!("{table}: only the {side} server has {}", clip(row, 400)));
+        }
+        if only.len() > limit {
+            add(format!("{table}: {} more rows on the {side}", only.len() - limit));
+        }
+    }
 }

@@ -2,7 +2,9 @@ use std::sync::Mutex;
 
 use serde_json::{Value, json};
 use wordperch_mcp_api::tools::Tool;
-use wordperch_mcp_api::turn::{Live, ToolEvent, TurnBudget, TurnFor, Unmet};
+use wordperch_mcp_api::turn::{
+    Live, LivePages, OpenPage, Said, Sight, Soon, ToolEvent, TurnBudget, TurnFor, Unmet, Wrote,
+};
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::READER;
 
@@ -10,8 +12,10 @@ use super::*;
 use crate::api::served::tests::{api, migrated};
 
 mod book_page;
+mod every_operation;
 
 const LANTERN: &str = "work-lantern";
+const ORIGIN: &str = "https://wordperch.test";
 const PLENTY: TurnBudget = TurnBudget {
     calls: 60,
     chars: 200_000,
@@ -131,6 +135,7 @@ impl World {
         seed(&db, kavita.base().trim_end_matches('/'), &key);
         let mut server = api(state.path(), true, None);
         server.config.identity.allow_http = true;
+        server.config.origins = vec![ORIGIN.to_owned()];
         Self {
             api: Arc::new(server),
             db,
@@ -163,6 +168,7 @@ impl World {
             spoken: false,
             acts: false,
             chats: false,
+            result_bytes: None,
         };
         self.minted(asked, budget)
     }
@@ -242,7 +248,7 @@ async fn only_a_live_turns_token_speaks_mcp() {
         let tools = body["result"]["tools"].as_array().unwrap();
         tools.iter().map(|t| t["name"].as_str().unwrap().to_owned()).collect()
     };
-    assert_eq!(names(&world.rpc(&token, &list).await.1).len(), 8);
+    assert_eq!(names(&world.rpc(&token, &list).await.1).len(), 14);
     let open = world.mint(None, None, "b", PLENTY);
     assert_eq!(
         names(&world.rpc(&open, &list).await.1),
@@ -397,6 +403,7 @@ async fn a_conversation_reads_the_passage_it_began_on() {
         spoken: true,
         acts: false,
         chats: false,
+        result_bytes: None,
     };
     let talk = world.minted(asked, PLENTY);
     let list = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
@@ -412,6 +419,59 @@ async fn a_conversation_reads_the_passage_it_began_on() {
     let private = "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('r1',?,1,1)";
     world.db.execute(private, [LANTERN]).unwrap();
     assert_eq!(world.refused(&talk, "read_passage", json!({})).await, "book_not_found");
+}
+
+struct NoPages;
+
+impl LivePages for NoPages {
+    fn open(&self) -> Option<OpenPage> {
+        None
+    }
+
+    fn said(&self) -> Soon<Said> {
+        Box::pin(std::future::ready(Said::default()))
+    }
+
+    fn wrote(&self, _: Wrote) -> Soon<Sight> {
+        Box::pin(std::future::ready(Sight::Unknown))
+    }
+
+    fn picture(&self, _: &str) -> Option<String> {
+        None
+    }
+}
+
+#[tokio::test]
+async fn a_program_that_cuts_long_results_gets_a_chapter_in_pieces_that_fit() {
+    let world = World::new();
+    world.read_into_the_second_chapter();
+    let asked = TurnFor {
+        reader: "r1".into(),
+        book: Some(LANTERN.into()),
+        thread: None,
+        turn: "talk".into(),
+        live: None,
+        passage: None,
+        spoken: true,
+        acts: false,
+        chats: false,
+        result_bytes: Some(4_200),
+    };
+    let talk = world.minted(asked, PLENTY);
+    let whole = world.mint(Some(LANTERN), Some("t1"), "a", PLENTY);
+    let whole = world.told(&whole, "get_chapter", json!({"chapter": 1})).await;
+    let first = world.told(&talk, "get_chapter", json!({"chapter": 1})).await;
+    let mut text = first["text"].as_str().unwrap().to_owned();
+    let rest = first["rest"].as_array().unwrap();
+    assert!(!rest.is_empty(), "{first}");
+    for start in rest {
+        let piece = world
+            .told(&talk, "get_chapter", json!({"chapter": 1, "offset": start}))
+            .await;
+        assert!(piece.to_string().len() <= 4_200, "{piece}");
+        text.push_str(piece["text"].as_str().unwrap());
+    }
+    assert!(text.starts_with(whole["text"].as_str().unwrap()));
 }
 
 #[tokio::test]
@@ -435,6 +495,7 @@ async fn a_tool_of_the_talk_itself_never_says_that_a_book_is_private() {
             })
         }),
         question: Arc::new(|| Box::pin(std::future::ready(None))),
+        pages: Arc::new(NoPages),
     };
     let asked = TurnFor {
         reader: "r1".into(),
@@ -446,6 +507,7 @@ async fn a_tool_of_the_talk_itself_never_says_that_a_book_is_private() {
         spoken: true,
         acts: false,
         chats: false,
+        result_bytes: None,
     };
     let talk = world.minted(asked, PLENTY);
     let private = "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('r1',?,1,?)";

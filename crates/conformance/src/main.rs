@@ -10,7 +10,7 @@ use wordperch_conformance::contract::Contract;
 use wordperch_conformance::golden::Recording;
 use wordperch_conformance::large::{self, Visit};
 use wordperch_conformance::suite::{Context, Scenario, Shared, State, fresh_scenarios, scenarios};
-use wordperch_conformance::{Descriptor, database, load, repository};
+use wordperch_conformance::{Descriptor, age, database, load, repository};
 
 #[derive(Parser)]
 #[command(about = "WordPerch's language-neutral conformance suite and comparison runner")]
@@ -195,10 +195,13 @@ fn compare(
         state_a.set("owner", owner.clone());
         state_b.set("owner", owner.clone());
     }
+    let started = std::time::Instant::now();
     for scenario in scenarios {
-        for (client, server, state) in [(&client_a, a, &state_a), (&client_b, b, &state_b)] {
+        age::check(age::since(descriptor.prepared_at), shared.waited(), scenario.name)?;
+        for (client, other, server, state) in [(&client_a, &client_b, a, &state_a), (&client_b, &client_a, b, &state_b)]
+        {
             client.begin(scenario.name);
-            let cx = Context::new(client, descriptor, server, state, &shared, scenario.name);
+            let cx = Context::new(client, descriptor, server, state, &shared, scenario.name).beside(other);
             if let Err(error) = (scenario.run)(&cx) {
                 writeln!(
                     std::io::stdout(),
@@ -210,6 +213,14 @@ fn compare(
             }
         }
     }
+    writeln!(
+        std::io::stdout(),
+        "compare: {} and {}: the scenarios took {} s, {} s of it waiting for new request windows",
+        a.name,
+        b.name,
+        started.elapsed().as_secs(),
+        shared.waited().as_secs()
+    )?;
     let (differences, problems) = differences((&client_a, a), (&client_b, b))?;
     Ok(passed && differences == 0 && problems == 0)
 }

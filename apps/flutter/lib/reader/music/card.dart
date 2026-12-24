@@ -370,7 +370,13 @@ class _Problem extends StatelessWidget {
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: pane(fill: Tones.of(context).control),
-      child: text(way.$1, 16, weight: FontWeight.w500, align: TextAlign.center),
+      child: text(
+        way.$1,
+        16,
+        weight: FontWeight.w500,
+        align: TextAlign.center,
+        phone: PhoneText.body,
+      ),
     ),
   );
 }

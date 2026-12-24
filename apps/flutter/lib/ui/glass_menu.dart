@@ -1,13 +1,16 @@
 import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
 import 'glass_surface.dart';
+import 'growing_menu.dart';
 import 'menu_placement.dart';
 import 'menu_pull.dart';
 import 'motion.dart';
 import 'press.dart';
+import 'tokens.dart';
 import 'tones.dart';
 import 'typography.dart';
 import 'wp_glyph.dart';
@@ -93,111 +96,122 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
     final warning = Theme.of(context).colorScheme.error;
     final items = current?.submenu ?? widget.items;
     final initial = tv ? items.whereType<GlassMenuItem<T>>().firstOrNull : null;
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (current != null)
-          Press(
-            MaterialLocalizations.of(context).backButtonTooltip,
-            back,
-            ConstrainedBox(
-              constraints: BoxConstraints(minHeight: tv ? 74 : 48),
-              child: Row(
-                spacing: 10,
-                children: [
-                  const WpGlyph(Icons.chevron_left, size: 21),
-                  Expanded(
-                    child: text(current.label, tv ? 26 : 17, bold: true),
-                  ),
-                ],
-              ),
-            ),
-          )
-        else if (widget.heading case final title?)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: text(
-                title,
-                tv ? 24 : 14,
-                weight: FontWeight.w600,
-                color: muted,
-              ),
-            ),
-          ),
-        ?current?.body,
-        for (final item in items)
-          if (item == null)
-            Divider(
-              indent: 8,
-              endIndent: 8,
-              height: 13,
-              color: Tones.of(context).ink.withValues(alpha: .16),
-            )
-          else
-            Semantics(
-              checked: item.checked,
-              child: Press(
-                item.label,
-                () {
-                  if (item.submenu != null) {
-                    item.onEnter?.call();
-                    setState(() => parents.add(item));
-                  } else if (widget.choose case final choose?) {
-                    choose(item.value as T);
-                  } else {
-                    Navigator.pop(context, item.value);
-                  }
-                },
-                Container(
-                  constraints: BoxConstraints(minHeight: tv ? 74 : 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    spacing: 12,
-                    children: [
-                      if (item.icon case final icon?)
-                        WpGlyph(
-                          icon,
-                          size: 20,
-                          color: item.destructive ? warning : null,
-                        )
-                      else if (item.checked != null)
-                        SizedBox.square(
-                          dimension: 19,
-                          child: item.checked!
-                              ? const WpGlyph(Icons.check, size: 19)
-                              : null,
-                        ),
-                      Expanded(
-                        child: text(
-                          item.label,
-                          tv ? 26 : 17,
-                          tracking: -.25,
-                          color: item.destructive ? warning : white,
-                        ),
-                      ),
-                      if (item.detail case final value?)
-                        text(value, tv ? 23 : 15, color: muted),
-                      if (item.submenu != null)
-                        WpGlyph(
-                          Icons.chevron_right,
-                          size: 17,
-                          color: Tones.of(context).secondary,
-                        ),
-                      if (item.icon != null && item.checked == true)
-                        const WpGlyph(Icons.check, size: 19),
-                    ],
-                  ),
+    final content = IconTheme.merge(
+      data: IconThemeData(color: Tones.of(context).ink),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (current != null)
+            Press(
+              MaterialLocalizations.of(context).backButtonTooltip,
+              back,
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: tv ? 74 : 48),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    const WpGlyph(Icons.chevron_left, size: 21),
+                    Expanded(
+                      child: text(current.label, tv ? 26 : 17, bold: true),
+                    ),
+                  ],
                 ),
-                first: item == initial,
-                radius: 15,
+              ),
+            )
+          else if (widget.heading case final title?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: text(
+                  title,
+                  tv ? 24 : 14,
+                  weight: FontWeight.w600,
+                  color: GlassSurface.quiet(context, muted),
+                  phone: PhoneText.second,
+                ),
               ),
             ),
-      ],
+          ?current?.body,
+          for (final item in items)
+            if (item == null)
+              Divider(
+                indent: 8,
+                endIndent: 8,
+                height: 13,
+                color: Tones.of(context).ink.withValues(alpha: .16),
+              )
+            else
+              Semantics(
+                checked: item.checked,
+                child: Press(
+                  item.label,
+                  () {
+                    if (item.submenu != null) {
+                      item.onEnter?.call();
+                      setState(() => parents.add(item));
+                    } else if (widget.choose case final choose?) {
+                      choose(item.value as T);
+                    } else {
+                      Navigator.pop(context, item.value);
+                    }
+                  },
+                  Container(
+                    constraints: BoxConstraints(minHeight: tv ? 74 : 48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      spacing: 12,
+                      children: [
+                        if (item.icon case final icon?)
+                          WpGlyph(
+                            icon,
+                            size: 20,
+                            color: item.destructive ? warning : null,
+                          )
+                        else if (item.checked != null)
+                          SizedBox.square(
+                            dimension: 19,
+                            child: item.checked!
+                                ? const WpGlyph(Icons.check, size: 19)
+                                : null,
+                          ),
+                        Expanded(
+                          child: text(
+                            item.label,
+                            tv ? 26 : 17,
+                            tracking: -.25,
+                            color: item.destructive ? warning : white,
+                          ),
+                        ),
+                        if (item.detail case final value?)
+                          text(
+                            value,
+                            tv ? 23 : 15,
+                            color: GlassSurface.quiet(context, muted),
+                          ),
+                        if (item.submenu != null)
+                          WpGlyph(
+                            Icons.chevron_right,
+                            size: 17,
+                            color: GlassSurface.quiet(
+                              context,
+                              Tones.of(context).secondary,
+                            ),
+                          ),
+                        if (item.icon != null && item.checked == true)
+                          const WpGlyph(Icons.check, size: 19),
+                      ],
+                    ),
+                  ),
+                  first: item == initial,
+                  radius: onPhone(context, UiCorner.cell, 15),
+                ),
+              ),
+        ],
+      ),
     );
     if (!widget.items.any((item) => item?.submenu != null)) return content;
     return PopScope<Object?>(
@@ -234,30 +248,38 @@ Future<T?> showGlassPopover<T>(
   required WidgetBuilder builder,
   Rect? fallbackAnchor,
   double horizontalMargin = 0,
+  bool scrolls = true,
+  Listenable? leaving,
 }) {
   final anchor = context.findRenderObject()! as RenderBox;
   final navigator = Navigator.of(context);
   final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
   final tones = Tones.of(context);
+  final phone = displayOf(context).mobile;
+  final source = phone && fallbackAnchor == null
+      ? MenuSource.of(context)
+      : null;
   final trigger =
       fallbackAnchor ??
+      source?.placeIn(overlay) ??
       MatrixUtils.transformRect(
         anchor.getTransformTo(overlay),
         Offset.zero & anchor.size,
       );
   final viewport = overlay.size;
-  return showGeneralDialog<T>(
-    context: context,
-    useRootNavigator: false,
-    barrierLabel: dismiss,
-    barrierDismissible: true,
-    barrierColor: AccessScope.opaque(context)
+  return openMenu<T>(
+    context,
+    dismiss: dismiss,
+    source: source,
+    leaving: leaving,
+    barrier: AccessScope.opaque(context)
         ? Colors.black54
+        : phone
+        ? Colors.transparent
         : origin.y > 0
         ? Colors.black12
         : Colors.black26,
-    transitionDuration: motion(context, 340),
-    pageBuilder: (context, animation, _) => ToneScope(
+    page: (context, animation, _) => ToneScope(
       tones,
       child: LayoutBuilder(
         builder: (c, box) {
@@ -267,10 +289,11 @@ Future<T?> showGlassPopover<T>(
                   anchor.attached &&
                   anchor.hasSize &&
                   overlay.attached
-              ? MatrixUtils.transformRect(
-                  anchor.getTransformTo(overlay),
-                  Offset.zero & anchor.size,
-                )
+              ? source?.placeIn(overlay) ??
+                    MatrixUtils.transformRect(
+                      anchor.getTransformTo(overlay),
+                      Offset.zero & anchor.size,
+                    )
               : trigger;
           return Stack(
             fit: StackFit.expand,
@@ -291,13 +314,14 @@ Future<T?> showGlassPopover<T>(
                 ),
                 animation,
                 builder,
+                source: source,
+                scrolls: scrolls,
               ),
             ],
           );
         },
       ),
     ),
-    transitionBuilder: (_, _, _, child) => child,
   );
 }
 
@@ -308,8 +332,12 @@ class GlassMenuPanel extends StatefulWidget {
     this.width,
     this.animation,
     this.builder, {
+    this.source,
+    this.scrolls = true,
     super.key,
   });
+  final MenuSource? source;
+  final bool scrolls;
   final Animation<double> animation;
   final WidgetBuilder builder;
   final Rect trigger;
@@ -327,6 +355,7 @@ class _PanelState extends State<GlassMenuPanel> {
   );
 
   late CurvedAnimation animation = timing();
+  final start = MenuStart();
 
   @override
   void didUpdateWidget(GlassMenuPanel oldWidget) {
@@ -354,26 +383,36 @@ class _PanelState extends State<GlassMenuPanel> {
       math.max(14, math.max(padding.right, safe.right)),
       math.max(12, math.max(keyboard, math.max(padding.bottom, safe.bottom))),
     );
+    final phone = displayOf(context).mobile;
+    final choices = Material(
+      type: MaterialType.transparency,
+      child: widget.scrolls
+          ? SingleChildScrollView(
+              primary: true,
+              physics: const ClampingScrollPhysics(),
+              padding: const EdgeInsets.all(8),
+              child: Builder(builder: widget.builder),
+            )
+          : Builder(builder: widget.builder),
+    );
     return CustomSingleChildLayout(
       delegate: MenuPlacement(
         trigger: widget.trigger,
         direction: widget.origin.resolve(Directionality.of(context)),
         insets: edge,
         width: widget.width,
-        progress: animation,
+        progress: phone ? null : animation,
+        start: start,
+        covers: widget.source != null,
       ),
-      child: GlassMenuReveal(
-        animation,
-        child: Material(
-          type: MaterialType.transparency,
-          child: SingleChildScrollView(
-            primary: true,
-            physics: const ClampingScrollPhysics(),
-            padding: const EdgeInsets.all(8),
-            child: Builder(builder: widget.builder),
-          ),
-        ),
-      ),
+      child: phone
+          ? GrowingMenu(
+              widget.animation,
+              start,
+              source: widget.source,
+              child: choices,
+            )
+          : GlassMenuReveal(animation, child: choices),
     );
   }
 }
@@ -399,7 +438,7 @@ class GlassMenuReveal extends StatelessWidget {
             scaleX: .15 + .85 * p,
             scaleY: .10 + .9 * p,
             child: GlassSurface(
-              radius: 25 + 72 * (1 - p) * (1 - p),
+              radius: UiCorner.menu + 72 * (1 - p) * (1 - p),
               overArtwork: true,
               child: body!,
             ),

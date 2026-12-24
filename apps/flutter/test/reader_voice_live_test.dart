@@ -6,15 +6,18 @@ import 'package:wordperch_playground/data/api.dart' show Json;
 import 'package:wordperch_playground/data/voice_agents.dart';
 import 'package:wordperch_playground/domain/stage_event.dart';
 import 'package:wordperch_playground/domain/voice_playback.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/voice/audio.dart';
 import 'package:wordperch_playground/reader/voice/conversation.dart';
 import 'package:wordperch_playground/reader/voice/live.dart';
+import 'package:wordperch_playground/reader/voice/status.dart';
 import 'package:wordperch_playground/reader/voice/tones.dart';
 
 import 'support/voice.dart';
 
 const at = (bookId: 'book', href: 'chapter', offset: 4);
 const second = 48000;
+const w = ReaderStrings('en');
 
 VoiceAgentInfo agent({bool interrupts = true, bool typed = true}) =>
     VoiceAgentInfo(
@@ -163,11 +166,12 @@ void main() {
     expect(audio.hears, 0);
     expect(state().muted, isTrue);
 
-    for (final (name, stop) in <(String, void Function())>[
-      ('mute', talk.mute),
-      ('background', () => talk.interrupt(background: true)),
-      ('microphone lost', () => audio.lost!(null)),
-      ('end', talk.end),
+    for (final (name, why, stop) in <(String, String?, void Function())>[
+      ('mute', 'reader', talk.mute),
+      ('background', 'away', () => talk.interrupt(background: true)),
+      ('microphone lost', 'ended', () => audio.lost!(null)),
+      ('another sound', 'sound', talk.quiet),
+      ('end', null, talk.end),
     ]) {
       if (talk.phase == TalkPhase.paused) talk.resume();
       expect(audio.hears, audio.stops, reason: 'before $name');
@@ -176,6 +180,10 @@ void main() {
       final before = captured().length;
       expect(state().muted, isFalse, reason: name);
       stop();
+      if (why != null) {
+        expect(wire().sent, contains(equals({'type': 'mute', 'why': why})));
+      }
+      expect(talk.wentAway, name == 'background');
       audio.capture!(Uint8List(4));
       expect(captured().length, before, reason: name);
       expect(audio.stops, audio.hears, reason: name);
@@ -285,7 +293,7 @@ void main() {
     await answer(t, 1, 'Because.', sound: second);
     final silences = audio.silences;
     talk.mute();
-    expect(wire().sent.last, {'type': 'mute'});
+    expect(wire().sent.last, {'type': 'mute', 'why': 'reader'});
     expect((state().phase, state().muted), (LivePhase.speaking, true));
     expect(audio.silences, silences);
     now += 1000;
@@ -413,7 +421,7 @@ void main() {
     await began(t);
     audio.lost!('interrupted');
     expect((state().problem, state().muted), (null, true));
-    expect(wire().sent.last, {'type': 'mute'});
+    expect(wire().sent.last, {'type': 'mute', 'why': 'interrupted'});
     await talk.speak();
     audio.lost!('silent');
     expect((state().problem, state().muted), (LiveProblem.unopened, true));
@@ -456,6 +464,34 @@ void main() {
     final stopped = audio.stops;
     audio.rung!();
     expect(audio.stops, stopped + 1);
+  });
+
+  live('words nobody took as a turn are asked for again', (t) async {
+    await began(t);
+    wire().emit('missed');
+    await t.pump();
+    expect((state().phase, state().missed), (LivePhase.listening, true));
+    expect(talk.status(w), 'I didn’t catch that. Say it again.');
+    await speech(t, 1, 0);
+    expect(state().missed, isFalse);
+    talk.mute();
+    wire().emit('missed');
+    await t.pump();
+    expect(state().missed, isFalse, reason: 'nobody is listening');
+  });
+
+  live('a call that WordPerch ended says why', (t) async {
+    await began(t);
+    expect(talk.stopped(w), isNull);
+    wire().say({
+      'type': 'dropped',
+      'code': 'voice_not_allowed',
+      'reason': 'Stopped',
+    });
+    await t.pump();
+    expect(talk.status(w), contains('WordPerch stopped the call'));
+    await talk.start(at);
+    expect(talk.stopped(w), isNull);
   });
 
   test('the call sounds are short, soft and end in silence', () {

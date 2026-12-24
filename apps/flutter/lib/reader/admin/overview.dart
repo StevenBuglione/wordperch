@@ -93,7 +93,12 @@ class OwnerOverview extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    text('${value[x.key] ?? "—"}', 34, bold: true),
+                    text(
+                      '${value[x.key] ?? "—"}',
+                      34,
+                      bold: true,
+                      phone: PhoneText.page,
+                    ),
                     Text(x.value),
                   ],
                 ),

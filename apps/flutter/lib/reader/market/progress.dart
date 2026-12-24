@@ -152,6 +152,7 @@ class _Step extends StatelessWidget {
             14,
             weight: FontWeight.w600,
             color: now ? tones.canvas : tones.secondary,
+            phone: PhoneText.second,
           ),
         ),
       ),

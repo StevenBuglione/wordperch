@@ -10,6 +10,7 @@ import '../data/catalog.dart';
 import '../data/conversations.dart';
 import '../data/discovery.dart';
 import '../data/task_feed.dart';
+import '../domain/ai_problems.dart';
 import '../domain/reading_question.dart';
 import 'components.dart';
 
@@ -40,6 +41,16 @@ class AskMoment {
   final ModelId? _picked;
   final _Asked? _last;
   final TextEditingValue draft;
+
+  AskMoment holding(TextEditingValue draft) => AskMoment._(
+    thread,
+    _messages,
+    book,
+    _picked,
+    _last,
+    draft,
+    includeBook: includeBook,
+  );
 }
 
 class AskController extends ChangeNotifier {
@@ -177,6 +188,15 @@ class AskController extends ChangeNotifier {
 
   bool behind = false;
 
+  ({String book, int? chapter})? _reached;
+
+  void reached(String book, int? chapter) {
+    final next = (book: book, chapter: chapter);
+    if (_reached == next) return;
+    _reached = next;
+    _publish();
+  }
+
   void readingBehind(bool value) {
     if (behind == value) return;
     behind = value;
@@ -191,8 +211,11 @@ class AskController extends ChangeNotifier {
         .expand((m) => items(m, 'context'))
         .where((c) => c['kind'] == 'book' && c['book'] == id)
         .firstOrNull;
+    final reached = _reached;
     final chapter = origin != null
         ? origin!.chapter
+        : reached != null && reached.book == id
+        ? reached.chapter
         : book?.chapter ?? recent?['upToChapter'] as int?;
     final part = remote.api.isDisplay ? 'Ch.' : 'Chapter';
     final label = chapter == null || behind
@@ -392,7 +415,6 @@ class AskController extends ChangeNotifier {
         includeBook ? book?.id : null,
         model,
         mode: mode,
-        title: includeBook ? book?.title : null,
       );
       _catalog?.use(model.id);
       if (_closed) return;
@@ -439,6 +461,7 @@ class AskController extends ChangeNotifier {
       if (!_closed) _apply(page, before);
     } on Object catch (e) {
       error = switch (e is ApiFailure ? e.code : '') {
+        'permission_denied' => aiTurnedOff,
         'ai_model_required' =>
           'Connect an AI account to ask. Nothing was sent.',
         'ai_thread_busy' =>

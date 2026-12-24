@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/server_backups.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../settings/fresh.dart';
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 import '../settings/route.dart';
@@ -26,7 +27,7 @@ class BackupsPage extends StatefulWidget {
       Navigator.of(context).push<void>(
         SettingsDetail<void>(
           title: context.words.backupsTitle,
-          sheet: false,
+          sheet: inSettingsSheet(context),
           reduced: MediaQuery.disableAnimationsOf(context),
           builder: (_) => BackupsPage(api),
         ),
@@ -36,7 +37,8 @@ class BackupsPage extends StatefulWidget {
   State<BackupsPage> createState() => _BackupsPageState();
 }
 
-class _BackupsPageState extends State<BackupsPage> {
+class _BackupsPageState extends State<BackupsPage>
+    with KeepsFresh<BackupsPage> {
   static const _pause = Duration(seconds: 2);
 
   Timer? _timer;
@@ -57,6 +59,9 @@ class _BackupsPageState extends State<BackupsPage> {
     _timer?.cancel();
     super.dispose();
   }
+
+  @override
+  Future<void> look() => _look();
 
   Future<void> _look() async {
     _timer?.cancel();
@@ -240,7 +245,10 @@ class _BackupsPageState extends State<BackupsPage> {
     final w = context.words;
     final accent = Tones.of(context).accent;
     final last = found.last;
-    final copying = found.storage?.on == true && displayOf(context).mobile;
+    final copying =
+        found.storage?.on == true &&
+        found.storagePlugin == null &&
+        displayOf(context).mobile;
     return PhoneGroup([
       if (_failure case final failure?) PhoneRow(failure, onTap: _look),
       PhoneRow(

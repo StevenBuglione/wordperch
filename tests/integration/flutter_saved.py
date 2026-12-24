@@ -2,12 +2,15 @@
 import re
 from pathlib import Path
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, open_reader, reading_server
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 SAVED = "JSON.parse(localStorage.getItem('wordperch.saved.books'))?.[0]"
+# How many entries the report that couldn't be sent holds.
+KEPT = """() => Object.keys(localStorage).filter(k => k.startsWith("wordperch.diagnostics."))
+  .map(k => JSON.parse(localStorage.getItem(k))).find(r => r.batch)?.inBatch ?? 0"""
 
 
 def verify_auto(browser):
@@ -54,6 +57,7 @@ def verify(browser, comic=False):
             page.wait_for_function("() => navigator.serviceWorker?.controller != null")
             page.context.set_offline(True)
             page.reload()
+            assert page.evaluate(KEPT) > 0, "The report the reload cut off was lost."
             accessible(page)
             expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
             page.get_by_role("button", name=re.compile("The Lantern")).first.click()
@@ -71,8 +75,8 @@ def verify(browser, comic=False):
             with page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/progress")) as saved:
                 click(page, "Try again")
             assert saved.value.ok
-            checkpoint = saved.value.json()
-            assert checkpoint["revision"] > 0
+            # WebKit doesn't keep this answer's body, so ask the server what it holds.
+            assert wp.request(saved.value.url.split("/api/v2/")[1], session=wp.reader_session)[0]["revision"] > 0
             page.wait_for_function(f"() => {SAVED}?.placeUnsent === false")
             # Only the static shell can enter Cache Storage, never book or API data.
             cached = page.evaluate('''async () => {

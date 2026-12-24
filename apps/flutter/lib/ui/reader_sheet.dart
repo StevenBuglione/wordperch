@@ -3,7 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'access_scope.dart';
 import 'adaptive.dart';
 import 'motion.dart';
+import 'tokens.dart';
 import 'tones.dart';
+
+const sheetBarrier = Color(0x62000000);
 
 enum SheetMotion {
   panel(335, 255),
@@ -41,21 +44,30 @@ Future<T?> showReaderSheet<T>({
     constraints: constraints,
     elevation: 0,
     shape: rounded
-        ? const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        ? const RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(UiCorner.sheet),
+            ),
           )
         : null,
     clipBehavior: rounded ? Clip.antiAlias : Clip.none,
     barrierColor: AccessScope.opaque(context)
         ? tones.canvas.withValues(alpha: .94)
-        : barrierColor ?? const Color(0x62000000),
+        : barrierColor ?? sheetBarrier,
     backgroundColor: backgroundColor,
     sheetAnimationStyle:
         sheetAnimationStyle ??
-        AnimationStyle(
-          duration: motion(context, timing.open),
-          reverseDuration: motion(context, timing.close),
-        ),
+        (phone && !MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle(
+                duration: SpringCurve.sheet.time,
+                reverseDuration: SpringCurve.lower.time,
+                curve: SpringCurve.sheet,
+                reverseCurve: SpringCurve.lower.flipped,
+              )
+            : AnimationStyle(
+                duration: motion(context, timing.open),
+                reverseDuration: motion(context, timing.close),
+              )),
     builder: (c) => phone
         ? ToneScope(
             tones,

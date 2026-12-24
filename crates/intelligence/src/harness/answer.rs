@@ -5,6 +5,7 @@ use wordperch_harness_api::{
     AccountState, Failure, Input, Loaded, Model, Operation, Outcome, Output, Problem, Task, Usage,
 };
 
+use super::pace::Pacing;
 use super::why::note;
 use super::{Program, Running};
 
@@ -69,14 +70,16 @@ async fn run(
     limit: Duration,
     listener: &dyn Listener,
 ) -> Result<Answer, Failure> {
-    let until = Instant::now() + limit;
+    let begun = Instant::now();
+    let until = begun + limit;
     let allowed = match &operation {
         Operation::Task(task) => Some(task.tools.names.clone()),
         Operation::Account | Operation::Models(_) | Operation::Conversation(_) => None,
     };
+    let mut pacing = Pacing::begin(begun, allowed.is_some());
     let ran = async {
         let (mut running, outputs) = Running::start(loaded, program, operation).await?;
-        let heard = heard((&mut running, outputs), allowed, until, listener).await;
+        let heard = heard((&mut running, outputs), allowed, until, (listener, &mut pacing)).await;
         heard.map_err(|failure| running.saw(failure))
     };
     ran.await.inspect_err(note)
@@ -86,7 +89,7 @@ async fn heard(
     (running, mut outputs): (&mut Running, Vec<Output>),
     allowed: Option<Vec<String>>,
     until: Instant,
-    listener: &dyn Listener,
+    (listener, pacing): (&dyn Listener, &mut Pacing),
 ) -> Result<Answer, Failure> {
     let mut answer = Answer::default();
     let mut size = 0usize;
@@ -128,12 +131,14 @@ async fn heard(
         }
         let input = next(running, until, listener).await?;
         if let Input::Line(line) = &input {
+            pacing.heard(running.delivered());
             size = size.saturating_add(line.len());
             if size > MOST_OUTPUT {
                 return Err(Failure::new(Problem::Failed, "wrote too much"));
             }
         }
         outputs = running.feed(input).await;
+        pacing.answered(running.delivered(), &outputs);
     }
 }
 

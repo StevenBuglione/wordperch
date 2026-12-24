@@ -442,7 +442,7 @@ pub const fn mode(kind: TaskKind) -> Option<&'static str> {
         TaskKind::Recap => Some("recap"),
         TaskKind::Quiz | TaskKind::Compare | TaskKind::StudyPrompt => Some("study"),
         TaskKind::Talk => Some("talk"),
-        TaskKind::PrepareBooks | TaskKind::HomeEdition | TaskKind::Preview | TaskKind::Other => None,
+        TaskKind::PrepareBooks | TaskKind::HomeEdition | TaskKind::Tidy | TaskKind::Preview | TaskKind::Other => None,
     }
 }
 

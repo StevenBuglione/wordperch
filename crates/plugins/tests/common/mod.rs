@@ -28,11 +28,11 @@ pub(crate) const ANN: &str = "5eef2000-0000-4000-8000-00000000000a";
 pub(crate) const BOB: &str = "5eef2000-0000-4000-8000-00000000000b";
 
 pub(crate) fn ann() -> Caller {
-    Caller::Reader(ANN.into())
+    Caller::person(ANN)
 }
 
 pub(crate) fn bob() -> Caller {
-    Caller::Reader(BOB.into())
+    Caller::person(BOB)
 }
 
 pub(crate) fn store(dir: &std::path::Path) -> Arc<Store> {
@@ -145,6 +145,14 @@ impl Lab {
             log,
             host,
         }
+    }
+
+    pub(crate) async fn stock(&self, package: &str) {
+        let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins");
+        let bytes = std::fs::read(folder.join(package)).expect("a package");
+        let asked = wordperch_plugins::package::manifest(&bytes).unwrap().permissions;
+        let info = self.host.install(bytes.into()).await.unwrap();
+        self.host.approve(&info.id, &asked).await.unwrap();
     }
 
     pub(crate) async fn running_lab(&self) -> Arc<Running> {

@@ -24,6 +24,9 @@ Future<bool> leaveIfSignedOutRemotely(
   if (state != SessionStatus.signedOutRemotely) return false;
   try {
     if (store() case final saved?) {
+      await saved.access([
+        'search.recent',
+      ], (bucket) => bucket['search.recent'] = null);
       if (await lastReader(saved, api.server) case final reader?) {
         await DeviceReports.of(
           api,

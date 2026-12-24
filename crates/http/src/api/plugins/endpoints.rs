@@ -5,12 +5,12 @@ use axum::response::{IntoResponse, Response};
 use serde_json::Value;
 use wordperch_plugins_api::host::Host as _;
 use wordperch_plugins_api::running::{CALL_TIMEOUT, CallError, Running as _};
-use wordperch_plugins_api::types::{Access, Method as PluginMethod, Request as PluginRequest};
+use wordperch_plugins_api::types::{Method as PluginMethod, Request as PluginRequest};
 
-use super::{Plugins, Who, caller, source_text, trusted_mutation};
+use super::{Plugins, Visitor, source_text};
 use crate::Services;
 use crate::api::Api;
-use crate::api::account::{Call, Stop};
+use crate::api::account::{Call, Stop, sent_from_here};
 use crate::api::support::{error, private, private_json};
 
 pub(in crate::api) async fn serve<S: Services>(
@@ -22,10 +22,10 @@ pub(in crate::api) async fn serve<S: Services>(
 ) -> Result<Response, Stop> {
     let method = plugin_method(&call.parts.method);
     if method != PluginMethod::Get {
-        trusted_mutation(api, &call.parts)?;
+        sent_from_here(api, &call.parts)?;
     }
-    let who = caller(api, &call.parts).await?;
-    let gate = who.gate(plugins).await?;
+    let visitor = Visitor::of(api, &call.parts, false).await?;
+    let gate = visitor.gate(plugins).await?;
     let running = plugins.host.plugin(&id).filter(|_| gate.serves(&id));
     let matched = running.as_ref().and_then(|running| {
         running.contributions().endpoints.iter().find_map(|endpoint| {
@@ -38,7 +38,7 @@ pub(in crate::api) async fn serve<S: Services>(
     let (Some(running), Some((path, access, path_parameters))) = (running, matched) else {
         return Err(not_found());
     };
-    if access == Access::Owner && !matches!(who, Who::Owner) {
+    if !visitor.may_reach(access) {
         return Err(Stop::Reply(error(StatusCode::FORBIDDEN, "owner_required")));
     }
     let body = match method {
@@ -48,12 +48,12 @@ pub(in crate::api) async fn serve<S: Services>(
     let request = PluginRequest {
         method,
         path,
-        caller: who.plugin(),
+        caller: visitor.plugin(),
         path_parameters,
         query: query(call.parts.uri.query().unwrap_or_default()),
         body,
     };
-    match running.handle(&who.plugin(), request, CALL_TIMEOUT).await {
+    match running.handle(&visitor.plugin(), request, CALL_TIMEOUT).await {
         Ok(response) => Ok(respond(&id, response.status, response.body.as_deref())),
         Err(CallError::Unavailable) => Err(not_found()),
         Err(CallError::Failed(why)) => {

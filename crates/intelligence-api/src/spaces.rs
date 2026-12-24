@@ -273,6 +273,15 @@ pub struct Reading<'a> {
     pub page: i32,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asked {
+    pub message: String,
+    pub thread: String,
+    pub text: String,
+    pub chapter: Option<i64>,
+    pub created_at: i64,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Lesson<'a> {
     pub text: &'a str,
@@ -293,6 +302,8 @@ pub trait SpacesCalls<D: Db, I: Hosts<D>> {
     fn chat_books(db: &D::Conn, reader: &str) -> Result<Vec<String>, D::Failure>;
     fn book_of_chat(db: &D::Conn, reader: &str, thread: &str) -> Result<Option<String>, D::Failure>;
     fn places<C: Config<D>>(db: &D::Conn, fence: &Fence, spots: &[(String, i32)]) -> Result<Vec<bool>, D::Failure>;
+    fn carried<C: Config<D>>(db: &D::Conn, from: &Fence, edition: &str) -> Result<Option<(i32, i32)>, D::Failure>;
+    fn asked(db: &D::Conn, reader: &str, book: &str, fence: Option<&Fence>) -> Result<Vec<Asked>, D::Failure>;
     fn shelf(db: &D::Conn, reader: &str, space: &Space, fence: Option<&Fence>) -> Result<Shelf, D::Failure>;
     fn brief(
         db: &D::Conn,

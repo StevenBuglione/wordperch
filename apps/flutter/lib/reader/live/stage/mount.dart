@@ -4,22 +4,25 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../kit.dart';
 import '../../../ui/cover_tint.dart';
+import '../../../ui/faded_glass.dart';
 import '../../../ui/haptics.dart';
 import '../../../ui/settling_text.dart';
 import '../../../ui/stage/look.dart';
 import '../../i18n/language.dart';
 import '../../thinking/aloud.dart';
 import '../../voice/live.dart';
+import '../seats.dart';
 import '../talk.dart';
 import 'scene.dart';
 
 typedef LiveRoom = ({
   double top,
   double bottom,
-  double shown,
+  Animation<double> shown,
   CoverTint tint,
   ImageProvider? cover,
-  Rect orb,
+  LiveSeats seats,
+  Rect words,
 });
 
 class LiveArea extends StatelessWidget {
@@ -31,27 +34,34 @@ class LiveArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final run = talk.stage;
     final drawn = run.show.moments.isEmpty && run.show.live?.kind == 'Edge';
-    final from = room.orb.center;
+    final from = room.seats.orb.center;
     return Stack(
       fit: StackFit.expand,
       children: [
         Positioned(
-          left: StageLook.margin,
-          right: StageLook.margin,
-          top: room.orb.bottom + 34,
+          left: room.words.left,
+          top: room.words.top,
+          width: room.words.width,
           child: IgnorePointer(
             ignoring: run.opened || run.thinking == null,
-            child: Opacity(
-              opacity: room.shown,
-              child: AnimatedOpacity(
-                opacity: run.opened || talk.problem != null ? 0 : 1,
-                duration: motion(context, run.opened ? 110 : 240),
-                child: _first(context),
+            child: BesideGlass(
+              FadeTransition(
+                opacity: room.shown,
+                child: AnimatedOpacity(
+                  opacity: run.opened || talk.problem != null ? 0 : 1,
+                  duration: motion(context, run.opened ? 110 : 240),
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: room.seats.textLimit,
+                    child: Builder(builder: _first),
+                  ),
+                ),
               ),
             ),
           ),
         ),
         Positioned.fill(
+          left: room.seats.inset,
+          right: room.seats.inset,
           top: room.top,
           bottom: room.bottom,
           child: IgnorePointer(
@@ -64,10 +74,10 @@ class LiveArea extends StatelessWidget {
                 Haptics.press();
                 talk.interrupt();
               },
-              child: Opacity(
-                opacity: room.shown,
-                child: AnimatedOpacity(
-                  opacity: run.opened ? 1 : 0,
+              child: FadedGlass.over(
+                room.shown,
+                FadedGlass.towards(
+                  run.opened ? 1 : 0,
                   duration: drawn ? Duration.zero : motion(context, 620),
                   curve: const Interval(.42, 1, curve: Curves.easeOut),
                   child: LiveScene(
@@ -79,7 +89,7 @@ class LiveArea extends StatelessWidget {
                     over: room.top,
                     under: room.bottom,
                     book: Rect.fromCenter(
-                      center: from.translate(0, -room.top),
+                      center: from.translate(-room.seats.inset, -room.top),
                       width: 150,
                       height: 217,
                     ),
@@ -104,12 +114,12 @@ class LiveArea extends StatelessWidget {
       tracking: -.75,
       optical: true,
     );
-    if (asked.isNotEmpty) {
-      final thinking = talk.stage.thinking;
+    final thinking = talk.stage.thinking;
+    if (asked.isNotEmpty || thinking != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SettlingText(asked, style: style),
+          if (asked.isNotEmpty) SettlingText(asked, style: style),
           if (thinking != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),

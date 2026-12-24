@@ -5,6 +5,7 @@ import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'motion.dart';
 import 'reader_sheet.dart';
+import 'tokens.dart';
 import 'tones.dart';
 import 'typography.dart';
 
@@ -16,12 +17,16 @@ bool floatingTray(BuildContext context) {
 bool roomyTray(BuildContext context) =>
     floatingTray(context) && MediaQuery.sizeOf(context).width >= 380;
 
-Future<void> showReadingTray(BuildContext context, Widget content) {
+Future<void> showReadingTray(
+  BuildContext context,
+  Widget content, {
+  Widget Function(Widget tray)? dress,
+}) {
   final phone = floatingTray(context);
   return showReaderSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
-    barrierColor: phone ? const Color(0x80000000) : const Color(0x44000000),
+    barrierColor: phone ? const Color(0x52000000) : const Color(0x44000000),
     sheetAnimationStyle: AnimationStyle(
       duration: motion(context, phone ? 460 : 320),
       reverseDuration: motion(context, phone ? 310 : 245),
@@ -29,23 +34,16 @@ Future<void> showReadingTray(BuildContext context, Widget content) {
     constraints: BoxConstraints(maxWidth: displayOf(context).short ? 760 : 540),
     builder: (context) {
       final floating = floatingTray(context);
-      final panel = GlassSurface(
-        radius: floating ? 42 : 32,
-        child: Material(
-          color: floating
-              ? Colors.transparent
-              : Tones.of(context).raised.withValues(alpha: .34),
-          child: floating
-              ? SafeArea(
-                  top: false,
-                  minimum: EdgeInsets.only(
-                    bottom: roomyTray(context) ? 40 : 24,
-                  ),
-                  child: content,
-                )
-              : content,
-        ),
+      final tray = _Tray(
+        floating
+            ? SafeArea(
+                top: false,
+                minimum: EdgeInsets.only(bottom: roomyTray(context) ? 40 : 24),
+                child: content,
+              )
+            : content,
       );
+      final panel = dress?.call(tray) ?? tray;
       return floating
           ? Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
@@ -57,6 +55,31 @@ Future<void> showReadingTray(BuildContext context, Widget content) {
             );
     },
   );
+}
+
+class _Tray extends StatelessWidget {
+  const _Tray(this.child);
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final raised = Tones.of(context).raised;
+    final radius = floatingTray(context) ? UiCorner.floating : UiCorner.sheet;
+    if (displayOf(context).mobile) {
+      return Material(
+        color: raised,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        child: child,
+      );
+    }
+    return GlassSurface(
+      radius: radius,
+      child: Material(color: raised.withValues(alpha: .34), child: child),
+    );
+  }
 }
 
 class ReadingTray extends StatelessWidget {
@@ -79,6 +102,12 @@ class ReadingTray extends StatelessWidget {
     final duration = motion(context, 255);
     final nested = back != null;
     final floating = floatingTray(context) && !nested;
+    final trailing = displayOf(context).mobile;
+    final close = circle(
+      closeLabel,
+      floating ? Icons.close_rounded : Icons.close,
+      () => Navigator.pop(context),
+    );
     return PopScope<void>(
       canPop: !nested,
       onPopInvokedWithResult: (popped, _) {
@@ -107,13 +136,9 @@ class ReadingTray extends StatelessWidget {
                 children: [
                   if (nested)
                     circle(backLabel!, Icons.chevron_left, back!)
-                  else
-                    circle(
-                      closeLabel,
-                      floating ? Icons.close_rounded : Icons.close,
-                      () => Navigator.pop(context),
-                    ),
-                  const SizedBox(width: 10),
+                  else if (!trailing)
+                    close,
+                  SizedBox(width: trailing && !nested ? 6 : 10),
                   Expanded(
                     child: Semantics(
                       header: true,
@@ -125,7 +150,9 @@ class ReadingTray extends StatelessWidget {
                       closeLabel,
                       Icons.check,
                       () => Navigator.pop(context),
-                    ),
+                    )
+                  else if (trailing)
+                    close,
                 ],
               ),
             ),

@@ -29,7 +29,9 @@ import 'package:wordperch_playground/studio/chat_preview/server.dart';
 import 'package:wordperch_playground/studio/library.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 import 'package:wordperch_playground/studio/sample_devices.dart';
+import 'package:wordperch_playground/studio/sample_novel.dart';
 
+import 'faded_glass.dart';
 import 'page_measure.dart';
 
 class SampleReplies extends http.BaseClient {
@@ -41,7 +43,11 @@ class SampleReplies extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path.substring('/api/v2/'.length);
     final reply = replies['${request.method} $path'] ?? replies[path];
-    final answer = reply is http.Response? Function() ? reply() : null;
+    final answer = switch (reply) {
+      final http.Response? Function() now => now(),
+      final Future<http.Response> Function() later => await later(),
+      _ => null,
+    };
     if (answer != null) {
       return http.StreamedResponse(
         Stream.value(answer.bodyBytes),
@@ -95,13 +101,20 @@ class PhoneTour {
     String? layout,
     Map<String, Object> replies = const {},
     SampleMusic? music,
+    SampleNovel? novel,
     Map<String, String> settings = const {},
     bool store = storeBuild,
     Widget Function(Widget app, StudioLibrary library)? around,
     ChatPreviewState? chats,
     DeviceReports? reports,
+    BrowserHistory? history,
+    FakeViewPadding? edges,
   }) async {
-    final insets = const FakeViewPadding(top: 59, bottom: 34);
+    final insets =
+        edges ??
+        (screen.width > screen.height && screen.height < 510
+            ? const FakeViewPadding(left: 59, right: 59, bottom: 21)
+            : const FakeViewPadding(top: 59, bottom: 34));
     tester.view
       ..physicalSize = screen
       ..devicePixelRatio = 1
@@ -122,6 +135,7 @@ class PhoneTour {
         signedOut: signedOut,
         layout: layout,
         music: music,
+        novel: novel,
       );
       late final ChatPreviewClient talks;
       final api = library.open(
@@ -138,18 +152,23 @@ class PhoneTour {
         ),
       );
       final tour = PhoneTour(tester, library, api, talks);
+      final glass = screen.shortestSide < 600 ? GlassWatch.start(tester) : null;
       final app = ReaderApplication(
         api,
         key: UniqueKey(),
         style: DeviceStyle(await ReadingSettings.open(null)),
         navigate: (_) {},
         startPath: path,
+        history: history,
       );
       await tester.pumpWidget(around?.call(app, library) ?? app);
       await tour.settle();
       try {
         await body(tour);
+        final faded = glass?.found ?? const <String>{};
+        expect(faded, isEmpty, reason: faded.join('\n'));
       } finally {
+        glass?.stop();
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 31));
         api.close();
@@ -157,7 +176,12 @@ class PhoneTour {
     }
 
     await storage.isolate(
-      () => runZoned(visit, zoneValues: {Biometrics: SampleFace()}),
+      () => runZoned(
+        visit,
+        zoneValues: {
+          Biometrics: SampleFace(known: state == 'facePhone' ? 'k' * 43 : null),
+        },
+      ),
     );
   }
 

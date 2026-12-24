@@ -49,6 +49,10 @@ const scenes = <String, Entry>{
   'quiz': ('Understand', 'Quiz in a chat', ['ask', 'test']),
   'quizReview': ('Understand', 'Quiz answer', ['ask', 'test']),
   'notes': ('Write', 'Notebook', ['notebook']),
+  'journal': ('Write', 'A book’s journal', ['notebook']),
+  'notePage': ('Write', 'A page of notes', ['notebook']),
+  'notePageLong': ('Write', 'A page with 500 lines', ['notebook']),
+  'notesOlder': ('Write', 'All highlights and notes', ['notebook']),
   'highlights': ('Write', 'Highlights', ['highlights']),
   'note': ('Write', 'Open a note', ['notebook']),
   'editor': ('Write', 'Edit a note', ['notebook']),
@@ -104,13 +108,23 @@ const states = {
   'owner': 'Sample owner',
   'restricted': 'Ask restricted',
   'noAccount': 'No AI account',
+  'activity': 'AI at work, and one request to fix',
+  'account': 'Reader with a WordPerch account',
   'trustedPhone': 'Phone that opens Your server',
+  'facePhone': 'Phone that opens Your server with Face ID',
   'newPhone': 'New phone for the admin',
   'newOwner': 'Owner who hasn’t entered a code',
   'appointed': 'Phone chosen on the server computer',
   'approval': 'Another phone asks',
 };
 const privateJourneys = {'From passage to note'};
+const phonePassageNote = <int, (String, String)>{
+  1: ('@explain', '@bookChat'),
+  2: ('Back', '@page'),
+  3: ('@note', '@annotation'),
+  5: ('text:Save', '@page'),
+  6: ('@stay', '@page'),
+};
 const journeys = <String, List<(String, String, String)>>{
   'Read and listen': [
     ('Home', '@start', 'Library'),

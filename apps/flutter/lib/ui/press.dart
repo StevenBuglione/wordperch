@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'glass_surface.dart';
+import 'haptics.dart';
 import 'motion.dart';
 import 'tokens.dart';
 import 'tones.dart';
@@ -20,6 +22,7 @@ class Press extends StatefulWidget {
     this.solidFocus = false,
     this.grow = true,
     this.pointerFeedback = true,
+    this.feel = false,
   });
   final String name;
   final Widget child;
@@ -30,6 +33,7 @@ class Press extends StatefulWidget {
   final bool solidFocus;
   final bool grow;
   final bool pointerFeedback;
+  final bool feel;
   final double radius;
   final bool first;
   @override
@@ -44,9 +48,15 @@ class _PressState extends State<Press> {
     return null;
   }
 
+  void _tapped() {
+    if (widget.feel && displayOf(context).mobile) Haptics.press();
+    widget.run();
+  }
+
   @override
   Widget build(BuildContext context) {
     final tv = televisionOf(context);
+    final onGlass = displayOf(context).mobile && OnGlass.of(context);
     return Semantics(
       button: true,
       label: widget.name,
@@ -88,14 +98,14 @@ class _PressState extends State<Press> {
           ),
         },
         child: GestureDetector(
-          onTap: widget.run,
+          onTap: _tapped,
           onLongPress: widget.onLongPress,
           behavior: HitTestBehavior.opaque,
           onTapDown: (_) => setState(() => down = true),
           onTapCancel: () => setState(() => down = false),
           onTapUp: (_) => setState(() => down = false),
           child: AnimatedScale(
-            scale: down && widget.pointerFeedback
+            scale: down && widget.pointerFeedback && !onGlass
                 ? UiScale.pressed
                 : focus && tv && widget.grow
                 ? UiScale.focused

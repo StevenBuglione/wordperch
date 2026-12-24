@@ -25,9 +25,10 @@ This page describes how the server behaves and why. For how to build and check i
 | `admin appoint [<reader>] [<phone>]` | Lets a reader's signed-in phone [become the admin](devices.md#becoming-the-admin-with-a-new-account) within an hour. It prints whom it chose and no secret |
 | `admin password [<username>]` | Asks for a new password for the admin's account, or the one named, and prints a new recovery code. Devices stay signed in and trusted |
 | `backup create <dir>`, `backup create-with-originals <dir>` | Writes a snapshot and prints its manifest as one line of JSON |
-| `backup verify <dir>`, `backup restore <dir> <dest>` | Checks a snapshot; restores it into a new folder |
+| `backup verify <dir>`, `backup restore <dir> <dest>` | Checks a snapshot; restores it into a new folder and says on standard error which plugins come back and which to install |
 | `backup export-since <snapshot> <writes.json>`, `backup import-writes <writes.json>` | Carries a reader's writes made after a snapshot onto a restored database |
 | `plugins install FILE --grant P,Q` | Installs a plugin package into a stopped server and approves exactly those permissions |
+| `plugins shelf` | Fails unless every plugin that ships with this build is beside it, complete and reviewed. The Nix build runs it |
 | `agents check` | Reports whether this host can run the configured agent programs, as one JSON line |
 | `diagnostics export <file.jsonl.gz>`, `diagnostics delete` | Writes the server's [records of its own errors and timings](diagnostics.md) to a new file, without reading content; deletes them all |
 | `relay` | Runs the push relay for Apple devices (see [Push](#push)) |
@@ -36,7 +37,7 @@ Commands read only what they need: the state and assets folders (`WORDPERCH_STAT
 
 ### Settings
 
-The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the folder the owner shares with [plugins that read files](background-music.md#folders-for-any-plugin) (`WORDPERCH_SHARED_DIR`, or `WORDPERCH_MUSIC_DIR` as before #337), the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), `WORDPERCH_DEVELOPMENT_MODE` ([development mode](diagnostics.md#development-mode) for the owner's own accounts, on a development install), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON` and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
+The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the folder the owner shares with [plugins that read files](background-music.md#folders-for-any-plugin) (`WORDPERCH_SHARED_DIR`, or `WORDPERCH_MUSIC_DIR` as before #337), the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), `WORDPERCH_DEVELOPMENT_MODE` ([development mode](diagnostics.md#development-mode) for the owner's own accounts, on a development install), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON`, `WORDPERCH_NOTEBOOK_TIDYING`, which is off unless it is `on`, and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
 
 ### Start-up
 
@@ -45,7 +46,7 @@ The server reads `WORDPERCH_*` environment variables: the bind address and port,
 3. When a library can be served (a first library or `WORDPERCH_KAVITA_URL`, an address that parses, the installation key and a usable CA bundle), move readers' Kavita keys into their vaults and fill in missing ISBN-13s (`api/library_start.rs`). Each runs in its own transaction; a failure is logged and leaves that step's rows as they were.
 4. Mark AI tasks the last run left queued or running as failed (`server_restarted`), and remove agent containers the last run left.
 5. Check the web folder holds the Flutter reader with its assets (`wordperch_http::require_reader_client`).
-6. Listen, and start the loops: the job queue, push, automations, the hourly Home edition, the minute sweep, image updates and plugins.
+6. Listen, and start the loops: the job queue, push, automations, the hourly Home edition, the minute sweep, [tidying notes](../intelligence/notebook.md#tidying) if it is turned on, image updates and plugins.
 
 On `SIGTERM` the server stops accepting connections, drains them for up to ten seconds and closes the plugin host.
 
@@ -53,7 +54,7 @@ On `SIGTERM` the server stops accepting connections, drains them for up to ten s
 
 Every request goes through the same steps before its route (`crates/http/src/api`):
 
-- **Script keys** (`script_keys.rs`). A first `Authorization` that is an API key (`Bearer wpk_…`) is authenticated in one write transaction. A key that isn't live gets 401 `api_key_invalid`; one without the route's scope gets 403 `api_key_scope`. Every request a live key makes is logged to `api_key_use` with its path and status. Any other `Authorization` is left to the route. A reader's key in the reader cookie acts as that reader, limited to the key's libraries, and is never logged.
+- **Script keys** (`script_keys.rs`). A first `Authorization` that is an API key (`Bearer wpk_…`) is authenticated in one write transaction. A key that isn't live gets 401 `api_key_invalid`; one without the route's scope gets 403 `api_key_scope`. Every request a live key makes is logged to `api_key_use` with its path and status. Any other `Authorization` is left to the route. A key belongs in that header only. In the reader cookie it signs nobody in, because that way it skipped its scopes and the log ([API keys](api-keys.md)).
 - **Reader permissions** (`fallback/permission.rs`): 403 `permission_denied` before routing.
 - **Routing** (`fallback/`). The route tree is `api/fallback/routes.txt`. Empty segments are dropped and each segment is decoded on its own, so `/api/v2//me` and `/api/v2/m%65` reach `GET /me`. A path with a malformed escape is a plain-text 400 `Url decode failed for …`. A miss is an empty 404, a known path with another method an empty 405 with no `Allow`, and the voice socket without its upgrade headers an empty 400. `{base}` and `{base}/reader` redirect with an empty 302 to `{base}/reader/`.
 - **Queries** (`crate::query`). A name without `=` has an empty value, `+` is a space, and bytes that aren't UTF-8 decode leniently. An escape that can't be decoded is a plain-text 400 `Unable to decode query parameters`. Numbers accept digits of any script.
@@ -103,11 +104,12 @@ The boot ID, made at each start, marks which reading leases are live: a lease fr
 
 ## Accounts and sign-in
 
-The storage is `crates/accounts`; the routes are in `crates/http/src/api` (`setup.rs`, `sessions.rs`, `sign_in.rs`, `oidc.rs`, `display.rs`, `keys.rs`, `readers.rs`).
+The storage is `crates/accounts`; the routes are in `crates/http/src/api` (`setup.rs`, `sessions.rs`, `sign_in.rs`, `local.rs`, `oidc.rs`, `display.rs`, `keys.rs`, `readers.rs`).
 
 - **Setup and the owner.** `GET /setup`, `POST /setup/claim`, the setup checklist, recovery, and the owner's readers and their permissions. A reader's permissions are the owner's choice or follow the provider's groups.
-- **Kavita sign-in** (`wordperch-kavita`): `GET /api/Account` and `POST /api/Account/login`, 3 seconds to connect and 8 in all, no redirects and no proxy. HTTPS uses rustls with *ring*. A `WORDPERCH_KAVITA_CA_FILE` bundle is the only trust for an `https` Kavita; without one, Mozilla's roots are used. A reader's Kavita key is kept in their vault (`reader_credential`, sealed with their data key, which the installation key wraps), with an audit row for each change.
-- **OpenID Connect** (`wordperch_accounts::identity`). The provider is the environment's or the one the owner saved. Tokens are checked with *ring* (RSA up to 8192 bits, ECDSA, Ed25519) and the nonce compared in constant time. Once a minute, sessions the provider has ended are ended here too. Password sign-in follows `identity::password_sign_in`.
+- **WordPerch accounts** (`wordperch_accounts::local`, `passkeys`). A password, a passkey or the admin's one-time code opens a reader session, and so does a linked identity. Nothing else does. See [every way in](independent-accounts.md#every-way-in).
+- **Connecting Kavita** (`wordperch-kavita`): `GET /api/Account` and `POST /api/Account/login`, 3 seconds to connect and 8 in all, no redirects and no proxy. HTTPS uses rustls with *ring*. A `WORDPERCH_KAVITA_CA_FILE` bundle is the only trust for an `https` Kavita; without one, Mozilla's roots are used. A reader's Kavita key is kept in their vault (`reader_credential`, sealed with their data key, which the installation key wraps), with an audit row for each change.
+- **OpenID Connect** (`wordperch_accounts::identity`). The provider is the environment's or the one the owner saved. Tokens are checked with *ring* (RSA up to 8192 bits, ECDSA, Ed25519) and the nonce compared in constant time. Once a minute, sessions the provider has ended are ended here too. An identity opens only the account it was linked to (`wordperch_accounts::outside`).
 - **Sessions and TVs.** `GET /me`, sign-out, capabilities, display pairing (five routes), devices. A paired TV acts as its reader under `/api/v2/display`.
 - **API keys.** The owner's and readers' keys (`/admin/keys`, `/me/keys`), with scopes and a use log.
 
@@ -274,7 +276,7 @@ Prefetching the next book and evicting originals within the owner's cap run afte
 
 `crates/jobs` holds the queue's statements (`claim`, `report`, `finish`, `release`, `recover`, `submit`, `submit_unless_finished`), the owner's and readers' views (`GET /admin/jobs`, `GET /jobs`, a TV's `GET /display/jobs`) and the controls (`pause`, `resume`, `cancel`, `up`, `down`).
 
-- **Kinds** (`kinds::Registered`): `backup` (one lane), `pdf_pages` (one lane) and `catalog_sync` (eight lanes) while a library is served. A new kind goes in that table with its lanes, whether it pauses, and its advice.
+- **Kinds** (`kinds::Registered`): `backup` (one lane), `pdf_pages` (one lane), `notebook_tidy` (one lane) and `catalog_sync` (eight lanes) while a library is served. A new kind goes in that table with its lanes, whether it pauses, and its advice.
 - **A control changes only the row.** Pausing or cancelling a running job clears its run token; the run sees that at its next report and stops.
 - **At start**, interrupted runs are put back up to their attempt limit. Finished jobs are deleted after a week and failures after a month, at start and hourly.
 - **The minute sweep**: expired study jobs deleted, stopped runs failed or blocked, AI receipts still open after 15 minutes ended `unknown`, and ended receipts older than 30 days deleted.
@@ -351,7 +353,7 @@ Plugins are WebAssembly components ([Plugins become WebAssembly components](#plu
 - **Imports** check their grant when called; an ungranted one traps. `http` needs a `network:` grant: `https` only, no credentials, a granted host, 1 MiB out, 4 MiB in, `User-Agent: WordPerch-plugin/<id>`, no redirects. `library` (with `library:read`) finds a book only when the server confirmed the reader's access to it recently.
 - **Signatures and registries** (`signing`, `registry`): plugins come from OCI registries, and the catalog and every package carry a cosign signature by a P-256 key the owner added ([decision record](plugin-registry.md)). Registries are read over `https`; a catalog is at most 1 MiB and 500 entries.
 - **Routes.** Admin's plugins and registries; the upload (`application/wasm` or `application/octet-stream`; a JAR gets 422 `invalid_plugin`, another type 415 `expected_plugin_package`, more than 64 MiB 413); endpoints under `/plugins/{id}/api/{path…}`; views (`wordperch_plugins::view`, checked against `tests/fixtures/plugins/views.json`); metadata suggestions; reading assistants in `GET /providers`; and hooks as automation targets. Script keys get 401 or 403 on every plugin route.
-- **`wordperch plugins install`** installs a package into a stopped server and approves exactly the listed permissions. A package already installed with the same digest and grants is left alone, so an owner's choice to turn it off stands.
+- **`wordperch plugins install`** installs a package into a stopped server and approves exactly the listed permissions. A package already installed with the same digest and grants is left alone, so an owner's choice to turn it off stands. Without `--grant`, what the owner allowed before stays allowed. A package that asks for more than that leaves the working version in place and says to review the update under Plugins.
 - **The SDK and kit.** `plugins/sdk/rust` (`wordperch-plugin`) and `plugins/sdk/library` (`wordperch-plugin-library`) with test hosts and contract tests, the `wordperch-plugin` command (`new`, `test`, `pack`, `check`, `catalog`), and `tools/plugin-kit` ([Plugin developer kit](plugin-kit.md)). Open Library (`plugins/open-library/openlibrary.wasm`) and the samples are built by `nix build .#plugin-fixtures` and recorded in `plugins/fixtures/SHA256SUMS`. Open Library caches an answer only after it parses.
 
 ## Decisions
@@ -389,7 +391,7 @@ This answers [#98](https://github.com/StevenBuglione/wordperch/issues/98):
   7. The installation row is written if there is none.
 
   The history table is `flyway_schema_history`, the name existing databases already have, with its CRC32 checksums, an empty `installed_by` and `success` 1. `tests/fixtures/store/flyway-table.json` and `schema.json` fix its shape and the schema after every step.
-- **Checking SQL.** `cargo xtask sql-check` prepares every SQL statement in the server crates against a fully migrated database. Statements built from run-time values are listed with a reason in `xtask/src/sql/allowed.rs`.
+- **Checking SQL.** `cargo xtask sql-check` prepares every SQL statement in the server crates against a fully migrated database. Statements built from run-time values are listed with a reason in `xtask/src/sql/allowed.rs`. A statement shared by one file may be a `static` that a `LazyLock` formats once; it is checked where it is written.
 - **Search** uses SQLite FTS5. Search words are written as quoted prefix terms, so `OR`, `AND` and `NOT` are searched for, never read as syntax ([#272](https://github.com/StevenBuglione/wordperch/issues/272)).
 
 ### Encryption reads existing keys

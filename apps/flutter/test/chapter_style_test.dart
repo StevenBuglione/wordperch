@@ -5,7 +5,6 @@ import 'package:wordperch_playground/domain/text_anchor.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/chapter_style.dart';
 import 'package:wordperch_playground/reader/page_layout.dart';
-import 'package:wordperch_playground/reader/passage_lift.dart';
 
 void main() {
   const base = TextStyle(fontSize: 20, height: 1.35);
@@ -98,12 +97,6 @@ void main() {
       );
       expect(layout.page(0).end, body.length);
       expect(layout.pictures(0, body.length).single.path, 'lamp.png');
-      const window = PassageWindow(kAlwaysCompleteAnimation, 200);
-      expect(
-        window.pageLift(layout, 0, body.length, (start: at, end: body.length)),
-        greaterThan(100),
-      );
-      expect(window.pageLift(layout, 0, body.length, (start: 0, end: 6)), 0);
       final smaller = PageLayout(
         body,
         base,

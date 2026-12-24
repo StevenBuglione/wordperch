@@ -11,7 +11,7 @@ use wordperch_agents::sandbox::{Network, Role, Run};
 use wordperch_harness_api::{Loaded, Supplied, Supply, Terminal, ToolServer};
 
 use super::unavailable;
-use crate::harness::Program;
+use crate::harness::{Program, described};
 use crate::providers::Failure;
 use crate::providers::hosting::Hosting;
 
@@ -64,7 +64,8 @@ fn talking(
     arguments: &[String],
     provider: &str,
 ) -> Run {
-    let within = [terminal.description(&supply.version, answer), BINARY.to_owned()];
+    let told = described(terminal, &supply.version, answer);
+    let within = [told, BINARY.to_owned()];
     let arguments: Vec<String> = within.into_iter().chain(arguments.iter().cloned()).collect();
     let mut run = run(supply, image, &arguments, provider);
     run.entrypoint = Some(vec![TERMINAL.to_owned()]);
@@ -138,11 +139,16 @@ impl Sandbox {
         self.place(files).await
     }
 
-    pub(super) async fn prepare_to_talk(&self, tools: ToolServer<'_>, rules: &str) -> Result<(), Failure> {
+    pub(super) async fn prepare_to_talk(
+        &self,
+        tools: ToolServer<'_>,
+        voice: Option<&str>,
+        rules: &str,
+    ) -> Result<(), Failure> {
         let Some(terminal) = self.terminal() else {
             return self.configure().await;
         };
-        let files = terminal.talking(&self.supplied.supply.files, tools, rules);
+        let files = terminal.talking(&self.supplied.supply.files, tools, voice, rules);
         self.place(files.ok_or_else(|| unavailable("can't be connected to WordPerch's tools"))?)
             .await
     }

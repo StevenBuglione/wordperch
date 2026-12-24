@@ -3,10 +3,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use anyhow::ensure;
 use serde_json::json;
 
+use super::accounts::{SIGN_IN, credentials};
 use super::{Context, Scenario, refused};
-use crate::client::{As, Window};
+use crate::client::{As, Client, Window};
 
 const MARGIN: f64 = 20.0;
+const SETTLE: f64 = 0.25;
 
 fn limit(bucket: &str) -> u32 {
     match bucket {
@@ -29,21 +31,60 @@ fn now() -> f64 {
         .map_or(0.0, |d| d.as_secs_f64())
 }
 
+#[derive(Debug, Clone, Copy)]
+struct Left {
+    seconds: f64,
+    requests: u32,
+}
+
+impl Left {
+    fn of(client: &Client, bucket: &str) -> Option<Self> {
+        client.window(bucket).map(|window| Self {
+            seconds: reset_at(window) - now(),
+            requests: window.remaining,
+        })
+    }
+
+    fn lasts(self, needed: u32) -> bool {
+        self.seconds >= MARGIN && self.requests >= needed
+    }
+}
+
+fn until_new(windows: &[Option<Left>]) -> f64 {
+    windows
+        .iter()
+        .flatten()
+        .filter(|left| left.seconds > 0.0)
+        .fold(0.0, |longest, left| longest.max(left.seconds + SETTLE))
+}
+
+fn renewal(windows: &[Option<Left>], needed: u32) -> Option<f64> {
+    let last = windows
+        .iter()
+        .all(|window| window.is_some_and(|left| left.lasts(needed)));
+    (!last).then(|| until_new(windows))
+}
+
 impl Context<'_> {
     pub(super) fn pace(&self, bucket: &'static str, needed: u32) -> anyhow::Result<u32> {
-        let window = self.client.window(bucket);
-        let left = window.map(|w| (reset_at(w) - now(), w.remaining));
-        let mine = left.is_some_and(|(left, remaining)| left.abs() < MARGIN || (left > 0.0 && remaining < needed));
-        let live = left.is_some_and(|(left, _)| left > 0.0);
-        let nth = self.paced.replace(self.paced.get() + 1);
-        let (wait, new) = self
-            .shared
-            .decide(format!("{}/{bucket}/{nth}", self.scenario), (mine, mine || !live));
-        if wait || (new && live) {
-            let wait = window.map(|w| reset_at(w) + 0.25 - now());
-            if let Some(wait) = wait.filter(|wait| *wait > 0.0) {
-                crate::clock::pause(Duration::from_secs_f64(wait));
-            }
+        let (nth, first) = {
+            let mut paced = self.paced.borrow_mut();
+            let first = !paced.contains(&bucket);
+            paced.push(bucket);
+            (paced.len(), first)
+        };
+        let key = format!("{}/{bucket}/{nth}", self.scenario);
+        let mut windows = vec![Left::of(self.client, bucket)];
+        let wait = if let Some(renew) = self.shared.renewed(&key) {
+            renew.then(|| until_new(&windows))
+        } else {
+            windows.extend(self.other.filter(|_| first).map(|other| Left::of(other, bucket)));
+            let wait = renewal(&windows, needed);
+            self.shared.renew(key, wait.is_some());
+            wait
+        };
+        if let Some(wait) = wait {
+            self.shared.wait(Duration::from_secs_f64(wait));
             self.client.forget_window(bucket);
         }
         let left = match self.client.window(bucket) {
@@ -64,11 +105,11 @@ pub(super) fn scenarios() -> Vec<Scenario> {
 
 fn exhaustion(cx: &Context<'_>) -> anyhow::Result<()> {
     let left = cx.pace("reader-sign-in", 1)?;
-    let path = "/api/v2/auth/kavita";
-    let malformed = json!({"key": "x"});
+    let path = SIGN_IN;
+    let malformed = json!({"username": "x"});
     for _ in 0..left {
         let reply = cx.client.post(As::Nobody, path, &malformed)?;
-        refused(&reply, 422, "invalid_key_format")?;
+        refused(&reply, 422, "invalid_account_request")?;
     }
     let window = cx.client.window("reader-sign-in");
     ensure!(
@@ -83,8 +124,10 @@ fn exhaustion(cx: &Context<'_>) -> anyhow::Result<()> {
         .and_then(|v| v.parse().ok())
         .ok_or_else(|| anyhow::anyhow!("a 429 without Retry-After seconds"))?;
     ensure!((1..=60).contains(&retry), "Retry-After {retry} is outside the window");
-    let account = cx.descriptor.account("reader")?;
-    let blocked = cx.client.post(As::Nobody, path, &json!({"key": account.key}))?;
+    let blocked = cx.client.post(As::Nobody, path, &credentials("reader"))?;
     refused(&blocked, 429, "request_rate_limited")?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

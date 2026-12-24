@@ -105,10 +105,13 @@ class _ActivityPanelState extends State<ActivityPanel> {
       busy = job.id;
       note = null;
     });
+    final again = action == JobAction.retry;
     try {
-      await widget.feed.cancelTask(job.id);
+      await (again ? widget.feed.retryTask : widget.feed.cancelTask)(job.id);
     } on Object catch (_) {
-      note = 'Couldn’t reach your server to stop it. It may still finish.';
+      note = again
+          ? 'Couldn’t try that again. Check your connection to your server.'
+          : 'Couldn’t reach your server to stop it. It may still finish.';
     } finally {
       if (mounted) setState(() => busy = null);
     }
@@ -138,6 +141,7 @@ class _ActivityPanelState extends State<ActivityPanel> {
                   context.words.aiActivityTitle,
                   tv ? 34 : 23,
                   bold: true,
+                  phone: PhoneText.heading,
                 ),
               ),
             ),
@@ -158,7 +162,13 @@ class _ActivityPanelState extends State<ActivityPanel> {
         for (final entry in sections.entries) ...[
           Semantics(
             header: true,
-            child: text(entry.key, tv ? 22 : 14, bold: true, color: muted),
+            child: text(
+              entry.key,
+              tv ? 22 : 14,
+              bold: true,
+              color: muted,
+              phone: PhoneText.second,
+            ),
           ),
           for (final job in entry.value)
             _JobTile(
@@ -252,7 +262,12 @@ class _JobTile extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           text(job.title, tv ? 28 : 17, bold: true, lines: 2),
-                          text(job.detail(now), tv ? 22 : 14, color: tint),
+                          text(
+                            job.detail(now),
+                            tv ? 22 : 14,
+                            color: tint,
+                            phone: PhoneText.second,
+                          ),
                         ],
                       ),
                     ),
@@ -265,7 +280,9 @@ class _JobTile extends StatelessWidget {
                 autofocus: first,
                 onPressed: busy ? null : () => act(job, action),
                 child: Text(
-                  busy ? context.words.aiStopping : action.label,
+                  busy && action != JobAction.retry
+                      ? context.words.aiStopping
+                      : action.label,
                   style: TextStyle(fontSize: tv ? 22 : 15),
                 ),
               ),

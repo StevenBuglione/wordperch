@@ -1,11 +1,11 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use wordperch_accounts_api::household::Household as _;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::states::States as _;
 use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::shelves::Shelves as _;
+use wordperch_library_api::works::Works as _;
 
 use base64::Engine as _;
 use futures_util::StreamExt as _;
@@ -13,6 +13,7 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 use wordperch_core::utf16;
 use wordperch_kavita_api::browse::Filter;
+use wordperch_library_api::catalog::query;
 use wordperch_library_api::catalog::sync::SyncState;
 use wordperch_library_api::catalog::text::WHOLE_SERIES;
 use wordperch_library_provider_api::SeriesRef;
@@ -25,8 +26,6 @@ use super::{Ask, AuthorRow, CURSOR_SECONDS, MAX_CURSOR, SeriesGroup, Shelf, Shel
 use crate::Services;
 
 const WRITER_MILLIS: i64 = 6 * 60 * 60 * 1000;
-const CATALOG_TOTAL: &str = "catalog_total";
-
 fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_catalog_cursor"))
 }
@@ -151,9 +150,6 @@ pub(super) async fn kavita_shelf<S: Services>(
     let books = api
         .db(move |store| store.write(|tx| cards::<S>(tx, &r, &rows, &libraries, &writers)))
         .await?;
-    if let Some(total) = total.filter(|_| ask.author.is_none() && ask.query.is_empty() && cursor.is_none()) {
-        remember_total(api, total).await;
-    }
     let next_cursor = if listed.more && page < 1000 {
         let next = At {
             page: page + 1,
@@ -200,6 +196,11 @@ async fn listed(
         });
     }
     let key = upstream.key.as_str();
+    let connection = &upstream.source.connection;
+    let here = |row: SeriesRef| SeriesRef {
+        section: query::section(connection, &row.section),
+        ..row
+    };
     let mut listed = if ask.author.is_some() || ask.query.is_empty() {
         let filter = ask.author.as_deref().map(writer).transpose()?;
         let page = u32::try_from(page).unwrap_or(1);
@@ -209,7 +210,7 @@ async fn listed(
             .await
             .map_err(|f| f.0)?;
         Listed {
-            rows: found.rows,
+            rows: found.rows.into_iter().map(here).collect(),
             more: found.more,
             total: found.total,
         }
@@ -217,7 +218,13 @@ async fn listed(
         let size = usize::try_from(size).unwrap_or(30);
         let offset = usize::try_from(page - 1).unwrap_or(0) * size;
         let found = upstream.kavita.search(key, &ask.query).await.map_err(|f| f.0)?;
-        let mut rows: Vec<SeriesRef> = found.into_iter().filter(theirs).skip(offset).take(size + 1).collect();
+        let mut rows: Vec<SeriesRef> = found
+            .into_iter()
+            .map(here)
+            .filter(theirs)
+            .skip(offset)
+            .take(size + 1)
+            .collect();
         let more = rows.len() > size;
         rows.truncate(size);
         Listed {
@@ -287,7 +294,7 @@ pub(in crate::api) async fn writers_of<S: Services>(
 
 fn series_id<S: Services>(db: &Connection, connection: &str, series: &str) -> wordperch_store::Result<String> {
     if let Some(first) = S::LibraryCopies::first_of(db, connection, series)? {
-        return Ok(first.work);
+        return Ok(S::LibraryWorks::canonical(db, &first.work)?);
     }
     Ok(S::LibraryCopies::find_or_create(db, connection, series, WHOLE_SERIES, now(), || Ok(None))?.work)
 }
@@ -331,23 +338,6 @@ fn cards<S: Services>(
             }
         })
         .collect())
-}
-
-async fn remember_total<S: Services>(api: &Arc<Api<S>>, total: i32) {
-    let kept = api
-        .db(move |store| {
-            store.write(|tx| {
-                let known = S::AccountsHousehold::setting(tx, CATALOG_TOTAL)?;
-                if known.and_then(|v| v.parse::<i32>().ok()) != Some(total) {
-                    S::AccountsHousehold::set_setting(tx, CATALOG_TOTAL, &total.to_string())?;
-                }
-                Ok(())
-            })
-        })
-        .await;
-    if let Err(error) = kept {
-        tracing::debug!(%error, "The library's size was not kept");
-    }
 }
 
 pub(super) async fn authors<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Vec<AuthorRow>, Stop> {

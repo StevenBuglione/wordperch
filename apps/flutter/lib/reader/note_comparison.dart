@@ -48,14 +48,17 @@ class _NoteComparison extends State<NoteComparison> {
       Widget version(String title, String body) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          text(title, 18, color: muted),
+          text(title, 18, color: muted, phone: PhoneText.body),
           gap(10),
           SelectionArea(
             child: Semantics(
               container: true,
               child: Text(
                 body,
-                style: const TextStyle(fontSize: 19, height: 1.55),
+                style: TextStyle(
+                  fontSize: onPhone(context, 17, 19),
+                  height: 1.55,
+                ),
               ),
             ),
           ),
@@ -68,9 +71,18 @@ class _NoteComparison extends State<NoteComparison> {
           constraints: const BoxConstraints(maxWidth: 1060),
           child: ListView(
             shrinkWrap: true,
-            padding: flowInsets(context, const EdgeInsets.all(24)),
+            padding: flowInsets(
+              context,
+              EdgeInsets.all(onPhone(context, UiEdge.page, 24)),
+            ),
             children: [
-              text(context.words.notesCompareIntro, 23, book: true, lines: 5),
+              text(
+                context.words.notesCompareIntro,
+                23,
+                book: true,
+                lines: 5,
+                phone: PhoneText.lead,
+              ),
               gap(25),
               if (wide)
                 Row(

@@ -1,0 +1,95 @@
+use workspace_hack as _;
+
+mod change;
+#[cfg(feature = "contract")]
+pub mod contract;
+mod ports;
+mod tidy;
+mod writing;
+
+pub use change::{Applied, Draft, Edits, NewPage, Operation, Outcome, PageEdit, Place, Step};
+pub use ports::{Asked, NotedBook, Ports, Spot};
+pub use tidy::{
+    Asking, Excerpt, KnownBlock, KnownPage, OpenQuestion, Packet, Passage, Reading, StorySoFar, Tidied, Tidying,
+};
+pub use writing::{Beside, Line, LineKind, Tweak, Wish, Writing};
+
+use serde_json::Value;
+use wordperch_contract::types::{
+    BookJournal, NotePage, NotePageChanged, NotePageHistory, NotePageUndone, NotePages, NoteScrap, NotebookHome,
+};
+use wordperch_core::db::Db;
+
+pub const CHANGED: &str = "notebook_changed";
+pub const PAGE_LINK: &str = "wordperch:page/";
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Search {
+    pub q: Option<String>,
+    pub book: Option<String>,
+    pub kind: Option<String>,
+    pub before: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Markdown {
+    pub title: String,
+    pub file: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Restored {
+    pub added: i32,
+    pub already_here: i32,
+}
+
+pub trait Notebook<D: Db> {
+    fn home<P: Ports<D>>(db: &D::Conn, reader: &str, now: i64) -> Result<NotebookHome, D::Failure>;
+    fn pages<P: Ports<D>>(db: &D::Conn, reader: &str, search: &Search) -> Result<NotePages, D::Failure>;
+    fn page(db: &D::Conn, reader: &str, page: &str) -> Result<NotePage, D::Failure>;
+    fn history(db: &D::Conn, reader: &str, page: &str, before: Option<i64>) -> Result<NotePageHistory, D::Failure>;
+    fn journal<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        book: &str,
+        before: Option<&str>,
+    ) -> Result<BookJournal, D::Failure>;
+    fn markdown<P: Ports<D>>(db: &D::Conn, reader: &str, page: &str) -> Result<Markdown, D::Failure>;
+
+    fn apply<P: Ports<D>>(db: &D::Conn, reader: &str, edits: &Edits, now: i64) -> Result<Outcome, D::Failure>;
+    fn answer(db: &D::Conn, reader: &str, applied: &Applied) -> Result<NotePageChanged, D::Failure>;
+    fn undo(db: &D::Conn, reader: &str, change: &str, now: i64) -> Result<NotePageUndone, D::Failure>;
+
+    fn readable<P: Ports<D>>(db: &D::Conn, reader: &str, page: &str) -> Result<NotePage, D::Failure>;
+    fn scraps<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str) -> Result<Vec<NoteScrap>, D::Failure>;
+
+    fn drafted<P: Ports<D>>(db: &D::Conn, reader: &str, writing: &Writing) -> Result<Edits, D::Failure>;
+    fn last_written(db: &D::Conn, reader: &str, page: Option<&str>, since: i64) -> Result<Option<String>, D::Failure>;
+
+    fn new_scraps<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str, now: i64) -> Result<Vec<NoteScrap>, D::Failure>;
+    fn packet<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str, now: i64) -> Result<Option<Packet>, D::Failure>;
+    fn asking(packet: &Packet) -> Asking;
+    fn judged(packet: &Packet, answer: &Value) -> Result<Option<Tidying>, &'static str>;
+    fn tidy<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        packet: &Packet,
+        tidying: &Tidying,
+        now: i64,
+    ) -> Result<Tidied, D::Failure>;
+
+    fn forget_tidied<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        book: &str,
+        now: i64,
+    ) -> Result<Vec<(String, i64)>, D::Failure>;
+    fn export<P: Ports<D>>(db: &D::Conn, reader: &str, book: Option<&str>) -> Result<Value, D::Failure>;
+    fn restore(db: &D::Conn, reader: &str, exported: &Value) -> Result<Restored, D::Failure>;
+    fn exported_markdown<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        book: Option<&str>,
+    ) -> Result<Vec<Markdown>, D::Failure>;
+}

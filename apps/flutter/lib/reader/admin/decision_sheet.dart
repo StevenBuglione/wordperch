@@ -21,6 +21,45 @@ Future<bool> showDecision(
   return agreed ?? false;
 }
 
+enum RemovalChoice { keep, everything }
+
+Future<RemovalChoice?> showRemoval(
+  BuildContext context,
+  String title,
+  List<String> parts, {
+  required String keep,
+  String? everything,
+}) => showFixedSheet<RemovalChoice>(
+  context,
+  Builder(
+    builder: (context) => FixedSheet(
+      title,
+      _paragraphs(parts),
+      main: (
+        label: keep,
+        run: () => Navigator.pop(context, RemovalChoice.keep),
+      ),
+      danger: everything == null
+          ? null
+          : (
+              label: everything,
+              run: () => Navigator.pop(context, RemovalChoice.everything),
+            ),
+      second: (
+        label: context.words.commonCancel,
+        run: () => Navigator.pop(context),
+      ),
+    ),
+  ),
+);
+
+List<Widget> _paragraphs(List<String> parts) => [
+  for (final part in parts) ...[
+    gap(12),
+    text(part, PhoneType.row, tracking: -.12, height: 1.35),
+  ],
+];
+
 class DecisionSheet extends StatelessWidget {
   const DecisionSheet(
     this.title,
@@ -37,10 +76,7 @@ class DecisionSheet extends StatelessWidget {
   Widget build(BuildContext context) => FixedSheet(
     title,
     [
-      for (final part in parts) ...[
-        gap(12),
-        text(part, PhoneType.row, tracking: -.12, height: 1.35),
-      ],
+      ..._paragraphs(parts),
       for (final point in points) ...[
         gap(18),
         MergeSemantics(

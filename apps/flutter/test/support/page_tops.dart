@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/ui/clear_top.dart';
 import 'package:wordperch_playground/ui/typography.dart';
 
 import 'page_measure.dart';
@@ -19,7 +20,12 @@ String _span(Piece piece) =>
 
 bool _solid(Piece piece) => piece.place.height < _backdrop;
 
-List<String> _covered(PageMeasure page, Size screen, {required bool atTop}) {
+List<String> _covered(
+  PageMeasure page,
+  Size screen, {
+  required bool atTop,
+  bool level = false,
+}) {
   final area = switch (page.scroll) {
     final scroll? => placeOf(scroll)!,
     _ => Offset.zero & screen,
@@ -37,7 +43,7 @@ List<String> _covered(PageMeasure page, Size screen, {required bool atTop}) {
         : bar.place.center.dy > area.bottom - near;
     if (!beside) continue;
     for (final piece in scrolling) {
-      if (_overlap(piece, bar)) {
+      if (_overlap(piece, bar, level && atTop)) {
         wrong.add('${_span(piece)} is under ${_span(bar)}');
       }
     }
@@ -57,9 +63,10 @@ List<String> _covered(PageMeasure page, Size screen, {required bool atTop}) {
   return wrong;
 }
 
-bool _overlap(Piece piece, Piece bar) {
+bool _overlap(Piece piece, Piece bar, bool level) {
   final shared = piece.place.intersect(bar.place);
-  return shared.height > 1 && (piece.name != 'a picture' || shared.width > 1);
+  return shared.height > 1 &&
+      (piece.name != 'a picture' && !level || shared.width > 1);
 }
 
 List<String> _low(WidgetTester tester) => [
@@ -79,6 +86,39 @@ List<String> _cut(PageMeasure measure) {
     if (area.bottom < page.bottom - 1 && !measure.unclipped)
       'scrolling stops at ${area.bottom.round()}, above the bottom',
   ];
+}
+
+List<String> _otherFades(PageMeasure measure) {
+  final scroll = measure.scroll;
+  if (scroll == null || !measure.wholePage) return const [];
+  final wrong = <String>[];
+  var fades = 0;
+  scroll.visitAncestorElements((element) {
+    final widget = element.widget;
+    if (widget is ClearTop) fades++;
+    if (widget is ShaderMask ||
+        widget is DecoratedBox &&
+            widget.position == DecorationPosition.foreground) {
+      wrong.add('${widget.runtimeType} fades the page. Only ClearTop may');
+    }
+    return true;
+  });
+  return [...wrong, if (fades > 1) 'the page fades $fades times'];
+}
+
+List<String> _throughTheClock(PageMeasure measure) {
+  final scroll = measure.scroll;
+  if (scroll == null || !measure.wholePage) return const [];
+  if (placeOf(scroll)!.top > _above - 1 && !measure.unclipped) return const [];
+  var cleared = false;
+  scroll.visitAncestorElements((element) {
+    if (element.widget case ClearTop(:final clock, :final enabled)) {
+      final top = placeOf(element)!.top;
+      cleared = enabled && top + clock >= _above;
+    }
+    return !cleared;
+  });
+  return [if (!cleared) 'words show through the clock'];
 }
 
 void checkPageTops(
@@ -130,7 +170,7 @@ void checkPageTops(
           await photograph('rest');
           if (upward) await reach(top: true);
           found
-            ..addAll(_covered(measure, screen, atTop: true))
+            ..addAll(_covered(measure, screen, atTop: true, level: page.level))
             ..addAll(_low(tester))
             ..addAll(page.flows ? _cut(measure) : const []);
           seen.addAll(measure.kinds);
@@ -139,7 +179,10 @@ void checkPageTops(
             await tour.settle(3);
             measure = PageMeasure(tester);
             if (page.flows) {
-              found.addAll(measure.bands.map((b) => '$b is behind a bar'));
+              found
+                ..addAll(measure.bands.map((b) => '$b is behind a bar'))
+                ..addAll(_otherFades(measure))
+                ..addAll(_throughTheClock(measure));
             }
             await photograph('scrolled');
           }
@@ -175,7 +218,7 @@ void checkPageTops(
 final _frame = RegExp(
   r'(?<![\w.])(?:Scaffold|PreferencePage|PhoneSettingsPage|Subpage|MarketPage'
   r'|AccountPanel|_AccountPanel|ReachTop|PageTop|PhoneForm|SettingsHeading'
-  r'|StatusRoom|UnderFloating|UnderHeading|studyPage)(?:\.\w+)?\(',
+  r'|UnderFloating|UnderHeading|studyPage)(?:\.\w+)?\(',
 );
 final _class = RegExp(
   r'^(?:\w+ )*class (\w+)(?:<[^{]*?>)?(?: extends State<(\w+))?',

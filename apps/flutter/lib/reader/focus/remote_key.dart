@@ -81,7 +81,14 @@ class RemoteKey extends StatelessWidget {
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        text(label, 29, bold: true, color: ink, lines: 1),
+                        text(
+                          label,
+                          29,
+                          bold: true,
+                          color: ink,
+                          lines: 1,
+                          phone: PhoneText.title,
+                        ),
                         gap(12),
                         WpGlyph(Icons.expand_more, size: 28, color: ink),
                       ],
@@ -94,7 +101,14 @@ class RemoteKey extends StatelessWidget {
                           glyph.glyph(ink, size: 30),
                           gap(12),
                         ],
-                        text(label, 29, bold: true, color: ink, lines: 1),
+                        text(
+                          label,
+                          29,
+                          bold: true,
+                          color: ink,
+                          lines: 1,
+                          phone: PhoneText.title,
+                        ),
                       ],
                     )
                   : play
@@ -113,6 +127,7 @@ class RemoteKey extends StatelessWidget {
                             bold: true,
                             color: ink,
                             lines: 1,
+                            phone: PhoneText.title,
                           ),
                         ),
             );

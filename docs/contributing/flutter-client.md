@@ -103,15 +103,29 @@ The browser, phones and tablets read `welcomed`, `mode`, `reader.way` and `reade
 
 Opening a book normally prefers the reader’s previous mode for that book (`reader.mode.<reader>.<book>`). A passage link opens the page at the requested passage. Play remains explicit. Browser tests exercise resuming Focus and Listen, including a late speech event. The Android phone check seeds reading preferences before the first launch and checks that they persist.
 
+### Keeping the screen on
+
+An open book page keeps the screen on until ten minutes pass without a touch or a page turn. The device's own timer takes over then, and the next touch starts the ten minutes again. Focus keeps it on for as long as it plays, however long nobody touches it. The countdown and the move into the next chapter count as playing. Paused, or stopped at a chapter end and waiting for a tap, it follows the page's ten minutes. A voice call that fills the screen keeps it on for as long as the call is live, so a refused or dropped call no longer counts. Listen counts only touches, because it moves through the text by itself. The screen may rest as soon as another page covers the book, the reader leaves it, the app lock appears or the app is no longer in front. A sheet over the page still counts as the page. There is no setting. A TV keeps its own behaviour.
+
+`domain/screen_rest.dart` holds the rule. `reader/awake.dart` collects what is on screen and tells `DeviceScreen` in `data/device_screen.dart` only when the answer changes. iPhone and iPad use `isIdleTimerDisabled`, Android uses `FLAG_KEEP_SCREEN_ON` and a browser uses a screen wake lock where it has one. The app lets go each time it starts, and so do both native bridges, so a hot restart leaves nothing behind. After a crash the system lets go, since each of these belongs to the running app, its window or the page. The iPhone bridge also lets go by itself in the background.
+
+The cost is a lit screen, usually the largest use of power while reading. A phone left on a book page stays lit for up to ten minutes, and then for the device's own timer. Focus stays lit while it plays, which ends by itself at a chapter that waits for the reader or at the end of the book. A phone left in a live full-screen call stays lit until the call ends, someone leaves it or the battery runs out. Nothing is held in the background. The code adds one timer and no polling. The effect on battery life has not been measured.
+
+`test/screen_awake_test.dart` checks each rule with a stand-in for `DeviceScreen`. `python3 tests/integration/flutter_screen.py` checks the real wake lock in Chromium: held on the page, released while hidden and after Back, taken again on return, and a page that opens normally without the feature. Whether a phone really stays lit needs a phone.
+
 ## Library and Home
 
-Home keeps the server’s featured book centered. Resume opens the last reading mode and Details opens the book. Continue reading and Recently added have their own cover rails. A saved shelf order wins over the default order. Search and the reader's picture sit above the cover on phones. The picture opens Settings, which holds Inbox. Turn on the mobile resume strip in Personalize if you want it in the library. Tablets and wider displays keep the tab bar at the top. On TV, Down from the selected Home tab goes to the primary reading action. Down from the selected Notebook tab reaches Highlights.
+Home keeps the server’s featured book centered. Resume opens the last reading mode and Details opens the book. Continue reading and Recently added have their own cover rails. A saved shelf order wins over the default order. In the usual order a portrait phone puts Since you last read right after the featured book. Search and the reader's picture sit above the cover on phones. The picture opens Settings, which holds Inbox. Turn on the mobile resume strip in Personalize if you want it in the library. Tablets and wider displays keep the tab bar at the top. On TV, Down from the selected Home tab goes to the primary reading action. Down from the selected Notebook tab reaches Highlights.
 
 Settings → Personalize uses the existing device-local `appearance.v1` object. The navigation options control the initial tab, labels, order, Series and Authors, the mobile resume strip and the Chat shortcut. Reordering keeps hidden destinations in place. A change preserves unrelated player and Notebook fields. No part of this device preference belongs in a server update.
 
 Run `python3 tests/integration/flutter_home.py --screens <new-local-directory>` after building the browser reader. It captures Home from synthetic input on eleven phone, tablet and web layouts. It requires Chromium with WebGL 2. Keep captures out of Git. Check the twelfth layout separately with the Android TV emulator, since an ordinary browser at TV resolution still displays the web reader.
 
-Library uses a cover grid. Sort and Search remain visible. More filters opens reading status, counts, saved items, lists, shelves, series and authors as available. Series and Authors retain their search state across width changes. A book’s progress has its own accessibility node so the cover remains a button. The app requests display-sized decodes for covers and a smaller image for the ambient background. The request to Kavita still uses the existing authorized cover route. The public shell contains no book images.
+Home saves its shape on the device as `home.shape`: whether it had a featured book and a Since you last read section, and how many shelves up to three. It holds no titles, and signing out clears it. A portrait phone draws that outline while a slow start loads. The blocks wait a fifth of a second, so a fast start shows only the title. A start with no saved shape shows the app’s name. An empty library offers an administrator Add books, which opens the library settings. `test/home_start_test.dart` covers these.
+
+A portrait phone opens Library on a list of ways to browse. Books, Series, Authors and each filter are pages with their own title and back button, and one button on Books holds the filters and the order. Search opens on recent searches, then suggestions from the reader’s own books. Recent searches stay on the device for one reader and are cleared by Clear, by another reader or by signing out. A book without a cover gets a cloth cover colored from its title. On a book’s page the cover, description and chapters scroll as one page. Chapters before the current one sit behind a row that opens them.
+
+Other layouts of Library use a cover grid. Sort and Search remain visible. More filters opens reading status, counts, saved items, lists, shelves, series and authors as available. Series and Authors retain their search state across width changes. A book’s progress has its own accessibility node so the cover remains a button. The app requests display-sized decodes for covers and a smaller image for the ambient background. The request to Kavita still uses the existing authorized cover route. The public shell contains no book images.
 
 Run `tests/integration/flutter_home.py --library --screens <new-directory>` to check the production grid with a synthetic library. `test/reader_library_test.dart` exercises all 12 layouts, duplicate IDs, unavailable lists, sorting and search.
 
@@ -137,11 +151,11 @@ The last page exposes the existing completion and Look back controls. Only the s
 
 On a phone, the Chats tab opens the composer with the current chat. **All chats** opens the list. On wider screens it opens with an empty draft. A book in progress can appear as a suggestion. Selecting it adds the book and checkpoint to the draft. Catch me up and Who’s who prepare editable questions with that scope. Sending is a separate action. Removing the book keeps the draft. Chats groups saved conversations by pin and date. The phone model selector sits above the single-row composer. On a wide display it sits inside the composer. The paired display uses its remote and on-screen keyboard. Opening a reader link never submits a question.
 
-In the reader, Ask opens a sheet below 840 logical pixels and docks on wider screens. The native tablet docks on the leading edge. The browser docks on the trailing edge. An existing `ask.pane` preference can reopen the floating layout. The book, chat and draft stay mounted as the reader resizes, minimizes and expands the conversation. TV offers Ask about this page in the reading controls and opens a full chat without selection.
+On tablets and wide browser windows, Ask in the reader opens a sheet below 840 logical pixels and docks above that. Phones open the chat instead ([inside a book](#inside-a-book)). The native tablet docks on the leading edge. The browser docks on the trailing edge. An existing `ask.pane` preference can reopen the floating layout. The book, chat and draft stay mounted as the reader resizes, minimizes and expands the conversation. TV offers Ask about this page in the reading controls and opens a full chat without selection.
 
 The web selection footer exposes the same actions as the native text toolbar. Highlight uses the current UTF-16 range, capped at 4,000 complete code units. An overlapping saved annotation reopens in the editor. Ask waits for input, while Explain submits the existing fixed question after the normal account and terms checks. Only the first message carries the selection. Reader links, plain Ask and reopening a chat do not submit.
 
-Run `tests/integration/flutter_pane.py` against the release reader for the draft and highlight round trip. It rejects any AI write. `test/reader_pane_test.dart` uses synthetic models to verify the Explain request body, the follow-up, keyboard insets and page state. The disposable Android upgrade check exercises the panel and system Back before the reading mode checks.
+Run `tests/integration/flutter_pane.py` against the release reader for the draft and highlight round trip. It rejects any AI write. It opens the phone chat from a selection, and the panel on a wide screen. `test/book_chat_test.dart` uses synthetic models to follow each way into the phone chat and voice and back to the same line. The disposable Android upgrade check exercises the panel and system Back before the reading mode checks.
 
 The per-session activity feed follows the existing newline-delimited task endpoint. A reconnect refreshes the list before reopening the stream, backing off from one second to 30 seconds. A signed-out or unsupported account stops the loop. The stream, partial answers and latest 50 completed tasks are discarded with the session. A thread opened during an answer merges saved turns with concurrent events by ID. Retries of interrupted sends use the same operation ID when the question, model and context are unchanged.
 
@@ -149,7 +163,7 @@ Run `tests/integration/flutter_chats.py` to pin, reopen, reload, observe a title
 
 ### The phone chat
 
-Phones and phone-width windows use the redesigned chat. Wider windows, tablets and TV keep the chat described above. A build with `--dart-define=WORDPERCH_NEW_CHAT=false` puts the old chat back on phones. The switch is `newChatOn` in `lib/reader/composer/switch.dart`.
+Phones and phone-width windows use the redesigned chat. Wider windows, tablets and TV keep the chat described above. Turning a phone sideways keeps the new one. `newChatOn` in `lib/reader/composer/switch.dart` decides.
 
 | Part | Where | What it does |
 | --- | --- | --- |
@@ -159,6 +173,19 @@ Phones and phone-width windows use the redesigned chat. Wider windows, tablets a
 | Model picker | `lib/reader/composer/model_picker.dart` | Real model names by account, last used first |
 | Drafts | `lib/data/chat_drafts.dart`, `lib/domain/chat_attachment.dart` | A draft and its attachments for each chat, on this device |
 | Live talk | `lib/reader/live` | The call around `Conversation` |
+
+#### Inside a book
+
+Ask, Explain, a word's meaning, X-Ray's questions, Talk, Focus and Listen all open the same chat and live call as the Chats tab. The chat slides over the page and Back returns to it.
+
+- **Way in.** `askHere` in `reading_page.dart` is the only one. `askInBook` in `lib/reader/composer/book_chat.dart` finds it from a sheet such as X-Ray. `OpenBook` in `open_book.dart` hands the chat and the call the page's book, position and voice actions.
+- **What goes along.** The book and the furthest point read. From a selection, also the passage, shown above the message box. The server still decides what may be read, and refuses private books.
+- **The place.** The page stays underneath and nothing moves it. Reading aloud and Focus pause for the chat or the call. After the chat, Listen goes on if it was reading. After a call, it offers **Keep listening**. Focus waits on its word for Play.
+- **One voice at a time.** Listen and a call never sound together. `SoundFloor` in `lib/reader/voice/sound_floor.dart` holds whichever started last and pauses the other. Playing Listen, from the page, the mini player or the lock screen, turns off the microphone and voice of a call resting in the corner. The call stays connected, and tapping it pauses Listen and goes on. `test/listen_and_call_test.dart` checks both directions.
+- **Unsent words.** They wait with the chat, so the next Ask in the same book shows them again.
+- **One call.** A call started here goes on after its screen is minimized. The page keeps a small orb that returns to it.
+
+Tablets, wide browser windows and TV keep `ReaderAskHost`, `AskPage`, `AskWorkspace` and `TalkPanel`. `tool/layers.dart` lists the only files that may open them, and an assertion in debug builds fails if a phone does.
 
 #### The Chats page
 
@@ -175,7 +202,7 @@ Phones and phone-width windows use the redesigned chat. Wider windows, tablets a
 - **Color.** `ChatsLight` takes the first of the leading books that has a picture, then the book being read, so a missing cover doesn't leave the page plain.
 - **One chat for each book.** `ChatGroup.face` in `lib/domain/chat_shelf.dart` picks it: an unsent draft first, then a new answer, then the newest chat. Other pinned chats keep a one-line row. The rest sit behind "2 more", which says when a draft or a new answer is among them. It opens the book's page, or unfolds in place for chats about several books or none.
 - **Previews.** `gist` ends a preview after a whole sentence when one fits.
-- **Drafts.** Every chat keeps its text, cursor, attachments and scroll position on the device. An unsent new chat is a row in its book's group, marked Draft.
+- **Drafts.** Every chat keeps its text, cursor, attachments and scroll position on the device. An unsent new chat is a row in its book's group, marked Draft. The Chats tab and the chat inside a book share one set of drafts, so words changed or sent in one are the same in the other.
 - **Delete.** A deleted chat waits six seconds for Undo before the server hears about it.
 - **Sources.** An answer that used an earlier chat links to it. The link loses its action when that chat is deleted.
 - **Days.** A conversation names the day only where it changes.
@@ -184,7 +211,7 @@ A book's page, What WordPerch remembers and projects show sample data in the pre
 
 `LiveTalk` in `lib/reader/live/talk.dart` owns a call. It opens a `Conversation` at the reader's place, reads `Conversation.state` and acts through its methods. Talk counts as Speak, so the microphone opens when the connection is ready. The privacy rules in [Talk about this passage](#talk-about-this-passage) hold: a voice that needs consent asks before anything is sent, a lost connection waits for Try again, and the microphone stays closed after the app has been in the background. Minimizing keeps the call on. The Talk button, the round button beside the tabs or the mini player then shows it, and a small orb does where none of them is on screen. Reading aloud pauses for a call and continues after it.
 
-The call screen is `LiveArea` for the answer and `LiveControls` for the orb. Starting a call turns the button that was pressed into the orb: it grows and travels to the middle while the page behind it fades, and leaving the screen sends it back. The first call opens the controls once the orb has settled. The orb waits large in the middle until there is something to show, then moves to the bottom right corner. It is 52 points wide there and in the open panel, with a 64 point touch area, and at most 176 in the middle. Below 64 points the shader draws broader folds and a slightly stronger glow, so the movement still reads. A tap grows it into the panel with Mute, Type, Captions, End, the voice and Keep reading. Nothing is drawn behind the orb or the panel, and spoken words scroll under them to the bottom edge. The panel folds after four seconds without a touch, but stays open for a problem or a screen reader. `LiveMotion` turns the two sound levels into light and movement, and `shaders/orb.frag` draws them in the book's colors through `lib/ui/orb_light.dart`. The orb always turns while the call is on. It stops when the microphone is off and keeps only slow light with reduced motion.
+The call screen is `LiveArea` for the answer and `LiveControls` for the orb. Starting a call turns the button that was pressed into the orb: it grows and travels to the middle while the page behind it fades, and leaving the screen sends it back. The first call opens the controls once the orb has settled. The orb waits large in the middle until there is something to show, then moves to the bottom right corner. It is 52 points wide there and in the open panel, with a 64 point touch area, and at most 176 in the middle. Below 64 points the shader draws broader folds and a slightly stronger glow, so the movement still reads. A tap grows it into the panel with Mute, Type, Captions, End, the voice and Keep reading. Nothing is drawn behind the orb or the panel, and spoken words scroll under them to the bottom edge. The panel folds after four seconds without a touch, but stays open for a problem or a screen reader. `LiveMotion` turns the two sound levels into light and movement, and `shaders/orb.frag` draws them through `lib/ui/orb_light.dart` in [the voice's colors](../v2.0/platform/voice-agents.md#a-color-for-every-voice). The backdrop keeps the book's. The orb always turns while the call is on. It stops when the microphone is off and keeps only slow light with reduced motion.
 
 Run `lib/chat_preview.dart` to review it. The `heavy` states hold 65 chats, 47 of them about one book. Add `start=home&history=heavy` to begin on Home and tap the tab as a reader does, and `late` for a cover that takes six seconds. The preview is a simulation with invented books: `lib/studio/chat_preview` answers chat requests, plays a scripted conversation through the real `Conversation`, and never opens a microphone or makes a sound. It shows how the design looks and feels, not that a service works. Its list of states covers failures that are hard to cause. Add `?frame=1&theme=paper&scale=2&w=360&h=800&motion=reduced` to a capture, or `cover=white`, `black`, `yellow`, `red`, `neon` or `grey` to check colors against a different book.
 
@@ -210,13 +237,15 @@ The existing browser and Android one-shot speech prompt is independent of provid
 
 ## Talk about this passage
 
+This section describes the panel on tablets and in wide browser windows. A phone opens the [live call](#inside-a-book).
+
 The reader checks the existing server’s voice availability when an eligible reader opens Page mode. A paired TV, an offline book and a reader without Ask have no Talk action. Opening Talk connects to the same WordPerch origin. The opening frame contains the book ID, chapter link, visible UTF-16 offset and reply mode. The server resolves the passage. No provider credential crosses this socket.
 
 Only Speak requests microphone access. The microphone then stays open until Mute, End, leaving, the background or a lost connection, and the reader can talk over an answer. The reader can type if microphone access is denied. A lost connection needs an explicit reconnect, and the microphone stays closed until the next Speak. Leaving the sheet stops the audio. What was said is already [saved in the reader's chat](../v2.0/platform/voice-agents.md#the-words-are-saved-in-the-chat) when the server saves talks, and is discarded otherwise. Audio is in-memory mono PCM16 at 24 kHz. With a server that has no live conversations, Speak opens one window of eight seconds and waiting for an answer expires after twenty.
 
 `Conversation` in `lib/reader/voice/conversation.dart` holds the session. A screen reads `Conversation.state`. See [a live conversation](../v2.0/platform/voice-agents.md#a-live-conversation) for its fields and the messages.
 
-Run `tests/integration/flutter_voice.py` against the isolated release build. The browser check uses an intercepted WordPerch socket and synthetic Web Audio input and output. A second run uses Chromium's own capture and playback with a tone in place of the microphone. The Flutter tests cover the state transitions, all display presets, and a loopback native WebSocket upgrade with synthetic cookies. These checks do not establish real hardware audio quality or qualify a provider.
+Run `tests/integration/flutter_voice.py` against the isolated release build. It checks the panel at two tablet sizes. The browser check uses an intercepted WordPerch socket and synthetic Web Audio input and output. A second run uses Chromium's own capture and playback with a tone in place of the microphone. The Flutter tests cover the state transitions, all display presets, and a loopback native WebSocket upgrade with synthetic cookies. These checks do not establish real hardware audio quality or qualify a provider.
 
 ## Activity and book privacy
 
@@ -262,7 +291,9 @@ For a generated recap or explanation, About this answer pauses narration and ope
 
 Run `tests/integration/flutter_receipt.py` for a synthetic cached answer in both release browsers, `flutter_study.py` for the source-only path and `flutter_usage.py` for receipt changes on the server.
 
-Settings → Intelligence → Recent activity reads the signed-in reader’s own requests. Activity keeps the result separate from the charge. The server can recheck a provider receipt. The client never resubmits the original question. A reader can record that an unknown request was not charged and undo the mark. Neither action changes a provider’s bill.
+On a phone, **Settings → AI activity** lists running, waiting and recent AI work from the task feed. A refused request the reader can fix, or a signed-out account, stays under **Needs you** until a later answer in the same chat. Until the page has been opened, it also counts in the dot on the reader’s picture and in the row’s badge. The page can stop a request, open its chat, fix what stopped it and open **Requests and costs**. Wider screens and TV keep the activity button beside the picture.
+
+**Requests and costs** (Settings → Intelligence → **Recent activity** on wider screens) reads the signed-in reader’s own requests. It keeps the result separate from the charge. The server can recheck a provider receipt. The client never resubmits the original question. A reader can record that an unknown request was not charged and undo the mark. Neither action changes a provider’s bill.
 
 `tests/integration/flutter_usage.py` inserts one synthetic unconfirmed receipt in the temporary database. Both browser engines verify a read followed by just two writes for marking and undoing. `test/reader_usage_test.dart` checks the reference sizes, amount formatting, comparison links, five-second refresh for active requests and exclusion on paired displays.
 
@@ -353,6 +384,26 @@ The reader can export a ZIP, a Markdown folder or the existing JSON archive from
 Book actions uses the server’s loan state and household list. The borrower can renew once or give the book back. The lender can recall each loan. A paired display has no loan actions. The book page shows the owner and due date. Original files open with a short-lived single-use link. The client validates the route and reconstructs the address on the current server. Both manual and automatic offline downloads recheck the book’s detail because shelf summaries can omit the loan.
 
 Run `tests/integration/flutter_loans.py` with the browser test environment. It uses two disposable accounts with disjoint libraries and a synthetic cover. A missing cover is a known server edge case. With this fixture serving JSON instead of an image, calling the cover endpoint on a borrowed book ended the loan as though the lender had lost access. This reproduces with the API alone. The Flutter port leaves the server unchanged.
+
+## Letters of other scripts
+
+Inter and Newsreader have Latin, and some Greek and Cyrillic. A phone or TV app takes any other letter from the system. In
+the browser Flutter draws the text itself, and its engine asks for a small Noto file the first time a page needs a letter
+it doesn't have. By default it asks Google. WordPerch's reader asks its own server, at `letters/<edition>/`
+(`fontFallbackBaseUrl` in `web_reader/flutter_bootstrap.js`), and its content policy allows no other address.
+
+- **What there is.** 712 files for about 140 scripts, 24 MB in the build. Japanese, Korean and Chinese come in 101 to 124
+  pieces each, 11 to 46 KB in the middle, and every other script is one file, or a few. A page takes only the pieces its
+  text needs, and opening the reader in English fetches none.
+- **What there isn't.** About 3,500 very rare Chinese characters are only in fonts of several megabytes, which are left
+  out, and emoji, whose only pinned font would cost about a megabyte for the first one on a page. Both stay boxes.
+- **Kept.** The folder is named after its contents, so the server lets a browser keep each file for good. The service
+  worker also keeps every file a page has needed, so a saved book in that script opens offline.
+- **Where they come from.** `nix build .#reader-letters` cuts them from the Noto fonts of the pinned nixpkgs, which are
+  under the SIL Open Font License (`letters/<edition>/OFL.txt`). `tools/dev/flutter-reader` adds them. Without Nix it
+  says that they are missing, or takes a finished folder from `WORDPERCH_LETTERS`.
+- **After a Flutter upgrade.** The engine's list of files changes with the SDK, and `tools/dev/flutter-reader` stops when
+  it no longer matches. Run `tools/letters/table.py write FLUTTER_ROOT` and commit `tools/letters/table.txt`.
 
 ## Reader fonts
 
@@ -490,6 +541,29 @@ Both web builds consume the unchanged [install manifest and launcher icons](../.
 
 Run `node --test tests/integration/app_assets.test.mjs` and `python3 tests/integration/flutter_install.py` after building the reader and disposable server. Chromium, WebKit and Firefox check the relative launch identity, image sizes, exact served files and offline response bytes. A physical Home Screen install remains a separate device check.
 
+### The web app on a Home Screen
+
+Saved to a Home Screen, the reader has no browser controls. `web_reader/index.html` asks for this with `viewport-fit=cover` and the web app tags. Don't pad the page or paint a band there: Flutter reads the safe areas from the browser as `viewPadding`, and each page places its own controls. Leave zooming on.
+
+**iOS holds back part of the screen.** An upright Home Screen app is told it has 812 of the 874 points, whichever status bar style it asks for. Sideways it gets all of them. Measured on iOS 27.2 and 26.5 simulators with a 402 by 874 point screen on December 24, 2026.
+
+| `apple-mobile-web-app-status-bar-style` | Where the 62 points go | Can the page use them? |
+| --- | --- | --- |
+| `black-translucent` | Below the page | Yes, once the document is as tall as the screen. WordPerch uses this. |
+| `default`, or no tag | Behind the clock | No. iOS fills them with the colour the page had when it opened, and keeps it until the phone is turned. |
+
+`index.html` therefore makes the document as tall as the screen (`html.tall`) and reports that height as the root element's `clientHeight`, which is where Flutter reads it on iOS. It does this only in an upright iOS Home Screen app that is short by no more than the clock's height. Anything else keeps the height it was given. A cold start reports the whole screen for a moment before iOS takes the 62 points back, so the page checks again on every resize. Drawing past a shorter document isn't enough: iOS cuts the picture off at 812 points and ignores touches below it. WebKit tracks the lost height as [bug 313800](https://bugs.webkit.org/show_bug.cgi?id=313800).
+
+**The blur behind the clock.** iOS 27.2 blurs the top of the page itself, and 26.5 doesn't. `wordperchBlurs` is true in an installed app from 27.2 on, and `ClearTop` then leaves its own blur out and keeps its fade. iOS lays its blur over the whole page, down to 98 points, so `BelowSystemBlur` starts the content 16 points lower there and titles stay sharp. No web API reports the blur, so the page goes by the iOS version. Versions between the two are untested and keep ours. On the web the blur is drawn from a picture of the strip behind it (`lib/ui/backdrop_strip.dart`). A browser that can't do that gets the fade alone, which hides 95% of the page behind the clock (`ClearTop.canBlur`, `TopVeil.alone`). While reading, the iPhone app hides the clock with the controls. A web page can't, so there the fade stays (`PhoneClock.canHide`).
+
+**Icons people already have.** iOS keeps the style an icon was added with. An older icon keeps its bar and its 812 points and goes on working, so nobody has to add it again. Only a new icon fills the screen. WordPerch must not tell people to add the icon again: deleting it deletes what the app stored on the phone. That is downloaded books, drafts, changes not yet sent to the server, settings of this phone, and a sign-in made in the app. A new icon starts with a copy of Safari's cookies, so only someone signed in to WordPerch in Safari stays signed in.
+
+**The colour behind the clock.** `PageEdge` reads the colour of the page's own surface where it meets the bar, `Shades` adds the dimming of an open sheet, and `wordperchPage` gives the result to the document and to `theme-color`. This happens only in an installed app. An ordinary tab keeps its colour.
+
+**Turning the phone.** On iOS 27.2, turning an installed app sideways and back leaves the page scrolled by 62 points, although nothing scrolls. iOS 26.5 doesn't do this. `index.html` scrolls back to the top, except while the keyboard or zooming makes the visible part shorter.
+
+Run `python3 tests/integration/flutter_home_screen.py` for the safe areas, the opening and recovery pages and the colour above each page in Chromium. The height iOS gives the page, its keyboard and turning the phone need a simulator or an iPhone.
+
 ### Browser startup and updates
 
 Build the Flutter reader and run `python3 tests/integration/flutter_startup.py` to measure the signed-in Home control, the click into Page and resource transfer in fresh and reused browser contexts. The service worker is disabled for these samples to isolate the HTTP cache. Use `--engine firefox` or `--engine webkit` for the other engines. These loopback timings include browser automation overhead. They do not measure device frame times.
@@ -520,6 +594,8 @@ The release verifier derives allowed paths from the bundle, checks the entry pag
 
 For Firefox run `python3 tests/integration/flutter_firefox.py` on Linux with Xvfb and software OpenGL. It exercises deep links, history, focus, accessibility preferences and offline EPUB and comic checkpoints headlessly. Firefox 157 passed with the temporary server.
 
+Firefox loads the JavaScript build. On NVIDIA under Linux, `web_reader/flutter_bootstrap.js` makes it draw on an antialiased canvas ([#362](https://github.com/StevenBuglione/wordperch/issues/362)). Without it, each copy of the page for blurred glass took about 650 ms there. The setting used about 230 MB more graphics memory at phone size and 380 MB more at 1440 by 900. It isn't used on other graphics: on an Intel chip the copies were already quick, and it slowed the book page from 60 to about 51 frames a second. Firefox on macOS and Windows hasn't been measured. `tests/integration/reader_canvas.test.mjs` checks who gets the setting. `tests/integration/reader_firefox_canvas.py` checks the canvas a built reader draws on, so run it after changing the Flutter version.
+
 ### Saved books and offline startup
 
 Details → Keep on this device saves the reading text and chapter markup or all pages of a comic. Scanned PDFs still require the server. When downloads are permitted, saving a reading position also keeps the current text chapter and its successor. Settings → Saved books reports storage, retries pending positions and protects unsent positions on removal. A paired TV keeps no downloads.
@@ -539,6 +615,17 @@ Browser tabs share one IndexedDB coordination database, sequence marker and Web 
 Run `python3 tests/integration/queue_visibility.py` after assembling this revision of the release reader. It stresses two tabs under Web Locks, IndexedDB alone, a combination of both and an insecure test origin. It checks that closing the lock holder releases its turn, a different browser context sees no data and a stale sequence cannot overwrite newer work. The counter is synthetic. Run again with `--engine webkit` and `--engine firefox`.
 
 `flutter_queues.py` interrupts a grade, checks the saved fields, reloads and checks the server acknowledgement. It then interrupts a note and changes it in a second session. The test compares both versions and checks the revision on the conditional write. Run it against disposable data only. Downloads and offline book positions need separate checks.
+
+### Typing with a screen reader on
+
+With a screen reader's tree on, each text field is a real input that the browser focuses at once. Flutter 3.50.3 starts to listen a few frames later and then writes the field's old text back. On a busy computer that erased the first letters of about one try in ten at a person's speed in Chromium, up to 0.6 seconds after focus, and about half of what a password manager filled in. In Playwright's WebKit 27.2 it erased them in nearly every try that began at the moment of focus, and in none that began 0.1 seconds later. In Safari on the iPhone simulator, with its own keyboard, 16 of 34 tries lost everything without the script and none of 35 with it. Without the tree Flutter makes the input itself, and nothing was lost.
+
+`web_reader/typing.js` refuses that one write and tells Flutter what the field holds. It watches a single field from focus until Flutter listens, the field loses focus or 3 seconds pass. The typed text can be a password. What is typed stays in the field. The script remembers only the text from before the focus, in memory, to recognise that write, and drops it when the watch ends. It never stores, logs or sends anything. Writes after Flutter listens always go through, so the app can clear or change a field. One case stays open: text filled into a field that loses focus again before Flutter listens to it. Flutter never opens that field, so it keeps its old text.
+
+- `python3 tests/integration/typing_handover.py` plays Flutter's part, with no server or built reader. It covers early keys, deleting, clearing on purpose, composing accents and Japanese, and moving between fields.
+- `python3 tests/integration/flutter_typing.py` types into the reader's sign-in page with and without the script.
+
+Run both in Chromium and with `--engine webkit` after changing the script and on every Flutter upgrade. `flutter_typing.py` fails when nothing is lost without the script: then remove `typing.js` and both tests. `test_typing_workaround.py` runs in the gate and fails when the pinned Flutter version changes, until the version in `typing.js` says it was tested again.
 
 ### Reading appearance and bookmarks
 
@@ -564,7 +651,7 @@ Author pages filter large catalogs locally. The series page uses the server’s 
 
 ### Account, activity and notifications
 
-On a phone, the reader's picture opens Settings, where Inbox and Reading activity have their own rows. The account menu on wider screens opens both directly. Inbox never displays the body of a reply waiting for a later chapter. Reading activity groups daily minutes, streaks, totals and each book’s finish dates. The charts use the device’s current UTC offset. Goal edits include the revision on screen. Reload after a conflict before submitting another edit.
+On a phone, the reader's picture opens Settings, where Inbox, Reading activity and AI activity have their own rows. The account menu on wider screens opens both directly. Inbox never displays the body of a reply waiting for a later chapter. Reading activity groups daily minutes, streaks, totals and each book’s finish dates. The charts use the device’s current UTC offset. Goal edits include the revision on screen. Reload after a conflict before submitting another edit.
 
 Settings opens the server-backed preferences, data counts, AI reading log, administrator feedback, library accounts and device list. Each preference update sends only one choice. The server stores alert routing and reminder choices. Only a reader session offers linking additional libraries, clearing question history and editing goals or finish dates. TV uses the paired display endpoints.
 
@@ -580,6 +667,7 @@ Practice uses a temporary list. Again puts a prompt at the end. Only the separat
 
 - Check the Notebook list and split preview with `tests/integration/flutter_home.py --notebook --screens <new-directory>` on the local browser build.
 - Run `tests/integration/flutter_notebook.py` on the isolated Flutter distribution to check pin persistence, passage offsets, an exact tag, a single note write, a local proposal, explicit acceptance and undo in Chromium and WebKit.
+- Run `tests/integration/flutter_notes_tab.py` on the same distribution for the phone's Notes tab: a new page, a lost connection, an edit from elsewhere, delete, undo and the journal.
 - Run `test/notebook_workflows_test.dart`, `test/notebook_connected_test.dart` and `test/note_facts_test.dart` for the twelve layouts, AppFlowy and accessible editing, rotation, shortcuts and data rules.
 - Run `test/note_proposal_test.dart` and `test/note_proposal_ui_test.dart` for selection, rejection, interruption, conflicts, lost responses and revision-aware undo.
 

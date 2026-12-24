@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
 import '../data/catalog.dart';
 import '../data/vault.dart';
 import '../data/wordperch_accounts.dart';
+import '../domain/owner_place.dart';
 import '../kit.dart';
+import '../ui/top_row.dart';
 import 'components.dart';
 import 'connections/credentials.dart';
+import 'finish_account.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'linked_libraries.dart';
@@ -49,6 +54,11 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
     if (linked && mounted) SessionHost.finish(context);
   }
 
+  Future<void> finish() async {
+    final made = await finishAccount(context, widget.access.api, widget.reader);
+    if (made && mounted) SessionHost.finish(context);
+  }
+
   Future<void> continueSetup() async {
     await showPage<void>(
       context,
@@ -80,7 +90,12 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
     final edge = MediaQuery.paddingOf(context);
     return Center(
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(24, 24 + edge.top, 24, 24 + edge.bottom),
+        padding: EdgeInsets.fromLTRB(
+          onPhone(context, UiEdge.page, 24),
+          24 + edge.top,
+          onPhone(context, UiEdge.page, 24),
+          24 + edge.bottom,
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
           child: FutureBuilder<bool>(
@@ -103,6 +118,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                     bold: true,
                     tracking: -.6,
                     align: TextAlign.center,
+                    phone: PhoneText.page,
                   ),
                   gap(12),
                   FutureBuilder(
@@ -124,7 +140,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                         ConnectionState.done when owner && phone =>
                           words.setupPhoneContinueAbout,
                         ConnectionState.done when owner =>
-                          'Your reading account is ready. Add a library or invite readers from Administration.',
+                          words.accessReadyAddBooks,
                         ConnectionState.done when hasMembers || kavita =>
                           words.accessLibraryReady,
                         ConnectionState.done => words.accessLibraryMissing,
@@ -154,8 +170,8 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                           if (kavita) ...[
                             action(
                               stale
-                                  ? 'Reconnect Kavita'
-                                  : 'Connect your Kavita account',
+                                  ? words.kavitaReconnect
+                                  : words.kavitaConnect,
                               Icons.link,
                               connect,
                             ),
@@ -165,6 +181,15 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                       );
                     },
                   ),
+                  if (widget.reader.finishAccount) ...[
+                    action(
+                      context.words.finishAccountTitle,
+                      Icons.person_add_alt_1_outlined,
+                      () => unawaited(finish()),
+                      primary: true,
+                    ),
+                    gap(12),
+                  ],
                   if (owner && phone) ...[
                     action(
                       context.words.setupContinueSetup,
@@ -176,11 +201,15 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                   ],
                   if (owner) ...[
                     action(
-                      'Administration',
-                      Icons.settings_outlined,
+                      context.words.libraryAddBooks,
+                      Icons.add,
                       () => showPage<void>(
                         context,
-                        OwnerPage(widget.access, reader: true),
+                        OwnerPage(
+                          widget.access,
+                          reader: true,
+                          initial: OwnerPlace.libraries.path,
+                        ),
                         location: ReaderLocation.admin,
                       ),
                       primary: !phone,
@@ -254,27 +283,18 @@ class _OwnNotebook extends StatelessWidget {
           child: PageTop(
             heading: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                spacing: 12,
-                children: [
-                  GlassSurface(
-                    child: circle(
-                      context.words.commonBack,
-                      Icons.arrow_back_ios_new,
-                      () => Navigator.maybePop(context),
-                      flat: true,
-                    ),
+              child: TopRow(
+                context.words.appTabNotes,
+                landscape: displayOf(context).short,
+                gap: 12,
+                leading: GlassSurface(
+                  child: circle(
+                    context.words.commonBack,
+                    Icons.arrow_back_ios_new,
+                    () => Navigator.maybePop(context),
+                    flat: true,
                   ),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: PhoneTitle(
-                        context.words.appTabNotes,
-                        landscape: displayOf(context).short,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
             child: NotebookPage(session),

@@ -88,9 +88,10 @@ class Install:
         env = {"HOME": str(self.folder), "PATH": os.environ["PATH"], "LANG": "C.UTF-8",
                "WORDPERCH_STATE_DIR": str(self.folder / "db"), "WORDPERCH_ASSETS_DIR": str(self.folder / "assets"),
                "WORDPERCH_PLUGINS_DIR": str(self.folder / "plugins"), "WORDPERCH_WEB_DIR": str(self.web),
+               "WORDPERCH_SHELF_DIR": str(ROOT / "plugins/shelf"),
                "WORDPERCH_KEY_FILE": str(self.folder / "key"), "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
                "WORDPERCH_PORT": str(port), "WORDPERCH_LOCAL_PORT": str(port), "WORDPERCH_KAVITA_URL": self.base,
-               "WORDPERCH_ALLOW_READER_ADMISSION": "true", "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
+               "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
                "WORDPERCH_NIGHTLY_BACKUPS": "off", "WORDPERCH_UPDATE_CHECK": "off"}
         server = str(rust_server())
         admin = lambda task: subprocess.run([server, "admin", task], env=env, check=True, capture_output=True,  # noqa: E731
@@ -103,7 +104,7 @@ class Install:
         self.wp.origin = f"http://127.0.0.1:{port}"
         wait_for_server(self.wp, self.process)
         self.wp.request("setup/claim", body=dict(code=claim, name="Synthetic"), status=201)
-        _, self.cookie = self.wp.request("auth/kavita", body={"key": stand_in["keys"][0]})
+        _, self.cookie = self.wp.join("reader", stand_in["keys"][0])
         self.signed_in = time.monotonic()
         self.wp.request("books", session=self.cookie, timeout=60)
         self.sync_seconds = self.synced(900)

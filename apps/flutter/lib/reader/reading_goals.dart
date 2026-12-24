@@ -71,7 +71,7 @@ class _GoalsForm extends State<GoalsForm> {
           : InputDecoration(labelText: label),
       textAlign: phone && !large ? TextAlign.end : TextAlign.start,
       style: phone
-          ? type(21, color: Tones.of(context).accent, tracking: -.25)
+          ? type(17, color: Tones.of(context).accent, tracking: -.25)
           : null,
       validator: (v) {
         final value = v?.trim() ?? '';
@@ -82,7 +82,9 @@ class _GoalsForm extends State<GoalsForm> {
     );
     if (!phone) return field;
     final inputField = Semantics(label: label, child: field);
-    final title = ExcludeSemantics(child: text(label, 21, tracking: -.2));
+    final title = ExcludeSemantics(
+      child: text(label, 21, tracking: -.2, phone: PhoneText.lead),
+    );
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 20, vertical: large ? 12 : 3),
       child: large
@@ -127,12 +129,18 @@ class _GoalsForm extends State<GoalsForm> {
           : Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                text(context.words.clientReadingGoals, 24, bold: true),
+                text(
+                  context.words.clientReadingGoals,
+                  24,
+                  bold: true,
+                  phone: PhoneText.heading,
+                ),
                 gap(8),
                 text(
                   context.words.clientLeaveAGoalBlankToRemoveIt,
                   16,
                   color: muted,
+                  phone: PhoneText.second,
                 ),
                 ...fields,
                 gap(16),

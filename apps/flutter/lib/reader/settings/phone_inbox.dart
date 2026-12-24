@@ -4,6 +4,7 @@ import '../../data/reader_account.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
+import '../admin/common.dart' show dateAt;
 import '../i18n/language.dart';
 import 'phone_rows.dart';
 import 'route.dart';
@@ -48,6 +49,7 @@ class PhoneInbox extends StatelessWidget {
                   24,
                   bold: true,
                   align: TextAlign.center,
+                  phone: PhoneText.heading,
                 ),
                 gap(8),
                 text(
@@ -55,6 +57,7 @@ class PhoneInbox extends StatelessWidget {
                   18,
                   color: muted,
                   align: TextAlign.center,
+                  phone: PhoneText.body,
                 ),
               ],
             ),
@@ -99,7 +102,9 @@ class PhoneInbox extends StatelessWidget {
                 ),
               PhoneRow(
                 row.title,
-                subtitle: row.body,
+                subtitle: row.security
+                    ? '${row.body}\n${dateAt(context, row.at)}'
+                    : row.body,
                 leading: _NewsSymbol(row),
                 onTap: row.security
                     ? () => secure(row)
@@ -138,7 +143,12 @@ class _InboxSummary extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 8,
                 children: [
-                  text(w.settingsInboxNew(unread, unread), 18, color: muted),
+                  text(
+                    w.settingsInboxNew(unread, unread),
+                    18,
+                    color: muted,
+                    phone: PhoneText.body,
+                  ),
                   Press(
                     w.clientMarkAllAsRead,
                     markRead,
@@ -152,13 +162,19 @@ class _InboxSummary extends StatelessWidget {
                         18,
                         color: Tones.of(context).accent,
                         tracking: -.2,
+                        phone: PhoneText.body,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            text(w.clientYouReCaughtUp, 18, color: muted),
+            text(
+              w.clientYouReCaughtUp,
+              18,
+              color: muted,
+              phone: PhoneText.body,
+            ),
           ],
         ),
       ),

@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/personalization.dart';
 import '../kit.dart';
+import '../ui/faded_glass.dart';
 import '../ui/navigation_mark.dart';
+import '../ui/phone_tabs.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'destinations.dart';
@@ -106,26 +108,48 @@ class PrimaryBar extends StatelessWidget {
         ],
       );
     }
+    if (ask == null && d.mobile && !d.short) {
+      final bar = Material(
+        type: MaterialType.transparency,
+        child: PhoneTabs(
+          tabs: [
+            for (final dest in tabs)
+              (
+                title: dest.title(context.words),
+                icon: dest.icon,
+                open: () => select(dest),
+                selected: !searching && dest == selected,
+              ),
+          ],
+          search: search == null
+              ? null
+              : (
+                  title: context.words.appTabSearch,
+                  icon: Icons.search,
+                  open: search!,
+                  selected: searching,
+                ),
+          chosen: searching ? -1 : index,
+          labels: prefs.enabled('labels'),
+        ),
+      );
+      if (MediaQuery.disableAnimationsOf(context)) return bar;
+      return Hero(
+        tag: PrimaryBar,
+        transitionOnUserGestures: true,
+        createRectTween: (a, b) => RectTween(begin: a, end: b),
+        child: bar,
+      );
+    }
     final bar = GlassTabs(
       tabs: items,
       leading: leading,
       index: index,
       phone: d.mobile,
-      horizontal: d.mobile && d.short,
       tv: d.couch,
       autofocus: !nested,
       labels: prefs.enabled('labels'),
     );
-    if (ask == null && d.mobile && !d.short) {
-      final tabs = Material(type: MaterialType.transparency, child: bar);
-      if (MediaQuery.disableAnimationsOf(context)) return tabs;
-      return Hero(
-        tag: PrimaryBar,
-        transitionOnUserGestures: true,
-        createRectTween: (a, b) => RectTween(begin: a, end: b),
-        child: tabs,
-      );
-    }
     if (ask == null) return bar;
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -151,10 +175,10 @@ class AccountBadge extends StatelessWidget {
         : d.tabletTools
         ? 48.0
         : 44.0;
-    final portrait = AccountPortrait(name, size);
+    final portrait = BesideGlass(AccountPortrait(name, size));
     Widget badge(int count) => Semantics(
       container: true,
-      value: count > 0 ? context.words.libraryInboxNew(count, count) : null,
+      value: count > 0 ? context.words.accountBadgeNew(count) : null,
       child: Press(
         context.words.settingsAccount,
         open,
@@ -166,7 +190,7 @@ class AccountBadge extends StatelessWidget {
                   const PositionedDirectional(
                     top: -1,
                     end: -1,
-                    child: _UnreadDot(),
+                    child: BesideGlass(_UnreadDot()),
                   ),
                 ],
               )
@@ -229,6 +253,7 @@ class AccountPortrait extends StatelessWidget {
           ? const WpGlyph(Icons.person_outline)
           : Text(
               letter.toUpperCase(),
+              textScaler: TextScaler.noScaling,
               style: type(size * .38, weight: FontWeight.w700),
               maxLines: 1,
             ),

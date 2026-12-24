@@ -17,6 +17,7 @@ mod me;
 mod metadata;
 mod music;
 mod note_drafts;
+mod note_pages;
 mod notebook;
 mod notes;
 mod pairings;
@@ -38,40 +39,40 @@ pub use admin::{
     AdminCredentialState, AdminDecision, AdminDecisionChoice, AdminDevice, AdminDeviceSecret, AdminHome,
     AdminHomeChange, AdminHomeDate, AdminHomeDateInput, AdminHomeEdition, AdminHomeEditionSource, AdminHomeRow,
     AdminHomeTheme, AdminLibraries, AdminLibrary, AdminLibraryState, AdminMetadataJob, AdminMetadataJobs,
-    AdminOpenRequest, AdminOverview, AdminReader, AdminReaders, AdminTrustRequest, AgentDownloadApproval, AgentImage,
-    AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem, AgentRecipeRegistry, AgentRecipeRegistryInput, AgentRecipes,
-    AgentRun, AgentRunKind, AgentRunOutcome, AgentRuntimeStatus, AgentRuntimeStatusUpdates, ApiKey, ApiKeyCreated,
-    ApiKeyInput, ApiKeyInputScopesItem, ApiKeyLibrary, ApiKeyList, ApiKeyUse, Approval, BackupCopies, BackupCopy,
-    BackupCopyRestore, BackupCopySearch, BackupEffects, BackupOrigin, BackupStorage, BackupStorageChange,
-    BackupStorageSaved, ContainerEngine, ContainerEngineKind, CopyFetch, CopyProblem, CopyProgress, CuratorGrant,
-    CuratorGrantUpdate, EgressRefusalView, EgressView, EgressViewState, FeedbackChange, FeedbackChangeState,
-    FeedbackList, FeedbackReply, GroupPermission, HarnessCheck, HarnessCheckOutcome, HarnessInstall,
-    HarnessInstallPhase, HarnessReadiness, HarnessReadinessState, IdentitySetup, IdentitySetupChange,
-    InviteReaderRequest, LibraryChange, LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder,
+    AdminOpenRequest, AdminOverview, AdminReader, AdminReaders, AdminRoleChange, AdminTrustRequest,
+    AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem, AgentRecipeRegistry,
+    AgentRecipeRegistryInput, AgentRecipes, AgentRun, AgentRunKind, AgentRunOutcome, AgentRuntimeStatus,
+    AgentRuntimeStatusUpdates, ApiKey, ApiKeyCreated, ApiKeyInput, ApiKeyInputScopesItem, ApiKeyLibrary, ApiKeyList,
+    ApiKeyUse, Approval, BackupCopies, BackupCopy, BackupCopyRestore, BackupCopySearch, BackupEffects, BackupOrigin,
+    BackupStorage, BackupStorageChange, BackupStorageSaved, ContainerEngine, ContainerEngineKind, CopyFetch,
+    CopyProblem, CopyProgress, CuratorGrant, CuratorGrantUpdate, EgressRefusalView, EgressView, EgressViewState,
+    FeedbackChange, FeedbackChangeState, FeedbackList, FeedbackReply, GroupPermission, HarnessCheck,
+    HarnessCheckOutcome, HarnessInstall, HarnessInstallPhase, HarnessReadiness, HarnessReadinessState, IdentitySetup,
+    IdentitySetupChange, LibraryChange, LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder,
     LocalProviderGrant, LocalProviderGrantUpdate, Marketplace, MarketplaceCategory, MarketplaceGet, MarketplaceItem,
     MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep, MarketplaceStepName,
-    MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PasswordSignInChange, PluginChange,
+    MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PersonRole, PluginChange,
     PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange,
-    PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginPayer, PluginProblem, PluginProgram,
-    PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall,
-    PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate,
-    PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted,
-    ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem,
-    ReaderSignInEmail, ReaderUsage, RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState, SavedBackup, SentCopy,
-    ServerAlert, ServerAlerts, ServerBackups, ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem,
-    ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate, SettingInfo, SettingSpec,
-    SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
-    SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice,
-    TrustedAdminDevices, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches,
-    WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
-    WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
+    PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginNeed, PluginPayer, PluginProblem,
+    PluginProgram, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput,
+    PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus,
+    PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates, PluginUpdatesChange,
+    PluginUpdatesStarted, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
+    ReaderPermissionsPageLibrariesItem, ReaderUsage, RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState,
+    SavedBackup, SentCopy, ServerAlert, ServerAlerts, ServerBackups, ServerHealth, ServerInstall, ServerJob,
+    ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate,
+    SettingInfo, SettingSpec, SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep,
+    SourceReplacementInput, SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult,
+    TrustedAdminDevice, TrustedAdminDevices, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits,
+    WorkMatches, WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem,
+    WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
 };
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
 };
 pub use auth::{
-    AccountEnrollment, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode, OidcMethod,
-    PasskeyChallenge, PasskeyFinish, PasskeyPassword, SignInMethods, SignInRequest,
+    AccountEnrollment, AccountFinish, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode,
+    NewPasswordRequest, OidcMethod, PasskeyChallenge, PasskeyFinish, PasskeyPassword, SignInMethods,
 };
 pub use authors::{Author, AuthorDetail, Authors};
 pub use books::{
@@ -159,6 +160,13 @@ pub use music::{
     MusicPlaying, MusicReaders, MusicRepeat, MusicSource, MusicSources,
 };
 pub use note_drafts::NoteDrafts;
+pub use note_pages::{
+    BookJournal, NoteAuthor, NoteBlock, NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteMoveBlock, NoteOperation,
+    NotePage, NotePageCard, NotePageChange, NotePageChangeOrigin, NotePageChanged, NotePageConflict, NotePageEdit,
+    NotePageHistory, NotePageInput, NotePageKept, NotePageLink, NotePageTouched, NotePageUndone, NotePages,
+    NoteQuestion, NoteRemoveBlock, NoteScrap, NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NotebookBook,
+    NotebookHome, NotebookInsight,
+};
 pub use notebook::{CardGrade, CardReview, DisplayCinemaNote, NotebookPage};
 pub use notes::{
     AcceptSuggestions, NotePlace, NoteRestore, NoteRevision, NoteRevisions, NoteSearchHit, NoteSuggestion,
@@ -187,10 +195,11 @@ pub use voice::agents::{
 };
 pub use voice::{
     VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConfirm,
-    VoiceConnected, VoiceDenied, VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceLooking, VoiceOpen,
-    VoiceOutcome, VoicePerformed, VoicePlace, VoicePlayed, VoiceQuestion, VoiceReceipt, VoiceReplies, VoiceSaved,
-    VoiceServerMessage, VoiceShow, VoiceSpan, VoiceSpeaking, VoiceStep, VoiceStopped, VoiceText, VoiceThinking,
-    VoiceTouch, VoiceUnclear, VoiceWorking,
+    VoiceConnected, VoiceDenied, VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceLooking,
+    VoiceMissed, VoiceOpen, VoiceOutOfSight, VoiceOutcome, VoicePage, VoicePainted, VoicePerformed, VoicePlace,
+    VoicePlayed, VoiceQuestion, VoiceReceipt, VoiceReplies, VoiceSaved, VoiceServerMessage, VoiceShow, VoiceSpan,
+    VoiceSpeaking, VoiceStep, VoiceStopped, VoiceText, VoiceThinking, VoiceTouch, VoiceUnclear, VoiceWorking,
+    VoiceWrote,
 };
 
 pub fn register_all(registry: &mut crate::wire::Registry) {
@@ -201,6 +210,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_re_to_sa(registry);
     register_se_to_sp(registry);
     editions::register(registry);
+    note_pages::register(registry);
     notebook::register(registry);
     speech::register(registry);
     music::register(registry);
@@ -240,6 +250,7 @@ fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<AdminOverview>();
     registry.include::<AdminReader>();
     registry.include::<AdminReaders>();
+    registry.include::<AdminRoleChange>();
     registry.include::<AgentActivity>();
     registry.include::<AgentImage>();
     registry.include::<AgentRun>();
@@ -364,7 +375,6 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<IntelligenceChange>();
     registry.include::<IntelligencePreferences>();
     registry.include::<IntelligenceState>();
-    registry.include::<InviteReaderRequest>();
     registry.include::<LendInput>();
     registry.include::<LentLoan>();
     registry.include::<LibraryAccount>();
@@ -409,12 +419,12 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<OidcMethod>();
     registry.include::<Owner>();
     registry.include::<Passage>();
-    registry.include::<PasswordSignInChange>();
     registry.include::<PersonResult>();
     registry.include::<PluginInfo>();
     registry.include::<PluginFolder>();
     registry.include::<PluginFolderChoice>();
     registry.include::<PluginFolders>();
+    registry.include::<PluginNeed>();
     registry.include::<PluginList>();
     registry.include::<PluginDeveloper>();
     registry.include::<PluginContract>();
@@ -468,7 +478,6 @@ fn register_re_to_sa(registry: &mut crate::wire::Registry) {
     registry.include::<ReaderShelf>();
     registry.include::<ReaderShelves>();
     registry.include::<ReaderSignIn>();
-    registry.include::<ReaderSignInEmail>();
     registry.include::<ReaderUsage>();
     registry.include::<ReadingAppCreated>();
     registry.include::<ReadingAppDownload>();
@@ -530,11 +539,12 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<Showcase>();
     registry.include::<AccountInvitationRequest>();
     registry.include::<AccountEnrollment>();
+    registry.include::<AccountFinish>();
     registry.include::<AccountLogin>();
     registry.include::<AccountRecovery>();
+    registry.include::<NewPasswordRequest>();
     registry.include::<AccountRecoveryCode>();
     registry.include::<SignInMethods>();
-    registry.include::<SignInRequest>();
     registry.include::<SourceReplacementInput>();
     registry.include::<SourceReplacementPreview>();
     registry.include::<SourceReplacementResult>();

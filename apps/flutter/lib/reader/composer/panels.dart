@@ -11,6 +11,7 @@ import '../../domain/chat_attachment.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
+import '../../ui/faded_glass.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/phone_sheet.dart';
@@ -20,6 +21,7 @@ import '../i18n/language.dart';
 import 'chips.dart';
 import 'desk.dart';
 import 'extras.dart';
+import 'model_picker.dart' show modelPurpose;
 
 class ComposerPanels extends StatelessWidget {
   const ComposerPanels(
@@ -60,10 +62,7 @@ class ComposerPanels extends StatelessWidget {
             return Transform.scale(
               scale: .55 + .45 * t,
               alignment: const Alignment(-.86, 1.1),
-              child: Opacity(
-                opacity: (progress.value * 2.2).clamp(0.0, 1.0),
-                child: child,
-              ),
+              child: FadedGlass(progress.value * 2.2, child: child!),
             );
           },
         ),
@@ -132,7 +131,7 @@ class ComposerPanels extends StatelessWidget {
           for (final model in found)
             PanelLine(
               title: model.label,
-              note: model.description,
+              note: modelPurpose(context.words, model),
               leading: DefaultTextStyle(
                 style: TextStyle(color: Tones.of(context).ink),
                 child:
@@ -185,7 +184,7 @@ class PanelGlass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GlassSurface(
-    radius: 28,
+    radius: UiCorner.menu,
     child: Material(type: MaterialType.transparency, child: child),
   );
 }
@@ -235,7 +234,14 @@ class PanelLine extends StatelessWidget {
                       children: [
                         text(title, 17, tracking: -.2, height: 1.22),
                         if (note case final line?)
-                          text(line, 14, color: muted, height: 1.25, lines: 2),
+                          text(
+                            line,
+                            14,
+                            color: muted,
+                            height: 1.25,
+                            lines: 2,
+                            phone: PhoneText.second,
+                          ),
                       ],
                     ),
                   ),
@@ -356,9 +362,9 @@ Future<void> pickHighlight(
           : ListView.separated(
               controller: scroll,
               padding: EdgeInsets.fromLTRB(
-                22,
+                UiEdge.page,
                 12,
-                22,
+                UiEdge.page,
                 24 + MediaQuery.paddingOf(context).bottom,
               ),
               itemCount: items.length,
@@ -417,8 +423,16 @@ class _QuoteRow extends StatelessWidget {
               14,
               weight: FontWeight.w500,
               color: Tones.of(context).accent,
+              phone: PhoneText.second,
             ),
-          text(quote, 19, book: true, height: 1.38, lines: 5),
+          text(
+            quote,
+            19,
+            book: true,
+            height: 1.38,
+            lines: 5,
+            phone: PhoneText.body,
+          ),
           if (note case final line? when line.isNotEmpty)
             text(line, 15, color: muted, lines: 2),
         ],
@@ -470,9 +484,9 @@ Future<void> pickPassage(
       (page) => ListView.separated(
         controller: scroll,
         padding: EdgeInsets.fromLTRB(
-          22,
+          UiEdge.page,
           8,
-          22,
+          UiEdge.page,
           24 + MediaQuery.paddingOf(context).bottom,
         ),
         itemCount: page.lines.length - page.here,

@@ -1,0 +1,116 @@
+{
+ "title": "The Last Bell of the Evening",
+ "about": "fiction",
+ "chapters": [
+  [
+   "The school had one bell and one person who was allowed to ring it, and for forty-one years that person had been Mr Aldous Finch. He rang it at nine and at noon and at half past three, and once more at six for nobody, because the first headmaster had asked him to and had then died without telling him to stop.",
+   "On the last day before the building was sold, a girl named Priya Nand came back for her coat. The corridors were empty except for squares where pictures had been. She found Mr Finch at the foot of the bell stairs in his good jacket, holding the rope as you would hold somebody's sleeve.",
+   "'It isn't six,' she said. He agreed that it was not. He had come early, he said, in case he was slow on the stairs. She was eleven, and she understood that this was not the reason, and that it would be rude to know it. So she asked instead who the six o'clock bell was for.",
+   "He had wondered about that himself. For some years he had thought that it was for the first headmaster. Then he had thought it was for the town, so that people could set their suppers by it. Lately, he said, he thought that it was only so that the day should be told it could go."
+  ],
+  [
+   "Priya considered this. Then she put on her coat, though it was warm, and sat down on the bottom stair to wait for six o'clock with him. Neither of them said anything for some time. A blind tapped at a window. Somewhere in the building a tap that had been dripping since the spring term finally stopped.",
+   "At a minute to six he held out the rope to her. She shook her head. He went on holding it. 'I've had fifteen thousand goes,' he said. 'I would like to know what it sounds like from downstairs.'"
+  ],
+  [
+   "She rang it badly. It came out as two bells and then a kind of cough. Mr Finch stood in the yard with his hat off, and all down the hill, one after another, the kitchen lights came on."
+  ]
+ ],
+ "sessions": [
+  {
+   "length": "short",
+   "upTo": 2,
+   "scraps": [
+    {
+     "chapter": 1,
+     "quote": "holding the rope as you would hold somebody's sleeve",
+     "note": ""
+    },
+    {
+     "chapter": 1,
+     "quote": "so that the day should be told it could go",
+     "note": "I love this."
+    },
+    {
+     "chapter": 2,
+     "quote": "I would like to know what it sounds like from downstairs",
+     "note": "He gives it away."
+    },
+    {
+     "chapter": 1,
+     "asked": "Who is the six o'clock bell for?"
+    }
+   ],
+   "answer": {
+    "about": "fiction",
+    "notes": [
+     {
+      "page": "",
+      "title": "Mr Finch",
+      "kind": "person",
+      "text": "Mr Finch has rung the school bell for forty-one years, and holds the rope as you would hold somebody's sleeve.",
+      "replaces": "",
+      "scraps": [
+       "s1"
+      ],
+      "quote": "",
+      "links": []
+     },
+     {
+      "page": "n1",
+      "title": "",
+      "kind": "person",
+      "text": "At a minute to six he offers the rope to Priya, to hear at last how the bell sounds from downstairs.",
+      "replaces": "",
+      "scraps": [
+       "s3"
+      ],
+      "quote": "I would like to know what it sounds like from downstairs",
+      "links": [
+       "n3"
+      ]
+     },
+     {
+      "page": "",
+      "title": "The six o'clock bell",
+      "kind": "idea",
+      "text": "The bell at six is rung for nobody. Mr Finch has come to think it tells the day that it can go.",
+      "replaces": "",
+      "scraps": [
+       "s2",
+       "s4"
+      ],
+      "quote": "so that the day should be told it could go",
+      "links": [
+       "n1"
+      ]
+     }
+    ],
+    "story": {
+     "title": "The story so far",
+     "text": "On the last day before the school is sold, Priya Nand finds Mr Finch waiting to ring the six o'clock bell. She waits with him, and he offers her the rope."
+    },
+    "ask": {
+     "text": "What do you do only because somebody once asked you to?",
+     "page": "n3"
+    }
+   },
+   "expects": {
+    "covers": [
+     "Finch",
+     "bell"
+    ],
+    "never": [
+     "cough",
+     "kitchen lights"
+    ],
+    "links": [
+     [
+      "The six o'clock bell",
+      "Mr Finch"
+     ]
+    ]
+   }
+  }
+ ]
+}

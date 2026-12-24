@@ -16,6 +16,7 @@ import '../../domain/thinking.dart';
 import '../../domain/wire_values.dart' show items;
 import '../../kit.dart';
 import '../../ui/cover_tint.dart';
+import '../../ui/faded_glass.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/answer_text.dart';
 import '../chats/dock_line.dart';
@@ -345,8 +346,8 @@ class _TurnsState extends State<Turns> {
               ignoring: !far,
               child: ExcludeSemantics(
                 excluding: !far,
-                child: AnimatedOpacity(
-                  opacity: far ? 1 : 0,
+                child: FadedGlass.towards(
+                  far ? 1 : 0,
                   duration: motion(context, 180),
                   child: AnimatedScale(
                     scale: far ? 1 : .7,
@@ -420,6 +421,7 @@ class ReaderWords extends StatelessWidget {
                   weight: FontWeight.w500,
                   tracking: -.05,
                   align: TextAlign.center,
+                  phone: PhoneText.second,
                 ),
               ),
             ),
@@ -443,7 +445,7 @@ class ReaderWords extends StatelessWidget {
                 color: tone.ink.withValues(
                   alpha: tone == Tones.paper ? .075 : .125,
                 ),
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(UiCorner.group),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: text(words, 17, height: 1.34, tracking: -.15),
@@ -704,7 +706,7 @@ class _ReplyState extends State<_Reply> with SingleTickerProviderStateMixin {
                 clipBehavior: Clip.none,
                 child: SizedBox(
                   width: double.infinity,
-                  child: AnswerText(body, 20, book: true),
+                  child: AnswerText(body, 20, book: true, arriving: true),
                 ),
               ),
             ),
@@ -871,7 +873,7 @@ class Answer extends StatelessWidget {
                       ),
                     ),
                     grow: false,
-                    radius: 10,
+                    radius: UiCorner.cell,
                   ),
               ],
             ),

@@ -1,9 +1,17 @@
+import 'dart:math' as math;
+
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoSliverRefreshControl;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/clear_top.dart';
+import '../../ui/full_sheet.dart';
 import '../../ui/riding_title.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../phone_chrome.dart';
+import 'fresh.dart';
 import 'route.dart';
 
 Future<T?> openPreference<T>(
@@ -92,7 +100,7 @@ class UnderHeading extends StatelessWidget {
                 removeTop: true,
                 removeLeft: true,
                 removeRight: true,
-                child: child,
+                child: ClearTop(clock: status, child: child),
               ),
             ),
             Positioned(top: status, left: 0, right: 0, child: header),
@@ -127,6 +135,10 @@ class _UnderFloatingState extends State<UnderFloating> {
         ],
       );
     }
+    final status = math.max(
+      MediaQuery.paddingOf(context).top,
+      PhoneChrome.statusOf(context),
+    );
     return RidingTitles(
       child: Scaffold(
         primary: false,
@@ -143,7 +155,7 @@ class _UnderFloatingState extends State<UnderFloating> {
             child: MediaQuery.removePadding(
               context: context,
               removeTop: true,
-              child: child,
+              child: ClearTop(clock: status, child: child),
             ),
           ),
         ),
@@ -210,13 +222,15 @@ class PhoneSettingsPage extends StatelessWidget {
           ),
           slivers: [
             const SliverToBoxAdapter(child: HeadingRoom()),
+            if (FreshScope.of(context) case final fresh?)
+              CupertinoSliverRefreshControl(onRefresh: fresh.refresh),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 edge,
                 short
                     ? 10
                     : sheet
-                    ? 36
+                    ? 30
                     : 18,
                 edge,
                 12 + MediaQuery.paddingOf(context).bottom,
@@ -271,10 +285,12 @@ class SettingsHeading extends StatelessWidget {
   Widget _label(BuildContext context) {
     final name = text(
       title,
-      18,
+      17,
       weight: FontWeight.w600,
       tracking: -.12,
+      color: Tones.of(context).barInk,
       lines: 2,
+      optical: true,
       align: TextAlign.center,
     );
     final label = BarTitle(
@@ -295,7 +311,11 @@ class SettingsHeading extends StatelessWidget {
   }
 
   static double height(BuildContext context) {
-    final regular = displayOf(context).short ? 52.0 : 68.0;
+    final regular = displayOf(context).short
+        ? 52.0
+        : FullSheet.holds(context)
+        ? 76.0
+        : 68.0;
     return MediaQuery.textScalerOf(context).scale(20) > 26
         ? regular + 16
         : regular;
@@ -306,34 +326,36 @@ class SettingsHeading extends StatelessWidget {
     final w = context.words;
     return SizedBox(
       height: height(context),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          children: [
-            if (inSheet)
-              const SizedBox(width: 44)
-            else
-              leading ?? _back(context, w.commonBack),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: RidingTitle(_label(context)),
-              ),
-            ),
-            if (inSheet)
-              GlassSurface(
-                child: circle(
-                  w.commonClose,
-                  Icons.close_rounded,
-                  () => Navigator.maybePop(context),
-                  flat: true,
+      child: GlassGroup(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              if (inSheet)
+                const SizedBox(width: 44)
+              else
+                leading ?? _back(context, w.commonBack),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: _label(context),
                 ),
-              )
-            else if (actions.isNotEmpty)
-              ...actions
-            else
-              const SizedBox(width: 44),
-          ],
+              ),
+              if (inSheet)
+                GlassSurface(
+                  child: circle(
+                    w.commonClose,
+                    Icons.close_rounded,
+                    () => Navigator.maybePop(context),
+                    flat: true,
+                  ),
+                )
+              else if (actions.isNotEmpty)
+                ...actions
+              else
+                const SizedBox(width: 44),
+            ],
+          ),
         ),
       ),
     );

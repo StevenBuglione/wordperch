@@ -383,10 +383,12 @@ On December 22, 2026 the owner decided that WordPerch may start Antigravity's vo
 
 **How WordPerch does it.** The unmodified program runs in the reader's container under a small [helper](../../../tools/dev/opencode/terminal), which gives it a terminal and a sound device. The helper stands on the program's `PATH` as `parec` and `paplay`, the standard Linux sound tools the program starts by itself. The program talks to Google itself, with its own sign-in. WordPerch never reads that sign-in or calls Google's voice service. The server and the helper hold no Antigravity code: the command, the program's words, the file names and the version are in the plugin's [`terminal`](../platform/harness-contract.md#a-program-that-talks-only-in-its-terminal) section.
 
+**Choosing the voice.** Google names nine voices: Fola, Arlo, Cleo, Finn, Gero, Lora, Neno, Olin and Tari. Fola is the default and the only one [Google describes](https://antigravity.google/docs/voice-mode/). WordPerch writes the picked one as `voice.voice` in the program's settings file before each conversation, the key in Google's [documentation](https://antigravity.google/docs/settings/) and [settings schema](https://antigravity.google/schemas/v1/settings.json). Without a pick that is Fola. Changing the voice in a call reopens the call with the same conversation, as it does for ChatGPT. The program can't read a sample aloud, so its voices have no play button. That the pinned version speaks in the picked voice is unproven until the owner makes a call.
+
 **Who may use it.** The server enforces this, not the screen.
 
-* It is off by default and separate from Antigravity chat. The owner turns it on under **AI programs and services › Live voice** in their server settings, after agreeing to the four points in the manifest. The first says that their voice goes to Google and that the words are saved in their chat. That is the only agreement: picking Antigravity afterwards in **Settings › AI & voice › Voice** selects it at once, with no second question.
-* The reader account that turned it on is the only one that can talk. Every other reader and administrator is refused. Turning it off, or signing out, ends a conversation that is running.
+* It is off by default and separate from Antigravity chat. Once the owner has connected Antigravity, **Settings › AI & voice › Voice** and the **Voice** page of a call list it as off, with **Turn on**. That shows the four points from the manifest and asks for agreement. If the owner's administrator session has ended, the phone asks for Face ID or the password, as **Your server** does. Then the voice choices open. The switch under **AI programs and services › Live voice** does the same and is where it's turned off. The first says that their voice goes to Google and that the words are saved in their chat. That is the only agreement: picking Antigravity afterwards in **Settings › AI & voice › Voice** selects it at once, with no second question.
+* The reader account that turned it on is the only one that can talk. Every other reader and administrator is refused, and isn't shown it. While it's off, it's listed only for an administrator whose own Antigravity account is connected. Turning it off, or signing out, ends a conversation that is running.
 * WordPerch has no stronger record of who owns the server than its administrator sessions. The first administrator to turn it on therefore holds it until it's turned off. If the ChatGPT operator is set, only that reader can turn it on.
 * One account has one conversation at a time, and chat waits until it ends.
 
@@ -395,24 +397,72 @@ On December 22, 2026 the owner decided that WordPerch may start Antigravity's vo
 * WordPerch keeps the program's default color.
 * The second page has "help improve Antigravity" **ticked** in advance. WordPerch asks the owner in the app instead, with the switch off, and links to Google's terms and privacy policy. It then makes the page match that answer. See [how it checks the page](../platform/harness-contract.md#a-question-the-vendor-asks).
 * The choice applies everywhere the owner uses Antigravity, and the app says so beside the switch. If the page doesn't appear, the account already has an answer, and the app says it's managed in their Google Antigravity settings.
-* Only the ticked page has been seen. How it looks unticked, how a selected button looks and what comes after it are unknown. If they differ from what WordPerch expects, voice doesn't start.
+* Both pages were recorded on December 24, 2026 from the real 1.5.29 in a sandbox, with no network and an invented sign-in. An empty box is `[ ]`. A selected button loses its brackets, turns to reverse colors and gets a `>` in front. After **Done** the program goes straight to its prompt and reports `idle`. A second start shows neither page.
+* Live mode also depends on settings Google sends after the sign-in. Without a network the program always answers "Live mode isn't available in this session." The first real call has to show whether the settings arrive before WordPerch types the command.
+* Without a network the program couldn't pass the choice on to Google, and still didn't ask again. Whether Google's side has the choice after a call that ends early is unproven.
 * Google documents no separate voice consent for the CLI. If one appears, it's an unknown screen and voice stops there.
 
-**Where this goes beyond the interfaces Google's terms name.** The terms permit "supported interfaces" and name ACP, headless mode, MCP servers, rules and hooks as examples. They don't mention any of these:
+**Where this goes beyond the interfaces Google's terms name.** The terms permit "supported interfaces" and name ACP, headless mode, MCP servers, rules and hooks as examples. They don't mention any of these except the hooks:
 
 | What WordPerch does | Why it's needed |
 | --- | --- |
-| Types `/voice live` and `/voice stop` into the terminal. No other text can be typed. | No other interface starts voice. |
+| Types `/voice live` into the terminal, and Escape to stop. No other text can be typed. | No other interface starts voice. |
 | Answers the color page and the terms page with Enter and arrow keys, as the owner chose in the app | No setting answers them, and nobody can reach the terminal. |
 | Reads the terminal's progress signal and three exact phrases from the screen | The documented status line doesn't say whether voice is on. |
 | Stands in for `parec` and `paplay`, so the sound comes from the reader's phone | The container has no sound card. |
-| Stands in for `sh`, only to receive the documented status line command | The container has no shell. |
+| Stands in for `sh`, only to answer the documented status line command and WordPerch's three hooks | The container has no shell. |
 | Marks the container's empty `/work` folder as trusted in the settings | The program would otherwise ask, and nobody can answer. |
-| Reads new lines from the program's own transcript file | It is the only text of the conversation. The status line names the file, but its fields aren't documented. |
+| Reads new lines from the program's own transcript file | It is the only text of the conversation. The status line names the file, but its fields aren't documented. In 1.5.29 it names a folder that doesn't exist, `.gemini/antigravity`, while the file is in `.gemini/antigravity-cli`. The helper looks in both. |
+| Reads one line of the program's own log, `cli.log`, before it starts voice | Nothing else says before the first question whether the hooks were loaded. |
 
-These parts use documented interfaces: the settings file, the status line, `AGY_CLI_OSC94`, MCP servers, permission rules and `GEMINI.md`. In its interactive mode the program has no switch to turn off telemetry for one run, as it has for ACP. The container's egress list leaves out the telemetry host.
+These parts use documented interfaces: the settings file, the status line, `AGY_CLI_OSC94`, MCP servers, hooks, permission rules and `GEMINI.md`. In its interactive mode the program has no switch to turn off telemetry for one run, as it has for ACP. The container's egress list leaves out the telemetry host.
 
-**Tools.** The interactive session gets the same WordPerch address, token, permission rules and book as a chat turn. `read_passage` gives it the passage on the reader's screen, so no book text is typed into the terminal. Offline, the signed-out program connected to the tools and listed them in interactive mode. Whether it calls them while talking is unproven.
+**Tools.** The interactive session gets the same WordPerch address, token, permission rules and book as a chat turn. `read_passage` gives it the passage on the reader's screen, so no book text is typed into the terminal.
+
+**Only WordPerch's tools run.** Typed chat answers each request to use a tool. A talk has nobody to answer, and in `strict` mode the program asks even for a tool that a rule allows. So a talk uses `request-review`, where the rule `mcp(wordperch/*)` is enough, and typed chat stays on `strict`. That mode would let some of the program's own tools run without asking, so the plugin adds three [hooks](https://antigravity.google/docs/hooks/):
+
+| Hook | What the helper does |
+| --- | --- |
+| Before each request to the model | Proves that hooks run, and logs `tools are guarded` once |
+| Before each tool | Allows the 27 WordPerch tools by their full names. Any other name is refused, including one nobody has heard of. The model is told to go on without it. |
+| After each tool | If a tool ran that isn't on the list, empties its result and ends the program |
+
+The program goes on with a tool when a hook fails, so WordPerch checks more than the answer:
+
+* The program's log must say that exactly one hook file was loaded in this run. Otherwise WordPerch doesn't press start.
+* If the helper can't be reached or takes over 3 seconds, the command that stands in for `sh` says no itself. The program waits 10.
+* If the transcript shows a tool call before any hook ran, the program is ended. That tool may already have run.
+* The plugin needs plugin API 2.5, so an older server, whose helper doesn't know the hooks, refuses it.
+* The rules that deny commands, files and web addresses are unchanged. They hold without a hook.
+* A prompt that appears anyway is refused with Escape, up to three times, until it's gone. Then the talk goes on. If it stays, the program is ended.
+
+When WordPerch can't hold the program to its tools, the app says so instead of "The connection dropped".
+
+On December 24, 2026 the real 1.5.29 was tried with these files in a sandbox, with no network, an invented sign-in and an invented model that asked for each tool:
+
+| Tool | Hook | Also held by |
+| --- | --- | --- |
+| WordPerch's 27 `mcp_wordperch_…` tools | Allowed. `read_passage` ran without a prompt. | Allow rule `mcp(wordperch/*)` |
+| `run_command`, in and outside its sandbox | Refused | Deny rules `command(*)`, `unsandboxed(*)` |
+| `read_file`, `write_file`, `edit_file` | Refused | The deny rules for files |
+| `search_web`, `schedule`, `manage_task`, `update_steps`, `send_message`, `invoke_subagent`, `define_subagent`, `manage_subagents`, `run_workflow`, `swarm`, `ask_question`, `list_resources`, `read_resource` | Refused | Nothing else. Some run without a prompt when the hook is missing. |
+| A tool of another MCP server | Refused | It would ask, which is refused |
+| `generate_image` | Not offered there, so not tried. Any unlisted name is refused. | Nothing else |
+
+With the hook file missing or broken, voice wasn't started and nothing was sent to the model. The model's requests came from typed questions, because voice needs Google. Whether the same holds in a spoken turn has to be seen in a call: the log then shows `tools are guarded` and `allowed mcp_wordperch_read_passage`.
+
+**What the chat shows.** In live mode the transcript doesn't hold the reader's words alone. For each question handed to the model, 1.5.29 writes its own instructions (with the first one), the conversation so far as `[time] user: "…"` and `[time] talker: "…"` lines, and settings. In a real call on December 24, 2026 plugin 1.1.4 showed all of that to the reader. Since 1.1.5 the plugin takes only the last `user:` line. Text in a wrapper it doesn't know, or with anything left that looks like a tag, isn't shown at all, and the same goes for the program's answers. Small talk that the voice answers by itself isn't in the chat, because the SDK takes one speaker from each line. If the program hands the same question over again before it has answered, it shows once.
+
+**How long an answer takes.** In a real call on plugin 1.1.4 the reader waited about 100 seconds: 41 before the first tool, 13 for writing a picture and 39 for the last reply. WordPerch's own tools took milliseconds. Since 1.1.6:
+
+- **Less thinking.** A conversation starts with `--effort low`. Offline, the real 1.5.29 kept the chosen model and changed only its level, for this run alone. It changed nothing for a model without a low level. Typed chats don't get the flag. The log's `model …` step names the model that really answered.
+- **Whole chapters.** 1.5.29 passes on at most 10,240 bytes of a tool result and cuts the middle out of a longer one. All text blocks of one result count together, but several calls in one step each have their own 10,240. The plugin names 10,100 as its limit, which leaves room for the two time lines the program adds. A chapter of 22,700 characters comes in three pieces and two steps: the first piece says where the others start. A recap can't replace it, because it holds only how each chapter opens and ends.
+- **Pictures only on request.** The program's voice speaks an answer when the agent's whole turn is over, so words can't come before a picture in the same turn. The agent is told to answer in words at once and to draw only when the reader asks to see something.
+- **What it's doing.** The voice says that it will look before the tools run. The SDK took the end of that sentence for the end of the answer, so the app dropped every later step. An answer now ends when the program has written it and finished speaking it, or when it rests without one.
+
+**When a question isn't heard.** In real calls on December 24, 2026 the program took some spoken questions for no turn at all. It has no setting for how long a silence ends a live turn. The only such length in 1.5.29 belongs to dictation. If the reader speaks and nothing comes of it for 8 seconds, the server logs `heard but no turn` and the app says "I didn't catch that. Say it again." The helper also left holes of up to 37 ms in a sentence that arrived unevenly. It now holds 80 ms of sound instead of 40, which left none with pieces up to 80 ms late. That was a real flaw, but nothing shows that it caused the missed turns.
+
+**Stopping never approves anything.** The program's permission prompts start on "Yes", so Enter allows whatever is asked for. On December 24, 2026 the real 1.5.29 was given a prompt for a shell command in a sandbox, with no network and an invented sign-in. Typing `/voice stop` and Enter approved it. Escape cancelled it, and the program then ended when it was told to quit. So the server replaces the plugin's `stop` key with Escape before the helper reads it, and drops every key but `start` that holds Enter. This also protects a program image built before the change. Two tests hold it: `no_key_after_the_start_can_confirm_what_the_program_asks` for the keys, and `TestAStopNeverApprovesAShellCommandTheProgramAsksFor` for a prompt that is open while the call ends.
 
 **What a new version could break.** The command, the two first pages, the three phrases, the status line's field names, the transcript's fields and the sound tools' names. The plugin accepts only the pinned version. If the program doesn't answer within 10 seconds, the conversation ends with a plain message.
 

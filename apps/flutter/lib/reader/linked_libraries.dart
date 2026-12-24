@@ -34,18 +34,15 @@ class LibraryAccounts extends StatelessWidget {
             FutureBuilder<VaultList>(
               future: primary,
               builder: (context, snapshot) {
-                final shownByPhone =
-                    displayOf(context).mobile &&
-                    !returnOnLink &&
-                    snapshot.data?.kavita != null;
+                final shownByPhone = displayOf(context).mobile && !returnOnLink;
                 if (snapshot.data?.acceptsKavita == true && !shownByPhone) {
                   return AccountGroup('Kavita', [
                     ListTile(
                       leading: const WpGlyph(Icons.key),
                       title: Text(
                         snapshot.data?.kavita == null
-                            ? 'Link Kavita'
-                            : 'Update Kavita sign-in',
+                            ? context.words.kavitaConnect
+                            : context.words.kavitaReconnect,
                       ),
                       trailing: const WpGlyph(Icons.chevron_right),
                       onTap: () async {
@@ -175,12 +172,13 @@ class _LinkFormState extends State<_LinkForm> {
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      text(widget.library.name, 22, bold: true),
+      text(widget.library.name, 22, bold: true, phone: PhoneText.lead),
       gap(10),
       text(
         context.words.clientYourReadingServerStoresThisKeyTo,
         16,
         color: muted,
+        phone: PhoneText.second,
       ),
       gap(16),
       TextField(

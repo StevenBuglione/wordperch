@@ -83,4 +83,6 @@ pub trait Choices<D: Db> {
     fn sent(db: &D::Conn, set: &str, copy: &Sent) -> Result<bool, D::Failure>;
     fn failed(db: &D::Conn, problem: Problem, now: i64) -> Result<(), D::Failure>;
     fn emptied(db: &D::Conn, former: &str) -> Result<(), D::Failure>;
+    fn restored(db: &D::Conn) -> Result<bool, D::Failure>;
+    fn lost(db: &D::Conn) -> Result<bool, D::Failure>;
 }

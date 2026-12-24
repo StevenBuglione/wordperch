@@ -36,7 +36,10 @@ class ProgramDetails extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: text(program.name, 23, bold: true)),
+        Semantics(
+          header: true,
+          child: text(program.name, 23, bold: true, phone: PhoneText.heading),
+        ),
         gap(4),
         text(program.use(w), PhoneType.heading, color: muted),
         gap(12),

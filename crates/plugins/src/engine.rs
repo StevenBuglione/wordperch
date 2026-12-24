@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use wasmtime::component::Component;
 use wasmtime::{Config, Engine};
 
 #[must_use]
@@ -17,23 +16,29 @@ pub fn engine() -> wasmtime::Result<Engine> {
     Engine::new(&config())
 }
 
-pub fn compile(engine: &Engine, bytes: &[u8]) -> wasmtime::Result<Component> {
-    Component::new(engine, bytes)
+pub fn ticking() -> wasmtime::Result<Engine> {
+    let engine = engine()?;
+    tick(&engine);
+    Ok(engine)
 }
 
 const EPOCH: Duration = Duration::from_millis(10);
 
-pub(crate) fn tick(engine: &Engine, name: &str) {
+fn tick(engine: &Engine) {
     let weak = engine.weak();
-    drop(std::thread::Builder::new().name(name.to_owned()).spawn(move || {
-        while let Some(engine) = weak.upgrade() {
-            engine.increment_epoch();
-            drop(engine);
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the epoch clock runs on a thread of its own, never on a runtime worker"
-            )]
-            std::thread::sleep(EPOCH);
-        }
-    }));
+    drop(
+        std::thread::Builder::new()
+            .name("plugin-epoch".to_owned())
+            .spawn(move || {
+                while let Some(engine) = weak.upgrade() {
+                    engine.increment_epoch();
+                    drop(engine);
+                    #[expect(
+                        clippy::disallowed_methods,
+                        reason = "the epoch clock runs on a thread of its own, never on a runtime worker"
+                    )]
+                    std::thread::sleep(EPOCH);
+                }
+            }),
+    );
 }

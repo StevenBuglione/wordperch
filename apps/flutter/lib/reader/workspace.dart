@@ -43,6 +43,8 @@ import 'lock/scope.dart';
 import 'mini_player.dart';
 import 'nested_phone_bar.dart';
 import 'notebook.dart';
+import 'notebook/doors.dart';
+import 'notebook/stage.dart';
 import 'notebook_views.dart';
 import 'notes/writing.dart';
 import 'player_pull.dart';
@@ -145,18 +147,18 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (mounted) setState(() {});
   }
 
+  void wrote() {
+    if (calling.value) changedSpot();
+  }
+
   final dockKey = GlobalKey();
   Destination? searchOrigin;
   bool sidebar = false;
   ChatHub? _hub;
-  ChatHub get hub => _hub ??= ChatHub(
-    context,
-    session,
-    resumes: true,
-    opened: rememberChat,
-    listening: listening,
-    read: read,
-  )..live.on.addListener(called);
+  ChatHub get hub => _hub ??=
+      ChatHub(context, session, resumes: true, opened: rememberChat, read: read)
+        ..live.on.addListener(called)
+        ..desk.writing.addListener(wrote);
   ChatRooms? _rooms;
   ChatRooms get rooms => _rooms ??= ChatRooms(hub.desk);
 
@@ -179,11 +181,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         (!again || showingHistory || newChatOn(context))) {
       return composeChat();
     }
-    if (newChat && next == Destination.ask && again && !showingHistory) {
+    if (next == Destination.ask && again && !showingHistory) {
       hub.desk.writing.value = true;
       return;
     }
     if (again && !search.searching) {
+      if (next == Destination.notebook && notebookFront()) return;
       if (climbs) climb(context);
       return;
     }
@@ -192,6 +195,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     } else {
       tab(next);
     }
+  }
+
+  bool notebookFront() {
+    if (!pagedNotes) return false;
+    final deep = olderNotes || highlights;
+    if (deep) showOlderNotes(false);
+    return notebookStage.currentState?.front() == true || deep;
   }
 
   void showNavigation(BuildContext source, {VoidCallback? leave}) {
@@ -270,8 +280,40 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   ReaderLocation? removedBook;
   bool inspectingNote = false, notebookBusy = false;
   final notebookKey = GlobalKey<NotebookPageState>();
+  final notebookStage = GlobalKey<NotebookStageState>();
+  bool olderNotes = false;
+  bool get pagedNotes => displayOf(context).mobile && !session.api.isDisplay;
+  bool wasPaged = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final paged = pagedNotes;
+    if (paged && !wasPaged && notebookKey.currentState?.expanded == true) {
+      olderNotes = true;
+    }
+    wasPaged = paged;
+  }
+
+  void showOlderNotes(bool show) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      olderNotes = show;
+      if (!show) highlights = inspectingNote = notebookBusy = false;
+    });
+    routes?.root(address(Destination.notebook));
+  }
+
+  void openKeptNote(String id) {
+    showOlderNotes(true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(notebookKey.currentState?.show(id));
+    });
+  }
+
   void openStudyNote({bool due = false, SavedTarget? saved}) {
     setHighlights(false);
+    setState(() => olderNotes = due || saved != null);
     tab(Destination.notebook);
     if (!due && saved == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -550,6 +592,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.readingSpot.removeListener(changedSpot);
     _rooms?.dispose();
     _hub?.live.on.removeListener(called);
+    _hub?.desk.writing.removeListener(wrote);
     _hub?.dispose();
     calling.dispose();
     listening.dispose();
@@ -615,7 +658,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   bool get inChats => selected == Destination.ask && newChatOn(context);
 
   ShelfPlayer? shelfPlayer(BuildContext c, {GlobalKey? key}) {
-    if (_hub?.live case final live? when calling.value && !inChats) {
+    if (_hub?.live case final live?
+        when calling.value && !(inChats && hub.desk.writing.value)) {
       return CallStrip(session, live, key: key);
     }
     final item = listening.visibleItem;
@@ -979,7 +1023,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           history: showingHistory,
           toggleHistory: showHistory,
           back: back,
-          models: () => unawaited(hub.models()),
+          models: (button) => unawaited(hub.models(button)),
           playing: switch (listening.item) {
             null => null,
             final item => ListeningCapsule(
@@ -999,54 +1043,92 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       toggleHistory: showHistory,
       onThread: rememberChat,
       open: openChat,
-      activityButton: displayOf(context).mobile || displayOf(context).narrow
+      activityButton: displayOf(context).narrow
           ? ActivityButton(session, openChat)
           : null,
     ),
-    Destination.notebook => NotebookViews(
-      highlightsFocus: session.api.isDisplay ? highlightsFocus : null,
-      highlights: highlights,
-      create: session.api.isDisplay
-          ? null
-          : () => notebookKey.currentState?.createNote(),
-      inspect: inspectingNote && !highlights,
-      switchTo: setHighlights,
-      child: highlights
-          ? HighlightView(session, openHighlight, key: highlightView)
-          : NotebookPage(
-              session,
-              read: read,
-              key: notebookKey,
-              inspect: (value) {
-                if (mounted && value != inspectingNote) {
-                  setState(() => inspectingNote = value);
-                }
-              },
-              busy: (value) {
-                if (mounted && value != notebookBusy) {
-                  setState(() => notebookBusy = value);
-                }
-              },
-              library: () => tab(Destination.library),
-              hasBook: lastBook != null,
-              details: open,
-              visit: (book, href, quote) => read(
-                book,
-                href,
-                quote != null &&
-                        (session.api.isDisplay || phoneWriting(context))
-                    ? ReaderCitation(book.id, href, quote)
+    Destination.notebook =>
+      pagedNotes
+          ? NotebookStage(
+              NotesDoors(
+                session: session,
+                visit: visitPassage,
+                ask: widget.reader.canAsk
+                    ? (book, question) => unawaited(
+                        openChat(
+                          null,
+                          book: book,
+                          question: question,
+                          askNow: question != null,
+                        ),
+                      )
+                    : null,
+                library: () => tab(Destination.library),
+                live: widget.reader.canAsk && newChatOn(context)
+                    ? hub.live
                     : null,
               ),
-              ask: (book, question) => openChat(
-                null,
-                book: book,
-                question: question,
-                askNow: question != null,
-              ),
-            ),
-    ),
+              active: selected == Destination.notebook,
+              older: olderNotes || highlights,
+              showOlder: showOlderNotes,
+              openNote: openKeptNote,
+              notes: notebookViews(context),
+              key: notebookStage,
+            )
+          : notebookViews(context),
   };
+
+  void visitPassage(CatalogBook book, String href, String? quote) => unawaited(
+    read(
+      book,
+      href,
+      quote != null && (session.api.isDisplay || phoneWriting(context))
+          ? ReaderCitation(book.id, href, quote)
+          : null,
+    ),
+  );
+
+  Widget notebookViews(BuildContext context) => NotebookViews(
+    highlightsFocus: session.api.isDisplay ? highlightsFocus : null,
+    highlights: highlights,
+    create: session.api.isDisplay || notebookBusy
+        ? null
+        : () => notebookKey.currentState?.createNote(),
+    inspect: inspectingNote && !highlights,
+    switchTo: (value) {
+      olderNotes = pagedNotes;
+      setHighlights(value);
+    },
+    leave: pagedNotes ? () => showOlderNotes(false) : null,
+    child: highlights
+        ? HighlightView(session, openHighlight, key: highlightView)
+        : NotebookPage(
+            session,
+            read: read,
+            key: notebookKey,
+            inspect: (value) {
+              if (mounted && value != inspectingNote) {
+                setState(() => inspectingNote = value);
+              }
+            },
+            busy: (value) {
+              if (mounted && value != notebookBusy) {
+                setState(() => notebookBusy = value);
+              }
+            },
+            library: () => tab(Destination.library),
+            hasBook: lastBook != null,
+            details: open,
+            visit: visitPassage,
+            ask: (book, question) => openChat(
+              null,
+              book: book,
+              question: question,
+              askNow: question != null,
+            ),
+          ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
@@ -1093,9 +1175,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     final account = AccountBadge(
       widget.reader.name,
       profile,
-      unread: d.mobile ? session.account.unread : null,
+      unread: d.mobile ? session.attention : null,
     );
-    final activity = ActivityButton(session, openChat);
+    final activity = d.mobile
+        ? const SizedBox.shrink()
+        : ActivityButton(session, openChat);
     final body = IndexedStack(
       key: pageStack,
       index: selected.index,
@@ -1110,20 +1194,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           ),
       ],
     );
-    final side =
-        d.mobile &&
-            !d.short &&
-            selected == Destination.notebook &&
-            !highlights &&
-            !notebookBusy &&
-            !session.api.isDisplay
-        ? (
-            title: context.words.notesNewNote,
-            icon: Icons.edit_square,
-            open: () => unawaited(notebookKey.currentState?.createNote()),
-            selected: false,
-          )
-        : null;
     final frame = WorkspaceFrame(
       homeScroll: homeScroll,
       session: session,
@@ -1145,39 +1215,16 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       toggleSidebar: () => setState(() => sidebar = !sidebar),
       player: player?.atCollapse,
       back: back,
-      side: side,
       chatBar: chats && newChatOn(context)
           ? (dock) => ListenableBuilder(
               listenable: Listenable.merge([rooms, hub.desk, calling]),
               builder: (context, _) => ChatDock(
                 hub.desk,
-                player: player?.atCollapse,
-                side: side,
                 active: selected == Destination.ask,
-                labels: prefs.enabled('labels'),
                 safeBottom: widget.safeBottom,
                 dock: dock,
                 talk: hub.talk,
                 live: hub.live,
-                tabs: [
-                  for (final item in Destination.visible(
-                    prefs,
-                    phone: true,
-                    chats: chats,
-                  ))
-                    (
-                      title: item.title(context.words),
-                      icon: item.icon,
-                      open: () => selectTab(item),
-                      selected: item == Destination.ask,
-                    ),
-                  (
-                    title: context.words.appTabSearch,
-                    icon: Icons.search,
-                    open: findBooks,
-                    selected: false,
-                  ),
-                ],
               ),
             )
           : null,
@@ -1214,7 +1261,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       return;
     }
     if (selected == Destination.notebook &&
-        notebookKey.currentState?.back() == true) {
+        (notebookKey.currentState?.back() == true ||
+            notebookStage.currentState?.back() == true)) {
       return;
     }
     tab(Destination.home);

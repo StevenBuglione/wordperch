@@ -184,6 +184,7 @@ class PhonePrintFrame extends StatelessWidget {
                                   '${p.page + 1} / $pages',
                                   14,
                                   weight: FontWeight.w600,
+                                  phone: PhoneText.second,
                                 ),
                               ),
                             ),

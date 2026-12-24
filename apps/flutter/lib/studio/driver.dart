@@ -7,12 +7,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/chat_answer.dart';
 import '../domain/study_shortcuts.dart';
+import '../domain/text_anchor.dart';
 import '../reader/annotation_editor.dart';
 import '../reader/book_material.dart';
 import '../reader/chat/composer.dart';
 import '../reader/chat/message.dart';
 import '../reader/chat/phone_passage.dart';
 import '../reader/collection_page.dart';
+import '../reader/composer/hub.dart';
 import '../reader/composer/turns.dart';
 import '../reader/focus/appearance_controls.dart';
 import '../reader/focus/pace_ruler.dart';
@@ -21,10 +23,12 @@ import '../reader/focus/remote_key.dart';
 import '../reader/focus/speed.dart';
 import '../reader/focus/stage.dart';
 import '../reader/listen_view.dart';
+import '../reader/live/stage.dart';
 import '../reader/mini_player.dart';
 import '../reader/note_list.dart';
 import '../reader/notes/detail.dart';
 import '../reader/page_body.dart';
+import '../reader/page_controls.dart';
 import '../reader/phone_print_frame.dart';
 import '../reader/player_pull.dart';
 import '../reader/printed_reader.dart';
@@ -103,6 +107,11 @@ class Driver {
         final part = switch (label) {
           _ when label.startsWith('Choose a model, ') => '@model',
           _ when label.startsWith('Cited passage, ') => '@cited',
+          _ when label.startsWith('All highlights and notes. ') =>
+            '@olderNotes',
+          'The River Gate, journal' => '@journal',
+          _ when label.startsWith('Why Mara trusts the map. ') => '@notePage',
+          _ when label.startsWith('Everything about tides. ') => '@longPage',
           _ when label.startsWith('The missing bridge, ') => '@bridgeChat',
           _ when label.startsWith('Quiz me on ') => '@quizStarter',
           _ when label == 'Choose a book' || label.endsWith(', Another book') =>
@@ -136,6 +145,9 @@ class Driver {
         if (w.talk.simulated) found['@simulatedVoice'] = e;
         if (w.talk.canType) found['@voiceTurn${w.talk.lines.length}'] = e;
       }
+      if (w is ChatRoute) found['@bookChat'] = e;
+      if (w is PageControls && w.expanded) found['@bars'] = e;
+      if (w is LiveStage) found['@call'] = e;
       if (w is AnnotationEditor) found['@annotation'] = e;
       if (w is ManuscriptView) found['@manuscript'] = e;
       if (w is NoteList) found['@notebook'] = e;
@@ -211,6 +223,20 @@ class Driver {
   }
 
   Future<void> _tap(String label) async {
+    if (const {'Display', 'X-Ray', 'Talk'}.contains(label)) {
+      final hidden = !controls.containsKey(label);
+      if (hidden &&
+          preset(display()).mobile &&
+          controls.containsKey('@page') &&
+          !controls.containsKey('More')) {
+        await perform('@center', 'More');
+      }
+      if (hidden && controls.containsKey('More')) {
+        await _tap('More');
+        await _wait(label);
+        await Future<void>.delayed(const Duration(milliseconds: 360));
+      }
+    }
     for (var attempt = 0; attempt < 12; attempt++) {
       final point = await _reach(label);
       if (point != null) return _tapPoint(point);
@@ -316,17 +342,33 @@ class Driver {
       throw StateError('Choose a personal display to edit notes.');
     }
     final (_, action, expect) = journeys[name]![index];
+    if (preset(display()).mobile && privateJourneys.contains(name)) {
+      final (own, then) = phonePassageNote[index] ?? (action, expect);
+      return perform(own, then);
+    }
     await perform(action, expect);
   }
 
-  Future<void> explainSelection() async {
+  static const _picked =
+      'Only the river had changed. It was wider now, and the little bridge had gone.';
+
+  Future<(PageBody, ReadRange)> _selection() async {
     final body = (await _wait('@page')).widget as PageBody;
-    const line =
-        'Only the river had changed. It was wider now, and the little bridge had gone.';
-    final at = body.reader.text.indexOf(line);
-    if (at < 0 || body.ask == null) throw StateError('Missing passage');
+    final at = body.reader.text.indexOf(_picked);
+    if (at < 0) throw StateError('Missing passage');
     _recording?.begin();
-    body.ask!(line, true, (start: at, end: at + line.length));
+    return (body, (start: at, end: at + _picked.length));
+  }
+
+  Future<void> explainSelection() async {
+    final (body, range) = await _selection();
+    if (body.ask == null) throw StateError('Missing passage');
+    body.ask!(_picked, true, range);
+  }
+
+  Future<void> noteSelection() async {
+    final (body, range) = await _selection();
+    body.note(range);
   }
 
   Future<void> _guideReady() async {
@@ -341,6 +383,19 @@ class Driver {
       throw StateError('Listening guide left the screen');
     }
     await WidgetsBinding.instance.endOfFrame;
+  }
+
+  Future<void> _openOlderNotesFor(String action) async {
+    await _wait('@olderNotes|$action');
+    if (controls.containsKey('@olderNotes')) await _olderNotes();
+  }
+
+  Future<void> _olderNotes() async {
+    await _wait('@olderNotes');
+    await _settled();
+    await _tap('@olderNotes');
+    await _wait('@notebook');
+    await _settled();
   }
 
   Future<void> prepare(String scene) async {
@@ -359,6 +414,11 @@ class Driver {
       if (tv) return;
       await _wait('@page');
       await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (preset(display()).mobile) {
+        await (scene == 'passageDraft' ? noteSelection() : explainSelection());
+        await _wait(scene == 'passageDraft' ? '@annotation' : '@bookChat');
+        return;
+      }
       await explainSelection();
       await _wait('Selected passage');
       await Future<void>.delayed(const Duration(milliseconds: 640));
@@ -430,6 +490,28 @@ class Driver {
       }
       return;
     }
+    if (const {'journal', 'notePage', 'notePageLong'}.contains(scene)) {
+      if (!preset(display()).mobile) return;
+      await _wait('@journal');
+      await _settled();
+      if (scene == 'notePageLong') {
+        final size = MediaQuery.sizeOf(canvas.currentContext!);
+        for (var i = 0; i < 6 && !controls.containsKey('@longPage'); i++) {
+          await drag(Offset(size.width / 2, size.height * .66), -420);
+          await _settled();
+        }
+        return _tap('@longPage');
+      }
+      await _tap('@journal');
+      if (scene == 'journal') return;
+      await _wait('@notePage');
+      await _settled();
+      return _tap('@notePage');
+    }
+    if (const {'notesOlder', 'note', 'editor'}.contains(scene) &&
+        preset(display()).mobile) {
+      await _olderNotes();
+    }
     if (scene == 'note' || scene == 'editor') {
       await step('Revisit a note', 1);
       if (scene == 'editor' && !tv) {
@@ -465,6 +547,10 @@ class Driver {
     if (target.isNotEmpty) {
       await _tap(target);
       await Future<void>.delayed(const Duration(milliseconds: 430));
+      if (preset(display()).mobile) {
+        if (scene == 'askPane') await _wait('@bookChat');
+        if (scene == 'talk') await _wait('@call');
+      }
       if (scene == 'person') await _tap('text:Mara');
     }
   }
@@ -481,6 +567,9 @@ class Driver {
       _recording?.begin();
     }
     switch (action) {
+      case _ when expect == '@notebook' && preset(display()).mobile:
+        await _tap(action);
+        await _olderNotes();
       case '@practice':
         final stage = (await _wait('@paused')).widget as FocusStage;
         final at = stage.r.text.indexOf('extraordinary');
@@ -574,9 +663,9 @@ class Driver {
           await _write(followUpDraft);
         }
       case '@keepModel' when !_asking:
-        await _tap('text:Reading companion');
+        await _tap('text:Verse');
       case '@resumeDraft':
-        await _tap(_asking ? 'Close' : 'Write a question');
+        await _tap(_asking ? 'Close' : 'text:New chat');
       case '@followUp' when !tv:
         final composer = await _wait('@questionComposer');
         _recording?.begin();
@@ -765,10 +854,14 @@ class Driver {
           }
         }
       case '@center'
-          when controls.containsKey('@page') && controls.containsKey(expect):
+          when controls.containsKey('@bars') && controls.containsKey(expect):
         break;
       case '@center':
         await _tap('@focus|@page');
+      case '@note' when !tv:
+        await noteSelection();
+      case '@stay':
+        break;
       case '@start':
         await _wait('@art');
       default:
@@ -939,9 +1032,6 @@ class Driver {
           (step) => step.$1 == parts.last,
         );
         await perform(step.$3, step.$4);
-        if (step.$1 == 'listen' || step.$1 == 'reopen') {
-          await _wait('@restoreQuestion');
-        }
       case 'phoneJourney':
       case 'catalogueReview':
       case 'discoveryReview':
@@ -955,6 +1045,10 @@ class Driver {
       case 'passageReview':
         if (!_readerTours) {
           throw StateError('Select a phone, tablet or wide browser layout');
+        }
+        if (preset(display()).mobile &&
+            const {'questionReview', 'voiceReview'}.contains(parts.first)) {
+          throw StateError('Select a tablet or wide browser layout');
         }
         final plan = switch (parts.first) {
           'phoneJourney' => phoneJourney,
@@ -1033,7 +1127,7 @@ class Driver {
         final (action, expected) = switch (parts.last) {
           'books' => ('@book', 'Catch me up'),
           'prompt' => ('@draftQuestion', 'Send'),
-          'models' => ('@model', 'text:Swift'),
+          'models' => ('@model', 'text:Swift|text:More from Studio'),
           'resume' => ('@keepModel', 'Send'),
           'history' => ('All chats', 'text:Chats'),
           'return' => ('@resumeDraft', 'Send'),
@@ -1044,6 +1138,7 @@ class Driver {
         if (!_readerTours) {
           throw StateError('Select a phone, tablet or wide browser layout');
         }
+        if (controls.containsKey('@olderNotes')) await _olderNotes();
         final (action, expected) = switch (parts.last) {
           'practice' => ('Practice', 'Reveal answer'),
           'reveal' => ('Reveal answer', 'Try again'),
@@ -1072,6 +1167,7 @@ class Driver {
           'cancel' => ('Cancel', 'text:Recent Notes'),
           _ => throw StateError('Unknown notebook action'),
         };
+        await _openOlderNotesFor(action);
         await perform(action, expected);
       case 'contents':
         final (action, expected) = switch (parts.last) {

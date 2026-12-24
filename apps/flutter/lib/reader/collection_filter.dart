@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/faded_glass.dart';
+import '../ui/hint_ink.dart';
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 
@@ -41,7 +43,7 @@ class PhoneCollectionFilter extends StatelessWidget {
             minWidth: 44,
           ),
           hintText: context.words.clientFindATitle,
-          hintStyle: type(17, color: tones.coverCaption, tracking: -.32),
+          hintStyle: type(17, color: hintInk(context), tracking: -.32),
           isDense: true,
           contentPadding: const EdgeInsetsDirectional.fromSTEB(0, 10, 16, 10),
           filled: true,
@@ -112,10 +114,10 @@ class ReturnToFilter extends StatelessWidget {
             excluding: !visible,
             child: IgnorePointer(
               ignoring: !visible,
-              child: AnimatedOpacity(
+              child: FadedGlass.towards(
+                visible ? 1 : 0,
                 duration: motion(context, 160),
-                opacity: visible ? 1 : 0,
-                child: child,
+                child: child!,
               ),
             ),
           );

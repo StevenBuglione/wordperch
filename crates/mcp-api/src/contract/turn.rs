@@ -28,6 +28,7 @@ fn asked(turn: &str) -> TurnFor {
         spoken: false,
         acts: false,
         chats: false,
+        result_bytes: None,
     }
 }
 
@@ -89,6 +90,7 @@ where
         spoken: false,
         acts: false,
         chats: false,
+        result_bytes: None,
         budget: TurnBudget::default(),
         listener: quiet(),
         expires: Instant::now(),
@@ -97,6 +99,7 @@ where
         chars: AtomicI32::new(0),
         whole_chars: AtomicI32::new(0),
         revoked: AtomicBool::new(false),
+        desk: Mutex::default(),
     });
     tokens.grants().insert(turn_token_digest(expired), Arc::clone(&lapsed));
     assert!(!lapsed.live());

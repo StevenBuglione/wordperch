@@ -138,7 +138,7 @@ class _DevicesPage extends State<DevicesPage> {
           child: ListView(
             padding: const EdgeInsets.all(22),
             children: [
-              text(w.clientConnectTV, 26, book: true),
+              text(w.clientConnectTV, 26, book: true, phone: PhoneText.heading),
               gap(16),
               input,
               gap(12),

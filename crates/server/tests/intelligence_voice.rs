@@ -97,7 +97,12 @@ async fn a_spoken_question_is_heard_answered_and_ends_with_a_receipt() {
     assert_eq!(start["threadId"], THREAD);
     assert_eq!(start["outputModality"], "audio");
     assert_eq!(start["clientManagedHandoffs"], false);
-    assert_eq!(start["prompt"], voice::instructions(&[], true));
+    assert_eq!(start["prompt"], voice::instructions(&[], true, "en"));
+    let told = start["prompt"].as_str().unwrap();
+    assert!(
+        told.contains("so speak English until they use another language"),
+        "{told}"
+    );
     let context = format!("The reader is reading The Lighthouse. The passage they have read up to:\n\n{PASSAGE}");
     assert_eq!(start["initialItems"], json!([{"role": "developer", "text": context}]));
     let audio = &sent[5]["params"]["audio"];
@@ -250,6 +255,7 @@ async fn a_window_closes_unheard_and_a_quiet_session_ends() {
         max: 60,
         idle: 3,
         listen: 1,
+        recheck: 10,
     };
     let mut device = world.talk("ann", limits).await;
     assert_eq!(device.json().await, json!({"type": "connected"}));

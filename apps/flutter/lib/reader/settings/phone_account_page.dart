@@ -7,9 +7,9 @@ import '../../data/reader_grants.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../domain/settings_map.dart';
 import '../../kit.dart';
-import '../account_enrollment.dart';
 import '../connections/automations.dart';
 import '../connections/grants.dart';
+import '../finish_account.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../lock/app_lock_page.dart';
@@ -19,6 +19,7 @@ import '../primary_bar.dart';
 import '../provider_sign_in.dart';
 import '../reader_exit.dart';
 import '../session_host.dart';
+import 'choose_password.dart';
 import 'heading.dart';
 import 'phone_data.dart';
 import 'phone_rows.dart';
@@ -36,6 +37,11 @@ class PhoneAccountPage extends StatelessWidget {
     ),
   );
 
+  Future<void> _finish(BuildContext context) async {
+    final made = await finishAccount(context, session.api, session.reader);
+    if (made && context.mounted) SessionHost.finish(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = context.words;
@@ -43,6 +49,18 @@ class PhoneAccountPage extends StatelessWidget {
     final account = session.reader.wordPerchAccount;
     final online = !session.offline;
     final protection = [
+      if (online && account)
+        PhoneRow(
+          w.settingsPassword,
+          key: const ValueKey(PhoneSetting.password),
+          onTap: () => unawaited(
+            choosePassword(
+              context,
+              session.access,
+              session.reader.username ?? name,
+            ),
+          ),
+        ),
       if (online && account && WordPerchAccounts(session.api).passkeys)
         PhoneRow(
           w.phonePasskeys,
@@ -60,15 +78,26 @@ class PhoneAccountPage extends StatelessWidget {
           children: [
             ExcludeSemantics(child: AccountPortrait(name, 86)),
             const SizedBox(height: 10),
-            text(name, 27, bold: true, tracking: -.5, align: TextAlign.center),
+            text(
+              name,
+              27,
+              bold: true,
+              tracking: -.5,
+              align: TextAlign.center,
+              phone: PhoneText.title,
+            ),
             text(
               switch (session.reader.username) {
-                final username? => w.accountSignsInAs(username),
+                final username?
+                    when username.toLowerCase() != name.trim().toLowerCase() =>
+                  w.accountSignsInAs(username),
+                _? => w.accountKind,
                 null => w.clientReadingAccount,
               },
               18,
               color: muted,
               align: TextAlign.center,
+              phone: PhoneText.body,
             ),
           ],
         ),
@@ -78,23 +107,14 @@ class PhoneAccountPage extends StatelessWidget {
           session.access,
           key: const ValueKey(PhoneSetting.providerSignIn),
         ),
-      if (online && !account)
-        FutureBuilder<bool>(
-          future: session.localAccounts,
-          builder: (context, snapshot) => snapshot.data == true
-              ? PhoneGroup([
-                  PhoneRow(
-                    w.phoneAddSignIn,
-                    key: const ValueKey(PhoneSetting.addSignIn),
-                    onTap: () => openEnrollment(
-                      context,
-                      session.access,
-                      EnrollmentKind.upgrade,
-                    ),
-                  ),
-                ])
-              : const SizedBox.shrink(),
-        ),
+      if (online && session.reader.finishAccount)
+        PhoneGroup([
+          PhoneRow(
+            w.finishAccountTitle,
+            key: const ValueKey(PhoneSetting.addSignIn),
+            onTap: () => unawaited(_finish(context)),
+          ),
+        ]),
       if (protection.isNotEmpty) PhoneGroup(protection),
       if (online)
         PhoneGroup([

@@ -145,11 +145,12 @@ pub(super) fn adding_fonts(cx: &Context<'_>) -> anyhow::Result<()> {
         "untrusted_origin",
     )?;
     refused(
-        &add_font(cx, As::Nobody, "", &large, &[NO_ORIGIN])?,
+        &add_font(cx, cx.reader(), "", &large, &[NO_ORIGIN])?,
         403,
         "untrusted_origin",
     )?;
-    refused(&add_font(cx, As::Nobody, "", &large, &[])?, 413, "font_too_large")?;
+    refused(&add_font(cx, cx.reader(), "", &large, &[])?, 413, "font_too_large")?;
+    refused(&add_font(cx, As::Nobody, "", &large, &[])?, 401, "sign_in_required")?;
     for who in [
         As::Nobody,
         As::Cookie("wordperch-reader=forged"),

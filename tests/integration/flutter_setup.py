@@ -7,9 +7,10 @@ import re
 import subprocess
 import time
 
-from playwright.sync_api import sync_playwright, expect
+from browser import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, focus_field
+from flutter_reader import accessible, button, click, focus_field, note_errors
+from kavita_contract import PASSPHRASE
 from intelligence_demo import ComparisonBooks, fixture_server, sample_publication, stop, wait_for_server
 
 
@@ -36,7 +37,7 @@ def verify(browser, width, height):
         page = browser.new_page(viewport={"width": width, "height": height})
         page.set_default_timeout(9500)
         errors = []
-        page.on("pageerror", lambda e: errors.append(type(e).__name__))
+        note_errors(page.context, wp.origin, errors)
 
         def enter(label, value):
             page.get_by_role("textbox", name=label, exact=True).click()
@@ -53,18 +54,28 @@ def verify(browser, width, height):
             enter("Your name", "Sample")
             enter("Server code", claim)
             click(page, "Claim this server")
+            page.get_by_role("heading", name="Create your account", exact=True).wait_for()
+            assert "Kavita" not in page.locator("body").aria_snapshot(), "setup named a library before the account"
+            click(page, "Create account")
+            enter("Username", "Sample")
+            enter("New password", PASSPHRASE)
+            click(page, "Continue")
+            page.get_by_role("heading", name="Save your password and code", exact=True).wait_for()
+            click(page, "I’ve saved them")
             expect(button(page, "Connect your library")).to_be_visible()
             enter("Kavita address", address)
             enter("Administrator Auth Key", "synthetic-reader")
             click(page, "Connect your library")
+            click(page, "Install and continue")
             click(page, "Continue")
             expect(button(page, "Make an invitation")).to_be_visible()
             click(page, "Skip for now")
-            expect(button(page, "Start reading")).to_be_visible()
+            expect(button(page, "Open library")).to_be_visible()
+            kavita = page.evaluate("async () => (await (await fetch('/api/v2/me')).json()).libraryAvailable !== false")
+            assert kavita is True, "setup left its owner's own shelves without the library it connected"
             page.reload()
             accessible(page)
-            expect(button(page, "Sign in to read")).to_be_visible()
-            expect(button(page, "Start reading")).to_have_count(0)
+            expect(button(page, "Open library")).to_be_visible()
             click(page, "Skip for now")
             click(page, "Resume")
             expect(button(page, "Make an invitation")).to_be_visible()
@@ -89,7 +100,6 @@ def printed_link(log, process):
 def verify_phone(browser, screens=None, text=1):
     with fixture_server() as (tmp, _, server, _, env, wp):
         env.pop("WORDPERCH_KAVITA_URL")
-        env.pop("WORDPERCH_ALLOW_READER_ADMISSION")
         key = Path(env["WORDPERCH_KEY_FILE"])
         log = tmp / "server.log"
         with log.open("w") as output:
@@ -102,7 +112,7 @@ def verify_phone(browser, screens=None, text=1):
                                  f"document.documentElement.style.fontSize = '{16 * text}px')")
         page.set_default_timeout(15000)
         errors = []
-        page.on("pageerror", lambda e: errors.append(type(e).__name__))
+        note_errors(page.context, wp.origin, errors)
         count = 0
 
         def shot(name):
@@ -146,9 +156,9 @@ def verify_phone(browser, screens=None, text=1):
             shot("password-too-short")
             enter("Password", " synthetic words only")
             click(page, "Continue")
-            heading("Save your recovery code")
+            heading("Save your password and code")
             shot("recovery-code")
-            click(page, "I’ve saved my code")
+            click(page, "I’ve saved them")
 
             heading("Find your books")
             shot("find-your-books")
@@ -235,7 +245,7 @@ def verify_missing_key(browser, screens=None):
                 page.keyboard.insert_text(value)
                 page.wait_for_timeout(180)
             click(page, "Continue")
-            click(page, "I’ve saved my code")
+            click(page, "I’ve saved them")
             page.get_by_text("couldn’t save the key").first.wait_for()
             if screens:
                 page.wait_for_timeout(500)

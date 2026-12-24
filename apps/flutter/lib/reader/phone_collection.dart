@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/riding_title.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'components.dart';
@@ -74,7 +75,7 @@ bool compactByline(BuildContext context, CollectionDetail group) {
   final title = TextPainter(
     text: TextSpan(
       text: group.name,
-      style: type(22, book: true, weight: FontWeight.w700),
+      style: type(17, weight: FontWeight.w600),
     ),
     textScaler: MediaQuery.textScalerOf(context),
     textDirection: Directionality.of(context),
@@ -129,19 +130,20 @@ class PhoneCollectionHeading extends StatelessWidget {
         if (!byline)
           Semantics(
             header: true,
-            child: text(
-              group.name,
-              roomy
-                  ? 32
-                  : across
-                  ? 27
-                  : series
-                  ? 28
-                  : 34,
-              book: portrait,
-              weight: FontWeight.w700,
-              tracking: portrait ? -.4 : -.95,
-              align: alignment,
+            child: LargeTitle(
+              text(
+                group.name,
+                roomy
+                    ? 28
+                    : across
+                    ? 28
+                    : series
+                    ? 28
+                    : 34,
+                weight: FontWeight.w700,
+                tracking: portrait ? -.85 : -.95,
+                align: alignment,
+              ),
             ),
           ),
         if (group.author case final String writer)
@@ -260,7 +262,7 @@ class PhoneCollectionHeading extends StatelessWidget {
           ],
           if (group.summary case final String about when about.isNotEmpty) ...[
             gap(18),
-            text(about, 19, book: true, height: 1.45),
+            text(about, 19, book: true, height: 1.45, phone: PhoneText.body),
           ],
         ],
       ),
@@ -383,7 +385,7 @@ class _Continue extends StatelessWidget {
               children: [
                 text(
                   book.title,
-                  series ? 18 : 21,
+                  series ? 17 : 20,
                   weight: FontWeight.w600,
                   tracking: -.45,
                   lines: 2,
@@ -403,7 +405,7 @@ class _Continue extends StatelessWidget {
         series
             ? GlassSurface(
                 overArtwork: true,
-                radius: 28,
+                radius: UiCorner.menu,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     vertical: 10,

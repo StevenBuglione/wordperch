@@ -7,11 +7,13 @@ import '../../data/marketplace.dart';
 import '../../ui/wp_glyph.dart';
 import '../admin/agent_downloads.dart';
 import '../admin/common.dart';
-import '../admin/decision.dart';
+import '../admin/decision_sheet.dart';
 import '../admin/plugin_folders.dart';
 import '../admin/plugins.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
+import 'custom_plugins_page.dart';
 import 'live.dart';
 import 'parts.dart';
 import 'progress.dart';
@@ -87,17 +89,29 @@ class _PluginItemPageState extends State<PluginItemPage> {
     LiveState<MarketplaceItem> live,
   ) async {
     final w = context.words;
-    final everything = await ownerDecision(
+    final keeps = item.isAi || item.keeps == true;
+    final choice = await showRemoval(
       context,
       w.marketRemoveTitle(item.name_),
-      item.isAi ? w.marketRemoveAi : w.marketRemovePlain,
-      item.isAi ? w.marketRemoveDelete : w.marketRemoveDeleteData,
-      alternative: item.isAi ? w.marketRemoveKeep : w.marketRemoveKeepData,
-      destructive: true,
+      [
+        ?item.stops,
+        if (!item.isAi) w.marketRemoveTakes,
+        if (keeps) item.isAi ? w.marketRemoveAi : w.marketRemovePlain,
+      ],
+      keep: !keeps
+          ? w.commonRemove
+          : item.isAi
+          ? w.marketRemoveKeep
+          : w.marketRemoveKeepData,
+      everything: !keeps
+          ? null
+          : item.isAi
+          ? w.marketRemoveDelete
+          : w.marketRemoveDeleteData,
     );
-    if (everything == null || !mounted) return;
+    if (choice == null || !mounted) return;
     final removed = await live.change(() async {
-      await shop.remove(item, keepSignIns: !everything);
+      await shop.remove(item, keepSignIns: choice != RemovalChoice.everything);
       return null;
     });
     if (!removed || !mounted) return;
@@ -107,6 +121,36 @@ class _PluginItemPageState extends State<PluginItemPage> {
       return;
     }
     setState(() => _signIn = null);
+  }
+
+  Future<void> _addItsFile(LiveState<MarketplaceItem> live) async {
+    await openPreference<void>(context, CustomPluginsPage(shop.api));
+    await live.reload();
+  }
+
+  Future<void> _switch(
+    MarketplaceItem item,
+    LiveState<MarketplaceItem> live,
+  ) async {
+    final off = item.state == MarketplaceState.off;
+    final stops = item.stops;
+    if (!off && stops != null) {
+      final w = context.words;
+      final agreed = await showDecision(
+        context,
+        w.marketTurnOffTitle(item.name_),
+        [stops, w.marketTurnOffKeeps],
+        w.marketTurnOff,
+      );
+      if (!agreed || !mounted) return;
+    }
+    await live.change(() async {
+      await shop.api.call(
+        off ? Operation.adminPluginEnable : Operation.adminPluginDisable,
+        path: {'id': item.id},
+      );
+      return null;
+    });
   }
 
   @override
@@ -127,7 +171,8 @@ class _PluginItemPageState extends State<PluginItemPage> {
               _Folders(shop.api, item.id),
             _Settings(shop.api, item.id, key: ValueKey(item.version)),
             if (!item.isUpdating) _manage(context, item, live),
-          ],
+          ] else if (item.isMissing)
+            PhoneGroup([_removal(context, item, live)]),
         ],
       ),
     ),
@@ -155,9 +200,16 @@ class _PluginItemPageState extends State<PluginItemPage> {
         InstallProgress(item, progress),
         const SizedBox(height: 14),
       ],
-      if (item.asks.isNotEmpty && action.installs) ...[
-        MarketPoints(w.marketAsksNew, item.asks),
-      ],
+      if (item.state == MarketplaceState.needsApproval && item.problem == null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: _Problem(w.marketNeedsNote, item.state),
+        ),
+      if (item.asks.isNotEmpty && action.installs)
+        MarketPoints(
+          action == MarketplaceAction.approve ? w.marketAsks : w.marketAsksNew,
+          item.asks,
+        ),
       if (action == MarketplaceAction.follow) ...[
         if (progress != null && item.isAi && !item.isUpdating)
           Padding(
@@ -179,6 +231,12 @@ class _PluginItemPageState extends State<PluginItemPage> {
         const SizedBox(height: 12),
         _Terms(item),
       ],
+      if (item.needsItsFile && shop.powers.install)
+        MarketButton(
+          w.marketCustom,
+          () => unawaited(_addItsFile(live)),
+          quiet: true,
+        ),
       if (item.isAi && item.isInstalled) ..._signedIn(context, item),
     ];
   }
@@ -249,31 +307,28 @@ class _PluginItemPageState extends State<PluginItemPage> {
             null => null,
           },
         ),
-      if (item.state != MarketplaceState.blocked)
+      if (item.state != MarketplaceState.blocked &&
+          item.state != MarketplaceState.needsApproval)
         PhoneRow(
           off ? w.marketTurnOn : w.marketTurnOff,
           tint: Tones.of(context).accent,
           disclosure: false,
-          onTap: live.changing
-              ? null
-              : () => live.change(() async {
-                  await shop.api.call(
-                    off
-                        ? Operation.adminPluginEnable
-                        : Operation.adminPluginDisable,
-                    path: {'id': item.id},
-                  );
-                  return null;
-                }),
+          onTap: live.changing ? null : () => unawaited(_switch(item, live)),
         ),
-      PhoneRow(
-        w.commonRemove,
-        tint: stateColor(context, MarketplaceState.failed),
-        disclosure: false,
-        onTap: live.changing ? null : () => unawaited(_remove(item, live)),
-      ),
+      _removal(context, item, live),
     ]);
   }
+
+  Widget _removal(
+    BuildContext context,
+    MarketplaceItem item,
+    LiveState<MarketplaceItem> live,
+  ) => PhoneRow(
+    context.words.commonRemove,
+    tint: stateColor(context, MarketplaceState.failed),
+    disclosure: false,
+    onTap: live.changing ? null : () => unawaited(_remove(item, live)),
+  );
 }
 
 class _Heading extends StatelessWidget {
@@ -296,10 +351,13 @@ class _Heading extends StatelessWidget {
             weight: FontWeight.w700,
             tracking: -.6,
             height: 1.12,
+            phone: PhoneText.title,
           ),
         ),
-        const SizedBox(height: 5),
-        text(makers(w, item), PhoneType.detail, color: muted, height: 1.25),
+        if (item.maker.isNotEmpty) ...[
+          const SizedBox(height: 5),
+          text(makers(w, item), PhoneType.detail, color: muted, height: 1.25),
+        ],
       ],
     );
     return Padding(

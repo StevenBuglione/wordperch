@@ -1,15 +1,17 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/focus_line.dart';
 import '../../domain/focus_pace.dart';
 import '../../kit.dart';
+import '../../ui/faded_glass.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
+import '../live/clear.dart';
 import '../player_pull.dart';
 import '../reading_session.dart';
 import 'mobile_word.dart';
@@ -23,9 +25,14 @@ class FocusStage extends StatefulWidget {
     this.r, {
     required this.toggle,
     required this.preview,
+    this.controls,
+    this.heading,
+    this.beneath = 0,
     super.key,
   });
   final ReadingSession r;
+  final ValueListenable<double>? controls, heading;
+  final double beneath;
   final VoidCallback toggle;
   final ValueNotifier<double?> preview;
   @override
@@ -213,7 +220,7 @@ class _FocusStageState extends State<FocusStage> {
                             child: Text(
                               value,
                               style: type(
-                                d.couch ? 44 : 26,
+                                d.couch ? 44 : onPhone(context, 22, 26),
                                 book: true,
                                 height: 1.45,
                               ).copyWith(color: phone?.paint.text),
@@ -224,15 +231,25 @@ class _FocusStageState extends State<FocusStage> {
                       );
                     }
                     if (phone != null) {
-                      return MobileWord(
-                        value,
-                        phone.paint,
-                        defaultSerif: serif,
-                        phrase: p.count > 1,
-                        landscape: wide,
-                        resting:
-                            fraction == null && !r.playing && !r.turns.active,
-                        place: sentence ? null : p.place,
+                      return ListenableBuilder(
+                        listenable: Listenable.merge([
+                          widget.controls,
+                          widget.heading,
+                          ClearRoom.shared.resting,
+                        ]),
+                        builder: (context, _) => MobileWord(
+                          value,
+                          phone.paint,
+                          defaultSerif: serif,
+                          phrase: p.count > 1,
+                          landscape: wide,
+                          resting:
+                              fraction == null && !r.playing && !r.turns.active,
+                          place: sentence ? null : p.place,
+                          taken: (widget.controls?.value ?? 0) + widget.beneath,
+                          crown: (widget.heading?.value ?? 0) + 20,
+                          calling: ClearRoom.shared.resting.value,
+                        ),
                       );
                     }
                     final word = Align(
@@ -287,6 +304,7 @@ class _FocusStageState extends State<FocusStage> {
                     child: IgnorePointer(
                       child: AnimatedSwitcher(
                         duration: motion(context, 175),
+                        transitionBuilder: FadedGlass.between,
                         child:
                             hint == null && previewSpeed == null ||
                                 !dimHint && !r.playing && previewSpeed == null
@@ -334,7 +352,14 @@ class _FocusHint extends StatelessWidget {
               ),
               gap(6),
             ],
-            Flexible(child: text(value, 16, weight: FontWeight.w500)),
+            Flexible(
+              child: text(
+                value,
+                16,
+                weight: FontWeight.w500,
+                phone: PhoneText.body,
+              ),
+            ),
           ],
         ),
       ),

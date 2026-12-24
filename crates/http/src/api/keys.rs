@@ -1,6 +1,5 @@
 use std::sync::Arc;
 use wordperch_accounts_api::keys::Keys as _;
-use wordperch_accounts_api::owner::Owner as _;
 use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
@@ -14,7 +13,6 @@ use super::Api;
 use super::support::{body, cookie, error, failure, failure_after_private, private_json, text};
 use crate::Services;
 
-pub(super) const OWNER_COOKIE: &str = "wordperch-owner";
 const READER_COOKIE: &str = "wordperch-reader";
 
 fn origin(request: &Request) -> Option<&str> {
@@ -29,30 +27,8 @@ fn key_id(id: &str) -> Result<(), Response> {
     }
 }
 
-async fn source_owner<S: Services>(api: &Arc<Api<S>>, trusted: bool, token: Option<String>) -> Result<(), Response> {
-    if !trusted {
-        return Err(error(StatusCode::FORBIDDEN, "untrusted_origin"));
-    }
-    owner_session(api, token).await
-}
-
-fn owner_token(request: &Request) -> Option<String> {
-    cookie(request.headers(), OWNER_COOKIE).map(str::to_owned)
-}
-
 fn reader_token(request: &Request) -> Option<String> {
     cookie(request.headers(), READER_COOKIE).map(str::to_owned)
-}
-
-pub(super) async fn owner_session<S: Services>(api: &Arc<Api<S>>, token: Option<String>) -> Result<(), Response> {
-    let found = api
-        .db(move |store| store.read(|db| S::AccountsOwner::for_session(db, token.as_deref(), wordperch_store::now())))
-        .await;
-    match found {
-        Ok(Some(_)) => Ok(()),
-        Ok(None) => Err(error(StatusCode::FORBIDDEN, "owner_required")),
-        Err(e) => Err(failure(&e)),
-    }
 }
 
 async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, token: Option<String>) -> Result<String, Response> {
@@ -106,10 +82,7 @@ async fn revoke<S: Services>(api: &Arc<Api<S>>, principal: Option<String>, id: S
     done.map_or_else(|e| failure(&e), |()| StatusCode::NO_CONTENT.into_response())
 }
 
-pub(super) async fn admin_list<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
-    if let Err(refused) = owner_session(api, owner_token(&request)).await {
-        return refused;
-    }
+pub(super) async fn admin_list<S: Services>(api: &Arc<Api<S>>) -> Response {
     let list = api
         .db(|store| store.read(|db| S::AccountsKeys::list(db, None, wordperch_store::now())))
         .await;
@@ -117,8 +90,8 @@ pub(super) async fn admin_list<S: Services>(api: &Arc<Api<S>>, request: Request)
 }
 
 pub(super) async fn admin_create<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
-    if let Err(refused) = source_owner(api, api.trusted(origin(&request)), owner_token(&request)).await {
-        return refused;
+    if !api.trusted(origin(&request)) {
+        return error(StatusCode::FORBIDDEN, "untrusted_origin");
     }
     match input(request).await {
         Ok(input) => create(api, None, input).await,
@@ -127,8 +100,8 @@ pub(super) async fn admin_create<S: Services>(api: &Arc<Api<S>>, request: Reques
 }
 
 pub(super) async fn admin_revoke<S: Services>(api: &Arc<Api<S>>, request: Request, id: String) -> Response {
-    if let Err(refused) = source_owner(api, api.trusted(origin(&request)), owner_token(&request)).await {
-        return refused;
+    if !api.trusted(origin(&request)) {
+        return error(StatusCode::FORBIDDEN, "untrusted_origin");
     }
     if let Err(refused) = key_id(&id) {
         return refused;

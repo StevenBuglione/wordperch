@@ -8,7 +8,9 @@ import io
 import os
 from pathlib import Path
 import runpy
+import secrets
 import shlex
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -27,6 +29,11 @@ def job(command, **machine):
     return subprocess.run(["bash", "-c", limited(machine, command)], env=SESSION, text=True, capture_output=True, timeout=120)
 
 
+def sleeping(nap):
+    seen = subprocess.run(["pgrep", "-fx", f"sleep {nap}"], text=True, capture_output=True).stdout
+    return len(seen.split())
+
+
 def systemd():
     try:
         probe = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "-p", "OOMPolicy=continue", "true"]
@@ -41,6 +48,28 @@ class Limits(unittest.TestCase):
         done = job(f"{sys.executable} -c {shlex.quote(EAT)}; echo eater $?; echo next check", job_memory="200M")
         self.assertEqual(done.stdout.split("\n")[:2], ["eater 137", "next check"])
         self.assertIn("Stopped at the memory limit (200M for one job, 85% for all of them). Processes stopped: 1", done.stderr)
+        self.assertEqual(done.returncode, 98)
+        self.assertIn("doesn't count as a pass", done.stderr)
+
+    def test_a_job_that_lost_a_process_keeps_its_own_failure(self):
+        done = job(f"{sys.executable} -c {shlex.quote(EAT)}; exit 7", job_memory="200M")
+        self.assertEqual(done.returncode, 7)
+        self.assertNotIn("doesn't count as a pass", done.stderr)
+
+    def test_stopping_a_job_here_ends_its_processes_on_the_machine(self):
+        for told in (signal.SIGTERM, signal.SIGHUP):
+            nap = f"600.{secrets.randbelow(10**9):09}"
+            start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); tool['limited'].__globals__['SLICE'] = 'wordperchtest.slice'; "
+                     "sys.exit(tool['execute']('here', {'local': True}, sys.argv[2]))")
+            with tempfile.TemporaryDirectory() as home:
+                run = subprocess.Popen([sys.executable, "-c", start, str(ROOT / "tools/dev/remote"), f"echo began; sleep {nap} & sleep {nap}"],
+                                       env={**SESSION, "HOME": home}, cwd=ROOT, text=True, stdout=subprocess.PIPE)
+                with run:
+                    self.assertEqual(run.stdout.readline(), "began\n")
+                    self.assertEqual(sleeping(nap), 2)
+                    run.send_signal(told)
+                    self.assertEqual(run.wait(60), 128 + told)
+                self.assertEqual(sleeping(nap), 0)
 
     def test_a_job_that_fits_is_left_alone(self):
         done = job(f"{sys.executable} -c {shlex.quote(EAT)}; exit 7", job_memory="2G")
@@ -132,6 +161,119 @@ class Refusals(unittest.TestCase):
         for command in ("./tools/release/ios-archive --check", "flutter build ios --simulator", "bash apps/flutter/tool/p27/ref.sh",
                         "xcodebuild -scheme Runner", "bash reader.sh 8973", "tools/dev/flutter-native ios"):
             self.assertFalse(remote["NOT_IOS"].search(command), command)
+
+    @contextlib.contextmanager
+    def two_checkouts(self):
+        """Two checkouts called repo, the builder folder they would share, and how each asks for it."""
+        with tempfile.TemporaryDirectory() as tmp:
+            where = Path(tmp, "big disk/repo")
+            first, second = Path(tmp, "one/repo"), Path(tmp, "two/repo")
+            for checkout in (first, second):
+                (checkout / ".git").mkdir(parents=True)
+
+            @contextlib.contextmanager
+            def claimed(checkout, computer="here"):
+                with mock.patch.dict(remote["claimed"].__wrapped__.__globals__, {"REPO": checkout}), \
+                        mock.patch.object(remote["LOCK"], "LOCKS", Path(tmp, "locks")), \
+                        mock.patch("socket.gethostname", return_value=computer):
+                    with remote["claimed"]("builder", None, str(where)):
+                        yield
+
+            yield first, second, where, claimed
+
+    def refused(self, claim, words):
+        with self.assertRaises(SystemExit) as stopped, claim:
+            self.fail("the folder was given away")
+        self.assertIn(words, stopped.exception.code)
+
+    def test_two_checkouts_with_one_name_never_share_a_folder(self):
+        with self.two_checkouts() as (first, second, where, claimed):
+            with claimed(first), claimed(first):
+                (where / "target").write_text("built")
+            self.refused(claimed(second), f"belongs to another checkout, {first} on here, so nothing was sent")
+            self.refused(claimed(first, "elsewhere"), f"belongs to another checkout, {first} on here, so nothing was sent")
+            (first / ".git").rmdir()
+            with claimed(second):
+                self.assertEqual((where / "target").read_text(), "built")
+            (first / ".git").mkdir()
+            self.refused(claimed(first), f"belongs to another checkout, {second} on here")
+
+    def test_a_deleted_checkouts_job_keeps_its_folder_until_it_ends(self):
+        with self.two_checkouts() as (first, second, where, claimed):
+            with claimed(first):
+                (first / ".git").rmdir()
+                self.refused(claimed(second), f"A job of {first} still uses the builder folder")
+            (where / "target").mkdir()
+            # Its connection is gone, and with it the lock, but the build goes on.
+            build = subprocess.Popen(["sleep", "60"], cwd=where / "target")
+            try:
+                self.refused(claimed(second), f"A job of {first} still uses the builder folder")
+            finally:
+                build.kill()
+                build.wait()
+            with claimed(second):
+                pass
+
+    def test_a_folder_without_a_name_is_not_taken_while_a_build_runs_there(self):
+        with self.two_checkouts() as (first, _, where, claimed):
+            where.mkdir(parents=True)
+            build = subprocess.Popen(["sleep", "60"], cwd=where)
+            try:
+                self.refused(claimed(first), "A job of an unknown checkout still uses the builder folder")
+            finally:
+                build.kill()
+                build.wait()
+            with claimed(first):
+                self.assertTrue((where / remote["CHECKOUT"]).exists())
+
+    def test_a_machine_that_cannot_say_what_runs_gives_nothing_away(self):
+        nothing = subprocess.CompletedProcess([], 0, stdout="/work/repo\n")
+        with mock.patch("subprocess.run", return_value=nothing):
+            self.assertTrue(remote["building"](None, "/work/repo"))
+
+    def test_nothing_is_sent_to_a_folder_of_another_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, there = Path(tmp, "repo"), Path(tmp, "big/repo")
+            for folder in (repo, there):
+                folder.mkdir(parents=True)
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            (repo / "mine.txt").write_text("mine")
+            (there / remote["CHECKOUT"]).write_text("elsewhere:/work/repo")
+            inventory = Path(tmp, "machines.toml")
+            inventory.write_text(f'[machines.here]\nlocal = true\nroles = ["build"]\nmin_free_gb = 0\ndir = "{tmp}/big"\n')
+            done = subprocess.run([sys.executable, str(ROOT / "tools/dev/remote"), "run", "here", "--", "touch", "ran"], cwd=repo,
+                                  env={**os.environ, "WORDPERCH_MACHINES": str(inventory)}, text=True, capture_output=True, timeout=60)
+            self.assertEqual(done.returncode, 1, done.stderr)
+            self.assertIn("/work/repo on elsewhere", done.stderr)
+            self.assertEqual([p.name for p in there.iterdir()], [remote["CHECKOUT"]])
+
+    def test_a_result_that_does_not_come_back_fails_and_says_why(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, tools = Path(tmp, "repo"), Path(tmp, "tools")
+            repo.mkdir()
+            tools.mkdir()
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-q", "--allow-empty",
+                            "-m", "one"], cwd=repo, check=True)
+            inventory = Path(tmp, "machines.toml")
+            inventory.write_text(f'[machines.here]\nlocal = true\nroles = ["build"]\nmin_free_gb = 0\ndir = "{tmp}/big"\n')
+            # Copies there work. The copy back meets a full disk, or another failure.
+            fake = Path(tools, "rsync")
+            fake.write_text('#!/bin/sh\ncase "$*" in *--files-from*) cat >/dev/null; exit 0 ;; esac\n'
+                            'echo "rsync: [receiver] write failed: $WHY" >&2; exit 11\n')
+            fake.chmod(0o755)
+            start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); main = tool['main']; "
+                     "main.__globals__['execute'] = lambda *a, **k: {}; sys.argv = sys.argv[1:]; main()")
+            for why, told, ended, code in (("No space left on device (28)", "no space on this computer", 0, 1),
+                                           ("Input/output error (5)", "rsync ended with 11", 0, 1),
+                                           ("No space left on device (28)", "no space on this computer", 7, 7)):
+                done = subprocess.run([sys.executable, "-c", start.format(ended), str(ROOT / "tools/dev/remote"), "run", "here", "--back", "out",
+                                       "--", "true"], cwd=repo, text=True, capture_output=True, timeout=60,
+                                      env={**os.environ, "WORDPERCH_MACHINES": str(inventory), "WHY": why,
+                                           "PATH": f"{tools}:{os.environ['PATH']}"})
+                self.assertEqual(done.returncode, code, done.stderr)
+                self.assertIn(why, done.stderr)
+                self.assertEqual(done.stderr.splitlines()[-1], f"remote: couldn't copy out back: {told}")
 
     def test_this_computer_needs_a_folder_outside_the_checkout(self):
         for folder in ("", "builds", str(ROOT / "builds")):

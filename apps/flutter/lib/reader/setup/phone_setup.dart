@@ -10,6 +10,7 @@ import '../../ui/adaptive.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../perch/look.dart';
 import '../settings/phone_rows.dart';
 import 'account_step.dart';
 import 'ai_step.dart';
@@ -28,12 +29,14 @@ class PhoneSetup extends StatefulWidget {
     required this.openAdmin,
     this.later,
     this.changeServer,
+    this.begun = false,
     super.key,
   });
   final SetupSession session;
   final ValueChanged<ReaderIdentity?> done;
   final VoidCallback openAdmin;
   final VoidCallback? later, changeServer;
+  final bool begun;
   @override
   State<PhoneSetup> createState() => _PhoneSetupState();
 }
@@ -45,7 +48,7 @@ class _PhoneSetupState extends State<PhoneSetup> {
   @override
   void initState() {
     super.initState();
-    if (session.code != null) view = _View.owner;
+    if (widget.begun || session.code != null) view = _View.owner;
   }
 
   void show(_View next) {
@@ -231,7 +234,7 @@ class _PhoneSetupState extends State<PhoneSetup> {
             ? WpGlyph(
                 Icons.check_circle,
                 size: 24,
-                color: Tones.of(context).accent,
+                color: PerchLook.accent(context),
               )
             : null,
         onTap: session.busy || !plan.canOpen(part) || session.unclaimed

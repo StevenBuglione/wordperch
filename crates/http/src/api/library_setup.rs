@@ -1,6 +1,5 @@
 use std::sync::Arc;
 use wordperch_accounts_api::household::Household as _;
-use wordperch_accounts_api::owner::Owner as _;
 use wordperch_library_api::source::SourceCalls as _;
 
 use axum::extract::Request;
@@ -11,12 +10,15 @@ use serde::{Deserialize, Serialize};
 use wordperch_accounts_api::household;
 use wordperch_core::utf16;
 use wordperch_kavita_api::client::Client;
+use wordperch_library_api::offline::PLUGIN_OFF;
 use wordperch_library_api::source::Reviewed;
+use wordperch_plugins_api::host::KAVITA;
 use wordperch_store::Error;
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, ok, owner, trusted, untrusted};
-use super::support::{cookie, error, library_failure, private};
+use super::access::{self, Admitted};
+use super::account::{Call, Private, Stop, finish, ok, sent_from_here, untrusted};
+use super::support::{error, library_failure, private};
 use crate::Services;
 
 #[derive(Debug, Clone, Copy)]
@@ -100,21 +102,21 @@ fn checked(input: &Configuration) -> Result<String, Stop> {
     Ok(key.to_owned())
 }
 
-async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<String, Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    owner(api, parts).await?;
-    Ok(cookie(&parts.headers, super::keys::OWNER_COOKIE)
-        .unwrap_or_default()
-        .to_owned())
+fn admitted<S: Services>(api: &Api<S>, parts: &Parts) -> Result<(Admitted, String), Stop> {
+    sent_from_here(api, parts)?;
+    let admitted = access::of(parts)?.clone();
+    let opened = admitted.opened().unwrap_or_default().to_owned();
+    Ok((admitted, opened))
 }
 
 fn parsed<S: Services>(api: &Api<S>, origin: &str) -> Result<String, Stop> {
     S::LibrarySource::origin(origin, api.config.identity.allow_http).ok_or(fail("invalid_kavita_origin"))
 }
 
-fn client<S: Services>(api: &Api<S>, base: &str) -> Result<S::KavitaClient, Stop> {
+async fn client<S: Services>(api: &Arc<Api<S>>, base: &str) -> Result<S::KavitaClient, Stop> {
+    if super::marketplace::need(api, KAVITA).await.is_some() {
+        return Err(fail(PLUGIN_OFF));
+    }
     S::KavitaClient::new(base, api.config.kavita_ca.as_deref()).map_err(|_| fail("invalid_kavita_ca"))
 }
 
@@ -151,7 +153,6 @@ async fn connect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
     if !api.trusted(origin) {
         return Err(untrusted());
     }
-    owner(api, &call.parts).await?;
     let input: Configuration = call.json(2_048, "invalid_library_configuration").await?;
     let key = checked(&input)?;
     let served = api.serves_library().await;
@@ -164,7 +165,7 @@ async fn connect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
         return Err(fail("kavita_origin_already_bound"));
     }
     key_loads(api)?;
-    let kavita = client(api, &base)?;
+    let kavita = client(api, &base).await?;
     let installation = kavita.installation(&key).await.map_err(upstream)?;
     let found = kavita.found(&key).await.map_err(upstream)?;
     let existing = existing.map(|e| e.id);
@@ -192,12 +193,12 @@ async fn connect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
 }
 
 async fn preview<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    let token = source_owner(api, &call.parts).await?;
+    let (admitted, token) = admitted(api, &call.parts)?;
     let input: Configuration = call.json(2_048, "invalid_library_configuration").await?;
     let key = checked(&input)?;
     let _setup = api.library_setup.lock().await;
     let base = parsed(api, &input.origin)?;
-    let kavita = client(api, &base)?;
+    let kavita = client(api, &base).await?;
     let (install_id, version) = administrator(&kavita, &key).await?;
     let libraries = kavita.library_names(&key).await.map_err(upstream)?.len();
     let preview = api
@@ -210,23 +211,12 @@ async fn preview<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
             };
             store.write(|tx| {
                 let now = wordperch_store::now();
-                owner_signed_in::<S>(tx, &token, now)?;
+                admitted.still::<S>(tx)?;
                 S::LibrarySource::review(tx, &token, &next, now)
             })
         })
         .await?;
     Ok(ok(&preview))
-}
-
-fn owner_signed_in<S: Services>(
-    db: &<wordperch_store::Sqlite as wordperch_core::db::Db>::Conn,
-    token: &str,
-    now: i64,
-) -> wordperch_store::Result<()> {
-    match S::AccountsOwner::for_session(db, Some(token), now)? {
-        Some(_) => Ok(()),
-        None => Err(Error::Failure("owner_required")),
-    }
 }
 
 fn uuid_shaped(id: &str) -> bool {
@@ -241,25 +231,25 @@ fn uuid_shaped(id: &str) -> bool {
 }
 
 async fn activate<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    let token = source_owner(api, &call.parts).await?;
+    let (admitted, token) = admitted(api, &call.parts)?;
     let input: Replacement = call.json(2_048, "invalid_library_configuration").await?;
     let key = utf16::trim(&input.auth_key).to_owned();
     if !uuid_shaped(&input.review_id) || !wordperch_kavita_api::is_key(&key) {
         return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, "invalid_source_review"));
     }
     let _setup = api.library_setup.lock().await;
-    let (owner_token, id) = (token.clone(), input.review_id.clone());
+    let (asked, opened, id) = (admitted.clone(), token.clone(), input.review_id.clone());
     let review = api
         .db(move |store| {
             store.read(|db| {
                 let now = wordperch_store::now();
-                owner_signed_in::<S>(db, &owner_token, now)?;
-                S::LibrarySource::reviewed(db, &owner_token, &id, now)
+                asked.still::<S>(db)?;
+                S::LibrarySource::reviewed(db, &opened, &id, now)
             })
         })
         .await?;
     let base = parsed(api, &review.origin)?;
-    let kavita = client(api, &base)?;
+    let kavita = client(api, &base).await?;
     key_loads(api)?;
     let (verified, _) = administrator(&kavita, &key).await?;
     if review.install_id != verified {
@@ -270,7 +260,7 @@ async fn activate<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Res
         .db(move |store| {
             store.write(|tx| {
                 let now = wordperch_store::now();
-                owner_signed_in::<S>(tx, &token, now)?;
+                admitted.still::<S>(tx)?;
                 S::LibrarySource::activate(tx, &token, &id, now)
             })
         })

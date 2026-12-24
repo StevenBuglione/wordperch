@@ -16,7 +16,7 @@ class WpGlyph extends Icon {
   @override
   Widget build(BuildContext context) {
     final symbol = symbols[icon];
-    final tint = color == null ? null : Tones.of(context).resolve(color!);
+    final tint = color == null ? null : Tones.paint(context, color!);
     if (symbol == null) {
       return Icon(
         icon,
@@ -160,6 +160,8 @@ class WpGlyph extends Icon {
     Icons.undo: WpSymbol.rotateCcw,
     Icons.refresh_rounded: WpSymbol.rotateCw,
     Icons.redo: WpSymbol.rotateCw,
+    Icons.undo_rounded: WpSymbol.undo,
+    Icons.redo_rounded: WpSymbol.redo,
     Icons.document_scanner_outlined: WpSymbol.scanText,
     Icons.search: WpSymbol.search,
     Icons.dns_outlined: WpSymbol.server,

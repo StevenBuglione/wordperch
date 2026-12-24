@@ -16,6 +16,7 @@ extension SpokenStatus on Conversation {
 
   String progress(ReaderStrings w) => switch (phase) {
     TalkPhase.connecting || TalkPhase.ready => '',
+    TalkPhase.listening when missed => w.voiceMissed,
     TalkPhase.listening => w.studyVoiceListening,
     TalkPhase.thinking => w.studyVoiceThinking,
     TalkPhase.answering when continuous && microphoneOpen && agent.interrupts =>
@@ -24,17 +25,28 @@ extension SpokenStatus on Conversation {
       playing ? w.studyVoiceAnsweringAloud : w.studyVoiceAnswering,
     TalkPhase.timedOut =>
       noAnswer ? w.studyVoiceNoAnswer : w.studyVoiceNothingHeard,
-    TalkPhase.dropped => w.studyVoiceDropped,
+    TalkPhase.dropped => stopped(w) ?? w.studyVoiceDropped,
     TalkPhase.paused => w.studyVoicePaused,
     TalkPhase.denied when microphoneDenied =>
       agent.typed ? w.studyVoiceMicDenied : w.voiceMicNeeded,
     TalkPhase.denied => switch (refusal) {
       'book_private' => w.voiceBookPrivate,
+      'permission_denied' => w.voiceAiOff,
+      'sign_in_required' => w.voiceSignInAgain,
       'passage_out_of_reach' => w.voiceOutOfReach,
+      'signed_out' => w.voiceSignedOut(account),
+      'voice_not_allowed' => w.voiceNotAllowed(account),
+      'voice_not_recognized' => w.voiceNotRecognized(account),
       'voice_consent_required' => w.voiceAgreeFirst(account),
       _ => w.studyVoiceAccountDenied(account),
     },
     TalkPhase.ended => w.studyVoiceEnded,
+  };
+
+  String? stopped(ReaderStrings w) => switch (dropCode) {
+    'voice_not_allowed' => w.voiceNotAllowed(account),
+    'signed_out' => w.voiceSignedOut(account),
+    _ => null,
   };
 
   String privacy(ReaderStrings w) => saves
@@ -85,6 +97,7 @@ extension DeedWords on VoiceDeed {
     },
     DeedState.failed => switch (reason) {
       'sign_in_required' => w.voiceActSignIn,
+      'permission_denied' => w.voiceAiOff,
       'voice_moved_device' => w.voiceActMovedDevice,
       'voice_book_changed' => w.voiceActBookChanged,
       'book_private' => w.voiceBookPrivate,

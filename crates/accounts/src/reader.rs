@@ -1,5 +1,7 @@
 mod service;
 
+use std::sync::LazyLock;
+
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tokens::verifier;
 use wordperch_store::CachedReads as _;
@@ -28,6 +30,33 @@ pub fn grant(db: &Connection, token: Option<&str>, connection: &str, now: i64) -
     for_digest(db, &verifier(token), connection, now)
 }
 
+static IN_CONNECTION: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "SELECT r.id, r.name, s.expiry < ? AND NOT EXISTS (SELECT 1 FROM oidc_sign_in WHERE reader_session=s.verifier), r.key_ciphertext
+         FROM library_reader r JOIN reader_session s ON s.reader_id=r.id
+         JOIN library_active_source a ON a.connection_id=r.connection_id
+         WHERE s.verifier=? AND s.expiry>? AND r.active=1 AND a.connection_id=? AND {}",
+        crate::local::LIVE
+    )
+});
+
+static STILL_CURRENT: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
+         JOIN reader_session s ON s.reader_id=r.id
+         WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=? AND s.verifier=? AND s.expiry>?
+         AND {}",
+        crate::local::LIVE
+    )
+});
+
+static PRINCIPAL: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "SELECT s.reader_id FROM reader_session s WHERE s.verifier=? AND s.expiry>? AND {}",
+        crate::local::LIVE
+    )
+});
+
 pub fn for_digest(db: &Connection, digest: &[u8], connection: &str, now: i64) -> Result<Grant> {
     let Ok(digest) = <[u8; 32]>::try_from(digest) else {
         return Err(Error::Failure("sign_in_required"));
@@ -40,12 +69,20 @@ pub fn for_digest(db: &Connection, digest: &[u8], connection: &str, now: i64) ->
         return Ok(grant);
     }
     db.query_row_cached(
-        "SELECT r.id, r.name, s.expiry < ? AND NOT EXISTS (SELECT 1 FROM oidc_sign_in WHERE reader_session=s.verifier), r.key_ciphertext
-         FROM library_reader r JOIN reader_session s ON s.reader_id=r.id
-         JOIN library_active_source a ON a.connection_id=r.connection_id
-         WHERE s.verifier=? AND s.expiry>? AND r.active=1 AND a.connection_id=?",
+        &IN_CONNECTION,
         params![now + SESSION_SECONDS - 86_400, digest.as_slice(), now, connection],
-        |row| Ok(Grant { id: row.get(0)?, name: row.get(1)?, digest, renew: row.get(2)?, fence: column_bytes(row.get_ref(3)?), display: false, key: false, key_libraries: None }),
+        |row| {
+            Ok(Grant {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                digest,
+                renew: row.get(2)?,
+                fence: column_bytes(row.get_ref(3)?),
+                display: false,
+                key: false,
+                key_libraries: None,
+            })
+        },
     )
     .optional()?
     .ok_or(Error::Failure("sign_in_required"))
@@ -175,7 +212,20 @@ pub fn sources(db: &Connection, grant: &Grant, now: i64) -> Result<Vec<String>> 
 }
 
 pub fn source_for(db: &Connection, grant: &Grant, now: i64) -> Result<Option<String>> {
-    Ok(sources(db, grant, now)?.into_iter().next())
+    if let Some(connection) = active_connection(db)?
+        && still_current(db, grant, &connection, now)?
+    {
+        return Ok(Some(connection));
+    }
+    if !personal(db, grant, now)? {
+        return Ok(None);
+    }
+    if native_access(db, &grant.id)? {
+        return Ok(Some(NATIVE.to_owned()));
+    }
+    Ok(crate::upstream::members::linked_sources(db, &grant.id, now)?
+        .into_iter()
+        .next())
 }
 
 pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<bool> {
@@ -188,18 +238,24 @@ pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64)
     if connection == NATIVE {
         return native_current(db, grant, now);
     }
-    let reader = "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
-                  WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=?";
     let found = if grant.key {
-        db.query_row_cached(reader, params![grant.id, grant.fence, connection], |_| Ok(()))
-    } else {
-        let live = if grant.display {
-            "EXISTS(SELECT 1 FROM display_device d WHERE d.principal_id=r.id AND d.verifier=? AND d.expires_at>?)"
-        } else {
-            "EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.verifier=? AND s.expiry>?)"
-        };
         db.query_row_cached(
-            &format!("{reader} AND {live}"),
+            "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
+             WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=?",
+            params![grant.id, grant.fence, connection],
+            |_| Ok(()),
+        )
+    } else if grant.display {
+        db.query_row_cached(
+            "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
+             JOIN display_device d ON d.principal_id=r.id
+             WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=? AND d.verifier=? AND d.expires_at>?",
+            params![grant.id, grant.fence, connection, grant.digest.as_slice(), now],
+            |_| Ok(()),
+        )
+    } else {
+        db.query_row_cached(
+            &STILL_CURRENT,
             params![grant.id, grant.fence, connection, grant.digest.as_slice(), now],
             |_| Ok(()),
         )
@@ -208,19 +264,35 @@ pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64)
 }
 
 pub fn signed_in(store: &Store, token: Option<&str>, display: bool, now: i64) -> Result<Grant> {
-    let grant = store.read(|db| {
-        let authenticated = if display {
-            paired(db, token, now)?
+    reading(store, token, display, now, |_, _, _| Ok(())).map(|(grant, ())| grant)
+}
+
+pub fn reading<T>(
+    store: &Store,
+    token: Option<&str>,
+    display: bool,
+    now: i64,
+    block: impl FnOnce(&Connection, &Grant, String) -> Result<T>,
+) -> Result<(Grant, T)> {
+    let (grant, found) = store.read(|db| {
+        let (grant, active) = if display {
+            (paired(db, token, now)?, None)
+        } else if let Some(session) = token.filter(|t| token_shaped(t)) {
+            crate::local::with_active_source(db, verifier(session), now)?.ok_or(Error::Failure("sign_in_required"))?
         } else {
-            crate::local::profile(db, token, now)?
+            (crate::local::profile(db, token, now)?, None)
         };
-        source_for(db, &authenticated, now)?.ok_or(Error::Failure("sign_in_required"))?;
-        Ok::<_, Error>(authenticated)
+        let source = match active.filter(|source| source != NATIVE && !source.starts_with("member-")) {
+            Some(source) => source,
+            None => source_for(db, &grant, now)?.ok_or(Error::Failure("sign_in_required"))?,
+        };
+        let found = block(db, &grant, source);
+        Ok::<_, Error>((grant, found))
     })?;
     if grant.renew {
         store.write(|tx| renew(tx, &grant.digest, now))?;
     }
-    Ok(grant)
+    found.map(|found| (grant, found))
 }
 
 pub fn account<T>(
@@ -315,10 +387,6 @@ pub fn installed(db: &Connection) -> Result<bool> {
 
 pub fn session_principal(db: &Connection, verifier: &[u8], now: i64) -> Result<Option<String>> {
     Ok(db
-        .query_row_cached(
-            "SELECT reader_id FROM reader_session WHERE verifier=? AND expiry>?",
-            params![verifier, now],
-            |r| r.get(0),
-        )
+        .query_row_cached(&PRINCIPAL, params![verifier, now], |r| r.get(0))
         .optional()?)
 }

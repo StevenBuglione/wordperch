@@ -15,6 +15,7 @@ import '../chats/waiting.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
 import 'book_tint.dart';
+import 'chips.dart';
 import 'desk.dart';
 import 'panels.dart';
 import 'turns.dart';
@@ -34,7 +35,7 @@ class ChatPage extends StatelessWidget {
   final ChatDesk desk;
   final bool active, history;
   final ValueChanged<bool>? toggleHistory;
-  final VoidCallback models;
+  final ValueChanged<BuildContext> models;
   final VoidCallback? back;
   final Widget? playing;
   final double safeBottom;
@@ -62,8 +63,8 @@ class ChatPage extends StatelessWidget {
           children: [
             Positioned(
               top: -edge.top,
-              left: 0,
-              right: 0,
+              left: -edge.left,
+              right: -edge.right,
               bottom: -edge.bottom,
               child: IgnorePointer(
                 child: Stack(
@@ -142,7 +143,7 @@ class _Header extends StatelessWidget {
   });
   final Widget? playing;
   final ChatDesk desk;
-  final VoidCallback models;
+  final ValueChanged<BuildContext> models;
   final VoidCallback? showHistory, back;
 
   @override
@@ -188,54 +189,58 @@ class _Header extends StatelessWidget {
                 : Center(
                     child: _Capsule(
                       desk.empty && arriving == null,
-                      Press(
-                        '${context.words.composerPickModel}, $name',
-                        models,
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: BarTitle(
-                            most: talking ? 1.2 : 1.35,
-                            Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                if (talking)
-                                  ChatTitle(
-                                    arriving?.id ??
-                                        desk.chat.thread!['id'] as String,
-                                    title,
-                                    size: 16,
-                                    lands: true,
-                                  ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Flexible(
-                                      child: text(
-                                        name,
-                                        talking ? 13.5 : 17,
-                                        weight: talking
-                                            ? FontWeight.w500
-                                            : FontWeight.w600,
-                                        tracking: talking ? -.05 : -.3,
-                                        color: talking ? muted : white,
-                                        height: 1.2,
-                                        lines: 1,
+                      Builder(
+                        builder: (button) => Press(
+                          '${context.words.composerPickModel}, $name',
+                          () => models(button),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: BarTitle(
+                              most: talking ? 1.2 : 1.35,
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (talking)
+                                    ChatTitle(
+                                      arriving?.id ??
+                                          desk.chat.thread!['id'] as String,
+                                      title,
+                                      lands: true,
+                                    ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(
+                                        child: text(
+                                          name,
+                                          talking ? 13.5 : 17,
+                                          phone: talking
+                                              ? PhoneText.note
+                                              : null,
+                                          weight: talking
+                                              ? FontWeight.w500
+                                              : FontWeight.w600,
+                                          tracking: talking ? -.05 : -.3,
+                                          color: talking ? muted : white,
+                                          height: 1.2,
+                                          lines: 1,
+                                        ),
                                       ),
-                                    ),
-                                    gap(4),
-                                    WpGlyph(
-                                      Icons.expand_more,
-                                      size: talking ? 12 : 15,
-                                      color: tone.secondary,
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                      gap(4),
+                                      WpGlyph(
+                                        Icons.expand_more,
+                                        size: talking ? 12 : 15,
+                                        color: tone.secondary,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
+                          grow: false,
+                          radius: UiCorner.group,
                         ),
-                        grow: false,
-                        radius: 23,
                       ),
                     ),
                   ),
@@ -332,7 +337,6 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final book = desk.subject;
-    final tone = Tones.of(context);
     return LayoutBuilder(
       builder: (context, box) {
         final room = box.maxHeight - top - bottom;
@@ -340,7 +344,8 @@ class _Empty extends StatelessWidget {
         final tight = room < 330;
         final large = MediaQuery.textScalerOf(context).scale(17) > 26;
         final cover = (room * .40).clamp(120.0, 230.0);
-        final rows = desk.unconnected || desk.offline || tight
+        final beside = tight && room >= 150 && box.maxWidth >= 480;
+        final rows = desk.unconnected || desk.offline || (tight && !beside)
             ? const <(String, IconData, VoidCallback)>[]
             : starters(context);
         return Padding(
@@ -365,31 +370,54 @@ class _Empty extends StatelessWidget {
                   ),
                 ),
               ),
-              for (final (label, icon, run) in rows)
-                Press(
-                  label,
-                  run,
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 11,
-                      horizontal: 6,
-                    ),
-                    child: Row(
-                      children: [
-                        WpGlyph(icon, size: 20, color: tone.coverCaption),
-                        gap(14),
-                        Expanded(child: text(label, 17, tracking: -.2)),
-                      ],
+              if (beside)
+                Center(
+                  child: SideFade(
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          for (final row in rows)
+                            _starter(context, row, stretch: false),
+                        ],
+                      ),
                     ),
                   ),
-                  grow: false,
-                  radius: 14,
-                ),
+                )
+              else
+                for (final row in rows) _starter(context, row, stretch: true),
               gap(8),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _starter(
+    BuildContext context,
+    (String, IconData, VoidCallback) starter, {
+    required bool stretch,
+  }) {
+    final (label, icon, run) = starter;
+    final words = text(label, 17, tracking: -.2);
+    return Press(
+      label,
+      run,
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+        child: Row(
+          mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            WpGlyph(icon, size: 20, color: Tones.of(context).coverCaption),
+            gap(stretch ? 14 : 10),
+            if (stretch) Expanded(child: words) else words,
+          ],
+        ),
+      ),
+      grow: false,
+      radius: UiCorner.cell,
     );
   }
 
@@ -413,6 +441,7 @@ class _Empty extends StatelessWidget {
           color: muted,
           height: 1.35,
           align: TextAlign.center,
+          phone: PhoneText.second,
         ),
       ],
     ),
@@ -432,6 +461,7 @@ class _Empty extends StatelessWidget {
             tracking: -.6,
             height: 1.18,
             align: TextAlign.center,
+            phone: PhoneText.heading,
           ),
           Press(
             context.words.composerChooseBook,
@@ -470,6 +500,7 @@ class _Empty extends StatelessWidget {
                   height: 1.16,
                   lines: 2,
                   align: TextAlign.center,
+                  phone: PhoneText.heading,
                 ),
               ),
               gap(6),
@@ -486,6 +517,7 @@ class _Empty extends StatelessWidget {
               context.words.composerChapterName(desk.chapter!),
               16,
               color: Tones.of(context).coverCaption,
+              phone: PhoneText.body,
             ),
           ],
         ],

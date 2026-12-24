@@ -1,3 +1,5 @@
+mod kept;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use wordperch_agents::discovery::EngineSocket;

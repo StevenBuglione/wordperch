@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use wordperch_harness_api::{ACTIONS, Conversation, Failure, Problem, Tools, VoiceFunction};
+use wordperch_harness_api::{ACTIONS, Conversation, Failure, Problem, Tools, VoiceFunction, reason};
 use wordperch_intelligence_api::voice::session::{INTERNAL, Outgoing, Wire};
 use wordperch_signals::Trace;
 use wordperch_signals::event::Outcome as Ending;
@@ -14,9 +14,12 @@ use crate::harness::why;
 use crate::tasks::model::{Sent, Status, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start};
 use crate::voice::board::Board;
-use crate::voice::stage::{self, Book};
-use crate::voice::{asks as asks_for, context, instructions, work};
+use crate::voice::stage::{self, Book, Draws};
+use crate::voice::{Doing, asks as asks_for, context, instructions, work};
 
+pub(super) const NOT_ALLOWED: &str = "voice_not_allowed";
+const ASKED: &str = "asked_permission";
+const NOT_RECOGNIZED: &str = "voice_not_recognized";
 const LIMIT: &str = "You've reached your AI limit for now.";
 
 fn functions() -> Vec<VoiceFunction> {
@@ -33,38 +36,46 @@ fn functions() -> Vec<VoiceFunction> {
 pub(super) fn board(talk: &Talk) -> Arc<Board> {
     let read = talk.read.clone().filter(|_| talk.shows);
     let book = read.and_then(|read| Book::new(read, &talk.title, talk.ahead.clone()));
-    Arc::new(Board::new(book, talk.shows))
+    Arc::new(Board::new(book, talk.shows, talk.pages.clone()))
 }
 
 pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Conversation {
     let able = talk.agent.abilities();
     let voices = &able.voices;
     let asks = talk.backing.is_some() && able.functions;
-    let acts = talk.reading.tracked && talk.book.is_some();
-    let mut said = if asks {
-        asks_for(&offered)
-    } else if able.tools {
-        work(acts, shows, talk.known.as_deref(), talk.brief.as_deref())
-    } else {
-        instructions(&offered, able.hands_off)
+    let draws = match (shows, able.speaks_last) {
+        (false, _) => Draws::Never,
+        (true, false) => Draws::Often,
+        (true, true) => Draws::WhenAsked,
     };
-    let draws = able.functions && shows && !asks;
-    if draws {
-        said = format!("{said} {}", stage::HOW);
+    let worked = || {
+        let doing = Doing {
+            acts: talk.reading.tracked && talk.book.is_some(),
+            draws,
+            pages: talk.pages.follows,
+        };
+        work(doing, &talk.language, talk.known.as_deref(), talk.brief.as_deref())
+    };
+    let mut said = if asks {
+        asks_for(&offered, &talk.language)
+    } else if able.tools {
+        worked()
+    } else {
+        instructions(&offered, able.hands_off, &talk.language)
+    };
+    let calls = able.functions && shows && !asks;
+    if let Some(how) = draws.how().filter(|_| calls) {
+        said = format!("{said} {how}");
     }
     Conversation {
         functions: if asks {
             vec![helper::function()]
-        } else if draws {
+        } else if calls {
             functions()
         } else {
             Vec::new()
         },
-        work: if able.hands_off {
-            work(acts, shows, talk.known.as_deref(), talk.brief.as_deref())
-        } else {
-            String::new()
-        },
+        work: if able.hands_off { worked() } else { String::new() },
         earlier: talk.earlier.clone(),
         tools: Tools::default(),
         instructions: said,
@@ -141,7 +152,7 @@ pub(super) async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, (fai
     unopened(talk, (failure, trace), sign_in.is_some());
     match sign_in {
         Some(words) => deny(socket, "signed_out", words).await,
-        None => deny(socket, about.codes.unavailable, &unstarted(about, failure)).await,
+        None => deny(socket, denial(about, failure), &unstarted(about, failure)).await,
     }
 }
 
@@ -176,7 +187,24 @@ fn unopened(talk: &Talk, (failure, trace): (&Failure, Trace), signed_out: bool) 
     });
 }
 
+pub(super) fn unguarded(failure: &Failure) -> bool {
+    failure.problem == Problem::NotAllowed && failure.detail.as_deref().map(reason) == Some(ASKED)
+}
+
+fn denial(about: &About, failure: &Failure) -> &'static str {
+    if failure.problem == Problem::Unsupported {
+        NOT_RECOGNIZED
+    } else if unguarded(failure) {
+        NOT_ALLOWED
+    } else {
+        about.codes.unavailable
+    }
+}
+
 fn unstarted(about: &About, failure: &Failure) -> String {
+    if unguarded(failure) {
+        return about.not_allowed();
+    }
     let said = failure
         .detail
         .as_deref()

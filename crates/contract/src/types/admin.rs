@@ -40,7 +40,7 @@ pub use libraries::{
 pub use marketplace::{
     Marketplace, MarketplaceCategory, MarketplaceGet, MarketplaceItem, MarketplaceProgram, MarketplaceProgress,
     MarketplaceState, MarketplaceStep, MarketplaceStepName, MarketplaceStepState, MarketplaceUnread, PluginChange,
-    PluginChangeHow, PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates,
+    PluginChangeHow, PluginNeed, PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates,
     PluginUpdatesChange, PluginUpdatesStarted,
 };
 pub use plugins::{
@@ -50,11 +50,10 @@ pub use plugins::{
     PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus,
 };
 pub use readers::{
-    AdminCredential, AdminCredentialKind, AdminCredentialState, AdminDevice, AdminReader, AdminReaders, ApiKey,
-    ApiKeyCreated, ApiKeyInput, ApiKeyInputScopesItem, ApiKeyLibrary, ApiKeyList, ApiKeyUse, Approval, CuratorGrant,
-    CuratorGrantUpdate, GroupPermission, IdentitySetup, IdentitySetupChange, InviteReaderRequest, PasswordSignInChange,
-    ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderSignInEmail,
-    ReaderUsage,
+    AdminCredential, AdminCredentialKind, AdminCredentialState, AdminDevice, AdminReader, AdminReaders,
+    AdminRoleChange, ApiKey, ApiKeyCreated, ApiKeyInput, ApiKeyInputScopesItem, ApiKeyLibrary, ApiKeyList, ApiKeyUse,
+    Approval, CuratorGrant, CuratorGrantUpdate, GroupPermission, IdentitySetup, IdentitySetupChange, PersonRole,
+    ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderUsage,
 };
 pub use server::{
     AdminOverview, FeedbackChange, FeedbackChangeState, FeedbackList, FeedbackReply, ServerHealth, ServerJob,

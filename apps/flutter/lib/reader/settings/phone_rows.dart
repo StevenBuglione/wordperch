@@ -4,15 +4,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../perch/look.dart';
+import '../perch/pieces.dart' show PerchGroup;
 import 'phone_switch.dart';
 import 'route.dart';
 
 abstract final class PhoneType {
-  static const emphasis = 18.0;
+  static const emphasis = 17.0;
   static const row = 17.0;
   static const heading = 15.0;
-  static const detail = 14.0;
-  static const note = 14.0;
+  static const detail = 15.0;
+  static const note = 13.0;
 }
 
 class PhoneGroup extends StatelessWidget {
@@ -30,6 +32,7 @@ class PhoneGroup extends StatelessWidget {
   final bool elevated;
   @override
   Widget build(BuildContext context) {
+    if (PerchLook.on(context)) return _perched(context);
     final tones = Tones.of(context);
     final contrast = tones == Tones.contrast;
     final surface = preferenceSurface(context, elevated: elevated);
@@ -93,15 +96,60 @@ class PhoneGroup extends StatelessWidget {
       ),
     );
   }
+
+  Widget _perched(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title case final heading?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+            child: Semantics(
+              header: true,
+              container: true,
+              child: Text(
+                heading,
+                style: type(
+                  15,
+                  weight: FontWeight.w500,
+                  color: perchQuiet(context),
+                ),
+              ),
+            ),
+          ),
+        PerchGroup(indent: indent, [
+          for (final (i, row) in rows.indexed)
+            Material(
+              type: MaterialType.transparency,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(i == 0 ? PerchGroup.radius : 0),
+                bottom: Radius.circular(
+                  i == rows.length - 1 ? PerchGroup.radius : 0,
+                ),
+              ),
+              child: row,
+            ),
+        ]),
+        if (footer case final note?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 9, 18, 4),
+            child: Text(
+              note,
+              style: type(
+                PhoneText.note.size,
+                height: 1.35,
+                color: perchQuiet(context),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
-Color destructiveTint(BuildContext context) {
-  final tone = Tones.of(context);
-  if (tone == Tones.contrast) return tone.ink;
-  return tone == Tones.paper
-      ? const Color(0xffba1a1a)
-      : const Color(0xffff6961);
-}
+Color destructiveTint(BuildContext context) => Tones.of(context).danger;
 
 class PhoneSignOut extends StatelessWidget {
   const PhoneSignOut(this.title, this.onTap, {super.key});
@@ -140,6 +188,7 @@ class PhoneRow extends StatelessWidget {
     this.onTap,
     this.leading,
     this.trailing,
+    this.below,
     this.disclosure = true,
     this.emphasis = false,
     this.inset = true,
@@ -150,7 +199,7 @@ class PhoneRow extends StatelessWidget {
   });
   final String title;
   final String? value, subtitle;
-  final Widget? leading, trailing;
+  final Widget? leading, trailing, below;
   final VoidCallback? onTap;
   final bool disclosure, emphasis, inset;
   final bool? selected;
@@ -159,6 +208,7 @@ class PhoneRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
+    final quiet = PerchLook.quiet(context);
     final forward = onTap != null && disclosure;
     final label = text(
       title,
@@ -184,7 +234,7 @@ class PhoneRow extends StatelessWidget {
                   value!,
                   PhoneType.row,
                   tracking: -.2,
-                  color: valueColor ?? muted,
+                  color: valueColor ?? quiet,
                 ),
               ],
             ),
@@ -197,10 +247,12 @@ class PhoneRow extends StatelessWidget {
             child: text(
               subtitle!,
               PhoneType.detail,
-              color: muted,
+              color: quiet,
               tracking: -.1,
             ),
           ),
+        if (below case final under?)
+          Padding(padding: const EdgeInsets.only(top: 6), child: under),
       ],
     );
     return Semantics(
@@ -311,10 +363,19 @@ class UnreadCount extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
     maxScaleFactor: 1.4,
-    child: ValueListenableBuilder(valueListenable: unread, builder: _badge),
+    child: ValueListenableBuilder(
+      valueListenable: unread,
+      builder: (_, count, _) => CountBadge(count),
+    ),
   );
+}
 
-  Widget _badge(BuildContext context, int count, Widget? _) {
+class CountBadge extends StatelessWidget {
+  const CountBadge(this.count, {super.key});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
     if (count == 0) return const SizedBox.shrink();
     final tall = MediaQuery.textScalerOf(context).scale(24);
     return Container(
@@ -342,6 +403,16 @@ class PreferenceIcon extends StatelessWidget {
   final IconData icon;
   @override
   Widget build(BuildContext context) {
+    if (PerchLook.on(context)) {
+      return ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: 30,
+          child: Center(
+            child: WpGlyph(icon, size: 23, color: perchPalette(context).ink),
+          ),
+        ),
+      );
+    }
     final tone = Tones.of(context);
     final color = Color(switch (name) {
       'reading' || 'libraries' || 'library' => 0xffff8b12,
@@ -352,7 +423,7 @@ class PreferenceIcon extends StatelessWidget {
       'identity' ||
       'updates' ||
       'inbox' => 0xff087fff,
-      'intelligence' || 'automations' => 0xff9b50ed,
+      'intelligence' || 'aiActivity' || 'automations' => 0xff9b50ed,
       'voice' || 'feedback' || 'music' => 0xffef3261,
       'xray' || 'plugins' || 'customPlugins' => 0xff00a5b9,
       'notes' || 'keys' => 0xffe8aa00,

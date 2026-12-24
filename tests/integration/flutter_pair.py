@@ -1,9 +1,9 @@
 """Test the scan, sign-in and approval boundary without involving a real TV."""
 import re
 
-from playwright.sync_api import sync_playwright, expect
+from browser import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, focus_field, key_choice, reading_server, use_key
+from flutter_reader import accessible, button, click, focus_field, note_errors, reading_server, sign_in, signed_out
 
 
 def verify(browser):
@@ -12,7 +12,7 @@ def verify(browser):
         page = browser.new_page(viewport={"width": 402, "height": 874})
         page.set_default_timeout(9500)
         errors, approvals = [], []
-        page.on("pageerror", lambda e: errors.append(type(e).__name__))
+        note_errors(page.context, wp.origin, errors)
         page.on("request", lambda req: approvals.append(True) if req.url.endswith("/approve") else None)
 
         def pending():
@@ -24,14 +24,11 @@ def verify(browser):
         try:
             page.goto(wp.origin + "/reader/?pair=" + offer["code"])
             accessible(page)
-            key_choice(page)
+            signed_out(page)
             assert offer["code"] not in page.url and pending()
             page.reload()
             accessible(page)
-            use_key(page)
-            focus_field(page, page.get_by_role("textbox", name="Kavita API key"))
-            page.keyboard.type("synthetic-reader")
-            click(page, "Sign in")
+            sign_in(page)
             click(page, "Start reading")
             expect(button(page, "Connect")).to_be_visible()
             assert not pending() and not approvals
@@ -50,7 +47,7 @@ def verify(browser):
             expect(button(page, "Connect")).to_have_count(0)
             assert not pending() and not errors and len(approvals) == 1
             remote(page, wp, display, book)
-            assert not errors
+            assert not errors, errors
             print(browser.browser_type.name, "pair link, reload, approval, remote, playback and passage note passed",
                   flush=True)
         finally:
@@ -97,7 +94,7 @@ def remote(page, wp, display, book):
     # The local reader opens at the passage. Next page belongs to the phone
     # remote above. The default reader uses continuous scrolling.
     expect(button(page, "Reading mode")).to_be_visible()
-    expect(page.get_by_role("group", name="The Lantern Chapter 1")).to_be_visible()
+    expect(page.get_by_role("group", name=re.compile("^The Lantern"))).to_be_visible()
     expect(page.get_by_text(re.compile("The lantern by the quay")).first).to_be_visible()
 
 

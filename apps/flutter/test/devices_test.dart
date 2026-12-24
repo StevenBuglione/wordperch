@@ -109,30 +109,70 @@ SignedInDevice device(
   String id,
   SignedInDeviceKind kind, {
   bool here = false,
-}) => SignedInDevice(id: id, kind: kind, current: here);
+  DateTime? active,
+  DateTime? signedIn,
+}) => SignedInDevice(
+  id: id,
+  kind: kind,
+  current: here,
+  lastActiveAt: _seconds(active),
+  signedInAt: _seconds(signedIn),
+);
+
+int? _seconds(DateTime? at) =>
+    at == null ? null : at.millisecondsSinceEpoch ~/ 1000;
 
 void main() {
   test('devices are grouped once each, with this one apart', () {
+    final now = DateTime(2026, 12, 22);
     final groups = DeviceGroups([
       device('here', SignedInDeviceKind.phone, here: true),
-      device('tablet', SignedInDeviceKind.tablet),
-      device('phone', SignedInDeviceKind.phone),
-      device('tv', SignedInDeviceKind.tv),
-      device('web', SignedInDeviceKind.browser),
-      device('old', SignedInDeviceKind.unknown),
-    ]);
+      device('tablet', SignedInDeviceKind.tablet, active: now),
+      device('phone', SignedInDeviceKind.phone, active: now),
+      device('tv', SignedInDeviceKind.tv, active: now),
+      device('web', SignedInDeviceKind.browser, active: now),
+      device('old', SignedInDeviceKind.unknown, active: now),
+    ], now);
     expect(groups.here!.id, 'here');
     expect(groups.handhelds.map((d) => d.id), ['tablet', 'phone']);
     expect(groups.tvs.single.id, 'tv');
     expect(groups.browsers.single.id, 'web');
     expect(groups.unknown.single.id, 'old');
+    expect(groups.unused, isEmpty);
     expect(groups.alone, isFalse);
     expect(
       DeviceGroups([
         device('here', SignedInDeviceKind.phone, here: true),
-      ]).alone,
+      ], now).alone,
       isTrue,
     );
+  });
+
+  test('a device unused for 90 days is set apart and still listed once', () {
+    final now = DateTime(2026, 12, 22);
+    DateTime ago(int days) => now.subtract(Duration(days: days));
+    final groups = DeviceGroups([
+      device('here', SignedInDeviceKind.phone, here: true),
+      device('used', SignedInDeviceKind.tv, active: ago(89)),
+      device('stale', SignedInDeviceKind.tv, active: ago(91)),
+      device('fresh', SignedInDeviceKind.browser, signedIn: ago(2)),
+      device('never', SignedInDeviceKind.unknown),
+    ], now);
+    expect(groups.here!.id, 'here');
+    expect(groups.tvs.single.id, 'used');
+    expect(groups.browsers.single.id, 'fresh');
+    expect(groups.unknown, isEmpty);
+    expect(groups.unused.map((d) => d.id), ['stale', 'never']);
+    expect(groups.alone, isFalse);
+  });
+
+  test('an emulator is not shown by its build name', () {
+    for (final name in ['sdk_google_atv64_x86_64', 'sdk_gphone64_arm64']) {
+      expect(isEmulatorName(name), isTrue);
+    }
+    for (final name in ['BRAVIA 4K VH2', 'SM-S921B', 'Alex’s iPhone', 'TV']) {
+      expect(isEmulatorName(name), isFalse);
+    }
   });
 
   test('last activity reads as people say it', () {
@@ -377,6 +417,68 @@ void main() {
       final plain = door(_Phone(BiometricKind.none));
       await plain.createAccount('ada', 'words', afterCode: false);
       expect(sent.last.$2['deviceSecret'], isFalse);
+    });
+
+    group('a new password', () {
+      final sent = <Json>[];
+      Object answer = {'recoveryCode': 'fresh'};
+      late _Phone phone;
+      late AdminDoor door;
+      setUp(() {
+        sent.clear();
+        answer = {'recoveryCode': 'fresh'};
+        phone = _Phone();
+        door = AdminDoor(
+          serve((method, path, body) {
+            expect('$method $path', 'POST me/password');
+            sent.add(body);
+            return answer;
+          }),
+          biometrics: phone,
+        );
+        phone.secrets[door.secretName] = 'held';
+      });
+
+      test('needs only the phone’s own secret', () async {
+        expect(await door.choosePasswordHere('new words', 'why'), (
+          outcome: DoorResult.opened,
+          code: 'fresh',
+        ));
+        expect(sent.single, {
+          'newPassword': 'new words',
+          'deviceSecret': 'held',
+        });
+        expect(phone.secrets[door.secretName], 'held');
+      });
+
+      test('sends nothing when the phone’s prompt is dismissed', () async {
+        phone.cancels = true;
+        final result = await door.choosePasswordHere('new words', 'why');
+        expect(result.outcome, DoorResult.needsPassword);
+        expect(sent, isEmpty);
+      });
+
+      test('forgets a secret the server refuses', () async {
+        answer = (403, 'admin_proof_rejected');
+        final result = await door.choosePasswordHere('new words', 'why');
+        expect(result, (outcome: DoorResult.wrongPassword, code: null));
+        expect(phone.secrets, isEmpty);
+      });
+
+      test('takes the current password from anyone else', () async {
+        final result = await door.changePassword('old words', 'new words');
+        expect(result.code, 'fresh');
+        expect(sent.single, {
+          'newPassword': 'new words',
+          'password': 'old words',
+        });
+        answer = (429, 'admin_locked');
+        expect(
+          (await door.changePassword('old words', 'new words')).outcome,
+          DoorResult.locked,
+        );
+        expect(phone.secrets[door.secretName], 'held');
+      });
     });
 
     test('a phone that can’t keep a secret never strands the owner', () async {

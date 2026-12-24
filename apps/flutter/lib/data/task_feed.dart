@@ -7,15 +7,40 @@ import '../domain/task_state.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'conversations.dart';
+import 'native_settings.dart'
+    if (dart.library.js_interop) 'web_settings.dart'
+    as store;
 
 bool _skipped(Object? error) =>
     error is ApiFailure &&
     error.status == 502 &&
     error.code == 'invalid_response';
 
+class SeenActivity {
+  const SeenActivity({this.read = store.read, this.write = store.write});
+  static const key = 'ai.seen';
+  final Future<Map<String, String>> Function(List<String>) read;
+  final Future<void> Function(Map<String, String?>) write;
+
+  Future<int> recall() async {
+    try {
+      return int.tryParse((await read([key]))[key] ?? '') ?? 0;
+    } on Object catch (_) {
+      return 0;
+    }
+  }
+
+  Future<void> keep(int time) async {
+    try {
+      await write({key: '$time'});
+    } on Object catch (_) {}
+  }
+}
+
 class TaskFeed extends ChangeNotifier {
-  TaskFeed(this.remote);
+  TaskFeed(this.remote, {this.memory});
   final Conversations remote;
+  final SeenActivity? memory;
   final state = TaskState();
   final _events = StreamController<Json>.broadcast(sync: true);
   Stream<Json> get conversation => _events.stream;
@@ -26,8 +51,17 @@ class TaskFeed extends ChangeNotifier {
   ActivityList get activity => ActivityList(state.tasks.values, _seen);
   void markSeen() {
     if (_closed) return;
-    _seen = DateTime.now().millisecondsSinceEpoch;
+    final latest = activity.latest;
+    if (latest <= _seen) return;
+    _seen = latest;
+    unawaited(memory?.keep(latest));
     notifyListeners();
+  }
+
+  late final Future<void> _recalled = _recall();
+  Future<void> _recall() async {
+    final time = await memory?.recall() ?? 0;
+    if (time > _seen) _seen = time;
   }
 
   bool connected = false;
@@ -41,6 +75,7 @@ class TaskFeed extends ChangeNotifier {
     _abort = cancel;
     bool terminal = false;
     try {
+      await _recalled;
       final jobs = await remote.tasks();
       if (_closed) return;
       state.refresh(jobs);
@@ -57,7 +92,8 @@ class TaskFeed extends ChangeNotifier {
         if (first) _events.add({'type': 'connected'});
         if (e['type'] == 'thread' && e['thread'] is Json ||
             e['type'] == 'message' && e['message'] is Json ||
-            e['type'] == 'space' && e['book'] is String) {
+            e['type'] == 'space' && e['book'] is String ||
+            e['type'] == 'notebook' && e['page'] is String) {
           _events.add(e);
         }
         if (state.apply(e) || first) notifyListeners();
@@ -85,9 +121,14 @@ class TaskFeed extends ChangeNotifier {
     }
   }
 
-  Future<void> cancelTask(String id) async {
+  Future<void> cancelTask(String id) =>
+      _change(Operation.cancelReaderAiTask, id);
+
+  Future<void> retryTask(String id) => _change(Operation.retryReaderAiTask, id);
+
+  Future<void> _change(Operation operation, String id) async {
     final task = await remote.api.get(
-      Operation.cancelReaderAiTask,
+      operation,
       path: {'id': id},
       reader: remote.reader,
     );

@@ -39,10 +39,29 @@ function webKitWasm() {
     0,97,115,109,1,0,0,0, 1,4,1,96,0,0, 3,2,1,0, 10,8,1,6,0,31,64,0,11,11
   ]));
 }
+// Firefox shares a canvas that isn't antialiased with its compositor. On NVIDIA under Linux, copying the page out of
+// one to blur it behind glass took 650 ms, and 0.5 ms from an antialiased canvas, which stays in graphics memory (#362).
+// Intel graphics copy quickly either way, and draw an antialiased canvas slower, so they keep the one Flutter asks for.
+// Firefox starts the card's name with NVIDIA under Linux and with ANGLE on Windows. On iPhone it names itself FxiOS.
+function copiesSlowly() {
+  if (!/ Firefox\//.test(navigator.userAgent)) return false;
+  const gl = document.createElement('canvas').getContext('webgl2');
+  const card = gl?.getParameter(gl.RENDERER);
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return /^NVIDIA/.test(card ?? '');
+}
+if (copiesSlowly()) {
+  const open = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, options) {
+    return open.call(this, kind, kind === 'webgl2' ? {...options, antialias: true} : options);
+  };
+}
 let compatible = false;
 try { compatible = sessionStorage.getItem('wordperch.compatible') === '1'; } catch (_) {}
 const config = {
   canvasKitBaseUrl: 'canvaskit/',
+  // Letters of other scripts come from this server, one small file at a time, when a page first needs them.
+  fontFallbackBaseUrl: 'letters/@LETTERS@/',
   canvasKitForceCpuOnly: webKit,
   forceSingleThreadedSkwasm: webKit,
   wasmAllowList: { webkit: webKit && webKitWasm() },

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/faded_glass.dart';
 import '../ui/glass_menu.dart';
 import '../ui/phone_transport.dart';
 import 'artwork.dart';
@@ -158,7 +159,7 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
           bottom: math.max(12, safe.bottom - 14),
           child: _Reveal(
             GlassSurface(
-              radius: 30,
+              radius: UiCorner.sheet,
               child: MediaQuery.removePadding(
                 context: context,
                 removeBottom: true,
@@ -242,9 +243,9 @@ class _Reveal extends StatelessWidget {
         curve: Interval(lift ? .44 : .57, 1, curve: Curves.easeOutCubic),
       ),
     );
-    return FadeTransition(
-      opacity: alpha,
-      child: lift
+    return FadedGlass.over(
+      alpha,
+      lift
           ? SlideTransition(
               position: Tween(
                 begin: const Offset(0, .16),
@@ -271,7 +272,7 @@ class _GuideTransport extends StatelessWidget {
     return LayoutBuilder(
       builder: (c, b) {
         final top = short ? 14.0 : 40.0;
-        final titleHeight = (short ? 22.0 : 26.0) * scale * 1.2;
+        final titleHeight = (short ? 20.0 : 22.0) * scale * 1.2;
         final space = b.maxHeight - top - titleHeight - (short ? 78 : 90);
         final full = MediaQuery.sizeOf(c).height * (short ? .27 : .23);
         final art = math.min(full, space);
@@ -299,14 +300,16 @@ class _GuideTransport extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (title) ...[
-                    text(
-                      book.title,
-                      short ? 22 : 26,
-                      book: true,
-                      weight: FontWeight.w500,
-                      lines: 1,
-                      align: TextAlign.center,
-                      height: 1.2,
+                    BesideGlass(
+                      text(
+                        book.title,
+                        short ? 20 : 22,
+                        book: true,
+                        weight: FontWeight.w500,
+                        lines: 1,
+                        align: TextAlign.center,
+                        height: 1.2,
+                      ),
                     ),
                     gap(short ? 6 : 12),
                   ],

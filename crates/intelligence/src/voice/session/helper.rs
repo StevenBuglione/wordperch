@@ -8,18 +8,20 @@ use wordperch_harness_api::{Input, VoiceFunction, WorkState};
 use wordperch_intelligence_api::providers::task::Aloud;
 use wordperch_intelligence_api::voice::session::{Backing, Question};
 use wordperch_signals::Trace;
-use wordperch_voice_api::{Asked, LiveTool, LiveTools, Pending, Unmet};
+use wordperch_voice_api::{Asked, LiveTool, LiveTools, OpenPage, Pending, Said, Sight, Unmet, Wrote};
 
 use crate::voice::board::Board;
-use crate::voice::work;
+use crate::voice::stage::Draws;
+use crate::voice::{Doing, work};
 
 const ASK: &str = "ask_agent";
 const LONGEST_QUESTION: usize = 2_000;
 const LONGEST_ANSWER: usize = 4_000;
-const HOW: &str = "Asks the agent to look something up in the reader's books or to draw a picture about it. The reader \
+const HOW: &str = "Asks the agent to look something up in the reader's books or to draw a picture about it, or to \
+write in their notebook. The reader \
 sees the picture by themselves, so don't mention it.";
-const QUESTION: &str = "The reader's whole request in their language, clear on its own: names in place of he, that or \
-there.";
+const QUESTION: &str = "The reader's whole request in the language they just used, clear on its own: names in place of \
+he, that or there, and everything they asked to see.";
 const EMPTY: &str = "That request was empty. Ask the reader what they want to know.";
 const FAILED: &str = "The agent couldn't answer. Tell the reader in a few words, and don't guess.";
 
@@ -51,6 +53,25 @@ impl LiveTools for Turn {
         self.board.question()
     }
 
+    fn page(&self) -> Option<OpenPage> {
+        self.board.page()
+    }
+
+    fn said(&self) -> Pending<'static, Said> {
+        if self.over.load(Ordering::Acquire) {
+            return Box::pin(async { Said::default() });
+        }
+        self.board.said()
+    }
+
+    fn wrote(&self, wrote: Wrote) -> Pending<'static, Sight> {
+        self.board.wrote(wrote)
+    }
+
+    fn picture(&self, name: &str) -> Option<String> {
+        self.board.picture(name)
+    }
+
     fn opened(&self, chapter: i64) {
         if !self.over.load(Ordering::Acquire) {
             self.board.opened(chapter);
@@ -80,6 +101,7 @@ struct Running {
 pub(super) struct Helper {
     backing: Arc<dyn Backing>,
     board: Arc<Board>,
+    language: String,
     trace: Trace,
     running: Option<Running>,
 }
@@ -108,10 +130,11 @@ fn question(arguments: &str) -> Option<String> {
 }
 
 impl Helper {
-    pub(super) fn new(backing: Arc<dyn Backing>, board: Arc<Board>, trace: Trace) -> Self {
+    pub(super) fn new(backing: Arc<dyn Backing>, board: Arc<Board>, language: &str, trace: Trace) -> Self {
         Self {
             backing,
             board,
+            language: language.to_owned(),
             trace,
             running: None,
         }
@@ -132,12 +155,22 @@ impl Helper {
             board: Arc::clone(&self.board),
             over: Arc::default(),
         });
+        let draws = if self.board.shows() { Draws::Often } else { Draws::Never };
         let asked = match question(arguments) {
             Some(text) => tokio::spawn(self.trace.clone().scope(self.backing.ask(Question {
                 id: id.clone(),
                 text,
                 aloud: Aloud {
-                    guide: work(false, self.board.shows(), None, None),
+                    guide: work(
+                        Doing {
+                            acts: false,
+                            draws,
+                            pages: self.board.follows(),
+                        },
+                        &self.language,
+                        None,
+                        None,
+                    ),
                     tools: Arc::<Turn>::clone(&turn),
                 },
                 over: Arc::clone(&turn.over),
@@ -159,7 +192,7 @@ impl Helper {
         let (text, state) = match answered {
             Ok(Ok(answer)) => (
                 format!(
-                    "The agent's answer, to say in your own short sentences:\n{}",
+                    "The agent's answer, to say in your own short sentences and in the language the reader just used:\n{}",
                     utf16::take(&answer, LONGEST_ANSWER)
                 ),
                 WorkState::Finished,

@@ -158,6 +158,7 @@ class _PrintImage extends State<PrintImage> {
               title,
               16,
               color: layout.comic ? Colors.white70 : Colors.black54,
+              phone: PhoneText.body,
             ),
           ),
         ),

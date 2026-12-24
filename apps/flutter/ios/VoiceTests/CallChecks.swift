@@ -4,6 +4,18 @@ typealias FlutterResult = (Any?) -> Void
 protocol FlutterBinaryMessenger {}
 let FlutterMethodNotImplemented = "not implemented"
 
+struct FlutterError {
+  let code: String
+  let message: String?
+  let details: Any?
+}
+
+final class PlaybackGap {
+  static let shared = PlaybackGap()
+  func open() {}
+  func close() {}
+}
+
 struct NoMessenger: FlutterBinaryMessenger {}
 
 struct FlutterMethodCall {
@@ -46,6 +58,7 @@ final class CallChecks {
     NotificationCenter.default.addObserver(
       forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil
     ) { _ in checks.lock.withLock { checks.announced.append(Date()) } }
+    checks.onlyEverydayVoicesAreOffered()
     checks.speechLeavesInShortPieces()
     let delay = checks.usualDelay()
     checks.callSoundsAreWhole()
@@ -62,6 +75,22 @@ final class CallChecks {
   private func fail(_ words: String) -> Never {
     print("Voice checks failed: \(words)")
     exit(1)
+  }
+
+  private func onlyEverydayVoicesAreOffered() {
+    let speech = SpeechBridge(NoMessenger())
+    let app = FlutterMethodChannel.opened!
+    var offered: [String] = []
+    app.call("voices") { offered = ($0 as? [[String: String]] ?? []).compactMap { $0["id"] } }
+    let language = Locale.current.languageCode ?? "en"
+    let installed = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix(language) }
+    let jokes = installed.filter { $0.voiceTraits.contains(.isNoveltyVoice) }.map(\.identifier)
+    guard Set(offered) == Set(installed.map(\.identifier)).subtracting(jokes) else {
+      fail("the voices offered are not the installed ones without the joke voices")
+    }
+    guard !offered.isEmpty else { fail("no voice is offered") }
+    withExtendedLifetime(speech) {}
+    print("Reading voices: \(offered.count) offered, \(jokes.count) joke voices left out")
   }
 
   private func speechLeavesInShortPieces() {

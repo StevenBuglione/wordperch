@@ -6,6 +6,7 @@ import '../../data/api.dart' show ApiFailure;
 import '../../data/music_shelf.dart';
 import '../../domain/music.dart';
 import '../../kit.dart';
+import '../../ui/hint_ink.dart';
 import '../../ui/reader_segments.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
@@ -403,7 +404,7 @@ class _MusicPickerState extends State<MusicPicker> {
       trailing: !track
           ? const Forward()
           : seconds > 0
-          ? text(clock(seconds), 14, color: muted)
+          ? text(clock(seconds), 14, color: muted, phone: PhoneText.second)
           : null,
       divider: divider,
       onTap: () => open(source, item),
@@ -579,7 +580,7 @@ class _SearchField extends StatelessWidget {
         fillColor: preferenceSurface(context, elevated: true),
         isDense: true,
         hintText: context.words.musicSearch,
-        hintStyle: type(17, color: tones.secondary, tracking: -.2),
+        hintStyle: type(17, color: hintInk(context), tracking: -.2),
         hintMaxLines: 1,
         prefixIcon: WpGlyph(Icons.search, size: 21, color: tones.secondary),
         prefixIconConstraints: const BoxConstraints(
@@ -643,6 +644,7 @@ class _Album extends StatelessWidget {
                     lines: 2,
                     weight: FontWeight.w500,
                     tracking: -.2,
+                    phone: PhoneText.body,
                   ),
                 ),
                 if (chosen) ...[
@@ -656,11 +658,18 @@ class _Album extends StatelessWidget {
               ],
             ),
             if (artist != null)
-              text(artist, 14, lines: 2, color: muted, tracking: -.1),
+              text(
+                artist,
+                14,
+                lines: 2,
+                color: muted,
+                tracking: -.1,
+                phone: PhoneText.second,
+              ),
           ],
         ),
         grow: false,
-        radius: 14,
+        radius: onPhone(context, UiCorner.cell, 14),
       ),
     );
   }
@@ -687,6 +696,7 @@ class _Empty extends StatelessWidget {
               weight: FontWeight.w700,
               tracking: -.5,
               align: TextAlign.center,
+              phone: PhoneText.heading,
             ),
             gap(8),
             text(
@@ -695,6 +705,7 @@ class _Empty extends StatelessWidget {
               color: muted,
               height: 1.35,
               align: TextAlign.center,
+              phone: PhoneText.second,
             ),
             if (choose case final choose?) ...[
               gap(26),

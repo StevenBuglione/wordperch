@@ -1,8 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../ui/glass_flight.dart';
+import '../ui/faded_glass.dart';
 
 class BookRoute extends CupertinoPageRoute<void> {
   BookRoute({
@@ -39,11 +38,11 @@ class BookRoute extends CupertinoPageRoute<void> {
   static Widget tools(BuildContext context, Widget child) {
     final route = ModalRoute.of(context);
     if (route is! BookRoute || route.reduced) return child;
-    return FadeTransition(
-      opacity: route.animation!.drive(
+    return FadedGlass.over(
+      route.animation!.drive(
         CurveTween(curve: const Interval(.53, .94, curve: Curves.easeOut)),
       ),
-      child: child,
+      child,
     );
   }
 
@@ -65,13 +64,10 @@ class BookRoute extends CupertinoPageRoute<void> {
       animation: animation,
       child: content,
       builder: (context, body) {
-        final page = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
-            ? GlassFlight(moving: animation.isAnimating, child: body!)
-            : body;
         final start = _source, end = _target;
         final t = animation.value;
         if (start == null || end == null || end.isEmpty) {
-          return Opacity(opacity: t, child: page);
+          return Opacity(opacity: t, child: body);
         }
         final scale =
             1 + ((start.width / end.width).clamp(0.0, 1.0) - 1) * (1 - t);
@@ -92,7 +88,7 @@ class BookRoute extends CupertinoPageRoute<void> {
                 child: ClipRRect(
                   clipBehavior: t == 1 ? Clip.none : Clip.antiAlias,
                   clipper: _BookFrame(end, t),
-                  child: page,
+                  child: body,
                 ),
               ),
             ),

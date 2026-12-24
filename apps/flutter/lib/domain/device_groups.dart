@@ -1,29 +1,61 @@
 import '../data/api/models.g.dart' show SignedInDevice, SignedInDeviceKind;
 
 class DeviceGroups {
-  DeviceGroups(List<SignedInDevice> devices)
+  DeviceGroups(List<SignedInDevice> devices, DateTime now)
+    : this._(devices, {
+        for (final device in devices)
+          if (_quiet(device, now)) device.id,
+      });
+
+  DeviceGroups._(List<SignedInDevice> devices, Set<String> quiet)
     : here = devices.where((d) => d.current).firstOrNull,
-      handhelds = _others(devices, const {
+      handhelds = _others(devices, quiet, const {
         SignedInDeviceKind.phone,
         SignedInDeviceKind.tablet,
       }),
-      tvs = _others(devices, const {SignedInDeviceKind.tv}),
-      browsers = _others(devices, const {SignedInDeviceKind.browser}),
-      unknown = _others(devices, const {SignedInDeviceKind.unknown});
+      tvs = _others(devices, quiet, const {SignedInDeviceKind.tv}),
+      browsers = _others(devices, quiet, const {SignedInDeviceKind.browser}),
+      unknown = _others(devices, quiet, const {SignedInDeviceKind.unknown}),
+      unused = [
+        for (final device in devices)
+          if (quiet.contains(device.id)) device,
+      ];
+
+  static const lately = Duration(days: 90);
 
   final SignedInDevice? here;
-  final List<SignedInDevice> handhelds, tvs, browsers, unknown;
+  final List<SignedInDevice> handhelds, tvs, browsers, unknown, unused;
   bool get alone =>
-      handhelds.isEmpty && tvs.isEmpty && browsers.isEmpty && unknown.isEmpty;
+      handhelds.isEmpty &&
+      tvs.isEmpty &&
+      browsers.isEmpty &&
+      unknown.isEmpty &&
+      unused.isEmpty;
+
+  static bool _quiet(SignedInDevice device, DateTime now) {
+    if (device.current || device.reading != null) return false;
+    final seen = device.lastActiveAt ?? device.signedInAt;
+    return seen == null ||
+        now.difference(DateTime.fromMillisecondsSinceEpoch(seen * 1000)) >
+            lately;
+  }
 
   static List<SignedInDevice> _others(
     List<SignedInDevice> all,
+    Set<String> quiet,
     Set<SignedInDeviceKind> kinds,
   ) => [
     for (final device in all)
-      if (!device.current && kinds.contains(device.kind)) device,
+      if (!device.current &&
+          !quiet.contains(device.id) &&
+          kinds.contains(device.kind))
+        device,
   ];
 }
+
+final _emulator = RegExp(r'^(sdk|aosp|generic|emulator)[ _]|_x86|goldfish');
+
+bool isEmulatorName(String name) => _emulator.hasMatch(name.toLowerCase());
 
 enum LastSeen { never, now, minutes, hours, yesterday, days, date }
 

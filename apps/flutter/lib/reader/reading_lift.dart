@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
 import '../kit.dart';
-import '../ui/glass_flight.dart';
 import 'player_motion.dart';
 import 'reading_spot.dart';
 
@@ -146,12 +145,9 @@ class _ReadingLift extends State<ReadingLift>
                             0,
                             _inset(widget.spot, frame, viewport),
                           ),
-                          child: GlassFlight(
-                            moving: true,
-                            child: MediaQuery(
-                              data: viewport,
-                              child: widget.preview,
-                            ),
+                          child: MediaQuery(
+                            data: viewport,
+                            child: widget.preview,
                           ),
                         ),
                       ),
@@ -203,7 +199,7 @@ class ReadingSheet extends StatelessWidget {
       child: Transform.translate(
         key: const ValueKey('reading-surface'),
         offset: Offset(0, frame.top + _inset(launch.spot, frame, viewport)),
-        child: GlassFlight(moving: animation.value < 1, child: child),
+        child: child,
       ),
     );
   }

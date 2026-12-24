@@ -5,6 +5,7 @@ import '../i18n/language.dart';
 import '../settings/heading.dart';
 import '../settings/phone_choice.dart';
 import 'common.dart';
+import 'decision.dart';
 
 const accessRights = {
   'download': 'Download books',
@@ -83,6 +84,20 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
     }
   }
 
+  Future<void> unlink() async {
+    final w = context.words;
+    final sure = await ownerDecision(
+      context,
+      w.readerUnlinkAsk(widget.name),
+      '${w.readerTold(widget.name)}\n\n${w.readerUnlinkNote}',
+      w.adminUnlink,
+      destructive: true,
+    );
+    if (sure == true && mounted) {
+      await save(Operation.unlinkReaderProviderAccount);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
@@ -99,7 +114,12 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
         Row(
           children: [
             Expanded(
-              child: text(context.words.adminPermissions, 22, bold: true),
+              child: text(
+                context.words.adminPermissions,
+                22,
+                bold: true,
+                phone: PhoneText.lead,
+              ),
             ),
             IconButton(
               tooltip: context.words.commonClose,
@@ -126,7 +146,6 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
     final options = items(value, 'libraries');
     final libraries = <Object?>{...?selected};
     final usage = value['usage'] as Json?;
-    final email = value['signInEmail'] as String? ?? '';
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -231,7 +250,8 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
             child: Text(context.words.clientSavePermissions),
           ),
         ),
-        section(context.words.adminColumnSignIn),
+        if (value['oidcLinked'] == true)
+          section(context.words.adminColumnSignIn),
         if (value['setBy'] == 'groups')
           Text('Managed by groups · ${listText(value['groups'])}'),
         if (value['setBy'] == 'owner' && value['oidcLinked'] == true)
@@ -243,41 +263,10 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
               child: Text(context.words.clientUseGroupPermissions),
             ),
           ]),
-        if (email.isNotEmpty) SelectableText(email),
         actions([
-          TextButton(
-            onPressed: saving
-                ? null
-                : () async {
-                    final v = await ownerForm(
-                      context,
-                      context.words.adminSignInEmail,
-                      [
-                        OwnerField(
-                          'email',
-                          context.words.clientEmail,
-                          value: email,
-                          optional: true,
-                          hint: 'Leave blank to clear the saved email.',
-                        ),
-                      ],
-                    );
-                    if (v != null && mounted) {
-                      await save(
-                        Operation.setReaderSignInEmail,
-                        body: {
-                          'email': v['email']!.isEmpty ? null : v['email'],
-                        },
-                      );
-                    }
-                  },
-            child: Text(context.words.adminSignInEmail),
-          ),
           if (value['oidcLinked'] == true)
             TextButton(
-              onPressed: saving
-                  ? null
-                  : () => save(Operation.unlinkReaderProviderAccount),
+              onPressed: saving ? null : unlink,
               child: Text(context.words.adminUnlink),
             ),
         ]),

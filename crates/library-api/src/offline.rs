@@ -1,7 +1,9 @@
 use std::path::Path;
 use wordperch_core::db::Db;
 
-pub const DOWN: [&str; 2] = ["upstream_unavailable", "upstream_dns_error"];
+pub const PLUGIN_OFF: &str = "library_plugin_off";
+
+pub const DOWN: [&str; 3] = ["upstream_unavailable", "upstream_dns_error", PLUGIN_OFF];
 
 pub const REFUSALS: [&str; 2] = ["book_not_found", "download_denied"];
 

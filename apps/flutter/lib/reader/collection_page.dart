@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/clear_top.dart';
 import '../ui/riding_title.dart';
+import '../ui/small_title.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'collection_chrome.dart';
@@ -115,6 +117,7 @@ class _CollectionPage extends State<CollectionPage> {
 
   @override
   Widget build(BuildContext context) {
+    final status = MediaQuery.paddingOf(context).top;
     final d = displayOf(context);
     final title = series
         ? context.words.appTabSeries
@@ -191,8 +194,9 @@ class _CollectionPage extends State<CollectionPage> {
                     child: text(
                       context.words.libraryBooks,
                       26,
-                      book: true,
+                      book: !displayOf(context).mobile,
                       bold: true,
+                      phone: PhoneText.heading,
                     ),
                   ),
                 ),
@@ -272,6 +276,7 @@ class _CollectionPage extends State<CollectionPage> {
                             18,
                             lines: 2,
                             align: TextAlign.center,
+                            phone: PhoneText.body,
                           ),
                         ],
                         if (group.missing.isNotEmpty) ...[
@@ -286,7 +291,13 @@ class _CollectionPage extends State<CollectionPage> {
                         if (group.summary case final String about
                             when about.isNotEmpty) ...[
                           gap(18),
-                          text(about, 19, book: true, height: 1.45),
+                          text(
+                            about,
+                            19,
+                            book: true,
+                            height: 1.45,
+                            phone: PhoneText.body,
+                          ),
                         ],
                       ],
                     ),
@@ -417,7 +428,7 @@ class _CollectionPage extends State<CollectionPage> {
           focus: focus,
           series: series,
           scroll: scroll,
-          child: list,
+          child: ClearTop(clock: status, child: list),
         );
       }
       return BookLight(
@@ -465,31 +476,33 @@ class _CollectionPage extends State<CollectionPage> {
                 ]
               : null,
           scrolledUnderElevation: 0,
+          clipBehavior: Clip.none,
           backgroundColor: Colors.transparent,
           title: portrait
               ? FutureBuilder(
                   future: request,
                   builder: (context, snapshot) {
                     final group = snapshot.data;
-                    if (group == null ||
-                        series ||
-                        !compactByline(context, group)) {
-                      return const SizedBox.shrink();
+                    if (group == null) return const SizedBox.shrink();
+                    if (series || !compactByline(context, group)) {
+                      return ArrivingTitle(
+                        under: ClearTop.status(context) + kToolbarHeight,
+                        SmallTitle(group.name),
+                      );
                     }
-                    return RidingTitle(
-                      text(
-                        group.name,
-                        22,
-                        book: true,
-                        weight: FontWeight.w700,
-                        lines: 1,
-                      ),
+                    return text(
+                      group.name,
+                      22,
+                      book: !displayOf(context).mobile,
+                      weight: displayOf(context).mobile
+                          ? FontWeight.w600
+                          : FontWeight.w700,
+                      lines: 1,
+                      phone: PhoneText.body,
                     );
                   },
                 )
-              : RidingTitle(
-                  text(title, 17, bold: true, tracking: -.25, lines: 1),
-                ),
+              : text(title, 17, bold: true, tracking: -.25, lines: 1),
         ),
         body: page,
       ),
@@ -557,6 +570,7 @@ class _Volume extends StatelessWidget {
                       weight: portrait ? FontWeight.w500 : FontWeight.w600,
                       tracking: portrait ? -.45 : 0,
                       lines: 3,
+                      phone: PhoneText.body,
                     ),
                     if (label.isNotEmpty) ...[
                       gap(5),
@@ -570,6 +584,7 @@ class _Volume extends StatelessWidget {
                             : next
                             ? gold
                             : muted,
+                        phone: PhoneText.second,
                       ),
                     ],
                   ],
@@ -583,7 +598,7 @@ class _Volume extends StatelessWidget {
             ],
           ),
         ),
-        radius: 16,
+        radius: onPhone(context, UiCorner.card, 16),
       ),
     );
   }

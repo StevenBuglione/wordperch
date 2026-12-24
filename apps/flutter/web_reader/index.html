@@ -25,6 +25,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0a0a0b">
+  <!-- Saved to a Home Screen, the reader draws under the clock and down to the last row. Flutter reads
+       env(safe-area-inset-*) itself, so nothing here pads the page. iOS keeps the style an icon was added with: an
+       older icon keeps its bar behind the clock. -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="WordPerch">
   <title>WordPerch</title>
   <link rel="icon" type="image/png" sizes="16x16" href="brand/tab-16.png">
   <link rel="icon" type="image/png" sizes="32x32" href="brand/tab-32.png">
@@ -34,11 +41,17 @@
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0A0A0B; }
     html.paper, html.paper body { background: #F4F1EA; }
     html.contrast, html.contrast body { background: #000; }
+    html.installed:not(.paper), html.installed:not(.paper) body { background: #151518; }
+    html.tall, html.tall body { overflow: visible !important; }
+    html.tall { height: var(--screen) !important; }
+    html.tall body, html.tall #opening, html.tall #recovery { height: var(--screen) !important; bottom: auto !important; }
     /* Cover the renderer until the first frame. */
     #opening, #recovery { position: fixed; inset: 0; z-index: 1; background: #0A0A0B; color: #F5F5F7; }
     html.paper #opening, html.paper #recovery { background: #F4F1EA; color: #1D1B18; }
     html.contrast #opening, html.contrast #recovery { background: #000; color: #fff; }
-    #opening { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+    html.installed:not(.paper) #opening, html.installed:not(.paper) #recovery { background: #151518; }
+    #opening { box-sizing: border-box; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
       font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #A1A1A6; pointer-events: none; }
     html.paper #opening { color: #5B554E; }
     html.contrast #opening { color: #B9B9BC; }
@@ -49,19 +62,83 @@
     @media (prefers-reduced-motion: reduce) { #opening .bar::after { animation: none; width: 100%; } }
     @keyframes wp-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
     #recovery[open] { box-sizing: border-box; border: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 24px; overflow: auto; text-align: center; font: 400 16px/1.45 system-ui, sans-serif; }
+      padding: calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right))
+        calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); overflow: auto; text-align: center; font: 400 16px/1.45 system-ui, sans-serif; }
     #recovery h1 { font-size: 22px; margin: 0; }
     #recovery p { max-width: 26em; margin: 10px 0 20px; }
     #recovery button { font: 600 16px system-ui, sans-serif; border-radius: 24px; border: 1px solid;
       min-height: 48px; padding: 0 28px; cursor: pointer; background: #F5F5F7; color: #0A0A0B; }
   </style>
   <script>
-    // Match the saved theme before anything draws.
-    try {
-      var mode = localStorage.getItem('wordperch.mode');
-      if (mode === 'PAPER') document.documentElement.className = 'paper';
-      else if (mode === 'CONTRAST') document.documentElement.className = 'contrast';
-    } catch (e) {}
+    // In a Home Screen app the browser fills whatever the page can't reach, so it takes the colour of the page shown.
+    window.wordperchPage = colour => {
+      if (!document.documentElement.classList.contains('installed')) return;
+      document.documentElement.style.background = document.body.style.background = colour;
+      document.querySelector('meta[name="theme-color"]').content = colour;
+    };
+    // Match the saved theme before anything draws. The reader calls this again when the theme changes.
+    window.wordperchLook = mode => {
+      const page = document.documentElement.classList;
+      const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+      page.toggle('installed', installed);
+      page.toggle('paper', mode === 'PAPER');
+      page.toggle('contrast', mode === 'CONTRAST');
+      if (installed && !document.documentElement.style.background) {
+        document.querySelector('meta[name="theme-color"]').content = mode === 'PAPER' ? '#f4f1ea' : '#151518';
+      }
+    };
+    try { wordperchLook(localStorage.getItem('wordperch.mode')); } catch (e) { wordperchLook(null); }
+    // iOS makes an upright app under the clock shorter than the screen by the clock's height, and gives it the rest once
+    // the document is as tall as the screen. Flutter takes its height from the root element, so when exactly that much is
+    // missing, make the document that tall and report it.
+    (() => {
+      const root = document.documentElement;
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top)';
+      root.append(probe);
+      const own = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight').get;
+      const clock = () => parseFloat(getComputedStyle(probe).paddingTop) || 0;
+      const height = given => {
+        if (navigator.standalone !== true || innerWidth > innerHeight) return given;
+        const missing = screen.height - given;
+        return missing > 0 && missing <= clock() + 1 ? screen.height : given;
+      };
+      let filled = 0;
+      const fill = () => {
+        const given = own.call(root), tall = height(given);
+        if (tall !== filled) {
+          root.style.setProperty('--screen', tall + 'px');
+          root.classList.remove('tall');
+        }
+        // A cold start gives the whole screen for a moment and then takes the clock's height back.
+        if (tall > given) root.classList.add('tall');
+        filled = tall;
+        return tall;
+      };
+      Object.defineProperty(root, 'clientHeight', { configurable: true, get: fill });
+      // iOS 27.2 blurs an app's page behind the clock itself; 26.5 doesn't. Versions between are untested and count as
+      // not blurring, so the reader's own fade keeps the clock readable there.
+      const [, major, minor] = /Version\/(\d+)\.(\d+)/.exec(navigator.userAgent) || [];
+      const blurs = +major > 27 || (+major === 27 && +minor >= 2);
+      window.wordperchBlurs = () => navigator.standalone === true && blurs;
+      addEventListener('resize', fill);
+      window.visualViewport?.addEventListener('resize', fill);
+      addEventListener('DOMContentLoaded', fill);
+      addEventListener('load', fill);
+      fill();
+    })();
+    // Turned sideways and back, iOS leaves an installed app scrolled by the clock's height, though nothing here scrolls.
+    // The keyboard and zooming move the page on purpose, and both make the visible part shorter, so leave those alone.
+    (() => {
+      const view = window.visualViewport;
+      const settle = () => {
+        const whole = !view || Math.ceil(view.height) >= innerHeight;
+        if (whole && scrollY && document.documentElement.classList.contains('installed')) scrollTo(0, 0);
+      };
+      addEventListener('scroll', settle);
+      addEventListener('resize', () => { settle(); setTimeout(settle, 500); });
+      view?.addEventListener('resize', settle);
+    })();
   </script>
 </head>
 <body>
@@ -75,6 +152,7 @@
   <script src="books.js"></script>
   <script src="voice.js"></script>
   <script src="alerts.js"></script>
+  <script src="typing.js"></script>
   <script src="startup.js" data-bootstrap="flutter_bootstrap.js"
     onerror="document.getElementById('recovery').showModal()"></script>
 </body>

@@ -2,51 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
-
 import '../data/api.dart';
-import '../data/catalog.dart';
 import '../data/voice_agents.dart';
 import '../data/voice_wire.dart';
-import '../reader/artwork.dart';
-import '../reader/library_session.dart';
 import '../reader/voice/audio.dart';
 import '../reader/voice/conversation.dart';
 import '../reader/voice/deeds.dart';
-import '../reader/voice/panel.dart';
-import '../reader/voice/phone_talk.dart';
+import 'page_voice.dart';
 import 'sample_chapter.dart';
-
-VoidCallback? sampleBookTalk(
-  BuildContext context,
-  LibrarySession session,
-  CatalogBook book,
-) {
-  if (book.id != 'test') return null;
-  return () async {
-    FocusManager.instance.primaryFocus?.unfocus();
-    final talk = sampleConversation(
-      voiceNamed('Studio · simulated audio'),
-      null,
-    );
-    try {
-      unawaited(talk.start((bookId: book.id, href: 'a', offset: 0)));
-      await showPhoneTalk(
-        context,
-        session,
-        book,
-        TalkPanel(
-          talk,
-          book.title,
-          jacket: BookCover(session, book, 50),
-          excerpt: riverLine,
-        ),
-      );
-    } finally {
-      talk.dispose();
-    }
-  };
-}
 
 Conversation sampleConversation(
   VoiceAgentInfo agent,
@@ -87,6 +50,7 @@ class _Voice implements VoiceWire {
   _Voice({required this.acts});
   final bool acts;
   int _turns = 0;
+  PageVoice? _page;
   String _href = '';
   int _offset = 0;
   final _frames = StreamController<Object>();
@@ -94,6 +58,7 @@ class _Voice implements VoiceWire {
   @override
   Stream<Object> get frames => _frames.stream;
   void _cancel() {
+    _page?.stop();
     for (final timer in _pending) {
       timer.cancel();
     }
@@ -173,6 +138,12 @@ class _Voice implements VoiceWire {
     if (message is! String) return;
     final sent = jsonDecode(message) as Json;
     final type = sent['type'];
+    if (type == 'open' && sent['page'] is String) {
+      _page = PageVoice((frame) {
+        if (!_frames.isClosed) _frames.add(frame);
+      });
+    }
+    if (_page case final page?) return page.send(sent);
     switch (type) {
       case 'open':
         _href = '${sent['href']}';

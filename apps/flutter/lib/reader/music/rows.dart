@@ -65,7 +65,14 @@ class MusicLine extends StatelessWidget {
                       ),
                       if (detail case final line?) ...[
                         gap(2),
-                        text(line, 14, lines: 2, color: muted, tracking: -.1),
+                        text(
+                          line,
+                          14,
+                          lines: 2,
+                          color: muted,
+                          tracking: -.1,
+                          phone: PhoneText.second,
+                        ),
                       ],
                     ],
                   ),

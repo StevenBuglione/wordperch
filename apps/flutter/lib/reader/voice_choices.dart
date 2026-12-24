@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/server_speech.dart';
 import '../domain/server_voice.dart';
 import '../kit.dart';
+import '../speech/retired_voices.dart';
 import '../speech/speaker.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
@@ -18,7 +19,9 @@ class VoiceChoices extends StatefulWidget {
 }
 
 class _VoicesState extends State<VoiceChoices> {
-  late final all = widget.player.speaker.voices();
+  late final all = widget.player.speaker.voices().then(
+    (voices) => offeredVoices(voices, chosen: widget.player.voice),
+  );
   int example = 0;
   String? speaking;
   String? message;
@@ -49,14 +52,15 @@ class _VoicesState extends State<VoiceChoices> {
     final w = context.words;
     final p = widget.player;
     final tv = displayOf(context).couch;
-    Widget note(String line) => text(line, tv ? 22 : 14, color: muted);
+    Widget note(String line) =>
+        text(line, tv ? 22 : 14, color: muted, phone: PhoneText.second);
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 12, 4, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 4,
         children: [
-          text(speaker.name, tv ? 26 : 16, bold: true),
+          text(speaker.name, tv ? 26 : 16, bold: true, phone: PhoneText.body),
           note(w.listenServerSends(speaker.destination)),
           if (!speaker.allowed) ...[
             if (speaker.kept case final kept?) note(w.listenServerKept(kept)),
@@ -148,6 +152,11 @@ class _VoicesState extends State<VoiceChoices> {
       flat: true,
     );
     final tv = displayOf(context).couch;
+    final phone = displayOf(context).mobile;
+    final tick = SizedBox.square(
+      dimension: 19,
+      child: p.voice == id ? const WpGlyph(Icons.check, size: 19) : null,
+    );
     return Row(
       children: [
         Expanded(
@@ -162,22 +171,23 @@ class _VoicesState extends State<VoiceChoices> {
                 child: Row(
                   spacing: 8,
                   children: [
-                    SizedBox.square(
-                      dimension: 19,
-                      child: p.voice == id
-                          ? const WpGlyph(Icons.check, size: 19)
-                          : null,
-                    ),
+                    if (!phone) tick,
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          text(name, tv ? 26 : 16),
+                          text(name, tv ? 26 : 16, phone: PhoneText.body),
                           if (option != null && option.language.isNotEmpty)
-                            text(option.language, tv ? 22 : 14, color: muted),
+                            text(
+                              option.language,
+                              tv ? 22 : 14,
+                              color: muted,
+                              phone: PhoneText.second,
+                            ),
                         ],
                       ),
                     ),
+                    if (phone) tick,
                   ],
                 ),
               ),
@@ -194,7 +204,8 @@ class _VoicesState extends State<VoiceChoices> {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      if (message != null) text(message!, 16, color: muted),
+      if (message != null)
+        text(message!, 16, color: muted, phone: PhoneText.second),
       FutureBuilder(
         future: speakers,
         builder: (_, found) => Column(
@@ -209,6 +220,7 @@ class _VoicesState extends State<VoiceChoices> {
                   context.words.listenVoicesDevice,
                   displayOf(context).couch ? 26 : 16,
                   bold: true,
+                  phone: PhoneText.body,
                 ),
               ),
           ],

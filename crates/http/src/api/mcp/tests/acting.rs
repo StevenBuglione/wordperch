@@ -58,6 +58,7 @@ fn answering(world: &World, (thread, turn): (Option<&str>, &str), spoken: bool, 
         acts: true,
         chats: false,
         live: None,
+        result_bytes: None,
     };
     let listener = Box::new(move |event| events.lock().unwrap().push(event));
     world.api.turns.mint(asked, budget, listener).unwrap()
@@ -268,6 +269,7 @@ async fn no_turn_can_write_a_note_or_a_bookmark_itself() {
         spoken: true,
         acts: true,
         chats: true,
+        result_bytes: None,
     };
     let token = world.minted(every, PLENTY);
     let quote = json!({"book_id": LANTERN, "quote": "Mara walked past", "note": "Why?"});

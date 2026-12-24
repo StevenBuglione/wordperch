@@ -23,11 +23,11 @@ pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec}
 
 pub use declared::{
     AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FOLDERS, FoldersSpec, KeyHeader,
-    KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT, network_host,
+    KeyUse, LIBRARY, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT, network_host,
 };
 
 pub const API_MAJOR: i32 = 2;
-pub const API_MINOR: i32 = 4;
+pub const API_MINOR: i32 = 6;
 
 pub const ID_PATTERN: &str = r"[a-z][a-z0-9-]{1,39}(\.[a-z][a-z0-9-]{0,39}){0,4}";
 pub const VERSION_PATTERN: &str = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?";
@@ -266,8 +266,8 @@ mod tests {
                 "setting keys repeat",
             ]
         );
-        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":5}"#);
-        assert_eq!(minor.problems(), ["built for plugin API 2.5; this server provides 2.4"]);
+        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":7}"#);
+        assert_eq!(minor.problems(), ["built for plugin API 2.7; this server provides 2.6"]);
     }
 
     #[test]

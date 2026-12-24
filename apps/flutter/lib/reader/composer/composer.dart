@@ -9,6 +9,7 @@ import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
 import '../../speech/speech_input.dart';
 import '../../ui/haptics.dart';
+import '../../ui/hint_ink.dart';
 import '../../ui/level_bars.dart';
 import '../../ui/morph_mark.dart';
 import '../../ui/wp_glyph.dart';
@@ -592,7 +593,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
           focusedBorder: InputBorder.none,
           hintText: _hint,
           hintMaxLines: 1,
-          hintStyle: style.copyWith(color: tone.secondary),
+          hintStyle: style.copyWith(color: hintInk(context)),
         ),
       ),
     );

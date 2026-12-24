@@ -1,5 +1,4 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'glass_surface.dart';
@@ -9,10 +8,6 @@ import 'press.dart';
 import 'tones.dart';
 import 'typography.dart';
 import 'wp_glyph.dart';
-
-bool get returnAddsLine =>
-    defaultTargetPlatform == TargetPlatform.iOS ||
-    defaultTargetPlatform == TargetPlatform.android;
 
 class PhoneComposer extends StatelessWidget {
   const PhoneComposer({
@@ -115,22 +110,6 @@ class PhoneComposer extends StatelessWidget {
     );
   }
 }
-
-InputDecoration composerInput(BuildContext context, String hint) =>
-    InputDecoration(
-      filled: false,
-      border: InputBorder.none,
-      isDense: true,
-      hint: ExcludeSemantics(
-        child: Text(
-          hint,
-          style: type(17, color: Tones.of(context).secondary, optical: true),
-          maxLines: MediaQuery.textScalerOf(context).scale(17) > 24 ? 2 : 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-      contentPadding: const EdgeInsets.symmetric(vertical: 11.5),
-    );
 
 class ComposerChoice extends StatelessWidget {
   const ComposerChoice(this.label, this.onTap, {super.key});

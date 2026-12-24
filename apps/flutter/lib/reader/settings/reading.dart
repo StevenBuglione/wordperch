@@ -50,7 +50,12 @@ class ReadingSettingsPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              text(w.settingsPreview, d.couch ? 21 : 12, color: muted),
+              text(
+                w.settingsPreview,
+                d.couch ? 21 : 12,
+                color: muted,
+                phone: PhoneText.note,
+              ),
               gap(5),
               text(
                 w.settingsPreviewText,

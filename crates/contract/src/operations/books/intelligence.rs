@@ -1,4 +1,7 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error,
+    reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -11,7 +14,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerBookmarks",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Scoped(Permission::ReadOwn, Scope::NotesRead),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -42,7 +45,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerAddBookmark",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Scoped(Permission::ChangeOwn, Scope::NotesWrite),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -89,7 +92,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerRecapScopes",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -125,7 +128,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerStudyPrepare",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -172,7 +175,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerSaveParagraph",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -217,7 +220,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerStudyRestore",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -262,7 +265,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerStudyRun",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -307,7 +310,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerStudy",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -353,7 +356,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerAsk",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -398,7 +401,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerWord",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,

@@ -1,4 +1,5 @@
-"""Synthetic reader voice. The socket never connects to a provider or captures a real device."""
+"""Synthetic reader voice in the panel tablets and desktops use. Phones open the live call instead.
+The socket never connects to a provider or captures a real device."""
 import json
 import math
 from pathlib import Path
@@ -6,7 +7,7 @@ import struct
 import tempfile
 import wave
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_reader import button, click, focus_field, open_reader, reading_server
 
 # Override capture before opening the reader. This is a deterministic device
@@ -114,6 +115,9 @@ def verify(engine, width, height):
             assert commands[-1] == dict(type="listen")
             asked = page.evaluate("device.asked")
             assert asked["echoCancellation"] and asked["noiseSuppression"] and asked["autoGainControl"], asked
+            page.wait_for_function("device.played === 1")
+            page.wait_for_timeout(900)
+            assert not pcm, "the ready tone isn't sent as speech"
             page.evaluate("device.say()")
             page.wait_for_timeout(9000)
             page.evaluate("device.say()")
@@ -137,14 +141,14 @@ def verify(engine, width, height):
             wires[-1].send(bytes(480))
             say(type="answer", answer=2, text="Jory.", final=True)
             expect(page.get_by_text("Answer: Jory.").last).to_be_visible()
-            assert page.evaluate("[device.played, device.starts, device.stops]") == [2, 1, 0]
+            assert page.evaluate("[device.played, device.starts, device.stops]") == [3, 1, 0]
             shown = page.locator("body").aria_snapshot()
             assert "To see" in shown and "old bridge" not in shown, shown[-900:]
 
             click(page, "Mute")
             expect(button(page, "Unmute")).to_be_visible()
             page.evaluate("device.say()")
-            assert commands[-1] == dict(type="mute") and len(pcm) == 3 and page.evaluate("device.stops") == 1
+            assert commands[-1] == dict(type="mute", why="reader") and len(pcm) == 3 and page.evaluate("device.stops") == 1
             click(page, "Text only")
             field = page.get_by_role("textbox").last
             focus_field(page, field)
@@ -186,12 +190,12 @@ def verify(engine, width, height):
             wires[-1].send(json.dumps(dict(type="outcome", id="m1", action="back", state="done", undo=True, playing=False,
                                            place=here)))
             expect(button(page, "Back to where you were")).to_be_visible()
-            assert page.evaluate("device.played") == 2
+            assert page.evaluate("device.played") == 3
             assert "Too late." not in page.locator("body").aria_snapshot()
             click(page, "Text only")
             wires[-1].send('{"type":"dropped","code":"voice_dropped","reason":"The voice stopped. Tap Reconnect to try again."}')
             expect(button(page, "Reconnect")).to_be_visible()
-            assert page.evaluate("device.played") == 2 and len(wires) == 1
+            assert page.evaluate("device.played") == 4 and len(wires) == 1, "a dropped call is heard once"
             click(page, "Reconnect")
             expect(button(page, "Speak")).to_be_visible()
             assert len(wires) == 2 and commands[-1]["replies"] == "text"
@@ -261,7 +265,7 @@ def capture(browser):
                     socket.send('{"type":"connected","numbered":true,"live":true}')
             socket.on_message(receive)
 
-        page = open_reader(browser, wp.origin, 402, 874, errors, service_workers="block")
+        page = open_reader(browser, wp.origin, 834, 1194, errors, service_workers="block")
         click(page, "Close book")
         agents = {"chosen": "server", "agents": [dict(AGENT, allowed=True)]}
         page.route("**/api/v2/me/voice/agents", lambda route: route.fulfill(json=agents))
@@ -283,6 +287,7 @@ def capture(browser):
         loudest = max(abs(value) for (value,) in struct.iter_unpack("<h", b"".join(pcm)))
         assert loudest > 300, "the tone is heard"
 
+        assert page.evaluate("seen.started") == 1, "the ready tone"
         for turn in (1, 2):
             before = len(pcm)
             for frame in (dict(type="speech", turn=turn, answer=turn - 1),
@@ -290,7 +295,7 @@ def capture(browser):
                           dict(type="speaking", answer=turn)):
                 wires[-1].send(json.dumps(frame))
             wires[-1].send(bytes(48000 * 6))
-            page.wait_for_function(f"seen.started === {turn}")
+            page.wait_for_function(f"seen.started === {turn + 1}")
             page.wait_for_timeout(1000)
             assert len(pcm) > before + 4, "capture goes on while an answer plays"
             assert page.evaluate("seen.cut") == turn - 1, "the answer before was cut when the reader spoke"
@@ -312,6 +317,6 @@ def capture(browser):
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
-        verify(pw.chromium, 402, 874)
+        verify(pw.chromium, 834, 1194)
         verify(pw.webkit, 1194, 834)
         fake_microphone(pw)

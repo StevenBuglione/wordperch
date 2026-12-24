@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
+import '../../ui/hint_ink.dart';
 import '../i18n/language.dart';
 import 'conversation.dart';
 import 'status.dart';
@@ -173,7 +175,7 @@ class VoiceControls extends StatelessWidget {
           children: [
             Expanded(
               child: GlassSurface(
-                radius: 28,
+                radius: onPhone(context, UiCorner.menu, 28),
                 child: Container(
                   alignment: Alignment.center,
                   constraints: const BoxConstraints(minHeight: 54),
@@ -199,7 +201,12 @@ class VoiceControls extends StatelessWidget {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Expanded(child: GlassSurface(radius: 28, child: field!)),
+            Expanded(
+              child: GlassSurface(
+                radius: onPhone(context, UiCorner.menu, 28),
+                child: field!,
+              ),
+            ),
             if (typing || control != null) gap(10),
             if (typing)
               circle(
@@ -235,7 +242,7 @@ class VoiceControls extends StatelessWidget {
               vertical: singleLine ? 8 : 16,
             ),
             hintText: followUp ? w.phoneVoiceReply : w.phoneVoiceType,
-            hintStyle: type(17, color: tone.secondary),
+            hintStyle: type(17, color: hintInk(context)),
             border: InputBorder.none,
           ),
         ),

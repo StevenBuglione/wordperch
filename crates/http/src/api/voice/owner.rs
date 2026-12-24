@@ -7,6 +7,7 @@ use wordperch_contract::types::{VoiceAgentName, VoiceFirstAgent, VoiceService, V
 use wordperch_crypto::aad;
 use wordperch_harness_api::{Failure, Problem};
 use wordperch_intelligence_api::voice::session::{SessionCalls as _, Trial};
+use wordperch_plugins_api::host::VOICE_SERVICE;
 use wordperch_store::{Error, now};
 use wordperch_voice_api::{Choices as _, Connect as _, KeyChange, Saved, Service, VoiceAgent};
 
@@ -14,7 +15,8 @@ use super::agents::{everyone, opened, server};
 use super::private;
 use crate::Services;
 use crate::api::Api;
-use crate::api::account::{Call, Stop, no_content, ok, owner_session, trusted, untrusted};
+use crate::api::account::{Call, Stop, no_content, ok, sent_from_here};
+use crate::api::marketplace::need;
 use crate::api::support::error;
 
 const MOST_VOICES: usize = 100;
@@ -66,28 +68,22 @@ pub(super) async fn shown<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
             .map(named)
             .collect(),
         owner_voices,
+        plugin: need(api, VOICE_SERVICE).await,
     }))
 }
 
 pub(super) async fn service<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner_session(api, parts).await?;
     shown(api, parts).await
 }
 
 pub(super) async fn disconnect<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    owner_session(api, parts).await?;
+    sent_from_here(api, parts)?;
     api.db(|store| store.write(|tx| S::VoiceChoices::forget(tx))).await?;
     Ok(no_content())
 }
 
 pub(super) async fn first<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    owner_session(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let change: VoiceFirstAgent = call.json(2048, "invalid_voice_request").await?;
     if let Some(id) = &change.agent
         && (everyone(api, None).await?.iter().all(|agent| agent.about().id != *id)
@@ -104,10 +100,7 @@ pub(super) async fn first<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Re
 }
 
 pub(super) async fn test<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    owner_session(api, parts).await?;
+    sent_from_here(api, parts)?;
     let agent = server(api)
         .await?
         .ok_or(Stop::Fail(Error::Failure("voice_agent_not_found")))?;
@@ -148,10 +141,7 @@ fn entered(change: &VoiceServiceChange, before: Option<&Saved>) -> Result<Servic
 }
 
 pub(super) async fn connect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    owner_session(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let change: VoiceServiceChange = call.json(65_536, "invalid_voice_service").await?;
     let before = saved(api).await?;
     let service = entered(&change, before.as_ref())?;
@@ -164,7 +154,7 @@ pub(super) async fn connect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> 
         .filter(|_| change.key.is_none())
         .and_then(|saved| opened(api, saved));
     let format = crate::api::plugins::voice_format(api).await;
-    let format = format.ok_or_else(|| Stop::Reply(error(StatusCode::SERVICE_UNAVAILABLE, "voice_unavailable")))?;
+    let format = format.ok_or_else(|| Stop::Reply(error(StatusCode::CONFLICT, "voice_plugin_needed")))?;
     let agent = S::VoiceConnect::connect(&service, new.or(old.as_deref()), &format)
         .map_err(|_| stop("voice_address_refused"))?;
     S::AiVoiceSession::trial(agent.as_ref(), false)

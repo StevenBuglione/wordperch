@@ -138,6 +138,28 @@ void main() {
     expect(shelves.busy, isTrue);
   });
 
+  test('a plugin that was on before is listed once, above the rest', () {
+    final found = Marketplace.fromJson({
+      'items': [
+        {...sample('kavita', 'GET', category: 'LIBRARIES'), 'missing': true},
+        {...sample('lab', 'UNAVAILABLE'), 'missing': true},
+        {...sample('coming', 'INSTALLING'), 'missing': true},
+        {...sample('back', 'INSTALLED', installed: '1'), 'missing': true},
+      ],
+      'unread': <Object>[],
+    });
+    for (final store in [false, true]) {
+      final shelves = MarketplaceShelves(
+        found,
+        powers: PluginPowers(store: store),
+      );
+      expect(shelves.missing.map((item) => item.id), ['kavita', 'lab']);
+      expect(shelves.missing.map((item) => item.needsItsFile), [false, true]);
+      expect(shelves.categories[MarketplaceCategory.libraries], isNull);
+      expect(shelves.installed.single.id, 'back');
+    }
+  });
+
   test('only an AI that is not there yet is offered in the AI settings', () {
     final found = Marketplace.fromJson({
       'items': [

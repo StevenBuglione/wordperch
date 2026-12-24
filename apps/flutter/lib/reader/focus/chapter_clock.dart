@@ -1,12 +1,13 @@
 import 'package:flutter/widgets.dart';
 
+import '../../domain/read_share.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 
 String chapterClock(ReaderStrings words, ReadingSession r, {double? preview}) {
   final fraction = preview ?? r.fraction;
-  final percent = (fraction * 100).floor();
+  final percent = readPercent(fraction);
   final remaining = fraction >= 1
       ? Duration.zero
       : r.playback.timeLeft(preview: preview);
