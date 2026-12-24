@@ -2,9 +2,6 @@
 <!-- The reader's interface (#139). Machine-drafted Spanish; needs review by a native speaker (docs/contributing/translations.md). -->
 <resources>
     <!-- ChapterEnd: durations, the progress line and the end of a chapter -->
-    <string name="reader_duration_minutes">%1$d min</string>
-    <string name="reader_duration_hours">%1$d h</string>
-    <string name="reader_duration_hours_minutes">%1$d h %2$d min</string>
     <string name="reader_chapter_share">%1$d %</string>
     <string name="reader_chapter_share_under_a_minute">%1$d % · Queda menos de un minuto del capítulo</string>
     <string name="reader_chapter_share_minutes_left">%1$d % · Quedan %2$d min del capítulo</string>
