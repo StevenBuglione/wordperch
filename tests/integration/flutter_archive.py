@@ -3,7 +3,7 @@ from io import BytesIO
 import json
 import re
 from zipfile import ZipFile
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, signed_out, open_reader, reading_server
 

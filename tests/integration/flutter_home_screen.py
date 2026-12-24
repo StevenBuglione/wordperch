@@ -9,7 +9,7 @@ and the keyboard need an iPhone or its simulator.
 import base64
 import re
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_reader import open_reader, reading_server
 

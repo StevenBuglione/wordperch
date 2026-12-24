@@ -1,7 +1,7 @@
 """Check Firefox navigation and offline reading on Linux."""
 import argparse
 
-from playwright.sync_api import sync_playwright
+from browser import sync_playwright
 
 from flutter_history import verify as history
 from flutter_saved import verify as saved

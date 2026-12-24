@@ -7,7 +7,7 @@ import re
 import subprocess
 import time
 
-from playwright.sync_api import sync_playwright, expect
+from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, focus_field, note_errors
 from kavita_contract import PASSPHRASE

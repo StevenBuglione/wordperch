@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from urllib.parse import urljoin
 
-from playwright.sync_api import sync_playwright
+from browser import sync_playwright
 from flutter_reader import accessible, button, signed_out, reading_server
 
 SOURCE = Path(__file__).resolve().parents[2] / "design/brand/web"

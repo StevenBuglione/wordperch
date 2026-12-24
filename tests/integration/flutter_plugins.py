@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from urllib.request import Request
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from kavita_contract import OPEN
 from flutter_reader import administration, accessible, button, click, open_reader, reading_server, scroll_to

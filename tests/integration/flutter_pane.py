@@ -1,5 +1,5 @@
 """Ask from inside a book without contacting a provider. Phones open the chat; larger screens keep a panel beside the page."""
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_reader import button, click, expect_no_composer, focus_field, open_reader, reading_server
 
 

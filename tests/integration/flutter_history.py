@@ -1,7 +1,7 @@
 """Browser navigation on a synthetic library. No user or provider data."""
 from urllib.parse import quote
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, note_errors, older_notes, reading_modes, reading_server, sign_in
 
 

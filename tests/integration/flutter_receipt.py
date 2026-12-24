@@ -1,6 +1,6 @@
 """A synthetic cached explanation over a real source run. No provider."""
 import json
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_reader import button, choose_tab, click, older_notes, open_reader, reading_server
 

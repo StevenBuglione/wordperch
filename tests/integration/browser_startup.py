@@ -7,10 +7,12 @@ import argparse
 from base64 import b64encode
 from pathlib import Path
 import os
+import sys
 import time
 from urllib.parse import urlsplit
 
-from playwright.sync_api import sync_playwright
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from browser import sync_playwright  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / "apps/flutter/build/reader"

@@ -1,7 +1,7 @@
 """Only the lender may download the original. Use two isolated fixture accounts."""
 import re
 from zipfile import ZipFile
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, open_reader, reading_server
 

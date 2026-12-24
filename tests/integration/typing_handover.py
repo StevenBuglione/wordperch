@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import shutil
 
-from playwright.sync_api import sync_playwright
+from browser import sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[2]

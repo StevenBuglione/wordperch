@@ -65,8 +65,8 @@ def attempt(page, way, number, sent):
         page.keyboard.press("Tab")
         page.wait_for_timeout(100)
     else:
-        if way == "person":
-            page.wait_for_timeout(300)
+        if way in ("person", "fill"):
+            page.wait_for_timeout({"person": 300, "fill": 1000}[way])
         secret.focus()
     page.keyboard.press("Control+a")
     enter(page, way, password)

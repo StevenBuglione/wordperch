@@ -15,7 +15,7 @@ import shutil
 from statistics import median
 from time import monotonic, sleep
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_home import SIZES
 from flutter_reader import accessible, button, older_notes, reading_modes, reading_server
 from flutter_startup import sample

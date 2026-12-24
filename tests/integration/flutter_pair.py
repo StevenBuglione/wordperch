@@ -1,7 +1,7 @@
 """Test the scan, sign-in and approval boundary without involving a real TV."""
 import re
 
-from playwright.sync_api import sync_playwright, expect
+from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, focus_field, note_errors, reading_server, sign_in, signed_out
 

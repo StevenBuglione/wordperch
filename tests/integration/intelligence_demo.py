@@ -980,7 +980,7 @@ def check_prepared_study(wp, reader, book):
 
 def check_browser(wp, reader, output, book, database):
     """Optional Wasm test. Use the synthetic loopback server and an isolated browser profile."""
-    from playwright.sync_api import sync_playwright
+    from browser import sync_playwright
     output.mkdir(parents=True, exist_ok=True)
     screens = [("web", 1440, 900), ("phone", 402, 874), ("tablet", 1194, 834),
                ("phone-landscape", 874, 402), ("wide", 1920, 1080)]

@@ -1,7 +1,7 @@
 """Browser-only owner screens. All writes are confined to disposable data."""
 import re
 
-from playwright.sync_api import sync_playwright, expect
+from browser import expect, sync_playwright
 
 from flutter_reader import administration, accessible, button, click, reading_server, scroll_to
 
