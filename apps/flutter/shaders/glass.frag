@@ -2,19 +2,18 @@
 #include <flutter/runtime_effect.glsl>
 
 uniform vec2 uSize;
-uniform vec4 uTone;
+uniform vec4 uPlace;
 uniform vec4 uBend;
 uniform vec4 uShade;
-uniform vec4 uRim;
 uniform vec4 uTouch;
-uniform vec4 uPlace;
 uniform vec4 uBoxes[5];
 uniform vec4 uCorners[5];
+uniform vec4 uTones[5];
+uniform vec4 uLines[5];
 uniform sampler2D uBehind;
 
 out vec4 fragColor;
 
-const int taps = 32;
 const float golden = 2.39996323;
 const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
 
@@ -47,38 +46,36 @@ float edge(vec2 point) {
     return nearest;
 }
 
-vec2 nearest(vec2 point) {
+void piece(vec2 point, out vec2 shape, out vec4 tone, out vec4 line) {
     float least = 1e5;
-    vec2 found = vec2(31.0, 1.0);
     for (int i = 0; i < 5; i++) {
         if (float(i) >= uPlace.y) break;
-        float next = box(point, uBoxes[i], uCorners[i]);
-        if (next < least) {
-            least = next;
-            found = vec2(min(uBoxes[i].z, uBoxes[i].w), uCorners[i].y);
-        }
+        least = min(least, box(point, uBoxes[i], uCorners[i]));
     }
-    return found;
-}
-
-vec3 tone(vec3 color) {
-    float light = dot(color, luma);
-    float far = max(mix(light, 1.0 - light, uTone.w), 1e-4);
-    float kept = uTone.z * (1.0 - exp(-uTone.y * far / uTone.z));
-    float body = mix(uTone.x + kept, 1.0 - uTone.x - kept, uTone.w);
-    float strong = max(far, 0.75 * max(color.r, max(color.g, color.b)));
-    float vivid = uBend.w * uTone.z * (1.0 - exp(-uTone.y * strong / uTone.z)) / (uTone.y * strong);
-    vec3 hue = color - light;
-    float most = max(hue.r, max(hue.g, hue.b));
-    float least = min(hue.r, min(hue.g, hue.b));
-    body -= uTone.w * 0.1 * (most - least);
-    float fits = most > 1e-4 ? max(0.96 - body, 0.0) / most : vivid;
-    vivid = mix(vivid, min(vivid, fits), uTone.w);
-    return clamp(vec3(body) + vivid * hue, 0.0, 1.0);
+    float reach = max(uPlace.z, 0.01);
+    float total = 0.0;
+    shape = vec2(0.0);
+    tone = vec4(0.0);
+    line = vec4(0.0);
+    for (int i = 0; i < 5; i++) {
+        if (float(i) >= uPlace.y) break;
+        float apart = box(point, uBoxes[i], uCorners[i]) - least;
+        float share = max(1.0 - apart / reach, 0.0);
+        share *= share;
+        total += share;
+        shape += share * vec2(min(uBoxes[i].z, uBoxes[i].w), uCorners[i].y);
+        tone += share * uTones[i];
+        line += share * uLines[i];
+    }
+    total = max(total, 1e-4);
+    shape /= total;
+    tone /= total;
+    line /= total;
 }
 
 vec2 bent(vec2 point, float outside, float half_side) {
-    float band = min(uBend.y, half_side * 0.62);
+    float scale = min(half_side, uBend.z);
+    float band = uBend.y * scale;
     float inside = -outside;
     if (inside >= band) return point;
     float step_size = 1.0 / uPlace.x;
@@ -87,39 +84,44 @@ vec2 bent(vec2 point, float outside, float half_side) {
         edge(point + vec2(0.0, step_size)) - outside);
     vec2 outward = slope / max(length(slope), 1e-4);
     float near = 1.0 - max(inside, 0.0) / band;
-    return point - outward * uBend.x * min(half_side / 24.0, 1.0) * pow(near, 2.2);
+    return point - outward * uBend.x * scale * pow(near, uBend.w);
 }
 
-vec3 seen(vec2 origin) {
+vec3 seen(vec2 origin, float blur, float taps) {
     vec4 total = vec4(0.0);
     float weight = 0.0;
-    for (int i = 0; i < taps; i++) {
-        float ring = sqrt((float(i) + 0.5) / float(taps));
+    for (int i = 0; i < 64; i++) {
+        if (float(i) >= taps) break;
+        float ring = sqrt((float(i) + 0.5) / taps);
         float turn = float(i) * golden;
         float share = exp(-2.0 * ring * ring);
-        total += share * behind(origin + uBend.z * ring * vec2(cos(turn), sin(turn)));
+        total += share * behind(origin + blur * 2.4 * ring * vec2(cos(turn), sin(turn)));
         weight += share;
     }
     total /= weight;
-    return total.rgb + (1.0 - total.a) * uTone.w;
+    return total.rgb;
 }
 
 vec4 glass(vec2 point, float outside) {
     float cover = clamp(0.5 - outside * uPlace.x, 0.0, 1.0);
+    vec2 shape;
+    vec4 tone;
+    vec4 line;
+    piece(point, shape, tone, line);
     float shade = 0.0;
-    if (cover < 1.0 && uShade.x > 0.0) {
-        float below = edge(point - vec2(0.0, uShade.y));
-        shade = uShade.x * (1.0 - smoothstep(-uShade.z, uShade.z * 1.6, below));
-        shade += uShade.w * (1.0 - smoothstep(0.0, 0.9, outside));
+    if (cover < 1.0 && line.z > 0.0) {
+        float below = edge(point - vec2(0.0, uShade.x));
+        shade = line.z * (1.0 - smoothstep(-uShade.y, uShade.z, below));
     }
-    vec2 shape = nearest(point);
     vec3 color = vec3(0.0);
     if (cover > 0.0) {
         float inside = max(-outside, 0.0);
-        color = tone(seen(bent(point, outside, shape.x)));
-        float glow = clamp((uRim.y - inside) / uRim.y, 0.0, 1.0);
-        float lit = inside < uRim.y ? uRim.x * (0.35 + 0.65 * glow) : 0.0;
-        color = clamp(color * (1.0 + lit) + uRim.z * glow, 0.0, 1.0);
+        color = seen(bent(point, outside, shape.x), tone.w, line.w);
+        float light = dot(color, luma);
+        color = vec3(tone.x + tone.y * light) + tone.z * (color - light);
+        float glow = inside < uShade.w
+            ? max(1.13 - 0.83 * inside / uShade.w, 0.0) : 0.0;
+        color = clamp(color + glow * (line.x + line.y * color), 0.0, 1.0);
         vec2 away = point - uTouch.xy;
         float touch = uTouch.w * exp(-dot(away, away) / (uTouch.z * uTouch.z));
         color += touch * (1.0 - color);
@@ -130,6 +132,6 @@ vec4 glass(vec2 point, float outside) {
 void main() {
     vec2 point = FlutterFragCoord().xy / uPlace.x;
     float outside = edge(point);
-    bool far = outside > uShade.z * 1.6 + uShade.y + 1.0;
+    bool far = outside > uShade.z + uShade.x + 1.0;
     fragColor = far ? vec4(0.0) : glass(point, outside);
 }

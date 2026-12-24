@@ -4,107 +4,85 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/glass_tone.dart';
 import 'access_scope.dart';
 import 'adaptive.dart';
 import 'tones.dart';
+
+enum PhoneGlass { clear, contrasted, solid, nightLens, dayLens }
 
 @immutable
 class GlassLook {
   const GlassLook._({
     required this.pale,
-    this.bends = false,
+    this.phone,
     this.body = 0,
     this.gain = 1,
-    this.room = 100,
     this.color = 1,
-    this.rim = 0,
-    this.shine = 0,
-    this.shade = 0,
-    this.hairline = 0,
-    this.bend = 34,
-    this.softness = 6.5,
     this.blur = 14,
     this.line = Colors.white,
     this.edge = const [.45, .06, .22, .05, .28],
-    this.shadows = _wideShadow,
     this.fill,
     this.tint,
   });
 
-  final bool pale, bends;
-  final double body, gain, room, color, rim, shine, shade;
-  final double hairline, bend, softness, blur;
+  final bool pale;
+  final PhoneGlass? phone;
+  final double body, gain, color, blur;
   final Color line;
   final List<double> edge;
-  final List<BoxShadow> shadows;
   final Color? fill;
   final List<Color>? tint;
 
-  static const band = 13.0;
-  static const rimWidth = 1.0;
-  static const shadeDrop = 8.0;
-  static const shadeSpread = 14.0;
-
-  static const _wideShadow = [
+  static const room = 100.0;
+  static const shadows = [
     BoxShadow(color: Color(0x30000000), blurRadius: 18, offset: Offset(0, 5)),
   ];
-  static const _phoneShadow = [
-    BoxShadow(color: Color(0x24000000), blurRadius: 24, offset: Offset(0, 8)),
-  ];
-
-  static const _dayShadow = [
-    BoxShadow(color: Color(0x2b000000), blurRadius: 24, offset: Offset(0, 8)),
-    BoxShadow(color: Color(0x30000000), blurRadius: 1.2),
-  ];
-
-  static const night = GlassLook._(
+  static const night = GlassLook._(pale: false, phone: PhoneGlass.clear);
+  static const day = GlassLook._(pale: true, phone: PhoneGlass.clear);
+  static const _nightContrast = GlassLook._(
     pale: false,
-    bends: true,
-    body: .098,
-    gain: .44,
-    room: .13,
-    color: .92,
-    rim: .95,
-    shade: .14,
-    blur: 9,
-    edge: [.30, .12, .06, .12, .24],
-    shadows: _phoneShadow,
+    phone: PhoneGlass.contrasted,
   );
-  static const day = GlassLook._(
+  static const _dayContrast = GlassLook._(
     pale: true,
-    bends: true,
-    body: .012,
-    gain: .29,
-    color: .46,
-    rim: .02,
-    shine: .05,
-    shade: .17,
-    hairline: .13,
-    blur: 9,
-    edge: [.9, .5, .3, .5, .8],
-    shadows: _dayShadow,
+    phone: PhoneGlass.contrasted,
+  );
+  static const _nightSolid = GlassLook._(
+    pale: false,
+    phone: PhoneGlass.solid,
+    fill: Color(0xff141414),
+  );
+  static const _daySolid = GlassLook._(
+    pale: true,
+    phone: PhoneGlass.solid,
+    fill: Color(0xfff2f2f2),
   );
   static const nightLens = GlassLook._(
     pale: false,
-    bends: true,
+    phone: PhoneGlass.nightLens,
+  );
+  static const dayLens = GlassLook._(pale: true, phone: PhoneGlass.dayLens);
+
+  static const _nightLensTone = GlassTone(
     body: .06,
     gain: .96,
-    rim: .7,
-    shine: .16,
-    shade: .16,
-    bend: 9,
-    softness: .4,
+    color: .96,
+    blur: .2,
+    rim: .12,
+    shine: .3,
+    shade: .1,
   );
-  static const dayLens = GlassLook._(
-    pale: false,
-    bends: true,
+  static const _dayLensTone = GlassTone(
+    body: .02,
     gain: .97,
-    rim: .04,
-    shine: .05,
-    shade: .16,
-    bend: 9,
-    softness: .4,
+    color: .97,
+    blur: .2,
+    rim: .5,
+    shine: -.5,
+    shade: .1,
   );
+
   static const _wideNight = GlassLook._(
     pale: false,
     body: .102,
@@ -139,12 +117,17 @@ class GlassLook {
 
   static GlassLook of(BuildContext context) {
     final tone = Tones.of(context);
+    if (displayOf(context).mobile) {
+      final pale = tone == Tones.paper;
+      if (AccessScope.opaque(context)) return pale ? _daySolid : _nightSolid;
+      if (clear(context)) return pale ? day : night;
+      return pale ? _dayContrast : _nightContrast;
+    }
     if (!clear(context)) return GlassLook._solid(tone);
-    final phone = displayOf(context).mobile;
     return switch (tone) {
-      Tones.paper => phone ? day : _wideDay,
-      Tones.phoneDark => phone ? night : _wideNight,
-      _ => phone ? night : _wideDark,
+      Tones.paper => _wideDay,
+      Tones.phoneDark => _wideNight,
+      _ => _wideDark,
     };
   }
 
@@ -155,13 +138,39 @@ class GlassLook {
       ? dayLens
       : nightLens;
 
+  bool get bends => phone != null && fill == null;
+  bool get turns => phone == PhoneGlass.clear || phone == PhoneGlass.contrasted;
+  double get rest => pale ? .945 : .083;
+  GlassSwitch get turning => pale ? GlassSwitch.day : GlassSwitch.night;
+  double get bendShare => switch (phone) {
+    PhoneGlass.nightLens || PhoneGlass.dayLens => .27,
+    _ => GlassForm.bend,
+  };
+
+  GlassTone toneOf({
+    required double mean,
+    required double seen,
+    required bool pale,
+    required bool large,
+  }) => switch (phone) {
+    PhoneGlass.contrasted => GlassTone.contrasted(
+      mean,
+      pale: pale,
+      large: large,
+    ),
+    PhoneGlass.solid => this.pale ? GlassTone.solidDay : GlassTone.solidNight,
+    PhoneGlass.nightLens => _nightLensTone,
+    PhoneGlass.dayLens => _dayLensTone,
+    _ => GlassTone.behind(mean, pale: pale, large: large).through(mean - seen),
+  };
+
   Rect reach(Rect shapes) {
-    const spread = shadeSpread * 1.6 + 1;
+    const spread = GlassForm.shadeOutside + 1;
     return Rect.fromLTRB(
       shapes.left - spread,
-      shapes.top - spread + shadeDrop,
+      shapes.top - spread + GlassForm.shadeDrop,
       shapes.right + spread,
-      shapes.bottom + spread + shadeDrop,
+      shapes.bottom + spread + GlassForm.shadeDrop,
     );
   }
 
@@ -195,14 +204,35 @@ class GlassLook {
     );
   }
 
+  static double before(double blur) =>
+      blur <= 3 ? 0 : math.sqrt(blur * blur - 9);
+
+  static ui.ImageFilter frosted(GlassTone tone) {
+    final mixed = tone.gain - tone.color;
+    final r = .2126 * mixed, g = .7152 * mixed, b = .0722 * mixed;
+    final floor = 255 * tone.body, color = tone.color;
+    return ui.ImageFilter.compose(
+      inner: ui.ImageFilter.blur(
+        sigmaX: tone.blur,
+        sigmaY: tone.blur,
+        tileMode: TileMode.clamp,
+      ),
+      outer: ColorFilter.matrix([
+        ...[color + r, g, b, 0, floor],
+        ...[r, color + g, b, 0, floor],
+        ...[r, g, color + b, 0, floor],
+        ...[0, 0, 0, 1, 0],
+      ]),
+    );
+  }
+
   @override
   bool operator ==(Object other) =>
       other is GlassLook &&
       other.pale == pale &&
-      other.bends == bends &&
+      other.phone == phone &&
       other.body == body &&
       other.gain == gain &&
-      other.softness == softness &&
       other.blur == blur &&
       other.fill == fill &&
       other.line == line &&
@@ -210,6 +240,5 @@ class GlassLook {
       listEquals(other.tint, tint);
 
   @override
-  int get hashCode =>
-      Object.hash(pale, bends, body, gain, softness, blur, fill, line);
+  int get hashCode => Object.hash(pale, phone, body, gain, blur, fill, line);
 }

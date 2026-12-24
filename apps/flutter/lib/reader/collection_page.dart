@@ -6,7 +6,7 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/clear_top.dart';
 import '../ui/riding_title.dart';
-import '../ui/title_capsule.dart';
+import '../ui/small_title.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'collection_chrome.dart';
@@ -487,7 +487,7 @@ class _CollectionPage extends State<CollectionPage> {
                     if (series || !compactByline(context, group)) {
                       return ArrivingTitle(
                         under: ClearTop.status(context) + kToolbarHeight,
-                        TitleCapsule(group.name),
+                        SmallTitle(group.name),
                       );
                     }
                     return text(

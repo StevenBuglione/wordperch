@@ -297,10 +297,9 @@ class SettingsHeading extends StatelessWidget {
           : FittedBox(fit: BoxFit.scaleDown, child: name),
     );
     final route = ModalRoute.of(context);
-    if (route is! SettingsDetail || route.reduced) return StayingTitle(label);
-    return StayingTitle(
-      leaving: route.secondaryAnimation,
-      FadeTransition(
+    if (route is! SettingsDetail || route.reduced) return VeilInk(child: label);
+    return VeilInk(
+      child: FadeTransition(
         opacity: route.secondaryAnimation!.drive(
           Tween<double>(begin: 1, end: 0).chain(
             CurveTween(curve: const Interval(0, .25, curve: Curves.easeOut)),
