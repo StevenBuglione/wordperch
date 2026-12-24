@@ -59,6 +59,7 @@ class ListenPassage extends StatelessWidget {
             style: TextStyle(
               color: tones.isDark ? gold : _spokenOnLight,
               decoration: TextDecoration.underline,
+              decorationColor: tones.ink,
             ),
           ),
           TextSpan(text: track.text.substring(word.end, r.end)),
