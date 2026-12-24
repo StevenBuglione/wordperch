@@ -336,10 +336,9 @@ pub(super) mod tests {
 
     fn ahead(capital_nouns: bool) -> Ahead {
         let unread = [("c4.xhtml".to_owned(), UNREAD.to_owned())];
-        Ahead {
-            capital_nouns,
-            ..super::super::ahead(&unread, None)
-        }
+        let mut ahead = super::super::ahead(&unread, None);
+        ahead.capital_nouns = capital_nouns;
+        ahead
     }
 
     pub(in crate::voice::stage) fn with(chapters: &[&str]) -> Book {
