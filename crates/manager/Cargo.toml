@@ -30,6 +30,7 @@ wordperch-manager-api = { path = "../manager-api" }
 wordperch-net = { path = "../net" }
 wordperch-signals = { path = "../signals" }
 wordperch-store = { path = "../store" }
+wordperch-updates-api = { path = "../updates-api" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 zstd = { version = "0.14", default-features = false }
 

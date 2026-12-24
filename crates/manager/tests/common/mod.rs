@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 use wordperch_address_api::program::{Said, Told};
 use wordperch_address_api::{KEPT_FILE, Kept};
 use wordperch_manager::{
-    ADDRESS_SERVICE, ADDRESS_WATCH, Expected, Host, Installer, Outside, Place, Reach, Run, SERVICE, UPDATER,
+    ADDRESS_SERVICE, ADDRESS_WATCH, Expected, Host, Installer, Outside, Place, REQUEST_SERVICE, REQUEST_WATCH, Reach, Run, SERVICE,
+    UPDATER,
 };
 use wordperch_manager_api::{Bundle, Check, Code, Finding, LibraryState, Problem, Service, Step, Trust};
 use wordperch_store::snapshot::{self, Sources};
@@ -69,6 +70,10 @@ impl Build {
             newest: migrations().len(),
             ..self
         }
+    }
+
+    pub(crate) fn news(&self) -> Vec<String> {
+        vec![format!("Build {} finds words faster.", self.number)]
     }
 
     pub(crate) fn with(self, fault: Fault) -> Self {
@@ -276,7 +281,7 @@ impl Host for Computer {
     fn start(&self, unit: &str) -> Result<(), Problem> {
         if unit == UPDATER {
             self.run_updater();
-        } else if [ADDRESS_SERVICE, ADDRESS_WATCH].contains(&unit) {
+        } else if [ADDRESS_SERVICE, ADDRESS_WATCH, REQUEST_SERVICE, REQUEST_WATCH].contains(&unit) {
             self.set(unit, Service::Running);
         } else if self.state(unit) != Service::Running
             && let Some(service) = self.serve()
@@ -380,6 +385,7 @@ impl Host for Computer {
     fn trial(&self, run: &Run, expected: &Expected, _: Duration) -> Result<(), String> {
         assert!(run.apart, "a rehearsal never sees this computer's own settings");
         assert!(run.environment.iter().all(|(name, _)| name != "WORDPERCH_ADDRESS_DIR"));
+        assert!(run.environment.iter().all(|(name, _)| name != "WORDPERCH_UPDATES_DIR"));
         let build = build_of(run);
         assert_eq!(expected.build, build.number);
         let state = value(run, "WORDPERCH_STATE_DIR");

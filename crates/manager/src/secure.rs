@@ -337,6 +337,7 @@ impl<H: Host> Installer<H> {
         self.write_units()?;
         if self.host.state(SERVICE) == Service::Running {
             self.revive_address();
+            self.hear_requests();
         }
         Ok(())
     }

@@ -16,14 +16,17 @@ mod lock;
 mod operation;
 mod record;
 mod remove;
+mod requests;
 mod rollback;
 mod run;
 mod secure;
 mod settings;
 mod setup;
 mod shelves;
+mod source;
 mod status;
 mod steps;
+mod told;
 mod uninstall;
 mod units;
 mod update;
@@ -33,7 +36,7 @@ use std::path::PathBuf;
 
 use wordperch_manager_api::{
     Bundle, Change, Checkup, Code, Connection, Guide, Install, Logs, Manager, Problem, Removal, Setup, SetupState,
-    Start, Status, Trust, Watch,
+    Source, Start, Status, Trust, Updates, Watch,
 };
 
 pub use agent::Elsewhere;
@@ -41,7 +44,8 @@ pub use health::{Expected, Reach};
 pub use host::{Host, Run, System};
 pub use keys::read_key;
 pub use layout::{
-    ADDRESS_PROGRAM, ADDRESS_SERVICE, ADDRESS_WATCH, COMMAND, MANAGER_PROGRAM, Place, SERVER_PROGRAM, SERVICE, UPDATER,
+    ADDRESS_PROGRAM, ADDRESS_SERVICE, ADDRESS_WATCH, COMMAND, MANAGER_PROGRAM, Place, REQUEST_SERVICE, REQUEST_WATCH, SERVER_PROGRAM,
+    SERVICE, UPDATER,
 };
 pub use lock::Lock;
 
@@ -107,6 +111,10 @@ impl<H: Host> Manager for Installer<H> {
 
     fn doctor(&self, fix: bool) -> Result<Checkup, Problem> {
         self.check_up(fix)
+    }
+
+    fn updates(&self, choose: Option<&Source>) -> Result<Updates, Problem> {
+        self.updates_from(choose)
     }
 
     fn logs(&self, number: Option<i64>) -> Result<Logs, Problem> {

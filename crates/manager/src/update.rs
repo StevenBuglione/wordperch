@@ -3,12 +3,27 @@ use std::cmp::Ordering;
 use wordperch_manager_api::{Bundle as Asked, Change, Code, Kind, Outcome, Problem, Release, Service, Watch};
 
 use crate::bundle::{Bundle, order, sha256};
-use crate::operation::Operation;
+use crate::operation::{Asked as By, Operation};
 use crate::record::Installation;
 use crate::{Host, Installer, SERVICE, failed};
 
+#[derive(Debug, Clone)]
+pub(crate) struct Named {
+    pub(crate) release: String,
+    pub(crate) by: By,
+}
+
 impl<H: Host> Installer<H> {
     pub(crate) fn update_from(&self, asked: &Asked, watch: &dyn Watch) -> Result<Change, Problem> {
+        self.update_for(asked, None, watch)
+    }
+
+    pub(crate) fn update_for(
+        &self,
+        asked: &Asked,
+        server: Option<Named>,
+        watch: &dyn Watch,
+    ) -> Result<Change, Problem> {
         self.installed()?;
         self.host.check_services()?;
         if asked.dry_run {
@@ -23,6 +38,9 @@ impl<H: Host> Installer<H> {
         let current = self.current(&record)?;
         let bundle = self.check_update(asked, &record, &current)?;
         let to = bundle.manifest.release(bundle.is_local());
+        if server.as_ref().is_some_and(|server| server.release != to.name) {
+            return Err(crate::requests::version_changed());
+        }
         if to.name == current.name {
             let mut change = self.change(Outcome::AlreadyCurrent, Some(current));
             change.address = Some(self.address(&record)?);
@@ -33,6 +51,7 @@ impl<H: Host> Installer<H> {
         let file = std::fs::canonicalize(&asked.file).map_err(|error| failed("find the bundle", &error))?;
         operation.bundle = Some(file);
         operation.manifest_sha256 = Some(sha256(&bundle.manifest_text));
+        operation.asked = server.map(|server| server.by);
         operation.unsigned = crate::unsigned(asked.trust);
         operation.was_running = matches!(
             self.host.state(SERVICE),

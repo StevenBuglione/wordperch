@@ -9,7 +9,7 @@ use crate::record::Installation;
 use crate::{COMMAND, Host, Installer, Lock, SERVICE, failed};
 
 const PORT: u16 = 8785;
-const KNOWN: [&str; 13] = [
+const KNOWN: [&str; 14] = [
     "address",
     "backups",
     "current",
@@ -23,6 +23,7 @@ const KNOWN: [&str; 13] = [
     "releases",
     "settings.env",
     "work",
+    "updates",
 ];
 
 pub(crate) fn note(message: impl Into<String>, fix: Option<&str>, needs_person: bool) -> Note {
@@ -211,6 +212,7 @@ impl<H: Host> Installer<H> {
         }
         record.complete = true;
         self.save(record)?;
+        self.tell_all();
         notes.push(note(
             "To set it up, and to connect a phone:",
             Some("wordperch setup"),

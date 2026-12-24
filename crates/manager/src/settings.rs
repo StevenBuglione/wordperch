@@ -8,7 +8,8 @@ use crate::record::Installation;
 use crate::{Expected, Host, Installer, Run, failed};
 
 pub(crate) const ADDRESS_FOLDER: &str = "WORDPERCH_ADDRESS_DIR";
-const MANAGED: [&str; 13] = [
+pub(crate) const UPDATES_FOLDER: &str = "WORDPERCH_UPDATES_DIR";
+const MANAGED: [&str; 14] = [
     "WORDPERCH_STATE_DIR",
     "WORDPERCH_ASSETS_DIR",
     "WORDPERCH_PLUGINS_DIR",
@@ -22,6 +23,7 @@ const MANAGED: [&str; 13] = [
     "WORDPERCH_REHEARSAL",
     "WORDPERCH_PDFIUM_LIBRARY",
     ADDRESS_FOLDER,
+    UPDATES_FOLDER,
 ];
 const TRUST_STORES: [&str; 4] = [
     "WORDPERCH_CLAUDE_TRUST_STORE",
@@ -29,7 +31,8 @@ const TRUST_STORES: [&str; 4] = [
     "WORDPERCH_OPENCODE_TRUST_STORE",
     "WORDPERCH_AGENT_TRUST_STORE",
 ];
-const LISTENING: [&str; 5] = [
+const LISTENING: [&str; 6] = [
+    UPDATES_FOLDER,
     ADDRESS_FOLDER,
     "WORDPERCH_BIND_ADDRESS",
     "WORDPERCH_BASE_PATH",
@@ -122,6 +125,7 @@ impl<H: Host> Installer<H> {
             ("WORDPERCH_PORT", port.clone()),
             ("WORDPERCH_LOCAL_PORT", port),
             ("WORDPERCH_MANAGED", "1".into()),
+            (UPDATES_FOLDER, self.place.updates().into()),
         ] {
             set.push((name.to_owned(), value));
         }

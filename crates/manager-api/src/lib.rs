@@ -14,12 +14,12 @@ mod step;
 pub use agent::{Agent, AgentAccess, Call, Connect, Forgotten, ServerReply};
 pub use answer::{
     Answer, Asked, Change, Connection, KeptWrites, Note, Operation, Outcome, Release, Result as Answered, Service,
-    Status, schema,
+    Status, Updates, schema,
 };
 pub use checkup::{Before, Check, Checkup, Condition, Entry, Finding, Logs, More};
 pub use code::{Code, Exit, catalogue};
 pub use problem::{Details, Problem};
-pub use request::{Bundle, Install, Removal, Start, Trust};
+pub use request::{Bundle, Install, Removal, Source, Start, Trust};
 pub use setup::{
     Books, BooksAnswer, BooksFound, Guide, LibraryState, Need, Part, PartFound, PartState, Setup, SetupFacts,
     SetupFile, SetupState, Shelves, Tailscale,
@@ -45,5 +45,6 @@ pub trait Manager {
     fn setup(&self, request: &Setup, guide: &dyn Guide) -> Result<SetupState, Problem>;
     fn connect(&self) -> Result<Connection, Problem>;
     fn doctor(&self, fix: bool) -> Result<Checkup, Problem>;
+    fn updates(&self, choose: Option<&Source>) -> Result<Updates, Problem>;
     fn logs(&self, number: Option<i64>) -> Result<Logs, Problem>;
 }

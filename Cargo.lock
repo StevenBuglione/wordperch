@@ -6922,6 +6922,8 @@ dependencies = [
  "wordperch-telemetry",
  "wordperch-telemetry-api",
  "wordperch-testkit",
+ "wordperch-updates",
+ "wordperch-updates-api",
  "wordperch-voice-api",
  "workspace-hack",
  "zeroize",
@@ -7112,6 +7114,7 @@ dependencies = [
  "wordperch-signals",
  "wordperch-store",
  "wordperch-testkit",
+ "wordperch-updates-api",
  "workspace-hack",
  "zstd",
 ]
@@ -7465,6 +7468,7 @@ dependencies = [
  "wordperch-telemetry",
  "wordperch-telemetry-api",
  "wordperch-testkit",
+ "wordperch-updates",
  "wordperch-voice-api",
  "workspace-hack",
  "zeroize",
@@ -7605,6 +7609,28 @@ dependencies = [
  "wordperch-net",
  "wordperch-speech-api",
  "wordperch-voice-api",
+]
+
+[[package]]
+name = "wordperch-updates"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "wordperch-crypto",
+ "wordperch-updates-api",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-updates-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "workspace-hack",
 ]
 
 [[package]]

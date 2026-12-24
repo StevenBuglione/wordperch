@@ -92,6 +92,15 @@ wordperch update --file <bundle> --json
 
 It tries the new version on a copy of the data first and goes back by itself if the new version doesn't work. `wordperch rollback` returns to the version before.
 
+An admin can also update in the app, and WordPerch then updates by itself at night, once it knows a folder with signed bundles. Ask the person before you choose one:
+
+```
+wordperch updates --from <folder> --json
+wordperch updates --json
+```
+
+`result.newer` is the version it can move to, and `result.whatsNew` what that brings. `wordperch updates --by-hand` stops it.
+
 ## Look after a server elsewhere
 
 For a server on another computer, an admin approves you in the app first:

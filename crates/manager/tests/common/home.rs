@@ -7,9 +7,10 @@ use std::sync::Arc;
 use rusqlite::Connection;
 use wordperch_manager::bundle::{self, Contents, Database, database_versions};
 use wordperch_manager::{ADDRESS_PROGRAM, Host as _, Installer, Reach, SERVER_PROGRAM, SERVICE, UPDATER};
-use wordperch_manager_api::{Install, Manager as _, Service, Step};
+use wordperch_manager_api::{Install, Manager as _, Problem, Service, Source, Step};
 use wordperch_store::DATABASE_FILE;
 use wordperch_testkit::registry::Registry;
+use wordperch_updates_api::{Asks, REQUEST_FILE, Request, STATE_FILE, State};
 
 use super::{Build, Computer, Home, SEED, unsigned};
 
@@ -70,6 +71,7 @@ impl Home {
                 oldest: versions[0],
                 newest: versions[build.newest - 1],
             },
+            whats_new: &build.news(),
         };
         bundle::pack(&contents, &file).unwrap();
         file
@@ -90,6 +92,38 @@ impl Home {
         let signed = self.path(&format!("signed-{}.tar", build.number));
         bundle::sign(&unsigned, &signature, &signed).unwrap();
         signed
+    }
+
+    pub(crate) fn shelf(&self) -> PathBuf {
+        let shelf = self.path("new-versions");
+        fs::create_dir_all(&shelf).unwrap();
+        shelf
+    }
+
+    pub(crate) fn comes_out(&self, build: &Build) -> String {
+        let signed = self.signed(build);
+        fs::rename(&signed, self.shelf().join(signed.file_name().unwrap())).unwrap();
+        let folder = Source::Folder(self.shelf());
+        self.manager().updates(Some(&folder)).unwrap().newer.unwrap().name
+    }
+
+    pub(crate) fn asks(&self, asks: Asks, release: Option<&str>, automatic: bool) -> Result<(), Problem> {
+        let id = format!("{:032x}", self.computer.inner().commands.len());
+        let request = Request::new(id, asks, release.map(str::to_owned), automatic);
+        self.leaves(&serde_json::to_vec(&request).unwrap());
+        self.manager().answer_request()
+    }
+
+    pub(crate) fn leaves(&self, request: &[u8]) {
+        fs::write(self.request(), request).unwrap();
+    }
+
+    pub(crate) fn request(&self) -> PathBuf {
+        self.root().join("updates").join(REQUEST_FILE)
+    }
+
+    pub(crate) fn told(&self) -> State {
+        State::read(&fs::read(self.root().join("updates").join(STATE_FILE)).unwrap()).unwrap()
     }
 
     pub(crate) fn key(&self) -> PathBuf {

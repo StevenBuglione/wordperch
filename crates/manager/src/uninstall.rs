@@ -4,12 +4,17 @@ use std::path::PathBuf;
 
 use wordperch_manager_api::{Change, Code, Outcome, Problem, Release, Removal, Service};
 
+use wordperch_updates_api::{AUTOMATIC_FILE, REQUEST_FILE, STATE_FILE};
+
 use crate::bundle::{MANIFEST, SIGNATURE};
 use crate::install::note;
 use crate::layout::UNPACKING;
 use crate::record::Installation;
 use crate::remove::Found;
-use crate::{ADDRESS_SERVICE, ADDRESS_WATCH, Host, Installer, MANAGER_PROGRAM, SERVICE, UPDATER, failed};
+use crate::{
+    ADDRESS_SERVICE, ADDRESS_WATCH, Host, Installer, MANAGER_PROGRAM, REQUEST_SERVICE, REQUEST_WATCH, SERVICE, UPDATER,
+    failed,
+};
 
 impl<H: Host> Installer<H> {
     fn made_in(&self, release: &Release) -> Result<BTreeSet<PathBuf>, Problem> {
@@ -73,7 +78,7 @@ impl<H: Host> Installer<H> {
         if removal.delete_data {
             change.notes.extend(self.sign_out());
         }
-        for unit in [ADDRESS_WATCH, ADDRESS_SERVICE] {
+        for unit in [ADDRESS_WATCH, ADDRESS_SERVICE, REQUEST_WATCH, REQUEST_SERVICE] {
             if self.host.state(unit) != Service::Missing {
                 self.host.stop(unit)?;
             }
@@ -192,6 +197,11 @@ impl<H: Host> Installer<H> {
         }
         found
             .address(self.place.root(), &self.place.address())
+            .map_err(|error| failed("look at what to delete", &error))?;
+        let left = [REQUEST_FILE, STATE_FILE, AUTOMATIC_FILE].into_iter().map(PathBuf::from);
+        let half = ["request.new", "automatic.new", "state.json.next"].into_iter().map(PathBuf::from);
+        found
+            .tree(self.place.root(), &self.place.updates(), Some(&left.chain(half).collect()))
             .map_err(|error| failed("look at what to delete", &error))?;
         found
             .file(&self.place.settings())

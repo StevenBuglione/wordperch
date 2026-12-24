@@ -68,6 +68,8 @@ fn every_failure_has_a_code_and_its_own_exit_status() {
         (&["--json", "start"], 4, "not_installed"),
         (&["--json", "rollback"], 4, "not_installed"),
         (&["--json", "doctor", "--fix"], 4, "not_installed"),
+        (&["--json", "updates"], 4, "not_installed"),
+        (&["--json", "answer-request"], 4, "not_installed"),
         (&["--json", "logs", "3"], 4, "not_installed"),
         (&["--json", "logs", "all"], 2, "bad_arguments"),
         (&["--json", "update", "--file", "missing.tar"], 4, "not_installed"),

@@ -15,6 +15,12 @@ pub struct Bundle {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Source {
+    Folder(PathBuf),
+    ByHand,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Install {
     pub bundle: Bundle,
     pub port: Option<u16>,

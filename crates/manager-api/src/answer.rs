@@ -113,6 +113,17 @@ pub struct Status {
     pub notes: Vec<Note>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Updates {
+    #[schemars(description = "The folder new versions come from. Null while someone updates by hand, from a file.")]
+    pub folder: Option<String>,
+    #[schemars(description = "The newest signed version there that this server can move to.")]
+    pub newer: Option<Release>,
+    #[schemars(description = "What that version brings, from its own release notes.")]
+    pub whats_new: Vec<String>,
+}
+
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Connection {
@@ -149,6 +160,7 @@ pub enum Result {
     Forgotten(Forgotten),
     Checkup(Checkup),
     Logs(Logs),
+    Updates(Updates),
     Change(Change),
 }
 

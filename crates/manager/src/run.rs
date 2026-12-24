@@ -277,8 +277,10 @@ impl<H: Host> Installer<H> {
         record.previous = Some(Previous {
             release: operation.from.clone(),
             backup: operation.backup.clone(),
+            since: crate::now(),
         });
         record.went_back_from = None;
+        record.failed.retain(|name| *name != operation.to.name);
         self.save(record)?;
         self.host.passed(Step::Keep, "saved");
         if !self.adopt_manager(record, &operation.to)? {
@@ -363,6 +365,9 @@ impl<H: Host> Installer<H> {
     fn undo(&self, operation: &mut Operation, record: &mut Installation, problem: Problem) -> Result<(), Problem> {
         operation.problem = Some(problem.clone());
         self.enter(operation, Step::Undo)?;
+        if problem.code == Code::RehearsalFailed {
+            record.set_aside(&operation.to);
+        }
         self.point_to(&operation.from)?;
         if let Some(folder) = operation.backup.take().or_else(|| Some(operation.id.clone())) {
             remove::tree(self.place.root(), &self.place.backups().join(folder))?;

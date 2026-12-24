@@ -102,6 +102,7 @@ impl<H: Host> Installer<H> {
         self.write_units()?;
         self.start_and_check(&record, &release).map_err(|why| not_ready(&why))?;
         self.revive_address();
+        self.hear_requests();
         drop(lock);
         Ok(change)
     }
@@ -148,6 +149,7 @@ impl<H: Host> Installer<H> {
             }
         }
         let release = self.current(&record)?;
+        self.tell_all();
         self.server(&record, &release, &[]).map(Some)
     }
 

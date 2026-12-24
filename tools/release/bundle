@@ -47,8 +47,10 @@ cp -rL "$web" "$work/tree/web"
 # Nothing leaves without its licence notices, the web reader included (#347).
 python3 tools/licences/licences.py check "$work/tree"
 mkdir -p "$output"
+news=deploy/whats-new/$(<VERSION).txt
+[[ -f $news ]] || news=
 bundle=$output/wordperch-$(<VERSION)-$number-linux-$processor.tar
 "$packer/libexec/wordperch/wordperch-manager" bundle pack --tree "$work/tree" \
   --manager "$programs/libexec/wordperch/wordperch-manager" --build "$number" --commit "$commit" \
-  --processor "$processor" --glibc 2.28 --output "$bundle"
+  --processor "$processor" --glibc 2.28 ${news:+--whats-new "$news"} --output "$bundle"
 (cd "$output" && sha256sum "${bundle##*/}")

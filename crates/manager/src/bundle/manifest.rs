@@ -7,6 +7,8 @@ use wordperch_manager_api::{Code, Problem, Release};
 use super::{FORMAT, damaged};
 
 const MAX_FILES: usize = 20_000;
+const MOST_NEWS: usize = 12;
+const LONGEST_NEWS: usize = 200;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -22,6 +24,8 @@ pub struct Manifest {
     pub manager: Packed,
     pub files_archive: Packed,
     pub files: Vec<Listed>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub whats_new: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,6 +91,7 @@ impl Manifest {
             && word(&self.commit, 64)
             && self.database.oldest <= self.database.newest
             && self.files.len() <= MAX_FILES
+            && is_news(&self.whats_new)
             && self
                 .files
                 .iter()
@@ -135,6 +140,13 @@ impl Manifest {
     pub(crate) fn listed(&self, path: &str) -> Option<&Listed> {
         self.files.iter().find(|file| file.path == path)
     }
+}
+
+pub(crate) fn is_news(lines: &[String]) -> bool {
+    let sentence = |line: &String| {
+        !line.trim().is_empty() && line.chars().count() <= LONGEST_NEWS && !line.chars().any(char::is_control)
+    };
+    lines.len() <= MOST_NEWS && lines.iter().all(sentence)
 }
 
 pub(crate) fn inside(path: &str) -> bool {

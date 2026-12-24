@@ -8,6 +8,7 @@ use crate::files::{read_record, write_record};
 use crate::{Host, Installer, failed};
 
 const FORMAT: u32 = 1;
+const FAILED: usize = 20;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,6 +23,16 @@ pub(crate) struct Installation {
     pub(crate) manager: Option<Release>,
     pub(crate) previous: Option<Previous>,
     pub(crate) went_back_from: Option<Release>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) source: Option<Source>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) failed: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum Source {
+    Folder(PathBuf),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +40,8 @@ pub(crate) struct Installation {
 pub(crate) struct Previous {
     pub(crate) release: Release,
     pub(crate) backup: Option<String>,
+    #[serde(default)]
+    pub(crate) since: i64,
 }
 
 impl Installation {
@@ -44,12 +57,21 @@ impl Installation {
             manager: None,
             previous: None,
             went_back_from: None,
+            source: None,
+            failed: Vec::new(),
         }
     }
 
     pub(crate) fn add(&mut self, release: &Release) {
         self.releases.retain(|held| held.name != release.name);
         self.releases.push(release.clone());
+    }
+
+    pub(crate) fn set_aside(&mut self, release: &Release) {
+        self.failed.retain(|name| *name != release.name);
+        self.failed.push(release.name.clone());
+        let over = self.failed.len().saturating_sub(FAILED);
+        self.failed.drain(..over);
     }
 
     pub(crate) fn release(&self, name: &str) -> Option<&Release> {

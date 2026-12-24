@@ -7,6 +7,8 @@ pub const UPDATER: &str = "wordperch-update.service";
 pub const ADDRESS_PROGRAM: &str = "libexec/wordperch/wordperch-address";
 pub const ADDRESS_SERVICE: &str = "wordperch-address.service";
 pub const ADDRESS_WATCH: &str = "wordperch-address.path";
+pub const REQUEST_SERVICE: &str = "wordperch-request.service";
+pub const REQUEST_WATCH: &str = "wordperch-request.path";
 pub const COMMAND: &str = "wordperch";
 pub(crate) const UNPACKING: &str = ".unpacking";
 
@@ -108,6 +110,10 @@ impl Place {
 
     pub fn address(&self) -> PathBuf {
         self.under("address")
+    }
+
+    pub fn updates(&self) -> PathBuf {
+        self.under("updates")
     }
 
     pub fn work(&self) -> PathBuf {

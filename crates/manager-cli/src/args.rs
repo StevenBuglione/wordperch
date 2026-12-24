@@ -151,6 +151,20 @@ pub(crate) enum Command {
         #[command(flatten)]
         plan: Plan,
     },
+    #[command(
+        about = "Show or choose where new versions come from",
+        long_about = "Shows the folder new versions come from and the newest one there. With a folder chosen, an admin updates from the app, and WordPerch updates by itself at night unless someone turns that off in the app. Only bundles signed with a key this installation trusts count."
+    )]
+    Updates {
+        #[arg(
+            long,
+            value_name = "FOLDER",
+            help = "Take new versions from the bundles in this folder"
+        )]
+        from: Option<PathBuf>,
+        #[arg(long, conflicts_with = "from", help = "Stop taking new versions from a folder")]
+        by_hand: bool,
+    },
     #[command(about = "Show what is installed and whether it works")]
     Status,
     #[command(
@@ -214,6 +228,8 @@ pub(crate) enum Command {
     #[command(hide = true)]
     RenewServices,
     #[command(hide = true)]
+    AnswerRequest,
+    #[command(hide = true)]
     Resume,
     #[command(hide = true)]
     Bundle {
@@ -273,6 +289,8 @@ pub(crate) enum Work {
         #[arg(long)]
         glibc: String,
         #[arg(long)]
+        whats_new: Option<PathBuf>,
+        #[arg(long)]
         output: PathBuf,
     },
     Sign {
@@ -294,6 +312,7 @@ impl Command {
             Self::Install { .. } => "install",
             Self::Update { .. } => "update",
             Self::Rollback { .. } => "rollback",
+            Self::Updates { .. } => "updates",
             Self::Status => "status",
             Self::Connect => "connect",
             Self::Doctor { .. } => "doctor",
@@ -306,6 +325,7 @@ impl Command {
             Self::Serve => "serve",
             Self::HoldAddress => "hold-address",
             Self::RenewServices => "renew-services",
+            Self::AnswerRequest => "answer-request",
             Self::Resume => "resume",
             Self::Bundle { .. } => "bundle",
         }

@@ -21,9 +21,15 @@ pub struct Contents<'a> {
     pub processor: &'a str,
     pub glibc: &'a str,
     pub database: Database,
+    pub whats_new: &'a [String],
 }
 
 pub fn pack(contents: &Contents<'_>, bundle: &Path) -> io::Result<Manifest> {
+    if !super::manifest::is_news(contents.whats_new) {
+        return Err(io::Error::other(
+            "what's new is at most 12 plain sentences of 200 characters",
+        ));
+    }
     let mut sources = BTreeMap::new();
     gather(contents.tree, "", &mut sources)?;
     let mut files = Vec::with_capacity(sources.len());
@@ -52,6 +58,7 @@ pub fn pack(contents: &Contents<'_>, bundle: &Path) -> io::Result<Manifest> {
             manager: Packed { bytes, sha256 },
             files_archive,
             files,
+            whats_new: contents.whats_new.to_vec(),
         };
         let mut text = serde_json::to_vec_pretty(&manifest)?;
         text.push(b'\n');

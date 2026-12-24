@@ -166,6 +166,20 @@ codes! {
         cause: "Neither version became ready. Your data and its backups are complete.", fix: Some("wordperch doctor") }
     UpdateBackupFailed { WentBack, retry: true, person: false,
         cause: "Your data couldn't be backed up, so nothing was switched. The version before is running.", fix: None }
+    VersionChanged { NotReadyForIt, retry: true, person: false,
+        cause: "A newer version is there, or this one is gone from the place new versions come from. Look at Updates again.", fix: Some("wordperch updates") }
+    VersionSetAside { NotReadyForIt, retry: false, person: true,
+        cause: "It didn't work here before, or someone went back from it. An admin can still start it by hand.", fix: Some("wordperch updates") }
+    UpdatesElsewhere { NotReadyForIt, retry: false, person: true,
+        cause: "This server can't replace itself. Update it the way it was installed.", fix: None }
+    ManagerUnavailable { NotRunning, retry: true, person: false,
+        cause: "The part of WordPerch that replaces the server didn't answer.", fix: Some("wordperch doctor --fix") }
+    RequestRefused { NotReadyForIt, retry: false, person: false,
+        cause: "A server can only ask for a version by its name. It can't pass a file, an address or a command.", fix: None }
+    SourceRefused { NotReadyForIt, retry: false, person: false,
+        cause: "Name a folder on this computer that holds WordPerch bundles and is apart from WordPerch's own.", fix: Some("wordperch updates --from <folder>") }
+    UpdateFailed { WentBack, retry: true, person: true,
+        cause: "The version before is running, and everyone's books and notes are safe. Open Updates to see why. WordPerch doesn't try that version again by itself.", fix: Some("wordperch status") }
     SettingRefused { NotRunning, retry: false, person: false,
         cause: "Each line of settings.env is a WORDPERCH_ setting, an equals sign and its value. WordPerch sets its own folders and port. Correct the line, then start the server.", fix: Some("wordperch start") }
     ChangeUnfinished { Busy, retry: true, person: false,

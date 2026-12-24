@@ -4,7 +4,7 @@ use std::os::fd::AsFd;
 use wordperch_address_api::program::is_link;
 use wordperch_manager_api::{
     AgentAccess, Answered, Change, Checkup, Condition, Connection, Entry, Logs, Need, Note, Outcome, PartState,
-    Problem, Release, Service, SetupState, Shelves, Status,
+    Problem, Release, Service, SetupState, Shelves, Status, Updates,
 };
 
 use crate::picture::Picture;
@@ -114,6 +114,22 @@ fn status(out: &mut dyn Write, status: &Status) -> io::Result<()> {
         writeln!(out, "\n`wordperch rollback` returns to {}.", previous.words())?;
     }
     notes(out, &status.notes)
+}
+
+fn updates(out: &mut dyn Write, updates: &Updates) -> io::Result<()> {
+    let Some(folder) = &updates.folder else {
+        writeln!(out, "New versions come from a file you name. To update from the app, choose a folder:")?;
+        return writeln!(out, "  wordperch updates --from <folder>");
+    };
+    writeln!(out, "New versions come from {folder}.")?;
+    let Some(newer) = &updates.newer else {
+        return writeln!(out, "There is no newer one there that is signed with a key this installation trusts.");
+    };
+    writeln!(out, "{} is there. An admin can update in the app.", newer.words())?;
+    for line in &updates.whats_new {
+        writeln!(out, "  {line}")?;
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -354,6 +370,7 @@ pub(crate) fn answer(out: &mut dyn Write, answered: &Answered) -> io::Result<()>
         Answered::Forgotten(gone) => writeln!(out, "This computer has no access to {}.", gone.server),
         Answered::Checkup(found) => checkup(out, found),
         Answered::Logs(found) => logs(out, found),
+        Answered::Updates(answer) => updates(out, answer),
     }
 }
 

@@ -6,9 +6,11 @@ use wordperch_manager_api::{Code, Problem};
 
 use crate::files::{remove_file, write_whole};
 use wordperch_address_api::WANTED_FILE;
+use wordperch_updates_api::REQUEST_FILE;
 
 use crate::{
-    ADDRESS_PROGRAM, ADDRESS_SERVICE, ADDRESS_WATCH, Host, Installer, Outside, Place, SERVICE, UPDATER, failed,
+    ADDRESS_PROGRAM, ADDRESS_SERVICE, ADDRESS_WATCH, Host, Installer, Outside, Place, REQUEST_SERVICE,
+    REQUEST_WATCH, SERVICE, UPDATER, failed,
 };
 
 const MARK: &str = "# Made by WordPerch for ";
@@ -41,7 +43,7 @@ pub(crate) fn server(place: &Place) -> String {
         "{}
 [Unit]
 Description=WordPerch
-Wants={ADDRESS_WATCH}
+Wants={ADDRESS_WATCH} {REQUEST_WATCH}
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
@@ -137,12 +139,57 @@ Unit={ADDRESS_SERVICE}
     )
 }
 
-pub(crate) fn all(place: &Place, outside: &Outside) -> [(PathBuf, String); 4] {
+pub(crate) fn request_answerer(place: &Place) -> String {
+    let manager = quoted(&place.manager_program().display().to_string());
+    let root = quoted(&place.shown());
+    format!(
+        "{}
+[Unit]
+Description=WordPerch update, when an admin asks for it in the app
+StartLimitIntervalSec=60
+StartLimitBurst=20
+
+[Service]
+Type=exec
+ExecStart={manager} --folder {root} answer-request
+UMask=0077
+NoNewPrivileges=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+",
+        mark(place)
+    )
+}
+
+pub(crate) fn request_watch(place: &Place) -> String {
+    let request = place.updates().join(REQUEST_FILE);
+    format!(
+        "{}
+[Unit]
+Description=WordPerch requests from the app
+PartOf={SERVICE}
+
+[Path]
+PathExists={}
+Unit={REQUEST_SERVICE}
+",
+        mark(place),
+        request.display().to_string().replace('%', "%%"),
+    )
+}
+
+pub(crate) fn all(place: &Place, outside: &Outside) -> [(PathBuf, String); 6] {
     [
         (SERVICE, server(place)),
         (UPDATER, updater(place)),
         (ADDRESS_SERVICE, address_holder(place)),
         (ADDRESS_WATCH, address_watch(place)),
+        (REQUEST_SERVICE, request_answerer(place)),
+        (REQUEST_WATCH, request_watch(place)),
     ]
     .map(|(name, text)| (outside.units.join(name), text))
 }

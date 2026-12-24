@@ -40,6 +40,17 @@ pub(crate) struct Operation {
     pub(crate) kept: Option<KeptWrites>,
     pub(crate) notes: Vec<Note>,
     pub(crate) problem: Option<Problem>,
+    #[serde(default)]
+    pub(crate) finished_at: Option<i64>,
+    #[serde(default)]
+    pub(crate) asked: Option<Asked>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Asked {
+    pub(crate) request: String,
+    pub(crate) automatic: bool,
 }
 
 impl Operation {
@@ -68,6 +79,8 @@ impl Operation {
             kept: None,
             notes: Vec::new(),
             problem: None,
+            finished_at: None,
+            asked: None,
         })
     }
 
@@ -111,7 +124,10 @@ impl<H: Host> Installer<H> {
     }
 
     pub(crate) fn note_down(&self, operation: &Operation) -> Result<(), Problem> {
-        write_record(&self.place.operation(), operation).map_err(|error| failed("write down its progress", &error))
+        write_record(&self.place.operation(), operation)
+            .map_err(|error| failed("write down its progress", &error))?;
+        self.tell_change(operation);
+        Ok(())
     }
 
     pub(crate) fn enter(&self, operation: &mut Operation, step: Step) -> Result<(), Problem> {
@@ -126,6 +142,7 @@ impl<H: Host> Installer<H> {
     pub(crate) fn finish(&self, operation: &mut Operation, problem: Option<Problem>) -> Result<(), Problem> {
         operation.problem = problem;
         operation.finished = true;
+        operation.finished_at = Some(crate::now());
         if operation.problem.is_none() {
             operation.step = Step::Done;
             operation.trail.push(Step::Done);

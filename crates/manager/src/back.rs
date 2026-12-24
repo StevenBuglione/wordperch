@@ -46,6 +46,7 @@ impl<H: Host> Installer<H> {
             Err(why) => down(&older, &why, &problem),
         };
         self.host.passed(Step::GoBack, "started");
+        record.set_aside(&newer);
         record.went_back_from = Some(newer);
         self.save(record)?;
         self.settle(operation, record, Some(problem))
@@ -77,6 +78,7 @@ impl<H: Host> Installer<H> {
         }
         self.enter(operation, Step::Keep)?;
         record.previous = None;
+        record.set_aside(&newer);
         record.went_back_from = Some(newer);
         self.save(record)?;
         self.host.passed(Step::Keep, "saved");

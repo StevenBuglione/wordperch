@@ -19,6 +19,7 @@ pub fn a_computer_without_wordperch_says_so(manager: &impl Manager) -> Result<()
     assert_eq!(code(manager.stop(false)), Some(Code::NotInstalled));
     assert_eq!(code(manager.connect()), Some(Code::NotInstalled));
     assert_eq!(code(manager.doctor(true)), Some(Code::NotInstalled));
+    assert_eq!(code(manager.updates(None)), Some(Code::NotInstalled));
     assert_eq!(code(manager.logs(None)), Some(Code::NotInstalled));
     let removed = manager
         .uninstall(&Removal::default())

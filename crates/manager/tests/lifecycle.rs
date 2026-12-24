@@ -169,7 +169,7 @@ fn uninstalling_keeps_the_data_and_installing_again_uses_it() {
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .collect();
     left.sort();
-    assert_eq!(left, ["backups", "data", "kept", "settings.env"]);
+    assert_eq!(left, ["backups", "data", "kept", "settings.env", "updates"]);
     assert!(!home.path("bin/wordperch").exists());
     assert!(!home.path("units/wordperch.service").exists());
     assert_eq!(
