@@ -13,6 +13,7 @@ mod automations;
 mod books;
 mod catalog;
 mod catalog_sync;
+mod catch_up;
 mod covers;
 mod detail;
 mod diagnostics;
@@ -303,6 +304,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(readers::scenarios());
     all.extend(jobs::scenarios());
     all.extend(study::scenarios());
+    all.extend(catch_up::scenarios());
     all.extend(intelligence::scenarios());
     all.extend(vault::scenarios());
     all.extend(ai_settings::scenarios());

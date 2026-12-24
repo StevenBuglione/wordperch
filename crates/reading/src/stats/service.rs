@@ -1,4 +1,4 @@
-use super::{Connection, FinishChange, Goals, GoalsChange, Result, Stats, java};
+use super::{Connection, FinishChange, Goals, GoalsChange, Result, Stats, Visits, java};
 use wordperch_store::Sqlite;
 
 impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::stats::StatsCalls<Sqlite>
@@ -7,6 +7,11 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     #[inline]
     fn stats(db: &Connection, principal: &str, zone: &java::Zone, now_millis: i64) -> Result<Stats> {
         super::stats::<L>(db, principal, zone, now_millis)
+    }
+
+    #[inline]
+    fn visits(db: &Connection, principal: &str, book: &str, now: i64) -> Result<Visits> {
+        super::visits(db, principal, book, now)
     }
 
     #[inline]

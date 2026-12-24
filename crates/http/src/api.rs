@@ -24,6 +24,7 @@ mod books;
 mod browse;
 mod catalog;
 mod catalog_sync;
+mod catch_up;
 mod chapter_names;
 mod compress;
 mod copies;
@@ -194,6 +195,7 @@ pub struct Api<S: Services> {
     ai_accounts: ai_accounts::Held<S>,
     open_router: ai::OpenRouterModels<S>,
     study: study_ops::State<S>,
+    catch_up: catch_up::State,
     plugins: plugins::Held<S>,
     updating: marketplace::Updating,
     speech: speech::Held,
@@ -256,6 +258,7 @@ impl<S: Services> Api<S> {
             ai_accounts: ai_accounts::Held::default(),
             open_router: ai::OpenRouterModels::default(),
             study: study_ops::State::default(),
+            catch_up: catch_up::State::default(),
             plugins: plugins::Held::default(),
             updating: marketplace::Updating::default(),
             queue: jobs::Queue::default(),

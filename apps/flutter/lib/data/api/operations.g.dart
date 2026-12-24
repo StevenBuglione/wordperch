@@ -342,6 +342,8 @@ enum Operation {
   readerBookmarks('GET', '/api/v2/books/{id}/bookmarks'),
   readerAddBookmark('POST', '/api/v2/books/{id}/bookmarks'),
   readerRecapScopes('GET', '/api/v2/books/{id}/recap-scopes'),
+  readerCatchUp('GET', '/api/v2/books/{id}/catch-up'),
+  readerAskCatchUp('POST', '/api/v2/books/{id}/catch-up'),
   readerStudyPrepare('POST', '/api/v2/books/{id}/intelligence/prepare'),
   readerSaveParagraph('POST', '/api/v2/books/{id}/intelligence/save'),
   readerStudyRestore('POST', '/api/v2/books/{id}/intelligence/restore'),

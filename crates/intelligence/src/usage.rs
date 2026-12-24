@@ -197,5 +197,8 @@ pub fn set_privacy(db: &Connection, reader: &str, book: &str, change: &Privacy) 
     if changed != 1 {
         return Err(Error::Failure("intelligence_conflict"));
     }
+    if change.private {
+        crate::returning::forget_book(db, reader, book)?;
+    }
     privacy(db, reader, book)
 }

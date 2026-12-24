@@ -6,7 +6,9 @@ use wordperch_store::CachedReads as _;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::java;
 use wordperch_core::numeric::Wrap;
-pub use wordperch_reading_api::stats::{BookHistory, Day, FinishChange, Goals, GoalsChange, Period, Stats, Streak};
+pub use wordperch_reading_api::stats::{
+    BookHistory, Day, FinishChange, Goals, GoalsChange, Period, Stats, Streak, Visits,
+};
 use wordperch_store::{Error, Result};
 
 pub const SPEED_MINUTES: i64 = 10;
@@ -62,6 +64,27 @@ fn days(db: &Connection, principal: &str, day_of: impl Fn(i64) -> i64) -> rusqli
         *out.finished.entry(day_of(*at)).or_default() += 1;
     }
     Ok(out)
+}
+
+pub fn visits(db: &Connection, principal: &str, book: &str, now: i64) -> Result<Visits> {
+    let (hour, millis): (Option<i64>, i64) = db
+        .prepare_cached(
+            "SELECT MAX(hour), COALESCE(SUM(millis),0) FROM reader_reading_time WHERE principal_id=? AND book_id=?",
+        )?
+        .query_row([principal, book], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let (saved, finished): (Option<i64>, bool) = db
+        .prepare_cached(
+            "SELECT (SELECT NULLIF(MAX(p.saved_at),0) FROM reading_checkpoint p JOIN reading_edition e ON e.id=p.edition_id
+                     WHERE p.principal_id=?1 AND e.series_id=?2),
+                    EXISTS(SELECT 1 FROM reader_finish_event WHERE principal_id=?1 AND book_id=?2)",
+        )?
+        .query_row([principal, book], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let read = hour.map(|hour| hour * 3600 + 3599);
+    Ok(Visits {
+        last: read.or(saved).map(|last| last.min(now)),
+        minutes: minutes(millis),
+        finished,
+    })
 }
 
 pub fn stats<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
