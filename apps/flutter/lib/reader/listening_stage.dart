@@ -13,6 +13,7 @@ import 'listen_passage.dart';
 import 'listening_arrival.dart';
 import 'listening_controls.dart';
 import 'listening_layout.dart';
+import 'live/clear.dart';
 import 'mode_transition.dart';
 import 'music/dock.dart';
 import 'music/picker.dart';
@@ -116,15 +117,17 @@ class _ListeningStage extends State<ListeningStage> {
         final gapY = layout.gapY, height = layout.height;
         final question = PhoneQuestionSlot.of(context);
         final mode = widget.status != null || readAlong;
-        Widget controls(double lift) => ListeningControls(
-          p,
-          lift: lift,
-          title: widget.book.title,
-          more: tools,
-          bookmark: widget.bookmark,
-          contents: widget.dock.contents,
-          short: short && !landscape,
-          gapY: gapY,
+        Widget controls(double lift) => KeepClear(
+          child: ListeningControls(
+            p,
+            lift: lift,
+            title: widget.book.title,
+            more: tools,
+            bookmark: widget.bookmark,
+            contents: widget.dock.contents,
+            short: short && !landscape,
+            gapY: gapY,
+          ),
         );
         final route = ModalRoute.of(context);
         final flight =
@@ -160,15 +163,17 @@ class _ListeningStage extends State<ListeningStage> {
                 ? SizedBox(
                     height: height,
                     key: const ValueKey('passage'),
-                    child:
-                        widget.status ??
-                        Press(
-                          w.settingsListen,
-                          switchView,
-                          ListenPassage(p, false),
-                          grow: false,
-                          radius: 20,
-                        ),
+                    child: KeepClear(
+                      child:
+                          widget.status ??
+                          Press(
+                            w.settingsListen,
+                            switchView,
+                            ListenPassage(p, false),
+                            grow: false,
+                            radius: 20,
+                          ),
+                    ),
                   )
                 : Press(
                     w.clientReviewPassage,

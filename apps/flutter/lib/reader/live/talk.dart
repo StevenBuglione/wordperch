@@ -15,6 +15,7 @@ import '../awake.dart';
 import '../composer/desk.dart';
 import '../composer/extras.dart';
 import '../i18n/language.dart';
+import '../intelligence/account_detail.dart';
 import '../voice/call_sound.dart';
 import '../voice/conversation.dart';
 import '../voice/deeds.dart';
@@ -440,6 +441,19 @@ class LiveTalk extends ChangeNotifier
   void interrupt() => talk?.interrupt();
 
   void type(String words) => talk?.type(words);
+
+  String? get signedOut => switch (talk) {
+    final now? when problem == LiveProblem.refused => now.signedOut,
+    _ => null,
+  };
+
+  Future<void> openAccount() async {
+    final account = signedOut, page = _back.page;
+    if (account == null || page == null) return;
+    unawaited(end());
+    if (!await openAiAccount(page, desk.session, account)) await desk.connect();
+    await findVoices();
+  }
 
   Future<void> signIn() async {
     minimise();

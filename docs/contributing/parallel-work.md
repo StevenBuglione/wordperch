@@ -89,6 +89,7 @@ tools/dev/remote run builder -- tools/dev/flutter-review check
 ```
 
 - **How `run` works.** It copies the worktree's tracked and untracked files (not ignored ones) to the machine with rsync, then runs the command over key-only SSH. With `--back` it copies results home.
+- **One folder per checkout.** The copy goes in a folder named after the worktree's own folder, and that folder remembers which checkout it belongs to. `run` refuses a second checkout with the same name instead of mixing their files, so give one of them another name. A checkout you deleted gives its folder up, with the builds in it, but only when none of its jobs is waiting or still running there. A builder folder from before this rule belongs to the first checkout that uses it.
 - **Who accepts work.** A machine needs the `build` role, or the role named with `--role`, and it must not be marked `no-dev`.
 - **Single-slot machines** are locked per job.
 - **iPhone builds** on the Mac reuse each other's work across worktrees, and a new worktree starts from the last build. See [Fast iPhone builds](ios-builds.md), which also covers clearing old folders there.
@@ -107,7 +108,7 @@ On a builder with plenty of memory, set `memory_tmp = true`. Each job then keeps
 
 With `--no-wait`, `tools/dev/remote run` exits with 75 when every place on that machine is taken, so a script can try another machine.
 
-At the memory limit, the kernel stops the largest process, which is normally the runaway test. That can take a few minutes, and `tools/dev/cargo` then tries the test once more with the standard compiler. The rest of the job carries on, that test fails, and the output ends with `Stopped at the memory limit`. A machine that can't set these limits refuses the job. It needs systemd 254 or later and a user session. A Mac has no systemd, so its jobs run without them.
+At the memory limit, the kernel stops the largest process, which is normally the runaway test. That can take a few minutes, and `tools/dev/cargo` then tries the test once more with the standard compiler. The rest of the job carries on, that test fails, and the output ends with `Stopped at the memory limit`. If the command still ends with 0, the job exits with 98, because a program that lost a process can report success. Run it again. Stopping `tools/dev/remote` also ends the job on the other machine. A machine that can't set these limits refuses the job. It needs systemd 254 or later and a user session. A Mac has no systemd, so its jobs run without them.
 
 ### Keep the Mac for iPhone and iPad builds
 

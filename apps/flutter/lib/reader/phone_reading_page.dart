@@ -13,6 +13,7 @@ import 'display_options.dart';
 import 'dock_scroll.dart';
 import 'focus/progress.dart';
 import 'i18n/language.dart';
+import 'live/clear.dart';
 import 'page_heading.dart';
 import 'page_icons.dart';
 import 'page_room.dart';
@@ -220,10 +221,12 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
                         ),
                         Align(
                           alignment: Alignment.bottomCenter,
-                          child: _Slide(
-                            _level,
-                            14,
-                            _dock(context, safe.bottom),
+                          child: KeepClear(
+                            child: _Slide(
+                              _level,
+                              14,
+                              _dock(context, safe.bottom),
+                            ),
                           ),
                         ),
                       ],

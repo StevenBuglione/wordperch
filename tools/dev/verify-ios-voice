@@ -2,6 +2,7 @@
 # Run on a Mac with a booted simulator: the iPhone app's VoiceBridge against Apple's real audio engine, no account, no
 # microphone and no Flutter. A call that ends just as the engine announces a change must not crash (#247), and a call
 # left alone must settle. Speech must leave in short pieces with nothing missing, and a call sound must be heard whole.
+# The reading voices offered must be the installed ones without Apple's joke voices.
 # The simulator has no microphone, so only the permission question and the listening are replaced.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -10,7 +11,7 @@ device=$(xcrun simctl list devices booted | grep -oE "[0-9A-F-]{36}" | head -1 |
 [[ -n $device ]] || { echo "verify-ios-voice: boot a simulator first (xcrun simctl boot)" >&2; exit 2; }
 work=$(mktemp -d "${TMPDIR:-/tmp}/wp-voice-check.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-python3 - "$work/VoiceBridge.swift" <<'PYTHON'
+python3 - "$work/VoiceBridge.swift" "$work/SpeechBridge.swift" <<'PYTHON'
 import pathlib, re, sys
 source = pathlib.Path("apps/flutter/ios/Runner/VoiceBridge.swift").read_text()
 for pattern, replacement in (
@@ -26,9 +27,13 @@ for pattern, replacement in (
     if found != 1:
         sys.exit(f"verify-ios-voice: VoiceBridge.swift has changed; update this check ({pattern})")
 pathlib.Path(sys.argv[1]).write_text(source)
+speech = pathlib.Path("apps/flutter/ios/Runner/SpeechBridge.swift").read_text()
+if speech.count("import Flutter\n") != 1:
+    sys.exit("verify-ios-voice: SpeechBridge.swift has changed; update this check")
+pathlib.Path(sys.argv[2]).write_text(speech.replace("import Flutter\n", ""))
 PYTHON
 xcrun -sdk iphonesimulator swiftc -O -parse-as-library -target "$(uname -m)-apple-ios18.0-simulator" \
-    "$work/VoiceBridge.swift" apps/flutter/ios/VoiceTests/CallChecks.swift -o "$work/check"
+    "$work/VoiceBridge.swift" "$work/SpeechBridge.swift" apps/flutter/ios/VoiceTests/CallChecks.swift -o "$work/check"
 # Three at once: the moment is narrow, and each run aims for it about 170 times.
 runs=()
 for i in 1 2 3; do
@@ -37,6 +42,6 @@ done
 failed=0
 for i in 1 2 3; do
     wait "${runs[$((i - 1))]}" || failed=1
-    grep -E "^Voice checks|^Speech pieces|^Call sound|terminated with signal" "$work/$i.log" || { echo "Run $i said nothing"; failed=1; }
+    grep -E "^Voice checks|^Reading voices|^Speech pieces|^Call sound|terminated with signal" "$work/$i.log" || { echo "Run $i said nothing"; failed=1; }
 done
 exit "$failed"

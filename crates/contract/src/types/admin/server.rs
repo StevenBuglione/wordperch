@@ -11,7 +11,9 @@ pub struct AdminOverview {
     pub version: String,
     pub uptime_seconds: i64,
     pub kavita_origin: Option<String>,
-    #[wire(description = "The catalogue size when a reader last opened the whole library")]
+    #[wire(
+        description = "How many books the server's libraries hold, without those turned off. Null before a first sync ends"
+    )]
     pub books: Option<i64>,
     pub readers: i64,
     pub devices: i64,

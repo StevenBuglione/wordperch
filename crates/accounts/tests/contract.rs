@@ -18,7 +18,6 @@ INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext,
 INSERT INTO reader_account(principal_id, username, password_hash, recovery_verifier, changed_at, legacy_sign_in) VALUES
     ('reader', 'ada', 'unused', randomblob(32), 1, 1),
     ('other', 'bo', 'unused', randomblob(32), 1, 1);
-INSERT INTO server_setting(name, value) VALUES('catalog_total', '12');
 ";
 
 fn fresh() -> Connection {

@@ -13,7 +13,6 @@ fn named<S: serde::Serializer>(role: &Role, out: S) -> Result<S::Ok, S::Error> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Counts {
     pub origin: Option<String>,
-    pub books: Option<i32>,
     pub readers: i64,
     pub devices: i64,
 }
