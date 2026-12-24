@@ -41,6 +41,8 @@ The server remembers keys, passkeys and read-only tokens that the restored backu
 
 **Passwords go back.** They return to the backup with their recovery codes. The page names the people whose password is different, and those with a passkey that stays removed, before the owner confirms and again when the restore is done. Someone without a passkey signs in with the password from the backup or its recovery code. The owner stays signed in, and `wordperch admin recover` still works on the server itself. If a password was changed because someone else knew it, it needs changing again.
 
+**A copy kept elsewhere** comes back the same way. The server fetches it and checks it first, then follows the steps above. See [backup copies in S3 storage](platform/backup-storage.md#setting-it-up-copying-and-restoring).
+
 Use the command line when the live database is too damaged for the server to start or back up.
 
 ## What the server tells its owner
@@ -51,6 +53,8 @@ The server looks after itself every five minutes and lists what needs the owner 
 | --- | --- |
 | The last backup didn't finish | The newest backup failed and none has worked since |
 | No backup for three days | Nightly backups are on and none has worked for three days |
+| Backups aren't being copied | The [storage](platform/backup-storage.md) refused the key or is full, or copying has failed for a day |
+| A backup copy is gone | A copy the server had checked is no longer in the storage. It clears after a week. |
 | The server is nearly full | The disk with the state is at least 90% full. It clears under 88%. |
 | A library isn't answering | Three checks in a row failed over at least 15 minutes |
 | A plugin is waiting | A plugin or its update needs the owner's approval |

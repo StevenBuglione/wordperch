@@ -1,3 +1,4 @@
+use crate::watched::Watched as _;
 use std::path::Path;
 
 use reqwest::StatusCode;
@@ -63,7 +64,7 @@ impl Kavita {
             .http
             .get(url)
             .header("x-api-key", key)
-            .send()
+            .asked("fetch")
             .await
             .map_err(|_| Failure("upstream_unavailable"))?;
         match response.status() {

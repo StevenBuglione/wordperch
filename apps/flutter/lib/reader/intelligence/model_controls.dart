@@ -254,13 +254,7 @@ class _ModelControlsState extends State<ModelControls> {
               ),
             ]),
           ],
-        ] else if (account.harness == 'OpenCode')
-          SettingsList([
-            SettingsItem(
-              context.words.settingsNotYet,
-              detail: context.words.clientYourServerCanTAnswerWithThis,
-            ),
-          ]),
+        ],
       ],
     );
   }

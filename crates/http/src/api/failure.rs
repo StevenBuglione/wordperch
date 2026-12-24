@@ -24,7 +24,7 @@ fn a_providers_own(code: &str) -> Option<u16> {
         | "sign_in_setting" => 409,
         "sign_in_failed" | "sign_in_code_format" => 422,
         "busy" | "sign_in_busy" | "quota" => 429,
-        "unavailable" | "failed" => 503,
+        "unavailable" | "failed" | "not_allowed" => 503,
         _ => return None,
     })
 }
@@ -99,6 +99,7 @@ fn missing(code: &str) -> Option<u16> {
         | "suggestion_not_found"
         | "bookmark_not_found"
         | "feedback_not_found"
+        | "problem_not_found"
         | "push_device_not_found"
         | "credential_not_found"
         | "credential_slot_not_found"
@@ -355,6 +356,7 @@ fn refused_requests(code: &str) -> Option<u16> {
 fn unavailable(code: &str) -> Option<u16> {
     Some(match code {
         "display_pairing_limit"
+        | "diagnostics_unavailable"
         | "local_provider_busy"
         | "too_many_bookmarks"
         | "too_many_push_devices"

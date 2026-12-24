@@ -13,9 +13,11 @@ class ReaderNavigation extends NavigatorObserver {
   int _depth = 0, _pops = 0;
   bool _appBack = false, _handling = false, _closed = false;
   Visit? visit;
+  ValueChanged<ReaderLocation>? shown;
   void close() {
     _closed = true;
     visit = null;
+    shown = null;
     browser?.listen(null);
   }
 
@@ -77,6 +79,7 @@ class ReaderNavigation extends NavigatorObserver {
       didPop(route, previousRoute);
 
   void _sync() {
+    if (!_closed) shown?.call(_addresses.lastOrNull ?? ReaderLocation.home);
     final web = browser;
     if (web == null || _closed || _handling || _appBack) return;
     final addresses = _addresses;

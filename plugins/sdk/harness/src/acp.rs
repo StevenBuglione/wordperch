@@ -2,15 +2,36 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     Failure, Input, Model, Operation, OperationKind, Output, Problem, Replies, Support, Task, Tools, Translator, form,
+    tools::Called,
 };
 
 const TASKS: [&str; 6] = ["explain", "ask", "quiz", "recap", "xray", "word"];
 const REFUSED: i64 = -32601;
 const SIGNED_OUT: i64 = -32000;
+const ASKS: &str = "session/request_permission";
+const UNNAMED: &str = "other";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OverProtocol {
+    pub vendor: &'static str,
     pub modes: &'static [&'static str],
+    pub own_tools: &'static [&'static str],
+}
+
+#[derive(Debug)]
+struct Use {
+    call: String,
+    anothers: Option<&'static str>,
+}
+
+impl OverProtocol {
+    fn named(self, called: Called<'_>) -> &'static str {
+        let Called::Another(name) = called else {
+            return UNNAMED;
+        };
+        let mut known = self.own_tools.iter().copied();
+        known.find(|known| *known == name).unwrap_or(UNNAMED)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,7 +71,8 @@ pub struct Acp {
     answer: String,
     stopping: bool,
     tools: Tools,
-    calls: Vec<String>,
+    calls: Vec<Use>,
+    kept_from: Option<&'static str>,
     over: Option<OverProtocol>,
     instructions: Option<String>,
     listing: bool,
@@ -185,6 +207,7 @@ impl Acp {
             stopping: false,
             tools: task.tools,
             calls: Vec::new(),
+            kept_from: None,
             over,
             instructions,
             listing,
@@ -208,7 +231,7 @@ impl Acp {
     fn message(&mut self, message: &Map<String, Value>, replies: &mut Replies) {
         let method = text(message, "method");
         match (method, message.get("id")) {
-            (Some(method), Some(id)) => refuse(method, id, message, replies),
+            (Some(method), Some(id)) => self.asked(method, id, message, replies),
             (Some("session/update"), None) => {
                 let update = message.get("params").and_then(|params| params.get("update"));
                 if let Some(update) = update.and_then(Value::as_object) {
@@ -250,9 +273,76 @@ impl Acp {
         }
     }
 
+    fn asked(&mut self, method: &str, id: &Value, message: &Map<String, Value>, replies: &mut Replies) {
+        let Some(over) = self.over else {
+            replies.send(&answered(id, refusal(method, message)));
+            return replies
+                .fail(Problem::NotAllowed.because(format!("asked for a tool or a file: {}", form(&[method]))));
+        };
+        let params = message.get("params").and_then(Value::as_object);
+        let call = params.and_then(|params| params.get("toolCall")?.as_object());
+        let once = (method == ASKS && self.speaks()).then(|| once(message)).flatten();
+        match (call.map_or(Called::Unsaid, |call| self.tools.called(call)), once) {
+            (Called::Ours(_), Some(once)) if !call.is_some_and(|call| self.is_anothers(call)) => {
+                replies.send(&answered(id, selected(once)));
+            }
+            (called, _) => {
+                self.kept_from = Some(over.named(called));
+                replies.send(&answered(id, refusal(method, message)));
+            }
+        }
+    }
+
+    fn is_anothers(&self, call: &Map<String, Value>) -> bool {
+        let id = text(call, "toolCallId").unwrap_or_default();
+        self.calls
+            .iter()
+            .any(|known| known.call == id && known.anothers.is_some())
+    }
+
     fn tool(&mut self, update: &Map<String, Value>, replies: &mut Replies) {
+        match self.over {
+            Some(over) => self.identified(over, update, replies),
+            None => self.titled(update, replies),
+        }
+    }
+
+    fn identified(&mut self, over: OverProtocol, update: &Map<String, Value>, replies: &mut Replies) {
         let call = text(update, "toolCallId").unwrap_or_default();
-        if self.calls.iter().any(|known| known == call) {
+        let completed = text(update, "status") == Some("completed");
+        let known = self.calls.iter().position(|known| known.call == call);
+        let before = known.and_then(|at| self.calls.get(at)).map(|known| known.anothers);
+        let called = self.tools.called(update);
+        let anothers = match (before, called) {
+            (Some(anothers), Called::Unsaid) => anothers,
+            (None, Called::Unsaid) if !completed => return,
+            (None | Some(None), Called::Ours(_)) if !call.is_empty() => None,
+            (Some(Some(named)), Called::Ours(_)) => Some(named),
+            (_, Called::Unsaid | Called::Ours(_) | Called::Another(_)) => Some(over.named(called)),
+        };
+        match (before, called) {
+            (None, Called::Ours(name)) if anothers.is_none() && !self.stopping => replies.used_tool(name),
+            _ => {}
+        }
+        match known.and_then(|at| self.calls.get_mut(at)) {
+            Some(known) => known.anothers = anothers,
+            None => self.calls.push(Use {
+                call: call.to_owned(),
+                anothers,
+            }),
+        }
+        let Some(named) = anothers else {
+            return;
+        };
+        self.kept_from = Some(named);
+        if completed {
+            replies.fail(Problem::NotAllowed.because(format!("used a tool that isn't WordPerch's: {named}")));
+        }
+    }
+
+    fn titled(&mut self, update: &Map<String, Value>, replies: &mut Replies) {
+        let call = text(update, "toolCallId").unwrap_or_default();
+        if self.calls.iter().any(|known| known.call == call) {
             return;
         }
         match text(update, "title").and_then(|title| self.tools.known(title)) {
@@ -260,7 +350,10 @@ impl Acp {
                 if !self.stopping {
                     replies.used_tool(name);
                 }
-                self.calls.push(call.to_owned());
+                self.calls.push(Use {
+                    call: call.to_owned(),
+                    anothers: None,
+                });
             }
             _ => replies.fail(Problem::NotAllowed.because("used a tool that isn't WordPerch's")),
         }
@@ -291,7 +384,12 @@ impl Acp {
                 let Tools { server, url, token, .. } = &self.tools;
                 let authorization = json!({"name": "Authorization", "value": format!("Bearer {token}")});
                 let connected = json!({"type": "http", "name": server, "url": url, "headers": [authorization]});
-                self.ask(&json!({"cwd": "/work", "mcpServers": [connected]}), replies);
+                let mut session = json!({"cwd": "/work", "mcpServers": [connected]});
+                if let (Some(over), Some(fields)) = (self.over, session.as_object_mut()) {
+                    let early = json!({"eagerMcpServers": [server]});
+                    fields.insert("_meta".to_owned(), json!({ over.vendor: early }));
+                }
+                self.ask(&session, replies);
             }
             Step::Open if self.listing => {
                 let models = model_option(result.get("configOptions")).map_or_else(Vec::new, listed);
@@ -306,6 +404,14 @@ impl Acp {
                 Err(failure) => replies.fail(failure),
             },
             Step::Prompt if self.stopping => replies.fail(Problem::Cancelled.because("was stopped")),
+            Step::Prompt
+                if text(result, "stopReason") == Some("end_turn")
+                    && self.answer.trim().is_empty()
+                    && self.kept_from.is_some() =>
+            {
+                let named = self.kept_from.unwrap_or(UNNAMED);
+                replies.fail(Problem::NotAllowed.because(format!("only tried a tool that isn't WordPerch's: {named}")));
+            }
             Step::Prompt if text(result, "stopReason") == Some("end_turn") => {
                 replies.finish(std::mem::take(&mut self.answer));
             }
@@ -393,26 +499,34 @@ fn piece(update: &Map<String, Value>) -> Option<&str> {
     (text(content, "type") == Some("text")).then(|| text(content, "text"))?
 }
 
-fn refuse(method: &str, id: &Value, message: &Map<String, Value>, replies: &mut Replies) {
-    let mut reply = json!({"jsonrpc": "2.0", "id": id});
-    let (field, body) = if method == "session/request_permission" {
-        let options = message.get("params").and_then(|params| params.get("options"));
-        let mut options = options.and_then(Value::as_array).into_iter().flatten();
-        let reject = options.find(|option| {
-            let kind = option.get("kind").and_then(Value::as_str);
-            kind.is_some_and(|kind| kind.starts_with("reject"))
-        });
-        let outcome = match reject.and_then(|option| option.get("optionId")) {
-            Some(option) => json!({"outcome": "selected", "optionId": option}),
-            None => json!({"outcome": "cancelled"}),
-        };
-        ("result", json!({"outcome": outcome}))
-    } else {
-        ("error", json!({"code": REFUSED, "message": "refused by WordPerch"}))
-    };
-    if let Some(fields) = reply.as_object_mut() {
-        fields.insert(field.to_owned(), body);
+fn options<'a>(message: &'a Map<String, Value>, kinds: impl Fn(&str) -> bool + 'a) -> impl Iterator<Item = &'a str> {
+    let options = message.get("params").and_then(|params| params.get("options"));
+    let options = options.and_then(Value::as_array).into_iter().flatten();
+    let fitting = options.filter(move |option| option.get("kind").and_then(Value::as_str).is_some_and(&kinds));
+    fitting.filter_map(|option| option.get("optionId")?.as_str())
+}
+
+fn once(message: &Map<String, Value>) -> Option<&str> {
+    let mut offered = options(message, |kind| kind == "allow_once");
+    offered.next().filter(|_| offered.next().is_none())
+}
+
+fn selected(option: &str) -> (&'static str, Value) {
+    (
+        "result",
+        json!({"outcome": {"outcome": "selected", "optionId": option}}),
+    )
+}
+
+fn refusal(method: &str, message: &Map<String, Value>) -> (&'static str, Value) {
+    if method != ASKS {
+        return ("error", json!({"code": REFUSED, "message": "refused by WordPerch"}));
     }
-    replies.send(&reply);
-    replies.fail(Problem::NotAllowed.because(format!("asked for a tool or a file: {}", form(&[method]))));
+    options(message, |kind| kind.starts_with("reject"))
+        .next()
+        .map_or_else(|| ("result", json!({"outcome": {"outcome": "cancelled"}})), selected)
+}
+
+fn answered(id: &Value, (field, body): (&str, Value)) -> Value {
+    json!({"jsonrpc": "2.0", "id": id, field: body})
 }

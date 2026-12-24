@@ -148,10 +148,10 @@ pub fn declaration() -> Declaration {
                Turned off, a zero-retention endpoint answers from your own credits, within the limits you set. A key \
                without a credit limit is refused."
             .into(),
-        data_handling: "The passages go through OpenCode to OpenRouter and the one endpoint WordPerch names. Your key \
-                        stays in your vault on this server and never enters OpenCode."
+        data_handling: "The passages go through the AI sandbox on this server to OpenRouter and the one endpoint WordPerch names. Your key \
+                        stays in your vault on this server and never enters the sandbox."
             .into(),
-        via: Some("OpenCode".into()),
+        via: None,
         ..router::declaration()
     }
 }
@@ -212,15 +212,16 @@ impl OpenCodeProvider {
                 .runtime()
                 .map_err(|_| wordperch_agents::Error::refused(wordperch_agents::host::NO_ENGINE))?
                 .clone();
-            let image = self.hosting.verified(PROGRAM).await?.image;
+            let facts = self.hosting.verified(PROGRAM).await?;
             let relay = (self.relay)().await?;
             let proxy = self.hosting.proxy(PROVIDER).await?;
             let harness = self.hosting.harness(PROGRAM).await?;
-            Ok::<_, wordperch_agents::Error>((runtime, image, relay, proxy, harness))
+            Ok::<_, wordperch_agents::Error>((runtime, facts, relay, proxy, harness))
         };
         match built.await {
-            Ok((runtime, image, relay, proxy, harness)) => {
-                OpenCodeContainers::new(runtime, &image, &relay, &proxy, harness)
+            Ok((runtime, facts, relay, proxy, harness)) => {
+                OpenCodeContainers::new(runtime, &facts.image, &relay, &proxy, harness)
+                    .map(|containers| containers.of_version(facts.version))
                     .map_err(|f| Failure::with(Problem::Unavailable, f.detail))
             }
             Err(failure) => {
@@ -374,7 +375,7 @@ fn receipt(outcome: &OpenCodeOutcome) -> Result<Receipt, Failure> {
             None => one,
         });
     }
-    whole.ok_or_else(|| unknown("OpenCode sent no completion".into()))
+    whole.ok_or_else(|| unknown("OpenRouter's program sent no completion".into()))
 }
 
 fn completed(completion: &RelayLine) -> Result<Receipt, Failure> {
@@ -481,7 +482,7 @@ mod tests {
     fn the_archive_holds_one_program() {
         assert_eq!(
             unpack(b"not gzip").unwrap_err(),
-            "The OpenCode archive is not a gzip'd tar"
+            "The OpenRouter program's archive is not a gzip'd tar"
         );
     }
 }

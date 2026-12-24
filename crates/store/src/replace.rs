@@ -31,8 +31,8 @@ pub const SPACE_MARGIN: u64 = 256 * 1024 * 1024;
 
 const READY: &str = "ready";
 const REVERTING: &str = "reverting";
-const NOT_STARTED: &str = "restore_not_started";
-const INTERRUPTED: &str = "restore_interrupted";
+pub const NOT_STARTED: &str = "restore_not_started";
+pub const INTERRUPTED: &str = "restore_interrupted";
 const BESIDE: [&str; 3] = ["-wal", "-shm", "-journal"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -69,6 +69,7 @@ catalog::# [derive (Debug , Clone , Default)] pub struct Inputs < 'a > { pub opt
 catalog::# [derive (Debug , Clone , PartialEq , Eq)] # [expect (clippy :: struct_excessive_bools , reason = "the model's features, as the menu lists them")] pub struct Model { pub id : String , pub label : String , pub hint : Option < String > , pub description : Option < String > , pub context : Option < i32 > , pub reasoning : bool , pub tools : bool , pub vision : bool , pub free : bool , pub price : Option < String > , pub section : Option < String > , }
 catalog::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ModelAccount { pub id : String , pub provider : String , pub label : String , pub monogram : String , pub account : Option < String > , pub cost_line : String , pub privacy_line : String , pub free : bool , pub models : Vec < Model > , }
 catalog::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ModelOption { pub id : String , pub label : String , pub service : String , pub destination : String , pub tasks : Vec < String > , pub status : String , pub billing : String , }
+catalog::const CHATGPT_CHOOSES: & str
 catalog::const PAID_OFF: & str
 catalog::fn account (option : & ModelOption) -> ModelAccount
 catalog::fn account_of (charge : & str) -> & 'static str
@@ -78,6 +79,7 @@ catalog::fn hint (status : & str) -> Option < String >
 catalog::fn monogram (service : & str) -> String
 catalog::fn of (inputs : & Inputs < '_ >) -> Models
 catalog::fn open_router_account (option : & ModelOption , settings : & Preferences , listed : & [Model]) -> ModelAccount
+catalog::fn shown (model : & str) -> & str
 catalog::impl Favorites : Wire
 catalog::impl Favorites::fn wire (& self , mode : Mode) -> Value
 catalog::impl Model : Wire
@@ -175,7 +177,7 @@ preferences::impl Preferences::fn default () -> Self
 preferences::impl Preferences::fn encode (& self) -> String
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >::fn read (db : & D :: Conn , reader : & str) -> Result < Stored , D :: Failure >
-providers::# [derive (Debug , Clone , Copy , PartialEq , Eq , Hash)] pub enum Problem { SignedOut , Account , Cancelled , Unavailable , Failed , SignInFailed , SignInCodeFormat , SignInSetting , Unsupported , Credit , OutcomeUnknown , Quota , }
+providers::# [derive (Debug , Clone , Copy , PartialEq , Eq , Hash)] pub enum Problem { SignedOut , Account , Cancelled , Unavailable , Failed , SignInFailed , SignInCodeFormat , SignInSetting , Unsupported , Credit , OutcomeUnknown , Quota , NotAllowed , }
 providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum AccountStatus { SignedOut , Connected , OtherAccount , }
 providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Disconnection { Removed , Unconfirmed , }
 providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Surface { Web , Phone , Tablet , Desktop , Tv , }
@@ -299,8 +301,9 @@ providers::trait SignIn::fn prepare (& self , pasted : & str) -> Result < String
 providers::trait SignIn::fn submit (& self , code : String) -> BoxFuture < '_ , Result < AccountStatus , Failure > >
 providers::trait SignIn::fn user_code (& self) -> Option < & str >
 providers::turns::# [derive (Clone , Default , PartialEq , Eq)] pub struct Opened { pub token : String , pub names : Vec < String > , }
+providers::turns::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Limit { Steps , Text , }
 providers::turns::# [derive (Debug , Clone , Default)] pub struct Turn { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub id : String , pub live : Option < Arc < dyn LiveTools > > , pub passage : Option < String > , pub spoken : bool , }
-providers::turns::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Used { pub call : ToolCall , pub spent : bool , }
+providers::turns::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Used { pub call : ToolCall , pub spent : Option < Limit > , }
 providers::turns::const SERVER: & str
 providers::turns::const TURN_SECONDS: u64
 providers::turns::impl Opened : std :: fmt :: Debug
@@ -658,7 +661,7 @@ tasks::model::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct T
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Queue { pub position : i32 , pub reason : String , # [serde (default)] pub after_task : Option < String > , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Sent { # [serde (default)] pub passages : i32 , # [serde (default)] pub notes : i32 , pub destination : String , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Step { pub kind : StepKind , pub label : String , pub at : i64 , # [serde (default)] pub ended_at : Option < i64 > , # [serde (default)] pub done_label : Option < String > , # [serde (default)] pub count : Option < i32 > , }
-tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct TaskProvider { pub id : String , pub label : String , pub monogram : String , # [serde (default)] pub account : Option < String > , # [serde (default)] pub model : Option < String > , # [serde (default)] pub via : Option < String > , # [serde (default)] pub free : bool , }
+tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct TaskProvider { pub id : String , # [serde (deserialize_with = "known_label")] pub label : String , pub monogram : String , # [serde (default)] pub account : Option < String > , # [serde (default , deserialize_with = "known_model")] pub model : Option < String > , # [serde (default , deserialize_with = "known_carrier")] pub via : Option < String > , # [serde (default)] pub free : bool , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Hash , Deserialize)] # [serde (deny_unknown_fields)] pub struct ModelChoice { pub account : String , # [serde (default)] pub model : Option < String > , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Refusal { pub reason : String , pub code : String , pub message : String , pub book : Option < String > , pub used : Option < i32 > , pub limit : Option < i32 > , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Task { pub id : String , pub kind : TaskKind , pub status : Status , pub origin : Origin , pub title : String , pub book : Option < String > , pub book_title : Option < String > , pub thread : Option < String > , pub message : Option < String > , pub provider : Option < TaskProvider > , pub steps : Vec < Step > , pub started_at : i64 , pub finished_at : Option < i64 > , pub problem : Option < String > , pub error : Option < TaskError > , pub refusal : Option < Refusal > , pub stopped_by : Option < String > , pub cancellable : bool , pub mode : Option < String > , pub queue : Option < Queue > , pub sent : Option < Sent > , pub retryable : bool , pub summary : Option < String > , }
@@ -725,7 +728,7 @@ tasks::model::thread::impl Threads::fn wire (& self , mode : Mode) -> Value
 tasks::problems::const BUDGET: & str
 tasks::problems::const BUSY: [& str ; 2]
 tasks::problems::const EMPTY: & str
-tasks::problems::const RETRYABLE: [& str ; 11]
+tasks::problems::const RETRYABLE: [& str ; 12]
 tasks::problems::const STOPPED: & str
 tasks::problems::const UNUSABLE: & str
 tasks::problems::fn explained (mut task : Task) -> Task

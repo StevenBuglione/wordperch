@@ -74,7 +74,7 @@
     <string name="ai_failed_timeout">⟦Ţĥé ɱöđéļ đîđñ’ţ åñšŵéŕ îñ ţîɱé ŏñé ţŵŏ ţ⟧</string>
     <string name="ai_path_intelligence">⟦Šéţţîñĝš → Îñţéļļîĝéñçé ŏñé ţŵŏ⟧</string>
     <string name="ai_path_account">⟦Šéţţîñĝš → Îñţéļļîĝéñçé → %1$s ŏñé ţŵŏ⟧</string>
-    <string name="ai_path_openrouter">⟦Šéţţîñĝš → Îñţéļļîĝéñçé → ÖþéñÇöđé → ÖþéñŔöûţéŕ ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="ai_path_openrouter">⟦Šéţţîñĝš → Îñţéļļîĝéñçé → ÖþéñŔöûţéŕ ŏñé ţŵŏ ţĥŕ⟧</string>
     <string name="ai_service_fallback">⟦ÅÎ ŏ⟧</string>
     <string name="ai_refused_free_terms">⟦Åççéþţ ţĥé ƒŕéé-ɱöđéļš ñöţîçé îñ %1$s ŏñé ţŵŏ ţĥ⟧</string>
     <string name="ai_refused_spend_limits">⟦Šéţ å šþéñđîñĝ ļîɱîţ ƒöŕ ýöûŕ ÖþéñŔöûţéŕ ķéý îñ %1$s ŏñé ţŵŏ ţĥŕéé⟧</string>

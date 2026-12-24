@@ -44,7 +44,7 @@ fn event(call_id: &str, chars: i32) -> ToolEvent {
         summary: Some("Read a chapter".to_owned()),
         count: None,
         chars,
-        spent: false,
+        spent: None,
     }
 }
 

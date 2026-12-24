@@ -5,6 +5,7 @@ use wordperch_harness_api::{
     AccountState, Failure, Input, Loaded, Model, Operation, Outcome, Output, Problem, Task, Usage,
 };
 
+use super::why::note;
 use super::{Program, Running};
 
 const MOST_OUTPUT: usize = 4 << 20;
@@ -73,7 +74,20 @@ async fn run(
         Operation::Task(task) => Some(task.tools.names.clone()),
         Operation::Account | Operation::Models(_) | Operation::Conversation(_) => None,
     };
-    let (mut running, mut outputs) = Running::start(loaded, program, operation).await?;
+    let ran = async {
+        let (mut running, outputs) = Running::start(loaded, program, operation).await?;
+        let heard = heard((&mut running, outputs), allowed, until, listener).await;
+        heard.map_err(|failure| running.saw(failure))
+    };
+    ran.await.inspect_err(note)
+}
+
+async fn heard(
+    (running, mut outputs): (&mut Running, Vec<Output>),
+    allowed: Option<Vec<String>>,
+    until: Instant,
+    listener: &dyn Listener,
+) -> Result<Answer, Failure> {
     let mut answer = Answer::default();
     let mut size = 0usize;
     loop {
@@ -112,7 +126,7 @@ async fn run(
                 | Output::Question(_) => {}
             }
         }
-        let input = next(&mut running, until, listener).await?;
+        let input = next(running, until, listener).await?;
         if let Input::Line(line) = &input {
             size = size.saturating_add(line.len());
             if size > MOST_OUTPUT {

@@ -1,5 +1,6 @@
 mod access;
 mod agents;
+mod copies;
 mod home;
 mod libraries;
 mod marketplace;
@@ -20,6 +21,10 @@ pub use agents::{
     EgressViewState, HarnessCheck, HarnessCheckOutcome, HarnessInstall, HarnessInstallPhase, HarnessReadiness,
     HarnessReadinessState, LocalProviderGrant, LocalProviderGrantUpdate, ModelOption, ProviderId, UsageSpend,
     UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits,
+};
+pub use copies::{
+    BackupCopies, BackupCopy, BackupCopyRestore, BackupCopySearch, BackupStorage, BackupStorageChange,
+    BackupStorageSaved, CopyFetch, CopyProblem, CopyProgress, RecoveryKeyConfirmation, SentCopy,
 };
 pub use home::{
     AdminHome, AdminHomeChange, AdminHomeDate, AdminHomeDateInput, AdminHomeEdition, AdminHomeEditionSource,

@@ -26,8 +26,21 @@ Map<String, dynamic> sample(
   'asks': asks,
 };
 
-MarketplaceItem item(String state, {String? installed}) =>
-    MarketplaceItem.fromJson(sample('one', state, installed: installed));
+MarketplaceItem item(String state, {String? installed, String? program}) =>
+    MarketplaceItem.fromJson({
+      ...sample('one', state, installed: installed),
+      if (installed != null)
+        'program': {
+          'id': 'codex',
+          'name': 'ChatGPT',
+          'vendor': 'OpenAI',
+          'provider': 'codex',
+          'terms': 'https://example.test/terms',
+          'accepted': true,
+          'version': '0.180.0',
+          'installed': ?program,
+        },
+    });
 
 MarketplaceProgress progress(
   List<String> states, {
@@ -94,6 +107,14 @@ void main() {
     expect(item('GET').isInstalled, isFalse);
   });
 
+  test('an AI that is being updated stays under Installed', () {
+    final updating = item('INSTALLING', installed: '1.0.0', program: '0.177.4');
+    expect(updating.isUpdating, isTrue);
+    expect(updating.isInstalled, isTrue);
+    expect(updating.next, MarketplaceAction.follow);
+    expect(item('INSTALLING', installed: '1.0.0').isUpdating, isFalse);
+  });
+
   test('categories keep one order and leave out the empty ones', () {
     final found = Marketplace.fromJson({
       'items': [
@@ -108,16 +129,12 @@ void main() {
       ],
       'unread': <Object>[],
     });
-    final shelves = MarketplaceShelves(found, listOnce: true);
+    final shelves = MarketplaceShelves(found);
     expect(shelves.categories.keys, [
       MarketplaceCategory.ai,
       MarketplaceCategory.libraries,
     ], reason: 'an installed plugin is listed once, under Installed');
     expect(shelves.installed.single.id, 'details');
-    expect(MarketplaceShelves(found).categories.keys, [
-      ...shelves.categories.keys,
-      MarketplaceCategory.bookDetails,
-    ]);
     expect(shelves.busy, isTrue);
   });
 

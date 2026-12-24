@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use rusqlite::Connection;
 use wordperch_core::utf16;
@@ -47,6 +47,7 @@ pub(crate) struct Guard {
     model: Option<String>,
     load: Load,
     state: Mutex<State>,
+    why: OnceLock<&'static str>,
 }
 
 fn load<C: crate::Config>(
@@ -85,6 +86,7 @@ impl Guard {
             model: None,
             load: load::<C>,
             state: Mutex::default(),
+            why: OnceLock::new(),
         }
     }
 
@@ -110,6 +112,10 @@ impl Guard {
         })
     }
 
+    pub(crate) fn held_back(&self) -> Option<&'static str> {
+        self.why.get().copied()
+    }
+
     fn with(&self, change: impl FnOnce(&mut State, &Unread) -> String) -> String {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         if state.thoughts.over() {
@@ -118,12 +124,16 @@ impl Guard {
         let unread = state.unread.take().unwrap_or_else(|| self.unread());
         let said = change(&mut state, &unread);
         state.unread = Some(unread);
+        let over = state.thoughts.over();
         drop(state);
-        if said.is_empty() || self.private() {
-            String::new()
-        } else {
-            said
+        let private = !said.is_empty() && self.private();
+        if private {
+            self.why.get_or_init(|| "private_book");
+        } else if over {
+            self.why
+                .get_or_init(|| if self.book.is_some() { "unread" } else { "no_book" });
         }
+        if private { String::new() } else { said }
     }
 
     fn unread(&self) -> Unread {

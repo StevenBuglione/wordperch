@@ -278,7 +278,7 @@
         cargo build --offline --locked --release --package wordperch-plugin-cli
         names=()
         for kind in $kinds; do
-          for name in "kit-$kind" "''${kind:0:2}-abcdefghij-klmnopqrst-uvwxyzabcd-efgh"; do
+          for name in "kit-$kind" "''${kind:0:1}''${kind: -1}-abcdefghij-klmnopqrst-uvwxyzabcd-efgh"; do
             target/release/wordperch-plugin new --workspace .. "$kind" "$name"
             names+=("$name")
           done
@@ -350,9 +350,11 @@
           ./plugins/wit
           ./plugins/kavita/wordperch-kavita.wasm
           ./plugins/voice-agents/realtime/wordperch-realtime.wasm
+          ./plugins/s3-storage/s3-storage.wasm
           ./plugins/fixtures/SHA256SUMS
           ./plugins/shelf/blocked.json
           # The host and the SDK read one definition of what a plugin declares.
+          ./plugins/sdk/rust/src/manifest/backup.rs
           ./plugins/sdk/rust/src/manifest/declared.rs
           ./plugins/sdk/rust/src/manifest/harness.rs
           ./plugins/sdk/rust/src/manifest/music.rs
@@ -539,6 +541,11 @@
         plugin-fixtures = pluginFixtures nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         guest-libraries = guestLibraries nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         plugin-kit-templates = pluginKitTemplates nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+        # The S3-compatible servers tests/integration/test_storage_servers.py copies backups to and restores them from.
+        storage-servers = pkgs.symlinkJoin {
+          name = "wordperch-storage-servers";
+          paths = with nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system}; [ garage versitygw ];
+        };
         default = wordperch-server;
       });
 

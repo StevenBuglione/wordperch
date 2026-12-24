@@ -9,10 +9,16 @@ pub const SERVER: &str = "wordperch";
 
 pub const TURN_SECONDS: u64 = 600;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Limit {
+    Steps,
+    Text,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Used {
     pub call: ToolCall,
-    pub spent: bool,
+    pub spent: Option<Limit>,
 }
 
 pub type ToolFn = Arc<dyn Fn(Used) + Send + Sync>;

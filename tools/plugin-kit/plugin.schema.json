@@ -37,7 +37,7 @@
       "type": "integer",
       "minimum": 0,
       "default": 0,
-      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 3."
+      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 4."
     },
     "description": {
       "type": "string",
@@ -152,7 +152,8 @@
               "agent-harness",
               "reading-aloud",
               "voice-agent",
-              "background-music"
+              "background-music",
+              "backup-storage"
             ]
           },
           "version": {
@@ -353,7 +354,7 @@
                       "type": "array",
                       "minItems": 1,
                       "maxItems": 40,
-                      "description": "$text, $number, $id and $refusal stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
+                      "description": "$text, $number, $id, $refusal and $allowance stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
                       "items": {
                         "type": "object"
                       }
@@ -446,7 +447,7 @@
                       "type": "array",
                       "minItems": 1,
                       "maxItems": 40,
-                      "description": "$text, $number, $id and $refusal stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
+                      "description": "$text, $number, $id, $refusal and $allowance stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
                       "items": {
                         "type": "object"
                       }
@@ -539,7 +540,7 @@
                       "type": "array",
                       "minItems": 1,
                       "maxItems": 40,
-                      "description": "$text, $number, $id and $refusal stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
+                      "description": "$text, $number, $id, $refusal and $allowance stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
                       "items": {
                         "type": "object"
                       }
@@ -624,7 +625,7 @@
                       "type": "array",
                       "minItems": 1,
                       "maxItems": 40,
-                      "description": "$text, $number, $id and $refusal stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
+                      "description": "$text, $number, $id, $refusal and $allowance stand for values, a name ending in ? may be left out, and [shape, \"$many\"] repeats.",
                       "items": {
                         "type": "object"
                       }
@@ -1596,7 +1597,7 @@
               "items": {
                 "type": "object"
               },
-              "description": "Every message the plugin may send, with $text, $number, $id or $refusal where a value varies, and $function where it passes on the schema of one of WordPerch's functions."
+              "description": "Every message the plugin may send, with $text, $number, $id, $refusal or $allowance where a value varies, and $function where it passes on the schema of one of WordPerch's functions."
             }
           },
           "additionalProperties": false
@@ -1678,6 +1679,23 @@
             ]
           },
           "description": "What a CONTROLS plugin can tell the player. PLAY and PAUSE are needed."
+        }
+      }
+    },
+    "backupStorage": {
+      "type": "object",
+      "description": "How a backup-storage plugin's requests are signed. Such a plugin asks for network:service only and has no service section, because the owner enters the storage's address and key with the backups. WordPerch keeps them, signs every request and gives the plugin encrypted files only.",
+      "additionalProperties": false,
+      "required": [
+        "signs"
+      ],
+      "properties": {
+        "signs": {
+          "enum": [
+            "S3",
+            "KEY"
+          ],
+          "description": "S3 signs with an access key, a secret key and a region (AWS Signature Version 4), for a bucket. KEY sends the owner's key as a bearer token."
         }
       }
     }

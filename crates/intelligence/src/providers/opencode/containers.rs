@@ -27,6 +27,7 @@ pub struct OpenCodeContainers {
     relay_image: String,
     proxy: String,
     provider: String,
+    version: String,
     harness: Arc<Loaded>,
 }
 
@@ -136,7 +137,7 @@ fn told(failure: &wordperch_harness_api::Failure) -> (OpenCodeProblem, String) {
         | Problem::Quota => OpenCodeProblem::Failed,
     };
     let detail = failure.detail.as_deref().unwrap_or("didn't answer");
-    (problem, format!("OpenCode {detail}"))
+    (problem, format!("OpenRouter's program {detail}"))
 }
 
 fn read_log(process: &ContainerProcess, log: Arc<Log>) {
@@ -175,8 +176,15 @@ impl OpenCodeContainers {
             relay_image: relay_image.to_owned(),
             proxy: proxy.to_owned(),
             provider: PROVIDER.to_owned(),
+            version: String::new(),
             harness,
         })
+    }
+
+    #[must_use]
+    pub fn of_version(mut self, version: String) -> Self {
+        self.version = version;
+        self
     }
 
     async fn internal(&self) -> Result<String, OpenCodeFailure> {
@@ -259,7 +267,7 @@ impl OpenCodeContainers {
         if labels.get(PROGRAM_LABEL).map(String::as_str) != Some(PROGRAM) {
             return Err(OpenCodeFailure::new(
                 OpenCodeProblem::Sandbox,
-                "The image is not an OpenCode recipe image",
+                "The image is not an OpenRouter recipe image",
             ));
         }
         let cleanup = Cleanup::default();
@@ -272,6 +280,7 @@ impl OpenCodeContainers {
         let program = Program {
             process: Arc::clone(&agent),
             secrets: Vec::new(),
+            version: self.version.clone(),
         };
         let task = Task {
             prompt: prompt.to_owned(),

@@ -1,7 +1,7 @@
 use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rusqlite::backup::{Backup, StepResult};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, TransactionBehavior};
@@ -74,6 +74,7 @@ impl Store {
         E: From<StoreError>,
     {
         let lease = self.lease()?;
+        wordperch_signals::metric::read();
         read(lease.connection())
     }
 
@@ -81,6 +82,7 @@ impl Store {
     where
         E: From<StoreError>,
     {
+        let started = Instant::now();
         let mut writer = lock(&self.writer);
         if !writer.is_autocommit() {
             writer.execute_batch("ROLLBACK").map_err(StoreError::from)?;
@@ -90,6 +92,7 @@ impl Store {
             .map_err(StoreError::from)?;
         let value = write(&transaction)?;
         transaction.commit().map_err(StoreError::from)?;
+        wordperch_signals::metric::write(started.elapsed());
         Ok(value)
     }
 

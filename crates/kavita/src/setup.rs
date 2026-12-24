@@ -1,3 +1,4 @@
+use crate::watched::Watched as _;
 use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
 
@@ -59,7 +60,7 @@ impl Kavita {
             .http
             .get(self.endpoint("Server/server-info-slim"))
             .header("x-api-key", key)
-            .send()
+            .asked("install_id")
             .await;
         let id = reply::<InstallationReply>(sent).await?.install_id;
         let valid =
@@ -76,7 +77,7 @@ impl Kavita {
             .http
             .get(self.endpoint("Library/libraries"))
             .header("x-api-key", key)
-            .send()
+            .asked("library_names")
             .await;
         let sections: Vec<Section> = reply(sent).await?;
         Ok(sections.into_iter().map(|s| s.name).collect())
@@ -92,7 +93,7 @@ impl Kavita {
             .header("x-api-key", key)
             .header(CONTENT_TYPE, "application/json")
             .body(NEWEST)
-            .send()
+            .asked("newest")
             .await;
         let (rows, pagination): (Vec<SeriesRow>, _) = reply_with_header(sent, "Pagination").await?;
         let total = match pagination {

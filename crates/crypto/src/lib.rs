@@ -1,6 +1,7 @@
 use workspace_hack as _;
 
 pub mod aad;
+pub mod copies;
 mod error;
 mod gcm;
 pub mod password;

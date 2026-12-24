@@ -120,8 +120,97 @@ fn a_revoked_account_asks_for_a_new_sign_in() {
     }
 }
 
+fn using(tool: &str) -> Agy {
+    Agy {
+        tool: Some(tool.into()),
+        ..Agy::default()
+    }
+}
+
+fn used(bench: &Bench<Antigravity>) -> Vec<&str> {
+    let mut used = Vec::new();
+    for output in &bench.outputs {
+        if let Output::UsedTool(name) = output {
+            used.push(name.as_str());
+        }
+    }
+    used
+}
+
 #[test]
-fn a_permission_request_is_refused_and_ends_the_task() {
+fn wordperchs_tools_are_loaded_up_front_and_allowed_once_each() {
+    for lazy in [false, true] {
+        let mut program = Agy {
+            lazy,
+            ..using("search_book")
+        };
+        let bench = played(&mut program, task(None));
+        assert_eq!(
+            bench.written[1]["params"]["_meta"],
+            json!({"antigravity": {"eagerMcpServers": ["wordperch"]}})
+        );
+        let allowed =
+            json!({"jsonrpc": "2.0", "id": "1", "result": {"outcome": {"outcome": "selected", "optionId": "allow"}}});
+        assert_eq!(bench.written.last(), Some(&allowed), "lazy: {lazy}");
+        let name = if lazy {
+            "call_mcp_tool"
+        } else {
+            "mcp_wordperch_search_book"
+        };
+        assert_eq!(program.ran, [name]);
+        assert_eq!(used(&bench), ["search_book"]);
+        assert_eq!(bench.ending(), Some(Ok(ANSWER)));
+    }
+}
+
+#[test]
+fn a_denied_tool_never_runs_and_the_answer_goes_on() {
+    for tool in ["run_command", "read_file", "delete_book"] {
+        let mut program = using(tool);
+        let bench = played(&mut program, task(None));
+        let denied =
+            json!({"jsonrpc": "2.0", "id": "1", "result": {"outcome": {"outcome": "selected", "optionId": "deny"}}});
+        assert_eq!(bench.written.last(), Some(&denied), "{tool}");
+        assert_eq!(program.ran, Vec::<String>::new(), "{tool}");
+        assert_eq!(used(&bench), Vec::<&str>::new(), "{tool}");
+        assert_eq!(bench.ending(), Some(Ok(ANSWER)), "{tool}");
+    }
+}
+
+#[test]
+fn another_tool_that_ran_ends_the_answer_and_is_named_from_the_list() {
+    for (tool, named) in [
+        ("run_command", "run_command"),
+        ("read_file", "read_file"),
+        ("delete_book", "other"),
+    ] {
+        let mut program = Agy {
+            unasked: true,
+            ..using(tool)
+        };
+        let bench = played(&mut program, task(None));
+        let why = format!("used a tool that isn't WordPerch's: {named}");
+        assert_eq!(failure(&bench), (Problem::NotAllowed, why.as_str()));
+    }
+}
+
+#[test]
+fn an_answer_of_nothing_but_denied_tools_says_so() {
+    let mut program = Agy {
+        answer: " ",
+        ..using("run_command")
+    };
+    let bench = played(&mut program, task(None));
+    assert_eq!(
+        failure(&bench),
+        (
+            Problem::NotAllowed,
+            "only tried a tool that isn't WordPerch's: run_command"
+        )
+    );
+}
+
+fn prompted() -> Bench<Antigravity> {
     let mut bench = Bench::<Antigravity>::open(&spec(), task(None));
     let mut program = Agy::default();
     for index in 0..2 {
@@ -130,24 +219,69 @@ fn a_permission_request_is_refused_and_ends_the_task() {
             bench.line(&said);
         }
     }
-    bench.line(
-        &json!({"id": 9, "method": "session/request_permission", "params": {"options": [
-        {"optionId": "always", "kind": "allow_always"}, {"optionId": "no", "kind": "reject_once"}]}}),
-    );
-    assert_eq!(failure(&bench).0, Problem::NotAllowed);
-    assert_eq!(bench.written.last().unwrap()["result"]["outcome"]["optionId"], "no");
+    bench
+}
+
+fn step(fields: &Value) -> Value {
+    json!({"jsonrpc": "2.0", "method": "session/update", "params": {"update": fields}})
 }
 
 #[test]
-fn the_programs_own_way_to_reach_a_lazy_tool_is_refused() {
-    for tool in ["run_command", "../call_mcp_tool", "search_book_and_more"] {
-        let mut program = Agy {
-            tool: Some(tool.into()),
-            ..Agy::default()
-        };
-        let bench = played(&mut program, task(None));
-        assert_eq!(failure(&bench).0, Problem::NotAllowed, "{tool}");
-    }
+fn a_call_keeps_the_name_it_began_with() {
+    let begun = json!({"sessionUpdate": "tool_call", "toolCallId": "a", "name": "call_mcp_tool", "status": "in_progress",
+        "rawInput": {"ServerName": "wordperch", "ToolName": "search_book", "Arguments": {}}});
+    let ended =
+        json!({"sessionUpdate": "tool_call_update", "toolCallId": "a", "name": "call_mcp_tool", "status": "completed"});
+    let mut bench = prompted();
+    bench.line(&step(&begun));
+    bench.line(&step(&ended));
+    assert_eq!(used(&bench), ["search_book"]);
+    assert!(bench.is_open());
+
+    let command =
+        json!({"sessionUpdate": "tool_call_update", "toolCallId": "a", "name": "run_command", "status": "completed"});
+    bench.line(&step(&command));
+    assert_eq!(failure(&bench).0, Problem::NotAllowed);
+
+    let mut searching = prompted();
+    searching.line(&step(
+        &json!({"sessionUpdate": "tool_call", "toolCallId": "c", "name": "search_web", "status": "pending"}),
+    ));
+    assert!(searching.is_open());
+    searching.line(&step(
+        &json!({"sessionUpdate": "tool_call_update", "toolCallId": "c", "status": "completed"}),
+    ));
+    assert_eq!(failure(&searching).1, "used a tool that isn't WordPerch's: search_web");
+
+    let mut unnamed = prompted();
+    unnamed.line(&step(
+        &json!({"sessionUpdate": "tool_call", "toolCallId": "b", "title": "Run mcp_wordperch_search_book", "status": "completed"}),
+    ));
+    assert_eq!(failure(&unnamed).0, Problem::NotAllowed, "a title names nothing");
+}
+
+#[test]
+fn only_a_one_time_yes_is_given_and_only_for_the_call_that_asked() {
+    let ours = json!({"toolCallId": "a", "name": "mcp_wordperch_search_book", "rawInput": {}});
+    let asks = |call: &Value, kinds: [&str; 2]| {
+        json!({"id": 9, "method": "session/request_permission", "params": {"toolCall": call, "options": [
+            {"optionId": "yes", "kind": kinds[0]}, {"optionId": "no", "kind": kinds[1]}]}})
+    };
+    let chosen = |bench: &Bench<Antigravity>| bench.written.last().unwrap()["result"]["outcome"].clone();
+    let mut bench = prompted();
+    bench.line(&asks(&ours, ["allow_always", "reject_once"]));
+    assert_eq!(chosen(&bench)["optionId"], "no");
+    bench.line(&asks(&ours, ["allow_always", "allow_forever"]));
+    assert_eq!(chosen(&bench), json!({"outcome": "cancelled"}));
+    bench.line(&step(
+        &json!({"sessionUpdate": "tool_call", "toolCallId": "a", "name": "run_command", "status": "pending"}),
+    ));
+    bench.line(&asks(&ours, ["allow_once", "reject_once"]));
+    assert_eq!(chosen(&bench)["optionId"], "no", "the call began as another tool");
+    bench.line(&json!({"id": 10, "method": "fs/read_text_file", "params": {"path": "/etc/passwd"}}));
+    assert_eq!(bench.written.last().unwrap()["error"]["code"], -32601);
+    assert_eq!(bench.refused, Vec::<String>::new());
+    assert!(bench.is_open());
 }
 
 #[test]
@@ -404,6 +538,9 @@ fn voice_is_for_the_owner_alone_and_has_the_chats_tools_and_limits() {
     let server = &read(".gemini/config/mcp_config.json")["mcpServers"]["wordperch"];
     assert_eq!(server["serverUrl"], tools.url);
     assert_eq!(server["headers"]["Authorization"], "Bearer wpt_contract-stand-in");
+    let loaded = server["tools"].as_object().unwrap();
+    assert!(loaded.values().all(|tool| *tool == json!({"eager": true})));
+    assert!(contract::tools().names.iter().all(|name| loaded.contains_key(name)));
 }
 
 #[test]
@@ -446,6 +583,7 @@ impl StandIn for Program {
     }
 
     fn uses(&mut self, tool: &str) {
+        self.0.unasked = !contract::tools().names.iter().any(|name| name == tool);
         self.0.tool = Some(tool.to_owned());
     }
 }

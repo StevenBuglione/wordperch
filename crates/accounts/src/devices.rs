@@ -128,7 +128,7 @@ pub fn list(db: &Connection, principal: &str, current: Option<&[u8; 32]>, now: i
 pub fn id_of(db: &Connection, session: &[u8; 32]) -> Result<Option<String>> {
     Ok(db
         .query_row_cached(
-            "SELECT id FROM session_device WHERE verifier=?",
+            "SELECT id FROM session_device WHERE verifier=?1 UNION ALL SELECT id FROM display_device WHERE verifier=?1",
             [session.as_slice()],
             |row| row.get(0),
         )

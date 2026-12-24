@@ -136,12 +136,12 @@ fn sign_in_failure(problem: &CodexFailure) -> Failure {
 pub fn declaration() -> Declaration {
     Declaration {
         id: "codex".into(),
-        label: "ChatGPT plan with Codex".into(),
+        label: "ChatGPT".into(),
         recipient: "openai".into(),
         payer: "chatgpt-plan".into(),
         tasks: written_tasks(),
-        cost: "Uses your own ChatGPT plan's Codex allowance. WordPerch and your household pay nothing.".into(),
-        data_handling: "Your question and the passages it needs go to OpenAI through Codex, under your ChatGPT \
+        cost: "Uses your own ChatGPT plan's allowance. WordPerch and your household pay nothing.".into(),
+        data_handling: "Your question and the passages it needs go to OpenAI, under your ChatGPT \
             account's data settings."
             .into(),
         monogram: Some("CG".into()),
@@ -203,7 +203,8 @@ impl CodexProvider {
 
     pub fn models(&self, reader: &str) -> Vec<(String, String)> {
         let route = self.route_model();
-        let own = (route.to_owned(), wordperch_core::utf16::take(route, 60).into_owned());
+        let shown = crate::catalog::shown(route);
+        let own = (route.to_owned(), wordperch_core::utf16::take(shown, 60).into_owned());
         std::iter::once(own)
             .chain(self.choices(reader).into_iter().map(|m| (m.id, m.label)))
             .collect()
@@ -345,6 +346,7 @@ impl Step {
         Program {
             process,
             secrets: secrets(&self.stored),
+            version: self.containers.version.clone(),
         }
     }
 

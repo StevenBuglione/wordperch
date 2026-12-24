@@ -22,6 +22,7 @@ The installation key protects saved sign-ins, such as Kavita and AI accounts. A 
 - **When.** Only if nothing exists at that path and the database holds nothing sealed with a key. Any existing file is left alone, even a damaged one. An installation that already has its key sees no change.
 - **How.** The key is written to a private temporary file (mode 0600), checked, then linked into place, which never replaces a file. The check and the write hold the database's write lock, so servers that start together share one key.
 - **A lost key.** If the file is missing but the database holds sealed data, WordPerch logs that the key is missing and never makes another. The server still runs without its libraries. Put the original file back and restart.
+- **After a restore from [backup storage](backup-storage.md).** The old server's key is added to the file as one more key that can open things. The file is replaced in one step.
 - **A place it can't write.** The log names the path and the reason. The server still starts, so the owner can sign in and see what's wrong.
 
 The owner's setup progress carries `key`: `ready`, `unavailable` or `lost`. **Find your books** on a phone explains the last two in plain words.

@@ -1,4 +1,5 @@
 import '../data/api.dart';
+import 'sample_copies.dart';
 
 class SampleUpkeep {
   static const _day = 86400;
@@ -6,8 +7,10 @@ class SampleUpkeep {
   final int _start = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   final _alerts = <Json>[], _setAside = <Json>[];
   final _saved = <Json>[];
+  final _copies = SampleCopies();
   Json? _restore, _running;
   int _number = 0;
+  int? _fetched;
 
   SampleUpkeep() {
     for (final (days, origin) in [
@@ -61,13 +64,26 @@ class SampleUpkeep {
     'running': _running,
     'nightly': true,
     'restore': _restore,
+    'storage': _copies.state,
+    'fetching': _fetched == null
+        ? null
+        : {'done': _fetched! * 310000000, 'total': 1240000000},
   };
 
   void _step() {
     if (_running case final running?) {
       final done = (running['done'] as int) + 1;
       _running = done > 4 ? null : {...running, 'done': done};
-      if (done > 4) _add('manual', _start + _number);
+      if (done > 4) {
+        _add('manual', _start + _number);
+        _copies.send();
+      }
+    }
+    _copies.step(_start);
+    if (_fetched case final fetched?) {
+      _fetched = fetched < 4 ? fetched + 1 : null;
+      if (fetched == 4) _putBack('sample-copy');
+      return;
     }
     if (_restore case final restore?) {
       _restore = {
@@ -80,7 +96,15 @@ class SampleUpkeep {
     }
   }
 
+  void _putBack(String name) {
+    _add('before-restore', _start + _number);
+    _restore = {'backup': name, 'state': 'preparing', 'at': _start + _number};
+  }
+
   Json? reply(String method, String path) {
+    if (_copies.reply(method, path, _backups, _start) case final answer?) {
+      return answer;
+    }
     final parts = path.split('/');
     switch ((method, parts)) {
       case ('GET', ['admin', 'backups']):
@@ -96,8 +120,13 @@ class SampleUpkeep {
         _saved.removeWhere((b) => b['name'] == name);
         return _backups();
       case ('POST', ['admin', 'backups', final name, 'restore']):
-        _add('before-restore', _start + _number);
-        _restore = {'backup': name, 'state': 'preparing', 'at': _start};
+        _putBack(name);
+        return _backups();
+      case ('POST', ['admin', 'backup-storage', 'copy']):
+        backUp();
+        return _backups();
+      case ('POST', ['admin', 'backup-storage', 'restore']):
+        _fetched = 0;
         return _backups();
       case ('GET', ['admin', 'alerts']):
         return _care();

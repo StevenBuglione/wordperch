@@ -667,6 +667,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-s3-storage"
+version = "0.0.0"
+dependencies = [
+ "wordperch-plugin",
+]
+
+[[package]]
 name = "wordperch-sample-hello-agent"
 version = "0.0.0"
 dependencies = [
@@ -724,6 +731,15 @@ dependencies = [
 
 [[package]]
 name = "wordperch-sample-hello-remote"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wordperch-plugin",
+]
+
+[[package]]
+name = "wordperch-sample-hello-storage"
 version = "0.0.0"
 dependencies = [
  "serde",

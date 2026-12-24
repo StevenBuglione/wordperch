@@ -21,6 +21,7 @@ final class VoiceRoute {
     private final Activity activity;
     private final AudioManager audio;
     private final Runnable lost;
+    private final Runnable moved;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<AudioEffect> effects = new ArrayList<>();
     private final AudioDeviceCallback devices = new AudioDeviceCallback() {
@@ -30,13 +31,15 @@ final class VoiceRoute {
     private AudioFocusRequest focus;
     private boolean open;
     private boolean headset;
+    private int chosen;
     private int modeBefore;
     private int volumeBefore;
     private boolean speakerBefore;
 
-    VoiceRoute(Activity activity, Runnable lost) {
+    VoiceRoute(Activity activity, Runnable lost, Runnable moved) {
         this.activity = activity;
         this.lost = lost;
+        this.moved = moved;
         audio = (AudioManager) activity.getSystemService(Context.AUDIO_SERVICE);
     }
 
@@ -66,6 +69,7 @@ final class VoiceRoute {
         audio.requestAudioFocus(focus);
         audio.setMode(AudioManager.MODE_IN_COMMUNICATION);
         activity.setVolumeControlStream(AudioManager.STREAM_VOICE_CALL);
+        chosen = 0;
         audio.registerAudioDeviceCallback(devices, main);
         choose();
     }
@@ -126,6 +130,7 @@ final class VoiceRoute {
                 if (rank > 0 && (best == null || rank > preference(best.getType()))) best = device;
             }
             if (best != null) audio.setCommunicationDevice(best);
+            if (best != null) settled(preference(best.getType()));
             return;
         }
         int best = 0;
@@ -134,6 +139,12 @@ final class VoiceRoute {
         }
         useHeadset(best == 3 && audio.isBluetoothScoAvailableOffCall());
         useSpeaker(best < 2);
+        settled(best);
+    }
+
+    private void settled(int kind) {
+        if (chosen != 0 && chosen != kind) moved.run();
+        chosen = kind;
     }
 
     @SuppressWarnings("deprecation")

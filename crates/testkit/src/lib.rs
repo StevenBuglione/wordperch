@@ -7,9 +7,11 @@ pub mod large;
 pub mod library;
 pub mod mcp;
 pub mod music;
+pub mod port;
 #[cfg(feature = "provider-contract")]
 pub mod provider;
 pub mod registry;
+pub mod s3;
 pub mod seal;
 pub mod speech;
 #[cfg(feature = "provider-contract")]

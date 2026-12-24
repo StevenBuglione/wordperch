@@ -37,10 +37,11 @@ fn arguments(launch: Option<&Launch>, values: Values<'_>) -> Result<Vec<String>,
     filled.ok_or_else(|| ClaudeFailure::with(ClaudeProblem::Sandbox, "Claude can't be started this way"))
 }
 
-fn driven(run: &ClaudeRun) -> harness::Program {
+fn driven(program: &Program, run: &ClaudeRun) -> harness::Program {
     harness::Program {
         process: Arc::clone(run.process()),
         secrets: Vec::new(),
+        version: program.version.clone(),
     }
 }
 
@@ -59,7 +60,7 @@ async fn finish<T>(
 pub async fn account(program: &Program, times: &Times) -> Result<AccountState, ClaudeFailure> {
     let arguments = arguments(program.harness.spec.account.as_ref(), Values::default())?;
     let run = program.start(Step::Status, &arguments).await?;
-    let state = harness::account(&program.harness, driven(&run), times.status).await;
+    let state = harness::account(&program.harness, driven(program, &run), times.status).await;
     finish(&run, times.status, state).await
 }
 
@@ -117,7 +118,7 @@ pub async fn answer(
         .reaching(&asked.desk.address)
         .start(Step::Answer, &arguments)
         .await?;
-    let answered = harness::answer(&program.harness, driven(&run), task, asked.limit, listener).await;
+    let answered = harness::answer(&program.harness, driven(program, &run), task, asked.limit, listener).await;
     finish(&run, asked.limit, answered).await
 }
 

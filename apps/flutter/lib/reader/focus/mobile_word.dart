@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/focus_design.dart';
 import 'palette.dart';
+import 'surroundings.dart';
 import 'word.dart';
 
 class MobileWord extends StatelessWidget {
@@ -15,11 +16,14 @@ class MobileWord extends StatelessWidget {
     required this.phrase,
     required this.landscape,
     this.preview = false,
+    this.place,
+    this.resting = false,
     super.key,
   });
   final String value;
   final FocusPaint paint;
-  final bool defaultSerif, phrase, landscape, preview;
+  final bool defaultSerif, phrase, landscape, preview, resting;
+  final WordPlace? place;
   static WordMetrics metrics(
     FocusPaint paint,
     TextScaler scaler, {
@@ -91,7 +95,7 @@ class MobileWord extends StatelessWidget {
           top + inset,
           math.max(top + inset, -bottom - inset),
         );
-        return Center(
+        final word = Center(
           child: Transform.translate(
             offset: Offset(0, offset),
             child: RepaintBoundary(
@@ -109,6 +113,25 @@ class MobileWord extends StatelessWidget {
               ),
             ),
           ),
+        );
+        final place = this.place;
+        if (place == null || landscape || preview) return word;
+        final middle = box.maxHeight / 2 + offset;
+        final reach = size * .75 + design.value(FocusDial.gap) + 6;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            WordSurroundings(
+              place,
+              shown: resting,
+              ink: paint.text,
+              top: top + 40,
+              bottom: box.maxHeight - bottom + 58,
+              wordTop: middle - reach,
+              wordBottom: middle + reach,
+            ),
+            word,
+          ],
         );
       },
     );

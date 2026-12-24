@@ -9,6 +9,7 @@ import '../../data/voice_wire.dart';
 import '../../domain/stage_event.dart';
 import '../../domain/thinking.dart';
 import '../../domain/voice_playback.dart';
+import '../../domain/voice_quality.dart';
 import '../live/stage/feed.dart';
 import 'audio.dart';
 import 'deeds.dart';
@@ -33,6 +34,7 @@ typedef VoiceLine = ({bool reader, String text, bool stopped});
 typedef Passage = ({String bookId, String href, int offset});
 typedef VoiceActions = Map<String, Future<bool> Function()>;
 typedef Acted = ({String action, bool done});
+typedef Measured = void Function(VoiceQuality quality, int moves);
 
 const _pause = Duration(milliseconds: 600);
 const _handOver = Duration(seconds: 2);
@@ -48,6 +50,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
     this.language = '',
     this.actions = const {},
     this.deeds,
+    this.measured,
     int Function()? now,
   }) : _now = now ?? _since(Stopwatch()..start());
   static int Function() _since(Stopwatch watch) =>
@@ -57,6 +60,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
   final String language;
   final VoiceActions actions;
   final VoiceDeeds? deeds;
+  final Measured? measured;
+  VoiceQuality? _quality;
+  int _moves = 0;
   final Future<VoiceWire> Function() _open;
   final VoiceAudio _audio;
   final VoiceAgentInfo agent;
@@ -222,6 +228,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   void _enter(TalkPhase next) {
     _timer?.cancel();
+    if (next == TalkPhase.thinking) _quality?.asks(_now());
     phase = next;
     if (_live) {
       if (answering && !playing) {
@@ -269,6 +276,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
     _answeredTurn = false;
     _mayPlayTail = false;
     final mine = ++_session;
+    _quality = VoiceQuality(_now());
+    _moves = _moved;
     _enter(TalkPhase.connecting);
     try {
       final wire = await _open();
@@ -652,6 +661,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   void _worked(VoiceWorking now) {
     if (_stopping > 0) return;
+    _quality?.rests();
     final done = working && !now.on;
     _works(on: now.on, at: now.chapter);
     if (done && !playing && _linger.phase != LivePhase.speaking) {
@@ -679,6 +689,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
     if (!spoken || !canPlay || pcm.length < 2 || pcm.length.isOdd) return;
     if (_numbered && _late(_sounding)) return;
     playing = true;
+    _quality?.sounds(_sounding, _now());
     if (_live) {
       _begins(_sounding);
       if (_linger.phase == LivePhase.thinking) _linger.drop();
@@ -695,6 +706,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
         _mayPlayTail = true;
         _finished();
       } else if (answering) {
+        _quality?.runsOut(_sounding);
         _enter(TalkPhase.answering);
       } else {
         notifyListeners();
@@ -718,6 +730,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
         saves: final keeps,
         :final thinks,
       ):
+        _quality?.connects(_now());
         _numbered = numbered == true;
         _live = _numbered && live == true;
         saves = keeps == true;
@@ -836,8 +849,17 @@ class Conversation extends ChangeNotifier implements StageFeed {
   bool get _unheard =>
       lines.isNotEmpty && !lines.last.reader && lines.last.text.isEmpty;
 
+  int get _moved => switch (_audio) {
+    final SoundRoutes routes => routes.moves,
+    _ => 0,
+  };
+
   void _disconnect({bool keepsPhone = false}) {
     _session++;
+    if (_quality case final quality?) {
+      measured?.call(quality, _moved - _moves);
+      _quality = null;
+    }
     _timer?.cancel();
     deeds?.detach();
     _wire?.close();

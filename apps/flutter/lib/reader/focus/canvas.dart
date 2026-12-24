@@ -12,12 +12,13 @@ class MobileFocusCanvas extends StatelessWidget {
     this.session,
     this.book, {
     required this.playing,
+    this.turning = false,
     required this.child,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
-  final bool playing;
+  final bool playing, turning;
   final Widget child;
 
   @override
@@ -54,7 +55,14 @@ class MobileFocusCanvas extends StatelessWidget {
                     child: AnimatedOpacity(
                       opacity: playing ? 0 : 1,
                       curve: curve,
-                      duration: motion(context, playing ? 140 : 220),
+                      duration: motion(
+                        context,
+                        turning
+                            ? 900
+                            : playing
+                            ? 140
+                            : 220,
+                      ),
                       child: cover
                           ? ToneScope(
                               paint.contrast ? Tones.contrast : Tones.phoneDark,

@@ -14,6 +14,7 @@ use wordperch_intelligence_api::rules::history::history;
 use wordperch_intelligence_api::rules::spaces::with_sources;
 use wordperch_intelligence_api::spaces::{SharedLedger, open};
 use wordperch_intelligence_api::tasks::model::{Message, Part, Role};
+use wordperch_signals::hub::Forget;
 use wordperch_store::Error;
 
 use super::super::Api;
@@ -131,10 +132,15 @@ pub(super) async fn delete_route<S: Services>(
     let (reader, _) = reader_id(api, parts, display).await?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     let ids = account_ids(api, &reader).await?;
+    let gone = Forget::Thread {
+        reader: reader.clone(),
+        thread: id.clone(),
+    };
     on_threads(api, move |t| {
         t.delete(&reader, &id, &accounts::<S>(reader.clone(), ids.clone()))
     })
     .await?;
+    wordperch_signals::hub::forget(gone);
     let mut response = StatusCode::NO_CONTENT.into_response();
     private(response.headers_mut());
     Ok(response)

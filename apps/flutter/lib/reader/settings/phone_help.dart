@@ -8,6 +8,7 @@ import '../i18n/language.dart';
 import '../inbox.dart';
 import '../library_session.dart';
 import '../owner_page.dart' if (dart.library.js_interop) '../owner_web.dart';
+import 'diagnostics.dart';
 import 'heading.dart';
 import 'phone_rows.dart';
 import 'route.dart';
@@ -62,6 +63,7 @@ class _PhoneHelpPageState extends State<PhoneHelpPage> {
         ),
       ]),
       VersionDetails(session.api, key: const ValueKey(PhoneSetting.version)),
+      if (!session.offline) DiagnosticsSettings(session.api),
       PhoneGroup([
         PhoneRow(
           w.phoneLicenses,

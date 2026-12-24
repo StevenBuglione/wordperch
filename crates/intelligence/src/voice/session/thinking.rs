@@ -46,6 +46,10 @@ impl<'a> Thinking<'a> {
         self.form.is_summary()
     }
 
+    pub(super) fn held_back(&self) -> Option<&'static str> {
+        self.guard.as_ref()?.held_back()
+    }
+
     pub(super) fn heard(&mut self, text: &str, last: bool) -> String {
         if !self.form.has_words() {
             return String::new();

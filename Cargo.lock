@@ -28,6 +28,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "aead-stream"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a901e5bcd15b4a9555a8f17a608d28ef92cf77bc4aa3b4a0c1a3fce1a9cc0bac"
+dependencies = [
+ "aead",
+]
+
+[[package]]
 name = "aes"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2889,15 +2898,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nu-ansi-term"
-version = "0.50.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
-dependencies = [
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "num-bigint"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5086,7 +5086,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e98ad6ef3fc67ef03a0d0907ced80cb96de58862a9bcca4cb7b97405178c213"
 dependencies = [
  "matchers",
- "nu-ansi-term",
  "once_cell",
  "regex-automata",
  "sharded-slab",
@@ -6141,6 +6140,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-backup-storage"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "bytes",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "wordperch-backup-storage-api",
+ "wordperch-core",
+ "wordperch-crypto",
+ "wordperch-jobs-api",
+ "wordperch-store",
+ "workspace-hack",
+ "zeroize",
+]
+
+[[package]]
+name = "wordperch-backup-storage-api"
+version = "0.0.0"
+dependencies = [
+ "bytes",
+ "thiserror 2.0.21",
+ "wordperch-core",
+ "wordperch-crypto",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-board"
 version = "0.0.0"
 dependencies = [
@@ -6238,6 +6270,7 @@ dependencies = [
 name = "wordperch-crypto"
 version = "0.0.0"
 dependencies = [
+ "aead-stream",
  "aes-gcm",
  "argon2 0.5.3",
  "base64 0.23.1",
@@ -6319,9 +6352,12 @@ dependencies = [
  "tokio-util",
  "tower",
  "tracing",
+ "tracing-subscriber",
  "wordperch-accounts",
  "wordperch-accounts-api",
  "wordperch-agents",
+ "wordperch-backup-storage",
+ "wordperch-backup-storage-api",
  "wordperch-content",
  "wordperch-contract",
  "wordperch-core",
@@ -6349,11 +6385,14 @@ dependencies = [
  "wordperch-plugins-api",
  "wordperch-reading",
  "wordperch-reading-api",
+ "wordperch-signals",
  "wordperch-speech",
  "wordperch-speech-api",
  "wordperch-store",
  "wordperch-study",
  "wordperch-study-api",
+ "wordperch-telemetry",
+ "wordperch-telemetry-api",
  "wordperch-testkit",
  "wordperch-voice-api",
  "workspace-hack",
@@ -6392,6 +6431,7 @@ dependencies = [
  "wordperch-net",
  "wordperch-openui",
  "wordperch-reading-api",
+ "wordperch-signals",
  "wordperch-store",
  "wordperch-testkit",
  "wordperch-voice-api",
@@ -6461,6 +6501,7 @@ dependencies = [
  "wordperch-kavita-api",
  "wordperch-library-provider-api",
  "wordperch-net",
+ "wordperch-signals",
  "wordperch-testkit",
  "workspace-hack",
 ]
@@ -6623,6 +6664,7 @@ name = "wordperch-net"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "futures-util",
  "reqwest",
  "ring",
@@ -6632,6 +6674,7 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "webpki-roots",
+ "wordperch-core",
  "workspace-hack",
  "zeroize",
 ]
@@ -6693,6 +6736,7 @@ name = "wordperch-plugins"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "futures-util",
  "regex",
  "reqwest",
@@ -6710,6 +6754,7 @@ dependencies = [
  "wasmtime",
  "webpki-roots",
  "wordperch-artifacts",
+ "wordperch-backup-storage-api",
  "wordperch-contract",
  "wordperch-core",
  "wordperch-crypto",
@@ -6719,6 +6764,7 @@ dependencies = [
  "wordperch-net",
  "wordperch-notify-api",
  "wordperch-plugins-api",
+ "wordperch-signals",
  "wordperch-speech-api",
  "wordperch-store",
  "wordperch-testkit",
@@ -6734,6 +6780,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "wordperch-backup-storage-api",
  "wordperch-contract",
  "wordperch-core",
  "wordperch-library-provider-api",
@@ -6803,6 +6850,7 @@ dependencies = [
  "tracing-subscriber",
  "wordperch-accounts",
  "wordperch-agents",
+ "wordperch-backup-storage",
  "wordperch-content",
  "wordperch-core",
  "wordperch-crypto",
@@ -6821,13 +6869,28 @@ dependencies = [
  "wordperch-plugins",
  "wordperch-plugins-api",
  "wordperch-reading",
+ "wordperch-signals",
  "wordperch-speech",
  "wordperch-store",
  "wordperch-study",
+ "wordperch-telemetry",
+ "wordperch-telemetry-api",
  "wordperch-testkit",
  "wordperch-voice-api",
  "workspace-hack",
  "zeroize",
+]
+
+[[package]]
+name = "wordperch-signals"
+version = "0.0.0"
+dependencies = [
+ "getrandom 0.4.4",
+ "regex",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -6870,6 +6933,7 @@ dependencies = [
  "thiserror 2.0.21",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-signals",
  "workspace-hack",
 ]
 
@@ -6896,6 +6960,28 @@ name = "wordperch-study-api"
 version = "0.0.0"
 dependencies = [
  "serde",
+ "wordperch-core",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-telemetry"
+version = "0.0.0"
+dependencies = [
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "wordperch-signals",
+ "wordperch-store",
+ "wordperch-telemetry-api",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-telemetry-api"
+version = "0.0.0"
+dependencies = [
  "wordperch-core",
  "workspace-hack",
 ]
