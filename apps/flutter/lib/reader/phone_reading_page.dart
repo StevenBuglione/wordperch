@@ -10,7 +10,6 @@ import '../ui/phone_clock.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'dock_scroll.dart';
-import 'page_heading.dart';
 import 'page_room.dart';
 import 'reading_session.dart';
 
@@ -136,7 +135,7 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
               PhoneClock.canHide ? _level : kAlwaysCompleteAnimation,
               child: PageRoom.behindBars(context, child: widget.child),
             )
-          : _bounded(context),
+          : PageRoom.behindBars(context, child: widget.child),
     );
     return Grounded(
       PlainGround.of(PageTone.of(r).palette(context).background),
@@ -147,19 +146,6 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
               flowing ? DockScroll.of(context).observe(context, page) : page,
         ),
       ),
-    );
-  }
-
-  Widget _bounded(BuildContext context) {
-    final safe = MediaQuery.paddingOf(context);
-    return Padding(
-      padding: EdgeInsets.only(
-        top: safe.top + pageHeadingHeight(context),
-        bottom:
-            safe.bottom +
-            pageBottomInset(context, paged: true, safeBottom: safe.bottom),
-      ),
-      child: widget.child,
     );
   }
 }

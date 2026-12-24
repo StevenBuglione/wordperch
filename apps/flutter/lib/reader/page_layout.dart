@@ -128,6 +128,49 @@ class PageLayout {
     return false;
   }
 
+  bool get counted => _breaks.last == source.length;
+  int get count => math.max(1, _breaks.length - 1);
+  void countPage() {
+    if (!counted) _breaks.add(_next(_breaks.last));
+  }
+
+  double? get lettersPerPage =>
+      _breaks.length < 3 ? null : _breaks[_breaks.length - 2] / (count - 1);
+
+  int indexOf(int offset) {
+    while (_breaks.last <= offset && !counted) {
+      countPage();
+    }
+    return (lowerBound(_breaks, offset + 1) - 1).clamp(0, count - 1);
+  }
+
+  int startOf(int index) {
+    while (_breaks.length <= index && !counted) {
+      countPage();
+    }
+    return _breaks[index.clamp(0, count - 1)];
+  }
+
+  int near(double share) {
+    final at = (source.length * share).round().clamp(0, source.length);
+    return validOffsets(source, at, at) ? at : at - 1;
+  }
+
+  PageLayout like(String source, ChapterStyle? markup) => PageLayout(
+    source,
+    style,
+    scaler,
+    size,
+    markup: markup,
+    titleStyle: titleStyle,
+    dropCaps: dropCaps,
+    justify: justify,
+    gap: gap,
+    indent: indent,
+    autoHyphens: autoHyphens,
+    shape: shape?.like(source, markup),
+  );
+
   int _next(int start) {
     final around = shape;
     if (around == null) return _fill(start, start + 8192);
@@ -256,7 +299,18 @@ class PageLayout {
         textAlign: alignment,
         textDirection: TextDirection.ltr,
         textScaler: scaler,
+        strutStyle: shape == null ? null : drawnLines,
       )..layout(maxWidth: math.max(1, size.width - 1));
+
+  static const drawnLines = StrutStyle(fontSize: 1, height: 1);
+
+  double leadOf(int start) {
+    final around = shape;
+    if (around == null || start == 0) return 0;
+    final index = around.blocks.indexAt(start);
+    if (index < 0 || around.blocks.all[index].start != start) return 0;
+    return around.gapBefore(index) * scaler.scale(style.fontSize!);
+  }
 
   ({int start, int end, int previous}) page(int position, {int columns = 1}) {
     assert(columns == 1 || columns == 2);
@@ -290,9 +344,9 @@ class ChapterGeometry {
   void _extend() {
     final start = _parts.lastOrNull?.end ?? 0;
     final page = layout.page(start);
-    final base = bottom;
+    final lead = layout.leadOf(start), base = bottom + lead;
     final height = layout.measureLines(start, page.end, _lines.add, base: base);
-    _parts.add(ChapterPart(start, page.end, base, math.max(1.0, height)));
+    _parts.add(ChapterPart(start, page.end, base, math.max(1.0, height), lead));
   }
 
   ChapterPart? part(int index) {
@@ -366,8 +420,8 @@ class ChapterGeometry {
 }
 
 class ChapterPart {
-  const ChapterPart(this.start, this.end, this.top, this.height);
+  const ChapterPart(this.start, this.end, this.top, this.height, this.lead);
   final int start, end;
-  final double top, height;
+  final double top, height, lead;
   double get bottom => top + height;
 }

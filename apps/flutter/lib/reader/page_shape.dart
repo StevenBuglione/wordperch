@@ -36,7 +36,7 @@ class PageShape {
     required this.width,
     required this.spacing,
     this.markup,
-    HyphenLanguage? language,
+    this.language,
   }) : blocks = TextBlocks(source, markup?.styles ?? const []),
        _rules = spacing.hyphens && language != null
            ? HyphenRules(language)
@@ -47,10 +47,21 @@ class PageShape {
   final TextScaler scaler;
   final double width;
   final PageSpacing spacing;
+  final HyphenLanguage? language;
   ChapterStyle? markup;
   final HyphenRules? _rules;
   final _leads = <int, List<(int, double)>>{};
   final _hyphens = <int, List<int>>{};
+
+  PageShape like(String source, ChapterStyle? markup) => PageShape(
+    source: source,
+    style: style,
+    scaler: scaler,
+    width: width,
+    spacing: spacing,
+    markup: markup,
+    language: language,
+  );
 
   String get source => blocks.source;
 
@@ -64,12 +75,35 @@ class PageShape {
       ) ??
       TextSpan(text: source.substring(from, to), style: style);
 
-  TextStyle spacer(double room) => style.copyWith(
-    fontSize: 1,
-    height: .05,
-    letterSpacing: room / math.max(.1, scaler.scale(1)),
-    wordSpacing: 0,
-  );
+  late final double _blank = () {
+    final big = style.copyWith(fontSize: 100, letterSpacing: 0, wordSpacing: 0);
+    double wide(String text) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: big),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    return math.max(.05, (wide('n\u00a0n') - wide('nn')) / 100);
+  }();
+
+  TextStyle spacer(double room) {
+    final wanted = room / _blank;
+    var size = wanted;
+    for (var i = 0; i < 4; i++) {
+      size *= wanted / scaler.scale(size);
+    }
+    return style.copyWith(
+      fontSize: size,
+      height: 1 / size,
+      leadingDistribution: TextLeadingDistribution.proportional,
+      letterSpacing: 0,
+      wordSpacing: 0,
+    );
+  }
 
   double gapBefore(int index) {
     if (index == 0) return 0;
