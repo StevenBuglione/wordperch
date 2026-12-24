@@ -11,6 +11,9 @@ use wordperch_testkit::library::data::AUTHORS;
 use crate::api::browse::tests::linked::Linked;
 use crate::api::catalog_sync;
 
+mod agreed;
+mod outside;
+
 const DRAWS: &str = r#"#!/bin/sh
 read -r asked
 small=${asked##*\"small\":\"}; small=${small%%\"*}
@@ -38,7 +41,9 @@ impl Shelf {
         std::fs::write(&program, DRAWS).unwrap();
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         let mut ada = Linked::new().await;
-        Arc::get_mut(&mut ada.house.server).unwrap().prepare.helper = Some(Helper::new(program, Limits::default()));
+        let server = Arc::get_mut(&mut ada.house.server).unwrap();
+        server.prepare.helper = Some(Helper::new(program, Limits::default()));
+        server.config.plugins.folder = folder.path().join("plugins");
         let shelf = Self { ada, _helper: folder };
         shelf.sync().await;
         shelf

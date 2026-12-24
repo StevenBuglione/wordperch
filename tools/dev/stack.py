@@ -214,7 +214,7 @@ def server_env(web, state=STATE):
         "WORDPERCH_PLUGINS_DIR": str(state / "plugins"),
         "WORDPERCH_SHELF_DIR": str(ROOT / "plugins/shelf"),
         "WORDPERCH_KAVITA_URL": "",
-        "WORDPERCH_UPDATE_CHECK": "off",
+        "WORDPERCH_UPDATE_CHECK": "off", "WORDPERCH_OUTSIDE_SOURCES": "off",
         "WORDPERCH_NIGHTLY_BACKUPS": "off",
         "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
         "WORDPERCH_BASE_PATH": "",
