@@ -1,3 +1,5 @@
+use std::collections::{BTreeMap, BTreeSet};
+
 use axum::http::Method;
 use wordperch_contract::contract::Needs;
 use wordperch_contract::operations;
@@ -36,6 +38,75 @@ fn every_declared_operation_is_found_with_its_own_needs() {
 fn a_literal_segment_wins_over_a_name() {
     let order = needs("PUT", "/api/v2/admin/libraries/order");
     assert_eq!(order, Some(Needs::Scoped(Permission::ManageLibraries, Scope::Admin)));
+}
+
+fn scanned(method: &str, path: &str) -> Option<Needs> {
+    let open = |segment: &str| segment.starts_with('{');
+    operations::paths()
+        .iter()
+        .filter(|item| item.path.split('/').count() == path.split('/').count())
+        .filter(|item| {
+            item.path
+                .split('/')
+                .zip(path.split('/'))
+                .all(|(want, got)| if open(want) { !got.is_empty() } else { want == got })
+        })
+        .flat_map(|item| item.operations.iter().map(move |operation| (item.path, operation)))
+        .filter(|(_, operation)| operation.method.key().to_uppercase() == method)
+        .min_by_key(|(path, _)| path.split('/').map(open).collect::<Vec<_>>())
+        .map(|(_, operation)| operation.needs)
+}
+
+fn swapped(words: &BTreeMap<usize, BTreeSet<&str>>) -> BTreeSet<String> {
+    let with = |segments: &[&str], place: usize, word: &str| {
+        let filled = segments.iter().enumerate().map(|(at, segment)| {
+            if at == place {
+                word
+            } else if segment.starts_with('{') {
+                "x-1"
+            } else {
+                segment
+            }
+        });
+        filled.collect::<Vec<_>>().join("/")
+    };
+    operations::paths()
+        .iter()
+        .filter(|item| !item.path.starts_with("/api/v2/plugins/{id}/api") && !item.path.contains("/enrichments/"))
+        .flat_map(|item| {
+            let segments: Vec<&str> = item.path.split('/').collect();
+            let places = segments
+                .iter()
+                .enumerate()
+                .filter(|(_, segment)| segment.starts_with('{'));
+            places
+                .flat_map(|(place, _)| {
+                    let words = words.get(&place).into_iter().flatten().filter(|word| **word != "api");
+                    words.map(|word| with(&segments, place, word)).collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+#[test]
+fn a_name_that_is_also_a_word_of_another_address_finds_what_a_plain_scan_finds() {
+    let mut words: BTreeMap<usize, BTreeSet<&str>> = BTreeMap::new();
+    for item in operations::paths() {
+        for (place, segment) in item.path.split('/').enumerate() {
+            if !segment.starts_with('{') {
+                words.entry(place).or_default().insert(segment);
+            }
+        }
+    }
+    let mut asked = 0;
+    for path in swapped(&words) {
+        for method in ["GET", "POST", "PUT", "PATCH", "DELETE"] {
+            asked += 1;
+            assert_eq!(needs(method, &path), scanned(method, &path), "{method} {path}");
+        }
+    }
+    assert!(asked > 10_000, "only {asked} were compared");
 }
 
 #[test]

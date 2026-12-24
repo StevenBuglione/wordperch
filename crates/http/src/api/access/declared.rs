@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use axum::http::Method;
@@ -11,26 +11,55 @@ pub(super) struct Declared {
     pub(super) from_a_tv_too: bool,
 }
 
-struct Pattern {
-    segments: Vec<&'static str>,
-    declared: Declared,
+#[derive(Default)]
+struct Branch {
+    named: BTreeMap<&'static str, Branch>,
+    any: Option<Box<Branch>>,
+    declared: Option<Declared>,
 }
 
-type BySegments = HashMap<usize, Vec<Pattern>>;
+impl Branch {
+    fn add(&mut self, path: &'static str, declared: Declared) {
+        let mut at = self;
+        for segment in path.split('/') {
+            at = if open(segment) {
+                at.any.get_or_insert_default()
+            } else {
+                at.named.entry(segment).or_default()
+            };
+        }
+        at.declared.get_or_insert(declared);
+    }
 
-static OPERATIONS: LazyLock<HashMap<Method, BySegments>> = LazyLock::new(|| {
-    let mut found: HashMap<Method, BySegments> = HashMap::new();
+    fn find(&self, path: &str) -> Option<Declared> {
+        let (segment, rest) = match path.split_once('/') {
+            Some((segment, rest)) => (segment, Some(rest)),
+            None => (path, None),
+        };
+        let onward = |branch: &Self| match rest {
+            Some(rest) => branch.find(rest),
+            None => branch.declared,
+        };
+        self.named
+            .get(segment)
+            .and_then(onward)
+            .or_else(|| self.any.as_deref().filter(|_| !segment.is_empty()).and_then(onward))
+    }
+}
+
+static OPERATIONS: LazyLock<Vec<(Method, Branch)>> = LazyLock::new(|| {
+    let mut found: Vec<(Method, Branch)> = Vec::new();
     let mut add = |method: &str, path: &'static str, declared: Declared| {
-        let segments: Vec<&'static str> = path.split('/').collect();
         let Ok(method) = method.to_uppercase().parse::<Method>() else {
             return;
         };
-        found
-            .entry(method)
-            .or_default()
-            .entry(segments.len())
-            .or_default()
-            .push(Pattern { segments, declared });
+        if let Some((_, branch)) = found.iter_mut().find(|(known, _)| *known == method) {
+            branch.add(path, declared);
+        } else {
+            let mut branch = Branch::default();
+            branch.add(path, declared);
+            found.push((method, branch));
+        }
     };
     for item in operations::paths() {
         for operation in item.operations {
@@ -47,9 +76,6 @@ static OPERATIONS: LazyLock<HashMap<Method, BySegments>> = LazyLock::new(|| {
             from_a_tv_too: false,
         };
         add("get", socket.path, declared);
-    }
-    for patterns in found.values_mut().flat_map(HashMap::values_mut) {
-        patterns.sort_by_key(|pattern| pattern.segments.iter().map(|segment| open(segment)).collect::<Vec<_>>());
     }
     found
 });
@@ -77,15 +103,7 @@ pub(super) fn declared(method: &Method, path: &str) -> Option<Declared> {
     let path = open_ended(path);
     let method = if *method == Method::HEAD { &Method::GET } else { method };
     OPERATIONS
-        .get(method)?
-        .get(&path.split('/').count())?
         .iter()
-        .find(|pattern| {
-            pattern
-                .segments
-                .iter()
-                .zip(path.split('/'))
-                .all(|(want, got)| if open(want) { !got.is_empty() } else { *want == got })
-        })
-        .map(|pattern| pattern.declared)
+        .find(|(known, _)| known == method)
+        .and_then(|(_, branch)| branch.find(path))
 }
