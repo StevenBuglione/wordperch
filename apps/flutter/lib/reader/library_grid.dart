@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
+import '../data/api/models.g.dart' show Arriving;
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/offline/saved_copy.dart';
@@ -21,6 +22,7 @@ import 'i18n/language.dart';
 import 'library_controls.dart';
 import 'library_notice.dart';
 import 'library_session.dart';
+import 'looks_again.dart';
 import 'page_top.dart';
 import 'phone_chrome.dart';
 import 'search_groups.dart';
@@ -50,7 +52,8 @@ class _LibraryGrid extends State<LibraryGrid> {
   int? shelfCount, listCount, savedCount;
   Map<String, int> counts = {};
   Json? syncing;
-  int? total;
+  Arriving? arriving;
+  int? total, listed;
 
   Future<void> facets() async {
     final run = ++facetsVersion;
@@ -173,6 +176,7 @@ class _LibraryGrid extends State<LibraryGrid> {
           if (next == 0) {
             if (page.counts.isNotEmpty) counts = page.counts;
             syncing = page.syncing;
+            arriving = page.arriving;
           }
         });
         next = agedOnScreen;
@@ -183,6 +187,37 @@ class _LibraryGrid extends State<LibraryGrid> {
       if (generation == version) renewing = false;
     }
   }
+
+  Future<void> lookAgain() async {
+    if (loading || renewing || grouping || status == 'saved') return;
+    final version = generation;
+    final ShelfPage page;
+    try {
+      page = await widget.session.catalog.page(status: status, sort: sort);
+    } on Object catch (_) {
+      return;
+    }
+    if (!mounted || version != generation) return;
+    if (books.isNotEmpty) {
+      if (page.total != listed && !shrinks(page)) return startOver();
+    } else {
+      pages.add(null, page.books);
+      cursor = page.cursor;
+      problem = null;
+      listed = page.total;
+      if (status == 'all') total = page.total;
+      if (page.counts.isNotEmpty) counts = page.counts;
+    }
+    setState(() {
+      syncing = page.syncing;
+      arriving = page.arriving;
+    });
+  }
+
+  bool shrinks(ShelfPage page) =>
+      books.isNotEmpty &&
+      page.arriving != null &&
+      (page.total ?? page.books.length) < (listed ?? books.length);
 
   void startOver() {
     generation++;
@@ -242,9 +277,16 @@ class _LibraryGrid extends State<LibraryGrid> {
         );
         if (!mounted || generation != version) return;
         if (next == null) {
+          if (replace && shrinks(page)) {
+            syncing = page.syncing;
+            arriving = page.arriving;
+            return;
+          }
+          listed = page.total;
           if (status == 'all') total = page.total;
           if (page.counts.isNotEmpty) counts = page.counts;
           syncing = page.syncing;
+          arriving = page.arriving;
         }
         replacement.add((next, page.books));
         read += page.books.length;
@@ -352,7 +394,12 @@ class _LibraryGrid extends State<LibraryGrid> {
                   ? Notice(context.words.clientNoSavedBooksTurnOnKeepOn)
                   : const SizedBox.shrink()
             : books.isEmpty
-            ? Notice(context.words.notesNoBooks)
+            ? arriving != null
+                  ? Notice(
+                      arrivingTitle(context.words, arriving!),
+                      retry: arriving == Arriving.loading ? null : load,
+                    )
+                  : Notice(context.words.notesNoBooks)
             : more && cursor != null
             ? action(context.words.libraryShowMore, Icons.expand_more, load)
             : const SizedBox.shrink(),
@@ -361,7 +408,14 @@ class _LibraryGrid extends State<LibraryGrid> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LooksAgain(
+    arriving: widget.session.offline ? null : arriving,
+    shown: (books.length, syncing?['done']),
+    look: lookAgain,
+    child: Builder(builder: page),
+  );
+
+  Widget page(BuildContext context) {
     final d = displayOf(context);
     final inset = libraryInset(context);
     final w = context.words;
@@ -489,6 +543,15 @@ class _LibraryGrid extends State<LibraryGrid> {
                         d.couch ? 22 : 13,
                         color: muted,
                       ),
+                    )
+                  else if (arriving case final late? when books.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: text(
+                        arrivingTitle(w, late),
+                        d.couch ? 22 : 13,
+                        color: muted,
+                      ),
                     ),
                 ],
               ),
@@ -513,7 +576,7 @@ class _LibraryGrid extends State<LibraryGrid> {
           else
             results(d),
           if (books.isEmpty &&
-              !loading &&
+              (!loading || arriving != null) &&
               problem == null &&
               status == 'all' &&
               !widget.session.offline)
@@ -527,7 +590,10 @@ class _LibraryGrid extends State<LibraryGrid> {
                     builder: (_, result) => LibraryNotice(
                       widget.session,
                       home: result.data,
-                      failed: result.hasError,
+                      failed: arriving == null && result.hasError,
+                      arriving: loading && arriving != null
+                          ? Arriving.loading
+                          : arriving,
                     ),
                   ),
                 ),

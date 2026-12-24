@@ -38,6 +38,7 @@ mod world {
 }
 
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
+const PLACE_WAIT: Duration = Duration::from_secs(20);
 const FUEL: u64 = 10_000_000_000;
 const MEMORY: usize = 16 * 1024 * 1024;
 const MOST_READ: usize = 64 * 1024;
@@ -162,11 +163,12 @@ impl WasmLibraryProvider {
         } else {
             CALL_TIMEOUT
         };
+        let _capacity = tokio::time::timeout(PLACE_WAIT, transport::CAPACITY.acquire())
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .ok_or(LibraryFailure::UNAVAILABLE)?;
         let outcome = tokio::time::timeout(timeout, async {
-            let _capacity = transport::CAPACITY
-                .acquire()
-                .await
-                .map_err(|_| LibraryFailure::UNAVAILABLE)?;
             let request = self.remote.as_ref().map(|r| r.request(key, permit)).transpose()?;
             let link = if request.is_some() { "@reader" } else { key };
             let mut kept = match &self.remote {

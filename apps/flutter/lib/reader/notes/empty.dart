@@ -7,6 +7,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../library_notice.dart';
 import '../library_session.dart';
+import '../looks_again.dart';
 import '../phone_chrome.dart';
 
 class EmptyNotebook extends StatelessWidget {
@@ -41,7 +42,12 @@ class EmptyNotebook extends StatelessWidget {
                 8,
                 88 + PhoneChrome.clearanceOf(context),
               ),
-              child: LibraryNotice(session, home: home),
+              child: LooksAgain(
+                arriving: session.offline ? null : session.arriving,
+                shown: home.titles.length,
+                look: session.lookAgain,
+                child: LibraryNotice(session, home: home),
+              ),
             ),
           );
         }

@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
-use wordperch_library_api::offline::Offline as _;
+use wordperch_library_api::offline::{DOWN, Offline as _};
 
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::sync::Sync as _;
@@ -16,6 +16,7 @@ use wordperch_library_provider_api::{AgeLimit, BookListing, SeriesListing};
 use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
+use super::catalog::unanswered;
 use super::{Api, diagnostics};
 use crate::Services;
 
@@ -160,7 +161,10 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
         api.home.catalog_changed();
     }
     match synced {
-        Ok(()) => Ok(()),
+        Ok(()) => {
+            api.silent.answered(connection);
+            Ok(())
+        }
         Err(SyncStop::Superseded) => {
             let (c, p, subject) = (connection.to_owned(), principal.clone(), run.subject.clone());
             drop(
@@ -179,6 +183,9 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
         }
         Err(SyncStop::Reason(reason)) => {
             tracing::warn!(reason, "Catalog sync stopped");
+            if DOWN.contains(&reason.as_str()) {
+                unanswered(api, connection);
+            }
             let (c, p, r) = (connection.to_owned(), principal.clone(), reason.clone());
             write(api, move |tx| Ok(S::LibraryCatalogSync::stopped(tx, &p, &c, &r)?))
                 .await
@@ -202,14 +209,11 @@ async fn resolve<S: Services>(
     match with_upstream(api, connection, principal).await {
         Ok(Some(inputs)) => Ok(inputs),
         Ok(None) | Err(Reach::Reader) => Err(Stop::Failed("reader_signed_out".into())),
-        Err(Reach::Library(code)) => Err(Stop::Failed(
-            if code == KEY_REJECTED {
-                code
-            } else {
-                "library_unreachable"
-            }
-            .into(),
-        )),
+        Err(Reach::Library(KEY_REJECTED)) => Err(Stop::Failed(KEY_REJECTED.into())),
+        Err(Reach::Library(_)) => {
+            unanswered(api, connection);
+            Err(Stop::Failed("library_unreachable".into()))
+        }
         Err(Reach::Unexpected) => Err(Stop::Unexpected),
     }
 }

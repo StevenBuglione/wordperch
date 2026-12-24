@@ -1,9 +1,9 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::time::Duration;
 use wordperch_accounts_api::household::Household as _;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::states::States as _;
-use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::shelves::Shelves as _;
 use wordperch_library_api::works::Works as _;
@@ -11,22 +11,22 @@ use wordperch_library_api::works::Works as _;
 use base64::Engine as _;
 use futures_util::StreamExt as _;
 use rusqlite::Connection;
-use serde_json::{Value, json};
 use wordperch_core::utf16;
 use wordperch_kavita_api::browse::Filter;
 use wordperch_library_api::catalog::query;
-use wordperch_library_api::catalog::sync::SyncState;
 use wordperch_library_api::catalog::text::WHOLE_SERIES;
 use wordperch_library_provider_api::SeriesRef;
 use wordperch_store::{Error, now};
 
 use super::super::Api;
 use super::super::account::Stop;
-use super::super::catalog::{Reader, Upstream, library_failed, with_upstream};
+use super::super::catalog::{Reader, Upstream, arriving, library_failed, with_upstream};
+use super::shelf::names;
 use super::{Ask, AuthorRow, CURSOR_SECONDS, MAX_CURSOR, SeriesGroup, Shelf, ShelfBook, context, int, int_long};
 use crate::Services;
 
 const WRITER_MILLIS: i64 = 6 * 60 * 60 * 1000;
+const WRITERS_PATIENCE: Duration = Duration::from_secs(3);
 const CATALOG_TOTAL: &str = "catalog_total";
 
 fn invalid() -> Stop {
@@ -73,25 +73,6 @@ fn decode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, value: &str) 
     }
 }
 
-fn syncing(state: Option<SyncState>) -> Option<Value> {
-    state
-        .filter(|s| s.running() && s.series_total > 0 && s.finished_at.is_none())
-        .map(|s| json!({"done": s.series_done, "total": s.series_total}))
-}
-
-async fn sync_state<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Option<SyncState>, Stop> {
-    let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
-    Ok(api
-        .db(move |store| store.read(|db| Ok(S::LibraryCatalogSync::state(db, &p, &c)?)))
-        .await?)
-}
-
-fn names(upstream: &Upstream<impl wordperch_kavita_api::client::Client>) -> Vec<String> {
-    let mut names: Vec<String> = upstream.libraries.iter().map(|(_, n)| n.clone()).collect();
-    names.sort_by(|a, b| utf16::compare(a, b));
-    names
-}
-
 pub(super) async fn shelf<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
@@ -109,22 +90,18 @@ pub(super) async fn shelf<S: Services>(
                 .await?;
         }
         let upstream = with_upstream(api, reader).await?;
-        let state = sync_state(api, reader).await?;
+        let first = arriving(api, &upstream).await?;
         return Ok(Shelf {
-            libraries: names(&upstream),
+            libraries: names(&upstream.libraries),
             books: Vec::new(),
             next_cursor: None,
             total: Some(0),
             counts: None,
-            syncing: syncing(state),
+            syncing: first.syncing,
+            arriving: first.arriving,
         });
     }
-    let shelf = kavita_shelf(api, reader, ask, cursor, bound).await?;
-    let state = sync_state(api, reader).await?;
-    Ok(Shelf {
-        syncing: syncing(state),
-        ..shelf
-    })
+    kavita_shelf(api, reader, ask, cursor, bound).await
 }
 
 pub(super) async fn kavita_shelf<S: Services>(
@@ -150,6 +127,7 @@ pub(super) async fn kavita_shelf<S: Services>(
     let ids: Vec<String> = listed.rows.iter().map(|r| r.id.clone()).collect();
     let writers = writers_of(api, &upstream, &reader.connection, ids).await;
     let (r, rows, libraries) = (reader.clone(), listed.rows, upstream.libraries.clone());
+    let first = arriving(api, &upstream).await?;
     let books = api
         .db(move |store| store.write(|tx| cards::<S>(tx, &r, &rows, &libraries, &writers)))
         .await?;
@@ -166,12 +144,13 @@ pub(super) async fn kavita_shelf<S: Services>(
         None
     };
     Ok(Shelf {
-        libraries: names(&upstream),
+        libraries: names(&upstream.libraries),
         books,
         next_cursor,
         total: total.map(i64::from),
         counts: None,
-        syncing: None,
+        syncing: first.syncing,
+        arriving: first.arriving,
     })
 }
 
@@ -295,7 +274,11 @@ pub(in crate::api) async fn writers_of<S: Services>(
             (id, name)
         }
     });
-    futures_util::stream::iter(lookups).buffer_unordered(6).collect().await
+    futures_util::stream::iter(lookups)
+        .buffer_unordered(6)
+        .take_until(tokio::time::sleep(WRITERS_PATIENCE))
+        .collect()
+        .await
 }
 
 fn series_id<S: Services>(db: &Connection, connection: &str, series: &str) -> wordperch_store::Result<String> {
@@ -453,21 +436,5 @@ mod tests {
         for refused in ["", "0", "-1", "a", "@/13", "99999999999"] {
             assert_eq!(writer(refused).err(), Some("upstream_not_found"), "{refused}");
         }
-    }
-
-    #[test]
-    fn only_a_first_sync_under_way_shows() {
-        let state = |finished: Option<i64>, total: i64| SyncState {
-            started_at: 10,
-            finished_at: finished,
-            series_total: total,
-            series_done: 3,
-            failure: None,
-            limit: None,
-        };
-        assert_eq!(syncing(Some(state(None, 8))), Some(json!({"done": 3, "total": 8})));
-        assert_eq!(syncing(Some(state(None, 0))), None);
-        assert_eq!(syncing(Some(state(Some(5), 8))), None);
-        assert_eq!(syncing(None), None);
     }
 }

@@ -5482,5 +5482,29 @@
   "adminOwnerVoiceConfirm": {
     "en": "Turn on %1$s voice",
     "es": "Activar la voz de %1$s"
+  },
+  "libraryLoadingBooks": {
+    "en": "Loading your books",
+    "es": "Cargando tus libros"
+  },
+  "libraryLoadingBooksNote": {
+    "en": "They’ll show up here by themselves.",
+    "es": "Aparecerán aquí solos."
+  },
+  "librarySlow": {
+    "en": "Your library is slow to answer",
+    "es": "Tu biblioteca tarda en responder"
+  },
+  "librarySlowNote": {
+    "en": "Your books will show up here once it answers.",
+    "es": "Tus libros aparecerán aquí cuando responda."
+  },
+  "libraryBooksFailed": {
+    "en": "Your books didn’t load",
+    "es": "Tus libros no se cargaron"
+  },
+  "libraryBooksFailedNote": {
+    "en": "Try again, or ask the person who runs your server.",
+    "es": "Inténtalo de nuevo o pregunta a quien administra tu servidor."
   }
 }

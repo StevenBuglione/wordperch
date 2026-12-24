@@ -3883,6 +3883,22 @@ final class Approval {
   };
 }
 
+enum Arriving {
+  loading('loading'),
+  slow('slow'),
+  failed('failed');
+
+  const Arriving(this.wire);
+  final String wire;
+
+  static Arriving fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown Arriving: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class AskAnswer {
   const AskAnswer({
     required this.question,
@@ -8732,6 +8748,7 @@ final class Home {
     required this.canRead,
     this.noLibrary,
     this.libraryOffline,
+    this.arriving,
     this.featured,
     required this.books,
     required this.notes,
@@ -8749,6 +8766,7 @@ final class Home {
     canRead: switch (json['canRead']) { final v? => v as bool, _ => throw const FormatException('canRead') },
     noLibrary: switch (json['noLibrary']) { null => null, final v => v as bool },
     libraryOffline: switch (json['libraryOffline']) { null => null, final v => v as bool },
+    arriving: switch (json['arriving']) { null => null, final v => Arriving.fromJson(v) },
     featured: switch (json['featured']) { null => null, final v => HomeBook.fromJson(v as Json) },
     books: switch (json['books']) { final v? => [for (final e in v as List) HomeBook.fromJson(e as Json)], _ => throw const FormatException('books') },
     notes: switch (json['notes']) { final v? => [for (final e in v as List) HomeNote.fromJson(e as Json)], _ => throw const FormatException('notes') },
@@ -8765,6 +8783,7 @@ final class Home {
   final bool canRead;
   final bool? noLibrary;
   final bool? libraryOffline;
+  final Arriving? arriving;
   final HomeBook? featured;
   final List<HomeBook> books;
   final List<HomeNote> notes;
@@ -8781,6 +8800,7 @@ final class Home {
     'canRead': canRead,
     if (noLibrary != null) 'noLibrary': noLibrary!,
     if (libraryOffline != null) 'libraryOffline': libraryOffline!,
+    if (arriving != null) 'arriving': arriving!.toJson(),
     if (featured != null) 'featured': featured!.toJson(),
     'books': [for (final e in books) e.toJson()],
     'notes': [for (final e in notes) e.toJson()],
@@ -16623,6 +16643,7 @@ final class Shelf {
     this.total,
     this.counts,
     this.syncing,
+    this.arriving,
   });
 
   factory Shelf.fromJson(Json json) => Shelf(
@@ -16632,6 +16653,7 @@ final class Shelf {
     total: switch (json['total']) { null => null, final v => (v as num).toInt() },
     counts: switch (json['counts']) { null => null, final v => ShelfCounts.fromJson(v as Json) },
     syncing: switch (json['syncing']) { null => null, final v => CatalogProgress.fromJson(v as Json) },
+    arriving: switch (json['arriving']) { null => null, final v => Arriving.fromJson(v) },
   );
 
   final List<String> libraries;
@@ -16640,6 +16662,7 @@ final class Shelf {
   final int? total;
   final ShelfCounts? counts;
   final CatalogProgress? syncing;
+  final Arriving? arriving;
 
   Json toJson() => {
     'libraries': libraries,
@@ -16648,6 +16671,7 @@ final class Shelf {
     if (total != null) 'total': total!,
     if (counts != null) 'counts': counts!.toJson(),
     if (syncing != null) 'syncing': syncing!.toJson(),
+    if (arriving != null) 'arriving': arriving!.toJson(),
   };
 }
 

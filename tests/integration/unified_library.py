@@ -22,6 +22,7 @@ from intelligence_demo import PNG, ComparisonBooks, series_detail
 
 class Source(ComparisonBooks):
     def do_GET(self):
+        sleep(self.server.wait)
         if self.server.down:
             return self.unavailable()
         key = self.headers.get("x-api-key")
@@ -79,6 +80,7 @@ class Source(ComparisonBooks):
 def upstream(name):
     with ThreadingHTTPServer(("127.0.0.1", 0), Source) as server:
         server.down = False
+        server.wait = 0
         server.keys = {"synthetic-admin", "synthetic-reader", "synthetic-other"}
         server.name = name
         server.epub = FIXTURE["epub"]("urn:book:" + name, name, name + " Writer")

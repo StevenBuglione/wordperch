@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/api/models.g.dart' show Arriving;
 import '../data/discovery.dart';
 import '../domain/home_shape.dart';
 import '../domain/owner_place.dart';
@@ -7,7 +8,7 @@ import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/top_row.dart';
 import '../ui/wp_glyph.dart';
-import 'components.dart' show ReaderLocation, showPage;
+import 'components.dart' show Notice, ReaderLocation, showPage;
 import 'device_style.dart';
 import 'home_outline.dart';
 import 'i18n/language.dart';
@@ -36,6 +37,35 @@ class PhoneHomeTitle extends StatelessWidget {
       ),
     );
   }
+}
+
+String arrivingTitle(ReaderStrings w, Arriving arriving) => switch (arriving) {
+  Arriving.loading => w.libraryLoadingBooks,
+  Arriving.slow => w.librarySlow,
+  Arriving.failed => w.libraryBooksFailed,
+};
+
+String arrivingNote(ReaderStrings w, Arriving arriving) => switch (arriving) {
+  Arriving.loading => w.libraryLoadingBooksNote,
+  Arriving.slow => w.librarySlowNote,
+  Arriving.failed => w.libraryBooksFailedNote,
+};
+
+class NoBooks extends StatelessWidget {
+  const NoBooks(this.session, {super.key});
+  final LibrarySession session;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: session.home,
+    builder: (context, home) {
+      final w = context.words;
+      final arriving = home.data?.arriving;
+      return Notice(
+        arriving == null ? w.notesNoBooks : arrivingTitle(w, arriving),
+      );
+    },
+  );
 }
 
 class HomeStatus extends StatelessWidget {
@@ -95,15 +125,22 @@ class LibraryNotice extends StatelessWidget {
     this.home,
     this.failed = false,
     this.reconnect = false,
+    Arriving? arriving,
     super.key,
-  });
+  }) : _arriving = arriving;
 
   final LibrarySession session;
   final Discovery? home;
   final bool failed, reconnect;
+  final Arriving? _arriving;
+
+  Arriving? get arriving => switch (_arriving ?? home?.arriving) {
+    _? when session.asking => Arriving.loading,
+    final found => found,
+  };
 
   bool get _bare => switch (home) {
-    _ when failed || reconnect => false,
+    _ when failed || reconnect || arriving != null => false,
     Discovery(:final noLibrary, :final offline) => !noLibrary && !offline,
     null => true,
   };
@@ -120,6 +157,7 @@ class LibraryNotice extends StatelessWidget {
     final wide = tv || d.tabletTools || d.wideBrowser;
     final w = context.words;
     final tone = Tones.of(context);
+    final loading = !failed && !reconnect && arriving == Arriving.loading;
     final (icon, title, detail) = switch (home) {
       _ when reconnect => (
         Icons.link_off,
@@ -132,6 +170,11 @@ class LibraryNotice extends StatelessWidget {
         Icons.wifi_off,
         w.libraryHomeCantReach,
         w.libraryHomeCheckConnection,
+      ),
+      _ when arriving != null => (
+        Icons.library_books_outlined,
+        arrivingTitle(w, arriving!),
+        arrivingNote(w, arriving!),
       ),
       Discovery(noLibrary: true) => (
         Icons.lock_outline,
@@ -160,17 +203,20 @@ class LibraryNotice extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ExcludeSemantics(
-            child: WpGlyph(
-              icon,
-              color: tone.secondary,
-              size: tv
-                  ? 82
-                  : wide
-                  ? 58
-                  : 48,
+          if (loading)
+            const CircularProgressIndicator.adaptive()
+          else
+            ExcludeSemantics(
+              child: WpGlyph(
+                icon,
+                color: tone.secondary,
+                size: tv
+                    ? 82
+                    : wide
+                    ? 58
+                    : 48,
+              ),
             ),
-          ),
           gap(tv ? 26 : 16),
           Semantics(
             header: true,
@@ -201,7 +247,7 @@ class LibraryNotice extends StatelessWidget {
             height: 1.32,
             phone: PhoneText.second,
           ),
-          gap(wide ? 24 : 16),
+          if (!loading) gap(wide ? 24 : 16),
           if (reconnect && !tv && !session.api.isDisplay) ...[
             action(
               'Your libraries',
@@ -226,20 +272,23 @@ class LibraryNotice extends StatelessWidget {
             }, primary: true),
             gap(12),
           ],
-          GlassSurface(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: tv ? 24 : 14),
-              child: action(
-                failed ? w.commonTryAgain : w.libraryCheckAgain,
-                null,
-                session.refresh,
-                flat: true,
-                tint: tv ? tone.ink : tone.accent,
-                tv: tv,
-                first: tv,
+          if (!loading)
+            GlassSurface(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: tv ? 24 : 14),
+                child: action(
+                  failed || arriving != null
+                      ? w.commonTryAgain
+                      : w.libraryCheckAgain,
+                  null,
+                  session.refresh,
+                  flat: true,
+                  tint: tv ? tone.ink : tone.accent,
+                  tv: tv,
+                  first: tv,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

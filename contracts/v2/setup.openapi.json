@@ -12325,6 +12325,11 @@
         "required": ["permissions"],
         "properties": {"permissions": {"type": "array", "items": {"type": "string"}}}
       },
+      "Arriving": {
+        "type": "string",
+        "description": "How a library stands that hasn't sent all its books for the first time yet.",
+        "enum": ["loading", "slow", "failed"]
+      },
       "AskAnswer": {
         "type": "object",
         "description": "An answer drawn only from what the reader has read, here or in Kavita's reader, up to Chapter upTo",
@@ -14191,6 +14196,10 @@
           "libraryOffline": {
             "type": "boolean",
             "description": "The server can't reach the library: only books the reader may still read offline are listed (#93)."
+          },
+          "arriving": {
+            "$ref": "#/components/schemas/Arriving",
+            "description": "Set while a library of the reader's has never sent all its books, so an empty Home isn't an empty library."
           },
           "featured": {"oneOf": [{"$ref": "#/components/schemas/HomeBook"}, {"type": "null"}]},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
@@ -17301,7 +17310,11 @@
             "oneOf": [{"$ref": "#/components/schemas/ShelfCounts"}, {"type": "null"}],
             "description": "How many books are in each reading state, on a list's first page."
           },
-          "syncing": {"oneOf": [{"$ref": "#/components/schemas/CatalogProgress"}, {"type": "null"}]}
+          "syncing": {"oneOf": [{"$ref": "#/components/schemas/CatalogProgress"}, {"type": "null"}]},
+          "arriving": {
+            "$ref": "#/components/schemas/Arriving",
+            "description": "Set while a library of the reader's has never sent all its books, so an empty list isn't an empty library."
+          }
         }
       },
       "ShelfBook": {

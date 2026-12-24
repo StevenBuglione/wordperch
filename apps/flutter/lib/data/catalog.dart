@@ -134,12 +134,14 @@ class ShelfPage {
         null => const {},
       },
       syncing = data.syncing?.toJson(),
+      arriving = data.arriving,
       libraries = data.libraries;
   final List<CatalogBook> books;
   final String? cursor;
   final int? total;
   final Map<String, int> counts;
   final Json? syncing;
+  final wire.Arriving? arriving;
   final List<String> libraries;
 }
 

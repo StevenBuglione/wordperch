@@ -20,6 +20,7 @@ import 'home_hero.dart';
 import 'i18n/language.dart';
 import 'library_notice.dart';
 import 'library_session.dart';
+import 'looks_again.dart';
 import 'on_tv.dart';
 import 'page_top.dart';
 import 'phone_chrome.dart';
@@ -55,152 +56,12 @@ class DiscoveryView extends StatelessWidget {
     listenable: session,
     builder: (c, _) => Pending(
       session.home,
-      (home) {
-        final d = displayOf(context), book = home.featured;
-        final portrait = d.mobile && !d.short;
-        final rows =
-            (StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null))
-                .arranged(phone: portrait);
-        if (!home.hasBooks) {
-          StyleScope.of(context)?.settings.rememberHome(
-            const HomeShape(book: false, catchUp: false, shelves: 0),
-          );
-          return HomeStatus(session, home: home);
-        }
-        final style = StyleScope.of(context);
-        if (portrait && style != null) {
-          style.settings.rememberHome(
-            HomeShape(
-              book: book != null,
-              catchUp: rows.layout.contains('catchup'),
-              shelves: [
-                for (final group in rows.layout) ...?home.groups[group],
-              ].length,
-            ),
-          );
-        }
-        return ReachTop(
-          heading: d.mobile && !d.short ? const PhoneHomeTitle() : null,
-          (context, status) => RefreshIndicator(
-            edgeOffset: status,
-            onRefresh: () async {
-              session.refresh();
-              try {
-                await session.home;
-              } on ApiFailure catch (_) {}
-            },
-            child: ListView(
-              key: const PageStorageKey('discovery'),
-              controller: scroll,
-              clipBehavior: portrait ? Clip.none : Clip.hardEdge,
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                if (status > 0) SizedBox(height: status),
-                if (d.mobile && d.short) const PhoneHomeTitle(),
-                if (home.offline)
-                  ListTile(
-                    leading: const WpGlyph(Icons.cloud_off),
-                    title: Text(context.words.clientLibraryOffline),
-                  ),
-                if (book != null)
-                  HomeHero(
-                    session,
-                    book,
-                    () => details(book),
-                    home.canRead ? () => read(book) : null,
-                    listen: home.canRead ? () => listen(book) : null,
-                    passage: home.passage,
-                    source: home.passageChapter,
-                    resume: resume,
-                    docked:
-                        d.readerChrome &&
-                        listeningBook == book.id &&
-                        MediaQuery.viewInsetsOf(context).bottom == 0,
-                  )
-                else
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(d.inset, 28, d.inset, 16),
-                    child: text(
-                      context.words.clientYourLibrary,
-                      d.couch ? 54 : 34,
-                      book: true,
-                      phone: PhoneText.page,
-                    ),
-                  ),
-                if (!session.api.isDisplay) OnTv(session),
-                for (final group in rows.layout)
-                  if (group == 'catchup' && book != null && !session.offline)
-                    CatchUp(
-                      session,
-                      home,
-                      book,
-                      notebook,
-                      ask,
-                      key: ValueKey(('catchup', book.id)),
-                    )
-                  else if (group == 'personal' && !session.offline)
-                    FutureBuilder(
-                      key: const ValueKey('personal'),
-                      future: session.personal(StyleScope.pace(context).wpm),
-                      builder: (context, snapshot) => Column(
-                        children: [
-                          if (snapshot.hasData)
-                            for (final item in snapshot.data!.entries)
-                              BookShelf(
-                                session,
-                                item.value,
-                                details,
-                                key: ValueKey(item.key),
-                                seeAll: d.couch
-                                    ? null
-                                    : () => openShelf(
-                                        context,
-                                        session,
-                                        details,
-                                        item.key,
-                                        item.value.title,
-                                      ),
-                              ),
-                        ],
-                      ),
-                    )
-                  else
-                    for (final (index, row)
-                        in (home.groups[group] ?? const <BookRow>[]).indexed)
-                      BookShelf(
-                        session,
-                        row,
-                        details,
-                        key: ValueKey((group, index)),
-                        upNext: group == 'upnext',
-                        linkJackets:
-                            (d.readerChrome && !d.short) &&
-                            row.builtIn == 'also',
-                        seeAll: group == 'recent' && !d.couch
-                            ? library
-                            : (d.readerChrome && !d.short) &&
-                                  row.builtIn == 'also'
-                            ? () => showBookGrid(
-                                context,
-                                context.words.libraryContinueReadingHeading,
-                                CoverGrid(session, row.books, details),
-                              )
-                            : null,
-                      ),
-                if (d.couch && !session.offline)
-                  PluginSurface(PluginViews(session.api, PluginSlot.home)),
-                gap(
-                  portrait
-                      ? PhoneChrome.clearanceOf(context) + 20
-                      : d.mobile
-                      ? 148
-                      : 108,
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+      (home) => LooksAgain(
+        arriving: session.offline ? null : session.arriving,
+        shown: home.titles.length,
+        look: session.lookAgain,
+        child: Builder(builder: (context) => _shelves(context, home)),
+      ),
       retry: session.refresh,
       waiting: HomeStatus(session),
       failure: (e) => e is ApiFailure && (e.libraryRejected || e.unavailable)
@@ -208,6 +69,151 @@ class DiscoveryView extends StatelessWidget {
           : Notice(humanError(e), retry: session.refresh),
     ),
   );
+
+  Widget _shelves(BuildContext context, Discovery home) {
+    final d = displayOf(context), book = home.featured;
+    final portrait = d.mobile && !d.short;
+    final rows =
+        (StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null))
+            .arranged(phone: portrait);
+    if (!home.hasBooks) {
+      StyleScope.of(context)?.settings.rememberHome(
+        const HomeShape(book: false, catchUp: false, shelves: 0),
+      );
+      return HomeStatus(session, home: home);
+    }
+    final style = StyleScope.of(context);
+    if (portrait && style != null) {
+      style.settings.rememberHome(
+        HomeShape(
+          book: book != null,
+          catchUp: rows.layout.contains('catchup'),
+          shelves: [
+            for (final group in rows.layout) ...?home.groups[group],
+          ].length,
+        ),
+      );
+    }
+    return ReachTop(
+      heading: d.mobile && !d.short ? const PhoneHomeTitle() : null,
+      (context, status) => RefreshIndicator(
+        edgeOffset: status,
+        onRefresh: () async {
+          session.refresh();
+          try {
+            await session.home;
+          } on ApiFailure catch (_) {}
+        },
+        child: ListView(
+          key: const PageStorageKey('discovery'),
+          controller: scroll,
+          clipBehavior: portrait ? Clip.none : Clip.hardEdge,
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            if (status > 0) SizedBox(height: status),
+            if (d.mobile && d.short) const PhoneHomeTitle(),
+            if (home.offline)
+              ListTile(
+                leading: const WpGlyph(Icons.cloud_off),
+                title: Text(context.words.clientLibraryOffline),
+              ),
+            if (book != null)
+              HomeHero(
+                session,
+                book,
+                () => details(book),
+                home.canRead ? () => read(book) : null,
+                listen: home.canRead ? () => listen(book) : null,
+                passage: home.passage,
+                source: home.passageChapter,
+                resume: resume,
+                docked:
+                    d.readerChrome &&
+                    listeningBook == book.id &&
+                    MediaQuery.viewInsetsOf(context).bottom == 0,
+              )
+            else
+              Padding(
+                padding: EdgeInsets.fromLTRB(d.inset, 28, d.inset, 16),
+                child: text(
+                  context.words.clientYourLibrary,
+                  d.couch ? 54 : 34,
+                  book: true,
+                  phone: PhoneText.page,
+                ),
+              ),
+            if (!session.api.isDisplay) OnTv(session),
+            for (final group in rows.layout)
+              if (group == 'catchup' && book != null && !session.offline)
+                CatchUp(
+                  session,
+                  home,
+                  book,
+                  notebook,
+                  ask,
+                  key: ValueKey(('catchup', book.id)),
+                )
+              else if (group == 'personal' && !session.offline)
+                FutureBuilder(
+                  key: const ValueKey('personal'),
+                  future: session.personal(StyleScope.pace(context).wpm),
+                  builder: (context, snapshot) => Column(
+                    children: [
+                      if (snapshot.hasData)
+                        for (final item in snapshot.data!.entries)
+                          BookShelf(
+                            session,
+                            item.value,
+                            details,
+                            key: ValueKey(item.key),
+                            seeAll: d.couch
+                                ? null
+                                : () => openShelf(
+                                    context,
+                                    session,
+                                    details,
+                                    item.key,
+                                    item.value.title,
+                                  ),
+                          ),
+                    ],
+                  ),
+                )
+              else
+                for (final (index, row)
+                    in (home.groups[group] ?? const <BookRow>[]).indexed)
+                  BookShelf(
+                    session,
+                    row,
+                    details,
+                    key: ValueKey((group, index)),
+                    upNext: group == 'upnext',
+                    linkJackets:
+                        (d.readerChrome && !d.short) && row.builtIn == 'also',
+                    seeAll: group == 'recent' && !d.couch
+                        ? library
+                        : (d.readerChrome && !d.short) && row.builtIn == 'also'
+                        ? () => showBookGrid(
+                            context,
+                            context.words.libraryContinueReadingHeading,
+                            CoverGrid(session, row.books, details),
+                          )
+                        : null,
+                  ),
+            if (d.couch && !session.offline)
+              PluginSurface(PluginViews(session.api, PluginSlot.home)),
+            gap(
+              portrait
+                  ? PhoneChrome.clearanceOf(context) + 20
+                  : d.mobile
+                  ? 148
+                  : 108,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class BookShelf extends StatefulWidget {

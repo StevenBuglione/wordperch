@@ -1,7 +1,9 @@
-use wordperch_library_api::offline::Offline as _;
+use wordperch_library_api::offline::{DOWN, Offline as _};
+mod arriving;
 mod components;
 pub(super) mod native;
 mod sources;
+pub(super) use arriving::{FirstSync, Silent, arriving, out_of_reach, unanswered};
 pub(super) use components::{connection, endpoint, present};
 pub(super) use sources::{available, borrowed_books, combined};
 use std::collections::HashSet;
@@ -191,6 +193,7 @@ pub(super) use scheduled::scheduled;
 pub(super) struct Upstream<K> {
     pub(super) source: Reader,
     pub(super) others: Vec<query::Scope>,
+    pub(super) missed: Vec<String>,
     pub(super) kavita: K,
     pub(super) key: Zeroizing<String>,
     pub(super) libraries: Vec<(String, String)>,
@@ -239,12 +242,13 @@ where
     let (reached, extra) = tokio::join!(reach(api, &kavita, reader, &key), also(kavita.clone(), key.clone()));
     match reached {
         Ok((libraries, can_download, age)) => {
-            if !libraries.is_empty() {
+            if !libraries.is_empty() && !api.silent.resting(&reader.connection, now()) {
                 refresh(api, &reader.connection, &reader.grant.id, age).await?;
             }
             let upstream = Upstream {
                 source: reader.clone(),
                 others: Vec::new(),
+                missed: Vec::new(),
                 kavita,
                 key,
                 libraries,
@@ -409,10 +413,10 @@ fn synced_lately(last: &SyncState, outdated: bool, now: i64) -> bool {
     let Some(failure) = &last.failure else {
         return false;
     };
-    let wait = if failure == STOPPED_BY_OWNER {
-        FRESH_SECONDS
-    } else {
-        RETRY_SECONDS
+    let wait = match failure.as_str() {
+        STOPPED_BY_OWNER => FRESH_SECONDS,
+        code if DOWN.contains(&code) => return false,
+        _ => RETRY_SECONDS,
     };
     now - last.started_at < wait
 }
