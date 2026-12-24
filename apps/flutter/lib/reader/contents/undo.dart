@@ -16,6 +16,7 @@ class UndoDelete {
   Future<void> Function()? _finish;
   VoidCallback? _hide;
   Timer? _timer;
+  final room = ValueNotifier<double>(0);
 
   void offer(
     BuildContext context,
@@ -33,11 +34,12 @@ class UndoDelete {
         if (page.mounted) toast(page, humanError(e));
       }
     };
-    _timer = Timer(stay, settle);
+    _timer = Timer(stay, _passed);
     _hide = showGlassNotice(
       context,
       label,
       stay: stay,
+      foot: room,
       action: (
         label: context.words.voiceUndo,
         tap: () {
@@ -55,6 +57,12 @@ class UndoDelete {
     _hide = null;
   }
 
+  void _passed() {
+    final finish = _finish;
+    _forget();
+    if (finish != null) unawaited(finish());
+  }
+
   void settle() {
     final finish = _finish, hide = _hide;
     if (finish == null) return;
@@ -66,5 +74,6 @@ class UndoDelete {
   void dispose() {
     settle();
     _life.dispose();
+    room.dispose();
   }
 }

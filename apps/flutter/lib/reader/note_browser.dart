@@ -6,6 +6,7 @@ import '../data/api.dart';
 import '../kit.dart';
 import '../ui/glass_menu.dart';
 import '../ui/hint_ink.dart';
+import '../ui/menu_look.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -258,7 +259,7 @@ class NoteBrowser extends StatelessWidget {
         context,
         dismiss: context.words.commonClose,
         origin: AlignmentDirectional.topCenter,
-        width: 288,
+        width: MenuLook.widthOf(context),
         builder: (_) => choices,
       );
     } else {

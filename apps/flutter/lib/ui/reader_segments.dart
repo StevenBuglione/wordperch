@@ -155,8 +155,8 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
                                         vertical: 7,
                                       ),
                                       alignment: Alignment.center,
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
+                                      child: _Fitted(
+                                        phone: phone,
                                         child: text(
                                           widget.values[key]!,
                                           widget.prominent
@@ -192,6 +192,20 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
         ),
       ),
     );
+  }
+}
+
+class _Fitted extends StatelessWidget {
+  const _Fitted({required this.phone, required this.child});
+  final bool phone;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final fitted = FittedBox(fit: BoxFit.scaleDown, child: child);
+    return phone
+        ? MediaQuery.withClampedTextScaling(maxScaleFactor: 1.6, child: fitted)
+        : fitted;
   }
 }
 

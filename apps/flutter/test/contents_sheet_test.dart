@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/bookmarks.dart';
 import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/reader/annotation_editor.dart';
+import 'package:wordperch_playground/reader/contents/panel.dart';
 import 'package:wordperch_playground/reader/contents/rows.dart';
 import 'package:wordperch_playground/reader/contents/sheet.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
+import 'package:wordperch_playground/ui/glass_surface.dart';
 
 import 'support/phone_tour.dart';
 
@@ -56,6 +58,7 @@ Future<void> _read(
   WidgetTester tester,
   Future<void> Function(_Reading read) body, {
   SampleNovel? novel,
+  int many = 0,
 }) async {
   final deleted = <String>[];
   final book = novel ?? SampleNovel();
@@ -85,6 +88,23 @@ Future<void> _read(
         tour.api,
         'test',
       ).add('h', far.length ~/ 2, far);
+      final chapters = [
+        ...'abcdefghij'.split(''),
+        for (var i = 10; i < many; i++) 'c$i',
+      ];
+      for (var i = 0; i < many; i++) {
+        final words = book.text(book.titles[i]);
+        await Bookmarks(tour.api, 'test').add(chapters[i], 90, words);
+        await tour.session.notes.create(
+          'test',
+          href: chapters[i],
+          text: words,
+          start: 120,
+          end: 170,
+          body: '',
+          chapter: i + 1,
+        );
+      }
       await tour.show(
         ReadingPage(
           tour.session,
@@ -323,5 +343,71 @@ void main() {
       expect((read.r.section, read.r.offset), (1, middle));
       expect('${read.r.numbered.number}', page);
     });
+  });
+
+  testWidgets('Each part ends clear of the sheet, alone and below a notice', (
+    tester,
+  ) async {
+    final novel = SampleNovel.long();
+    await _read(
+      tester,
+      (read) async {
+        await read.contents();
+        final screen = tester.getRect(find.byType(ReadingPage));
+        final sheet = tester.getRect(find.byType(ReadingPanel));
+        for (final tab in ContentsTab.values) {
+          if (tab != ContentsTab.contents) {
+            await read.tour.tap(
+              tab == ContentsTab.bookmarks ? 'Bookmarks' : 'Highlights',
+            );
+          }
+          final rows = tab == ContentsTab.contents
+              ? find.byType(ChapterRow)
+              : find.byType(PlaceRow);
+          Future<void> toEnd() async {
+            for (var i = 0; i < 4; i++) {
+              final list = tester
+                  .state<ScrollableState>(
+                    find.ancestor(
+                      of: rows.first,
+                      matching: find.byType(Scrollable),
+                    ),
+                  )
+                  .position;
+              list.jumpTo(list.maxScrollExtent);
+              await read.tour.settle(3);
+            }
+          }
+
+          await toEnd();
+          final last = tester.getRect(rows.last);
+          expect(last.bottom, lessThanOrEqualTo(screen.bottom - 34));
+          if (tab == ContentsTab.contents) continue;
+          await read.hold(
+            tester
+                .widget<PlaceRow>(find.byType(PlaceRow).last)
+                .entry
+                .quote
+                .substring(0, 12),
+          );
+          await read.tour.tap('Delete');
+          await read.tour.settle(12);
+          await toEnd();
+          final notice = tester.getRect(
+            find.ancestor(
+              of: find.textContaining(' deleted'),
+              matching: find.byType(GlassSurface),
+            ),
+          );
+          final end = tester.getRect(find.byType(PlaceRow).last).bottom;
+          expect(notice.bottom, lessThan(sheet.bottom - 8 - 16));
+          expect(end, lessThan(notice.top));
+          await read.tour.tap('Undo');
+          await read.tour.settle(12);
+        }
+      },
+      novel: novel,
+      many: 14,
+    );
   });
 }

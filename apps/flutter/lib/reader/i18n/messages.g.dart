@@ -2167,6 +2167,7 @@ class ReaderStrings {
   String get libraryMenuGivenBack => _language == 'es' ? "Devuelto." : kDebugMode && _language == 'en-XA' ? "⟦Ĝîʋéñ ƀåçķ. ŏñé⟧" : "Given back.";
   String get libraryMenuHiddenHome => _language == 'es' ? "Oculto de Inicio. Sigue en tu biblioteca." : kDebugMode && _language == 'en-XA' ? "⟦Ĥîđđéñ ƒŕöɱ Ĥöɱé. Îţ šţåýš îñ ýöûŕ ļîƀŕåŕý. ŏñé ţŵŏ ţĥŕéé⟧" : "Hidden from Home. It stays in your library.";
   String get libraryMenuHideHome => _language == 'es' ? "Ocultar de Inicio" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîđé ƒŕöɱ Ĥöɱé ŏñé⟧" : "Hide from Home";
+  String get libraryMenuKeepPrivate => _language == 'es' ? "Mantener privado" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ þŕîʋåţé ŏñé⟧" : "Keep private";
   String get libraryMenuKeepWriting => _language == 'es' ? "Seguir escribiendo" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ŵŕîţîñĝ ŏñé⟧" : "Keep writing";
   String libraryMenuKeeping(Object? v1) => _language == 'es' ? "Guardando en este dispositivo, $v1 %" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþîñĝ öñ ţĥîš đéʋîçé, $v1% ŏñé ţŵŏ⟧" : "Keeping on this device, $v1%";
   String get libraryMenuLend => _language == 'es' ? "Prestar" : kDebugMode && _language == 'en-XA' ? "⟦Ļéñđ ŏ⟧" : "Lend";
@@ -2897,6 +2898,7 @@ class ReaderStrings {
   String get notesHighlightsAcross => _language == 'es' ? "En todos tus libros" : kDebugMode && _language == 'en-XA' ? "⟦Åçŕöšš ýöûŕ ƀööķš ŏñé ţ⟧" : "Across your books";
   String get notesHighlightsAllTags => _language == 'es' ? "Todas las etiquetas" : kDebugMode && _language == 'en-XA' ? "⟦Åļļ ţåĝš ŏñ⟧" : "All tags";
   String get notesHighlightsAnyTime => _language == 'es' ? "Cualquier fecha" : kDebugMode && _language == 'en-XA' ? "⟦Åñý ţîɱé ŏñ⟧" : "Any time";
+  String get notesHighlightsBook => _language == 'es' ? "Libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ ŏ⟧" : "Book";
   String notesHighlightsBooks(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 libro" : "$v1 libros") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ƀööķ ŏñ⟧" : "⟦$v1 ƀööķš ŏñ⟧") : (count == 1 ? "$v1 book" : "$v1 books");
   String get notesHighlightsCopied => _language == 'es' ? "Resaltados copiados." : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţš çöþîéđ. ŏñé ţ⟧" : "Highlights copied.";
   String notesHighlightsCount(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 resaltado" : "$v1 resaltados") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ĥîĝĥļîĝĥţ ŏñé⟧" : "⟦$v1 ĥîĝĥļîĝĥţš ŏñé⟧") : (count == 1 ? "$v1 highlight" : "$v1 highlights");
@@ -2925,8 +2927,10 @@ class ReaderStrings {
   String get notesHighlightsSheetBook => _language == 'es' ? "Libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ ŏ⟧" : "Book";
   String get notesHighlightsSheetTag => _language == 'es' ? "Etiqueta" : kDebugMode && _language == 'en-XA' ? "⟦Ţåĝ ŏ⟧" : "Tag";
   String get notesHighlightsSheetWhen => _language == 'es' ? "Cuándo" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéñ ŏ⟧" : "When";
+  String get notesHighlightsTag => _language == 'es' ? "Etiqueta" : kDebugMode && _language == 'en-XA' ? "⟦Ţåĝ ŏ⟧" : "Tag";
   String notesHighlightsTagged(Object? v1) => _language == 'es' ? "Mostrar resaltados con la etiqueta $v1" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ ĥîĝĥļîĝĥţš ţåĝĝéđ $v1 ŏñé ţŵŏ⟧" : "Show highlights tagged $v1";
   String get notesHighlightsWaiting => _language == 'es' ? "Esperando su lugar en un libro que cambió" : kDebugMode && _language == 'en-XA' ? "⟦Ŵåîţîñĝ ƒöŕ îţš þļåçé îñ å çĥåñĝéđ ƀööķ ŏñé ţŵŏ ţĥŕé⟧" : "Waiting for its place in a changed book";
+  String get notesHighlightsWhen => _language == 'es' ? "Cuándo" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéñ ŏ⟧" : "When";
   String get notesHistory => _language == 'es' ? "Historial de la nota" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţé ĥîšţöŕý ŏñé⟧" : "Note history";
   String get notesHistoryChanged => _language == 'es' ? "Esta nota cambió en otro dispositivo. Este es su historial actual." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ñöţé çĥåñĝéđ öñ åñöţĥéŕ đéʋîçé. Ĥéŕé îš îţš ĥîšţöŕý ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "This note changed on another device. Here is its history now.";
   String get notesHistoryCurrent => _language == 'es' ? "Actual" : kDebugMode && _language == 'en-XA' ? "⟦Çûŕŕéñţ ŏñ⟧" : "Current";
