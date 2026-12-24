@@ -8,7 +8,7 @@ use wordperch_backup_storage_api::{Failure as StorageFailure, Place, Storage};
 use wordperch_contract::types::{
     MarketplaceGet, PluginChange, PluginChangeHow, PluginDeveloper, PluginInfo, PluginUpdate, PluginUpdateKind,
 };
-use wordperch_plugins_api::host::{Inspected, Plugged, PluginPlayer, PluginSpeaker, VoiceFormat};
+use wordperch_plugins_api::host::{Inspected, NextChange, Plugged, PluginPlayer, PluginSpeaker, VoiceFormat};
 use wordperch_plugins_api::library::{Caller, Library};
 use wordperch_plugins_api::market::{Changed, Connector, Decision, Offers, Setup, ShelfSource};
 use wordperch_plugins_api::registry::Gate;
@@ -112,6 +112,14 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
     #[inline]
     fn watch(&self) {
         Self::watch(self);
+    }
+
+    fn next_change(&self, seen: Option<u64>) -> NextChange {
+        let mut changes = self.changes();
+        Box::pin(async move {
+            let next = changes.wait_for(|generation| Some(*generation) != seen).await;
+            next.ok().map(|generation| *generation)
+        })
     }
 
     #[inline]
