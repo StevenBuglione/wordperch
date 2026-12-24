@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/text_anchor.dart';
+import '../domain/writing_direction.dart';
 import 'chapter_style.dart';
 import 'hyphenation.dart';
 import 'page_shape.dart';
@@ -128,6 +129,9 @@ class PageLayout {
     return false;
   }
 
+  late final direction = WritingDirection.rightToLeft(source)
+      ? TextDirection.rtl
+      : TextDirection.ltr;
   bool get counted => _breaks.last == source.length;
   List<int> get starts => List.unmodifiable(_breaks.take(count));
   int get count => math.max(1, _breaks.length - 1);
@@ -298,7 +302,7 @@ class PageLayout {
       TextPainter(
         text: visual?.span ?? span(start, end),
         textAlign: alignment,
-        textDirection: TextDirection.ltr,
+        textDirection: direction,
         textScaler: scaler,
         strutStyle: shape == null ? null : drawnLines,
       )..layout(maxWidth: math.max(1, size.width - 1));
