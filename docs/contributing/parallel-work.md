@@ -95,6 +95,22 @@ tools/dev/remote run builder -- tools/dev/flutter-review check
 - **Credentials stay at home.** Don't put Kavita keys, provider credentials or household files on a builder.
 - **Room to build.** `run` refuses a machine whose home has less than `min_free_gb` free (25 GB by default). A build keeps several gigabytes of Rust, Flutter and Gradle caches, and a full disk breaks whatever else the machine runs.
 
+### Limits on a builder
+
+A single test that never stops asking for memory once made a builder unreachable for everyone. So on Linux `tools/dev/remote` runs every job, tests included, under limits that systemd enforces:
+
+- **One job** gets at most 60% of the machine's memory and no swap. Set `job_memory` in the inventory to change it.
+- **All WordPerch jobs together** get at most 85%, so the machine always keeps enough to answer you.
+- **Time.** A job is stopped after three hours. Set `job_minutes` to change it.
+
+At the memory limit, the kernel stops the largest process, which is normally the runaway test. That can take a few minutes, and `tools/dev/cargo` then tries the test once more with the standard compiler. The rest of the job carries on, that test fails, and the output ends with `Stopped at the memory limit`. A machine that can't set these limits refuses the job. It needs systemd 253 or later and a user session. A Mac has no systemd, so its jobs run without them.
+
+A run on your own computer doesn't go through `remote`. Limit a test you don't trust yet yourself:
+
+```bash
+systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 timeout 150 tools/dev/cargo test -p <crate>
+```
+
 ### Add a Linux builder
 
 1. Authorize your SSH key for an account on the machine, and add it to the inventory without the `build` role.
