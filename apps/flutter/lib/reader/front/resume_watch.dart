@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../ui/top_row.dart';
 import '../library_session.dart';
+import '../navigation.dart';
 import '../portrait_dock.dart';
 
 class ResumeWatch extends StatefulWidget {
@@ -20,7 +21,14 @@ class ResumeWatch extends StatefulWidget {
 class _ResumeWatchState extends State<ResumeWatch> {
   ScrollPosition? _scroll;
   Animation<double>? _cover;
-  bool _fronted = true, _asked = false;
+  ValueNotifier<Route<dynamic>?>? _front;
+  ModalRoute<dynamic>? _page;
+  bool _seen = true, _asked = false;
+
+  bool get _fronted {
+    final front = _front?.value;
+    return _seen && (_page == null || front == null || front == _page);
+  }
 
   @override
   void didChangeDependencies() {
@@ -36,8 +44,15 @@ class _ResumeWatchState extends State<ResumeWatch> {
       _cover?.removeListener(_look);
       _cover = cover?..addListener(_look);
     }
-    _fronted =
-        TickerMode.valuesOf(context).enabled && (route?.isCurrent ?? true);
+    final front = route == null
+        ? null
+        : ReaderNavigation.of(context)?.frontPage;
+    if (front != _front) {
+      _front?.removeListener(_look);
+      _front = front?..addListener(_look);
+    }
+    _page = route;
+    _seen = TickerMode.valuesOf(context).enabled;
     _look();
   }
 
@@ -51,6 +66,7 @@ class _ResumeWatchState extends State<ResumeWatch> {
   void dispose() {
     _scroll?.removeListener(_look);
     _cover?.removeListener(_look);
+    _front?.removeListener(_look);
     final shown = widget.session.resumeShown, book = widget.book;
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (shown.value == book) shown.value = null;
