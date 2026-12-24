@@ -49,6 +49,23 @@ def older_notes(page):
     page.wait_for_timeout(600)
 
 
+def scroll_to(page, target):
+    """Scroll down until [target] shows, clear of a phone's bottom bar unless the page ends there. Flutter describes only
+    what is on screen and just past it."""
+    size = page.viewport_size
+    page.mouse.move(size["width"] / 2, size["height"] / 2)
+    before = None
+    for _ in range(40):
+        box = target.bounding_box() if target.count() else None
+        shown = box and box["y"] >= 0 and box["y"] + box["height"] <= size["height"]
+        if shown and (box == before or box["y"] + box["height"] <= size["height"] * .85):
+            return target
+        before = box
+        page.mouse.wheel(0, size["height"] * .3)
+        page.wait_for_timeout(250)
+    raise AssertionError("Scrolling down never showed it.")
+
+
 def expect_no_composer(page):
     """Without an AI account, a phone offers to connect one where the message box would be."""
     expect(button(page, "Connect an AI account")).to_be_visible()

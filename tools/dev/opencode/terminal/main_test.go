@@ -41,7 +41,7 @@ func TestMain(m *testing.M) {
 func description() Description {
 	return Description{
 		Version:  "9.9.9",
-		Keys:     map[string]string{"start": "/voice live\r", "stop": "/voice stop\r", "talkOver": "/voice duplex on\r"},
+		Keys:     map[string]string{"start": "/voice live\r", "stop": "\x1b", "talkOver": "/voice duplex on\r"},
 		Status:   Status{Command: "wordperch-status", State: "/agent_state", Version: "/version", Asking: "/tool_confirmation_pending", Transcript: "/transcript_path"},
 		Phrases:  Phrases{Started: []string{"Started voice chat"}, Stopped: []string{"Stopped voice chat"}, Refused: []string{"Live mode isn't available in this session."}},
 		Record:   []string{"parec"},
@@ -269,7 +269,6 @@ func TestAWholeConversationGoesThroughTheTerminal(t *testing.T) {
 		t.Fatalf("transcript %q", lines)
 	}
 	c.send(Order{Do: "press", Key: "stop"})
-	c.until("the end of voice", func(e Event) bool { return e.Event == "voice" && !e.On })
 	for _, e := range c.all {
 		if strings.Contains(e.Line+strings.Join(e.Arguments, ""), "reader@example.com") {
 			t.Fatal("the reader's address left the container")
@@ -281,7 +280,7 @@ func TestAWholeConversationGoesThroughTheTerminal(t *testing.T) {
 	for _, one := range c.logged("typed") {
 		typed = append(typed, one["text"])
 	}
-	if !slices.Equal(typed, []any{"/voice live", "/voice stop"}) {
+	if !slices.Equal(typed, []any{"/voice live"}) {
 		t.Fatalf("typed %q", typed)
 	}
 	if len(c.logged("shell")) != 0 {
@@ -289,6 +288,33 @@ func TestAWholeConversationGoesThroughTheTerminal(t *testing.T) {
 	}
 	if len(c.logged("quit")) != 1 || c.run.ProcessState.ExitCode() != 0 {
 		t.Fatal("the program was not asked to quit")
+	}
+}
+
+// Enter takes the first line of a prompt, which allows what the program asks for. So a stop types none, whoever sends it.
+func TestAStopNeverApprovesAShellCommandTheProgramAsksFor(t *testing.T) {
+	t.Parallel()
+	for name, ends := range map[string]func(*call){
+		"stopped by WordPerch": func(c *call) { c.send(Order{Do: "press", Key: "stop"}) },
+		"closed by WordPerch":  func(*call) {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := dial(t, "asks", description())
+			c.until("idle state", func(e Event) bool { return e.State == "idle" })
+			c.send(Order{Do: "press", Key: "start"})
+			c.until("voice", func(e Event) bool { return e.Event == "voice" && e.On })
+			c.wrote("asked", 1)
+			ends(c)
+			c.in.Close()
+			<-c.gone
+			if approved := c.logged("approved"); len(approved) != 0 {
+				t.Fatal("the shell command was approved")
+			}
+			if len(c.logged("declined")) != 1 || len(c.logged("quit")) != 1 {
+				t.Fatal("the prompt was not declined before the program was told to quit")
+			}
+		})
 	}
 }
 

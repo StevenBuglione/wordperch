@@ -406,7 +406,7 @@ On December 22, 2026 the owner decided that WordPerch may start Antigravity's vo
 
 | What WordPerch does | Why it's needed |
 | --- | --- |
-| Types `/voice live` and `/voice stop` into the terminal. No other text can be typed. | No other interface starts voice. |
+| Types `/voice live` into the terminal, and Escape to stop. No other text can be typed. | No other interface starts voice. |
 | Answers the color page and the terms page with Enter and arrow keys, as the owner chose in the app | No setting answers them, and nobody can reach the terminal. |
 | Reads the terminal's progress signal and three exact phrases from the screen | The documented status line doesn't say whether voice is on. |
 | Stands in for `parec` and `paplay`, so the sound comes from the reader's phone | The container has no sound card. |
@@ -417,6 +417,8 @@ On December 22, 2026 the owner decided that WordPerch may start Antigravity's vo
 These parts use documented interfaces: the settings file, the status line, `AGY_CLI_OSC94`, MCP servers, permission rules and `GEMINI.md`. In its interactive mode the program has no switch to turn off telemetry for one run, as it has for ACP. The container's egress list leaves out the telemetry host.
 
 **Tools.** The interactive session gets the same WordPerch address, token, permission rules and book as a chat turn. `read_passage` gives it the passage on the reader's screen, so no book text is typed into the terminal. Offline, the signed-out program connected to the tools and listed them in interactive mode. Whether it calls them while talking is unproven.
+
+**Stopping never approves anything.** The program's permission prompts start on "Yes", so Enter allows whatever is asked for. On December 24, 2026 the real 1.5.29 was given a prompt for a shell command in a sandbox, with no network and an invented sign-in. Typing `/voice stop` and Enter approved it. Escape cancelled it, and the program then ended when it was told to quit. So the server replaces the plugin's `stop` key with Escape before the helper reads it, and drops every key but `start` that holds Enter. This also protects a program image built before the change. Two tests hold it: `no_key_after_the_start_can_confirm_what_the_program_asks` for the keys, and `TestAStopNeverApprovesAShellCommandTheProgramAsksFor` for a prompt that is open while the call ends.
 
 **What a new version could break.** The command, the two first pages, the three phrases, the status line's field names, the transcript's fields and the sound tools' names. The plugin accepts only the pinned version. If the program doesn't answer within 10 seconds, the conversation ends with a plain message.
 
