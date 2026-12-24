@@ -153,6 +153,7 @@ class _PendingAnswerState extends State<_PendingAnswer> {
                     : d.panelLayout
                     ? 19
                     : 17,
+                arriving: true,
               ),
           ],
         );

@@ -3227,10 +3227,6 @@
     "en": "%1$s can’t read these",
     "es": "%1$s no puede leerlos"
   },
-  "composerAllFrom": {
-    "en": "All %2$s from %1$s",
-    "es": "Los %1$s de %2$s"
-  },
   "composerGoesTo": {
     "en": "Your voice and this passage go to %1$s",
     "es": "Tu voz y este pasaje se envían a %1$s"
@@ -5294,5 +5290,65 @@
   "focusTurnEnd": {
     "en": "The End",
     "es": "Fin"
+  },
+  "aiChatsNoAnswer": {
+    "en": "No answer yet",
+    "es": "Aún sin respuesta"
+  },
+  "aiChatsCard": {
+    "en": "A picture card",
+    "es": "Una tarjeta con imagen"
+  },
+  "composerMoreFrom": {
+    "en": "More from %1$s",
+    "es": "Más de %1$s"
+  },
+  "composerSourcesMore": {
+    "en": "%1$s more",
+    "es": "%1$s más"
+  },
+  "composerSourcesFewer": {
+    "en": "Show fewer",
+    "es": "Mostrar menos"
+  },
+  "modelPicks": {
+    "en": "Picks a model for you",
+    "es": "Elige un modelo por ti"
+  },
+  "modelQuick": {
+    "en": "Quick answers",
+    "es": "Respuestas rápidas"
+  },
+  "modelQuickEveryday": {
+    "en": "Quick, for everyday questions",
+    "es": "Rápido, para preguntas del día a día"
+  },
+  "modelEveryday": {
+    "en": "For everyday questions",
+    "es": "Para preguntas del día a día"
+  },
+  "modelThorough": {
+    "en": "Thorough, for harder questions",
+    "es": "A fondo, para preguntas difíciles"
+  },
+  "modelThoroughEveryday": {
+    "en": "Thorough, for everyday and harder questions",
+    "es": "A fondo, para preguntas del día a día y difíciles"
+  },
+  "modelOlder": {
+    "en": "An older model",
+    "es": "Un modelo anterior"
+  },
+  "modelHeavy": {
+    "en": "Uses more of your plan",
+    "es": "Usa más de tu plan"
+  },
+  "modelPaid": {
+    "en": "You pay for each answer",
+    "es": "Pagas cada respuesta"
+  },
+  "modelFree": {
+    "en": "Free",
+    "es": "Gratis"
   }
 }

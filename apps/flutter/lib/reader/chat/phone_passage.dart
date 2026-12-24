@@ -287,19 +287,22 @@ class PhoneAttribution extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
     final linked = quote != null && quote!.trim().isNotEmpty;
-    final color = linked ? GlassSurface.selection(context) : tone.secondary;
+    final calm = displayOf(context).mobile;
+    final color = linked && !calm
+        ? GlassSurface.selection(context)
+        : tone.secondary;
     final line = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        WpGlyph(Icons.menu_book_outlined, size: 17, color: color),
+        WpGlyph(Icons.menu_book_outlined, size: calm ? 18 : 17, color: color),
         gap(7),
         Flexible(
           child: text(
             label,
-            14,
+            calm ? 16 : 14,
             lines: 2,
-            weight: FontWeight.w500,
-            color: color,
+            weight: calm ? null : FontWeight.w500,
+            color: calm && linked ? tone.ink : color,
           ),
         ),
         if (linked) ...[

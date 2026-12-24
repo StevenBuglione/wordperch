@@ -85,7 +85,7 @@ class ChatLine extends StatelessWidget {
     if (chat.draft case final draft?)
       '${context.words.aiChatsDraft}, $draft'
     else
-      ?chat.said,
+      ?chatSaid(context, chat),
     if (chat.books.isNotEmpty) bookLine(context, chat.books),
     chatTime(context, chat.at, now),
   ].join(', ');
@@ -114,7 +114,8 @@ class ChatLine extends StatelessWidget {
             book: true,
           )
         : FoundWords(
-            chat.found ?? gist(chat.said ?? '', limit: leading ? 78 : 96),
+            chat.found ??
+                gist(chatSaid(context, chat) ?? '', limit: leading ? 78 : 96),
             words,
             size: leading
                 ? 18
