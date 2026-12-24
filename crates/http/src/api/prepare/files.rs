@@ -39,6 +39,18 @@ impl Dirs {
     }
 }
 
+pub(in crate::api) fn absent(path: &Path) -> std::io::Result<()> {
+    let gone = if is_file(path) {
+        fs::remove_file(path)
+    } else {
+        fs::remove_dir_all(path)
+    };
+    match gone {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        Ok(()) | Err(_) => Ok(()),
+    }
+}
+
 pub(in crate::api) fn is_file(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_file())
 }

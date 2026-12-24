@@ -192,6 +192,15 @@ pub struct Forgotten {
 }
 
 #[derive(Debug, Clone, Copy)]
+pub struct Leaving<'a> {
+    pub digest: &'a str,
+    pub books: &'a [String],
+    pub file: bool,
+}
+
+pub type Clear<'a, D> = dyn Fn(&<D as Db>::Conn, Leaving<'_>) -> Result<(), <D as Db>::Failure> + 'a;
+
+#[derive(Debug, Clone, Copy)]
 pub struct Edit<'a> {
     pub entry: &'a str,
     pub field: &'a str,
@@ -246,7 +255,7 @@ pub trait Adding<D: Db> {
     fn own_sections(db: &D::Conn, reader: &str) -> Result<Vec<LibrarySection>, D::Failure>;
     fn forget(db: &D::Conn, reader: &str, now: i64) -> Result<Option<Forgotten>, D::Failure>;
     fn kept(db: &D::Conn) -> Result<HashSet<String>, D::Failure>;
-    fn tidy(store: &D::Store, places: &Places, now: i64) -> Result<usize, D::Failure>;
+    fn tidy(store: &D::Store, places: &Places, now: i64, clear: &Clear<'_, D>) -> Result<usize, D::Failure>;
     fn details(db: &D::Conn, entry: &str) -> Result<Details, D::Failure>;
     fn metadata(db: &D::Conn, entry: &str) -> Result<Option<Metadata>, D::Failure>;
     fn edit(db: &D::Conn, edit: Edit<'_>) -> Result<(), D::Failure>;

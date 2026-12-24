@@ -94,26 +94,197 @@ async fn a_removed_book_added_again_is_the_same_book() {
     assert_eq!(home.titles(&home.bea).await, ["The Lamp Road"]);
 }
 
+impl Home {
+    async fn open(&self, who: &str, item: &Value) -> Value {
+        let path = format!("books/{}/prepare", text(&item["book"], "id"));
+        let opened = self.ask(who, "POST", &path, json!({})).await;
+        assert_eq!(opened.status, 200, "{}", opened.body);
+        opened.body
+    }
+
+    fn words(&self, words: &str) -> i64 {
+        self.house.count(&format!(
+            "SELECT count(*) FROM reading_resource WHERE text LIKE '%{words}%'"
+        ))
+    }
+
+    fn leftovers(&self) -> Vec<std::path::PathBuf> {
+        let dirs = &self.house.server.prepare.dirs;
+        let digest = digest(&lantern());
+        [dirs.converted(&digest), dirs.pages(&digest)].into()
+    }
+
+    fn leave_behind(&self) {
+        let [converted, pages] = self.leftovers().try_into().unwrap();
+        std::fs::create_dir_all(converted.parent().unwrap()).unwrap();
+        std::fs::write(&converted, "converted").unwrap();
+        std::fs::create_dir_all(pages.join("src")).unwrap();
+        std::fs::write(pages.join("src/1.xhtml"), "page").unwrap();
+    }
+
+    fn wall(&self) -> usize {
+        let Ok(walls) = std::fs::read_dir(self.house.server.config.assets.join("showcase")) else {
+            return 0;
+        };
+        walls
+            .flat_map(|wall| std::fs::read_dir(wall.unwrap().path()).unwrap())
+            .filter(|kept| {
+                kept.as_ref()
+                    .unwrap()
+                    .path()
+                    .extension()
+                    .is_some_and(|kind| kind == "img")
+            })
+            .count()
+    }
+
+    async fn sees_the_cover(&self, path: &str) {
+        assert_eq!(self.titles(&self.carl).await, ["The Lantern Road"]);
+        let cover = self.ask(&self.carl, "GET", path, Value::Null).await;
+        assert_eq!(cover.status, 200, "{}", cover.body);
+    }
+
+    fn uploads(&self) -> usize {
+        std::fs::read_dir(self.house.server.places().adding).map_or(0, Iterator::count)
+    }
+}
+
 #[tokio::test]
-async fn a_removed_books_file_goes_a_day_later_unless_someone_has_it() {
+async fn a_removed_books_file_and_text_go_at_once_unless_someone_has_it() {
     let home = Home::new().await;
     let hers = home.add(&home.bea, "road.epub", &lantern()).await;
     let his = home.add(&home.carl, "road.epub", &lantern()).await;
-    assert_eq!(home.originals(), 1);
+    home.open(&home.bea, &hers).await;
+    home.open(&home.carl, &his).await;
+    home.leave_behind();
     home.remove(&home.bea, &hers).await;
-    let due = "UPDATE added_leftover SET due_at=0";
-    home.house.db.execute(due, []).unwrap();
-    tidy(&home.house.server).await;
     assert_eq!(home.originals(), 1, "carl still reads it");
+    assert!(home.leftovers().iter().all(|left| left.exists()));
+    assert_eq!(home.titles(&home.carl).await, ["The Lantern Road"]);
+    home.open(&home.carl, &his).await;
     home.remove(&home.carl, &his).await;
+    assert_eq!(home.originals(), 0);
+    assert_eq!(home.words("lamp"), 0);
+    assert!(!home.leftovers().iter().any(|left| left.exists()));
+    assert_eq!(home.house.count("SELECT count(*) FROM added_leftover"), 0);
+}
+
+#[tokio::test]
+async fn the_place_and_the_text_come_back_with_the_same_file() {
+    let home = Home::new().await;
+    let item = home.add(&home.bea, "road.epub", &lantern()).await;
+    let first = home.open(&home.bea, &item).await;
+    let edition = text(&first, "editionId");
+    let measure = "SELECT SUM(LENGTH(text)) FROM reading_resource";
+    let (before, length) = (home.words("lamp"), home.house.count(measure));
+    assert!(before > 0);
+    home.house
+        .db
+        .execute(
+            "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision)
+             SELECT ?1,edition_id,href,7,1 FROM reading_resource WHERE edition_id=?2 AND text<>'' LIMIT 1",
+            [&home.id("bea"), edition],
+        )
+        .unwrap();
+    home.remove(&home.bea, &item).await;
+    assert_eq!((home.originals(), home.words("lamp")), (0, 0));
+    assert_eq!(home.house.count(measure), length, "places keep their measure");
+    let again = home.add(&home.bea, "road.epub", &lantern()).await;
+    let opened = home.open(&home.bea, &again).await;
+    assert_eq!(opened["editionId"], first["editionId"]);
+    assert_eq!(home.words("lamp"), before);
+    assert_eq!(
+        home.house
+            .count("SELECT count(*) FROM reading_checkpoint WHERE utf16_offset=7"),
+        1
+    );
+    assert!(home.house.count("SELECT count(*) FROM reading_block") > 0);
+}
+
+#[tokio::test]
+async fn an_interrupted_removal_is_finished_later() {
+    let home = Home::new().await;
+    let item = home.add(&home.bea, "road.epub", &lantern()).await;
+    home.open(&home.bea, &item).await;
+    home.leave_behind();
+    let file = home
+        .house
+        .server
+        .places()
+        .originals
+        .join(format!("{}.epub", digest(&lantern())));
+    let bytes = std::fs::read(&file).unwrap();
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    home.remove(&home.bea, &item).await;
+    assert_eq!(home.house.count("SELECT count(*) FROM added_leftover"), 1);
+    assert!(home.words("lamp") > 0, "one step, all or nothing");
+    std::fs::remove_dir(&file).unwrap();
+    std::fs::write(&file, bytes).unwrap();
     tidy(&home.house.server).await;
-    assert_eq!(home.originals(), 1, "a day to change one's mind");
-    home.house.db.execute(due, []).unwrap();
-    for who in [&home.bea, &home.carl] {
-        assert_eq!(home.titles(who).await, Vec::<String>::new());
-    }
+    assert_eq!((home.originals(), home.words("lamp")), (0, 0));
+    assert_eq!(home.house.count("SELECT count(*) FROM added_leftover"), 0);
+}
+
+#[tokio::test]
+async fn a_file_that_came_back_while_its_book_was_removed_goes_too() {
+    let home = Home::new().await;
+    let item = home.add(&home.bea, "road.epub", &lantern()).await;
+    home.open(&home.bea, &item).await;
+    home.remove(&home.bea, &item).await;
+    let file = home
+        .house
+        .server
+        .places()
+        .originals
+        .join(format!("{}.epub", digest(&lantern())));
+    std::fs::write(&file, lantern()).unwrap();
+    home.house
+        .db
+        .execute("UPDATE offline_original SET evicted_at=NULL", [])
+        .unwrap();
     tidy(&home.house.server).await;
     assert_eq!(home.originals(), 0);
+}
+
+#[tokio::test]
+async fn a_stopped_or_refused_upload_leaves_nothing() {
+    let home = Home::new().await;
+    let open = home.announce(&home.bea, "road.epub", &lantern()).await.body;
+    home.part(&home.bea, text(&open, "id"), 0, &lantern()[..100]).await;
+    assert_eq!(home.uploads(), 1);
+    home.remove(&home.bea, &open).await;
+    assert_eq!(home.uploads(), 0);
+    let refused = home.add(&home.bea, "noise.epub", b"not a book at all").await;
+    assert_eq!(refused["state"], "failed", "{refused}");
+    assert_eq!((home.uploads(), home.originals()), (0, 0));
+}
+
+#[tokio::test]
+async fn a_private_or_removed_cover_is_not_on_the_sign_in_page() {
+    let home = Home::new().await;
+    home.house
+        .db
+        .execute(
+            "INSERT OR REPLACE INTO server_setting(name,value) VALUES('sign_in_covers','true')",
+            [],
+        )
+        .unwrap();
+    let bytes = book::illustrated("<dc:title>The Lantern Road</dc:title>", "The lamp is lit at dusk.");
+    let item = home.add(&home.bea, "road.epub", &bytes).await;
+    let path = format!("books/{}/cover", text(&item["book"], "id"));
+    let shown = home.ask(&home.bea, "GET", &path, Value::Null).await.status;
+    assert_eq!((shown, home.wall()), (200, 0));
+    home.show(&home.bea, &item, "everyone").await;
+    home.sees_the_cover(&path).await;
+    assert_eq!(home.wall(), 1);
+    home.show(&home.bea, &item, "private").await;
+    assert_eq!(home.wall(), 0);
+    home.show(&home.bea, &item, "everyone").await;
+    home.sees_the_cover(&path).await;
+    assert_eq!(home.wall(), 1);
+    home.remove(&home.bea, &item).await;
+    assert_eq!(home.wall(), 0);
 }
 
 #[tokio::test]

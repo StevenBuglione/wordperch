@@ -17,7 +17,8 @@ pub use wordperch_reading_api::prepared::{Carried, Contents, REUSABLE_TEXT_VERSI
 pub fn prepared_from(db: &Connection, book: &str, digest: &str) -> Result<Option<(String, String)>> {
     Ok(db
         .query_row_cached(
-            "SELECT id, text_version FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version IN (?,?,?)",
+            "SELECT id, text_version FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version IN (?,?,?)
+             AND NOT EXISTS (SELECT 1 FROM reading_resource r WHERE r.edition_id=reading_edition.id AND r.sha256='')",
             params![
                 book,
                 digest,
@@ -47,7 +48,10 @@ pub fn store(
         params![book, digest, version],
         |r| r.get(0),
     )?;
-    let mut resource = db.prepare_cached("INSERT OR IGNORE INTO reading_resource VALUES(?,?,?,?)")?;
+    let mut resource = db.prepare_cached(
+        "INSERT INTO reading_resource VALUES(?,?,?,?) ON CONFLICT(edition_id,href)
+         DO UPDATE SET text=excluded.text,sha256=excluded.sha256 WHERE reading_resource.sha256=''",
+    )?;
     for section in contents.sections {
         resource.execute(params![inserted, section.href, section.text, section.sha256])?;
     }
