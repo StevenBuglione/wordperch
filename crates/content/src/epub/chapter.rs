@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use wordperch_core::utf16;
 
@@ -70,10 +70,32 @@ fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 
-pub(crate) fn read(mut dom: Dom, archive_path: &str, with_markup: bool) -> Result<Chapter, Failure> {
+pub(crate) fn readable(mut dom: Dom) -> Dom {
     dom.remove_matching(REMOVED, &["hidden"]);
+    dom
+}
+
+pub(crate) fn read(dom: Dom, archive_path: &str, with_markup: bool) -> Result<Chapter, Failure> {
+    let dom = readable(dom);
+    let nowhere = HashSet::new();
+    let mut walk = walked(&dom, archive_path, with_markup, &nowhere);
+    match walk.error.take() {
+        Some(error) => Err(error),
+        None => Ok(walk.finish()),
+    }
+}
+
+pub(crate) fn places(readable: &Dom, wanted: &HashSet<NodeId>) -> HashMap<NodeId, usize> {
+    let walk = walked(readable, "", false, wanted);
+    let end = walk.at;
+    let mut found = walk.found;
+    found.extend(walk.waiting.into_iter().map(|(node, _)| (node, end)));
+    found
+}
+
+fn walked<'a>(dom: &'a Dom, archive_path: &'a str, with_markup: bool, wanted: &'a HashSet<NodeId>) -> Walk<'a> {
     let mut walk = Walk {
-        dom: &dom,
+        dom,
         archive_path,
         with_markup,
         blocks: Vec::new(),
@@ -88,21 +110,23 @@ pub(crate) fn read(mut dom: Dom, archive_path: &str, with_markup: bool) -> Resul
         prose: 0,
         at: 0,
         error: None,
+        wanted,
+        waiting: Vec::new(),
+        found: HashMap::new(),
     };
     if let Some(body) = dom.body() {
         let walk = std::cell::RefCell::new(&mut walk);
         traverse(
-            &dom,
+            dom,
             body,
             |node| walk.borrow_mut().head(node),
             |node| walk.borrow_mut().tail(node),
         );
     }
-    if let Some(error) = walk.error.take() {
-        return Err(error);
+    if walk.error.is_none() {
+        walk.flush();
     }
-    walk.flush();
-    Ok(walk.finish())
+    walk
 }
 
 struct Walk<'a> {
@@ -121,21 +145,40 @@ struct Walk<'a> {
     prose: usize,
     at: usize,
     error: Option<Failure>,
+    wanted: &'a HashSet<NodeId>,
+    waiting: Vec<(NodeId, usize)>,
+    found: HashMap<NodeId, usize>,
 }
 
 impl Walk<'_> {
     fn flush(&mut self) {
         let (normalized, map) = normalize(&self.current);
-        if !normalized.is_empty() {
+        if normalized.is_empty() {
+            for (_, raw) in &mut self.waiting {
+                *raw = 0;
+            }
+        } else {
             let base = if self.blocks.is_empty() { 0 } else { self.at + 2 };
             if self.with_markup {
                 self.place_marks(base, normalized.len(), &map);
             }
+            self.settle(base, normalized.len(), &map);
             self.at = base + normalized.len();
             self.blocks.push(normalized);
         }
         self.raw.clear();
         self.current.clear();
+    }
+
+    fn settle(&mut self, base: usize, length: usize, map: &[usize]) {
+        for (node, raw) in std::mem::take(&mut self.waiting) {
+            match map.get(raw) {
+                Some(&at) if at < length => {
+                    self.found.insert(node, base + at);
+                }
+                _ => self.waiting.push((node, 0)),
+            }
+        }
     }
 
     fn place_marks(&mut self, base: usize, length: usize, map: &[usize]) {
@@ -183,6 +226,9 @@ impl Walk<'_> {
         let name = dom.normal_name(node).unwrap_or_default();
         if BLOCK_TAGS.contains(&name) || name == "br" {
             self.flush();
+        }
+        if self.wanted.contains(&node) {
+            self.waiting.push((node, self.current.len()));
         }
         if !self.with_markup {
             return;

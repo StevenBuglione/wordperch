@@ -189,7 +189,7 @@ async fn markup<S: Services>(
     Ok(json_body(found))
 }
 
-fn readable<S: Services>(api: &Api<S>, digest: &str, kind: Format) -> Result<std::path::PathBuf, Unread> {
+pub(super) fn readable<S: Services>(api: &Api<S>, digest: &str, kind: Format) -> Result<std::path::PathBuf, Unread> {
     let original = api.prepare.dirs.original::<S>(digest);
     let Format::Ebook(ebook) = kind else {
         return Ok(original);

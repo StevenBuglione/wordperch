@@ -4,6 +4,7 @@ import '../data/api.dart';
 import '../data/discovery.dart';
 import '../domain/study_entry.dart';
 import '../kit.dart';
+import '../ui/expand_mark.dart';
 import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
 import 'components.dart';
@@ -433,6 +434,7 @@ class BookGuide extends StatelessWidget {
         children: [
           for (final info in detail.enrichments)
             ExpansionTile(
+              trailing: const ExpandMark(),
               tilePadding: EdgeInsets.zero,
               title: Text(info['title'] as String),
               children: [

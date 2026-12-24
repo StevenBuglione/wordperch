@@ -13528,6 +13528,11 @@
           "book": {"$ref": "#/components/schemas/HomeBook"},
           "canRead": {"type": "boolean"},
           "sections": {"type": "array", "items": {"$ref": "#/components/schemas/SectionInfo"}},
+          "contents": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ContentsEntry"},
+            "description": "The book's own table of contents, in its order. Absent when the book has none with usable names."
+          },
           "enrichments": {"type": "array", "items": {"$ref": "#/components/schemas/BookEnrichment"}},
           "notes": {"type": "array", "items": {"$ref": "#/components/schemas/HomeNote"}},
           "about": {"oneOf": [{"$ref": "#/components/schemas/BookAbout"}, {"type": "null"}]},
@@ -13895,6 +13900,25 @@
           "virtualMachine": {
             "type": "boolean",
             "description": "A Podman machine on macOS, running in the user's own virtual machine."
+          }
+        }
+      },
+      "ContentsEntry": {
+        "type": "object",
+        "required": ["title", "depth", "href", "offset"],
+        "properties": {
+          "title": {"type": "string", "maxLength": 200},
+          "depth": {
+            "type": "integer",
+            "description": "0 at the top, 1 and 2 inside another entry.",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "href": {"type": "string", "description": "The section the entry leads to."},
+          "offset": {
+            "type": "integer",
+            "description": "Where the entry begins in the section's text, in UTF-16 units.",
+            "minimum": 0
           }
         }
       },
@@ -14377,6 +14401,17 @@
           "completed": {
             "type": "boolean",
             "description": "Completed with Complete chapter, at its end in playback, or read through"
+          },
+          "title": {
+            "type": "string",
+            "description": "The section's name in the book's own table of contents. Absent when the book doesn't name it.",
+            "maxLength": 200
+          },
+          "depth": {
+            "type": "integer",
+            "description": "How deep the name is in the book's table of contents, 0 at the top.",
+            "minimum": 0,
+            "maximum": 2
           }
         }
       },
@@ -14793,6 +14828,11 @@
           "bookId": {"type": "string"},
           "bookTitle": {"type": "string"},
           "chapter": {"type": ["integer", "null"], "description": "The chapter's number in reading order."},
+          "chapterTitle": {
+            "type": "string",
+            "description": "The name of the place's chapter in the book's own table of contents: the last entry at or before it.",
+            "maxLength": 200
+          },
           "href": {
             "type": ["string", "null"],
             "description": "resource#offset of the passage; absent while it waits for its passage in a changed file."
@@ -14896,6 +14936,11 @@
             "type": ["integer", "null"],
             "description": "Chapter the reader is in, counting chapter-length sections.",
             "minimum": 1
+          },
+          "chapterTitle": {
+            "type": "string",
+            "description": "The name of the chapter the reader is in, from the book's own table of contents.",
+            "maxLength": 200
           },
           "chapters": {"type": ["integer", "null"], "minimum": 0},
           "minutesLeft": {
@@ -17259,6 +17304,11 @@
           "offset": {"type": "integer", "minimum": 0},
           "excerpt": {"type": "string", "description": "The words the marked place starts with"},
           "chapter": {"type": ["integer", "null"]},
+          "chapterTitle": {
+            "type": "string",
+            "description": "The name of the place's chapter in the book's own table of contents: the last entry at or before it.",
+            "maxLength": 200
+          },
           "createdAt": {"type": "integer"}
         }
       },
@@ -17927,6 +17977,17 @@
           "completed": {
             "type": "boolean",
             "description": "Completed with Complete chapter, at its end in playback, or read through"
+          },
+          "title": {
+            "type": "string",
+            "description": "The section's name in the book's own table of contents. Absent when the book doesn't name it.",
+            "maxLength": 200
+          },
+          "depth": {
+            "type": "integer",
+            "description": "How deep the name is in the book's table of contents, 0 at the top.",
+            "minimum": 0,
+            "maximum": 2
           }
         }
       },

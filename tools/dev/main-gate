@@ -7,10 +7,12 @@
 #
 # One line per checked commit goes to ~/.cache/wordperch/main-gate.log:
 #   PASS|FAIL <commit> <time> <minutes>m <subject> | <failed lanes>
-# and the full output to main-gate-<commit>.out beside it. The gate's checkout is ~/.cache/wordperch/main-gate.
+# and the full output to main-gate-<commit>.out beside it. Once a day the commit's coverage floors are checked too
+# (tools/dev/rust-gate coverage), and a drop fails that commit and each one after it until the floors hold again.
+# The gate's checkout is ~/.cache/wordperch/main-gate.
 # It checks nothing while this computer has less than 5 GB free there (MAIN_GATE_MIN_FREE_GB).
 set -uo pipefail
-usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
 once=
 case ${1:-} in
   -h|--help) usage; exit 0 ;;
@@ -24,6 +26,7 @@ home=${XDG_CACHE_HOME:-$HOME/.cache}/wordperch
 gate=$home/main-gate
 log=$home/main-gate.log
 clone=$home/main-gate-clone.out
+covered=$home/main-gate-coverage   # touched when the coverage floors last held
 mkdir -p "$home"
 # One gate at a time: a second loop in the same checkout would corrupt both runs and the log.
 exec 9>"$home/main-gate.lock"
@@ -36,6 +39,24 @@ has_checks() {
   if ! git -C "$gate" cat-file -e "$head:tools/dev/flutter-gate" ||
      ! git -C "$gate" cat-file -e "$head:apps/flutter/pubspec.lock"; then
     echo "main-gate: no client checks available at $head" >&2
+    return 1
+  fi
+}
+# A second build and run of the tests, so once a day, and only on a commit that passed everything else. A machine without
+# Nix measures nothing and says so, which leaves the check due.
+check_coverage() {
+  [[ -x $gate/tools/dev/coverage && -z $(find "$covered" -mmin -1440 2>/dev/null) ]] || return 0
+  local measured=$home/main-gate-coverage.out
+  if ! (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/rust-gate coverage) >"$measured" 2>&1; then
+    cat "$measured"
+    echo 'main-gate: the coverage check failed'
+    return 1
+  fi
+  cat "$measured"
+  if grep -q '^coverage: .* at or above their floors$' "$measured"; then
+    touch "$covered"
+  elif ! grep -q '^COVERAGE NOT MEASURED' "$measured"; then
+    echo 'main-gate: the coverage check failed'
     return 1
   fi
 }
@@ -72,6 +93,9 @@ check_commit() {
     status=1
   fi
   cat "$clone"
+  if [[ $status == 0 ]]; then
+    check_coverage || status=1
+  fi
   return "$status"
 }
 while :; do
@@ -95,6 +119,7 @@ while :; do
     failed=$(sed -n 's/^flutter-gate: failed lanes: //p' "$out" | tail -n 1)
     ! grep -q '^main-gate: the tests in the clone failed$' "$out" || failed="${failed:+$failed }clone"
     ! grep -q '^main-gate: the web reader failed in a browser$' "$out" || failed="${failed:+$failed }browser"
+    ! grep -q '^main-gate: the coverage check failed$' "$out" || failed="${failed:+$failed }coverage"
     ! grep -q "^remote: couldn't copy .* back: no space on this computer$" "$out" ||
       failed="${failed:+$failed, }no space on this computer"
     printf '%s %s %s %dm %s | %s\n' "$result" "$head" "$(date +%FT%T)" $(((SECONDS - start) / 60)) \

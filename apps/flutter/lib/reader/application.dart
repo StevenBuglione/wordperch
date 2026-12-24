@@ -19,6 +19,7 @@ import '../kit.dart';
 import '../ui/clear_top.dart';
 import '../ui/clock_ink.dart';
 import '../ui/ground.dart';
+import '../ui/keyboard_drag.dart';
 import '../ui/page_edge.dart';
 import '../ui/shades.dart';
 import 'access_page.dart';
@@ -321,7 +322,10 @@ class _ReaderApplication extends State<ReaderApplication>
                     child: _edged(
                       tones.navigationCanvas,
                       ClockTap(
-                        child: DevelopmentMark(widget.api, child: child!),
+                        child: DevelopmentMark(
+                          widget.api,
+                          child: KeyboardDrag(child!),
+                        ),
                       ),
                     ),
                   ),

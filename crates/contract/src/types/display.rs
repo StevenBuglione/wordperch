@@ -120,6 +120,16 @@ pub struct DisplaySectionInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub completed: Option<bool>,
+    #[wire(
+        description = "The section's name in the book's own table of contents. Absent when the book doesn't name it."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, max_length = 200)]
+    pub title: Option<String>,
+    #[wire(description = "How deep the name is in the book's table of contents, 0 at the top.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, minimum = 0, maximum = 2)]
+    pub depth: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

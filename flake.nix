@@ -29,10 +29,17 @@
         targets = [ "wasm32-wasip2" ];
       };
       # Everything that is checked by the gate or shipped.
-      shipToolchain = pkgs: pkgs.rust-bin.stable."1.100.1".minimal.override {
-        extensions = [ "rustfmt" "clippy" ];
+      stableToolchain = pkgs: more: pkgs.rust-bin.stable."1.100.1".minimal.override {
+        extensions = [ "rustfmt" "clippy" ] ++ more;
         targets = [ "wasm32-wasip2" ];
       };
+      shipToolchain = pkgs: stableToolchain pkgs [ ];
+      # The same compiler with the LLVM tools the gate's coverage step reads its counts with (tools/dev/coverage).
+      gateToolchain = pkgs: stableToolchain pkgs [ "llvm-tools" ];
+
+      # Its own test suite fails in the Nix sandbox at this nixpkgs revision; the program works.
+      coverageTool = pkgs: pkgs.cargo-llvm-cov.overrideAttrs { doCheck = false; };
+
       # The programs of a bundle (#343), for both processors, from one x86-64 or ARM builder.
       bundleToolchain = pkgs: pkgs.rust-bin.stable."1.100.1".minimal.override {
         targets = map (cpu: "${cpu}-unknown-linux-gnu") bundleProcessors;
@@ -606,7 +613,7 @@
         };
         # The gate: stable LLVM, exactly what ships.
         ci = pkgs.mkShell {
-          packages = [ (shipToolchain pkgs) ] ++ commonTools pkgs;
+          packages = [ (gateToolchain pkgs) (coverageTool pkgs) ] ++ commonTools pkgs;
           WORDPERCH_RUST_SHELL = "ci";
           WORDPERCH_PDFIUM_LIBRARY = pdfiumLibrary pkgs;
           TZDIR = zoneinfo pkgs;

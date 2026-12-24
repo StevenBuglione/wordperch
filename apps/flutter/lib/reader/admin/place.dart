@@ -25,7 +25,7 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.automations => Icons.auto_awesome_outlined,
     OwnerPlace.customPlugins => Icons.extension_outlined,
     OwnerPlace.music => Icons.music_note_outlined,
-    OwnerPlace.address => Icons.public,
+    OwnerPlace.address => Icons.public_rounded,
     OwnerPlace.updates => Icons.refresh,
   };
 

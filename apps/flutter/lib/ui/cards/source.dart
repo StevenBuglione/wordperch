@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../typography.dart';
+import '../wp_glyph.dart';
 import 'shell.dart';
 
 enum SourceKind {
@@ -26,7 +27,7 @@ class SourceMark extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     spacing: 6,
     children: [
-      Icon(kind.icon, size: 15, color: kind.color),
+      WpGlyph(kind.icon, size: 15, color: kind.color),
       Flexible(
         child: Text(
           detail == null ? kind.label : '${kind.label} · $detail',
