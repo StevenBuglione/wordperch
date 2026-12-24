@@ -1,0 +1,21 @@
+{"type": "thread.started", "thread_id": "th_made_up"}
+{"type": "turn.started"}
+{"type": "item.completed", "item": {"id": "item_1", "type": "agent_message", "text": "Let me look in the book.", "phase": "made up"}}
+{"type": "item.started", "item": {"id": "item_2", "type": "tool_call", "tool": "exec"}}
+{"type": "item.completed", "item": {"id": "item_2", "type": "tool_call", "tool": "exec"}}
+{"type": "item.started", "item": {"id": "item_3", "type": "tool_call", "tool": "exec"}}
+{"type": "item.started", "item": {"id": "item_4", "type": "mcp_tool_call", "server": "wordperch", "tool": "search_book", "arguments": {"query": "made up"}, "result": null, "error": null, "status": "in_progress"}}
+{"type": "item.completed", "item": {"id": "item_4", "type": "mcp_tool_call", "server": "wordperch", "tool": "search_book", "arguments": {"query": "made up"}, "result": {"content": [{"type": "text", "text": "made up"}], "_meta": {"mcp/www_authenticate": ["made up"]}, "structured_content": null}, "error": null, "status": "failed"}}
+{"type": "item.started", "item": {"id": "item_5", "type": "mcp_tool_call", "server": "wordperch", "tool": "recap", "arguments": {"from": 1, "to": 1}, "result": null, "error": null, "status": "in_progress"}}
+{"type": "item.completed", "item": {"id": "item_5", "type": "mcp_tool_call", "server": "wordperch", "tool": "recap", "arguments": {"from": 1, "to": 1}, "result": {"content": [{"type": "text", "text": "made up"}], "_meta": {"mcp/www_authenticate": ["made up"]}, "structured_content": null}, "error": null, "status": "failed"}}
+{"type": "item.started", "item": {"id": "item_6", "type": "mcp_tool_call", "server": "wordperch", "tool": "list_chapters", "arguments": {}, "result": null, "error": null, "status": "in_progress"}}
+{"type": "item.completed", "item": {"id": "item_6", "type": "mcp_tool_call", "server": "wordperch", "tool": "list_chapters", "arguments": {}, "result": {"content": [{"type": "text", "text": "made up"}], "_meta": {"mcp/www_authenticate": ["made up"]}, "structured_content": null}, "error": null, "status": "failed"}}
+{"type": "item.completed", "item": {"id": "item_3", "type": "tool_call", "tool": "exec"}}
+{"type": "item.started", "item": {"id": "item_7", "type": "tool_call", "tool": "exec"}}
+{"type": "item.started", "item": {"id": "item_8", "type": "mcp_tool_call", "server": "wordperch", "tool": "recap", "arguments": {"from": 1, "to": 1}, "result": null, "error": null, "status": "in_progress"}}
+{"type": "item.completed", "item": {"id": "item_8", "type": "mcp_tool_call", "server": "wordperch", "tool": "recap", "arguments": {"from": 1, "to": 1}, "result": {"content": [{"type": "text", "text": "made up"}], "_meta": {"mcp/www_authenticate": ["made up"]}, "structured_content": null}, "error": null, "status": "failed"}}
+{"type": "item.started", "item": {"id": "item_9", "type": "mcp_tool_call", "server": "wordperch", "tool": "read_chat", "arguments": {"chat": "made up"}, "result": null, "error": null, "status": "in_progress"}}
+{"type": "item.completed", "item": {"id": "item_9", "type": "mcp_tool_call", "server": "wordperch", "tool": "read_chat", "arguments": {"chat": "made up"}, "result": {"content": [{"type": "text", "text": "made up"}], "_meta": {"mcp/www_authenticate": ["made up"]}, "structured_content": null}, "error": null, "status": "failed"}}
+{"type": "item.completed", "item": {"id": "item_7", "type": "tool_call", "tool": "exec"}}
+{"type": "item.completed", "item": {"id": "item_10", "type": "agent_message", "text": "Teo has it first.", "phase": "made up"}}
+{"type": "turn.completed", "usage": {"input_tokens": 1, "cached_input_tokens": 1, "cache_write_input_tokens": 1, "output_tokens": 1, "reasoning_output_tokens": 1}}
