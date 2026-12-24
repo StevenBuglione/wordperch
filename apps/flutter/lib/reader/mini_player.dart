@@ -234,12 +234,17 @@ class MiniPlayer extends ShelfPlayer {
           collapse: collapse,
         ),
         carriesCover: true,
-        lifted: (lift) => LiftedPlayer(
-          session,
-          item,
-          frame: lift.frame,
-          collapse: collapse,
-          held: lift,
+        lifted: (lift) => ToneScope(
+          Tones.of(context) == Tones.contrast
+              ? Tones.contrast
+              : Tones.phoneDark,
+          child: LiftedPlayer(
+            session,
+            item,
+            frame: lift.frame,
+            collapse: collapse,
+            held: lift,
+          ),
         ),
         open: open,
         choose: choose,
