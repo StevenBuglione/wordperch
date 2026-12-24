@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::types::PluginPayer;
+use crate::types::{PluginFolders, PluginPayer};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -12,10 +12,10 @@ pub struct MusicSources {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct MusicSource {
-    #[wire(description = "server is the owner's own music files; anything else is a plugin")]
+    #[wire(description = "The plugin's id")]
     pub id: String,
     pub name: String,
-    #[wire(description = "The host names the source talks to, separated by commas; empty for the owner's own files")]
+    #[wire(description = "The host names the source talks to, separated by commas; empty when it talks to none")]
     pub destination: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
@@ -330,52 +330,21 @@ pub struct MusicFollowed {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AdminMusic {
-    #[wire(description = "Whether the server can see the folder its music is mounted in")]
-    pub reachable: bool,
-    pub folders: Vec<MusicFolder>,
-    #[wire(description = "Folders inside the music folder that can still be chosen")]
-    pub available: Vec<String>,
+    #[wire(description = "The installed plugins that play music")]
     pub sources: Vec<AdminMusicSource>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
-pub struct MusicFolder {
-    pub id: String,
-    pub directory: String,
-    pub tracks: u32,
-    pub playlists: u32,
-    #[wire(description = "Music files that are damaged or in a format WordPerch can't play")]
-    pub unplayable: u32,
-    #[wire(description = "Files found but not read yet")]
-    pub waiting: u32,
-    #[wire(description = "Links, and files too odd or too many to use")]
-    pub skipped: u32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, format = "int64")]
-    pub scanned_at: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(
-        optional,
-        description = "Why the last scan stopped early; what it knew before is kept"
-    )]
-    pub failure: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase")]
 pub struct AdminMusicSource {
+    #[wire(description = "The plugin's id")]
     pub id: String,
     pub name: String,
     #[wire(description = "The readers who may use it. Nobody may until the owner says so.")]
     pub readers: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MusicFolderChoice {
-    #[wire(description = "One of the available folders, or empty for the whole music folder")]
-    pub directory: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "The folders it reads; absent for a plugin that reads none")]
+    pub folders: Option<PluginFolders>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -401,8 +370,6 @@ pub(super) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<MusicDestinationChoice>();
     registry.include::<MusicDestinations>();
     registry.include::<MusicDetails>();
-    registry.include::<MusicFolder>();
-    registry.include::<MusicFolderChoice>();
     registry.include::<MusicFollowed>();
     registry.include::<MusicItem>();
     registry.include::<MusicItemKind>();

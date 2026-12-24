@@ -9,6 +9,7 @@ String describe(String value) => switch (value) {
   'library:read' => 'Read the library catalog',
   'storage' => 'Keep its own data on this server',
   'text:read' => 'Read book text',
+  'folders:read' => 'Read files in the folders you choose',
   'network:service' => 'Connect to the address you enter',
   _ when value.startsWith('network:') => 'Connect to ${value.substring(8)}',
   _ => value,

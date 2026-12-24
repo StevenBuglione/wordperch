@@ -1,0 +1,1 @@
+{"id":"fixture.folders","name":"Folder lab","version":"1.0.0","api":2,"apiMinor":4,"description":"A test fixture that uses the folders the owner chose in every way it can (#337).","permissions":["folders:read","storage"],"folders":{"label":"Lab folders","help":"Folders with synthetic files."}}

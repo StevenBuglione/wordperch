@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 
@@ -10,6 +11,7 @@ use wordperch_contract::types::{PluginInfo, PluginStatus};
 use wordperch_store::StoreError;
 
 use crate::bindings::backup_storage::wordperch::plugin::storage_service;
+use crate::bindings::folders::wordperch::plugin as kept;
 use crate::bindings::{WordperchPlugin, WordperchPluginPre};
 use crate::imports::{Env, Services, State};
 use crate::manifest::{READING_ALOUD, network_host};
@@ -24,6 +26,7 @@ use status::{Standing, blocker, file_of, info, unreadable};
 pub use versions::NOTHING_BEFORE;
 
 mod files;
+mod folders;
 mod harnesses;
 mod manage;
 mod providers;
@@ -167,6 +170,9 @@ fn linker(engine: &Engine, test_imports: bool) -> wasmtime::Result<Linker<State>
     WordperchPlugin::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
     crate::bindings::aloud::wordperch::plugin::service::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
     crate::bindings::music::wordperch::plugin::media::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
+    kept::records::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
+    kept::folders::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
+    kept::audio_files::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
     storage_service::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
     if test_imports {
         linker
@@ -401,6 +407,8 @@ impl Host {
                     services: self.0.services.clone(),
                     loopback_http: self.0.options.loopback_http,
                     service,
+                    room: crate::records::Room::default(),
+                    unfinished: AtomicBool::new(false),
                 });
                 Running::start(Start {
                     env,

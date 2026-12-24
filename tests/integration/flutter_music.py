@@ -3,8 +3,8 @@
     WORDPERCH_RUST_SERVER=target/gate/wordperch python3 tests/integration/flutter_music.py
     WORDPERCH_RUST_SERVER=target/gate/wordperch python3 tests/integration/flutter_music.py --serve music.json
 
-serve.py starts the server and makes the music: generated tones, a playlist, a cover and a damaged file. The probe adds
-the folder as the owner, picks an album for the book as a reader, plays it and compares every byte with the file.
+serve.py starts the server and makes the music: generated tones, a playlist, a cover and a damaged file. The probe gets
+the Music files plugin and adds the folder as the owner, picks an album for the book as a reader, plays it and compares every byte with the file.
 
 With --serve the server keeps running for flutter_music_apple.py until its input closes. Two tones of a minute join the
 folder then, with a playlist named Long.
@@ -39,7 +39,7 @@ def serving():
             server = found["servers"][0]
             environment = Path(f"/proc/{server['pid']}/environ").read_bytes().split(b"\0")
             music = next(os.fsdecode(entry.split(b"=", 1)[1]) for entry in environment
-                         if entry.startswith(b"WORDPERCH_MUSIC_DIR="))
+                         if entry.startswith(b"WORDPERCH_SHARED_DIR="))
             yield {"origin": server["origin"], "book": found["book"],
                    "cookies": f"{found['reader_cookie']}; {found['owner_cookie']}"}, Path(music) / "Sound"
         finally:

@@ -33,6 +33,10 @@ const allowedInStores = {
   Operation.adminPluginEnable,
   Operation.adminPluginDisable,
   Operation.adminPluginSettings,
+  Operation.getAdminPluginFolders,
+  Operation.addAdminPluginFolder,
+  Operation.removeAdminPluginFolder,
+  Operation.lookAdminPluginFolders,
   Operation.deleteAdminPluginsId,
   Operation.getMarketplace,
   Operation.removeMarketplaceItem,
@@ -264,6 +268,24 @@ void main() {
       }
     },
   );
+
+  testWidgets('music from files can be turned off and removed on a phone', (
+    t,
+  ) async {
+    final server = await show(t, (api) => body(PluginsBody(api)));
+    await t.tap(find.text('Music files'));
+    await t.pumpAndSettle();
+    expect(find.text(words.marketVersion), findsOneWidget);
+    expect(find.text('1.0.0'), findsOneWidget);
+    expect(find.text(words.commonRemove), findsOneWidget);
+    expect(find.text('Albums'), findsOneWidget);
+    await t.tap(find.text(words.marketTurnOff));
+    await t.pumpAndSettle();
+    expect(
+      server.asked,
+      contains('POST admin/plugins/wordperch-music-files/disable'),
+    );
+  });
 
   testWidgets('any other build browses, installs and updates', (t) async {
     await show(t, (api) => body(PluginsBody(api)));

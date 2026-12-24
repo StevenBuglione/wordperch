@@ -7,34 +7,28 @@ mod shelf;
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
 
-use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::sync::Arc;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
-use tokio::sync::{Notify, Semaphore, watch};
+use tokio::sync::{Semaphore, watch};
 use wordperch_contract::types::{MusicCapabilities, MusicSource, MusicSources, PluginData, PluginPayer};
-use wordperch_music_api::{Access as _, Capabilities, Control, Extra, Failure, Folders as _, List, OWN, Plays, Source};
-use wordperch_store::{Error, now};
+use wordperch_music_api::{Access as _, Capabilities, Control, Extra, Failure, List, Plays, Source};
+use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok};
-use super::diagnostics;
 use super::reading::signed_in;
 use super::support::error;
 use crate::Services;
 
 const MOST_LISTENERS: usize = 64;
-const SCAN_FOR: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Overview,
-    AddFolder,
-    RemoveFolder(String),
-    Scan,
     Readers(String),
     Sources,
     Items(String),
@@ -52,22 +46,12 @@ pub(super) enum Route {
 }
 
 fn administered(method: &Method, rest: &str) -> Option<Route> {
-    if let Some(folder) = rest.strip_prefix("folders/") {
-        return (*method == Method::DELETE)
-            .then(|| super::segment(folder).map(Route::RemoveFolder))
-            .flatten();
-    }
     if let Some(source) = rest.strip_prefix("sources/").and_then(|s| s.strip_suffix("/readers")) {
         return (*method == Method::PUT)
             .then(|| super::segment(source).map(Route::Readers))
             .flatten();
     }
-    match (method, rest) {
-        (&Method::GET, "") => Some(Route::Overview),
-        (&Method::POST, "folders") => Some(Route::AddFolder),
-        (&Method::POST, "scan") => Some(Route::Scan),
-        _ => None,
-    }
+    (*method == Method::GET && rest.is_empty()).then_some(Route::Overview)
 }
 
 fn of_source(method: &Method, rest: &str) -> Option<Route> {
@@ -120,9 +104,6 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let mut call = Call { parts, body };
     let result = match route {
         Route::Overview => owner::overview(api, &call.parts).await,
-        Route::AddFolder => owner::add(api, &mut call).await,
-        Route::RemoveFolder(folder) => owner::remove(api, &call.parts, folder).await,
-        Route::Scan => owner::scan(api, &call.parts).await,
         Route::Readers(source) => owner::readers(api, &mut call, source).await,
         Route::Sources => sources(api, &call.parts).await,
         Route::Items(source) => shelf::items(api, &call.parts, &source).await,
@@ -143,18 +124,14 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 
 #[derive(Debug)]
 pub(super) struct State {
-    own: OnceLock<Arc<dyn Source>>,
     listeners: Arc<Semaphore>,
-    look: Arc<Notify>,
     access: watch::Sender<()>,
 }
 
 impl Default for State {
     fn default() -> Self {
         Self {
-            own: OnceLock::new(),
             listeners: Arc::new(Semaphore::new(MOST_LISTENERS)),
-            look: Arc::default(),
             access: watch::Sender::default(),
         }
     }
@@ -175,32 +152,16 @@ impl Found {
     }
 }
 
-fn own<S: Services>(api: &Api<S>) -> Result<Found, Stop> {
-    let store = api.store()?;
-    let source = api
-        .music
-        .own
-        .get_or_init(|| S::Music::source(store, api.config.music.clone()));
-    Ok(Found {
-        id: OWN.to_owned(),
-        name: "Music on this server".to_owned(),
-        destination: String::new(),
-        data: None,
-        source: Arc::clone(source),
-    })
-}
-
 async fn installed<S: Services>(api: &Arc<Api<S>>, reader: Option<&str>) -> Result<Vec<Found>, Stop> {
-    let mut found = vec![own(api)?];
     let plugins = super::plugins::music(api, reader).await?;
-    found.extend(plugins.into_iter().filter(|p| p.id != OWN).map(|plugin| Found {
+    let found = plugins.into_iter().map(|plugin| Found {
         id: plugin.id,
         name: plugin.name,
         destination: plugin.destination,
         data: plugin.data,
         source: plugin.source,
-    }));
-    Ok(found)
+    });
+    Ok(found.collect())
 }
 
 async fn may_use<S: Services>(api: &Arc<Api<S>>, reader: &str, source: &str) -> Result<bool, Stop> {
@@ -302,36 +263,4 @@ fn refused(failure: &Failure) -> Stop {
             .insert(header::RETRY_AFTER, HeaderValue::from(*seconds));
     }
     Stop::Reply(reply)
-}
-
-pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
-    let current = Arc::downgrade(api);
-    let look = Arc::clone(&api.music.look);
-    tokio::spawn(async move {
-        let mut delay = Duration::from_secs(3);
-        loop {
-            tokio::select! {
-                () = tokio::time::sleep(delay) => {}
-                () = look.notified() => {}
-            }
-            let Some(api) = current.upgrade() else {
-                return;
-            };
-            delay = scan(&api).await;
-        }
-    });
-}
-
-async fn scan<S: Services>(api: &Arc<Api<S>>) -> Duration {
-    let root = api.config.music.clone();
-    let work = api.db(move |store| S::Music::scan(store, &root, SCAN_FOR, now()));
-    let scanned = diagnostics::round("music_scan", work).await;
-    match scanned {
-        Ok(report) if report.remaining > 0 => Duration::from_secs(1),
-        Ok(_) => Duration::from_secs(60),
-        Err(error) => {
-            tracing::warn!(%error, "the music folders could not be read");
-            Duration::from_secs(60)
-        }
-    }
 }

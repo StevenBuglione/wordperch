@@ -6,7 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/api/calls.g.dart';
+import 'package:wordperch_playground/data/api/models.g.dart'
+    show PluginFolderChoice;
 import 'package:wordperch_playground/data/edition.dart';
+import 'package:wordperch_playground/data/marketplace.dart';
 import 'package:wordperch_playground/data/music_shelf.dart';
 import 'package:wordperch_playground/domain/music.dart';
 import 'package:wordperch_playground/domain/wire_values.dart';
@@ -100,23 +103,34 @@ void main() {
       final readers = await api.get(Operation.adminReaders);
       expect(items(readers, 'readers').map((r) => r['id']), contains(me));
 
-      expect((await calls.getAdminMusic()).available, contains('Sound'));
-      await api.call(
-        Operation.addAdminMusicFolder,
-        body: {'directory': 'Sound'},
+      expect((await calls.getAdminMusic()).sources, isEmpty);
+      const files = 'wordperch-music-files';
+      final shop = PluginShop(api);
+      final offer = (await shop.browse()).items.singleWhere(
+        (item) => item.id == files,
       );
+      await shop.get(offer);
       var admin = await calls.getAdminMusic();
-      for (var i = 0; i < 200; i++) {
-        final found = admin.folders.single;
-        if (found.scannedAt != null && found.waiting == 0) break;
+      for (var i = 0; i < 200 && admin.sources.isEmpty; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
         admin = await calls.getAdminMusic();
       }
-      expect(admin.folders.single.tracks, greaterThan(2));
+      expect(admin.sources.single.folders?.available, contains('Sound'));
+      var given = await calls.addAdminPluginFolder(
+        id: files,
+        body: const PluginFolderChoice(directory: 'Sound'),
+      );
+      for (var i = 0; i < 200; i++) {
+        final found = given.folders.single;
+        if (found.lookedAt != null && found.waiting == 0) break;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        given = await calls.getAdminPluginFolders(id: files);
+      }
+      expect(given.folders.single.ready, greaterThan(2));
       expect(await shelf.sources(), isEmpty);
       await api.call(
         Operation.setAdminMusicReaders,
-        path: {'source': 'server'},
+        path: {'source': files},
         body: {
           'readers': [me],
         },
@@ -161,20 +175,20 @@ void main() {
       await player.play(due);
       expect(player.trouble, isNull);
       expect(ear.playing, isTrue);
-      final files = {
+      final originals = {
         for (final file in folder.listSync().whereType<File>())
           base64Encode(file.readAsBytesSync()): file.path,
       };
-      expect(files, contains(base64Encode(ear.heard.single)));
+      expect(originals, contains(base64Encode(ear.heard.single)));
       if (player.skips) {
         await player.next();
         await _until(() => ear.heard.length > 1, 'the next track');
-        expect(files, contains(base64Encode(ear.heard.last)));
+        expect(originals, contains(base64Encode(ear.heard.last)));
       }
 
       await api.call(
         Operation.setAdminMusicReaders,
-        path: {'source': 'server'},
+        path: {'source': files},
         body: {'readers': <String>[]},
       );
       await player.play(

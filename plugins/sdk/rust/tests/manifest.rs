@@ -69,7 +69,7 @@ fn the_kit_refuses_unknown_missing_and_mistyped_fields() {
     assert_eq!(
         check(unknown).1.problems,
         [
-            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings, provides, service, data, reads, harness, voice, music, backupStorage"
+            "unknown fields 'color', 'icon'; the fields are id, name, version, api, apiMinor, description, author, permissions, settings, provides, service, data, reads, harness, voice, music, folders, backupStorage"
         ]
     );
     assert_eq!(
@@ -355,7 +355,7 @@ fn a_music_plugin_can_ask_for_nothing_that_tells_what_is_read() {
     };
     let fine = json!(["network:service", "network:music.example.com", "storage"]);
     assert_eq!(changed("permissions", fine), Vec::<String>::new());
-    let refused = "a music plugin asks for 'storage' and 'network:' permissions only, and provides nothing else, because it never learns what is read";
+    let refused = "a music plugin asks for 'storage', 'folders:read' and 'network:' permissions only, and provides nothing else, because it never learns what is read";
     for permission in [
         "library:read",
         "text:read",
@@ -375,6 +375,46 @@ fn a_music_plugin_can_ask_for_nothing_that_tells_what_is_read() {
         let both = json!([{"contract": "background-music", "version": 1}, {"contract": contract, "version": 1}]);
         assert!(changed("provides", both).iter().any(|one| one == refused), "{contract}");
     }
+}
+
+#[test]
+fn folders_are_asked_for_with_the_words_the_owner_reads() {
+    let manifest = |minor: u32, permissions: &str, folders: &str| {
+        format!(
+            r#"{{"id":"my-files","name":"Files","version":"1.0.0","api":2,"apiMinor":{minor},
+            "permissions":[{permissions}],"folders":{folders}}}"#
+        )
+    };
+    let label = r#"{"label":"Photo folders","help":"Choose where your photos are."}"#;
+    assert_eq!(problems(&manifest(4, r#""folders:read""#, label)), [""; 0]);
+    for (minor, permissions, folders, told) in [
+        (
+            3,
+            r#""folders:read""#,
+            label,
+            "folders and 'folders:read' need \"apiMinor\": 4",
+        ),
+        (4, r#""storage""#, label, "folders needs the 'folders:read' permission"),
+        (
+            4,
+            r#""folders:read""#,
+            "null",
+            "'folders:read' needs a folders section that says what they are for",
+        ),
+        (
+            4,
+            r#""folders:read""#,
+            r#"{"label":" "}"#,
+            "folders.label must be 1 to 60 characters, such as Music folders",
+        ),
+    ] {
+        assert_eq!(problems(&manifest(minor, permissions, folders)), [told]);
+    }
+    let long = format!(r#"{{"label":"Photos","help":"{}"}}"#, "h".repeat(401));
+    assert_eq!(
+        problems(&manifest(4, r#""folders:read""#, &long)),
+        ["folders.help is limited to 400 characters"]
+    );
 }
 
 #[test]

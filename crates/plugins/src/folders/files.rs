@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::fs::File;
 use std::os::fd::AsRawFd as _;
 use std::os::unix::fs::MetadataExt as _;
@@ -13,8 +12,6 @@ const READ: OFlags = OFlags::RDONLY
 const DEEPEST: usize = 32;
 const LONGEST_PATH: usize = 2048;
 const MOST_ENTRIES: usize = 250_000;
-pub(crate) const MOST_TRACKS: usize = 100_000;
-const MOST_PLAYLISTS: usize = 5_000;
 const COVERS: [&str; 3] = ["cover", "folder", "front"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,27 +20,11 @@ pub(crate) enum Trouble {
     TooLarge,
 }
 
-impl Trouble {
-    pub(crate) const fn code(self) -> &'static str {
-        match self {
-            Self::Unavailable => "folder_unavailable",
-            Self::TooLarge => "folder_too_large",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Sort {
-    Song,
-    Playlist,
-}
-
-#[derive(Debug, Default)]
-pub(crate) struct Found {
-    pub(crate) songs: BTreeMap<String, String>,
-    pub(crate) playlists: BTreeMap<String, String>,
-    pub(crate) skipped: usize,
-    entries: usize,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Entry {
+    pub(crate) path: String,
+    pub(crate) size: u64,
+    pub(crate) stamp: String,
 }
 
 fn plain(name: &str) -> bool {
@@ -52,15 +33,6 @@ fn plain(name: &str) -> bool {
         && name.len() <= 255
         && !name.contains('/')
         && !name.chars().any(char::is_control)
-}
-
-pub(crate) fn sort(name: &str) -> Option<Sort> {
-    let (_, suffix) = name.rsplit_once('.')?;
-    match suffix.to_ascii_lowercase().as_str() {
-        "mp3" | "m4a" | "flac" | "wav" | "ogg" | "oga" | "opus" => Some(Sort::Song),
-        "m3u" | "m3u8" => Some(Sort::Playlist),
-        _ => None,
-    }
 }
 
 fn root(path: &Path) -> Option<File> {
@@ -122,15 +94,19 @@ pub(crate) fn stamp(file: &File) -> Option<String> {
     ))
 }
 
-pub(crate) fn before_moving(stamp: &str) -> &str {
-    stamp.split_once('/').map_or(stamp, |(same, _)| same)
-}
-
 pub(crate) fn shared(file: &File) -> PathBuf {
     PathBuf::from(format!("/proc/{}/fd/{}", std::process::id(), file.as_raw_fd()))
 }
 
-fn names(dir: &File, found: &mut Found) -> Result<Vec<(String, FileType)>, Trouble> {
+type Named = (String, FileType);
+
+#[derive(Debug, Default)]
+struct Seen {
+    entries: usize,
+    skipped: u32,
+}
+
+fn names(dir: &File, seen: &mut Seen) -> Result<Vec<Named>, Trouble> {
     let mut names = Vec::new();
     for entry in fs::Dir::read_from(dir).map_err(|_| Trouble::Unavailable)? {
         let entry = entry.map_err(|_| Trouble::Unavailable)?;
@@ -138,71 +114,128 @@ fn names(dir: &File, found: &mut Found) -> Result<Vec<(String, FileType)>, Troub
         if raw.to_bytes().starts_with(b".") {
             continue;
         }
-        found.entries += 1;
-        if found.entries > MOST_ENTRIES {
+        seen.entries += 1;
+        if seen.entries > MOST_ENTRIES {
             return Err(Trouble::TooLarge);
         }
         let Some(name) = raw.to_str().ok().filter(|name| plain(name)) else {
-            found.skipped += 1;
+            seen.skipped += 1;
             continue;
         };
         let Ok(stat) = fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW) else {
             continue;
         };
-        let kind = FileType::from_raw_mode(stat.st_mode);
-        names.push((name.to_owned(), kind));
+        names.push((name.to_owned(), FileType::from_raw_mode(stat.st_mode)));
     }
-    names.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(names)
 }
 
-fn walk(dir: &File, prefix: &str, depth: usize, found: &mut Found) -> Result<(), Trouble> {
-    for (name, kind) in names(dir, found)? {
-        let path = format!("{prefix}{name}");
-        if kind == FileType::Directory {
-            if depth >= DEEPEST || path.len() > LONGEST_PATH {
-                found.skipped += 1;
-            } else if let Some(inner) = enter(dir, &name) {
-                walk(&inner, &format!("{path}/"), depth + 1, found)?;
-            } else {
-                found.skipped += 1;
-            }
-            continue;
-        }
-        let Some(sort) = sort(&name) else {
-            found.skipped += usize::from(kind == FileType::Symlink);
-            continue;
-        };
-        let plain = kind == FileType::RegularFile && path.len() <= LONGEST_PATH;
-        let stamp = if plain {
-            leaf(dir, &name).as_ref().and_then(stamp)
-        } else {
-            None
-        };
-        let Some(stamp) = stamp else {
-            found.skipped += 1;
-            continue;
-        };
-        match sort {
-            Sort::Song => found.songs.insert(path, stamp),
-            Sort::Playlist => found.playlists.insert(path, stamp),
-        };
-        if found.songs.len() > MOST_TRACKS || found.playlists.len() > MOST_PLAYLISTS {
-            return Err(Trouble::TooLarge);
-        }
-    }
-    Ok(())
+fn in_path_order((name, kind): &Named) -> String {
+    let slash = if *kind == FileType::Directory { "/" } else { "" };
+    format!("{name}{slash}")
 }
 
-pub(crate) fn everything(folder: &File) -> Result<Found, Trouble> {
-    let mut found = Found::default();
-    walk(folder, "", 0, &mut found)?;
-    Ok(found)
+#[derive(Debug)]
+struct Level {
+    dir: File,
+    prefix: String,
+    names: std::vec::IntoIter<Named>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Walk {
+    levels: Vec<Level>,
+    seen: Seen,
+    endings: Vec<String>,
+    failed: Option<Trouble>,
+}
+
+impl Walk {
+    pub(crate) fn new(folder: File, endings: Vec<String>) -> Self {
+        let mut walk = Self {
+            levels: Vec::new(),
+            seen: Seen::default(),
+            endings,
+            failed: None,
+        };
+        walk.failed = walk.descend(folder, String::new()).err();
+        walk
+    }
+
+    pub(crate) const fn skipped(&self) -> u32 {
+        self.seen.skipped
+    }
+
+    fn descend(&mut self, dir: File, prefix: String) -> Result<(), Trouble> {
+        let mut names = names(&dir, &mut self.seen)?;
+        names.sort_by_cached_key(in_path_order);
+        self.levels.push(Level {
+            dir,
+            prefix,
+            names: names.into_iter(),
+        });
+        Ok(())
+    }
+
+    fn wanted(&self, name: &str) -> bool {
+        let suffix = name.rsplit_once('.').map(|(_, suffix)| suffix);
+        suffix.is_some_and(|suffix| self.endings.iter().any(|ending| ending.eq_ignore_ascii_case(suffix)))
+    }
+
+    fn step(&mut self, page: &mut Vec<Entry>) -> Result<bool, Trouble> {
+        let Some(level) = self.levels.last_mut() else {
+            return Ok(false);
+        };
+        let Some((name, kind)) = level.names.next() else {
+            self.levels.pop();
+            return Ok(true);
+        };
+        let path = format!("{}{name}", level.prefix);
+        if kind == FileType::Directory {
+            let inner = enter(&level.dir, &name).filter(|_| path.len() <= LONGEST_PATH);
+            match inner.filter(|_| self.levels.len() <= DEEPEST) {
+                Some(inner) => self.descend(inner, format!("{path}/"))?,
+                None => self.seen.skipped += 1,
+            }
+        } else if self.wanted(&name) {
+            let readable = kind == FileType::RegularFile && path.len() <= LONGEST_PATH;
+            let file = readable
+                .then(|| self.levels.last().and_then(|level| leaf(&level.dir, &name)))
+                .flatten();
+            let entry = file.and_then(|file| described(&file, path));
+            self.seen.skipped += u32::from(entry.is_none());
+            page.extend(entry);
+        } else {
+            self.seen.skipped += u32::from(kind == FileType::Symlink);
+        }
+        Ok(true)
+    }
+
+    pub(crate) fn next(&mut self, most: usize) -> Result<Vec<Entry>, Trouble> {
+        let mut page = Vec::new();
+        while page.len() < most && self.failed.is_none() {
+            match self.step(&mut page) {
+                Ok(true) => {}
+                Ok(false) => break,
+                Err(trouble) => self.failed = Some(trouble),
+            }
+        }
+        self.failed.map_or(Ok(page), Err)
+    }
+}
+
+pub(crate) fn described(file: &File, path: String) -> Option<Entry> {
+    Some(Entry {
+        path,
+        size: file.metadata().ok()?.len(),
+        stamp: stamp(file)?,
+    })
 }
 
 pub(crate) fn directories(path: &Path) -> Option<Vec<String>> {
     let top = root(path)?;
-    let names = names(&top, &mut Found::default()).ok()?;
+    let mut names = names(&top, &mut Seen::default()).ok()?;
+    names.sort_by(|a, b| a.0.cmp(&b.0));
     let inner = names.into_iter().filter(|(_, kind)| *kind == FileType::Directory);
     Some(inner.map(|(name, _)| name).collect())
 }
@@ -214,7 +247,7 @@ pub(crate) fn picture_beside(folder: &File, song: &str) -> Option<File> {
             .split('/')
             .try_fold(folder.try_clone().ok()?, |parent, name| enter(&parent, name))?,
     };
-    let names = names(&dir, &mut Found::default()).ok()?;
+    let names = names(&dir, &mut Seen::default()).ok()?;
     COVERS.iter().find_map(|wanted| {
         let (name, _) = names.iter().find(|(name, kind)| {
             let name = name.to_lowercase();
@@ -248,6 +281,43 @@ mod tests {
         (dir, root)
     }
 
+    fn walked(folder: File) -> (Vec<String>, u32) {
+        let mut walk = Walk::new(folder, vec!["mp3".to_owned(), "flac".to_owned()]);
+        let mut paths = Vec::new();
+        loop {
+            let page = walk.next(2).unwrap();
+            if page.is_empty() {
+                return (paths, walk.skipped());
+            }
+            assert!(page.len() <= 2);
+            paths.extend(page.into_iter().map(|entry| entry.path));
+        }
+    }
+
+    #[test]
+    fn files_come_in_the_order_of_their_whole_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        for path in [
+            "a/z.mp3",
+            "a.mp3",
+            "a-b.mp3",
+            "a0.mp3",
+            "a/b/c.mp3",
+            "a b/x.mp3",
+            "\u{e9}/x.mp3",
+            "notes.txt",
+        ] {
+            let path = dir.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "x").unwrap();
+        }
+        let (paths, _) = walked(folder(dir.path(), "").unwrap());
+        let mut sorted = paths.clone();
+        sorted.sort();
+        assert_eq!(paths, sorted);
+        assert_eq!(paths.len(), 7);
+    }
+
     #[test]
     fn only_plain_files_inside_the_folder_open() {
         let (dir, root) = tree();
@@ -274,12 +344,9 @@ mod tests {
         ] {
             assert!(open(&quiet, path).is_none(), "{path:?}");
         }
-        let found = everything(&quiet).unwrap();
-        assert_eq!(
-            found.songs.keys().collect::<Vec<_>>(),
-            ["a.mp3", "deep/b.FLAC", "hard.mp3"]
-        );
-        assert_eq!(found.skipped, 2);
+        let (paths, skipped) = walked(quiet);
+        assert_eq!(paths, ["a.mp3", "deep/b.FLAC", "hard.mp3"]);
+        assert_eq!(skipped, 2);
     }
 
     #[test]
@@ -304,7 +371,7 @@ mod tests {
         }
         std::fs::create_dir_all(&path).unwrap();
         std::fs::write(path.join("lost.mp3"), "x").unwrap();
-        let found = everything(&folder(&root, "Quiet").unwrap()).unwrap();
-        assert_eq!((found.songs.len(), found.skipped), (2, 1));
+        let (paths, skipped) = walked(folder(&root, "Quiet").unwrap());
+        assert_eq!((paths.len(), skipped), (2, 1));
     }
 }

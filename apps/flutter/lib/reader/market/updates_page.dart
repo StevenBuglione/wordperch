@@ -357,7 +357,8 @@ class _Recent extends StatelessWidget {
             : w.marketFromTo(from, change.to),
         [
           ?dateAt(context, change.at),
-          if (change.how == PluginChangeHow.automatic) w.marketUpdatedBySelf,
+          if (change.how == PluginChangeHow.automatic)
+            from == null ? w.marketAddedByServer : w.marketUpdatedBySelf,
         ].join(' · '),
       ],
       button: change.canGoBack
