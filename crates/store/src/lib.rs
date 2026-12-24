@@ -22,7 +22,7 @@ pub use migration::{Migration, SchemaVersion, checksum, migrations};
 pub use patience::block_until_free;
 pub use rusqlite::{self, Connection, Transaction};
 pub use sealed::{holds_sealed_data, sealed_columns};
-pub use store::{BUSY_TIMEOUT, DATABASE_FILE, Store, StoreOptions, UPGRADE_COPY};
+pub use store::{BUSY_TIMEOUT, DATABASE_FILE, Store, StoreOptions, UPGRADE_COPY, at_one_moment};
 
 use workspace_hack as _;
 

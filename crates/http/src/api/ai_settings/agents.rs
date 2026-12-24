@@ -14,7 +14,6 @@ use wordperch_store::now;
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, early, library, no_content, ok, trusted, untrusted};
-use crate::api::edition::permitted;
 use crate::api::support::{cookie, private_json};
 
 const READER_COOKIE: &str = "wordperch-reader";
@@ -51,7 +50,6 @@ pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Answe
 
 pub(super) async fn create<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Answer {
     let answer = async {
-        permitted(api, &call.parts, |p| p.intelligence).await?;
         if !trusted(api, &call.parts) {
             return Err(untrusted());
         }
@@ -69,7 +67,6 @@ pub(super) async fn create<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> A
 
 pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Answer {
     let answer = async {
-        permitted(api, &call.parts, |p| p.intelligence).await?;
         if !trusted(api, &call.parts) {
             return Err(untrusted());
         }

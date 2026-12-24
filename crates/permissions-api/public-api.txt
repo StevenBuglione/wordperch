@@ -1,0 +1,28 @@
+# [derive (Debug , Clone , Copy , PartialEq , Eq , Hash , Default)] pub enum Administration { # [default] Closed , Confirmed , ServerCode , }
+# [derive (Debug , Clone , Copy , PartialEq , Eq , Hash , Default)] pub enum Role { # [default] Reader , Admin , }
+# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Of < 'a > { Server , Person (& 'a str) , Library (& 'a str) , }
+# [derive (Debug , Clone , Copy)] pub struct Ask < 'a > { pub who : & 'a SignedIn , pub permission : Permission , pub of : Of < 'a > , pub scope : Option < Scope > , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub enum Through { App , Tv , ReadingApp , Agent , Key (Vec < Scope >) , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct Person { pub id : String , pub role : Role , pub switches : Switches , pub libraries : Option < Vec < String > > , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct SignedIn { pub person : Option < Person > , pub through : Through , pub administration : Administration , }
+# [expect (clippy :: struct_excessive_bools , reason = "one for each switch on a person's page")] # [derive (Debug , Clone , Copy , PartialEq , Eq , Hash)] pub struct Switches { pub download : bool , pub upload : bool , pub details : bool , pub ai : bool , }
+contract::fn a_key_opens_only_its_scopes < T : Permissions > ()
+contract::fn a_library_opens_to_the_people_it_was_given_to < T : Permissions > ()
+contract::fn a_switch_turns_off_one_thing_for_everyone < T : Permissions > ()
+contract::fn a_tv_never_administers_or_changes_the_account < T : Permissions > ()
+contract::fn an_admin_keeps_everything_a_reader_has < T : Permissions > ()
+contract::fn each_role_has_its_permissions < T : Permissions > ()
+contract::fn nobody_opens_what_belongs_to_someone_else < T : Permissions > ()
+contract::fn programs_get_only_what_they_were_made_for < T : Permissions > ()
+contract::fn the_policies_are_ready < T : Permissions > ()
+contract::fn the_servers_code_opens_the_server_and_takes_nothing_away < T : Permissions > ()
+impl < 'a >Ask < 'a >::const fn opened_to (self , scope : Option < Scope >) -> Self
+impl < 'a >Ask < 'a >::fn own (who : & 'a SignedIn , permission : Permission) -> Self
+impl Role::const fn name (self) -> & 'static str
+impl Role::fn named (name : & str) -> Option < Self >
+impl SignedIn::fn id (& self) -> Option < & str >
+macro permissions_contract
+pub use wordperch_core :: permission :: { Permission , Scope } ;
+trait Permissions
+trait Permissions::fn allows (ask : & Ask < '_ >) -> bool
+trait Permissions::fn ready () -> Result < () , String >

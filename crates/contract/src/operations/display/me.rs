@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -11,7 +13,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "displayPreferences",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -33,7 +35,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "displayChangePreferences",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -73,7 +75,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The reader's collections and smart shelves in their order, then the collections the household shares with them.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "book",
                 location: Location::Query,
@@ -106,7 +108,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayReaderShelfInfo",
             summary: None,
             description: Some("One of the reader's shelves, or a collection shared with them."),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -142,7 +144,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The paired reader's fonts, so the TV can read in them. A TV can't add, rename or remove fonts.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -168,7 +170,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayReaderFontFile",
             summary: None,
             description: Some("One of the paired reader's fonts, as plain OpenType."),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -207,7 +209,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayReadingStats",
             summary: None,
             description: Some("The paired reader's statistics, read-only, for the TV's summary."),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "zone",
                 location: Location::Query,
@@ -240,7 +242,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayData",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -266,7 +268,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayAiLog",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -292,7 +294,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displaySendFeedback",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -330,7 +332,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayInbox",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -356,7 +358,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayInboxSeen",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -377,7 +379,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "displayBookMarks",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -407,7 +409,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "displayMarkBook",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -453,7 +455,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayStartOver",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,

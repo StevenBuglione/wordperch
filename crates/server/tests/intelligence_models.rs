@@ -131,12 +131,17 @@ fn capability(task: &'static str, prose: bool) -> Capability {
 }
 
 fn account(id: &'static str, tasks: Vec<Capability>) -> (Arc<Scripted>, Entry) {
+    let (label, recipient) = match id {
+        "claude" => ("Claude", "anthropic"),
+        "home" => ("Home", "local"),
+        _ => ("OpenRouter", "openrouter"),
+    };
     let scripted = Arc::new(Scripted {
         declaration: Declaration {
             id: id.into(),
-            label: if id == "claude" { "Claude" } else { "OpenRouter" }.into(),
-            recipient: if id == "claude" { "anthropic" } else { "openrouter" }.into(),
-            payer: "reader".into(),
+            label: label.into(),
+            recipient: recipient.into(),
+            payer: if id == "home" { "local" } else { "reader" }.into(),
             tasks,
             cost: "Your plan.".into(),
             data_handling: "The passages.".into(),
@@ -279,16 +284,26 @@ fn an_account_is_resolved_from_the_readers_choice() {
             "{refused}"
         );
     }
-    store
-        .write(|tx| {
-            tx.execute(
-                "INSERT INTO ai_book_policy(principal_id,book_id,private,revision) VALUES('ann','b1',1,1)",
-                [],
-            )?;
-            Ok::<_, Error>(())
-        })
-        .unwrap();
+    keep_private(&store);
     assert_eq!(code(resolve(None, "word")), "intelligence_book_private");
+}
+
+fn keep_private(store: &Store) {
+    let private = "INSERT INTO ai_book_policy(principal_id,book_id,private,revision) VALUES('ann','b1',1,1)";
+    store.write(|tx| Ok::<_, Error>(tx.execute(private, [])?)).unwrap();
+}
+
+#[test]
+fn a_model_on_this_server_is_kept_from_a_private_book_like_any_other() {
+    let (_dir, store) = store();
+    keep_private(&store);
+    for (id, asked) in [("home", "account:home"), ("claude", "account:claude")] {
+        let route = Arc::new(routes::plain(account(id, vec![capability("ask", true)]).1));
+        let offered = [Arc::clone(&route)];
+        let answer = |book| store.read(|db| models::resolve(db, "ann", Some(book), "ask", Some(asked), &offered));
+        assert!(answer("b2").unwrap().is_some(), "{id} works for another book");
+        assert_eq!(code(answer("b1")), "intelligence_book_private", "{id}");
+    }
 }
 
 fn resolved(store: &Store, route: &Arc<AccountRoute>, task: &str) -> models::Choice {

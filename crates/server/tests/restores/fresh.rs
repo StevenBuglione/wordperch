@@ -87,7 +87,7 @@ impl Lived {
     }
 
     fn stopped(mut self) -> Stopped {
-        self.server.until("the books are listed", || self.books().len() > 1);
+        self.server.until("the books are listed", || self.books().len() > 2);
         let (kept, books) = (self.in_every_backup(), self.books());
         self.server.copies_one_more();
         self.server.stop();

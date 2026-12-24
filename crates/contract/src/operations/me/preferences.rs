@@ -1,4 +1,7 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error,
+    reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -11,7 +14,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerPreferences",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -33,7 +36,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerChangePreferences",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -73,7 +76,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The reader's reading statistics (#140), from the confirmed reading their devices sent. Only the reader sees them.",
             ),
-            public: false,
+            needs: Needs::Scoped(Permission::ReadOwn, Scope::ProgressRead),
             parameters: &[Parameter {
                 name: "zone",
                 location: Location::Query,
@@ -108,7 +111,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Sets or clears the reader's optional goals, from the revision the reader saw. Nothing reminds them.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -147,7 +150,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Moves, removes or adds one finish date of a book. The book's Finished mark is left as it is.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -185,7 +188,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerData",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -211,7 +214,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerAiLog",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -237,7 +240,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerSendFeedback",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,

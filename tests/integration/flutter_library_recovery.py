@@ -8,7 +8,7 @@ import sealed_tests  # noqa: F401
 
 # isort: split
 import os
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_folder_library import reader
 from flutter_independent_accounts import standalone
 from flutter_reader import accessible, button, click, focus_field

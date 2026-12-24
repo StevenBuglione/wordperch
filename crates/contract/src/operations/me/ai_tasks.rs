@@ -1,5 +1,7 @@
 use super::NOT_ACCEPTABLE;
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -12,7 +14,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerIntelligence",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[
                     Parameter {
                         name: "X-WordPerch-Reader",
@@ -53,7 +55,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "changeReaderIntelligence",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::UseAi),
                 parameters: &[Parameter {
                     name: "X-WordPerch-Reader",
                     location: Location::Header,
@@ -98,7 +100,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "changeBookPrivacy",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[
                 Parameter {
                     name: "X-WordPerch-Reader",
@@ -152,7 +154,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "listReaderAiTasks",
             summary: Some("The reader's AI tasks: running now, and the last seven days, newest first (#212)."),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -182,7 +184,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "One NDJSON stream of the reader's tasks: a snapshot of what is running, then each change, step and piece of streamed answer, and a ping every 25 seconds.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -210,7 +212,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readReaderAiTask",
             summary: Some("One of the reader's tasks."),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -248,7 +250,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "Stops one of the reader's tasks on the server, whatever its kind. The request that waits for it ends with ai_task_stopped. A task that already ended is returned as it is.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -277,6 +279,45 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/me/ai/tasks/{id}/retry",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "retryReaderAiTask",
+            summary: Some(
+                "Tries a failed tidying of the reader's notes again, as a task of its own. Asking twice gives the same task. Any other task is refused with ai_task_not_retryable.",
+            ),
+            description: None,
+            needs: Needs::Permission(Permission::UseAi),
+            parameters: &[Parameter {
+                name: "id",
+                location: Location::Path,
+                required: Some(true),
+                description: Some("The task's id: the run's operation id where it has one."),
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string"}"#),
+            }],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "The new task",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::AiTask>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+                reply("406", NOT_ACCEPTABLE, &[]),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/me/ai/models",
         parameters: &[],
         operations: &[Operation {
@@ -286,7 +327,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "The chat composer's model sheet (#211) for the reader: the accounts and models offered, what each costs and where text goes, and the default per mode. Discovery sends no book text.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -316,7 +357,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "Stars models in the chat's model menu (#241): at most 24 of the reader's own accounts' models, listed first on every device.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,

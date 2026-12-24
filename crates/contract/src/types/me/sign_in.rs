@@ -7,11 +7,18 @@ use crate::wire::Wire;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CredentialInput {
     #[wire(description = "Kept encrypted on the server and never returned.")]
-    #[wire(min_length = 8, max_length = 8192, write_only)]
+    #[wire(min_length = 1, max_length = 8192, write_only)]
     pub secret: String,
     #[serde(default)]
     #[wire(optional, nullable, max_length = 60)]
     pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        max_length = 128,
+        description = "Kavita only: the username the secret is the password for. The server trades both for the library's key and keeps only the key."
+    )]
+    pub username: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

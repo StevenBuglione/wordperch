@@ -132,3 +132,41 @@ fn every_route_in_the_tree_is_answered_here() {
         unanswered.join("\n")
     );
 }
+
+#[test]
+fn every_route_declares_what_it_needs() {
+    let dir = tempfile::tempdir().unwrap();
+    let api = crate::api::served::tests::api(dir.path(), false, None);
+    let mut asked = 0;
+    let mut silent = Vec::new();
+    for leaf in leaves() {
+        let open_ended = leaf.pieces.iter().any(|piece| matches!(piece, Piece::Tailcard));
+        let path: String = leaf
+            .pieces
+            .iter()
+            .filter_map(|piece| match piece {
+                Piece::Constant(name) => Some(format!("/{name}")),
+                Piece::Parameter | Piece::Tailcard => Some("/x".to_owned()),
+                Piece::Slash => None,
+            })
+            .collect();
+        let Some(route) = api
+            .route(&leaf.method, &path)
+            .filter(|route| !route.answers_for_itself())
+        else {
+            continue;
+        };
+        asked += 1;
+        if !crate::api::access::known(&leaf.method, &path) {
+            silent.push(format!("{} {path} {route:?}", leaf.method));
+        }
+        for longer in [format!("{path}/y"), format!("{path}/")] {
+            let answered = open_ended && api.route(&leaf.method, &longer).is_some();
+            if answered && !crate::api::access::known(&leaf.method, &longer) {
+                silent.push(format!("{} {longer} {route:?}", leaf.method));
+            }
+        }
+    }
+    assert!(asked > 400, "only {asked} routes were asked for");
+    assert!(silent.is_empty(), "{silent:#?}");
+}

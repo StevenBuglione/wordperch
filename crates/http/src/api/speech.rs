@@ -63,7 +63,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {
-        Route::Service => owner::service(api, &call.parts).await,
+        Route::Service => owner::service(api).await,
         Route::Connect => owner::connect(api, &mut call).await,
         Route::Disconnect => owner::disconnect(api, &call.parts).await,
         Route::Speakers { display } => speakers(api, &call.parts, display).await,

@@ -36,6 +36,7 @@ String liveStatus(ReaderStrings words, LiveTalk live) => switch (live.phase) {
   LivePhase.thinking => words.composerThinking,
   LivePhase.speaking => words.composerSpeaking,
   LivePhase.interrupted => words.composerGoAhead,
+  LivePhase.muted when live.wentAway => words.liveWentAway,
   LivePhase.muted => words.composerMicOff,
   LivePhase.reconnecting => words.composerReconnecting,
   LivePhase.ended => words.composerEnded,
@@ -353,7 +354,8 @@ class _LiveStageState extends State<LiveStage>
   Rect _seat() {
     final view = MediaQuery.of(context);
     final rest = _lastHome ?? _resting(view.size, view.padding);
-    final side = math.min(rest.shortestSide, corner);
+    final round = _lastHome != null && (rest.width - rest.height).abs() < 1;
+    final side = math.min(rest.shortestSide, round ? pageOrb : corner);
     return Rect.fromCenter(center: rest.center, width: side, height: side);
   }
 

@@ -297,8 +297,8 @@ where
             NOW + 3,
         ),
     )?;
-    held("seen", <L as Inbox<D>>::seen(db, READER, NOW + 4))?;
-    held("seen again", <L as Inbox<D>>::seen(db, READER, NOW + 5))?;
+    held("seen", <L as Inbox<D>>::seen(db, READER, None, NOW + 4))?;
+    held("seen again", <L as Inbox<D>>::seen(db, READER, Some("phone"), NOW + 5))?;
     Ok(())
 }
 

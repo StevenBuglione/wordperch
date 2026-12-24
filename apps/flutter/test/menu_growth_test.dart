@@ -113,7 +113,7 @@ void main() {
     });
   });
 
-  testWidgets('the choices are built a frame after the tap', (tester) async {
+  testWidgets('the choices are built after a light frame', (tester) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
       await tour.steps(['Library', 'Books']);
       final button = find
@@ -129,11 +129,11 @@ void main() {
           .shape(tester.getSize(menu))
           .outerRect
           .shift(tester.getTopLeft(menu));
-      expect(glass(), rectMoreOrLessEquals(place, epsilon: .01));
-      expect(find.text('Author'), findsNothing);
-      await tester.pump();
-      expect(glass(), rectMoreOrLessEquals(place, epsilon: .01));
-      expect(find.text('Author'), findsOneWidget);
+      for (final built in [findsNothing, findsNothing, findsOneWidget]) {
+        expect(glass(), rectMoreOrLessEquals(place, epsilon: .01));
+        expect(find.text('Author'), built);
+        await tester.pump();
+      }
       await tour.settle();
     });
   });
@@ -172,6 +172,7 @@ void main() {
       await tester.tapAt(tester.getCenter(filters().hitTestable().first));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tour.settle();
       final focused = FocusManager.instance.primaryFocus!.context!;
@@ -193,18 +194,16 @@ void main() {
     });
   });
 
-  testWidgets('the choices are announced after they are built', (tester) async {
+  testWidgets('the choices are announced once the menu rests', (tester) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
       await tour.steps(['Library', 'Books']);
       await tester.tapAt(tester.getCenter(filters().hitTestable().first));
       await tester.pump();
-      for (final spoken in [false, false, true]) {
-        await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      for (var at = 0; at < 440; at += 40) {
+        await tester.pump(const Duration(milliseconds: 40));
         expect(find.text('Author'), findsOneWidget);
-        expect(
-          find.bySemanticsLabel('Author'),
-          spoken ? findsOneWidget : findsNothing,
-        );
+        expect(find.bySemanticsLabel('Author'), findsNothing);
       }
       await tour.settle();
       expect(find.bySemanticsLabel('Author'), findsOneWidget);

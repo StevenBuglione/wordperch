@@ -1,4 +1,6 @@
-use crate::operations::{Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayBookDetail",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -45,7 +47,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayShelf",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[
                 Parameter {
                     name: "query",
@@ -146,7 +148,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayAuthors",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[],
             body: None,
             responses: &[
@@ -174,7 +176,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displaySeries",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[],
             body: None,
             responses: &[
@@ -202,7 +204,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayJobs",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -227,7 +229,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displaySeriesDetail",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -264,7 +266,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayAuthorDetail",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -301,7 +303,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displaySearch",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[Parameter {
                 name: "query",
                 location: Location::Query,

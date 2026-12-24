@@ -1,8 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../perch/look.dart';
+import '../perch/pieces.dart';
+import '../perch/still.dart';
 import '../phone_sign_in.dart';
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
@@ -31,9 +36,34 @@ class SetupStepPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final perched = PerchLook.on(context);
+    final page = _page(context, perched);
+    if (!perched) return page;
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.copyWith(
+          bodyLarge: type(
+            17,
+            tracking: -.2,
+            height: 1.3,
+            color: perchPalette(context).ink,
+          ),
+        ),
+      ),
+      child: page,
+    );
+  }
+
+  Widget _page(BuildContext context, bool perched) {
     final tone = Tones.of(context);
+    final safe = MediaQuery.paddingOf(context);
+    final wide = MediaQuery.sizeOf(context).width - safe.horizontal;
+    final side = perched ? math.max(20.0, (wide - 410) / 2) : 16.0;
     return Scaffold(
-      backgroundColor: preferenceBackground(context),
+      backgroundColor: perched
+          ? perchPalette(context).ground
+          : preferenceBackground(context),
       body: UnderHeading(
         SettingsHeading(
           bar,
@@ -56,25 +86,31 @@ class SetupStepPage extends StatelessWidget {
               hasScrollBody: false,
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
+                  constraints: BoxConstraints(
+                    maxWidth: perched ? double.infinity : 520,
+                  ),
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
-                      16,
-                      displayOf(context).short ? 4 : 12,
-                      16,
+                      side,
+                      displayOf(context).short || perched ? 4 : 12,
+                      side,
                       16 + MediaQuery.paddingOf(context).bottom,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _heading(context, tone),
-                        ...children,
-                        if (problem case final message?) _Problem(message),
-                        const Spacer(),
-                        if (primary case final label?) _primary(context, label),
-                        if (secondary case final label?)
-                          _secondary(tone, label),
-                      ],
+                      children: perched
+                          ? _perched(context)
+                          : [
+                              _heading(context, tone),
+                              ...children,
+                              if (problem case final message?)
+                                _Problem(message),
+                              const Spacer(),
+                              if (primary case final label?)
+                                _primary(context, label),
+                              if (secondary case final label?)
+                                _secondary(tone, label),
+                            ],
                     ),
                   ),
                 ),
@@ -85,6 +121,43 @@ class SetupStepPage extends StatelessWidget {
       ),
     );
   }
+
+  List<Widget> _perched(BuildContext context) => [
+    PerchHeading(
+      title,
+      about,
+      typing: MediaQuery.viewInsetsOf(context).bottom > 0,
+    ),
+    gap(22),
+    ...children,
+    if (problem case final message?)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
+        child: PerchMessage(message, wrong: true),
+      ),
+    if (primary case final label?)
+      PerchButton(
+        label,
+        busy ? null : onPrimary,
+        icon: busy
+            ? SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator.adaptive(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation(
+                    perchPalette(context).buttonInk,
+                  ),
+                ),
+              )
+            : null,
+      ),
+    const Spacer(),
+    if (secondary case final label?)
+      Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Center(child: PerchLink(label, busy ? null : onSecondary)),
+      ),
+  ];
 
   Widget _heading(BuildContext context, Tones tone) => Padding(
     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),

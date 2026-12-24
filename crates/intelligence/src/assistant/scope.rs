@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use crate::rules::recap::{RecapScopes, recap_scopes};
 use crate::rules::scope::{Note, Scope, ask_scope};
@@ -44,6 +44,25 @@ pub fn read_scope<C: crate::Config>(db: &Connection, principal: &str, edition: &
         }
     }
     ask_scope(&sections, &blocks, Some((&href, offset)), &notes).map_err(|thrown| Error::Unhandled(thrown.0))
+}
+
+pub fn unread(db: &Connection, edition: &str, read: &BTreeMap<String, i32>) -> Result<String> {
+    let mut statement =
+        db.prepare_cached("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?;
+    let mut rows = statement.query([edition])?;
+    let mut rest = String::new();
+    while let Some(row) = rows.next()? {
+        let (href, text): (String, String) = (row.get(0)?, row.get(1)?);
+        let end = read.get(&href).copied().unwrap_or(0);
+        let mut unit = 0;
+        rest.extend(text.chars().skip_while(|c| {
+            let before = unit < end;
+            unit += i32::try_from(c.len_utf16()).unwrap_or(1);
+            before
+        }));
+        rest.push('\n');
+    }
+    Ok(rest)
 }
 
 pub fn recap<C: crate::Config>(db: &Connection, principal: &str, book: &str) -> Result<RecapScopes> {

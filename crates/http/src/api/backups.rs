@@ -18,7 +18,7 @@ use wordperch_plugins_api::host::S3_STORAGE;
 use wordperch_store::replace::{self, Phase, Restoration, Status};
 use wordperch_store::{Error, Store, now};
 
-use super::account::{Call, Private, Stop, finish, ok, owner, owner_session, trusted, untrusted};
+use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
 use super::support::{error, private_json};
 use super::{Api, diagnostics};
 use crate::Services;
@@ -114,21 +114,13 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     Ok(finish(Private::After, result))
 }
 
-pub(super) async fn signed_in_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    owner_session(api, parts).await
-}
-
 pub(super) fn refuse(status: StatusCode, code: &str) -> Stop {
     Stop::Reply(error(status, code))
 }
 
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner(api, parts).await?;
     let mut found = listed(api).await?;
-    if super::script_keys::owner_key(parts)
+    if super::script_keys::carried(parts)
         && let Some(restore) = &mut found.restore
     {
         restore.passwords = None;
@@ -208,7 +200,7 @@ fn shown(saved: Saved) -> t::SavedBackup {
 }
 
 async fn effects<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) -> Result<Response, Stop> {
-    signed_in_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     known(api, &name).await?;
     let backup = api.config.backups.join(name);
     let found = api
@@ -255,7 +247,7 @@ async fn known<S: Services>(api: &Arc<Api<S>>, name: &str) -> Result<(), Stop> {
 }
 
 async fn delete<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) -> Result<Response, Stop> {
-    signed_in_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     if api.backups.restoring().is_some_and(|restoring| restoring == name) {
         return Err(refuse(StatusCode::CONFLICT, "backup_in_use"));
     }
@@ -275,7 +267,7 @@ async fn delete<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) -> 
 }
 
 async fn restore<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) -> Result<Response, Stop> {
-    signed_in_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     known(api, &name).await?;
     let worker = Arc::clone(api);
     let begun = tokio::task::spawn_blocking(move || worker.backups.begin(&worker.config.state, &name)).await;

@@ -43,6 +43,12 @@ pub struct Reader {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, description = "The name this reader signs in to WordPerch with")]
     pub username: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "True until this reader has a WordPerch username and password of their own"
+    )]
+    pub finish_account: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

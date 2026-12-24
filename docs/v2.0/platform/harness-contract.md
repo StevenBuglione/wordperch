@@ -78,6 +78,13 @@ each tool. It stands for the program's own "allow once" choice, and the server f
 Each request can be allowed once. Any other line with `$allowance` is refused like a line the manifest doesn't list, so a
 faulty translator can't let a program run a tool of its own.
 
+### Keeping tool results whole
+
+Some programs cut a long tool result before their model sees it. Since plugin API 2.6 (`"apiMinor": 6`), `toolResultBytes`
+names the longest result, in bytes, that the program passes on whole, from 4,096 to 1,000,000. `get_chapter` then hands a
+chapter over in pieces that fit, counted after JSON escaping, and `recap` keeps its excerpts short enough. For every
+program, a chapter with more pieces lists in `rest` where they start, so a model can ask for all of them in one step.
+
 ### Showing what the program is thinking
 
 Since plugin API 2.3 (`"apiMinor": 3`), `task` and `conversation` may each say in `thinking` what the program shows of its

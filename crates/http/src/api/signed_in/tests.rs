@@ -192,7 +192,7 @@ impl House {
             .unwrap();
     }
 
-    async fn inbox(&self, from: From<'_>, cookie: &str) -> Vec<Value> {
+    pub(in crate::api) async fn inbox(&self, from: From<'_>, cookie: &str) -> Vec<Value> {
         let reply = self.call_from(from, ("GET", "me/inbox"), cookie, Value::Null).await;
         assert_eq!(reply.status, 200, "{}", reply.body);
         reply.body["items"].as_array().unwrap().clone()

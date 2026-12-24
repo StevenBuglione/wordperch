@@ -264,7 +264,24 @@ def record_wire(method, url, status, headers, data):
         out.write(json.dumps({"method": method, "path": urlsplit(url).path, "status": status, "body": body}) + "\n")
 
 
+PASSPHRASE = "Nine quiet lamps along the quay."
+
+
+def before_accounts(database, name):
+    """Turns a reader into one from before WordPerch accounts, signed in only through Kavita. Every session they have
+    stays open, as an earlier server left it."""
+    with closing(sqlite3.connect(database, timeout=20)) as db, db:
+        db.execute("PRAGMA foreign_keys=ON")
+        (reader,) = db.execute("SELECT id FROM library_reader WHERE name=?", (name,)).fetchone()
+        db.execute("DELETE FROM account_session WHERE verifier IN (SELECT verifier FROM reader_session WHERE reader_id=?)",
+                   (reader,))
+        assert db.execute("DELETE FROM reader_account WHERE principal_id=?", (reader,)).rowcount == 1
+    return reader
+
+
 class WordPerch(Kavita):
+    owner = None
+
     def __init__(self, port):
         super().__init__(port)
         self.origin += "/private"
@@ -287,7 +304,35 @@ class WordPerch(Kavita):
             record_wire(request.get_method(), request.full_url, response.code, response.headers, data)
             if binary:
                 return data, response.headers
-            return (json.loads(data) if data else None), (response.headers.get("Set-Cookie") or "").split(";", 1)[0]
+            cookie = (response.headers.get("Set-Cookie") or "").split(";", 1)[0]
+            if path == "setup/claim" and cookie:
+                self.owner = cookie
+            return (json.loads(data) if data else None), cookie
+
+    def invite(self, username, *, owner=None, reader=None):
+        """The admin's one-time code for a new reader, or for the reader with the ID [reader]."""
+        body = {"username": username, **({"readerId": reader} if reader else {})}
+        return self.request("admin/account-invitations", body=body, session=owner or self.owner)[0]["code"]
+
+    def enroll(self, username, code, *, password=PASSPHRASE, **kwargs):
+        """Makes a WordPerch account with a code. Returns its recovery code and session."""
+        body = {"username": username, "password": password, "invitation": code}
+        return self.request("auth/enroll", body=body, **kwargs)
+
+    def connect(self, session, key, **kwargs):
+        """Connects the signed-in reader's own Kavita account."""
+        return self.request("me/credentials/library/kavita", method="PUT", body={"secret": key}, session=session, **kwargs)[0]
+
+    def join(self, username, key=None, *, owner=None, **kwargs):
+        """Invites a reader, makes their account and connects their Kavita account. Returns their profile and session."""
+        _, cookie = self.enroll(username, self.invite(username, owner=owner), **kwargs)
+        linked = self.connect(cookie, key or "synthetic-" + username)
+        assert linked["state"] == "linked", linked
+        return self.request("me", session=cookie)[0], cookie
+
+    def sign_in(self, username="reader", **kwargs):
+        """Signs in to an account [join] made. Returns the profile and a session of its own."""
+        return self.request("auth/wordperch", body={"username": username, "password": PASSPHRASE}, **kwargs)
 
     def add_plugin(self, plugin, session):
         items = self.request("admin/marketplace", session=session)[0]["items"]
@@ -444,7 +489,6 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
         "WORDPERCH_KEY_FILE": str(directory / "wp-key.tink"),
         "WORDPERCH_KAVITA_URL": "",
         "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
-        "WORDPERCH_ALLOW_READER_ADMISSION": "false",
         "WORDPERCH_CATALOG_PAGE_SIZE": "1",
         "WORDPERCH_BASE_PATH": "/private",
         "WORDPERCH_WEB_DIR": str(reader_distribution()),
@@ -498,9 +542,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             _, initial_owner = wp.request("setup/claim", body={"code": code, "name": "Independent owner"}, status=201)
             wp.add_plugin("wordperch-kavita", initial_owner)
             wp.request("admin/library", body=config, session=initial_owner)
-            invitation, _ = wp.request("admin/reader-invitations", body={"upstreamName": "alice"},
-                                       session=initial_owner, status=201)
-            wp.request("auth/kavita", body={"key": alice_key, "invitation": invitation["code"]})
+            joined, _ = wp.join("alice", alice_key, owner=initial_owner)
             recovery = subprocess.check_output([str(executable), "admin", "recover"], text=True, env=env).strip()
             _, owner_cookie = wp.request("setup/claim", body={"code": recovery, "name": "Independent owner"}, status=201)
             wp.request("admin/library", body={**config, "authKey": "invalid-verification-key"}, session=owner_cookie, status=401)
@@ -513,25 +555,36 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request("admin/library", body={**config, "origin": origin + "/other"}, session=owner_cookie, status=409)
             wp.request("books", status=401)
             profiles, cookies = {}, {}
-            profiles["alice"], cookies["alice"] = wp.request("auth/kavita", body={"key": alice_key})
-            invitation_path = "admin/reader-invitations"
-            wp.request(invitation_path, body={"upstreamName": "bob"}, status=403)
-            wp.request(invitation_path, body={"upstreamName": "bob"}, session=cookies["alice"], status=403)
-            wp.request(invitation_path, body={"upstreamName": "bob"}, session=owner_cookie,
+            profiles["alice"], cookies["alice"] = wp.sign_in("alice")
+            assert profiles["alice"]["id"] == joined["id"]
+            invitation_path = "admin/account-invitations"
+            wp.request(invitation_path, body={"username": "bob"}, status=403)
+            wp.request(invitation_path, body={"username": "bob"}, session=cookies["alice"], status=403)
+            wp.request(invitation_path, body={"username": "bob"}, session=owner_cookie,
                        extra_headers={"Origin": "https://other.example.test"}, status=403)
-            wp.request("auth/kavita", body={"key": bob_key}, status=403)
-            bob_invite = wp.request(invitation_path, body={"upstreamName": "bob"}, session=owner_cookie, status=201)[0]["code"]
-            wrong_account, _ = wp.request("auth/kavita", body={"key": viewer_key, "invitation": bob_invite}, status=403)
-            assert wrong_account["code"] == "invitation_for_another_account"
-            profiles["bob"], cookies["bob"] = wp.request("auth/kavita", body={"key": bob_key, "invitation": bob_invite})
-            wp.request("auth/kavita", body={"key": bob_key, "invitation": bob_invite}, status=403)
-            viewer_invite = wp.request(invitation_path, body={"upstreamName": "viewer"}, session=owner_cookie, status=201)[0]["code"]
-            def redeem_viewer():
-                return wp.request("auth/kavita", body={"key": viewer_key, "invitation": viewer_invite}, status=(200, 403))
+            # A Kavita key opens nothing, for a reader here or for anyone else.
+            for key in (alice_key, bob_key):
+                outdated, cookie = wp.request("auth/kavita", body={"key": key}, status=410)
+                assert outdated["code"] == "not_in_this_app" and not cookie
+            bob_invite = wp.invite("bob", owner=owner_cookie)
+            wrong_account, _ = wp.enroll("viewer", bob_invite, status=403)
+            assert wrong_account["code"] == "invitation_invalid_or_expired"
+            _, cookies["bob"] = wp.enroll("bob", bob_invite)
+            wp.enroll("bob", bob_invite, status=403)
+            wp.request("books", session=cookies["bob"], status=401)
+            refused = wp.connect(cookies["bob"], "synthetic-wrong-key", status=422)
+            assert refused["code"] == "invalid_credential"
+            taken = wp.connect(cookies["bob"], alice_key, status=409)
+            assert taken["code"] == "library_account_in_use"
+            wp.connect(cookies["bob"], bob_key)
+            viewer_invite = wp.invite("viewer", owner=owner_cookie)
             with ThreadPoolExecutor(max_workers=2) as workers:
-                outcomes = list(workers.map(lambda _: redeem_viewer(), range(2)))
-            profiles["viewer"], cookies["viewer"] = next((value, cookie) for value, cookie in outcomes if cookie)
+                outcomes = list(workers.map(lambda _: wp.enroll("viewer", viewer_invite, status=(200, 403)), range(2)))
+            [cookies["viewer"]] = [cookie for _, cookie in outcomes if cookie]
             assert [value["code"] for value, cookie in outcomes if not cookie] == ["invitation_invalid_or_expired"]
+            wp.connect(cookies["viewer"], viewer_key)
+            for reader in ("bob", "viewer"):
+                profiles[reader], _ = wp.request("me", session=cookies[reader])
             for reader, profile in profiles.items():
                 assert profile["name"] == reader
                 assert cookies[reader].startswith("wordperch-reader=")
@@ -694,7 +747,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                     return local.execute("SELECT key_ciphertext FROM library_reader WHERE id=?",
                                          (profiles["alice"]["id"],)).fetchone()[0]
             before_sign_in = stored_key()
-            _, another_alice = wp.request("auth/kavita", body={"key": alice_key})
+            _, another_alice = wp.sign_in("alice")
             assert stored_key() == before_sign_in
             wp.request("me", session=another_alice)
             key_record = next(item for item in api.call("Account/auth-keys", auth=alice_token) if item["key"] == alice_key)
@@ -706,9 +759,12 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                                body={"name": key_record["name"], "keyLength": 32})["key"]
             api.call("Account", key=alice_key, status=401)
             wp.request("books", session=cookies["alice"], status=401)
-            wp.request("me", session=cookies["alice"], status=401)
-            updated, cookie = wp.request("auth/kavita", body={"key": rotated})
-            assert updated["id"] == profiles["alice"]["id"]
+            # Kavita refusing the key disconnects the library. It signs nobody out.
+            for session in (cookies["alice"], another_alice):
+                updated, _ = wp.request("me", session=session)
+                assert updated["id"] == profiles["alice"]["id"] and not updated["libraryAvailable"]
+            cookie = cookies["alice"]
+            wp.connect(cookie, rotated)
             assert stored_key() != before_sign_in
             wp.request("books", session=cookie)
             wp.request("books", session=cookies["bob"])
@@ -822,19 +878,19 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
         first_recovery, _ = wp.request(old_scope + "/checkpoint-recovery/export", body={}, session=alice_session)
         recovery, _ = wp.request(old_scope + "/checkpoint-recovery/export", body={}, session=alice_session)
         wp.request(old_scope + "/checkpoint-recovery/preview", body={"code": recovery["code"]}, session=alice_session, status=404)
-        old_invite, _ = wp.request("admin/reader-invitations", body={"upstreamName": "alice"},
-                                   session=owner, status=201)
         existing = original.call("Account", key=alice_key)
         successor = incoming.call("Account", key=incoming_key)
         assert existing["id"] == incoming_id == successor["id"]
         assert existing["username"] == successor["username"]
         assert existing["createdUtc"] != successor["createdUtc"]
         replace(port)
-        error, _ = wp.request("auth/kavita", body={"key": incoming_key}, status=409)
+        error = wp.connect(alice_session, incoming_key, status=409)
         assert error["code"] == "upstream_identity_changed"
         wp.request("books", session=alice_session, status=401)
+        assert wp.request("me", session=alice_session)[0]["id"] == old_profile["id"]
         replace(urlsplit(original.origin).port)
-        _, before_switch = wp.request("auth/kavita", body={"key": alice_key})
+        wp.connect(alice_session, alice_key)
+        _, before_switch = wp.sign_in("alice")
         preview_path = "admin/library/replacement/preview"
         activate_path = "admin/library/replacement/activate"
         review_body = {"origin": origin, "authKey": new_key}
@@ -857,11 +913,11 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
         assert result["generation"] == 2
         assert wp.request(activate_path, body=activate, session=owner)[0] == result
         wp.request("books", session=before_switch, status=401)
-        wp.request("auth/kavita", body={"key": alice_key}, status=401)
-        wp.request("auth/kavita", body={"key": incoming_key, "invitation": old_invite["code"]}, status=403)
-        invite, _ = wp.request("admin/reader-invitations", body={"upstreamName": "alice"}, session=owner, status=201)
-        profile, cookie = wp.request("auth/kavita", body={"key": incoming_key, "invitation": invite["code"]})
-        assert profile["id"] != old_profile["id"]
+        assert wp.request("me", session=before_switch)[0]["id"] == old_profile["id"]
+        assert wp.connect(before_switch, alice_key, status=422)["code"] == "invalid_credential"
+        wp.connect(before_switch, incoming_key)
+        cookie = before_switch
+        assert wp.request("me", session=cookie)[0]["id"] == old_profile["id"]
         after = titles(cookie)
         assert set(before) & set(after) and set(before.values()).isdisjoint(after.values())
         wp.request("books/" + next(iter(before.values())), session=cookie, status=404)
@@ -880,8 +936,8 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
         assert restored["href"] == "chapter-1.xhtml" and restored["offset"] == 4 and restored["revision"] == 1
         assert wp.request(target + "/checkpoint-recovery/restore", body=arguments, session=cookie)[0] == restored
         assert wp.request(target + "/read-ranges?href=chapter-1.xhtml", session=cookie)[0]["ranges"] == []
-        invite, _ = wp.request("admin/reader-invitations", body={"upstreamName": "bob"}, session=owner, status=201)
-        _, other_cookie = wp.request("auth/kavita", body={"key": another_key, "invitation": invite["code"]})
+        _, other_cookie = wp.sign_in("bob")
+        wp.connect(other_cookie, another_key)
         wp.request(target + "/checkpoint-recovery/preview", body=arguments, session=other_cookie, status=404)
         wp.request(target + "/progress", session=other_cookie, status=204)
         with closing(sqlite3.connect(directory / "wp-state" / "wordperch.sqlite3")) as database:
@@ -892,8 +948,9 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
             """).fetchall()
             assert generations == [(1, 0, 0), (2, 1, 0)], generations
             assert database.execute("""
-                SELECT count(*) FROM reading_checkpoint c JOIN library_reader r ON c.principal_id=r.id
-                JOIN library_connection s ON r.connection_id=s.id WHERE s.generation=1
+                SELECT count(*) FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
+                JOIN library_copy l ON l.work_id=e.series_id
+                JOIN library_connection s ON l.connection_id=s.id WHERE s.generation=1
             """).fetchone()[0] > 0
             assert not database.execute("PRAGMA foreign_key_check").fetchall()
             assert database.execute("SELECT count(*) FROM installation_audit WHERE action='library-source-replaced'").fetchone() == (1,)

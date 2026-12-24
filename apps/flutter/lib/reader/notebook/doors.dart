@@ -1,0 +1,42 @@
+import '../../data/api.dart';
+import '../../data/catalog.dart';
+import '../library_session.dart';
+import '../live/talk.dart';
+
+class NotesDoors {
+  const NotesDoors({
+    required this.session,
+    required this.visit,
+    required this.ask,
+    required this.library,
+    this.live,
+  });
+  final LibrarySession session;
+  final void Function(CatalogBook book, String href, String? quote) visit;
+  final void Function(CatalogBook? book, String? question)? ask;
+  final void Function() library;
+  final LiveTalk? live;
+
+  Future<CatalogBook?> book(String id) async {
+    try {
+      final home = await session.home;
+      for (final book in [home.featured, ...home.reading, ...home.titles]) {
+        if (book?.id == id) return book;
+      }
+    } on ApiFailure catch (_) {}
+    try {
+      return CatalogBook.fromJson(
+        (await session.catalog.details(id))['book'] as Json,
+      );
+    } on Object catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> passage(String id, String href, String? quote) async {
+    final found = await book(id);
+    if (found == null) return false;
+    visit(found, href, quote);
+    return true;
+  }
+}

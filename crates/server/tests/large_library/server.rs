@@ -13,6 +13,7 @@ use wordperch_testkit::large::{KEYS, LargeKavita, Library};
 pub(crate) const PAGE: usize = 7;
 const PATIENCE: Duration = Duration::from_secs(90);
 const LONG_AGO: i64 = 1;
+const PASSPHRASE: &str = "Nine quiet lamps along the quay.";
 
 pub(crate) struct Reply {
     pub(crate) status: u16,
@@ -31,6 +32,11 @@ impl Reply {
             .filter_map(|line| line.split_once(':'))
             .find(|(known, _)| known.eq_ignore_ascii_case(name))
             .map(|(_, value)| value.trim())
+    }
+
+    fn session(&self) -> String {
+        let cookie = self.header("set-cookie").unwrap();
+        cookie.split(';').next().unwrap().to_owned()
     }
 }
 
@@ -106,11 +112,25 @@ impl Server {
         });
         server.owner = server.post("setup/claim", "", &json!({"code": server.claim, "name": "Owner"}));
         assert_eq!(server.owner.status, 201);
+        let owner = format!("cookie: {}\r\n", server.owner.session());
         for (n, key) in KEYS.iter().enumerate() {
-            let signed_in = server.post("auth/kavita", "", &json!({ "key": key }));
-            assert_eq!(signed_in.status, 200, "{}", signed_in.json());
-            let cookie = signed_in.header("set-cookie").unwrap();
-            cookie.split(';').next().unwrap().clone_into(&mut server.readers[n]);
+            let username = format!("reader-{n}");
+            let invited = server.post("admin/account-invitations", &owner, &json!({"username": username}));
+            assert_eq!(invited.status, 200, "{}", invited.json());
+            let account = json!({"username": username, "password": PASSPHRASE, "invitation": invited.json()["code"]});
+            let made = server.post("auth/enroll", "", &account);
+            assert_eq!(made.status, 200, "{}", made.json());
+            server.readers[n] = made.session();
+            let reader = format!("cookie: {}\r\n", server.readers[n]);
+            let connected = server
+                .send(
+                    "PUT",
+                    "me/credentials/library/kavita",
+                    &reader,
+                    Some(&json!({ "secret": key })),
+                )
+                .unwrap();
+            assert_eq!(connected.status, 200, "{}", connected.json());
             server.get(n, "books");
         }
         server.settled();
@@ -138,7 +158,6 @@ impl Server {
             .env("WORDPERCH_PORT", self.port.to_string())
             .env("WORDPERCH_KAVITA_URL", self.kavita.base())
             .env("WORDPERCH_ALLOW_PRIVATE_HTTP", "true")
-            .env("WORDPERCH_ALLOW_READER_ADMISSION", "true")
             .env("WORDPERCH_CATALOG_PAGE_SIZE", PAGE.to_string())
             .env("WORDPERCH_NIGHTLY_BACKUPS", "off")
             .env("WORDPERCH_UPDATE_CHECK", "off")

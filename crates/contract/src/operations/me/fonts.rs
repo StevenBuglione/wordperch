@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -13,7 +15,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "The fonts the reader added for their own reading (#144). Nobody else, the owner included, can list them.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -37,7 +39,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Adds a TTF, OTF, WOFF or WOFF2 file of at most 10 MB. The server checks it and keeps it as plain OpenType for this reader only. The same file twice is the font already there.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "name",
                     location: Location::Query,
@@ -83,7 +85,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "readerFontFile",
                 summary: None,
                 description: Some("The font's plain OpenType bytes, for the reader's own devices."),
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -120,7 +122,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Renames the typeface the font belongs to: every one of the reader's files in that family.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,
@@ -160,7 +162,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "removeReaderFont",
                 summary: None,
                 description: Some("Removes one of the reader's font files."),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "id",
                     location: Location::Path,

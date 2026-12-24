@@ -48,7 +48,9 @@ Color? _inkOf(InlineSpan span) {
   return ink ?? span.style?.color;
 }
 
-Future<Color> _behind(PhoneTour tour, Rect place) async {
+int _near(int pixel) => pixel & 0xf8f8f800;
+
+Future<Color> _behind(PhoneTour tour, Rect place, Color ink) async {
   final view = tour.tester.binding.renderViews.first;
   final layer = view.debugLayer! as OffsetLayer;
   late ByteData data;
@@ -59,15 +61,20 @@ Future<Color> _behind(PhoneTour tour, Rect place) async {
     data = (await picture.toByteData())!;
     picture.dispose();
   });
-  final counts = <int, int>{};
+  final written = _near(ink.toARGB32() << 8 & 0xffffffff);
+  final grounds = <int, Map<int, int>>{};
   final area = place.intersect(Offset.zero & view.size);
   for (var y = area.top.ceil(); y < area.bottom.floor(); y++) {
     for (var x = area.left.ceil(); x < area.right.floor(); x++) {
       final pixel = data.getUint32((y * width + x) * 4);
-      counts[pixel] = (counts[pixel] ?? 0) + 1;
+      if (_near(pixel) == written) continue;
+      final same = grounds[_near(pixel)] ??= {};
+      same[pixel] = (same[pixel] ?? 0) + 1;
     }
   }
-  final most = counts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+  int sum(Map<int, int> same) => same.values.fold(0, (a, b) => a + b);
+  final widest = grounds.values.reduce((a, b) => sum(b) > sum(a) ? b : a);
+  final most = widest.entries.reduce((a, b) => b.value > a.value ? b : a).key;
   return Color(0xff000000 | most >> 8);
 }
 
@@ -83,7 +90,7 @@ Future<int> checkHints(PhoneTour tour, String page) async {
     final name = '$page: “${words.toPlainText()}”';
     final ink = _inkOf(words)!;
     expect(ink, Tones.of(hint).phoneHint, reason: name);
-    final ground = await _behind(tour, place);
+    final ground = await _behind(tour, place, ink);
     expect(
       _contrast(ink, ground),
       greaterThanOrEqualTo(4.5),

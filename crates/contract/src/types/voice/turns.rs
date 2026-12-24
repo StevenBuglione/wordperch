@@ -57,6 +57,12 @@ pub struct VoiceHeard {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub turn: Option<i64>,
+    #[wire(
+        description = "The words may be only the start of what the reader said. An app shows that they were heard, not the words."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub cut: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

@@ -138,11 +138,15 @@ fn dispatch(caller: Caller<'_>, method: &str, params: &Json) -> Result<Dispatch,
                     let more = [
                         (offers.chats, tools::CHATS_INSTRUCTIONS),
                         (offers.acts, tools::ACTS_INSTRUCTIONS),
+                        (offers.pages, tools::PAGES_INSTRUCTIONS),
                     ];
                     let more = more.into_iter().filter_map(|(on, words)| on.then_some(words));
                     std::iter::once(tools::TURN_INSTRUCTIONS).chain(more).collect()
                 }
-                Caller::Turn { .. } => tools::OPEN_TURN_INSTRUCTIONS.to_owned(),
+                Caller::Turn { offers, .. } => {
+                    let pages = if offers.pages { tools::PAGES_INSTRUCTIONS } else { "" };
+                    format!("{}{pages}", tools::OPEN_TURN_INSTRUCTIONS)
+                }
             };
             let result = json!({
                 "protocolVersion": version,

@@ -25,7 +25,7 @@ Each job is in one of these states: `queued`, `running`, `paused`, `failed`, `do
 - cancel any job that hasn't finished;
 - move waiting jobs up or down the queue.
 
-Each kind runs in its own lanes: Kavita syncs eight at once, the others one at a time. A failed job says what to do next. The text comes from its kind's `advice`, such as "Kavita refused this reader's key. They sign in with Kavita again in Settings…".
+Each kind runs in its own lanes: Kavita syncs eight at once, the others one at a time. A failed job says what to do next. The text comes from its kind's `advice`, such as "Kavita refused this reader's key. They connect Kavita again in Settings…".
 
 Progress is reported as `done` of `total`. The time left is estimated from the current run's pace. Finished and cancelled jobs are kept for a week, and failed ones for a month.
 

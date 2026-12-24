@@ -88,6 +88,11 @@ class SampleNotebook {
     'n': [_note('n', 0, 'The old map is incomplete.')],
   };
 
+  List<Json> kept(String id) => [
+    for (final note in _notes.values)
+      if (note['bookId'] == id && note['placement'] == null) note,
+  ];
+
   List<Json> sources(String id) => [
     for (final note in _notes.values)
       if (note['bookId'] == id &&

@@ -13,16 +13,15 @@ use wordperch_store::{Error, now};
 use crate::Ports;
 use crate::Services;
 use crate::api::Api;
-use crate::api::account::{Call, Private, Stop, ok, owner, trusted, untrusted};
+use crate::api::account::{Call, Private, Stop, ok, sent_from_here};
 use crate::api::support::{cookie, error, failure};
 
 const READER_COOKIE: &str = "wordperch-reader";
 
 type Answer = (Private, Result<Response, Stop>);
 
-pub(super) async fn usage<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Answer {
+pub(super) async fn usage<S: Services>(api: &Arc<Api<S>>) -> Answer {
     let answer = async {
-        owner(api, parts).await?;
         let totals = api
             .db(|store| store.read(|db| S::AiUsage::readers::<Ports<S>>(db, now())))
             .await?;
@@ -38,11 +37,8 @@ async fn current<S: Services>(api: &Arc<Api<S>>) -> Result<wordperch_intelligenc
         .await?)
 }
 
-pub(super) async fn settings<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Answer {
-    let answer = async {
-        owner(api, parts).await?;
-        Ok(ok(&current(api).await?))
-    };
+pub(super) async fn settings<S: Services>(api: &Arc<Api<S>>) -> Answer {
+    let answer = async { Ok(ok(&current(api).await?)) };
     (Private::Before, answer.await)
 }
 
@@ -66,10 +62,7 @@ pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> A
 }
 
 async fn change_settings<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    owner(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let body: Change = super::object(call, 2048, "invalid_settings").await?;
     if body.reader_open_code.is_some() && crate::api::marketplace::providers(api).await.openrouter.is_some() {
         return Err(conflict("reader_keys_fixed"));

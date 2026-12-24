@@ -17,6 +17,7 @@ pub const RANDOM: &[&str] = &[
     "digest",
     "hint",
     "login",
+    "password_hash",
 ];
 
 pub const RANDOM_QUERY: &[&str] = &[

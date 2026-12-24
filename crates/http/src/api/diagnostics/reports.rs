@@ -207,6 +207,7 @@ async fn reporter<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) 
         token(api, parts, true)
             .await?
             .ok_or(Stop::Fail(Error::Failure("sign_in_required")))?
+            .to_string()
     } else {
         session_token::<S>(parts)?
     };

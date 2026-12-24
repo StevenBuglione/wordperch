@@ -20,8 +20,7 @@ use wordperch_plugins_api::host::Host as _;
 use wordperch_store::now;
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, ok, owner};
-use super::backups::signed_in_owner;
+use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
 use super::support::error;
 use crate::Services;
 use watch::{Facts, Reached, Reaches};
@@ -71,14 +70,13 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
     let result = match route {
-        Route::List => list(api, &call.parts).await,
+        Route::List => list(api).await,
         Route::Snooze(id) => snooze(api, &call.parts, &id).await,
     };
     Ok(finish(Private::After, result))
 }
 
-async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner(api, parts).await?;
+async fn list<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     api.alerts.look_if_stale();
     listed(api).await
 }
@@ -111,7 +109,7 @@ fn shown(found: Finding) -> t::ServerAlert {
 }
 
 async fn snooze<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: &str) -> Result<Response, Stop> {
-    signed_in_owner(api, parts).await?;
+    sent_from_here(api, parts)?;
     let missing = || Stop::Reply(error(StatusCode::NOT_FOUND, "alert_not_found"));
     let (kind, subject) = id.split_once(':').unwrap_or((id, ""));
     let kind = AlertKind::parse(kind).ok_or_else(missing)?;
@@ -345,7 +343,7 @@ mod tests {
         };
         tell::<crate::Tested>(&tx, started, 100).unwrap();
         assert!(told(&tx).is_empty(), "nobody is linked yet");
-        tx.execute_batch("INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'ann',1)")
+        tx.execute_batch("INSERT INTO admin_account(principal_id,linked_at) VALUES('ann',1)")
             .unwrap();
         tell::<crate::Tested>(&tx, started, 100).unwrap();
         tell::<crate::Tested>(&tx, started, 200).unwrap();

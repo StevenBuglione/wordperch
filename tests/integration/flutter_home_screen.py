@@ -9,7 +9,7 @@ and the keyboard need an iPhone or its simulator.
 import base64
 import re
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_reader import open_reader, reading_server
 
@@ -122,7 +122,8 @@ def matches(browser, origin, book):
             found.append((name, far, bar))
 
         for mode in ("DARK", "PAPER", "CONTRAST"):
-            for address in ("library", "chats", "notebook", "search", "settings/devices"):
+            # The Notebook tab isn't here: a phone shows it under a sky of many colours, as it does a book's own page.
+            for address in ("library", "chats", "search", "settings/devices"):
                 check(f"{mode} {address.split('/')[0]}", address, mode=mode)
             for tone in TONES:
                 check(f"{mode} reading {tone}", "reader/" + book, mode=mode, reader_theme=tone)
@@ -135,6 +136,20 @@ def matches(browser, origin, book):
         assert {bar for _, _, bar in found} >= {"#151518", "#161514", "#f4f1ea", "#1f1f21", "#f2e8d5", "#faf8f4"}, found
     finally:
         page.context.close()
+
+
+def signs_in(browser, origin):
+    """The sign-in page has a colour of its own, which surrounds it too."""
+    for scheme, wanted in (("DARK", "#05060a"), ("PAPER", "#ffffff")):
+        context = browser.new_context(viewport=UPRIGHT, service_workers="block", reduced_motion="reduce")
+        context.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true});"
+                                f"localStorage.setItem('wordperch.mode', '{scheme}');")
+        page = context.new_page()
+        page.goto(origin + "/reader/")
+        page.wait_for_selector("flutter-view", state="attached")
+        far, bar = settled(page)
+        assert bar == wanted, (scheme, far, bar)
+        context.close()
 
 
 def opens(browser, origin):
@@ -204,8 +219,11 @@ COUNT = """() => {
 
 
 def rests(browser, origin, seconds=4):
-    """Filling the screen changes the page's size, which is what asks for it. It must settle, also after a turn."""
-    context = browser.new_context(viewport=UPRIGHT, screen=UPRIGHT, user_agent=IPHONE, service_workers="block")
+    """Filling the screen changes the page's size, which is what asks for it. It must settle, also after a turn.
+
+    The sign-in page moves, and Flutter reads the page's height for every frame, so this asks for reduced motion."""
+    context = browser.new_context(viewport=UPRIGHT, screen=UPRIGHT, user_agent=IPHONE, service_workers="block",
+                                  reduced_motion="reduce")
     context.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true});"
                             "Object.defineProperty(navigator, 'platform', {value: 'iPhone'});")
     page = context.new_page()
@@ -301,6 +319,7 @@ if __name__ == "__main__":
     with reading_server() as (wp, book), sync_playwright() as pw, pw.chromium.launch() as chromium:
         opens(chromium, wp.origin)
         covers(chromium, wp.origin)
+        signs_in(chromium, wp.origin)
         rests(chromium, wp.origin)
         starts_whole(chromium, wp.origin)
         blurs(chromium, wp.origin)

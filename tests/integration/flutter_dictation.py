@@ -1,7 +1,7 @@
 """Exercise one-shot browser speech with synthetic results and no audio."""
 import json
 from urllib.parse import quote
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, focus_field, open_reader, reading_server
 
 

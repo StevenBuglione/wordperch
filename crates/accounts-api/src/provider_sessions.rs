@@ -15,9 +15,8 @@ pub struct SignIn<'a> {
     pub id: &'a str,
     pub identity: &'a Identity,
     pub role: &'a str,
-    pub principal: Option<&'a str>,
-    pub reader_token: Option<&'a str>,
-    pub owner_token: Option<&'a str>,
+    pub principal: &'a str,
+    pub token: &'a str,
     pub sealed: Option<&'a [u8]>,
 }
 

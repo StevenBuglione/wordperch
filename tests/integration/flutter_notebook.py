@@ -2,8 +2,8 @@
 import re
 from urllib.parse import urlsplit
 
-from playwright.sync_api import expect, sync_playwright
-from flutter_reader import accessible, button, click, focus_field, open_reader, reading_server
+from browser import expect, sync_playwright
+from flutter_reader import accessible, button, click, focus_field, older_notes, open_reader, reading_server
 
 
 def verify(engine, width, height):
@@ -12,8 +12,11 @@ def verify(engine, width, height):
         page = open_reader(browser, wp.origin, width, height, errors)
         page.set_default_timeout(12000)
         try:
-            for label in ("Close book", "Back", "Notebook", "Chapter 1 The Lantern"):
+            for label in ("Close book", "Back", "Notebook"):
                 click(page, label)
+            if width < 845:
+                older_notes(page)
+            click(page, "Chapter 1 The Lantern")
 
             def record(request):
                 path = urlsplit(request.url).path
@@ -35,6 +38,8 @@ def verify(engine, width, height):
                 click(page, "Back to notes")
             page.reload()
             accessible(page)
+            if width < 845:
+                older_notes(page)
             click(page, "Chapter 1 The Lantern")
             expect(button(page, "Unpin note")).to_be_visible()
             click(page, "Unpin note")

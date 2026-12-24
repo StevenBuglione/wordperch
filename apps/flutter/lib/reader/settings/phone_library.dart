@@ -64,6 +64,12 @@ class _PhoneLibraryPageState extends State<PhoneLibraryPage> {
     reload();
   }
 
+  Future<void> connect() async {
+    if (await connectReaderLibrary(context, session) && mounted) {
+      SessionHost.finish(context);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = context.words;
@@ -94,13 +100,15 @@ class _PhoneLibraryPageState extends State<PhoneLibraryPage> {
                 key: const ValueKey(PhoneSetting.libraries),
                 onTap: libraries,
               ),
-            if (kavita != null)
-              VaultRow(
-                session,
-                kavita,
-                reload,
-                list: found.data,
+            if (kavita != null || found.data?.acceptsKavita == true)
+              KeyedSubtree(
                 key: const ValueKey(PhoneSetting.kavitaAccount),
+                child: kavita == null
+                    ? PhoneRow(
+                        w.kavitaConnect,
+                        onTap: () => unawaited(connect()),
+                      )
+                    : VaultRow(session, kavita, reload, list: found.data),
               ),
             if (session.downloads case final downloads?)
               PhoneRow(

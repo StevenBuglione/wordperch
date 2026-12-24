@@ -143,12 +143,15 @@ where
     let host = developing::<D, H>(bench).await?;
     approved::<D, H>(&host, &bench.packages.greeter, GREETER, GREETER_PERMISSIONS).await?;
     let before = some("running", host.plugin(GREETER))?;
-    assert_eq!(greet(&*before, &Caller::Owner).await?, Ok(("Hello, Ada".into(), 1)));
+    assert_eq!(
+        greet(&*before, &Caller::ServerCode).await?,
+        Ok(("Hello, Ada".into(), 1))
+    );
     let disabled = held("disable", host.set_enabled(GREETER, false).await)?;
     assert_eq!(disabled.status, PluginStatus::Disabled);
     assert!(host.plugin(GREETER).is_none());
     empty("running", &host.running());
-    assert_eq!(greet(&*before, &Caller::Owner).await?, Err(CallError::Unavailable));
+    assert_eq!(greet(&*before, &Caller::ServerCode).await?, Err(CallError::Unavailable));
     let enabled = held("enable", host.set_enabled(GREETER, true).await)?;
     assert_eq!(enabled.status, PluginStatus::Active);
     assert_eq!(
@@ -157,7 +160,7 @@ where
         "the grant survives"
     );
     let after = some("running again", host.plugin(GREETER))?;
-    assert_eq!(greet(&*after, &Caller::Owner).await?, Ok(("Hello, Ada".into(), 2)));
+    assert_eq!(greet(&*after, &Caller::ServerCode).await?, Ok(("Hello, Ada".into(), 2)));
     host.close().await;
     Ok(())
 }
@@ -189,7 +192,7 @@ where
     let host = developing::<D, H>(bench).await?;
     approved::<D, H>(&host, &bench.packages.greeter, GREETER, GREETER_PERMISSIONS).await?;
     let first = some("version 1", host.plugin(GREETER))?;
-    assert_eq!(greet(&*first, &Caller::Owner).await?, Ok(("Hello, Ada".into(), 1)));
+    assert_eq!(greet(&*first, &Caller::ServerCode).await?, Ok(("Hello, Ada".into(), 1)));
     let upgraded = held(
         "upgrade",
         host.install(Arc::clone(&bench.packages.greeter_upgrade)).await,
@@ -200,7 +203,7 @@ where
         "the same permissions need no new approval"
     );
     let second = some("version 2", host.plugin(GREETER))?;
-    assert_eq!(greet(&*second, &Caller::Owner).await?, Ok(("Hola, Ada".into(), 2)));
+    assert_eq!(greet(&*second, &Caller::ServerCode).await?, Ok(("Hola, Ada".into(), 2)));
     assert_eq!(held("list", host.list())?.len(), 1);
     host.close().await;
     Ok(())
@@ -214,7 +217,7 @@ where
     let reinstalled = async || -> Result<i64, String> {
         approved::<D, H>(&host, &bench.packages.greeter, GREETER, GREETER_PERMISSIONS).await?;
         let running = some("running", host.plugin(GREETER))?;
-        Ok(held("greet", greet(&*running, &Caller::Owner).await?)?.1)
+        Ok(held("greet", greet(&*running, &Caller::ServerCode).await?)?.1)
     };
     assert_eq!(reinstalled().await?, 1);
     assert!(held("uninstall keeping data", host.uninstall(GREETER, true).await)?);
@@ -254,7 +257,10 @@ where
         ]
     );
     let running = some("running", second.plugin(GREETER))?;
-    assert_eq!(greet(&*running, &Caller::Owner).await?, Ok(("Hello, Ada".into(), 1)));
+    assert_eq!(
+        greet(&*running, &Caller::ServerCode).await?,
+        Ok(("Hello, Ada".into(), 1))
+    );
     assert!(second.plugin(MINIMAL).is_none());
     second.close().await;
     Ok(())
@@ -286,11 +292,17 @@ where
     let info = approved::<D, H>(&host, &bench.packages.greeter, GREETER, GREETER_PERMISSIONS).await?;
     assert_eq!((info.status, info.reviewed), (PluginStatus::Active, Some(false)));
     let running = some("running", host.plugin(GREETER))?;
-    assert_eq!(greet(&*running, &Caller::Owner).await?, Ok(("Hello, Ada".into(), 1)));
+    assert_eq!(
+        greet(&*running, &Caller::ServerCode).await?,
+        Ok(("Hello, Ada".into(), 1))
+    );
 
     held("stop", host.set_developer(false).await)?;
     assert!(host.plugin(GREETER).is_none());
-    assert_eq!(greet(&*running, &Caller::Owner).await?, Err(CallError::Unavailable));
+    assert_eq!(
+        greet(&*running, &Caller::ServerCode).await?,
+        Err(CallError::Unavailable)
+    );
     let stopped = some("listed", held("info", host.info(GREETER))?)?;
     assert_eq!(stopped.status, PluginStatus::Disabled);
     assert!(stopped.problem.is_some());
@@ -299,7 +311,10 @@ where
 
     held("allow again", host.set_developer(true).await)?;
     let running = some("running again", host.plugin(GREETER))?;
-    assert_eq!(greet(&*running, &Caller::Owner).await?, Ok(("Hello, Ada".into(), 2)));
+    assert_eq!(
+        greet(&*running, &Caller::ServerCode).await?,
+        Ok(("Hello, Ada".into(), 2))
+    );
     host.close().await;
     Ok(())
 }

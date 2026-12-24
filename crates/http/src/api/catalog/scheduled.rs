@@ -1,7 +1,31 @@
-use super::{Api, Arc, Error, Grant, Reader, Services, Stop};
+use super::{Api, Arc, Asking, Error, Grant, Reader, Services, Stop};
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_permissions_api::{Permission, Through};
+
 pub(in crate::api) async fn scheduled<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reader, Stop> {
+    opened(api, principal, None).await
+}
+
+pub(in crate::api) async fn on_behalf<S: Services>(
+    api: &Arc<Api<S>>,
+    principal: &str,
+    through: Through,
+    permission: Permission,
+) -> Result<Reader, Stop> {
+    let asking = Asking {
+        through,
+        permission,
+        scope: None,
+    };
+    opened(api, principal, Some(Arc::new(asking))).await
+}
+
+pub(in crate::api) async fn for_agent<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reader, Stop> {
+    on_behalf(api, principal, Through::Agent, Permission::UseAi).await
+}
+
+async fn opened<S: Services>(api: &Arc<Api<S>>, principal: &str, asking: Option<Arc<Asking>>) -> Result<Reader, Stop> {
     let p = principal.to_owned();
     Ok(api
         .db(move |store| {
@@ -25,6 +49,7 @@ pub(in crate::api) async fn scheduled<S: Services>(api: &Arc<Api<S>>, principal:
                     device: None,
                     scheduled: true,
                     key_libraries: None,
+                    asking,
                 })
             })
         })

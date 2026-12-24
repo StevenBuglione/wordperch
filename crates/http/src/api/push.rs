@@ -338,7 +338,7 @@ async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach,
                 }
                 let Grant { id, .. } = grant;
                 let borrowed = borrowed_books::<S>(tx, &id, &view, &connection, now)?;
-                S::ReadingInbox::inbox(tx, &id, now, &mut |ids: &[String]| {
+                S::ReadingInbox::inbox(tx, &id, None, now, &mut |ids: &[String]| {
                     let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?
                         .into_iter()
                         .collect();

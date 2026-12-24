@@ -28,11 +28,6 @@ impl wordperch_accounts_api::keys::Keys<Sqlite> for crate::Accounts {
     }
 
     #[inline]
-    fn scope_for(method: &str, path: &str) -> Option<&'static str> {
-        super::scope_for(method, path)
-    }
-
-    #[inline]
     fn authenticate(
         db: &Connection,
         token: &str,

@@ -135,19 +135,6 @@ class OwnerIdentity extends StatelessWidget {
             ]),
           ],
         ]),
-        panel([
-          OwnerToggle(
-            title: context.words.accessPasswordSignIn,
-            subtitle: context.words.accessPasswordScope,
-            value: data['passwordSignIn'] == true,
-            onChanged: configured && data['passwordSignInForced'] != true
-                ? (on) =>
-                      page.send(Operation.setPasswordSignIn, body: {'on': on})
-                : null,
-          ),
-          if (data['passwordSignIn'] == false)
-            Text(context.words.clientUseTheServerRecoveryCodeIfYou),
-        ]),
         if (configured) _Groups(page, items(data, 'groups'), key: edits?._key),
       ],
     );

@@ -28,6 +28,7 @@ pub trait InboxCalls<D: Db> {
     fn inbox(
         db: &D::Conn,
         principal: &str,
+        device: Option<&str>,
         now: i64,
         visible: &mut Visible<'_, D::Failure>,
     ) -> Result<Inbox, D::Failure>;
