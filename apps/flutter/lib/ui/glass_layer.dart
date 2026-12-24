@@ -30,8 +30,13 @@ class GlassShape {
 }
 
 class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
-  ShaderSource(this.asset, {this.strips = false, this.canvas = false})
-    : super(null);
+  ShaderSource(
+    this.asset, {
+    this.strips = false,
+    this.canvas = false,
+    this.rehearse,
+  }) : super(null);
+  final Future<void> Function(ui.FragmentProgram program)? rehearse;
   final String asset;
   final bool strips, canvas;
   bool _asked = false;
@@ -49,7 +54,9 @@ class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
 
   Future<void> _load() async {
     try {
-      value = await ui.FragmentProgram.fromAsset(asset);
+      final program = await ui.FragmentProgram.fromAsset(asset);
+      value = program;
+      await rehearse?.call(program);
     } on Object catch (error) {
       debugPrint('The shader $asset is unavailable. $error');
     }

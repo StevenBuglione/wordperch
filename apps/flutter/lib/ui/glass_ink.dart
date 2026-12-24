@@ -7,7 +7,44 @@ import '../domain/glass_tone.dart';
 import '../domain/menu_drop.dart';
 import 'glass_layer.dart';
 
-final dropInk = ShaderSource('shaders/drop.frag', canvas: true);
+final dropInk = ShaderSource(
+  'shaders/drop.frag',
+  canvas: true,
+  rehearse: _drawOnce,
+);
+
+Future<void> _drawOnce(ui.FragmentProgram program) async {
+  const area = Rect.fromLTWH(0, 0, 32, 32);
+  Future<ui.Image> drawn(void Function(Canvas canvas) draw) async {
+    final recorder = ui.PictureRecorder();
+    draw(Canvas(recorder, area));
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(32, 32);
+    picture.dispose();
+    return image;
+  }
+
+  final ink = await drawn((canvas) => canvas.drawRect(area, Paint()));
+  final shader = program.fragmentShader()
+    ..setImageSampler(0, ink, filterQuality: FilterQuality.medium);
+  final seen = await drawn(
+    (canvas) => canvas
+      ..saveLayer(
+        area,
+        Paint()
+          ..imageFilter = ui.ImageFilter.blur(
+            sigmaX: 7,
+            sigmaY: 7,
+            tileMode: TileMode.decal,
+          ),
+      )
+      ..drawRect(area, Paint()..shader = shader)
+      ..restore(),
+  );
+  seen.dispose();
+  shader.dispose();
+  ink.dispose();
+}
 
 class InkSheet extends SingleChildRenderObjectWidget {
   const InkSheet({required super.child, super.key});

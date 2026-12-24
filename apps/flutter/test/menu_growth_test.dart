@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/phone_book_panel.dart';
+import 'package:wordperch_playground/ui/glass_ink.dart';
 import 'package:wordperch_playground/ui/glass_pane.dart';
 import 'package:wordperch_playground/ui/growing_glass.dart';
 import 'package:wordperch_playground/ui/motion.dart';
@@ -49,6 +50,18 @@ void main() {
       await look(tour, glass, taps);
     });
   }
+
+  testWidgets('the drop has been drawn before the first menu opens', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 400)),
+      );
+      expect(dropInk.value, isNotNull);
+      expect(find.byType(GrowingGlass), findsNothing);
+    });
+  });
 
   testWidgets('a menu grows from its button to fit its choices', (
     tester,

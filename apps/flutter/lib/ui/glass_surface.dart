@@ -163,6 +163,7 @@ class _GlassSurfaceState extends State<GlassSurface>
     final amount = GlassFade._of(context);
     final hold = _held ??= GlassHold(this);
     final still = MediaQuery.disableAnimationsOf(context);
+    if (phone && !still) dropInk.prepare();
     Widget inside = ClipRSuperellipse(
       borderRadius: corners,
       child: phone
