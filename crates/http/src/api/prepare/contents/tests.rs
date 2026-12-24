@@ -164,3 +164,19 @@ async fn an_fb2_and_a_book_without_contents_answer_too() {
         "an empty answer is kept"
     );
 }
+
+#[tokio::test]
+async fn a_kepub_gives_the_names_its_epub_does() {
+    let mut read = Vec::new();
+    for name in ["../ebooks/orchard.epub", "../ebooks/orchard.kepub.epub"] {
+        let book = Prepared::earlier(name).unwrap();
+        let contents = of_edition(&book.server, &book.edition).await.unwrap();
+        read.push(contents.entries().to_vec());
+    }
+    let titles: Vec<&str> = read[1].iter().map(|entry| entry.title.as_str()).collect();
+    assert_eq!(titles, ["The gate", "The well", "The ladder"]);
+    assert_eq!(
+        serde_json::to_value(&read[0]).unwrap(),
+        serde_json::to_value(&read[1]).unwrap()
+    );
+}

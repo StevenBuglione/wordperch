@@ -61,6 +61,7 @@ Names are read from the kept original, not stored with the text, so an earlier b
 
 The result is kept as `staging/pages/<digest>/contents-1.json`, and stays when the original is evicted. Raise `VERSION` in `contents.rs` when the rules change, and every book is read again.
 
+- Preparing a new book reads its names at once, so lists have them from the start.
 - Opening a book or its page reads the names if they aren't kept, and waits at most two seconds. After that it answers without them, and the reading goes on for next time.
 - Lists never wait. They use the names already kept, and the server reads the others afterwards.
 - A book whose original was evicted before its names were read has none until it is opened and downloaded again.

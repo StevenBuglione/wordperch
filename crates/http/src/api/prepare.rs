@@ -200,6 +200,7 @@ pub(in crate::api) async fn prepare<S: Services>(
         prefetch(api, reader, book);
     }
     if fresh {
+        contents::of_edition(api, &copy.edition_id).await;
         let (api, keep) = (Arc::clone(api), copy.source_sha256.clone());
         tokio::spawn(async move { evict(&api, Some(&keep)).await });
     }

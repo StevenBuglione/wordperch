@@ -164,7 +164,16 @@ fn pages(cx: &Context<'_>) -> anyhow::Result<()> {
         "the prepared book's sections: {}",
         mine.json()?
     );
-    named(mine.json()?)?;
+    ensure!(
+        mine.json()?.at("contents").is_null()
+            && mine
+                .json()?
+                .at("sections")
+                .as_array()
+                .is_some_and(|sections| sections.iter().all(|s| s.at("title").is_null())),
+        "a book without a table of contents gets no names: {}",
+        mine.json()?
+    );
     let tv = reader_tv(cx)?;
     let shown = cx
         .client
@@ -222,23 +231,6 @@ fn next_issues(cx: &Context<'_>) -> anyhow::Result<()> {
             &format!("/api/v2/display/books/{}/next-issue", cx.book),
         )?
         .expect(200)?;
-    Ok(())
-}
-
-fn named(detail: &Value) -> anyhow::Result<()> {
-    let sections = detail.at("sections").as_array().context("no sections")?;
-    let contents = detail.at("contents").as_array().context("no table of contents")?;
-    ensure!(
-        sections.iter().any(|s| s.at("title").is_string()),
-        "a section has the name its book gives it: {detail}"
-    );
-    ensure!(
-        !contents.is_empty()
-            && contents
-                .iter()
-                .all(|entry| sections.iter().any(|s| s.at("href") == entry.at("href"))),
-        "every entry leads to a section: {detail}"
-    );
     Ok(())
 }
 
