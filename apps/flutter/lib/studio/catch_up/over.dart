@@ -219,7 +219,7 @@ class _StopMarkState extends State<_StopMark> {
     widget.stop
         .split('')
         .map((c) => c == ' ' ? r'\s+' : RegExp.escape(c))
-        .join('\u00ad?'),
+        .join(r'[\u00ad\u2010]?'),
   );
 
   Rect? _find() {
