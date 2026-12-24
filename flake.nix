@@ -29,10 +29,16 @@
         targets = [ "wasm32-wasip2" ];
       };
       # Everything that is checked by the gate or shipped.
-      shipToolchain = pkgs: pkgs.rust-bin.stable."1.100.1".minimal.override {
-        extensions = [ "rustfmt" "clippy" ];
+      stableToolchain = pkgs: more: pkgs.rust-bin.stable."1.100.1".minimal.override {
+        extensions = [ "rustfmt" "clippy" ] ++ more;
         targets = [ "wasm32-wasip2" ];
       };
+      shipToolchain = pkgs: stableToolchain pkgs [ ];
+      # The same compiler with the LLVM tools the gate's coverage step reads its counts with (tools/dev/coverage).
+      gateToolchain = pkgs: stableToolchain pkgs [ "llvm-tools" ];
+
+      # Its own test suite fails in the Nix sandbox at this nixpkgs revision; the program works.
+      coverageTool = pkgs: pkgs.cargo-llvm-cov.overrideAttrs { doCheck = false; };
 
       # pdfium (Apache-2.0, BSD-3-Clause and MIT) for the content helper's PDF jobs (#266). The helper binds it at run
       # time from WORDPERCH_PDFIUM_LIBRARY; the build bakes this store path in as its default, which also keeps it in
@@ -458,7 +464,7 @@
         };
         # The gate: stable LLVM, exactly what ships.
         ci = pkgs.mkShell {
-          packages = [ (shipToolchain pkgs) ] ++ commonTools pkgs;
+          packages = [ (gateToolchain pkgs) (coverageTool pkgs) ] ++ commonTools pkgs;
           WORDPERCH_RUST_SHELL = "ci";
           WORDPERCH_PDFIUM_LIBRARY = pdfiumLibrary pkgs;
           TZDIR = zoneinfo pkgs;

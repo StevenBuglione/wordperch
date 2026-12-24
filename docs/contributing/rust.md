@@ -86,7 +86,7 @@ Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entr
 `tools/dev/rust-gate` runs, in order:
 
 1. `cargo fmt --check`
-2. `xtask comments` and `tools/dev/ratchet`: no comments, and no baseline grows
+2. `xtask comments` and `tools/dev/ratchet`: no comments, no baseline grows and no coverage floor falls
 3. `xtask contract --check` and `xtask dart --check`
 4. `xtask sql-check`: every SQL statement in the server's code is prepared against a freshly migrated database
 5. `clippy -D warnings`
@@ -96,7 +96,9 @@ Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entr
 9. `hakari verify`
 10. the release build
 
-`tools/dev/flutter-gate` runs it, so the main gate checks every `main` commit on the builder.
+`tools/dev/rust-gate coverage` checks the [coverage floors](rust-architecture.md#coverage-floors). It builds and runs the tests a second time, so `tools/dev/main-gate` adds it to one commit a day.
+
+`tools/dev/flutter-gate` runs the gate, so the main gate checks every `main` commit on the builder.
 
 Its perf lane counts the server's instructions per request: `rust-gate perf-run` on the fixture library, against this processor's baseline, and `rust-gate large-run` on a generated library of 20,000 books, against each path's ceiling. `rust-gate large-time` checks the same library against its [budgets in milliseconds](../v2.0/platform/large-libraries.md#budgets). Run that one by hand on an idle machine.
 
