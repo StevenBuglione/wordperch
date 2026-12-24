@@ -447,7 +447,7 @@ mod tests {
             told(&terminal).get("guard"),
             Some(&json!({"calls": CALLS, "log": PROGRAM_LOG, "loaded": LOADED}))
         );
-        assert_eq!(guards(&terminal).len(), 27);
+        assert_eq!(guards(&terminal).len(), 29);
         assert_eq!(
             told(&terminal).pointer("/transcripts"),
             Some(&json!({"told": TOLD_FOLDER, "written": REAL_FOLDER}))

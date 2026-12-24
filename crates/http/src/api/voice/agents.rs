@@ -6,6 +6,7 @@ use axum::response::Response;
 use wordperch_contract::types::{
     OwnerVoice, PluginPayer, SpeechVoice, VoiceAgentChange, VoiceAgentInfo, VoiceAgents, VoiceProblem,
 };
+use wordperch_intelligence_api::voice::purpose::Purpose;
 use wordperch_providers_api::accounts::Accounts as _;
 use wordperch_reading_api::account::Account as _;
 use wordperch_store::{Error, now};
@@ -115,6 +116,10 @@ impl Listed {
     }
 }
 
+pub(super) fn purposes() -> Vec<String> {
+    Purpose::ALL.map(|purpose| purpose.code().to_owned()).to_vec()
+}
+
 fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
     let (about, abilities) = (found.agent.about(), found.agent.abilities());
     let voices = abilities.voices.iter().map(|voice| SpeechVoice {
@@ -160,6 +165,8 @@ fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
         } else {
             abilities.actions.clone()
         },
+        purposes: purposes(),
+        speaks_first: Some(abilities.opens),
     }
 }
 
@@ -380,6 +387,16 @@ mod tests {
             (Some(VoiceProblem::Off), Some(&waiting("far")))
         );
         assert!(listed.pick(Some("far")).is_none(), "it can't be talked to yet");
+    }
+
+    #[test]
+    fn every_voice_takes_a_purpose_and_says_whether_it_speaks_first() {
+        for (id, first) in [("opens-first", true), ("near", false)] {
+            let (voice, _) = found(id, None);
+            let told = told(&voice, None);
+            assert_eq!((told.purposes, told.speaks_first), (purposes(), Some(first)));
+        }
+        assert_eq!(purposes(), ["catchUp", "remember"]);
     }
 
     #[test]
