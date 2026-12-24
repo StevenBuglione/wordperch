@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -14,38 +15,89 @@ final dropInk = ShaderSource(
   rehearse: _drawOnce,
 );
 
-Future<void> _drawOnce(ui.FragmentProgram program) async {
-  const area = Rect.fromLTWH(0, 0, 32, 32);
-  Future<ui.Image> drawn(void Function(Canvas canvas) draw) async {
-    final recorder = ui.PictureRecorder();
-    draw(Canvas(recorder, area));
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(32, 32);
-    picture.dispose();
-    return image;
-  }
+Future<ui.Image> _drawn(int side, void Function(Canvas canvas) draw) async {
+  final recorder = ui.PictureRecorder();
+  draw(Canvas(recorder, Rect.fromLTWH(0, 0, side / 1, side / 1)));
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(side, side);
+  picture.dispose();
+  return image;
+}
 
-  final ink = await drawn((canvas) => canvas.drawRect(area, Paint()));
+Future<void> _drawOnce(ui.FragmentProgram program) async {
+  final ink = await _drawn(
+    32,
+    (canvas) => canvas.drawRect(const Rect.fromLTWH(0, 0, 32, 32), Paint()),
+  );
   final shader = program.fragmentShader()
     ..setImageSampler(0, ink, filterQuality: FilterQuality.medium);
-  final seen = await drawn(
-    (canvas) => canvas
-      ..saveLayer(
-        area,
-        Paint()
-          ..imageFilter = ui.ImageFilter.blur(
-            sigmaX: 7,
-            sigmaY: 7,
-            tileMode: TileMode.decal,
-          ),
-      )
-      ..drawRect(area, Paint()..shader = shader)
-      ..restore(),
-  );
-  if (kIsWeb) await seen.toByteData();
-  seen.dispose();
+  if (kIsWeb) {
+    await _drawEveryBlur(shader, ink);
+  } else {
+    const area = Rect.fromLTWH(0, 0, 32, 32);
+    final seen = await _drawn(
+      32,
+      (canvas) => canvas
+        ..saveLayer(
+          area,
+          Paint()
+            ..imageFilter = ui.ImageFilter.blur(
+              sigmaX: 7,
+              sigmaY: 7,
+              tileMode: TileMode.decal,
+            ),
+        )
+        ..drawRect(area, Paint()..shader = shader)
+        ..restore(),
+    );
+    seen.dispose();
+  }
   shader.dispose();
   ink.dispose();
+}
+
+Iterable<(DropPose, DropFace)> _everyBlur(double ratio) {
+  final faces = <int, (DropPose, DropFace)>{};
+  for (final drop in [MenuDrop.opens, MenuDrop.closes]) {
+    for (var step = 0; step <= 60; step++) {
+      final pose = drop.at(
+        step / 60,
+        button: const Rect.fromLTWH(3.3, 3.3, 11, 11),
+        menu: const Rect.fromLTWH(3.3, 3.3, 33, 33),
+        joined: true,
+      );
+      for (final face in [pose.words, pose.icon]) {
+        if (face.strength <= 0 || pose.reach.isEmpty) continue;
+        final reach = (3 * math.min(face.blur * ratio, 4.1)).ceil();
+        faces.putIfAbsent(face.blur > .05 ? reach : 0, () => (pose, face));
+      }
+    }
+  }
+  return faces.values;
+}
+
+Future<void> _drawEveryBlur(ui.FragmentShader shader, ui.Image ink) async {
+  const room = 72.0;
+  final ratio =
+      WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
+  for (final (pose, face) in _everyBlur(ratio)) {
+    final seen = await _drawn(
+      (room * ratio).ceil(),
+      (canvas) => _drawFace(
+        canvas
+          ..scale(ratio)
+          ..translate(16, 16),
+        pose,
+        face,
+        ink,
+        const Size.square(33),
+        ratio,
+        shader,
+      ),
+    );
+    await seen.toByteData();
+    seen.dispose();
+  }
 }
 
 class InkSheet extends SingleChildRenderObjectWidget {
@@ -136,7 +188,7 @@ class DropInkPainter extends SnapshotPainter {
     final canvas = context.canvas
       ..save()
       ..translate(offset.dx, offset.dy);
-    _face(
+    _drawFace(
       canvas,
       now,
       now.words,
@@ -152,7 +204,7 @@ class DropInkPainter extends SnapshotPainter {
   void _button(Canvas canvas, DropPose now, double ratio) {
     if (now.icon.strength <= 0) return;
     if (icon(ratio) case final drawn?) {
-      _face(
+      _drawFace(
         canvas,
         now,
         now.icon,
@@ -164,90 +216,90 @@ class DropInkPainter extends SnapshotPainter {
     }
   }
 
-  void _face(
-    Canvas canvas,
-    DropPose pose,
-    DropFace face,
-    ui.Image image,
-    Size size,
-    double ratio,
-    ui.FragmentShader? shader,
-  ) {
-    if (face.strength <= 0 || pose.reach.isEmpty) return;
-    final area = pose.reach.inflate(16);
-    final place = Rect.fromCenter(
-      center: face.middle,
-      width: size.width * face.scale,
-      height: size.height * face.scale,
-    );
-    final soft = face.blur > .05;
-    if (soft) {
-      canvas.saveLayer(
-        area,
-        Paint()
-          ..imageFilter = ui.ImageFilter.blur(
-            sigmaX: face.blur,
-            sigmaY: face.blur,
-            tileMode: TileMode.decal,
-          ),
-      );
-    }
-    if (shader == null) {
-      final whole = Offset.zero & Size(image.width / 1, image.height / 1);
-      canvas
-        ..save()
-        ..clipRSuperellipse(
-          RSuperellipse.fromRectAndRadius(
-            pose.body.outerRect,
-            pose.body.tlRadius,
-          ),
-        )
-        ..drawImageRect(
-          image,
-          whole,
-          place,
-          Paint()
-            ..filterQuality = FilterQuality.medium
-            ..color = Color.fromRGBO(0, 0, 0, face.strength),
-        )
-        ..restore();
-    } else {
-      _write(shader, pose, face, place, ratio);
-      shader.setImageSampler(0, image, filterQuality: FilterQuality.medium);
-      canvas.drawRect(area, Paint()..shader = shader);
-    }
-    if (soft) canvas.restore();
-  }
-
-  void _write(
-    ui.FragmentShader shader,
-    DropPose pose,
-    DropFace face,
-    Rect place,
-    double ratio,
-  ) {
-    var at = 0;
-    void put(double a, double b, double c, double d) {
-      for (final value in [a, b, c, d]) {
-        shader.setFloat(at++, value);
-      }
-    }
-
-    void box(Rect box) =>
-        put(box.center.dx, box.center.dy, box.width / 2, box.height / 2);
-    final tip = pose.tip;
-    final (reach, curve) = GlassShape(
-      pose.body.outerRect,
-      pose.body.tlRadiusX,
-    ).corner;
-    put(place.left, place.top, place.width, place.height);
-    put(pose.melt, ratio, face.strength, 0);
-    box(pose.body.outerRect);
-    box(tip?.outerRect ?? Rect.zero);
-    put(reach, curve, tip?.tlRadiusX ?? 0, 2);
-    put(GlassForm.bend * face.bend, GlassForm.band, GlassForm.reachOfBend, 0);
-  }
-
   @override
   bool shouldRepaint(DropInkPainter oldPainter) => true;
+}
+
+void _drawFace(
+  Canvas canvas,
+  DropPose pose,
+  DropFace face,
+  ui.Image image,
+  Size size,
+  double ratio,
+  ui.FragmentShader? shader,
+) {
+  if (face.strength <= 0 || pose.reach.isEmpty) return;
+  final area = pose.reach.inflate(16);
+  final place = Rect.fromCenter(
+    center: face.middle,
+    width: size.width * face.scale,
+    height: size.height * face.scale,
+  );
+  final soft = face.blur > .05;
+  if (soft) {
+    canvas.saveLayer(
+      area,
+      Paint()
+        ..imageFilter = ui.ImageFilter.blur(
+          sigmaX: face.blur,
+          sigmaY: face.blur,
+          tileMode: TileMode.decal,
+        ),
+    );
+  }
+  if (shader == null) {
+    final whole = Offset.zero & Size(image.width / 1, image.height / 1);
+    canvas
+      ..save()
+      ..clipRSuperellipse(
+        RSuperellipse.fromRectAndRadius(
+          pose.body.outerRect,
+          pose.body.tlRadius,
+        ),
+      )
+      ..drawImageRect(
+        image,
+        whole,
+        place,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..color = Color.fromRGBO(0, 0, 0, face.strength),
+      )
+      ..restore();
+  } else {
+    _writeDrop(shader, pose, face, place, ratio);
+    shader.setImageSampler(0, image, filterQuality: FilterQuality.medium);
+    canvas.drawRect(area, Paint()..shader = shader);
+  }
+  if (soft) canvas.restore();
+}
+
+void _writeDrop(
+  ui.FragmentShader shader,
+  DropPose pose,
+  DropFace face,
+  Rect place,
+  double ratio,
+) {
+  var at = 0;
+  void put(double a, double b, double c, double d) {
+    for (final value in [a, b, c, d]) {
+      shader.setFloat(at++, value);
+    }
+  }
+
+  void box(Rect box) =>
+      put(box.center.dx, box.center.dy, box.width / 2, box.height / 2);
+  final tip = pose.tip;
+  final (reach, curve) = GlassShape(
+    pose.body.outerRect,
+    pose.body.tlRadiusX,
+  ).corner;
+  put(place.left, place.top, place.width, place.height);
+  put(pose.melt, ratio, face.strength, 0);
+  box(pose.body.outerRect);
+  box(tip?.outerRect ?? Rect.zero);
+  put(reach, curve, tip?.tlRadiusX ?? 0, 2);
+  put(GlassForm.bend * face.bend, GlassForm.band, GlassForm.reachOfBend, 0);
 }
