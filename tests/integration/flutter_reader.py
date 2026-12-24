@@ -215,6 +215,8 @@ def verify():
                 click(page, "Back")
                 click(page, "Close")
             click(page, "Notebook")
+            if page.viewport_size["width"] < 600:
+                older_notes(page)
             click(page, "Chapter 1 The Lantern")
             click(page, "Edit note")
             question = page.get_by_role("textbox", name="Question", exact=True)
