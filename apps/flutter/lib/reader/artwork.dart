@@ -94,7 +94,7 @@ class _BoundCover extends StatelessWidget {
     final widest = measure.minIntrinsicWidth;
     measure.dispose();
     final most = width * (title.length > 34 ? .108 : .145);
-    return widest <= 0 ? most : (width * 74 / widest).clamp(width * .07, most);
+    return widest <= 0 ? most : (width * 65 / widest).clamp(width * .07, most);
   }
 
   @override

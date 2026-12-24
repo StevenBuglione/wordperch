@@ -49,6 +49,7 @@ import 'notebook/doors.dart';
 import 'notebook/stage.dart';
 import 'notebook_views.dart';
 import 'notes/writing.dart';
+import 'page_proposal.dart';
 import 'player_pull.dart';
 import 'primary_bar.dart';
 import 'reader_exit.dart';
@@ -994,7 +995,16 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
   }
 
-  Widget page(Destination item) => switch (item) {
+  Widget page(Destination item) =>
+      PageProposal.of(
+        context,
+        item,
+        searching: search.searching,
+        scroll: item == Destination.home ? homeScroll : null,
+      ) ??
+      _page(item);
+
+  Widget _page(Destination item) => switch (item) {
     Destination.series || Destination.authors => GroupIndex(
       session,
       open,
