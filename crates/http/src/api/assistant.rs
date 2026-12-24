@@ -25,6 +25,7 @@ use super::catalog::{Reader, reader};
 use super::reading::param;
 use crate::Ports;
 use crate::Services;
+use crate::api::access::Token;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -80,7 +81,7 @@ fn int_param(parts: &Parts, name: &str) -> Option<i32> {
     param(parts, name).and_then(|v| wordperch_core::java::number::to_int_or_null(&v))
 }
 
-async fn early_token<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
+async fn early_token<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Option<Token>, Stop> {
     early(token(api, parts, display).await)
 }
 
@@ -104,7 +105,7 @@ async fn read_current<S: Services, T: Send + 'static>(
 
 async fn read_scope<S: Services>(
     api: &Arc<Api<S>>,
-    token: Option<String>,
+    token: Option<Token>,
     display: bool,
     book: &str,
 ) -> Result<(Reader, Scope), Stop> {

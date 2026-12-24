@@ -13,14 +13,12 @@ use wordperch_intelligence_api::tasks::model::Message;
 use wordperch_intelligence_api::tasks::store::{Tasks as _, now_ms};
 use wordperch_intelligence_api::tasks::wire::{Mode, Wire as _};
 use wordperch_intelligence_api::threads::{Filter, Threads as _};
-use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notebook::Notebook as _;
 use wordperch_library_api::notes::{Note, Notes as _};
-use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::{Error, Store, now};
 
 use super::super::Api;
-use super::super::access::person_may;
+use super::super::access::private_to_ai;
 use super::super::account::{Call, Stop, id_in, no_content, ok};
 use super::super::book::series_name;
 use super::super::catalog;
@@ -107,8 +105,10 @@ pub(in crate::api) fn brief<S: Services>(
 }
 
 fn ai_on<S: Services>(db: &Connection, reader: &str, book: &str) -> wordperch_store::Result<bool> {
-    Ok(person_may::<S>(db, reader, Through::Agent, Permission::UseAi)?
-        && !S::LibraryEvents::private_book(db, reader, book)?)
+    match private_to_ai::<S>(db, reader, &[book]) {
+        Err(Error::Failure("permission_denied")) => Ok(false),
+        private => private.map(|private| private == [false]),
+    }
 }
 
 struct Kept {

@@ -30,6 +30,7 @@ use wordperch_store::Error;
 use super::Api;
 use super::support::{cookie, error, failure, failure_after_private, is_json, library_failure, private_json};
 use crate::Services;
+use crate::api::access::Token;
 pub(super) use font_routes::{DRAIN, drain, upload};
 
 const DISPLAY_COOKIE: &str = "wordperch-display";
@@ -215,7 +216,7 @@ pub(super) fn finish(private: Private, result: Result<Response, Stop>) -> Respon
     }
 }
 
-pub(super) async fn token<S: Services>(api: &Api<S>, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
+pub(super) async fn token<S: Services>(api: &Api<S>, parts: &Parts, display: bool) -> Result<Option<Token>, Stop> {
     if !api.serves_books().await {
         return Err(Stop::Fail(Error::Failure("reader_unavailable")));
     }
@@ -223,13 +224,13 @@ pub(super) async fn token<S: Services>(api: &Api<S>, parts: &Parts, display: boo
     if display {
         let token = cookie(headers, DISPLAY_COOKIE).filter(|t| S::Accounts::token_shaped(t));
         return token
-            .map(|t| Some(t.to_owned()))
+            .map(|t| Some(Token::of(parts, t.to_owned())))
             .ok_or(Stop::Fail(Error::Failure("sign_in_required")));
     }
     if let Some(key) = super::script_keys::of(parts) {
-        return Ok(key.reader_token());
+        return Ok(key.reader_token().map(|t| Token::of(parts, t)));
     }
-    Ok(cookie(headers, READER_COOKIE).map(str::to_owned))
+    Ok(cookie(headers, READER_COOKIE).map(|t| Token::of(parts, t.to_owned())))
 }
 
 pub(super) fn reader_session<S: Services>(parts: &Parts) -> Option<String> {
@@ -271,7 +272,7 @@ pub(super) async fn personal<S: Services, T: Send + 'static>(
 
 pub(super) async fn act<S: Services, T: Send + 'static>(
     api: &Arc<Api<S>>,
-    token: Option<String>,
+    token: Option<Token>,
     display: bool,
     write: bool,
     block: impl FnOnce(&Connection, &Grant, i64) -> wordperch_store::Result<T> + Send + 'static,

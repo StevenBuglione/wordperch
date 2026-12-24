@@ -30,6 +30,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, early, finish, id_in, library, no_content, ok, token, trusted, untrusted};
 use super::support::private;
 use crate::Services;
+use crate::api::access::Token;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -143,7 +144,7 @@ fn path_id(id: &str, code: &'static str) -> Result<(), Stop> {
 
 async fn act<S: Services, T: Send + 'static>(
     api: &Arc<Api<S>>,
-    token: Option<String>,
+    token: Option<Token>,
     display: bool,
     gate: Gate,
     write: bool,

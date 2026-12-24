@@ -43,6 +43,7 @@ use super::support::{cookie, failure};
 use super::{Api, access};
 use crate::Ports;
 use crate::Services;
+use crate::api::access::Token;
 
 pub(super) use agents::Held;
 
@@ -145,12 +146,12 @@ async fn availability<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
 struct Connection {
     trusted: bool,
     refused: Option<&'static str>,
-    token: Option<String>,
+    token: Option<Token>,
     served: bool,
 }
 
 async fn live<S: Services>(api: &Arc<Api<S>>, mut call: Call) -> Response {
-    let token = cookie(&call.parts.headers, READER_COOKIE).map(str::to_owned);
+    let token = cookie(&call.parts.headers, READER_COOKIE).map(|t| Token::of(&call.parts, t.to_owned()));
     let served = api.serves_library().await;
     let upgrade = match WebSocketUpgrade::from_request_parts(&mut call.parts, &()).await {
         Ok(upgrade) => upgrade,
@@ -274,7 +275,7 @@ async fn failed(socket: &Socket, part: &str) {
 
 async fn backing<S: Services>(
     api: &Arc<Api<S>>,
-    token: &str,
+    token: &Token,
     open: &voice::Open,
     picked: &Picked,
     past: &chat::Past<S>,
@@ -293,7 +294,7 @@ async fn backing<S: Services>(
 
 fn reading<S: Services>(
     store: &Arc<wordperch_store::Store>,
-    token: String,
+    token: Token,
     reader: &str,
     open: &voice::Open,
 ) -> voice::session::Reading {
@@ -330,11 +331,7 @@ async fn asked<S: Services>(socket: &mut Socket) -> Option<voice::Open> {
     None
 }
 
-async fn admitted<S: Services>(
-    api: &Arc<Api<S>>,
-    connection: &Connection,
-    socket: &Socket,
-) -> Option<(String, String)> {
+async fn admitted<S: Services>(api: &Arc<Api<S>>, connection: &Connection, socket: &Socket) -> Option<(Token, String)> {
     let token = connection.token.clone().filter(|_| connection.served);
     if connection.refused == Some("permission_denied") {
         S::AiVoiceSession::deny(socket, "permission_denied", voice::AI_OFF).await;
@@ -392,7 +389,7 @@ pub(in crate::api) struct About {
     ahead: Ahead,
 }
 
-async fn fence<S: Services>(api: &Arc<Api<S>>, token: String, open: &voice::Open) -> Result<About, Fence> {
+async fn fence<S: Services>(api: &Arc<Api<S>>, token: Token, open: &voice::Open) -> Result<About, Fence> {
     let thrown = |stop: Stop| match stop {
         Stop::Fail(Error::Failure(code)) => Fence::Denied(code),
         Stop::Fail(_) | Stop::Reply(_) | Stop::Library(_) => Fence::Thrown,

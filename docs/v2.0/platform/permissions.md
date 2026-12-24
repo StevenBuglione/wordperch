@@ -94,6 +94,17 @@ Upgrading keeps the existing admin, their trusted devices and everyone's switche
 
 Restoring a backup, older ones included, keeps today's admins who are also in the backup. Someone made a reader since the backup stays a reader. If nobody is left, the code from the server computer makes a new admin. While administration was open, versions before roles let a plugin keep an admin's own data under `owner`. The upgrade and a restore copy it to the admin when there is exactly one and the plugin has nothing of theirs yet, and keep the original.
 
+## A change while a request runs
+
+An admin can save a change while someone's request is running. That request may use the old settings or the new ones, but never a mix that neither allowed. The database makes each statement see one moment, not a whole request, so the code keeps to these rules:
+
+- One statement reads a person's role, switches and libraries together. A save changes them in one write.
+- A library opens with one such read. The libraries, downloading and the permission the request asked for are all decided from it, even though the request was already allowed at the door. Suppose one save turns downloads off and adds a library: a download already on its way is refused, and never reaches the new library. Reading apps and AI agents say what they are asking for when they open a library, so the same holds for them. Work that opens a library again, such as a long AI answer, asks again each time.
+- `private_to_ai` asks whether someone may use AI and which books are private to AI inside one read transaction (`wordperch_store::at_one_moment`).
+- A write that has to depend on the permission asks again inside its transaction, with `Admitted::still`.
+
+The role and open administration are two statements, read in that order. Only an admin can open administration, and once it has ended the same confirmation never becomes valid again. If the second statement finds it open, the person was an admin with administration open at some moment between the two.
+
 ## What stays in SQL
 
 Cedar answers one question at a time. Lists filter in SQL with the same facts: `reader_permission.libraries` for libraries, and `principal_id` for everything personal. A test compares the libraries SQL shows a person with the ones the decision allows. Private books stay in SQL as well, because they belong to rows rather than requests.

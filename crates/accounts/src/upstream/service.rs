@@ -16,8 +16,8 @@ impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
         super::members::reject(tx, connection, linked, now)
     }
     #[inline]
-    fn scoped_sections(db: &Connection, principal: &str, connection: &str, sections: &[String]) -> Result<Vec<String>> {
-        super::members::allowed(db, principal, connection, sections)
+    fn scoped_sections(allowed: Option<&[String]>, connection: &str, sections: &[String]) -> Vec<String> {
+        super::members::allowed(allowed, connection, sections)
     }
     #[inline]
     fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Linked> {
@@ -65,10 +65,5 @@ impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
     #[inline]
     fn key_rejected(tx: &Transaction<'_>, linked: &Linked, now: i64) -> Result<()> {
         super::key_rejected(tx, linked, now)
-    }
-
-    #[inline]
-    fn allowed_sections(db: &Connection, principal: &str, sections: &[String]) -> Result<Vec<String>> {
-        super::allowed_sections(db, principal, sections)
     }
 }

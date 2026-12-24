@@ -45,6 +45,17 @@ struct Readers {
     open: usize,
 }
 
+pub fn at_one_moment<T, E>(db: &Connection, read: impl FnOnce(&Connection) -> Result<T, E>) -> Result<T, E>
+where
+    E: From<StoreError>,
+{
+    if !db.is_autocommit() {
+        return read(db);
+    }
+    let held = db.unchecked_transaction().map_err(StoreError::from)?;
+    read(&held)
+}
+
 impl Store {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, StoreError> {
         Self::open_with(path, StoreOptions::default())

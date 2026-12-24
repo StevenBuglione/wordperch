@@ -11,6 +11,7 @@ use wordperch_store::Error;
 use super::{Plugins, READER_COOKIE, blocking, cookie_reader, source_request};
 use crate::Services;
 use crate::api::Api;
+use crate::api::access::Token;
 use crate::api::account::{Call, Stop, sent_from_here};
 use crate::api::support::{cookie, error, failure, private, private_json};
 
@@ -87,7 +88,7 @@ pub(super) async fn install<S: Services>(
 }
 
 async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<String, Stop> {
-    let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
+    let token = cookie(&parts.headers, READER_COOKIE).map(|t| Token::of(parts, t.to_owned()));
     let served = api.serves_library().await;
     let Some(token) = token.filter(|_| served) else {
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));

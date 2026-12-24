@@ -30,6 +30,7 @@ use wordperch_intelligence_api::spaces::{SharedLedger, open as open_ledger};
 use wordperch_store::{Error, now};
 
 use super::Api;
+use super::access::Token;
 use super::account::{Call, Private, Stop, early, finish, ok, token, trusted, untrusted};
 use super::ai::connected::choice_for;
 use super::ai::space::brief;
@@ -154,7 +155,7 @@ async fn write_request<S: Services, T: serde::de::DeserializeOwned>(
     call: &mut Call,
     display: bool,
     code: &str,
-) -> Result<(Option<String>, T), Stop> {
+) -> Result<(Option<Token>, T), Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }

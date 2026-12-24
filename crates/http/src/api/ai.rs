@@ -18,6 +18,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, id_in, token, trusted, untrusted};
 use super::support::private;
 use crate::Services;
+use crate::api::access::Token;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -243,7 +244,7 @@ async fn reader_id<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
     display: bool,
-) -> Result<(String, Option<String>), Stop> {
+) -> Result<(String, Option<Token>), Stop> {
     let token = token(api, parts, display).await?;
     let id = act(api, token.clone(), display, false, |_, grant, _| Ok(grant.id.clone())).await?;
     Ok((id, token))
@@ -253,7 +254,7 @@ async fn early_reader<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
     display: bool,
-) -> Result<(String, Option<String>), Stop> {
+) -> Result<(String, Option<Token>), Stop> {
     early(reader_id(api, parts, display).await)
 }
 

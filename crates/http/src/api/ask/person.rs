@@ -19,10 +19,11 @@ use super::super::reading::param;
 use super::super::running::{self, Calls};
 use super::{Description, answered, checked, choose, refused, scope_of, write_request};
 use crate::Services;
+use crate::api::access::Token;
 
 async fn person<S: Services>(
     api: &Arc<Api<S>>,
-    token: Option<String>,
+    token: Option<Token>,
     display: bool,
     book: &str,
     name: &str,

@@ -18,6 +18,7 @@ use zeroize::Zeroizing;
 
 use super::{Api, diagnostics};
 use crate::Services;
+use crate::api::access::granted;
 
 pub(super) const KIND: &str = "catalog_sync";
 const LANES: usize = 8;
@@ -308,10 +309,10 @@ async fn reach<S: Services>(
         .into_iter()
         .map(|s| s.id)
         .collect();
-    let source = connection.to_owned();
-    let allowed = api
-        .db(move |store| store.read(|db| S::AccountsUpstream::scoped_sections(db, &p, &source, &sections)))
+    let libraries = api
+        .db(move |store| store.read(|db| Ok(granted::<S>(db, &p, None)?.libraries)))
         .await?;
+    let allowed = S::AccountsUpstream::scoped_sections(libraries.as_deref(), connection, &sections);
     Ok((!allowed.is_empty()).then_some((allowed, account.age_limit)))
 }
 

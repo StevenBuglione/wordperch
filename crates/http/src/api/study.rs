@@ -19,6 +19,7 @@ use super::catalog::reader;
 use super::reading::{href, private_no_content};
 use super::{Api, diagnostics};
 use crate::Services;
+use crate::api::access::Token;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -208,7 +209,7 @@ async fn edition_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: R
 async fn jobs_route<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
-    token: Option<String>,
+    token: Option<Token>,
     route: Route,
 ) -> Result<Response, Stop> {
     match route {
@@ -251,7 +252,7 @@ async fn jobs_route<S: Services>(
 
 async fn on_edition<S: Services, T: Send + 'static>(
     api: &Arc<Api<S>>,
-    token: Option<String>,
+    token: Option<Token>,
     edition: String,
     block: impl FnOnce(&rusqlite::Connection, &str, &str, i64) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<T, Stop> {

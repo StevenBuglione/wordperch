@@ -20,6 +20,7 @@ use super::account::{Call, Private, Stop, act, early, finish, library, ok, sent_
 use super::book::{checked_edition, in_edition};
 use super::catalog::reader;
 use crate::Services;
+use crate::api::access::Token;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -234,7 +235,7 @@ async fn reader_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Ro
 
 async fn no_provider<S: Services>(
     api: &Arc<Api<S>>,
-    token: Option<String>,
+    token: Option<Token>,
     provider: Option<String>,
 ) -> Result<Response, Stop> {
     api.db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), false, wordperch_store::now()))
@@ -256,7 +257,7 @@ fn zoned<T: serde::Serialize>(answer: Zoned<T>) -> Response {
 async fn schedule_route<S: Services>(
     api: &Arc<Api<S>>,
     call: &mut Call,
-    token: Option<String>,
+    token: Option<Token>,
     route: Route,
 ) -> Result<Response, Stop> {
     match route {
@@ -389,7 +390,7 @@ async fn curators<S: Services>(
 
 async fn on_edition<S: Services, T: Send + 'static>(
     api: &Arc<Api<S>>,
-    token: Option<String>,
+    token: Option<Token>,
     edition: String,
     block: impl FnOnce(&rusqlite::Connection, &str, &str, i64) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<T, Stop> {

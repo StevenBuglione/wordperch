@@ -6,12 +6,11 @@ use wordperch_folders_api::{Folders as _, Job, NATIVE, NativeProvider as _};
 use wordperch_kavita_api::client::Adapt as _;
 use wordperch_library_api::catalog::sync::{Finish, Sync as _};
 use wordperch_library_provider_api::LibrarySection;
-use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::{Error, Result, now, now_millis};
 use zeroize::Zeroizing;
 
 use super::{Api, Reader, Services, Stop, Upstream};
-use crate::api::access::person_may;
+use crate::api::access::granted;
 
 #[derive(Debug)]
 struct Cached<P> {
@@ -40,7 +39,7 @@ pub(super) async fn open<S: Services>(
     reader: &Reader,
 ) -> std::result::Result<Upstream<S::KavitaClient>, Stop> {
     let state = Arc::clone(api);
-    let grant = reader.grant.clone();
+    let (grant, asking) = (reader.grant.clone(), reader.asking.clone());
     let (snapshot, sections, can_download) = api
         .db(move |store| {
             let mut held = state
@@ -55,10 +54,10 @@ pub(super) async fn open<S: Services>(
                 }
                 let mut sections = S::Folders::sections(db)?;
                 let ids = sections.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
-                let allowed = S::AccountsUpstream::allowed_sections(db, p, &ids)?;
+                let granted = granted::<S>(db, p, asking.as_deref())?;
+                let allowed = S::AccountsUpstream::scoped_sections(granted.libraries.as_deref(), NATIVE, &ids);
                 sections.retain(|s| allowed.contains(&s.id));
-                let can_download = person_may::<S>(db, p, Through::App, Permission::Download)?;
-                Ok((sections, can_download))
+                Ok((sections, granted.download))
             })?;
             if let Some(hit) = held.iter().find(|hit| hit.principal == *p && hit.sections == sections) {
                 return Ok((hit.snapshot.clone(), sections, can_download));

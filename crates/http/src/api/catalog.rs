@@ -31,11 +31,10 @@ use wordperch_library_api::catalog::query;
 use wordperch_library_api::catalog::sync::SyncState;
 use wordperch_library_api::{notes, suggestions};
 use wordperch_library_provider_api::AgeLimit;
-use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
-use super::access::person_may;
+use super::access::{Asking, Token, granted};
 use super::account::{Call, Private, Stop, early, finish, ok, token};
 use super::catalog_sync::KIND;
 use super::{Api, browse, lists};
@@ -148,11 +147,12 @@ pub(super) struct Reader {
     pub(super) device: Option<String>,
     pub(super) scheduled: bool,
     pub(super) key_libraries: Option<Vec<String>>,
+    pub(super) asking: Option<Arc<Asking>>,
 }
 
 pub(super) async fn reader<S: Services>(
     api: &Arc<Api<S>>,
-    token: Option<String>,
+    token: Option<Token>,
     display: bool,
 ) -> Result<Reader, Stop> {
     Ok(api
@@ -177,6 +177,7 @@ pub(super) async fn reader<S: Services>(
                 S::AccountsReader::reading(store, token.as_deref(), display, now, read)?;
             let key_libraries = grant.key_libraries.clone();
             Ok(Reader {
+                asking: token.and_then(|token| token.asking()),
                 grant,
                 linked,
                 connection,
@@ -189,7 +190,7 @@ pub(super) async fn reader<S: Services>(
 }
 
 mod scheduled;
-pub(super) use scheduled::scheduled;
+pub(super) use scheduled::{for_agent, on_behalf, scheduled};
 pub(super) struct Upstream<K> {
     pub(super) source: Reader,
     pub(super) others: Vec<query::Scope>,
@@ -321,7 +322,7 @@ async fn reach<S: Services>(
         api.db(move |store| store.write(|tx| keep_created::<S>(tx, scheduled, &g, &l, &c, &created)))
             .await?;
     }
-    let p = linked.id.clone();
+    let (p, asking) = (linked.id.clone(), reader.asking.clone());
     let mut listed: Vec<(String, String)> = Vec::new();
     for section in sections.map_err(|f| Stop::Library(f.0))? {
         let id = S::LibraryCatalogQuery::qualify(&section.id);
@@ -335,15 +336,10 @@ async fn reach<S: Services>(
         .filter_map(|(id, _)| S::LibraryCatalogQuery::parse(id).map(str::to_owned))
         .collect();
     let source = reader.connection.clone();
-    let (allowed, download) = api
-        .db(move |store| {
-            store.read(|db| {
-                let allowed = S::AccountsUpstream::scoped_sections(db, &p, &source, &raw)?;
-                let download = person_may::<S>(db, &p, Through::App, Permission::Download)?;
-                Ok((allowed, download))
-            })
-        })
+    let granted = api
+        .db(move |store| store.read(|db| granted::<S>(db, &p, asking.as_deref())))
         .await?;
+    let allowed = S::AccountsUpstream::scoped_sections(granted.libraries.as_deref(), &source, &raw);
     listed.retain(|(id, _)| S::LibraryCatalogQuery::parse(id).is_some_and(|raw| allowed.iter().any(|a| a == raw)));
     if let Some(chosen) = &reader.key_libraries {
         listed.retain(|(id, _)| chosen.contains(id));
@@ -353,7 +349,7 @@ async fn reach<S: Services>(
             *id = query::section(&reader.connection, raw);
         }
     }
-    Ok((listed, account.can_download && download, account.age_limit))
+    Ok((listed, account.can_download && granted.download, account.age_limit))
 }
 
 async fn refresh<S: Services>(

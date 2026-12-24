@@ -33,6 +33,7 @@ use super::catalog::Reader;
 use super::support::{cookie, error, internal, is_json};
 use super::{Api, ApiConfig, access};
 use crate::Services;
+use crate::api::access::Token;
 
 const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
@@ -449,8 +450,8 @@ impl Visitor {
 }
 
 async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Reader, Stop> {
-    let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
-    let tv = cookie(&parts.headers, DISPLAY_COOKIE).map(str::to_owned);
+    let token = cookie(&parts.headers, READER_COOKIE).map(|t| Token::of(parts, t.to_owned()));
+    let tv = cookie(&parts.headers, DISPLAY_COOKIE).map(|t| Token::of(parts, t.to_owned()));
     if (token.is_none() && tv.is_none()) || !api.serves_library().await {
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
     }
@@ -460,15 +461,15 @@ async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
     }
 }
 
-async fn reader_token<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Option<String>, Stop> {
+async fn reader_token<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Option<Token>, Stop> {
     if api.serves_library().await {
-        Ok(cookie(&parts.headers, READER_COOKIE).map(str::to_owned))
+        Ok(cookie(&parts.headers, READER_COOKIE).map(|t| Token::of(parts, t.to_owned())))
     } else {
         Err(Stop::Fail(Error::Failure("reader_unavailable")))
     }
 }
 
-async fn cookie_reader<S: Services>(api: &Arc<Api<S>>, token: Option<String>) -> Result<Reader, Stop> {
+async fn cookie_reader<S: Services>(api: &Arc<Api<S>>, token: Option<Token>) -> Result<Reader, Stop> {
     super::catalog::reader(api, token, false).await
 }
 

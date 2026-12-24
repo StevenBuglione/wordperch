@@ -18,14 +18,13 @@ use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::rpc::{Arguments, Bad, Call};
 use wordperch_mcp_api::tools::{CHAPTER_CHARS, MESSAGE_CHARS, PASSAGE_TOOL};
 use wordperch_mcp_api::turn::{Limit, Live, ToolEvent, TurnGrant, Unmet};
-use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::Error;
 
 use super::super::super::Api;
-use super::super::super::access::person_may;
+use super::super::super::access::private_to_ai;
 use super::super::super::account::Stop;
 use super::super::super::book::with_book_titled;
-use super::super::super::catalog::scheduled;
+use super::super::super::catalog::for_agent;
 use super::acts;
 use super::notebook::{agent_note, kept_notes};
 use super::{Fail, NO_SUCH_BOOK, book_ai_knows, books_json, failure, open_to_ai, search};
@@ -287,7 +286,7 @@ async fn in_book<S: Services>(
     work: impl FnOnce(Open<'_>) -> wordperch_store::Result<Told> + Send + 'static,
 ) -> Result<Answer, Fail> {
     let book = admitted(api, grant).await?.unwrap_or_else(|| book.to_owned());
-    let reader = scheduled(api, &grant.reader).await?;
+    let reader = for_agent(api, &grant.reader).await?;
     let title = with_book_titled(api, &reader, &book).await?;
     let id = grant.reader.clone();
     let told = api
@@ -320,10 +319,10 @@ async fn in_book<S: Services>(
 }
 
 fn allowed<S: Services>(db: &Connection, reader: &str, book: Option<&str>) -> wordperch_store::Result<()> {
-    if !person_may::<S>(db, reader, Through::Agent, Permission::UseAi)? {
-        return Err(Error::Failure("permission_denied"));
-    }
-    book.map_or(Ok(()), |book| open_to_ai::<S>(db, reader, book))
+    book.map_or_else(
+        || private_to_ai::<S>(db, reader, &[]).map(drop),
+        |book| open_to_ai::<S>(db, reader, book),
+    )
 }
 
 async fn admitted<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Option<String>, Fail> {

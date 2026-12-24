@@ -19,6 +19,7 @@ use super::format::{self, Format, Unread};
 use super::{files, lock, pages};
 use crate::Services;
 use crate::api::Api;
+use crate::api::access::Token;
 use crate::api::account::{Call, Private, Stop, early, finish, library, ok, token, trusted, untrusted};
 use crate::api::book::{checked_edition, in_edition, refused};
 use crate::api::catalog::{Reader, reader};
@@ -155,7 +156,7 @@ async fn prepared_file<S: Services>(api: &Arc<Api<S>>, reader: Reader, edition: 
     })
 }
 
-async fn signed<S: Services>(api: &Arc<Api<S>>, token: Option<String>, display: bool) -> Result<Reader, Stop> {
+async fn signed<S: Services>(api: &Arc<Api<S>>, token: Option<Token>, display: bool) -> Result<Reader, Stop> {
     reader(api, token, display).await
 }
 

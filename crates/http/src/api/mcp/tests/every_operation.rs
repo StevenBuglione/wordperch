@@ -1,4 +1,5 @@
 mod doors;
+mod moments;
 mod others;
 
 use std::time::Duration;
@@ -244,6 +245,7 @@ async fn answer(world: &World, verb: Verb, path: &str, headers: Headers) -> Stri
     };
     let reply = Box::pin(world.api.serve(asked.body(body).unwrap()));
     let Ok(reply) = tokio::time::timeout(Duration::from_secs(8), reply).await else {
+        eprintln!("WAITS {verb:?} {path}");
         return "waits".to_owned();
     };
     let Ok(reply) = reply else {
@@ -477,7 +479,8 @@ fn a_list_shows_exactly_the_libraries_the_decision_allows() {
             })
             .cloned()
             .collect();
-        let listed = Accounts::allowed_sections(&world.db, "r1", &sections).unwrap();
+        let libraries = who.person.as_ref().and_then(|person| person.libraries.as_deref());
+        let listed = Accounts::scoped_sections(libraries, "native-folders", &sections);
         assert_eq!(listed, decided, "{given:?}");
     }
 }

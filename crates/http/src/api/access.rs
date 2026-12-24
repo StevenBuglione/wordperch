@@ -1,3 +1,4 @@
+mod asking;
 mod declared;
 #[cfg(test)]
 mod tests;
@@ -15,6 +16,8 @@ use wordperch_core::utf16::utf16_len;
 use wordperch_intelligence_api::voice::session::Lost;
 use wordperch_permissions_api::{Administration, Ask, Permission, Permissions as _, Scope, SignedIn, Through};
 use wordperch_store::Error;
+
+pub(super) use asking::{Asking, Token, granted, private_to_ai};
 
 use super::account::{DRAIN, drain};
 use super::script_keys::KeyUse;
