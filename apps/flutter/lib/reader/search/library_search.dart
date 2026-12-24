@@ -4,22 +4,26 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
+import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../data/offline/platform_store.dart';
 import '../../data/offline/storage.dart';
+import '../../data/recent_finds.dart';
 import '../../data/recent_searches.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../collection_page.dart';
 import '../components.dart';
 import '../cover_grid.dart';
 import '../cover_stage.dart';
+import '../front/search_found.dart';
+import '../front/search_start.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook_index.dart';
 import '../phone_chrome.dart';
 import '../shelves.dart';
 import 'phone_header.dart';
-import 'phone_start.dart';
 import 'result_list.dart';
 import 'results_model.dart';
 import 'tv_keyboard.dart';
@@ -69,6 +73,10 @@ class _LibrarySearch extends State<LibrarySearch> {
             ownerKey(session.api.server, session.reader.id, display: false),
           ),
   );
+  late final finds = RecentFinds(
+    session.api.isDisplay ? null : platformStore(),
+    ownerKey(session.api.server, session.reader.id, display: false),
+  );
   Timer? _wait;
   CatalogBook? active;
   List<CatalogBook> titles = const [];
@@ -79,6 +87,7 @@ class _LibrarySearch extends State<LibrarySearch> {
     session.addListener(refresh);
     unawaited(model.find(widget.initial.trim()));
     unawaited(home());
+    unawaited(finds.load());
   }
 
   Future<void> home() async {
@@ -100,7 +109,30 @@ class _LibrarySearch extends State<LibrarySearch> {
     _wait?.cancel();
     input.dispose();
     model.dispose();
+    finds.dispose();
     super.dispose();
+  }
+
+  void openFound(CatalogBook book) {
+    unawaited(finds.add(RecentFind.book(book)));
+    widget.open(book);
+  }
+
+  void openGroup(CollectionRef group) {
+    unawaited(finds.add(RecentFind.group(group)));
+    unawaited(showGroup(context, session, widget.open, group.type, group.id));
+  }
+
+  void again(RecentFind find) {
+    unawaited(finds.add(find));
+    if (find.kind == FindKind.book) {
+      unawaited(visit({'bookId': find.id}));
+      return;
+    }
+    final type = find.kind == FindKind.author
+        ? GroupType.author
+        : GroupType.series;
+    unawaited(showGroup(context, session, widget.open, type, find.id));
   }
 
   void changed(String raw, {bool now = false}) {
@@ -190,6 +222,26 @@ class _LibrarySearch extends State<LibrarySearch> {
             child: Notice(humanError(model.error!), retry: refresh),
           );
         }
+        final upright = profile != null && !d.short;
+        VoidCallback? askTerm() => session.reader.canAsk
+            ? () => widget.ask(book, w.librarySearchAskQuestion(model.query))
+            : null;
+        if (model.result case final SearchResults hits when upright) {
+          return SliverToBoxAdapter(
+            child: SearchFound(
+              session,
+              openFound,
+              hits,
+              model.query,
+              key: ValueKey(model.query),
+              group: openGroup,
+              suggest: (v) => changed(v, now: true),
+              note: visit,
+              person: (item) => visit(item, person: true),
+              ask: askTerm(),
+            ),
+          );
+        }
         if (model.result case final SearchResults hits) {
           return padded(
             ResultList(
@@ -201,12 +253,7 @@ class _LibrarySearch extends State<LibrarySearch> {
               suggest: (v) => changed(v, now: true),
               note: visit,
               person: (item) => visit(item, person: true),
-              ask: session.reader.canAsk
-                  ? () => widget.ask(
-                      book,
-                      w.librarySearchAskQuestion(model.query),
-                    )
-                  : null,
+              ask: askTerm(),
             ),
           );
         }
@@ -253,15 +300,13 @@ class _LibrarySearch extends State<LibrarySearch> {
           );
         }
         final past = model.recent?.items ?? [];
-        if (profile != null && !d.short) {
-          return padded(
-            PhoneSearchStart(
+        if (upright) {
+          return SliverToBoxAdapter(
+            child: SearchStart(
               session,
-              recent: past,
-              book: book,
-              search: (term) => changed(term, now: true),
-              clear: model.clear,
-              ask: (book) => widget.ask(book, null),
+              widget.open,
+              finds: finds,
+              visit: again,
             ),
           );
         }

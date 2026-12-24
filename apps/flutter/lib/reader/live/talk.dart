@@ -197,7 +197,7 @@ class LiveTalk extends ChangeNotifier
   };
   LiveVoice? get state => talk?.state.value;
   bool get wentAway => muted && (talk?.wentAway ?? false);
-  bool get muted => _spoken && !(talk?.microphoneOpen ?? false);
+  bool get muted => !leaving && _spoken && !(talk?.microphoneOpen ?? false);
   bool get canType => !leaving && (talk?.canType ?? false);
   bool get takesTurns => agent?.interrupts == false;
 

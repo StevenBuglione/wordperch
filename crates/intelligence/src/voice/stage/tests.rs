@@ -6,6 +6,7 @@ use super::*;
 mod eager;
 mod shared;
 mod staying;
+mod writing;
 
 const LARGEST_EVENT: usize = 32 * 1_024;
 

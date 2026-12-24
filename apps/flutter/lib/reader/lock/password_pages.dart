@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/app_lock.dart';
 import '../../domain/app_lock.dart';
+import '../../ui/haptics.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
 import 'password_entry.dart';
@@ -126,6 +127,7 @@ class _ConfirmPasswordPage extends State<ConfirmPasswordPage> {
     final answer = await keeper.trustPassword(password);
     if (!mounted) return;
     if (keeper.trusted) return Navigator.pop(context, true);
+    if (answer == LockAnswer.wrong) Haptics.warning();
     entry.currentState?.clear();
     await wait.check();
     if (!mounted) return;

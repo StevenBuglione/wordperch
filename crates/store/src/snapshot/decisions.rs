@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 155] = [
+const AS_IN_THE_BACKUP: [&str; 157] = [
     "agent_activity",
     "ai_book_hidden",
     "ai_book_policy",
@@ -133,6 +133,8 @@ const AS_IN_THE_BACKUP: [&str; 155] = [
     "offline_access",
     "offline_original",
     "oidc_pending",
+    "person_detail",
+    "person_portrait",
     "plugin_change",
     "plugin_folder",
     "plugin_installation",

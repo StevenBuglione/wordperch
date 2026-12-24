@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 class MarkSpan extends WidgetSpan {
-  const MarkSpan({required super.child})
+  const MarkSpan({required super.child, this.wide = false})
     : super(alignment: PlaceholderAlignment.middle);
+  final bool wide;
 }
 
 final _tail = RegExp(r'\S+$');
@@ -11,7 +12,7 @@ List<InlineSpan> glued(List<InlineSpan> spans, TextStyle style) {
   final out = <InlineSpan>[];
   for (final span in spans) {
     final before = out.lastOrNull;
-    if (span is! MarkSpan || before is! TextSpan) {
+    if (span is! MarkSpan || span.wide || before is! TextSpan) {
       out.add(span);
       continue;
     }

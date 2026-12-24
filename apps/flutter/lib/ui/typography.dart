@@ -48,6 +48,22 @@ TextStyle type(
             ),
         ],
 );
+const codeFamily = 'JetBrains Mono';
+const _codeSize = .9, _codeRise = .87;
+
+TextStyle codeType(TextStyle around) {
+  final weight = (around.fontWeight?.value ?? 400).clamp(500, 800);
+  return around.copyWith(
+    fontFamily: codeFamily,
+    fontFamilyFallback: const ['Inter'],
+    fontSize: (around.fontSize ?? 17) * _codeSize,
+    height: (around.height ?? 1.26) / _codeSize * _codeRise,
+    letterSpacing: 0,
+    fontVariations: [ui.FontVariation('wght', weight.toDouble())],
+    fontFeatures: const [ui.FontFeature.disable('calt')],
+  );
+}
+
 Widget dialogWords(String words) =>
     Text(words, style: TextStyle(fontFamily: interfaceFamily(17)));
 

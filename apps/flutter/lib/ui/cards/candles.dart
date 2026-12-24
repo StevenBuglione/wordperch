@@ -112,7 +112,7 @@ class Candles extends StatelessWidget {
   }
 
   void pick(int i) {
-    Haptics.select();
+    Haptics.selection();
     choose(i);
   }
 

@@ -52,6 +52,31 @@ void main() {
     });
   }
 
+  testWidgets('Glass is judged where a portal paints it', (tester) async {
+    Widget fading(Widget child) =>
+        FadeTransition(opacity: const AlwaysStoppedAnimation(.5), child: child);
+    Widget opened({required Widget here, required Widget there}) =>
+        OverlayPortal(
+          key: UniqueKey(),
+          controller: OverlayPortalController()..show(),
+          overlayChildBuilder: (_) => Center(child: there),
+          child: here,
+        );
+    const nothing = SizedBox();
+    expect(
+      await _found(tester, fading(opened(here: nothing, there: _glass))),
+      isEmpty,
+    );
+    expect(
+      await _found(tester, fading(opened(here: _glass, there: nothing))),
+      isNotEmpty,
+    );
+    expect(
+      await _found(tester, opened(here: nothing, there: fading(_glass))),
+      isNotEmpty,
+    );
+  });
+
   testWidgets('A shadow under a fade is caught', (tester) async {
     for (final faded in [
       const Opacity(opacity: .5, child: _lifted),

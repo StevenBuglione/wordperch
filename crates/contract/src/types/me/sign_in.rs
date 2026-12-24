@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::types::OidcMethod;
 use crate::wire::Wire;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CredentialInput {
     #[wire(description = "Kept encrypted on the server and never returned.")]
@@ -19,6 +19,12 @@ pub struct CredentialInput {
         description = "Kavita only: the username the secret is the password for. The server trades both for the library's key and keeps only the key."
     )]
     pub username: Option<String>,
+}
+
+impl std::fmt::Debug for CredentialInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CredentialInput").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -178,12 +184,18 @@ pub struct ReaderSignInLinked {
     pub signed_in_at: Option<i64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct ReadingAppCreated {
     pub password: ReadingAppPassword,
     #[wire(description = "Shown once; never stored or returned again")]
     pub secret: String,
+}
+
+impl std::fmt::Debug for ReadingAppCreated {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ReadingAppCreated").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

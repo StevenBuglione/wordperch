@@ -5,9 +5,11 @@ import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
+import '../../ui/cover_lift.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../components.dart';
+import '../cover_press.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 
@@ -20,8 +22,10 @@ class MatchTile extends StatelessWidget {
     this.featured = false,
     this.percent = 0,
     this.book = true,
+    this.held,
     super.key,
   });
+  final Widget Function(Widget row, double radius)? held;
   final String title, detail;
   final Widget leading;
   final VoidCallback open;
@@ -32,99 +36,96 @@ class MatchTile extends StatelessWidget {
     final d = displayOf(context);
     final tv = d.couch;
     final phone = d.mobile && !d.short;
-    return Press(
-      title,
-      open,
-      Container(
-        padding: phone
-            ? const EdgeInsets.symmetric(vertical: 10)
-            : EdgeInsets.all(
-                featured
-                    ? 14
-                    : tv
-                    ? 12
-                    : 4,
-              ),
-        decoration: BoxDecoration(
-          color: featured && !phone
-              ? Tones.of(context).ink.withValues(alpha: .06)
-              : null,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Row(
-          spacing: 14,
-          children: [
-            if (phone)
-              SizedBox(width: 64, child: Center(child: leading))
-            else
-              leading,
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: phone
-                    ? 3
-                    : featured
-                    ? 6
-                    : 3,
-                children: [
-                  text(
-                    title,
-                    phone
-                        ? 19
-                        : featured
-                        ? 24
-                        : tv
-                        ? 28
-                        : 17,
-                    book: book && !d.mobile,
-                    weight: phone
-                        ? (featured ? FontWeight.w600 : FontWeight.w400)
-                        : d.mobile
-                        ? (featured ? FontWeight.w700 : FontWeight.w600)
-                        : null,
-                    tracking: d.mobile ? -.45 : 0,
-                    lines: 2,
-                    phone: PhoneText.body,
-                  ),
-                  if (detail.isNotEmpty)
-                    text(
-                      detail,
-                      phone
-                          ? 16
-                          : featured
-                          ? 15
-                          : tv
-                          ? 22
-                          : 13,
-                      color: muted,
-                      tracking: phone ? -.25 : 0,
-                      lines: phone
-                          ? 3
-                          : featured
-                          ? 2
-                          : 1,
-                      phone: PhoneText.second,
-                    ),
-                  if (featured && percent > 0)
-                    LinearProgressIndicator(
-                      value: percent / 100,
-                      minHeight: 3,
-                      color: d.mobile ? GlassSurface.selection(context) : null,
-                      backgroundColor: d.mobile
-                          ? Tones.of(context).ink.withValues(alpha: .18)
-                          : null,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                ],
-              ),
+    final radius = featured || tv ? 18.0 : 12.0;
+    final row = Container(
+      padding: phone
+          ? const EdgeInsets.symmetric(vertical: 10)
+          : EdgeInsets.all(
+              featured
+                  ? 14
+                  : tv
+                  ? 12
+                  : 4,
             ),
-            if (phone && featured)
-              const WpGlyph(Icons.chevron_right, size: 18, color: muted),
-          ],
-        ),
+      decoration: BoxDecoration(
+        color: featured && !phone
+            ? Tones.of(context).ink.withValues(alpha: .06)
+            : null,
+        borderRadius: BorderRadius.circular(18),
       ),
-      radius: featured || tv ? 18 : 12,
+      child: Row(
+        spacing: 14,
+        children: [
+          if (phone)
+            SizedBox(width: 64, child: Center(child: leading))
+          else
+            leading,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: phone
+                  ? 3
+                  : featured
+                  ? 6
+                  : 3,
+              children: [
+                text(
+                  title,
+                  phone
+                      ? 19
+                      : featured
+                      ? 24
+                      : tv
+                      ? 28
+                      : 17,
+                  book: book && !d.mobile,
+                  weight: phone
+                      ? (featured ? FontWeight.w600 : FontWeight.w400)
+                      : d.mobile
+                      ? (featured ? FontWeight.w700 : FontWeight.w600)
+                      : null,
+                  tracking: d.mobile ? -.45 : 0,
+                  lines: 2,
+                  phone: PhoneText.body,
+                ),
+                if (detail.isNotEmpty)
+                  text(
+                    detail,
+                    phone
+                        ? 16
+                        : featured
+                        ? 15
+                        : tv
+                        ? 22
+                        : 13,
+                    color: muted,
+                    tracking: phone ? -.25 : 0,
+                    lines: phone
+                        ? 3
+                        : featured
+                        ? 2
+                        : 1,
+                    phone: PhoneText.second,
+                  ),
+                if (featured && percent > 0)
+                  LinearProgressIndicator(
+                    value: percent / 100,
+                    minHeight: 3,
+                    color: d.mobile ? GlassSurface.selection(context) : null,
+                    backgroundColor: d.mobile
+                        ? Tones.of(context).ink.withValues(alpha: .18)
+                        : null,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+              ],
+            ),
+          ),
+          if (phone && featured)
+            const WpGlyph(Icons.chevron_right, size: 18, color: muted),
+        ],
+      ),
     );
+    return held?.call(row, radius) ?? Press(title, open, row, radius: radius);
   }
 }
 
@@ -160,10 +161,14 @@ class BookMatch extends StatelessWidget {
     return MatchTile(
       book.title,
       detail,
-      phone
-          ? linkedJacket(context, BookCover(session, book, best ? 88 : 76))
-          : BookCover(session, book, best ? 96 : 60, lifted: true),
+      CoverLift(
+        phone
+            ? linkedJacket(context, BookCover(session, book, best ? 88 : 76))
+            : BookCover(session, book, best ? 96 : 60, lifted: true),
+      ),
       open,
+      held: (row, radius) =>
+          CoverPress(session, book, book.title, open, row, radius: radius),
       featured: best,
       percent: book.percent,
     );

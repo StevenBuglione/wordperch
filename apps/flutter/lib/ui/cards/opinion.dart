@@ -33,7 +33,7 @@ class OpinionPath extends StatelessWidget {
           final n = ((y - 24) / (height - 48) * (notes.length - 1)).round();
           final next = n.clamp(0, notes.length - 1);
           if (next == at) return;
-          Haptics.select();
+          Haptics.selection();
           move(next);
         }
 

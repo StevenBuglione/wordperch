@@ -96,7 +96,7 @@ class _IsThisYou extends State<IsThisYou> {
   }
 
   void close(String message) {
-    Haptics.commit();
+    Haptics.success();
     final outside = Navigator.of(context).context;
     Navigator.pop(context);
     SchedulerBinding.instance.addPostFrameCallback((_) {

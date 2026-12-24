@@ -78,7 +78,7 @@ void main() {
       final last = tester.getRect(find.text('Author').hitTestable().last);
       expect(first.top - open.top, inInclusiveRange(8, 40));
       expect(open.bottom - last.bottom, inInclusiveRange(8, 40));
-      expect(taps, ['HapticFeedbackType.lightImpact']);
+      expect(taps, ['HapticFeedbackType.mediumImpact']);
       await tester.tap(find.text('Title').hitTestable());
       await tour.settle();
       expect(find.byType(GrowingGlass), findsNothing);
@@ -110,6 +110,34 @@ void main() {
       await tester.pump(const Duration(milliseconds: 470));
       expect(sheet.allowSnapshotting, isFalse);
       expect(find.byType(GrowingGlass), findsOneWidget);
+    });
+  });
+
+  testWidgets('a slow first frame never copies the menu before its words', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.allBooks();
+      await tester.tap(
+        find.bySemanticsLabel(RegExp('^More filters')).hitTestable().first,
+      );
+      await tester.pump();
+      final sheet = find.descendant(
+        of: find.byType(GrowingGlass),
+        matching: find.byType(SnapshotWidget),
+      );
+      final copied = <bool>[];
+      for (final late in [120, 16, 16]) {
+        await tester.pump(Duration(milliseconds: late));
+        final copies = tester
+            .widget<SnapshotWidget>(sheet)
+            .controller
+            .allowSnapshotting;
+        if (copies) expect(find.text('Author'), findsOneWidget);
+        copied.add(copies);
+      }
+      expect(copied.last, isTrue);
+      await tour.settle();
     });
   });
 

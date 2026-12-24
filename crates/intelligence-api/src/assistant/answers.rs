@@ -3,6 +3,7 @@ use crate::rules::words::WordLookup;
 use serde_json::{Map, Value, json};
 use wordperch_core::utf16;
 
+use crate::rules::plain::first_line;
 use crate::tasks::model::{Part, Scope};
 use crate::threads::Answer;
 
@@ -101,37 +102,12 @@ pub fn word_card(word: &WordLookup) -> Value {
     )
 }
 
-fn unmarked(line: &str) -> String {
-    let chars: Vec<char> = line.chars().collect();
-    let mut out = String::new();
-    let mut i = 0;
-    while i < chars.len() {
-        let mut j = i;
-        while chars
-            .get(j)
-            .is_some_and(|c| matches!(c, ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r'))
-        {
-            j += 1;
-        }
-        if chars.get(j) == Some(&'[') {
-            let digits = chars.iter().skip(j + 1).take_while(|c| c.is_ascii_digit()).count();
-            if (1..=3).contains(&digits) && chars.get(j + 1 + digits) == Some(&']') {
-                i = j + digits + 2;
-                continue;
-            }
-        }
-        if let Some(&c) = chars.get(i) {
-            out.push(c);
-        }
-        i += 1;
-    }
-    out
-}
-
 #[derive(Clone, Copy)]
 struct Cited<'a> {
     chapter: i32,
     quote: &'a str,
+    before: Option<&'a str>,
+    after: Option<&'a str>,
     href: &'a str,
     start: i32,
     end: i32,
@@ -142,6 +118,8 @@ fn citation(label: String, at: Cited<'_>, n: Option<i32>) -> Part {
         label,
         chapter: Some(at.chapter),
         quote: Some(at.quote.to_owned()),
+        before: at.before.map(str::to_owned),
+        after: at.after.map(str::to_owned),
         href: Some(at.href.to_owned()),
         start: Some(at.start),
         end: Some(at.end),
@@ -152,15 +130,8 @@ fn citation(label: String, at: Cited<'_>, n: Option<i32>) -> Part {
     }
 }
 
-fn opening(prose: &str) -> Option<String> {
-    utf16::lines(prose)
-        .into_iter()
-        .map(|l| {
-            let bare = unmarked(l).replace("**", "");
-            utf16::trim(&bare).trim_start_matches(['#', '-', '*', ' ']).to_owned()
-        })
-        .find(|l| !l.is_empty())
-        .map(|l| utf16::take(&l, 160).into_owned())
+pub(super) fn opening(prose: &str) -> Option<String> {
+    first_line(prose).map(|line| utf16::take(&line, 160).into_owned())
 }
 
 pub fn chat_parts(text: String) -> Answer {
@@ -185,6 +156,8 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
                 Cited {
                     chapter: m.chapter,
                     quote: &m.quote,
+                    before: m.before.as_deref(),
+                    after: m.after.as_deref(),
                     href: &m.href,
                     start: m.start,
                     end: m.end,
@@ -220,6 +193,8 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
             Cited {
                 chapter: m.chapter,
                 quote: &m.quote,
+                before: None,
+                after: None,
                 href: &m.href,
                 start: m.start,
                 end: m.end,
@@ -321,6 +296,8 @@ pub fn word_parts(word: &WordLookup) -> Answer {
             Cited {
                 chapter: m.chapter,
                 quote: &m.quote,
+                before: None,
+                after: None,
                 href: &m.href,
                 start: m.start,
                 end: m.end,

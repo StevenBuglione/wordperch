@@ -75,13 +75,14 @@ pub use auth::{
     NewPasswordRequest, OidcMethod, PasskeyChallenge, PasskeyFinish, PasskeyPassword, SignInMethods,
 };
 pub use authors::{
-    Author, AuthorBiography, AuthorDetail, AuthorPortrait, AuthorSource, AuthorSourceKind, AuthorYears, Authors,
+    AdminAuthor, Author, AuthorBiography, AuthorBiographyText, AuthorChoice, AuthorChoices, AuthorDetail,
+    AuthorPortrait, AuthorSource, AuthorSourceKind, AuthorYears, Authors,
 };
 pub use books::{
     AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab, AskTabEntriesItem,
     BookAbout, BookAuthor, BookDetail, BookEnrichment, BookLoans, BookSeries, CatalogProgress, Challenge,
-    ChapterDebrief, CoverBook, CoverState, DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue, NoteReview,
-    NoteReviews, NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote,
+    ChapterDebrief, ContentsEntry, CoverBook, CoverState, DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue,
+    NoteReview, NoteReviews, NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote,
     ReaderNoteInput, ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo,
     Shelf, ShelfBook, ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord,
     StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions,
@@ -201,9 +202,9 @@ pub use voice::{
     VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConfirm,
     VoiceConnected, VoiceDenied, VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceLooking,
     VoiceMissed, VoiceOpen, VoiceOutOfSight, VoiceOutcome, VoicePage, VoicePainted, VoicePerformed, VoicePlace,
-    VoicePlayed, VoiceQuestion, VoiceReceipt, VoiceReplies, VoiceSaved, VoiceServerMessage, VoiceShow, VoiceSpan,
-    VoiceSpeaking, VoiceStep, VoiceStopped, VoiceText, VoiceThinking, VoiceTouch, VoiceUnclear, VoiceWorking,
-    VoiceWrote,
+    VoicePlayed, VoicePurpose, VoiceQuestion, VoiceReceipt, VoiceReplies, VoiceSaved, VoiceServerMessage, VoiceShow,
+    VoiceSpan, VoiceSpeaking, VoiceStep, VoiceStopped, VoiceText, VoiceThinking, VoiceTouch, VoiceUnclear,
+    VoiceWorking, VoiceWrote,
 };
 
 pub fn register_all(registry: &mut crate::wire::Registry) {
@@ -513,6 +514,7 @@ fn register_re_to_sa(registry: &mut crate::wire::Registry) {
 fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<SearchResults>();
     registry.include::<SectionInfo>();
+    registry.include::<ContentsEntry>();
     registry.include::<SeriesDetail>();
     registry.include::<SeriesGroup>();
     registry.include::<SeriesGroups>();

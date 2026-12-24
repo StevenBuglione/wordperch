@@ -27,12 +27,39 @@ impl wordperch_intelligence_api::voice::VoiceCalls<wordperch_store::Sqlite, crat
     }
 
     #[inline]
+    fn since<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        edition: &str,
+        place: &wordperch_intelligence_api::voice::Place,
+        scope: &wordperch_intelligence_api::rules::scope::Scope,
+    ) -> Result<wordperch_intelligence_api::rules::catch_up::Since> {
+        crate::voice::since::<C>(db, reader, edition, place, scope)
+    }
+
+    #[inline]
+    fn starts<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        book: &str,
+    ) -> Result<bool> {
+        crate::voice::starts::<C>(db, reader, book)
+    }
+
+    #[inline]
     fn ahead<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
         db: &Connection,
         reader: &str,
         edition: &str,
     ) -> Result<wordperch_intelligence_api::voice::session::Ahead> {
         crate::voice::ahead::<C>(db, reader, edition)
+    }
+
+    #[inline]
+    fn sketches(
+        loads: wordperch_intelligence_api::voice::pictures::Loads,
+    ) -> std::sync::Arc<dyn wordperch_intelligence_api::voice::pictures::Sketches> {
+        crate::voice::sketches(loads)
     }
 
     #[inline]

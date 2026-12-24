@@ -300,6 +300,7 @@ impl Runner<'_> {
             known: chat.known,
             prose: true,
             aloud: chat.aloud,
+            drawing: chat.drawing,
             ..TaskRequest::new(self.reader, "ask", chat.passages)
         };
         self.written::<C, P>(choice, chat.title, request, operation).await

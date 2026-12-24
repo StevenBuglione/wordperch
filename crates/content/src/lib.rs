@@ -1,6 +1,7 @@
 pub mod audio;
 pub mod blocks;
 pub mod comic;
+pub mod contents;
 pub mod ebooks;
 pub mod epub;
 pub mod fonts;
@@ -9,6 +10,7 @@ pub mod html;
 pub mod java;
 pub mod order;
 pub mod pdf;
+pub mod picture;
 pub mod xml;
 pub mod zip;
 

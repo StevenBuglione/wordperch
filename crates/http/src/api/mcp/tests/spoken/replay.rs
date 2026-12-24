@@ -67,7 +67,7 @@ impl Phone {
 }
 
 impl<W: Stage> Spoken<W> {
-    fn says(&self, answer: u32, text: &str, last: bool) {
+    pub(super) fn says(&self, answer: u32, text: &str, last: bool) {
         let text = text.to_owned();
         self.voice.send(Output::Answer { answer, text, last }).unwrap();
     }

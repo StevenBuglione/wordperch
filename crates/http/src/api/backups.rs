@@ -86,7 +86,7 @@ impl State {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Listing {
     backups: Vec<t::SavedBackup>,

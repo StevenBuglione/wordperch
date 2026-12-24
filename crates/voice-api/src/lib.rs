@@ -16,5 +16,5 @@ pub const QUESTION_WAITING: &str = "voice_question_waiting";
 pub use actions::ActionGate;
 pub use agent::{Abilities, About, Codes, Obstacle, Opened, Payer, Pending, Refusal, SAMPLE_RATE, Talking, VoiceAgent};
 pub use choices::{Choices, Chosen, Consent, KeyChange, Saved, Service};
-pub use live::{Asked, Behind, LiveTool, LiveTools, OpenPage, Said, Sight, Unmet, Wrote};
+pub use live::{Asked, Behind, FINISH, GO_ON, LiveTool, LiveTools, OpenPage, Said, Sight, Unmet, Wrote};
 pub use service::{Connect, Dial, Line, Plugged, VoiceFormat};

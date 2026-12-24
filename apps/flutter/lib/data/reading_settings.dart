@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import '../domain/home_rows.dart';
 import '../domain/home_shape.dart';
+import '../domain/page_theme.dart';
 import '../domain/personalization.dart';
 import '../domain/reading_pace.dart';
 import 'device_storage.dart';
@@ -21,6 +23,17 @@ enum ReadingWay {
   final String key, label;
   static ReadingWay? parse(String? key) =>
       values.where((v) => v.key == key).firstOrNull;
+}
+
+enum PageTurn {
+  slide,
+  curl,
+  fade,
+  scroll;
+
+  static PageTurn parse(String? layout, String? turn) => layout != 'pages'
+      ? scroll
+      : values.where((v) => v != scroll && v.name == turn).firstOrNull ?? slide;
 }
 
 enum Appearance {
@@ -56,12 +69,16 @@ class ReadingSettings {
     'hyphens',
     'margins',
     'layout',
+    'turn',
     'columns',
     'justify',
     'dropCaps',
     'letters',
     'words',
+    'shade',
+    'bold',
   };
+  static const _themes = 'reader.themes';
   static const focus = {
     'focusWpm',
     'focusTop',
@@ -101,12 +118,14 @@ class ReadingSettings {
           if (book == null) ...['home.rows', 'home.shape', Personalization.key],
           'reader.way',
           'reader.wpm',
+          'reader.focusTried',
           ?wayKey,
           'listen.voice',
           'listen.rate',
           'music.volume',
           'reader.translateTo',
-          if (book != null) 'reader.pdfView.$book',
+          _themes,
+          if (book != null) ...['reader.pdfView.$book', 'reader.pages@$book'],
           if (series != null) ...[
             'comic.layout@$series',
             'comic.direction@$series',
@@ -190,6 +209,8 @@ class ReadingSettings {
 
   bool get welcomed => _values.containsKey('welcomed');
   void welcome() => _apply({'welcomed': '1'});
+  bool get focusTried => _values.containsKey('reader.focusTried');
+  void tryFocus() => _apply({'reader.focusTried': '1'});
   Appearance get appearance =>
       Appearance.values.where((m) => m.key == _values['mode']).firstOrNull ??
       Appearance.dark;
@@ -212,6 +233,11 @@ class ReadingSettings {
       _apply({'music.volume': volume.clamp(0, 1).toStringAsFixed(2)});
   String? get translateTo => _values['reader.translateTo'];
   void setTranslateTo(String code) => _apply({'reader.translateTo': code});
+  String? get pageCounts => _values['reader.pages@$book'];
+  set pageCounts(String? value) {
+    if (book != null) _apply({'reader.pages@$book': value});
+  }
+
   bool get original => _values['reader.pdfView.$book'] == 'original';
   void setOriginal(bool on) =>
       _apply({'reader.pdfView.$book': on ? 'original' : 'text'});
@@ -263,6 +289,87 @@ class ReadingSettings {
       changes[key(k)] = null;
     }
     _apply(changes);
+  }
+
+  PageTheme get theme => PageTheme.read(get('theme')).$1;
+  PageShade? get chosenShade =>
+      PageTheme.read(get('theme')).$2 ?? PageShade.parse(get('shade'));
+  PageShade shadeOn({required bool phone}) =>
+      chosenShade ?? (phone ? PageShade.match : PageShade.dark);
+  String get font => get('font') ?? theme.font;
+  bool get bold => switch (get('bold')) {
+    'on' => true,
+    'off' => false,
+    _ => theme.bold,
+  };
+
+  Changes _everywhere(Changes values) => {
+    for (final MapEntry(key: k, :value) in values.entries) ...{
+      'reader.$k': value,
+      if (book != null && page.contains(k)) key(k): null,
+    },
+  };
+
+  void choose(String k, String? value) => _apply(_everywhere({k: value}));
+
+  void chooseShade(PageShade next) =>
+      _apply(_everywhere({'theme': theme.name, 'shade': next.name}));
+
+  Map<String, SettingMap> get _kept {
+    try {
+      return {
+        if (jsonDecode(_values[_themes] ?? '{}')
+            case final Map<String, Object?> saved)
+          for (final MapEntry(:key, :value) in saved.entries)
+            if (value is Map<String, Object?>)
+              key: {
+                for (final k in PageTheme.adjustments)
+                  if (value[k] case final String own) k: own,
+              },
+      };
+    } on FormatException {
+      return {};
+    }
+  }
+
+  SettingMap adjustments(PageTheme of) => of == theme
+      ? {for (final k in PageTheme.adjustments) k: ?get(k)}
+      : _kept[of.name] ?? const {};
+
+  void chooseTheme(PageTheme next) {
+    if (next == theme) return;
+    final leaving = adjustments(theme), arriving = adjustments(next);
+    final kept = _kept..remove(next.name);
+    if (leaving.isEmpty) {
+      kept.remove(theme.name);
+    } else {
+      kept[theme.name] = leaving;
+    }
+    _apply({
+      ..._everywhere({
+        'theme': next.name,
+        'shade': chosenShade?.name,
+        for (final k in PageTheme.adjustments) k: arriving[k],
+      }),
+      'reader.focusFont': null,
+      _themes: kept.isEmpty ? null : jsonEncode(kept),
+    });
+  }
+
+  void resetTheme() =>
+      _apply(_everywhere({for (final k in PageTheme.adjustments) k: null}));
+
+  void catchUp(ReadingSettings other) {
+    for (final k in [
+      for (final k in {...page, ...focus}) 'reader.$k',
+      _themes,
+    ]) {
+      if (other._values[k] case final value?) {
+        _values[k] = value;
+      } else {
+        _values.remove(k);
+      }
+    }
   }
 
   void _apply(Changes delta) {
@@ -340,7 +447,7 @@ class ReadingSettings {
   int get speed => _number('focusWpm', 150, 1200, 350).clamp(150, top);
   int get words => _number('focusWords', 1, 3, 1);
   bool get linger => get('focusPause') != 'off';
-  bool get serif => get('font') != 'inter';
+  bool get serif => font != 'inter';
   bool get focusVoice => get('focusVoice') == 'on';
   bool get focusSerif => get('focusFont') == 'serif';
   bool get dropCaps => get('dropCaps') != 'off';
@@ -353,7 +460,16 @@ class ReadingSettings {
     return n != null && n >= low && n <= high ? n : null;
   }
 
-  bool get paged => get('layout') == 'pages';
+  PageTurn get turn => turnOn(phone: false);
+  PageTurn turnOn({required bool phone}) => phone && get('layout') == null
+      ? PageTurn.slide
+      : PageTurn.parse(get('layout'), get('turn'));
+  bool get paged => turn != PageTurn.scroll;
+  void chooseTurn(PageTurn choice) {
+    set('layout', choice == PageTurn.scroll ? 'scroll' : 'pages');
+    if (choice != PageTurn.scroll) set('turn', choice.name);
+  }
+
   int get columns => _number('columns', 1, 2, 2);
   double get tvMeasure {
     final margins = get('margins');
@@ -374,16 +490,16 @@ class ReadingSettings {
     _ => phone ? 680 : 650,
   };
   double pageMargin(bool phone) => switch (get('margins')) {
-    'wide' => phone ? 40 : 72,
-    'narrow' => phone ? 16 : 24,
-    _ => inset(phone ? 26 : 40),
+    'wide' => phone ? 56 : 72,
+    'narrow' => 24,
+    _ => inset(40),
   };
   double get scale => _decimal('textScale', .5, 2, 1);
   double get spacing => switch (get('spacing')) {
     'compact' => .88,
     'relaxed' => 1.14,
     'airy' => 1.30,
-    _ => _decimal('spacing', .8, 1.8, 1),
+    _ => _decimal('spacing', .8, 1.8, theme.spacing),
   };
   double inset(double normal) => switch (get('margins')) {
     'narrow' => normal * .56,

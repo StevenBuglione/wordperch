@@ -7,13 +7,17 @@ use tokio::sync::{Notify, watch};
 use wordperch_core::utf16;
 use wordperch_harness_api::{Input, WorkState};
 use wordperch_intelligence_api::voice::Pages;
-use wordperch_voice_api::{Asked, LiveTool, LiveTools, OpenPage, Pending, Said, Sight, Talking, Unmet, Wrote};
+use wordperch_voice_api::{
+    Asked, FINISH, GO_ON, LiveTool, LiveTools, OpenPage, Pending, Said, Sight, Talking, Unmet, Wrote,
+};
 
+pub(super) use going::Leaving;
 use words::Words;
 
 use super::session::timings::Tools;
 use super::stage::{self, Book, Stage, Touched};
 
+mod going;
 mod words;
 
 const HEARING: Duration = Duration::from_millis(2_500);
@@ -58,6 +62,7 @@ pub(super) struct Board {
     pages: Mutex<Pages>,
     wrote: AtomicU32,
     painted: watch::Sender<Painted>,
+    going: Option<Mutex<going::Going>>,
     pub(super) tools: Tools,
 }
 
@@ -87,6 +92,7 @@ impl Board {
             pages: Mutex::new(pages),
             wrote: AtomicU32::new(0),
             painted: watch::Sender::new(Painted::default()),
+            going: None,
             tools: Tools::default(),
         }
     }
@@ -175,6 +181,10 @@ impl Board {
 
     pub(super) fn follows(&self) -> bool {
         self.pages().follows
+    }
+
+    pub(super) fn working(&self) -> bool {
+        self.state().working()
     }
 
     pub(super) fn shows(&self) -> bool {
@@ -311,16 +321,19 @@ impl State {
 
 impl LiveTools for Board {
     fn offered(&self) -> Vec<LiveTool> {
-        if self.shows() { stage::tools(false) } else { Vec::new() }
+        let mut tools = if self.shows() { stage::tools(false) } else { Vec::new() };
+        tools.extend(self.going.iter().flat_map(|_| going::tools()));
+        tools
     }
 
     fn call(&self, name: &str, arguments: &str) -> Result<String, Unmet> {
+        let cut = || refused("stopped", "The reader stopped this answer. Don't go on with it.");
+        if matches!(name, GO_ON | FINISH) {
+            return if self.state().cut { Err(cut()) } else { self.leave(name) };
+        }
         self.change(|state| {
             if state.cut {
-                return Err(refused(
-                    "stopped",
-                    "The reader stopped this answer. Don't go on with it.",
-                ));
+                return Err(cut());
             }
             state.stage.call(name, arguments)
         })

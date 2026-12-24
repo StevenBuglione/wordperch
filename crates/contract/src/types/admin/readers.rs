@@ -120,13 +120,19 @@ pub struct ApiKey {
     pub recent: Option<Vec<ApiKeyUse>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct ApiKeyCreated {
     pub key: ApiKey,
     #[wire(description = "Shown once; never stored or returned again")]
     #[wire(pattern = "^wpk_[A-Za-z0-9_-]{43}$")]
     pub secret: String,
+}
+
+impl std::fmt::Debug for ApiKeyCreated {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ApiKeyCreated").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -285,7 +291,7 @@ pub struct IdentitySetup {
     pub groups: Option<Vec<GroupPermission>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct IdentitySetupChange {
     pub issuer: String,
@@ -306,7 +312,13 @@ pub struct IdentitySetupChange {
     pub reader_groups: Option<Vec<String>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+impl std::fmt::Debug for IdentitySetupChange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IdentitySetupChange").finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct ReaderInvitation {
     #[wire(pattern = "^[A-Za-z0-9_-]{43}$")]
@@ -317,6 +329,12 @@ pub struct ReaderInvitation {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, description = "The username the code is for")]
     pub username: Option<String>,
+}
+
+impl std::fmt::Debug for ReaderInvitation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ReaderInvitation").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

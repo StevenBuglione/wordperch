@@ -27,9 +27,11 @@ static SECRET: LazyLock<Option<Regex>> = LazyLock::new(|| {
     .ok()
 });
 
+static HIDDEN: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"[ \t]*\[\s*([ckp][0-9]{1,3}(?:\s*[,;]\s*[ckp][0-9]{1,3})*)\s*\]").ok());
 static UNDECIDED: LazyLock<Option<Regex>> =
-    LazyLock::new(|| Regex::new(r"[ \t]*(?:\[\s*(?:[ck][0-9]{0,3}(?:\s*[,;]\s*(?:[ck][0-9]{0,3})?)*\s*)?)?$").ok());
-static UNFINISHED: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"[ \t]*\[\s*[ck][0-9][0-9ck,;\s]*$").ok());
+    LazyLock::new(|| Regex::new(r"[ \t]*(?:\[\s*(?:[ckp][0-9]{0,3}(?:\s*[,;]\s*(?:[ckp][0-9]{0,3})?)*\s*)?)?$").ok());
+static UNFINISHED: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"[ \t]*\[\s*[ckp][0-9][0-9ckp,;\s]*$").ok());
 const LONGEST_KEY: usize = 80;
 
 fn without_cut_key(text: &str) -> &str {
@@ -45,7 +47,7 @@ pub struct KeyFilter {
 impl KeyFilter {
     pub fn push(&mut self, piece: &str) -> String {
         self.held.push_str(piece);
-        if let Some(keys) = KEYS.as_ref()
+        if let Some(keys) = HIDDEN.as_ref()
             && keys.is_match(&self.held)
         {
             self.held = keys.replace_all(&self.held, "").into_owned();
@@ -258,6 +260,8 @@ pub fn with_sources(mut answer: Answer, ledger: &Ledger) -> Answer {
         label: CHAT_LABEL.to_owned(),
         chapter: None,
         quote: None,
+        before: None,
+        after: None,
         href: None,
         start: None,
         end: None,

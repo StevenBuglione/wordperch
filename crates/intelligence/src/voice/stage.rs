@@ -14,6 +14,7 @@ pub(super) use ahead::ahead;
 pub(super) use book::Book;
 pub use tools::Draws;
 pub(super) use tools::tools;
+pub(super) use writing::Writing;
 
 mod ahead;
 mod asked;
@@ -27,6 +28,7 @@ mod refused;
 mod tests;
 mod tools;
 mod words;
+mod writing;
 
 const MOST_ASKED: usize = 12;
 const MOST_KEPT: usize = 40;

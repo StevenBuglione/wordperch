@@ -67,7 +67,6 @@ enum PhoneSetting {
   font(SettingsRow.theme),
   ownFonts(SettingsRow.theme),
   language(SettingsRow.theme),
-  focusTheme(SettingsRow.theme),
   reduceTransparency(SettingsRow.theme),
   screenReaderDetail(SettingsRow.theme),
   boldText(SettingsRow.theme, kept: true),

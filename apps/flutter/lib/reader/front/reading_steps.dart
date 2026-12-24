@@ -131,7 +131,7 @@ class _Step extends StatelessWidget {
     final pressed = CoverPress(
       session,
       book,
-      [number, book.title, ?placeStanding(context, book)].join(', '),
+      [number, book.title, ?stepStanding(context, book)].join(', '),
       () => open(book),
       row,
       radius: UiCorner.cell,
@@ -252,7 +252,7 @@ class _StepWords extends StatelessWidget {
         height: 1.18,
         lines: 3,
       ),
-      if (placeStanding(context, book) case final line?) ...[
+      if (stepStanding(context, book) case final line?) ...[
         gap(3),
         text(line, PhoneText.second.size, color: quiet(context), tracking: -.2),
       ],

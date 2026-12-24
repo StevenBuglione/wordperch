@@ -67,6 +67,7 @@ class OwnerCard extends StatelessWidget {
                 context.words.readerMore,
                 Icons.more_horiz,
                 () => _open(anchor),
+                menu: true,
               ),
             ),
           ],

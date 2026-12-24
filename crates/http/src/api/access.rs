@@ -30,7 +30,7 @@ pub(super) const DISPLAY_COOKIE: &str = "wordperch-display";
 pub(super) const OWNER_COOKIE: &str = "wordperch-owner";
 const TICKET: usize = 43;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 enum Shown {
     App {
         session: Option<String>,
@@ -41,6 +41,16 @@ enum Shown {
         principal: Option<String>,
         scopes: Vec<Scope>,
     },
+}
+
+impl std::fmt::Debug for Shown {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::App { .. } => "App",
+            Self::Tv(_) => "Tv",
+            Self::Key { .. } => "Key",
+        })
+    }
 }
 
 #[derive(Debug, Clone)]

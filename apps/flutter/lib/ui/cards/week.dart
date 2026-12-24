@@ -79,7 +79,7 @@ class _WeekTrialState extends State<WeekTrial> {
             },
             onPanUpdate: (d) => pour(d.localPosition),
             onPanEnd: (_) {
-              Haptics.commit();
+              Haptics.set();
               widget.fill(now, levels[now]);
             },
             child: Ambient(

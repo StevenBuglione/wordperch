@@ -198,13 +198,18 @@ pub(super) async fn series_of<S: Services>(
         upstream.libraries.clone(),
         id.clone(),
     );
-    let (mut detail, hide) = api
+    let (mut detail, hide, described) = api
         .db(move |store| store.read(|db| series_page::<S>(db, &p, &c, &view, &libraries, &i)))
         .await?;
+    let (total, own) = own_facts(api, reader, &upstream, &id).await?;
     if !hide {
         let owned: Vec<Option<f64>> = detail.books.iter().map(|b| b.number.map(|n| n.0)).collect();
-        let total = series_total(api, reader, &upstream, &id).await?;
         detail.missing = missing(&owned, total);
+    }
+    if let Some(own) = own.filter(|own| !described.contains(own)) {
+        detail.summary = Some(own);
+        detail.summary_of = Some(SeriesSummaryOf::Series);
+        detail.summary_book = None;
     }
     Ok(detail)
 }
@@ -216,7 +221,7 @@ pub(super) fn series_page<S: Services>(
     view: &View,
     libraries: &[(String, String)],
     id: &str,
-) -> wordperch_store::Result<(SeriesDetail, bool)> {
+) -> wordperch_store::Result<(SeriesDetail, bool, Vec<String>)> {
     let states = S::LibraryCatalogStates::reading_states(db, principal, connection)?;
     let hide = S::ReadingAccount::preferences(db, principal)?
         .values
@@ -275,32 +280,48 @@ pub(super) fn series_page<S: Services>(
         books,
         missing: Vec::new(),
     };
-    Ok((detail, hide))
+    let every = rows.into_iter().filter_map(|b| b.summary).collect();
+    Ok((detail, hide, every))
 }
 
-pub(super) async fn series_total<S: Services>(
+async fn own_facts<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     upstream: &Upstream<S::KavitaClient>,
     id: &str,
-) -> Result<Option<i32>, Stop> {
+) -> Result<(Option<i32>, Option<String>), Stop> {
     let now = now();
     let (i, c) = (id.to_owned(), reader.connection.clone());
     let known = api
         .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::series_total(db, &c, &i, now)?)))
         .await?;
-    let Some(known) = known else { return Ok(None) };
+    let Some(known) = known else { return Ok((None, None)) };
     if known.fresh || known.connection != upstream.source.connection {
-        return Ok(known.total);
+        return Ok((known.total, known.summary));
     }
     let read = tokio::time::timeout(
         std::time::Duration::from_millis(2500),
-        upstream.kavita.series_total(&upstream.key, &known.upstream),
+        upstream.kavita.metadata(&upstream.key, &known.upstream),
     )
     .await;
-    let Ok(Ok(total)) = read else { return Ok(known.total) };
-    let (c, u) = (known.connection.clone(), known.upstream.clone());
-    api.db(move |store| store.write(|tx| Ok(S::LibraryCatalogQuery::keep_series_total(tx, &c, &u, total, now)?)))
+    let Ok(Ok(found)) = read else {
+        return Ok((known.total, known.summary));
+    };
+    let (c, i) = (reader.connection.clone(), id.to_owned());
+    let kept = api
+        .db(move |store| {
+            store.write(|tx| {
+                S::LibraryCatalogQuery::keep_series_total(
+                    tx,
+                    &known.connection,
+                    &known.upstream,
+                    found.total_count,
+                    found.summary.as_deref(),
+                    now,
+                )?;
+                Ok(S::LibraryCatalogQuery::series_total(tx, &c, &i, now)?)
+            })
+        })
         .await?;
-    Ok(total)
+    Ok(kept.map_or((None, None), |kept| (kept.total, kept.summary)))
 }

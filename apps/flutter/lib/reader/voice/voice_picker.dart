@@ -169,7 +169,7 @@ class _VoicePickerState extends State<VoicePicker> {
   }
 
   void arrived(int next) {
-    Haptics.select();
+    Haptics.selection();
     setState(() => page = next);
     widget.browse(shown.id);
     keeping?.cancel();

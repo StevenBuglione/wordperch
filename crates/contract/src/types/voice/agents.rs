@@ -113,6 +113,16 @@ pub struct VoiceAgentInfo {
     pub interrupts: bool,
     #[wire(description = "What the reader can ask it to do. WordPerch checks and carries out each one.")]
     pub actions: Vec<String>,
+    #[wire(description = "The purposes a conversation with it can start with, for `purpose` in `open`.")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[wire(optional)]
+    pub purposes: Vec<String>,
+    #[wire(
+        description = "Whether it speaks first in a conversation with a purpose. When it can't, the call still starts, and the reader begins it: show them what to say, such as “Catch me up”. Present with `purposes`."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub speaks_first: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -230,7 +240,7 @@ pub struct VoiceAgentName {
     pub provider: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct VoiceServiceChange {
     #[wire(description = "The address before realtime. https and wss, or http and ws on the home network.")]
@@ -253,6 +263,12 @@ pub struct VoiceServiceChange {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub voices: Option<Vec<String>>,
+}
+
+impl std::fmt::Debug for VoiceServiceChange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("VoiceServiceChange").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

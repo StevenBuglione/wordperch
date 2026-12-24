@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use wordperch_harness_api::{ACTIONS, Conversation, Failure, Problem, Tools, VoiceFunction, reason};
 use wordperch_intelligence_api::voice::session::{INTERNAL, Outgoing, Wire};
-use wordperch_signals::Trace;
 use wordperch_signals::event::Outcome as Ending;
 use wordperch_signals::turn::{Begun, Ended, Turn};
+use wordperch_signals::{Trace, clean};
 use wordperch_store::Error;
 use wordperch_voice_api::{About, LiveTool, Payer};
 
@@ -13,6 +13,7 @@ use crate::gate::{self, Record, Usage};
 use crate::tasks::model::{Sent, Status, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start};
 use crate::voice::board::Board;
+use crate::voice::purpose::{self, Manner, Way};
 use crate::voice::stage::{self, Book, Draws};
 use crate::voice::{Doing, asks as asks_for, context, instructions, work};
 use wordperch_providers_api::why::why;
@@ -36,7 +37,8 @@ fn functions() -> Vec<VoiceFunction> {
 pub(super) fn board(talk: &Talk) -> Arc<Board> {
     let read = talk.read.clone().filter(|_| talk.shows);
     let book = read.and_then(|read| Book::new(read, &talk.title, talk.ahead.clone()));
-    Arc::new(Board::new(book, talk.shows, talk.pages.clone()))
+    let board = Board::new(book, talk.shows, talk.pages.clone());
+    Arc::new(board.purposeful(talk.purpose.is_some()))
 }
 
 pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Conversation {
@@ -54,7 +56,12 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
             draws,
             pages: talk.pages.follows,
         };
-        work(doing, &talk.language, talk.known.as_deref(), talk.brief.as_deref())
+        let work = work(doing, &talk.language, talk.known.as_deref(), talk.brief.as_deref());
+        if talk.purpose.is_some() {
+            purpose::behind(&work)
+        } else {
+            work
+        }
     };
     let mut said = if asks {
         asks_for(&offered, &talk.language)
@@ -66,6 +73,24 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
     let calls = able.functions && shows && !asks;
     if let Some(how) = draws.how().filter(|_| calls) {
         said = format!("{said} {how}");
+    }
+    if let Some(recap) = &talk.purpose {
+        let way = match (able.hands_off, able.tools) {
+            (true, _) => Way::Agent,
+            (false, true) => Way::Tool,
+            _ if offered.iter().any(|action| action == "continue") => Way::Action,
+            _ if asks => Way::Helper,
+            _ => Way::None,
+        };
+        let manner = Manner {
+            way,
+            first: able.opens,
+            interrupts: able.interrupts,
+        };
+        said = purpose::told(&said, recap.purpose, manner);
+        if able.tools {
+            said = format!("{said}\n\n{}", purpose::context(&talk.title, recap));
+        }
     }
     Conversation {
         functions: if asks {
@@ -79,7 +104,10 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
         earlier: talk.earlier.clone(),
         tools: Tools::default(),
         instructions: said,
-        context: context(&talk.title, &talk.passage),
+        context: talk.purpose.as_ref().map_or_else(
+            || context(&talk.title, &talk.passage),
+            |recap| purpose::context(&talk.title, recap),
+        ),
         language: talk.language.clone(),
         model: talk.model.clone(),
         voice: talk
@@ -209,8 +237,15 @@ fn unstarted(about: &About, failure: &Failure) -> String {
         .detail
         .as_deref()
         .filter(|_| failure.problem == Problem::Unsupported);
-    let said = said.and_then(|detail| detail.split(" (").next());
-    said.map_or_else(|| about.not_started(), |said| format!("{} {said}.", about.name))
+    said.map_or_else(
+        || about.not_started(),
+        |detail| format!("{} {}.", about.name, repeated(detail)),
+    )
+}
+
+fn repeated(detail: &str) -> String {
+    let cleaned = clean::text(detail);
+    cleaned.split(" (").next().unwrap_or_default().to_owned()
 }
 
 pub(super) fn settle(talk: &Talk, receipt: &str, usage: &Usage) {
@@ -265,5 +300,20 @@ pub(super) fn end_task(handle: &Handle, ending: &str, dropped: &'static str) {
         "stopped" => handle.end(Status::Stopped, None),
         "dropped" => handle.end(Status::Failed, Some(dropped)),
         _ => handle.end(Status::Done, None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::repeated;
+
+    #[test]
+    fn a_program_s_own_words_reach_the_reader_without_a_secret() {
+        assert_eq!(
+            repeated("doesn't work with this version (1.4.2)"),
+            "doesn't work with this version"
+        );
+        let told = repeated("refused the page with token=made-up-token-value");
+        assert_eq!(told, "refused the page with token=[removed]");
     }
 }

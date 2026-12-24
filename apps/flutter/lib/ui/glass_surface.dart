@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
@@ -8,6 +6,7 @@ import 'glass_hold.dart';
 import 'glass_ink.dart';
 import 'glass_pane.dart';
 import 'ground_sheet.dart';
+import 'menu_source.dart';
 import 'tones.dart';
 
 export 'glass_pane.dart' show GlassGroup;
@@ -18,11 +17,13 @@ class GlassSurface extends StatefulWidget {
     required this.child,
     this.radius = 100,
     this.overArtwork = false,
+    this.heavy = false,
   });
   const GlassSurface.dock({super.key, required this.child, this.radius = 100})
-    : overArtwork = true;
+    : overArtwork = true,
+      heavy = false;
   final Widget child;
-  final bool overArtwork;
+  final bool overArtwork, heavy;
   final double radius;
 
   static Color quiet(BuildContext context, Color usual) =>
@@ -39,92 +40,20 @@ class GlassSurface extends StatefulWidget {
   State<GlassSurface> createState() => _GlassSurfaceState();
 }
 
-abstract interface class MenuSource {
-  Rect placeIn(RenderBox overlay);
-  void become(Animation<double> menu, Future<void> gone);
-  ui.Image? face(double ratio);
-
-  static MenuSource? of(BuildContext trigger) {
-    final above = trigger.findAncestorStateOfType<_GlassSurfaceState>();
-    if (above != null) return above._small ? above : null;
-    if (!fits(trigger.size)) return null;
-    _GlassSurfaceState? found;
-    void look(Element element) {
-      if (found != null) return;
-      if (element case StatefulElement(state: final _GlassSurfaceState glass)) {
-        found = glass;
-      } else {
-        element.visitChildren(look);
-      }
-    }
-
-    (trigger as Element).visitChildren(look);
-    return found != null && found!._small ? found : null;
-  }
-
-  static bool fits(Size? size) =>
-      size != null && size.shortestSide <= 64 && size.longestSide <= 132;
-}
-
 class _GlassSurfaceState extends State<GlassSurface>
-    with TickerProviderStateMixin
-    implements MenuSource {
+    with TickerProviderStateMixin, BecomesMenu {
   final _light = ValueNotifier<GlassTouch?>(null);
   GlassHold? _held;
   int? _pointer;
-  Animation<double>? _menu;
-  final _sheet = GlobalKey();
-  bool _glass = false, _away = false;
+  bool _glass = false;
 
   bool get _small => _glass && MenuSource.fits(context.size);
 
   @override
-  Rect placeIn(RenderBox overlay) {
-    final box = context.findRenderObject()! as RenderBox;
-    return MatrixUtils.transformRect(
-      box.getTransformTo(overlay),
-      Offset.zero & box.size,
-    );
-  }
+  bool get offers => _small;
 
   @override
-  void become(Animation<double> menu, Future<void> gone) {
-    _leave();
-    menu.addStatusListener(_returned);
-    setState(() => _menu = menu);
-    gone.whenComplete(() {
-      if (mounted && _menu == menu) setState(_leave);
-    }).ignore();
-  }
-
-  void _returned(AnimationStatus status) {
-    if (status == AnimationStatus.dismissed) setState(_leave);
-  }
-
-  void _leave() {
-    _menu?.removeStatusListener(_returned);
-    _menu = null;
-  }
-
-  @override
-  ui.Image? face(double ratio) => _away
-      ? null
-      : switch (_sheet.currentContext?.findRenderObject()) {
-          final RenderInkSheet sheet => sheet.copy(ratio),
-          _ => null,
-        };
-
-  @override
-  void deactivate() {
-    _away = true;
-    super.deactivate();
-  }
-
-  @override
-  void activate() {
-    super.activate();
-    _away = false;
-  }
+  bool get plain => false;
 
   void _end(PointerEvent event) {
     if (_pointer != event.pointer) return;
@@ -141,7 +70,6 @@ class _GlassSurfaceState extends State<GlassSurface>
   @override
   void dispose() {
     _pointer = null;
-    _leave();
     _held?.dispose();
     _light.dispose();
     super.dispose();
@@ -181,29 +109,24 @@ class _GlassSurfaceState extends State<GlassSurface>
       borderRadius: corners,
       child: phone
           ? InkSheet(
-              key: _sheet,
+              key: ink,
               child: Groundless(child: widget.child),
             )
           : widget.child,
     );
     if (amount < 1) inside = Opacity(opacity: amount, child: inside);
-    final menu = _menu;
-    inside = AnimatedBuilder(
-      animation: menu ?? kAlwaysCompleteAnimation,
-      child: inside,
-      builder: (_, child) => Opacity(
-        opacity: menu == null
-            ? 1
-            : still
-            ? 1 - menu.value
-            : 0,
-        child: child,
-      ),
-    );
+    final menu = becoming;
+    inside = givingWay(inside);
     return GlassPane(
       shapes: (size) {
         final rest = Offset.zero & size, now = hold.place(rest);
-        return [GlassShape(now, radius * now.shortestSide / rest.shortestSide)];
+        return [
+          GlassShape(
+            now,
+            radius * now.shortestSide / rest.shortestSide,
+            body: widget.heavy ? 1 : null,
+          ),
+        ];
       },
       motion: menu == null
           ? hold.motion

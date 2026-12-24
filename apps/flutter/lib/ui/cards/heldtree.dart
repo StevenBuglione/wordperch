@@ -61,7 +61,7 @@ class HeldTree extends StatelessWidget {
                   best = i;
                 }
               }
-              Haptics.select();
+              Haptics.selection();
               choose(best);
             },
             child: TweenAnimationBuilder<double>(

@@ -16,6 +16,7 @@ import 'i18n/language.dart';
 import 'i18n/language_picker.dart';
 import 'inbox.dart';
 import 'library_session.dart';
+import 'licences.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'passkey_settings.dart';
 import 'pending_notes.dart';
@@ -351,10 +352,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                 SettingsItem(
                   w.clientOpenSourceLicenses,
                   icon: Icons.article_outlined,
-                  onTap: () => showLicensePage(
-                    context: context,
-                    applicationName: 'WordPerch',
-                  ),
+                  onTap: () => showLicences(context),
                 ),
               ]),
               VersionDetails(session.api),

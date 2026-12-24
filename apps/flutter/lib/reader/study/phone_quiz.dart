@@ -32,7 +32,7 @@ class PhoneQuizLength extends StatelessWidget {
               GlassMenuItem(
                 n,
                 w.studyQuestions(n, n),
-                Icons.format_list_numbered,
+                null,
                 checked: n == count,
               ),
           ],
@@ -52,6 +52,7 @@ class PhoneQuizLength extends StatelessWidget {
           ],
         ),
       ),
+      menu: true,
       grow: false,
     );
   }

@@ -10,6 +10,7 @@ import '../library_session.dart';
 import '../owner_page.dart' if (dart.library.js_interop) '../owner_web.dart';
 import 'diagnostics.dart';
 import 'heading.dart';
+import 'phone_licences.dart';
 import 'phone_rows.dart';
 import 'route.dart';
 import 'version.dart';
@@ -68,8 +69,7 @@ class _PhoneHelpPageState extends State<PhoneHelpPage> {
         PhoneRow(
           w.phoneLicenses,
           key: const ValueKey(PhoneSetting.licenses),
-          onTap: () =>
-              showLicensePage(context: context, applicationName: 'WordPerch'),
+          onTap: () => openPreference<void>(context, const PhoneLicences()),
         ),
       ]),
       if (quietly)

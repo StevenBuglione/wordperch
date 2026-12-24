@@ -6,6 +6,7 @@ import '../kit.dart';
 import 'chapter_style.dart';
 import 'i18n/language.dart';
 import 'page_layout.dart';
+import 'page_taps.dart';
 import 'reading_session.dart';
 
 class ChapterSurface extends StatelessWidget {
@@ -54,11 +55,7 @@ class ChapterSurface extends StatelessWidget {
         result.add(
           SizedBox(
             height: height,
-            child: _Picture(
-              reader,
-              f,
-              key: ValueKey((reader.href, f.path, f.at)),
-            ),
+            child: _Picture(reader, f, key: ValueKey((f.path, f.at))),
           ),
         );
       }
@@ -121,7 +118,7 @@ class _Footnotes extends StatelessWidget {
     final visual = layout.run(start, end);
     final painter = TextPainter(
       text: visual.span,
-      textDirection: TextDirection.ltr,
+      textDirection: layout.direction,
       textScaler: layout.scaler,
       textAlign: layout.alignment,
     )..layout(maxWidth: layout.size.width);
@@ -145,20 +142,22 @@ class _Footnotes extends StatelessWidget {
             top: area.center.dy - 14,
             width: 28,
             height: 28,
-            child: Semantics(
-              container: true,
-              button: true,
-              label: 'Footnote $marker',
-              child: InkWell(
-                onTap: () => sheet(
-                  context,
-                  context.words.clientFootnote,
-                  text(
-                    note.body,
-                    18,
-                    book: true,
-                    height: 1.5,
-                    phone: PhoneText.body,
+            child: OwnTap(
+              Semantics(
+                container: true,
+                button: true,
+                label: 'Footnote $marker',
+                child: InkWell(
+                  onTap: () => sheet(
+                    context,
+                    context.words.clientFootnote,
+                    text(
+                      note.body,
+                      18,
+                      book: true,
+                      height: 1.5,
+                      phone: PhoneText.body,
+                    ),
                   ),
                 ),
               ),

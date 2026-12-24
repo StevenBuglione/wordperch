@@ -5,7 +5,7 @@ use tokio::io::AsyncWriteExt as _;
 use wordperch_library_provider_api::{LibraryFailure, LibraryProvider, PageRequest, SeriesFilter};
 
 use wordperch_library_provider_api::{
-    BookListing, ContentSink, LibraryCollection, LibrarySection, LinkedAccount, Person, ProgressLocator,
+    BookListing, ContentSink, LibraryCollection, LibrarySection, LinkedAccount, Person, PersonDetail, ProgressLocator,
     SeriesMetadata, SeriesRef,
 };
 
@@ -37,6 +37,20 @@ impl<P: LibraryProvider> From<P> for LibraryClient<P> {
 
 fn failed(error: LibraryFailure) -> Failure {
     Failure(error.reason())
+}
+
+fn known_cover(data: wordperch_library_provider_api::Cover) -> Result<Cover, Failure> {
+    let content_type = wordperch_kavita_api::COVER_TYPES
+        .into_iter()
+        .find(|c| *c == data.content_type)
+        .ok_or(Failure("upstream_contract"))?;
+    if data.bytes.len() > wordperch_kavita_api::MAX_COVER {
+        return Err(Failure("upstream_contract"));
+    }
+    Ok(Cover {
+        content_type,
+        bytes: data.bytes,
+    })
 }
 
 impl<P: LibraryProvider + Clone + 'static> wordperch_kavita_api::client::Client for LibraryClient<P> {
@@ -82,6 +96,20 @@ impl<P: LibraryProvider + Clone + 'static> wordperch_kavita_api::client::Client 
         match self {
             Self::Legacy(client) => wordperch_kavita_api::client::Client::writers(client, key).await,
             Self::Connected(p) => p.authors(key).await.map_err(failed),
+        }
+    }
+    #[inline]
+    async fn people(&self, key: &str) -> Result<Vec<PersonDetail>, Failure> {
+        match self {
+            Self::Legacy(client) => wordperch_kavita_api::client::Client::people(client, key).await,
+            Self::Connected(p) => p.people(key).await.map_err(failed),
+        }
+    }
+    #[inline]
+    async fn portrait(&self, key: &str, person: &str) -> Result<Cover, Failure> {
+        match self {
+            Self::Legacy(client) => wordperch_kavita_api::client::Client::portrait(client, key, person).await,
+            Self::Connected(p) => known_cover(p.portrait(key, person).await.map_err(failed)?),
         }
     }
     #[inline]
@@ -205,13 +233,6 @@ impl<P: LibraryProvider + Clone + 'static> wordperch_kavita_api::client::Client 
         }
     }
     #[inline]
-    async fn series_total(&self, key: &str, series: &str) -> Result<Option<i32>, Failure> {
-        match self {
-            Self::Legacy(client) => wordperch_kavita_api::client::Client::series_total(client, key, series).await,
-            Self::Connected(p) => Ok(p.series_metadata(key, series).await.map_err(failed)?.total_count),
-        }
-    }
-    #[inline]
     async fn books(&self, key: &str, series: &str) -> Result<Vec<BookListing>, Failure> {
         match self {
             Self::Legacy(client) => wordperch_kavita_api::client::Client::books(client, key, series).await,
@@ -279,20 +300,7 @@ impl<P: LibraryProvider + Clone + 'static> wordperch_kavita_api::client::Client 
     async fn cover(&self, key: &str, series: &str, chapter: Option<&str>) -> Result<Cover, Failure> {
         match self {
             Self::Legacy(client) => wordperch_kavita_api::client::Client::cover(client, key, series, chapter).await,
-            Self::Connected(p) => {
-                let data = p.cover(key, series, chapter).await.map_err(failed)?;
-                let content_type = wordperch_kavita_api::COVER_TYPES
-                    .into_iter()
-                    .find(|c| *c == data.content_type)
-                    .ok_or(Failure("upstream_contract"))?;
-                if data.bytes.len() > wordperch_kavita_api::MAX_COVER {
-                    return Err(Failure("upstream_contract"));
-                }
-                Ok(Cover {
-                    content_type,
-                    bytes: data.bytes,
-                })
-            }
+            Self::Connected(p) => known_cover(p.cover(key, series, chapter).await.map_err(failed)?),
         }
     }
     #[inline]

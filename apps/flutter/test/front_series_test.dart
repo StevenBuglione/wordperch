@@ -184,6 +184,24 @@ void main() {
     });
   });
 
+  testWidgets('a finished book says when, and what you thought', (
+    tester,
+  ) async {
+    final day = DateTime(2024, 3, 9, 12);
+    final server = FrontServer([
+      {
+        ..._book(1, number: 1, status: 'finished', percent: 100),
+        'finishedAt': day.millisecondsSinceEpoch ~/ 1000,
+        'rating': 'loved',
+      },
+      _book(2, number: 2),
+    ]);
+    await _open(tester, server, (tour) async {
+      expect(find.text('Finished March 2024  ·  Loved it'), findsOneWidget);
+      expect(find.text('Your rating'), findsOneWidget);
+    });
+  });
+
   testWidgets('a finished series asks for nothing', (tester) async {
     final server = FrontServer([
       _book(1, number: 1, status: 'finished', percent: 100),

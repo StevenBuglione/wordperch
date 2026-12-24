@@ -198,6 +198,32 @@ final answeredChats = <AnsweredChat>[
     ],
   ),
   (
+    id: 'earlier',
+    question: 'Didn’t we already talk about the lamp?',
+    parts: [
+      _text(
+        'We did. You thought Mara was drawn into the whole thing by Jory, and that she was wrong. [8] '
+        'The lamp comes back once more after that. [1]',
+      ),
+      {
+        'type': 'citation',
+        'origin': 'chat',
+        'label': 'Who keeps the lamp at the crossing?',
+        'quote': 'Mara is wrong about Jory, I think.',
+        'thread': 'marks',
+        'messageId': 'marks-1',
+        'n': 8,
+      },
+      {
+        ..._lamp,
+        'quote': 'He pushed the brass catch on the lamp…',
+        'end': (_lamp['start'] as int) + 37,
+        'after':
+            'and turned the wick down until they could see the other shore.',
+      },
+    ],
+  ),
+  (
     id: 'link',
     question: 'Where can I read about real tide mills?',
     parts: [

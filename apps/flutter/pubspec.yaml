@@ -41,6 +41,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   shaders:
+    - shaders/curl.frag
     - shaders/drop.frag
     - shaders/glass.frag
     - shaders/orb.frag
@@ -54,6 +55,13 @@ flutter:
     - family: Inter
       fonts:
         - asset: assets/inter.ttf
+        - asset: assets/inter-italic.ttf
+          style: italic
     - family: Newsreader
       fonts:
         - asset: assets/newsreader.ttf
+        - asset: assets/newsreader-italic.ttf
+          style: italic
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/jetbrains-mono.ttf

@@ -93,7 +93,7 @@ class _SwipeRowState extends State<SwipeRow>
     final past = next > math.max(room + 60, width * .62);
     if (past == far) return;
     far = past;
-    Haptics.press();
+    Haptics.set();
   }
 
   void _end(DragEndDetails end) {

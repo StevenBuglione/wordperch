@@ -1,7 +1,7 @@
 {
   "id": "wordperch-antigravity",
   "name": "Antigravity",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "api": 2,
   "apiMinor": 6,
   "description": "Answers with Google's own Antigravity CLI in WordPerch's sandbox, with each reader's own Google account.",
@@ -471,6 +471,12 @@
                 },
                 "ask": {
                   "eager": true
+                },
+                "go_on_reading": {
+                  "eager": true
+                },
+                "end_conversation": {
+                  "eager": true
                 }
               }
             }
@@ -491,7 +497,7 @@
                 "hooks": [
                   {
                     "type": "command",
-                    "command": "wordperch-allow /toolCall/name mcp_wordperch_list_chapters mcp_wordperch_get_chapter mcp_wordperch_search_book mcp_wordperch_xray mcp_wordperch_recap mcp_wordperch_list_notes mcp_wordperch_search_library mcp_wordperch_read_conversation mcp_wordperch_read_passage mcp_wordperch_list_chats mcp_wordperch_search_chats mcp_wordperch_read_chat mcp_wordperch_remember mcp_wordperch_forget mcp_wordperch_pause_reading mcp_wordperch_continue_reading mcp_wordperch_go_back mcp_wordperch_go_forward mcp_wordperch_go_to_chapter mcp_wordperch_return_to_place mcp_wordperch_bookmark_passage mcp_wordperch_write_note mcp_wordperch_undo_last mcp_wordperch_show mcp_wordperch_change mcp_wordperch_point mcp_wordperch_ask",
+                    "command": "wordperch-allow /toolCall/name mcp_wordperch_list_chapters mcp_wordperch_get_chapter mcp_wordperch_search_book mcp_wordperch_xray mcp_wordperch_recap mcp_wordperch_list_notes mcp_wordperch_search_library mcp_wordperch_read_conversation mcp_wordperch_read_passage mcp_wordperch_list_chats mcp_wordperch_search_chats mcp_wordperch_read_chat mcp_wordperch_remember mcp_wordperch_forget mcp_wordperch_pause_reading mcp_wordperch_continue_reading mcp_wordperch_go_back mcp_wordperch_go_forward mcp_wordperch_go_to_chapter mcp_wordperch_return_to_place mcp_wordperch_bookmark_passage mcp_wordperch_write_note mcp_wordperch_undo_last mcp_wordperch_show mcp_wordperch_change mcp_wordperch_point mcp_wordperch_ask mcp_wordperch_go_on_reading mcp_wordperch_end_conversation",
                     "timeout": 10
                   }
                 ]
@@ -503,7 +509,7 @@
                 "hooks": [
                   {
                     "type": "command",
-                    "command": "wordperch-used /toolCall/name mcp_wordperch_list_chapters mcp_wordperch_get_chapter mcp_wordperch_search_book mcp_wordperch_xray mcp_wordperch_recap mcp_wordperch_list_notes mcp_wordperch_search_library mcp_wordperch_read_conversation mcp_wordperch_read_passage mcp_wordperch_list_chats mcp_wordperch_search_chats mcp_wordperch_read_chat mcp_wordperch_remember mcp_wordperch_forget mcp_wordperch_pause_reading mcp_wordperch_continue_reading mcp_wordperch_go_back mcp_wordperch_go_forward mcp_wordperch_go_to_chapter mcp_wordperch_return_to_place mcp_wordperch_bookmark_passage mcp_wordperch_write_note mcp_wordperch_undo_last mcp_wordperch_show mcp_wordperch_change mcp_wordperch_point mcp_wordperch_ask",
+                    "command": "wordperch-used /toolCall/name mcp_wordperch_list_chapters mcp_wordperch_get_chapter mcp_wordperch_search_book mcp_wordperch_xray mcp_wordperch_recap mcp_wordperch_list_notes mcp_wordperch_search_library mcp_wordperch_read_conversation mcp_wordperch_read_passage mcp_wordperch_list_chats mcp_wordperch_search_chats mcp_wordperch_read_chat mcp_wordperch_remember mcp_wordperch_forget mcp_wordperch_pause_reading mcp_wordperch_continue_reading mcp_wordperch_go_back mcp_wordperch_go_forward mcp_wordperch_go_to_chapter mcp_wordperch_return_to_place mcp_wordperch_bookmark_passage mcp_wordperch_write_note mcp_wordperch_undo_last mcp_wordperch_show mcp_wordperch_change mcp_wordperch_point mcp_wordperch_ask mcp_wordperch_go_on_reading mcp_wordperch_end_conversation",
                     "timeout": 10
                   }
                 ]

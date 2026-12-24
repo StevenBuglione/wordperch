@@ -14,7 +14,7 @@ use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, 
 use tokio_tungstenite::tungstenite::http::{Response as Refusal, StatusCode};
 pub use wordperch_voice_api::checks;
 
-pub use calls::{Calls, run};
+pub use calls::{Calls, NoScreen, run};
 use checks::Service;
 
 pub const KEY: &str = "voice-test-key-0123456789";

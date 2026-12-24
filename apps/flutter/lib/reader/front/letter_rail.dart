@@ -60,7 +60,7 @@ class _LetterRailState extends State<LetterRail> {
       _held = true;
       _at = next;
     });
-    Haptics.select();
+    Haptics.selection();
     widget.jump(railLetters[next]);
   }
 

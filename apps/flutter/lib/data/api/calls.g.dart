@@ -342,8 +342,8 @@ final class ApiCalls {
     return _decode(() => AiConnections.fromJson(_json(reply) as Json));
   }
 
-  Future<VoiceAvailability> getVoiceAvailability({String? reader}) async {
-    final reply = await api.call(Operation.getVoiceAvailability, reader: reader);
+  Future<VoiceAvailability> getVoiceAvailability({String? book, String? reader}) async {
+    final reply = await api.call(Operation.getVoiceAvailability, query: {'book': ?book}, reader: reader);
     return _decode(() => VoiceAvailability.fromJson(_json(reply) as Json));
   }
 
@@ -1995,6 +1995,41 @@ final class ApiCalls {
     return _decode(() => ServerSettings.fromJson(_json(reply) as Json));
   }
 
+  Future<AdminAuthor> adminAuthor({required String id, String? reader}) async {
+    final reply = await api.call(Operation.adminAuthor, path: {'id': id}, reader: reader);
+    return _decode(() => AdminAuthor.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminAuthor> adminAuthorBiographyReplace({required String id, required AuthorBiographyText body, String? reader}) async {
+    final reply = await api.call(Operation.adminAuthorBiographyReplace, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => AdminAuthor.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminAuthor> adminAuthorBiographyRemove({required String id, String? reader}) async {
+    final reply = await api.call(Operation.adminAuthorBiographyRemove, path: {'id': id}, reader: reader);
+    return _decode(() => AdminAuthor.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminAuthor> adminAuthorBiographyFound({required String id, String? reader}) async {
+    final reply = await api.call(Operation.adminAuthorBiographyFound, path: {'id': id}, reader: reader);
+    return _decode(() => AdminAuthor.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminAuthor> adminAuthorPortraitReplace({required String id, required Uint8List bytes, String? reader}) async {
+    final reply = await api.call(Operation.adminAuthorPortraitReplace, path: {'id': id}, archive: bytes, reader: reader);
+    return _decode(() => AdminAuthor.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminAuthor> adminAuthorPortraitRemove({required String id, String? reader}) async {
+    final reply = await api.call(Operation.adminAuthorPortraitRemove, path: {'id': id}, reader: reader);
+    return _decode(() => AdminAuthor.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminAuthor> adminAuthorPortraitFound({required String id, String? reader}) async {
+    final reply = await api.call(Operation.adminAuthorPortraitFound, path: {'id': id}, reader: reader);
+    return _decode(() => AdminAuthor.fromJson(_json(reply) as Json));
+  }
+
   Future<AdminAiTasks> listAdminAiTasks({String? reader}) async {
     final reply = await api.call(Operation.listAdminAiTasks, reader: reader);
     return _decode(() => AdminAiTasks.fromJson(_json(reply) as Json));
@@ -2928,6 +2963,13 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminLibraryRemove, 200) => AdminLibraries.fromJson(json as Json),
     (Operation.adminSettings, 200) => ServerSettings.fromJson(json as Json),
     (Operation.updateAdminSettings, 200) => ServerSettings.fromJson(json as Json),
+    (Operation.adminAuthor, 200) => AdminAuthor.fromJson(json as Json),
+    (Operation.adminAuthorBiographyReplace, 200) => AdminAuthor.fromJson(json as Json),
+    (Operation.adminAuthorBiographyRemove, 200) => AdminAuthor.fromJson(json as Json),
+    (Operation.adminAuthorBiographyFound, 200) => AdminAuthor.fromJson(json as Json),
+    (Operation.adminAuthorPortraitReplace, 200) => AdminAuthor.fromJson(json as Json),
+    (Operation.adminAuthorPortraitRemove, 200) => AdminAuthor.fromJson(json as Json),
+    (Operation.adminAuthorPortraitFound, 200) => AdminAuthor.fromJson(json as Json),
     (Operation.listAdminAiTasks, 200) => AdminAiTasks.fromJson(json as Json),
     (Operation.cancelAdminAiTask, 200) => AiTask.fromJson(json as Json),
     (Operation.adminFeedback, 200) => FeedbackList.fromJson(json as Json),

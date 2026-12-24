@@ -32,6 +32,8 @@ import 'desktop_escape.dart';
 import 'destinations.dart';
 import 'details.dart';
 import 'device_style.dart';
+import 'held_book.dart';
+import 'held_place.dart';
 import 'highlights/view.dart';
 import 'i18n/language.dart';
 import 'inbox.dart';
@@ -47,12 +49,15 @@ import 'notebook/doors.dart';
 import 'notebook/stage.dart';
 import 'notebook_views.dart';
 import 'notes/writing.dart';
+import 'over_reader.dart';
 import 'player_pull.dart';
 import 'primary_bar.dart';
 import 'reader_exit.dart';
 import 'reader_settings.dart';
 import 'reading_lift.dart';
 import 'reading_page.dart';
+import 'reading_session.dart';
+import 'ready_chapter.dart';
 import 'resume_strip.dart';
 import 'search/library_tab.dart';
 import 'search/search_route.dart';
@@ -652,9 +657,38 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         session,
         item,
         (frame) => read(item.book, null, null, true, null, key, frame),
+        choose: (move) => held(move, item.book, key, listening: item.player.r),
         key: key,
         collapse: collapse,
       );
+
+  void held(
+    HeldMove move,
+    CatalogBook book,
+    GlobalKey? dock, {
+    ReadingSession? listening,
+    ReadyChapter? ready,
+  }) {
+    switch (move) {
+      case HeldMove.bookmark:
+        unawaited(
+          bookmarkPlace(
+            context,
+            session,
+            book,
+            listening: listening,
+            ready: ready,
+          ),
+        );
+      case HeldMove.about:
+        open(book);
+      case HeldMove.focus ||
+          HeldMove.listen ||
+          HeldMove.page ||
+          HeldMove.contents:
+        unawaited(read(book, null, null, false, null, dock, null, null, move));
+    }
+  }
 
   bool get inChats => selected == Destination.ask && newChatOn(context);
 
@@ -677,6 +711,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       spot,
       (launch) => read(spot.book, null, null, false, null, key, null, launch),
       () => session.rememberReading(null),
+      choose: (move) => held(move, spot.book, key, ready: spot.ready),
       ask:
           widget.reader.canAsk &&
               !session.offline &&
@@ -701,28 +736,37 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     );
   }
 
-  void open(CatalogBook book) {
+  void open(CatalogBook book, [OverReader? over]) {
     final size = displayOf(context);
     final source = size.mobile && !size.short ? routes?.collection : null;
     final localDock = GlobalKey();
-    final page = ListenableBuilder(
-      listenable: shelfChanges,
-      builder: (context, _) {
-        return CollectionChrome(
-          collectionBar,
-          jacketSource: source,
-          child: BookDetails(
+    final page = over != null
+        ? over.page(
             session,
             book,
-            open,
-            read,
-            listen: (book) => read(book, null, null, true, null, localDock),
-            dock: shelfPlayer(context, key: localDock),
-            navigation: nestedNavigation,
-          ),
-        );
-      },
-    );
+            open: open,
+            read: (book, {href, citation, listen = false}) =>
+                unawaited(read(book, href, citation, listen)),
+          )
+        : ListenableBuilder(
+            listenable: shelfChanges,
+            builder: (context, _) {
+              return CollectionChrome(
+                collectionBar,
+                jacketSource: source,
+                child: BookDetails(
+                  session,
+                  book,
+                  open,
+                  read,
+                  listen: (book) =>
+                      read(book, null, null, true, null, localDock),
+                  dock: shelfPlayer(context, key: localDock),
+                  navigation: nestedNavigation,
+                ),
+              );
+            },
+          );
     final location = ReaderLocation(['book', book.id], book.title);
     if (size.mobile && !size.short) {
       unawaited(
@@ -730,6 +774,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           BookRoute(
             settings: RouteSettings(arguments: location),
             reduced: MediaQuery.disableAnimationsOf(context),
+            from: over?.from,
             builder: (_) => page,
           ),
         ),
@@ -755,6 +800,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     GlobalKey? sourceDock,
     Rect? lifted,
     ReadingLaunch? launch,
+    HeldMove? move,
   ]) async {
     if (listening.saving) return;
     final parked = listening.item;
@@ -763,7 +809,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         parked.book.id == book.id &&
         href == null &&
         citation == null &&
-        person == null;
+        person == null &&
+        (move == null || move == HeldMove.contents);
     if (parked != null && !same) {
       try {
         final saved = await listening.finish();
@@ -793,12 +840,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       final arrival = resume == null && current == book ? launch : null;
       final fromDetails = routes?.showingBook(reading.id) ?? false;
       var about = false, notebook = false;
+      VoidCallback? next;
       current = await Navigator.of(context).push(
         ReaderRoute<CatalogBook>(
           settings: RouteSettings(
             arguments: ReaderLocation(['reader', reading.id], reading.title),
           ),
-          listening: resume != null || listen,
+          listening: resume != null || listen || move == HeldMove.listen,
           linkedPassage: href != null && displayOf(context).mobile,
           mobile: display.mobile,
           portraitDock: display.mobile && !display.short,
@@ -823,10 +871,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
               setState(() => listening.park((book: reading, player: player)));
             },
             startListening: listen,
+            move: move,
             onReturn: session.rememberReading,
             person: person,
             about: () => about = true,
             notebook: () => notebook = true,
+            look: (over) => open(reading, over),
+            then: (run) => next = run,
           ),
         ),
       );
@@ -834,6 +885,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       href = null;
       citation = null;
       listen = false;
+      move = null;
       person = null;
       if (!mounted) return;
       if (listening.item != null) {
@@ -844,6 +896,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         return;
       }
       session.refresh();
+      if (next case final run?) return run();
       if (notebook) {
         Navigator.of(context).popUntil((r) => r.isFirst);
         openStudyNote();

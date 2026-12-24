@@ -12,13 +12,14 @@ mod volumes;
 )]
 mod bindings {
     wit_bindgen::generate!({
-        world: "library-plugin",
+        world: "library-people-plugin",
         path: "../wit",
         default_bindings_module: "crate::bindings",
     });
 }
 
 use bindings::{exports, wordperch};
+use exports::wordperch::plugin::library_people::{Guest as People, PersonDetail};
 use exports::wordperch::plugin::library_provider::Guest;
 use wordperch::plugin::library_types::{
     BookListing, BookRef, Capability, CatalogPage, ChangePage, ContentReceipt, CoverImage, Failure, LibraryCollection,
@@ -117,6 +118,16 @@ impl Guest for Component {
 
     fn progress(_: String, book: String) -> Result<Option<ProgressLocator>, Failure> {
         browse::progress(&book)
+    }
+}
+
+impl People for Component {
+    fn people(_: String) -> Result<Vec<PersonDetail>, Failure> {
+        browse::people()
+    }
+
+    fn portrait(_: String, person: String) -> Result<CoverImage, Failure> {
+        service::portrait(&person)
     }
 }
 

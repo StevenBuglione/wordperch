@@ -51,7 +51,7 @@ class _TheoryBoardState extends State<TheoryBoard>
   void didUpdateWidget(TheoryBoard old) {
     super.didUpdateWidget(old);
     if (!old.settled && widget.settled) {
-      Haptics.commit();
+      Haptics.success();
       turn.forward();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -72,7 +72,7 @@ class _TheoryBoardState extends State<TheoryBoard>
 
   void toggle(String id) {
     if (widget.settled) return;
-    Haptics.press();
+    Haptics.set();
     widget.pin(
       widget.pinned.contains(id)
           ? widget.pinned.where((p) => p != id).toList()
