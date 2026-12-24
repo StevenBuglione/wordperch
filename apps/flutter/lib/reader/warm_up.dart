@@ -15,9 +15,9 @@ class WarmStep {
 }
 
 const warmUpSteps = [
+  WarmStep('book', _book),
   WarmStep('menu', _menu, frames: 2),
   WarmStep('sheet', _sheet),
-  WarmStep('book', _book),
   WarmStep('words', _words),
 ];
 

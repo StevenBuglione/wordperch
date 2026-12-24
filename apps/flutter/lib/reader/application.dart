@@ -42,6 +42,7 @@ import 'perch/farewell.dart';
 import 'perch/ghost.dart';
 import 'perch/look.dart';
 import 'portrait_dock.dart';
+import 'quiet_warm_up.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
 import 'signed_in_check.dart';
@@ -130,10 +131,11 @@ class _ReaderApplication extends State<ReaderApplication>
   }
 
   Widget _curtained(Widget child) => switch (widget.opening) {
-    final opening? when generation == 0 => OpeningCurtain(
+    final opening? => OpeningCurtain(
       opening,
+      carriesOn: () => perch.onStage && perch.waiting,
       handOver: perch.takeOver,
-      child: child,
+      child: QuietWarmUp(opening, child: child),
     ),
     _ => child,
   };

@@ -7,7 +7,8 @@ extension type _Opening(JSObject _) implements JSObject {
   external double clock();
   external void hold();
   external void warmed(String step, int milliseconds);
-  external JSPromise<JSAny?> finish();
+  external JSPromise<JSAny?> get done;
+  external JSPromise<JSAny?> finish(bool whole);
 }
 
 class WebOpening implements PageOpening {
@@ -33,5 +34,8 @@ class WebOpening implements PageOpening {
       _page.warmed(step, milliseconds);
 
   @override
-  Future<void> finish() => _page.finish().toDart;
+  Future<void> get gone => _page.done.toDart;
+
+  @override
+  Future<void> finish({required bool whole}) => _page.finish(whole).toDart;
 }

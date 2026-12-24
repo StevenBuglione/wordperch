@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/page_opening.dart';
@@ -5,14 +7,19 @@ import 'package:wordperch_playground/reader/opening_curtain.dart';
 import 'package:wordperch_playground/reader/page_arrival.dart';
 import 'package:wordperch_playground/reader/perch/director.dart';
 import 'package:wordperch_playground/reader/perch/shapes.dart';
+import 'package:wordperch_playground/reader/quiet_warm_up.dart';
 import 'package:wordperch_playground/reader/warm_up.dart';
 
 class _Page implements PageOpening {
   final steps = <String>[];
-  int finished = 0;
+  final whole = <bool>[];
+  final left = Completer<void>();
 
   @override
   double clock = 2;
+
+  @override
+  Future<void> get gone => left.future;
 
   @override
   bool tries(String step) => true;
@@ -21,7 +28,10 @@ class _Page implements PageOpening {
   void warmed(String step, int milliseconds) => steps.add(step);
 
   @override
-  Future<void> finish() async => finished++;
+  Future<void> finish({required bool whole}) async {
+    this.whole.add(whole);
+    left.complete();
+  }
 }
 
 Widget _blank(BuildContext context, double along) => const Text('sample');
@@ -29,40 +39,112 @@ Widget _blank(BuildContext context, double along) => const Text('sample');
 Widget _broken(BuildContext context, double along) =>
     throw StateError('no such thing');
 
-Widget _host(_Page page, List<WarmStep> steps, Widget child) => Directionality(
-  textDirection: TextDirection.ltr,
-  child: OpeningCurtain(page, handOver: () {}, steps: steps, child: child),
-);
+Widget _curtain(_Page page, Widget child, {bool signIn = false}) =>
+    Directionality(
+      textDirection: TextDirection.ltr,
+      child: OpeningCurtain(
+        page,
+        carriesOn: () => signIn,
+        handOver: () {},
+        child: child,
+      ),
+    );
+
+Widget _warming(_Page page, List<WarmStep> steps, {bool home = true}) =>
+    Directionality(
+      textDirection: TextDirection.ltr,
+      child: QuietWarmUp(
+        page,
+        steps: steps,
+        child: Arrived(home: home, child: const Text('Home')),
+      ),
+    );
+
+Future<void> _pass(WidgetTester tester, int milliseconds) async {
+  for (var spent = 0; spent < milliseconds; spent += 50) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
 
 void main() {
-  testWidgets('the opening ends once the page is there, and never twice', (
+  testWidgets('the opening ends the moment the page is there, once', (
+    tester,
+  ) async {
+    final page = _Page();
+    await tester.pumpWidget(_curtain(page, const SizedBox()));
+    await _pass(tester, 500);
+    expect(page.whole, isEmpty, reason: 'the page is still on its way');
+    await tester.pumpWidget(_curtain(page, const Arrived(child: Text('Home'))));
+    await tester.pump();
+    expect(page.whole, [false]);
+    await _pass(tester, 5000);
+    expect(page.whole, [false]);
+  });
+
+  testWidgets('the sign-in page waits for the scene to come to its end', (
     tester,
   ) async {
     final page = _Page();
     await tester.pumpWidget(
-      _host(page, const [WarmStep('one', _blank)], const SizedBox()),
+      _curtain(page, const Arrived(child: Text('Sign in')), signIn: true),
     );
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(page.steps, ['one']);
-    expect(page.finished, 0, reason: 'the page is still on its way');
+    await tester.pump();
+    expect(page.whole, [true]);
+  });
+
+  testWidgets('a page that never comes does not keep the opening', (
+    tester,
+  ) async {
+    final page = _Page();
+    await tester.pumpWidget(_curtain(page, const SizedBox()));
+    await _pass(tester, 1900);
+    expect(page.whole, isEmpty);
+    await _pass(tester, 300);
+    expect(page.whole, [false]);
+  });
+
+  testWidgets('warm-up waits for a quiet moment after the opening', (
+    tester,
+  ) async {
+    final page = _Page();
     await tester.pumpWidget(
-      _host(page, const [
-        WarmStep('one', _blank),
-      ], const Arrived(child: Text('Home'))),
+      _warming(page, const [WarmStep('one', _blank), WarmStep('two', _blank)]),
     );
-    await tester.pump();
-    await tester.pump();
-    expect(page.finished, 1);
+    await _pass(tester, 3000);
+    expect(page.steps, isEmpty, reason: 'the opening is still there');
+    page.left.complete();
+    await _pass(tester, 700);
+    expect(page.steps, isEmpty);
+    await _pass(tester, 300);
+    expect(page.steps, ['one'], reason: 'one step at a time');
+    await _pass(tester, 500);
+    expect(page.steps, ['one', 'two']);
     expect(find.text('sample'), findsNothing);
-    await tester.pump(const Duration(seconds: 5));
-    expect(page.finished, 1);
+  });
+
+  testWidgets('a touch stops warm-up at once and it goes on after a rest', (
+    tester,
+  ) async {
+    final page = _Page()..left.complete();
+    await tester.pumpWidget(
+      _warming(page, const [WarmStep('one', _blank, frames: 400)]),
+    );
+    await _pass(tester, 850);
+    expect(find.text('sample'), findsOneWidget);
+    await tester.tap(find.text('Home'));
+    await tester.pump();
+    expect(find.text('sample'), findsNothing);
+    await _pass(tester, 2500);
+    expect(find.text('sample'), findsNothing);
+    await _pass(tester, 700);
+    expect(find.text('sample'), findsOneWidget);
+    await _pass(tester, 1000);
   });
 
   testWidgets('a step that fails or hangs is skipped', (tester) async {
-    final page = _Page();
+    final page = _Page()..left.complete();
     await tester.pumpWidget(
-      _host(page, [
+      _warming(page, [
         const WarmStep('broken', _broken),
         WarmStep(
           'endless',
@@ -70,27 +152,22 @@ void main() {
           prepare: () => Future<void>.delayed(const Duration(minutes: 1)),
         ),
         const WarmStep('last', _blank),
-      ], const Arrived(child: Text('Home'))),
+      ]),
     );
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 60));
-    }
+    await _pass(tester, 2500);
     expect(page.steps, ['broken', 'endless', 'last']);
-    expect(page.finished, 1);
+    expect(find.text('Home'), findsOneWidget);
     await tester.pump(const Duration(minutes: 1));
+    expect(find.text('sample'), findsNothing);
   });
 
-  testWidgets('a page that never comes does not keep the opening', (
-    tester,
-  ) async {
-    final page = _Page();
-    await tester.pumpWidget(_host(page, const [], const SizedBox()));
-    await tester.pump(const Duration(seconds: 1));
-    expect(page.finished, 0);
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 300));
-    }
-    expect(page.finished, 1);
+  testWidgets('nothing is warmed before Home is there', (tester) async {
+    final page = _Page()..left.complete();
+    await tester.pumpWidget(
+      _warming(page, const [WarmStep('one', _blank)], home: false),
+    );
+    await _pass(tester, 5000);
+    expect(page.steps, isEmpty);
   });
 
   test('the sign-in page carries on from the opening that just played', () {
