@@ -77,13 +77,14 @@ pub use auth::{
 pub use authors::{Author, AuthorDetail, Authors};
 pub use books::{
     AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab, AskTabEntriesItem,
-    BookAbout, BookDetail, BookEnrichment, BookLoans, BookSeries, CatalogProgress, Challenge, ChapterDebrief,
-    DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy,
-    ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes, ReadingCopy,
-    ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook, ShelfBookStatus,
-    ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave, StudySaveFormat,
-    StudySource, Suggestion, SuggestionFields, Suggestions, TrialChoice, WordLocation, WordLookup, WordMoment,
-    WordRequest, XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson,
+    BookAbout, BookAuthor, BookDetail, BookEnrichment, BookLoans, BookSeries, CatalogProgress, Challenge,
+    ChapterDebrief, CoverBook, DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue, NoteReview, NoteReviews,
+    NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput,
+    ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook,
+    ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest,
+    StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions, TrialChoice,
+    WordLocation, WordLookup, WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink,
+    XrayMoment, XrayOffer, XrayPerson,
 };
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
@@ -116,7 +117,8 @@ pub use highlights::{
     HighlightPage,
 };
 pub use home::{
-    CatchUp, CatchUpKind, Home, HomeBook, HomeNote, HomeNoteKind, HomeShelf, HomeShelfAccent, HomeShelfId, Passage,
+    CatchUp, CatchUpKind, Home, HomeBook, HomeHighlight, HomeNote, HomeNoteKind, HomeShelf, HomeShelfAccent,
+    HomeShelfId, Passage,
 };
 pub use loans::BorrowedLoan;
 pub use me::{
@@ -296,6 +298,7 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<AutomationTarget>();
     registry.include::<AutomationTestResult>();
     registry.include::<BookAbout>();
+    registry.include::<BookAuthor>();
     registry.include::<BookDetail>();
     registry.include::<BookEnrichment>();
     registry.include::<BookHistory>();
@@ -312,6 +315,7 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<ConsentChange>();
     registry.include::<ConsentTerms>();
     registry.include::<ContainerEngine>();
+    registry.include::<CoverBook>();
     registry.include::<CreateMetadataBatchRequest>();
     registry.include::<CreateMetadataScheduleRequest>();
     registry.include::<CredentialInput>();
@@ -365,6 +369,7 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<HighlightPage>();
     registry.include::<Home>();
     registry.include::<HomeBook>();
+    registry.include::<HomeHighlight>();
     registry.include::<HomeNote>();
     registry.include::<HomeShelf>();
     registry.include::<IdentitySetup>();
