@@ -9,12 +9,14 @@ The web reader opens with the WordPerch bird and its golden book while the app l
 
 The app and the scene share one graphics chip. The scene never has more than two unfinished frames waiting there, and its clock stops while it waits, so it goes on from where it was.
 
-One wait remains. When the app first uses its own drawing surface, the browser's graphics process can wait in the driver, and nothing on the page moves until it is back. On a busy computer with an NVIDIA card that took up to about 200 ms. On a quiet laptop with an Intel card the longest standstill was 17 ms in 24 return visits. A first visit in a browser that has just started is the exception there: Home's first picture takes 117 to 133 ms, just as the opening ends, whichever scene played. Flutter's loader caused a second wait by dropping its test canvas; [flutter_bootstrap.js](../../../apps/flutter/web_reader/flutter_bootstrap.js) keeps that canvas.
+A wait remains at the start. When the app first uses its own drawing surface, the browser's graphics process can wait in the driver, and nothing on the page moves until it is back. On a busy computer with an NVIDIA card that took up to about 200 ms. On a quiet laptop with an Intel card the longest standstill was 17 ms in 24 return visits. Flutter's loader caused a second wait by dropping its test canvas; [flutter_bootstrap.js](../../../apps/flutter/web_reader/flutter_bootstrap.js) keeps that canvas.
+
+Another wait comes only when the browser's graphics cache is empty, for example after an update of the browser or the driver. The app then prepares the glass of the bottom bar about 120 ms after the opening starts to leave, and the half-faded picture stands still for 116 to 144 ms. It happened in all of 6 such visits on the Intel laptop, whichever scene played, and never in 12 visits after a plain restart of the browser (33 ms at most). Hiding it would mean waiting for the glass before every fade, because the page can't tell whether the cache is empty. That would cost each return visit about 130 ms.
 
 The page's own picture is used alone:
 
 - when the browser can't draw WebGL in a worker or the scene's script fails
-- when the scene stood still for more than 100 ms on the last visit. The scene gets another try after eight visits
+- when the scene stood still for more than 100 ms on the last visit. Only the time until the opening starts to leave counts, because the waits after that come from the app. The scene gets another try after eight visits
 - in a version of about half a second, when the app was ready within one second on the last visit
 
 The page remembers this in the browser under `wordperch.opening`, apart for a first visit and for later ones. With reduced motion, from the system or from WordPerch's settings, one still picture is shown.
