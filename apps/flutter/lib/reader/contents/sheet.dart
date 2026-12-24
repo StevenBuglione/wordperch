@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -371,7 +372,12 @@ class _ContentsSheetState extends State<ContentsSheet> {
     _undo.room,
     child: ListView.separated(
       controller: _scrolls[of],
-      padding: const EdgeInsets.fromLTRB(10, 2, 10, 24),
+      padding: EdgeInsets.fromLTRB(
+        10,
+        2,
+        10,
+        math.max(24, MediaQuery.viewPaddingOf(context).bottom),
+      ),
       itemCount: count,
       separatorBuilder: (_, i) =>
           plain.contains(i) ? const SizedBox(height: 1) : const ContentsLine(),
