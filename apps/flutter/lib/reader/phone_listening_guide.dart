@@ -11,6 +11,8 @@ import 'artwork.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
+import 'page_room.dart';
+import 'themes/listen.dart';
 
 class PhoneListeningGuide extends StatefulWidget {
   const PhoneListeningGuide(
@@ -177,6 +179,17 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
     );
   }
 
+  Widget _lit(BuildContext context, Widget stage) => pageMeetsEdges(context)
+      ? ListenTheme(widget.session, widget.book, widget.player.r, child: stage)
+      : BookLight(
+          widget.session,
+          widget.book,
+          dim: .09,
+          immersive: true,
+          playing: widget.player.playing,
+          stage,
+        );
+
   @override
   Widget build(BuildContext context) {
     final safe = MediaQuery.paddingOf(context);
@@ -184,12 +197,8 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
     final reduce = MediaQuery.disableAnimationsOf(context);
     return Material(
       color: Tones.of(context).navigationCanvas,
-      child: BookLight(
-        widget.session,
-        widget.book,
-        dim: .09,
-        immersive: true,
-        playing: widget.player.playing,
+      child: _lit(
+        context,
         LayoutBuilder(
           builder: (c, b) {
             final h = b.maxHeight;

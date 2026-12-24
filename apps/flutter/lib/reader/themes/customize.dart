@@ -78,7 +78,7 @@ class ThemeCustomize extends StatelessWidget {
       'letters',
       focus ? w.readerLayoutLetterSpacing : w.readerSpacingLetters,
       look.letters,
-      low: -.03,
+      low: 0,
       high: .12,
       step: .01,
     );
@@ -97,7 +97,7 @@ class ThemeCustomize extends StatelessWidget {
         'words',
         w.readerSpacingWords,
         look.wordSpace,
-        low: -.1,
+        low: 0,
         high: .5,
         step: .05,
       ),

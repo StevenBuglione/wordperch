@@ -455,17 +455,17 @@ final phonePages = <PhonePage>[
     await t.tapStarting('The old map shows a bridge');
   }),
   PhonePage('The page', (t) => t.visit(['reader', 'test'])),
+  _link('Page contents', ['reader', 'test'], then: ['More', 'Contents']),
   _link(
-    'Page contents',
+    'Themes & Settings',
     ['reader', 'test'],
-    then: ['Reading mode', 'Contents'],
+    then: ['More', 'Themes & Settings'],
   ),
-  _link('Page display', ['reader', 'test'], then: ['More', 'Display']),
   _link('X-Ray', ['reader', 'test'], then: ['More', 'X-Ray']),
   _link(
-    'Page layout',
+    'Customize',
     ['reader', 'test'],
-    then: ['More', 'Display', 'Page layout'],
+    then: ['More', 'Themes & Settings', 'Customize'],
   ),
   _link('Listening', ['reader', 'test'], then: ['Reading mode', 'Listen']),
   _link(
@@ -558,7 +558,6 @@ final phonePages = <PhonePage>[
     'Other reading apps',
   ], _connections),
   _settings('A font', ['Theme & text', 'Your fonts', 'Literata'], _connections),
-  _settings('Focus theme', ['Theme & text', 'Focus theme']),
   _settings('Plugin access', ['Library & downloads', 'Plugin access']),
   _settings('Plugin settings', [
     'Library & downloads',

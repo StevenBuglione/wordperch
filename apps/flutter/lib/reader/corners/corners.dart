@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/reading_settings.dart';
 import '../../kit.dart';
 import '../../ui/faded_glass.dart';
+import '../../ui/symbol_view.dart';
 import '../chat/phone_passage.dart';
 import '../i18n/language.dart';
 import '../live/clear.dart';
 import '../place_store.dart';
 import '../reading_session.dart';
 import 'icons.dart';
+import 'reach.dart';
 import 'room.dart';
 import 'view_button.dart';
 
@@ -39,7 +41,7 @@ class ReadingCorners extends StatefulWidget {
   final VoidCallback close, openPlaces;
   final VoidCallback? mark, reveal;
   final ValueChanged<ReadingWay> choose;
-  final ValueChanged<BuildContext> more;
+  final Future<void> Function(BuildContext anchor) more;
   final Places? places;
   final Widget? top, bottom, edge;
 
@@ -60,6 +62,17 @@ class _ReadingCornersState extends State<ReadingCorners>
     reverseCurve: Curves.easeInCubic,
   );
   final _views = GlobalKey<ViewButtonState>();
+  bool _menuOpen = false;
+
+  Future<void> _more(BuildContext anchor) async {
+    if (_menuOpen) return;
+    setState(() => _menuOpen = true);
+    try {
+      await widget.more(anchor);
+    } finally {
+      if (mounted) setState(() => _menuOpen = false);
+    }
+  }
 
   @override
   void didUpdateWidget(ReadingCorners oldWidget) {
@@ -81,8 +94,8 @@ class _ReadingCornersState extends State<ReadingCorners>
   }
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    ignoring: !widget.shown,
+  Widget build(BuildContext context) => Reach(
+    holds: (_) => widget.shown,
     child: ExcludeFocus(
       excluding: !widget.shown && widget.reveal == null,
       child: Focus(
@@ -115,13 +128,13 @@ class _ReadingCornersState extends State<ReadingCorners>
           room.topMiddle,
           PhoneQuestionSlot.of(context) ?? widget.top,
         ),
-        _middle(room, room.bottomMiddle, widget.bottom),
+        _middle(room, room.bottomMiddle, widget.bottom, away: _menuOpen),
         _corner(
           room.close,
           Press(
             words.clientCloseBook,
             widget.close,
-            CornerMark(CornerIcons.close, color: Tones.of(context).ink),
+            const CornerSymbol(WpSymbol.close),
             feel: true,
           ),
         ),
@@ -131,9 +144,9 @@ class _ReadingCornersState extends State<ReadingCorners>
           Builder(
             builder: (anchor) => Press(
               words.readerChromeMore,
-              () => widget.more(anchor),
-              onLongPress: () => widget.more(anchor),
-              CornerMark(CornerIcons.more, color: Tones.of(context).ink),
+              () => unawaited(_more(anchor)),
+              onLongPress: () => unawaited(_more(anchor)),
+              const CornerSymbol(WpSymbol.more),
             ),
           ),
         ),
@@ -148,8 +161,10 @@ class _ReadingCornersState extends State<ReadingCorners>
           way: widget.way,
           home: room.view.center,
           choose: widget.choose,
-          opened: ({required open, required close}) =>
-              widget.r.openOver.show(this, open: open, close: close),
+          opened: ({required open, required close}) {
+            if (open && !widget.shown) widget.reveal?.call();
+            widget.r.openOver.show(this, open: open, close: close);
+          },
         ),
       ],
     );
@@ -173,11 +188,23 @@ class _ReadingCornersState extends State<ReadingCorners>
     child: KeepClear(child: GlassSurface(child: child)),
   );
 
-  Widget _middle(CornerRoom room, double middle, Widget? child) => Positioned(
+  Widget _middle(
+    CornerRoom room,
+    double middle,
+    Widget? child, {
+    bool away = false,
+  }) => Positioned(
     left: (room.screen.width - room.middleWidth) / 2,
     width: room.middleWidth,
     top: middle - 40,
     height: 80,
-    child: Center(child: child == null ? null : KeepClear(child: child)),
+    child: IgnorePointer(
+      ignoring: away,
+      child: FadedGlass.towards(
+        away ? 0 : 1,
+        duration: motion(context, 160),
+        child: Center(child: child == null ? null : KeepClear(child: child)),
+      ),
+    ),
   );
 }

@@ -9,6 +9,7 @@ import '../../domain/focus_pace.dart';
 import '../../kit.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/haptics.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -362,7 +363,7 @@ class _FocusHint extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (dim) ...[
-              Icon(
+              WpGlyph(
                 Icons.light_mode_outlined,
                 size: 17,
                 color: Tones.of(context).ink,

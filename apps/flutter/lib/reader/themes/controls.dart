@@ -105,21 +105,24 @@ class SizeButtons extends StatelessWidget {
         ),
         gap(7),
         ExcludeSemantics(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 4,
-            children: [
-              for (var i = 0; i < sizes.stops.length; i++)
-                AnimatedContainer(
-                  duration: motion(context, 180),
-                  width: 8,
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: ink.withValues(alpha: i < filled ? .85 : .2),
-                    borderRadius: BorderRadius.circular(2),
+          child: FractionallySizedBox(
+            widthFactor: .56,
+            child: Row(
+              spacing: 4,
+              children: [
+                for (var i = 0; i < sizes.stops.length; i++)
+                  Expanded(
+                    child: AnimatedContainer(
+                      duration: motion(context, 180),
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: ink.withValues(alpha: i < filled ? .85 : .2),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
@@ -167,8 +170,10 @@ class ThemeSlider extends StatelessWidget {
     required this.divisions,
     required this.say,
     required this.change,
+    this.tells = false,
     super.key,
   });
+  final bool tells;
   final String label;
   final double value, low, high;
   final int divisions;
@@ -189,13 +194,24 @@ class ThemeSlider extends StatelessWidget {
           overlayShape: SliderComponentShape.noOverlay,
           trackHeight: 5,
           tickMarkShape: SliderTickMarkShape.noTickMark,
-          showValueIndicator: ShowValueIndicator.never,
+          trackShape: const _EdgeTrack(),
+          showValueIndicator: tells
+              ? ShowValueIndicator.onlyForDiscrete
+              : ShowValueIndicator.never,
+          valueIndicatorShape: const RoundedRectSliderValueIndicatorShape(),
+          valueIndicatorColor: ink,
+          valueIndicatorTextStyle: type(
+            15,
+            weight: FontWeight.w600,
+            color: Tones.of(context).canvas,
+          ),
         ),
         child: ReaderSlider(
           value: value.clamp(low, high),
           min: low,
           max: high,
           divisions: divisions,
+          label: tells ? say(value) : null,
           activeColor: ink.withValues(alpha: .85),
           inactiveColor: ink.withValues(alpha: .2),
           semanticFormatterCallback: say,
@@ -208,9 +224,70 @@ class ThemeSlider extends StatelessWidget {
   }
 }
 
+class _EdgeTrack extends SliderTrackShape with BaseSliderTrackShape {
+  const _EdgeTrack();
+  static const _thumb = 36.0;
+
+  @override
+  Rect getPreferredRect({
+    required RenderBox parentBox,
+    Offset offset = Offset.zero,
+    required SliderThemeData sliderTheme,
+    bool isEnabled = false,
+    bool isDiscrete = false,
+  }) {
+    final height = sliderTheme.trackHeight ?? 5;
+    return Rect.fromLTWH(
+      offset.dx + _thumb / 2,
+      offset.dy + (parentBox.size.height - height) / 2,
+      parentBox.size.width - _thumb,
+      height,
+    );
+  }
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required TextDirection textDirection,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+  }) {
+    final whole = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+    ).inflateBy(_thumb / 2);
+    final round = Radius.circular(whole.height / 2);
+    final done = textDirection == TextDirection.ltr
+        ? Rect.fromLTRB(whole.left, whole.top, thumbCenter.dx, whole.bottom)
+        : Rect.fromLTRB(thumbCenter.dx, whole.top, whole.right, whole.bottom);
+    context.canvas
+      ..drawRRect(
+        RRect.fromRectAndRadius(whole, round),
+        Paint()..color = sliderTheme.inactiveTrackColor!,
+      )
+      ..drawRRect(
+        RRect.fromRectAndRadius(done, round),
+        Paint()..color = sliderTheme.activeTrackColor!,
+      );
+  }
+}
+
+extension on Rect {
+  Rect inflateBy(double sides) =>
+      Rect.fromLTRB(left - sides, top, right + sides, bottom);
+}
+
 class BrightnessRow extends StatelessWidget {
-  const BrightnessRow(this.edit, {super.key});
+  const BrightnessRow(this.edit, {this.beside, super.key});
   final ThemeEditor edit;
+  final Widget? beside;
 
   @override
   Widget build(BuildContext context) {
@@ -233,6 +310,7 @@ class BrightnessRow extends StatelessWidget {
             ),
           ),
           SymbolView(WpSymbol.light, size: 26, color: soft),
+          ?beside,
         ],
       ),
     );
@@ -259,13 +337,6 @@ class SpacingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final large = MediaQuery.textScalerOf(context).scale(17) > 24;
     final name = text(label, 17, tracking: -.12);
-    final amount = text(
-      say(value),
-      15,
-      color: muted,
-      align: TextAlign.end,
-      tracking: -.1,
-    );
     final slider = ThemeSlider(
       label: label,
       value: value,
@@ -274,6 +345,7 @@ class SpacingRow extends StatelessWidget {
       divisions: ((high - low) / step).round(),
       say: say,
       change: change,
+      tells: true,
     );
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(20, 1, 18, 1),
@@ -281,11 +353,7 @@ class SpacingRow extends StatelessWidget {
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 10,
-                  children: [name, amount],
-                ),
+                name,
                 SizedBox(height: 44, child: slider),
               ],
             )
@@ -294,12 +362,11 @@ class SpacingRow extends StatelessWidget {
               child: Row(
                 children: [
                   ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 82),
+                    constraints: const BoxConstraints(minWidth: 96),
                     child: name,
                   ),
                   gap(12),
                   Expanded(child: slider),
-                  SizedBox(width: 56, child: amount),
                 ],
               ),
             ),

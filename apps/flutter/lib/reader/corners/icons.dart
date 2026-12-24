@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/reading_settings.dart';
 import '../../kit.dart';
+import '../../ui/symbol_view.dart';
 import '../../ui/wp_glyph.dart';
-import '../../ui/wp_symbol.dart';
 import '../i18n/language.dart';
 
 abstract final class CornerIcons {
@@ -22,10 +22,10 @@ abstract final class CornerIcons {
 extension CornerView on ReadingWay {
   static const order = [ReadingWay.focus, ReadingWay.listen, ReadingWay.page];
 
-  IconData get mark => switch (this) {
-    ReadingWay.focus => Icons.center_focus_strong_outlined,
-    ReadingWay.listen => Icons.headphones,
-    ReadingWay.page => Icons.menu_book_outlined,
+  WpSymbol get mark => switch (this) {
+    ReadingWay.focus => WpSymbol.viewFocus,
+    ReadingWay.listen => WpSymbol.viewListen,
+    ReadingWay.page => WpSymbol.viewPage,
   };
 
   String named(ReaderStrings words) => switch (this) {
@@ -47,52 +47,31 @@ class CornerMark extends StatelessWidget {
   );
 }
 
+class CornerSymbol extends StatelessWidget {
+  const CornerSymbol(this.symbol, {this.color, super.key});
+  final WpSymbol symbol;
+  final Color? color;
+
+  static const size = 22.0;
+
+  @override
+  Widget build(BuildContext context) =>
+      SymbolView(symbol, size: size, color: color ?? Tones.of(context).ink);
+}
+
 class CornerBookmark extends StatelessWidget {
   const CornerBookmark({required this.set, super.key});
   final bool set;
 
+  static const _day = Color(0xffe0261b), _night = Color(0xffff453a);
+
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: motion(context, 180),
-    switchInCurve: Curves.easeOutBack,
-    transitionBuilder: (child, shown) => ScaleTransition(
-      scale: Tween(begin: .7, end: 1.0).animate(shown),
-      child: FadeTransition(opacity: shown, child: child),
-    ),
-    child: set
-        ? Center(
-            key: const ValueKey(true),
-            child: CustomPaint(
-              size: const Size.square(21),
-              painter: _Filled(
-                Tones.of(context) == Tones.paper
-                    ? const Color(0xffe0261b)
-                    : const Color(0xffff453a),
-              ),
-            ),
-          )
-        : CornerMark(
-            CornerIcons.bookmark,
-            key: const ValueKey(false),
-            color: Tones.of(context).ink,
-          ),
+  Widget build(BuildContext context) => CornerSymbol(
+    set ? WpSymbol.bookmarkFilled : WpSymbol.bookmark,
+    color: !set
+        ? null
+        : Tones.of(context) == Tones.paper
+        ? _day
+        : _night,
   );
-}
-
-class _Filled extends CustomPainter {
-  const _Filled(this.ink);
-  final Color ink;
-  static final _shape = decodeVector(const [
-    'M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z',
-  ]);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 24, size.height / 24);
-    canvas.drawPath(_shape, Paint()..color = ink);
-    WpSymbol.bookmark.paint(canvas, const Size.square(24), ink);
-  }
-
-  @override
-  bool shouldRepaint(_Filled old) => old.ink != ink;
 }

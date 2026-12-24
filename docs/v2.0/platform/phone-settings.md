@@ -14,7 +14,7 @@ Every page keeps the grey surface of the sheet it was opened from, Your server i
 | Inbox | New books, guides, replies and sign-in notices, with the number not read yet. |
 | Reading activity | Time read, streaks, finished books and goals. |
 | AI activity | AI work that needs you, is running, is waiting or ended in the last week. Stop a request, open its chat or fix what stopped it. **Requests and costs** and AI accounts are linked at the end. |
-| Theme & text | App theme, text size, font, the reader's own fonts, Focus theme, language, and switches for what the device can't tell us. |
+| Theme & text | App theme, text size, font, the reader's own fonts, language, and switches for what the device can't tell us. |
 | AI & voice | AI accounts, one model, live voice and its voice, what AI has read, other AI apps. Setting up voice shows only while there is no voice agent, and speaking a question only when this phone can’t do it. Listen’s own controls set its voice and speed. The model here is for recaps, quizzes, X-Ray and word help; a new chat starts with the model last chosen in a chat. |
 | Devices | Phones, browsers and TVs signed in to this account. [Those unused for 90 days](devices.md#devices-not-used-lately) are folded away. |
 | Notifications | On or off for each kind of news, a daily reminder and alerts on this phone. |
