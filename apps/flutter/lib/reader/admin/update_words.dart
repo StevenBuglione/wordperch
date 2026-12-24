@@ -33,12 +33,18 @@ String troubleNote(ReaderStrings w, ServerChange change, String current) {
 }
 
 String? updateFault(ReaderStrings w, String? code) => switch (code) {
-  'disk_full' => w.updatesFaultDisk,
-  'server_not_ready' => w.updatesFaultNotReady,
+  'disk_space' || 'disk_full' => w.updatesFaultDisk,
+  'rehearsal_failed' => w.updatesFaultRehearsal,
+  'update_backup_failed' => w.updatesFaultBackup,
+  'interrupted' => w.updatesFaultInterrupted,
+  'version_set_aside' => w.updatesFaultAside,
+  'server_not_ready' ||
+  'update_went_back' ||
+  'rollback_undone' => w.updatesFaultNotReady,
   'version_changed' => w.updatesFaultChanged,
   'updates_elsewhere' => w.updatesFaultElsewhere,
   'manager_unavailable' => w.updatesFaultManager,
-  'busy' || 'change_running' => w.updatesFaultBusy,
+  'busy' => w.updatesFaultBusy,
   _ => null,
 };
 

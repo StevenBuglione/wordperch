@@ -30,6 +30,7 @@ class ServerAlert {
     'library_silent',
     'approval_waiting',
     'server_update',
+    'update_failed',
     'address_trouble',
     'sign_in_ends',
   };

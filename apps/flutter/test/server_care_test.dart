@@ -63,6 +63,21 @@ void main() {
     expect(ServerAlert.setAside({'alerts': <Json>[]}), isEmpty);
   });
 
+  test('an update that failed at night is an alert that opens Updates', () {
+    final failed = ServerAlert.all({
+      'alerts': [
+        {
+          'id': 'update_failed:0.2.0/5',
+          'kind': 'update_failed',
+          'name': '0.2.0',
+          'action': 'open_update',
+          'since': 5,
+        },
+      ],
+    }).single;
+    expect((failed.name, failed.fix), ('0.2.0', ServerFix.update));
+  });
+
   test('an app that never heard of a kind of alert shows and counts none', () {
     final newer = {
       'id': 'plugin_failed:music',

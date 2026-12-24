@@ -53,6 +53,20 @@ void main() {
     expect(update.change?.state, ChangeState.preparing);
   });
 
+  test('the reasons this app words are ones a server can give', () {
+    final words = File(
+      'lib/reader/admin/update_words.dart',
+    ).readAsStringSync().split('String? updateFault').last;
+    final worded = {
+      for (final found in RegExp(r"'([a-z_]+)'").allMatches(words)) found[1]!,
+    };
+    final list = File(
+      '../../docs/v2.0/platform/server-errors.md',
+    ).readAsStringSync();
+    expect(worded, hasLength(greaterThan(8)));
+    expect(worded.where((code) => !list.contains('| `$code` |')), isEmpty);
+  });
+
   test('a server from before this page has only its version to show', () {
     final update = ServerUpdate.from({
       'current': '0.1.0',

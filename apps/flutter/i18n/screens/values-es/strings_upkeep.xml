@@ -62,6 +62,8 @@
     <string name="care_approval_note">Seguirá desactivado para los lectores hasta que revises lo que pide.</string>
     <string name="care_update">WordPerch %1$s ya está disponible</string>
     <string name="care_update_note">Los lectores pueden seguir igual. Actualiza cuando te venga bien.</string>
+    <string name="care_update_failed">La actualización a WordPerch %1$s no funcionó</string>
+    <string name="care_update_failed_note">Tu servidor sigue con la versión anterior y todo sigue ahí. Abre Actualizaciones para ver por qué.</string>
     <string name="care_open_backups">Ver copias</string>
     <string name="care_open_library">Abrir bibliotecas</string>
     <string name="care_open_plugins">Revisar</string>
@@ -125,6 +127,10 @@
     <string name="updates_fault_elsewhere">Este servidor no puede actualizarse solo. Actualízalo en el ordenador en el que funciona.</string>
     <string name="updates_fault_manager">La parte de WordPerch que actualiza tu servidor no responde. Reinicia el ordenador en el que funciona e inténtalo de nuevo.</string>
     <string name="updates_fault_busy">Tu servidor ya está ocupado con otro cambio. Inténtalo de nuevo en unos minutos.</string>
+    <string name="updates_fault_rehearsal">La versión nueva no funcionó con una copia de tus datos.</string>
+    <string name="updates_fault_backup">No se pudo hacer antes una copia de tus datos. Revisa tus copias e inténtalo de nuevo.</string>
+    <string name="updates_fault_interrupted">Tu servidor o su ordenador se detuvo antes de terminar la actualización. Puedes intentarlo de nuevo.</string>
+    <string name="updates_fault_aside">Esta versión no funcionó aquí antes, o alguien volvió a la anterior.</string>
     <string name="address_title">Dirección segura</string>
     <string name="address_about">Los teléfonos necesitan una dirección segura. WordPerch puede crear una con tu propia cuenta de Tailscale, que es gratis para uso personal.</string>
     <string name="address_who">¿Quién usará este servidor?</string>

@@ -204,6 +204,10 @@ _Words _words(ReaderStrings w, ServerAlert alert) => switch (alert.kind) {
     },
     note: w.addressAgainNote,
   ),
+  'update_failed' => (
+    title: w.careUpdateFailed(alert.name),
+    note: w.careUpdateFailedNote,
+  ),
   _ => (title: w.careUpdate(alert.name), note: w.careUpdateNote),
 };
 

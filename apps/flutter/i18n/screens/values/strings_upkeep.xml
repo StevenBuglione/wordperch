@@ -62,6 +62,8 @@
     <string name="care_approval_note">It stays off for readers until you look at what it asks for.</string>
     <string name="care_update">WordPerch %1$s is available</string>
     <string name="care_update_note">Readers can carry on as they are. Update when it suits you.</string>
+    <string name="care_update_failed">The update to WordPerch %1$s didn’t work</string>
+    <string name="care_update_failed_note">Your server still runs the version before, and everything is there. Open Updates to see why.</string>
     <string name="care_open_backups">See backups</string>
     <string name="care_open_library">Open libraries</string>
     <string name="care_open_plugins">Have a look</string>
@@ -125,6 +127,10 @@
     <string name="updates_fault_elsewhere">This server can’t update itself. Update it on the computer it runs on.</string>
     <string name="updates_fault_manager">The part of WordPerch that updates your server isn’t answering. Restart the computer your server runs on, then try again.</string>
     <string name="updates_fault_busy">Your server is already busy with another change. Try again in a few minutes.</string>
+    <string name="updates_fault_rehearsal">The new version didn’t work on a copy of your data.</string>
+    <string name="updates_fault_backup">Your data couldn’t be backed up first. Check your backups, then try again.</string>
+    <string name="updates_fault_interrupted">Your server or its computer stopped before the update was done. You can try again.</string>
+    <string name="updates_fault_aside">This version didn’t work here before, or someone went back from it.</string>
     <string name="address_title">Secure address</string>
     <string name="address_about">Phones need a secure address. WordPerch can make one with your own Tailscale account, which is free for personal use.</string>
     <string name="address_who">Who will use this server?</string>

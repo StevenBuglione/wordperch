@@ -62,6 +62,8 @@
     <string name="care_approval_note">⟦Îţ šţåýš öƒƒ ƒöŕ ŕéåđéŕš ûñţîļ ýöû ļööķ åţ ŵĥåţ îţ åšķš ƒöŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="care_update">⟦ŴöŕđÞéŕçĥ %1$s îš åʋåîļåƀļé ŏñé ţŵŏ⟧</string>
     <string name="care_update_note">⟦Ŕéåđéŕš çåñ çåŕŕý öñ åš ţĥéý åŕé. Ûþđåţé ŵĥéñ îţ šûîţš ýöû. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
+    <string name="care_update_failed">⟦Ţĥé ûþđåţé ţö ŴöŕđÞéŕçĥ %1$s đîđñ’ţ ŵöŕķ ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="care_update_failed_note">⟦Ýöûŕ šéŕʋéŕ šţîļļ ŕûñš ţĥé ʋéŕšîöñ ƀéƒöŕé, åñđ éʋéŕýţĥîñĝ îš ţĥéŕé. Öþéñ Ûþđåţéš ţö šéé ŵĥý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧</string>
     <string name="care_open_backups">⟦Šéé ƀåçķûþš ŏñé⟧</string>
     <string name="care_open_library">⟦Öþéñ ļîƀŕåŕîéš ŏñé⟧</string>
     <string name="care_open_plugins">⟦Ĥåʋé å ļööķ ŏñé⟧</string>
@@ -125,6 +127,10 @@
     <string name="updates_fault_elsewhere">⟦Ţĥîš šéŕʋéŕ çåñ’ţ ûþđåţé îţšéļƒ. Ûþđåţé îţ öñ ţĥé çöɱþûţéŕ îţ ŕûñš öñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
     <string name="updates_fault_manager">⟦Ţĥé þåŕţ öƒ ŴöŕđÞéŕçĥ ţĥåţ ûþđåţéš ýöûŕ šéŕʋéŕ îšñ’ţ åñšŵéŕîñĝ. Ŕéšţåŕţ ţĥé çöɱþûţéŕ ýöûŕ šéŕʋéŕ ŕûñš öñ, ţĥéñ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éî⟧</string>
     <string name="updates_fault_busy">⟦Ýöûŕ šéŕʋéŕ îš åļŕéåđý ƀûšý ŵîţĥ åñöţĥéŕ çĥåñĝé. Ţŕý åĝåîñ îñ å ƒéŵ ɱîñûţéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
+    <string name="updates_fault_rehearsal">⟦Ţĥé ñéŵ ʋéŕšîöñ đîđñ’ţ ŵöŕķ öñ å çöþý öƒ ýöûŕ đåţå. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
+    <string name="updates_fault_backup">⟦Ýöûŕ đåţå çöûļđñ’ţ ƀé ƀåçķéđ ûþ ƒîŕšţ. Çĥéçķ ýöûŕ ƀåçķûþš, ţĥéñ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
+    <string name="updates_fault_interrupted">⟦Ýöûŕ šéŕʋéŕ öŕ îţš çöɱþûţéŕ šţöþþéđ ƀéƒöŕé ţĥé ûþđåţé ŵåš đöñé. Ýöû çåñ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧</string>
+    <string name="updates_fault_aside">⟦Ţĥîš ʋéŕšîöñ đîđñ’ţ ŵöŕķ ĥéŕé ƀéƒöŕé, öŕ šöɱéöñé ŵéñţ ƀåçķ ƒŕöɱ îţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
     <string name="address_title">⟦Šéçûŕé åđđŕéšš ŏñé⟧</string>
     <string name="address_about">⟦Þĥöñéš ñééđ å šéçûŕé åđđŕéšš. ŴöŕđÞéŕçĥ çåñ ɱåķé öñé ŵîţĥ ýöûŕ öŵñ Ţåîļšçåļé åççöûñţ, ŵĥîçĥ îš ƒŕéé ƒöŕ þéŕšöñåļ ûšé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ é⟧</string>
     <string name="address_who">⟦Ŵĥö ŵîļļ ûšé ţĥîš šéŕʋéŕ? ŏñé ţŵŏ⟧</string>
