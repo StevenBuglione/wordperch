@@ -21,6 +21,11 @@ const SCREENS: &[&str] = &[
     "author",
     "shelf",
     "reader",
+    "focus",
+    "page_slide",
+    "page_curl",
+    "page_fade",
+    "page_scroll",
     "listen",
     "live_voice",
     "chats",
@@ -435,7 +440,15 @@ mod tests {
         ] {
             assert_eq!(error_type(text).as_str(), name, "{text}");
         }
-        assert_eq!(screen("reader").as_str(), "reader");
-        assert_eq!(screen("Moby Dick").as_str(), "other");
+    }
+
+    #[test]
+    fn a_screen_is_one_of_ours_and_reading_tells_its_page_turns_apart() {
+        for name in ["reader", "focus", "page_slide", "page_curl", "page_fade", "page_scroll"] {
+            assert_eq!(screen(name).as_str(), name);
+        }
+        for text in ["Moby Dick", "page_", "page_flip", "Page_Curl"] {
+            assert_eq!(screen(text).as_str(), "other", "{text}");
+        }
     }
 }
