@@ -30,9 +30,12 @@ def verify(engine, width, height):
         accessible(page)
         signed_out(page)
         host = urlsplit(wp.origin).netloc
+        named = page.get_by_text(host) if width >= 600 else page.get_by_role(
+            "button", name="Home Library, your server")
+        expect(named.first).to_be_visible()
         signing = page.locator("body").aria_snapshot()
         assert (f"{host} WordPerch {label}" in signing) == (width >= 600)
-        assert width >= 600 or "Home Library" in signing and host not in signing and version not in signing
+        assert width >= 600 or host not in signing and version not in signing
         sign_in(page)
         click(page, "Start reading")
         settings(page)
