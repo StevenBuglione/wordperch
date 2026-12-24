@@ -2,7 +2,6 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 use wordperch_core::utf16::utf16_len;
-use wordperch_library_api::people::BIOGRAPHY_LENGTH;
 
 #[expect(clippy::unwrap_used, reason = "the patterns are constants that the tests compile")]
 fn pattern(text: &str) -> Regex {
@@ -101,7 +100,7 @@ fn shortened(text: String, most: usize) -> String {
 }
 
 #[must_use]
-pub fn plain(text: &str) -> Option<String> {
+pub fn plain(text: &str, most: usize) -> Option<String> {
     let text = without_tags(text);
     let text = ENTITY.replace_all(&text, |found: &regex::Captures<'_>| {
         named(&found[1]).map_or_else(|| found[0].to_owned(), String::from)
@@ -110,13 +109,26 @@ pub fn plain(text: &str) -> Option<String> {
     let text = MARKDOWN_PICTURE.replace_all(&text, "");
     let text = MARKDOWN_LINK.replace_all(&text, "$1");
     let text = ADDRESS.replace_all(&text, "");
-    let text = shortened(paragraphs(&text), BIOGRAPHY_LENGTH);
+    let text = shortened(paragraphs(&text), most);
     text.chars().any(char::is_alphanumeric).then_some(text)
+}
+
+#[must_use]
+pub fn line(text: &str, most: usize) -> Option<String> {
+    let text = plain(text, usize::MAX)?;
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    Some(line.chars().take(most).collect::<String>().trim_end().to_owned()).filter(|line| !line.is_empty())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const LONGEST: usize = 4000;
+
+    fn plain(text: &str) -> Option<String> {
+        super::plain(text, LONGEST)
+    }
 
     #[test]
     fn keeps_words_and_paragraphs_and_nothing_else() {
@@ -141,12 +153,19 @@ mod tests {
     }
 
     #[test]
+    fn a_line_is_one_short_line() {
+        assert_eq!(line("<b>Jane</b>\n Austen ", 40).as_deref(), Some("Jane Austen"));
+        assert_eq!(line("Jane Austen", 5).as_deref(), Some("Jane"));
+        assert_eq!(line(" - ", 5), None);
+    }
+
+    #[test]
     fn a_long_text_ends_with_a_sentence_or_a_word() {
         let sentences = plain(&"She wrote a book. ".repeat(400)).unwrap();
-        assert!(utf16_len(&sentences) <= BIOGRAPHY_LENGTH && sentences.ends_with("a book."));
+        assert!(utf16_len(&sentences) <= LONGEST && sentences.ends_with("a book."));
         let words = plain(&"word ".repeat(2000)).unwrap();
-        assert!(utf16_len(&words) <= BIOGRAPHY_LENGTH && words.ends_with("word…"));
+        assert!(utf16_len(&words) <= LONGEST && words.ends_with("word…"));
         let one = plain(&"😀a".repeat(4000)).unwrap();
-        assert!(utf16_len(&one) <= BIOGRAPHY_LENGTH);
+        assert!(utf16_len(&one) <= LONGEST);
     }
 }

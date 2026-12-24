@@ -77,6 +77,55 @@ pub struct Details {
     pub years: Option<Years>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Writer {
+    pub connection: String,
+    pub id: String,
+    pub name: String,
+    pub pictured: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WriterBook {
+    pub title: String,
+    pub isbn: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SourceCredit {
+    pub name: String,
+    pub link: Option<String>,
+    pub licence: Option<String>,
+    pub licence_link: Option<String>,
+    pub creator: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SourceText {
+    pub text: String,
+    pub language: Option<String>,
+    pub credit: SourceCredit,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SourceSaid {
+    pub source: String,
+    pub credit: SourceCredit,
+    pub biography: Option<SourceText>,
+    pub born: Option<i64>,
+    pub died: Option<i64>,
+    pub sort_name: Option<String>,
+    pub pictured: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourcePortrait {
+    pub connection: String,
+    pub person: String,
+    pub source: String,
+    pub version: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Size {
     Small,
@@ -131,6 +180,20 @@ pub trait People<D: Db> {
     fn choose_portrait(db: &D::Conn, person: Person<'_>, picture: &Picture, now: i64) -> Result<(), D::Error>;
     fn show_nothing(db: &D::Conn, person: Person<'_>, field: Field, now: i64) -> Result<(), D::Error>;
     fn show_found(db: &D::Conn, person: Person<'_>, field: Field) -> Result<(), D::Error>;
+    fn writers(db: &D::Conn, now: i64) -> Result<Vec<Writer>, D::Error>;
+    fn writer_books(db: &D::Conn, person: Person<'_>) -> Result<Vec<WriterBook>, D::Error>;
+    fn sources_said(db: &D::Conn, person: Person<'_>, said: &[SourceSaid], now: i64) -> Result<(), D::Error>;
+    fn keep_source_portrait(
+        db: &D::Conn,
+        person: Person<'_>,
+        source: &str,
+        credit: &SourceCredit,
+        picture: &Picture,
+        now: i64,
+    ) -> Result<(), D::Error>;
+    fn source_values(db: &D::Conn) -> Result<Vec<(String, String)>, D::Error>;
+    fn source_portraits(db: &D::Conn) -> Result<Vec<SourcePortrait>, D::Error>;
+    fn forget_source_portrait(db: &D::Conn, person: Person<'_>, source: &str) -> Result<(), D::Error>;
 }
 
 pub trait PortraitFiles: std::fmt::Debug + Send + Sync + Sized + 'static {

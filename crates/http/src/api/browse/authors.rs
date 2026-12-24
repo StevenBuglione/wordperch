@@ -159,7 +159,7 @@ pub(super) async fn author_of<S: Services>(
         .db(move |store| {
             store.read(|db| {
                 let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
-                let known = known::<S>(db, &c, &id)?;
+                let known = known::<S>(db, &c, &id)?.with_facts::<S>(db, &c, &id)?;
                 let query = Query {
                     author: Some(id.clone()),
                     sort: "title".into(),

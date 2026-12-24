@@ -21,12 +21,14 @@ use wordperch_signals::{Label, Name};
 
 mod aloud;
 mod backups;
+mod facts;
 mod music;
 mod schedules;
 
 pub use aloud::Aloud;
 pub use backups::{Content, PluginStorage, Receiver};
 pub(crate) use backups::{Keeps, Turned};
+pub(crate) use facts::{Looks, PluginSource};
 pub(crate) use music::PlaysMusic;
 pub use music::PluginMusic;
 
@@ -84,6 +86,7 @@ pub struct Running {
     readings: Arc<tokio::sync::Semaphore>,
     music: Option<PlaysMusic>,
     listeners: Arc<tokio::sync::Semaphore>,
+    facts: Option<Arc<PluginSource>>,
 }
 
 impl std::fmt::Debug for Running {
@@ -124,6 +127,7 @@ pub(crate) struct Start {
     pub(crate) limits: Limits,
     pub(crate) aloud: Option<ReadsAloud>,
     pub(crate) music: Option<PlaysMusic>,
+    pub(crate) facts: Option<PluginSource>,
 }
 
 impl Running {
@@ -139,6 +143,7 @@ impl Running {
             limits,
             aloud,
             music,
+            facts,
         } = start;
         let mut live = new_live(&engine, &pre, &env, &Caller::Plugin, limits).await?;
         arm(&mut live.store, CALL_TIMEOUT, limits.fuel);
@@ -175,6 +180,7 @@ impl Running {
             readings: Arc::new(tokio::sync::Semaphore::new(READINGS)),
             music,
             listeners: Arc::new(tokio::sync::Semaphore::new(LISTENERS)),
+            facts: facts.map(Arc::new),
         });
         let cell = Arc::new(tokio::sync::Mutex::new(Some(live)));
         lock(&running.pool).insert(

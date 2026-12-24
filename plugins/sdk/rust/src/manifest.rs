@@ -5,6 +5,7 @@ use crate::text::{blank, length};
 
 mod backup;
 pub mod declared;
+mod facts;
 mod harness;
 mod music;
 mod pages;
@@ -16,12 +17,13 @@ mod voice;
 
 pub use backup::{BackupStorageSpec, FOLDER as BACKUP_FOLDER, StorageSigning, Turn};
 pub use declared::{
-    BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FOLDERS, FoldersSpec, KeyHeader, KeyUse, Payer,
-    Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT,
+    BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FACTS, FOLDERS, FoldersSpec, KeyHeader, KeyUse,
+    Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT,
 };
 
 pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};
 
+pub use facts::{BOOK_FIELDS, FactsAbout, FactsKey, FactsSpec, PERSON_FIELDS, identifier_kind};
 pub use harness::{Argument, HarnessSpec, Launch, ToolServer, Values};
 pub use pages::{Checkbox, Page, VendorChoice, VendorLink, VendorQuestion};
 pub use protocol::{Guard, Protocol};
@@ -31,7 +33,7 @@ pub use thinking::Thinking;
 pub use voice::{ACTIONS, AgentName, MODEL_SETTING, VoiceName, VoiceSpec};
 
 pub const API_MAJOR: i32 = 2;
-pub const API_MINOR: i32 = 7;
+pub const API_MINOR: i32 = 8;
 
 pub const STORAGE: &str = "storage";
 pub const LIBRARY_READ: &str = "library:read";
@@ -47,7 +49,7 @@ pub const EVENT_KINDS: [&str; 6] = [
     "book.added",
 ];
 
-pub const FIELDS: [&str; 18] = [
+pub const FIELDS: [&str; 19] = [
     "id",
     "name",
     "version",
@@ -66,6 +68,7 @@ pub const FIELDS: [&str; 18] = [
     "music",
     "folders",
     "backupStorage",
+    "facts",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,6 +106,8 @@ pub struct Manifest {
     pub folders: Option<FoldersSpec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backup_storage: Option<BackupStorageSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facts: Option<FactsSpec>,
 }
 
 fn is_default<T: Default + PartialEq>(value: &T) -> bool {
@@ -195,9 +200,18 @@ impl Manifest {
             music: self.music.as_ref(),
             folders: self.folders.as_ref(),
             backup_storage: self.backup_storage.as_ref(),
+            facts: self.facts.as_ref(),
             settings: &settings,
         };
         problems.extend(declared.problems());
+        let key = self.facts.as_ref().and_then(|facts| facts.key.as_ref());
+        let kept = |key: &FactsKey| self.settings.iter().find(|setting| setting.key == key.setting);
+        if key
+            .and_then(kept)
+            .is_some_and(|setting| setting.kind != SettingType::Secret)
+        {
+            problems.push("the setting facts.key names must have type SECRET".into());
+        }
         problems
     }
 

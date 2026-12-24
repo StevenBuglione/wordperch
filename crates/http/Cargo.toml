@@ -65,6 +65,7 @@ wordperch-study-api = { path = "../study-api" }
 wordperch-accounts-api = { path = "../accounts-api" }
 wordperch-intelligence-api = { path = "../intelligence-api" }
 wordperch-library-api = { path = "../library-api" }
+wordperch-sources-api = { path = "../sources-api" }
 wordperch-reading-api = { path = "../reading-api" }
 wordperch-notify-api = { path = "../notify-api" }
 wordperch-kavita-api = { path = "../kavita-api" }
@@ -86,6 +87,7 @@ wordperch-plugins = { path = "../plugins" }
 wordperch-notify = { path = "../notify" }
 wordperch-reading = { path = "../reading" }
 wordperch-library = { path = "../library" }
+wordperch-sources = { path = "../sources" }
 tempfile = "3"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter"] }
 wordperch-jobs = { path = "../jobs" }

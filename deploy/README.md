@@ -98,6 +98,7 @@ The server backs itself up every night and checks once a day for a newer version
 | `WORDPERCH_NIGHTLY_BACKUPS` | Optional. Set to `off` if something else already backs this server up. |
 | `WORDPERCH_UPDATE_CHECK` | Optional. Set to `off` to never ask GitHub for newer versions. |
 | `WORDPERCH_UPDATE_URL` | Optional. Another address to ask, with GitHub's releases format. |
+| `WORDPERCH_OUTSIDE_SOURCES` | Optional. Set to `off` to never look up authors, whatever plugins are on. See [Outside sources](../docs/v2.0/platform/outside-sources.md). |
 
 ### Diagnostics
 

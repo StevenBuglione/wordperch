@@ -6,6 +6,7 @@ use wordperch_backup_storage_api::{Failure, Place, Storage};
 use wordperch_contract::types::{PluginData, PluginDeveloper, PluginInfo};
 use wordperch_core::db::Db;
 use wordperch_music_api::Source;
+use wordperch_sources_api::source::Source as FactSource;
 use wordperch_speech_api::Speaker;
 pub use wordperch_voice_api::{Dial, Line, Payer, Pending as VoicePending, Plugged, VoiceFormat};
 
@@ -140,6 +141,10 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     fn music(&self, reader: &str) -> Vec<PluginPlayer>;
 
     fn backup_storage(&self, id: &str, place: &Place) -> Result<Arc<dyn Storage>, Failure>;
+
+    fn looks_up(&self, id: &str) -> Vec<String>;
+
+    fn sources(&self) -> Vec<Arc<dyn FactSource>>;
 
     fn voices(&self) -> Vec<Plugged>;
 

@@ -1,3 +1,4 @@
+mod people;
 mod search;
 #[cfg(test)]
 mod tests;
@@ -37,7 +38,7 @@ impl Plugin for OpenLibrary {
     }
 }
 
-wordperch_plugin::export!(OpenLibrary);
+wordperch_plugin::export!(OpenLibrary, facts);
 
 pub(crate) fn book_facts(found: &MetadataCandidate) -> ViewNode {
     let mut children = Vec::new();
