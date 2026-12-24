@@ -1,3 +1,4 @@
+mod groups;
 mod lookup;
 mod order;
 mod rules;
@@ -13,6 +14,7 @@ use rusqlite::{Connection, Row};
 use wordperch_core::utf16;
 
 use super::text;
+pub use groups::{view_briefs, view_groups, view_ids};
 pub use lookup::{book, book_by_copy, series_of, writers_of};
 use order::{COPY, Direction, Part, Sql, key_read, order_of};
 pub use rules::rule_condition;
@@ -20,7 +22,7 @@ pub use terms::{fts_query, search_terms, surname_key};
 pub use totals::{keep_series_total, series_total};
 pub use visible::{view_allows, view_borrows, view_permits, view_shown, view_visible, view_visible_books};
 pub use wordperch_library_api::catalog::query::{
-    Author, Book, Condition, Key, Page, Query, Series, SeriesTotal, Shown, View,
+    Author, Book, Brief, Condition, Group, Grouping, Key, Page, Placed, Query, Series, SeriesTotal, Shown, View,
 };
 use wordperch_library_api::catalog::query::{resolve, scoped, section};
 
@@ -35,7 +37,7 @@ pub fn parse(id: &str) -> Option<&str> {
     id.strip_prefix("@/").filter(|rest| !rest.is_empty())
 }
 
-pub(super) const JOINED: &str =
+pub(crate) const JOINED: &str =
     "FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series";
 
 const BOOK_COLUMNS: &str = "

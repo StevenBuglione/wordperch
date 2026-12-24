@@ -20,7 +20,7 @@ use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Stop, act, ok, token};
-use super::browse::{ShelfBook, add_own_facts, shelf_book};
+use super::browse::{CoverRow, ShelfBook, add_own_facts, covers_asked, shelf_book, shelf_covers, view};
 use super::catalog::{Reader, Upstream, library_failed, reader, with_upstream};
 use super::support::query as param;
 use crate::Services;
@@ -150,7 +150,7 @@ pub(super) async fn reading_list<S: Services>(
     }
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
-    let view = with_upstream(api, &reader).await?;
+    let seen = with_upstream(api, &reader).await?;
     let upstream = with_upstream(api, &reader).await?;
     let list = lists_all(api, &reader, &upstream)
         .await?
@@ -162,7 +162,7 @@ pub(super) async fn reading_list<S: Services>(
     let (p, c, libraries, shown) = (
         reader.grant.id.clone(),
         reader.connection.clone(),
-        view.libraries.clone(),
+        seen.libraries.clone(),
         upstream.view(),
     );
     let books = api
@@ -224,17 +224,48 @@ async fn lists_all<S: Services>(
 }
 
 #[derive(Debug, Serialize)]
+struct ShelfRow {
+    #[serde(flatten)]
+    shelf: shelves::Shelf,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    covers: Option<Vec<CoverRow>>,
+}
+
+#[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ReaderShelves {
-    mine: Vec<shelves::Shelf>,
-    shared: Vec<shelves::Shelf>,
+    mine: Vec<ShelfRow>,
+    shared: Vec<ShelfRow>,
     max_shelves: i64,
     max_books: usize,
     libraries: Vec<serde_json::Value>,
 }
 
+async fn covered<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    listed: &shelves::Listed,
+    many: usize,
+) -> Result<HashMap<String, Vec<CoverRow>>, Stop> {
+    let (_, seen, is_ready) = view(api, reader).await?;
+    if !is_ready {
+        return Ok(HashMap::new());
+    }
+    let ids: Vec<String> = listed
+        .mine
+        .iter()
+        .chain(&listed.shared)
+        .map(|shelf| shelf.id.clone())
+        .collect();
+    let reader = reader.clone();
+    Ok(api
+        .db(move |store| store.read(|db| shelf_covers::<S>(db, &reader, &seen, &ids, many)))
+        .await?)
+}
+
 pub(super) async fn my_shelves<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let book = bounded(parts, "book", 200);
+    let asked = covers_asked(&parts.uri)?;
     let token = token(api, parts, display).await?;
     let listed = act(api, token.clone(), display, false, move |db, g, now| {
         let connection = S::AccountsReader::source_for(db, g, now)?.ok_or(Error::Failure("sign_in_required"))?;
@@ -245,9 +276,17 @@ pub(super) async fn my_shelves<S: Services>(api: &Arc<Api<S>>, parts: &Parts, di
     let upstream = super::catalog::combined(api, &reader).await?;
     let mut libraries = upstream.libraries.clone();
     libraries.sort_by(|a, b| utf16::compare(&a.1.to_lowercase(), &b.1.to_lowercase()));
+    let mut covers = match asked {
+        Some(many) => covered(api, &reader, &listed, many).await?,
+        None => HashMap::new(),
+    };
+    let mut row = |shelf: shelves::Shelf| ShelfRow {
+        covers: covers.remove(&shelf.id),
+        shelf,
+    };
     Ok(ok(&ReaderShelves {
-        mine: listed.mine,
-        shared: listed.shared,
+        mine: listed.mine.into_iter().map(&mut row).collect(),
+        shared: listed.shared.into_iter().map(&mut row).collect(),
         max_shelves: shelves::MAX_SHELVES,
         max_books: shelves::MAX_BOOKS,
         libraries: libraries

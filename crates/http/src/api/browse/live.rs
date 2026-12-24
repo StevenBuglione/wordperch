@@ -366,6 +366,7 @@ pub(super) async fn authors<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> 
                 cover: None,
                 read: 0,
                 status: "unread",
+                covers: None,
             })
         })
         .filter(|a| seen.insert(a.id.clone()))
@@ -398,6 +399,8 @@ pub(super) async fn series<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> R
                 last_year: None,
                 read: 0,
                 status: "unread",
+                missing: None,
+                covers: None,
             })
         })
         .map(|s| (s.name.to_lowercase(), s))

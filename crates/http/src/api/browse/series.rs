@@ -11,13 +11,14 @@ use axum::http::request::Parts;
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::json;
-use wordperch_library_api::catalog::query::{Query, View};
+use wordperch_library_api::catalog::query::{Grouping, Query, View};
 use wordperch_library_api::catalog::states::BookState;
 use wordperch_store::{Error, now};
 
 use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
 use super::super::catalog::{Reader, Upstream, reader};
+use super::covers::{CoverRow, Picker, covers_asked};
 use super::rank::{first_max, in_series_order, most};
 use super::{ShelfBook, add_own_facts, detail_reader, detail_view, provider_json, provider_json_opt, shelf_book, view};
 use crate::Services;
@@ -64,6 +65,10 @@ pub(in crate::api) struct SeriesGroup {
     pub(in crate::api) last_year: Option<i32>,
     pub(in crate::api) read: i64,
     pub(in crate::api) status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) missing: Option<Vec<i64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) covers: Option<Vec<CoverRow>>,
 }
 
 pub(in crate::api) fn series_groups<S: Services>(
@@ -104,9 +109,33 @@ pub(in crate::api) fn series_groups<S: Services>(
                 last_year: s.last_year,
                 read,
                 status: label,
+                missing: None,
+                covers: None,
             }
         })
         .collect())
+}
+
+pub(in crate::api) fn cover_series<S: Services>(
+    picker: &Picker<'_>,
+    only: Option<&[String]>,
+    hide_missing: bool,
+    series: &mut [SeriesGroup],
+) -> rusqlite::Result<()> {
+    let mut shown = picker.groups::<S>(Grouping::Series, only, hide_missing)?;
+    for group in series {
+        let Some(found) = shown.remove(&group.id) else { continue };
+        group.covers = found.covers;
+        group.missing = found.missing;
+    }
+    Ok(())
+}
+
+fn hides_missing<S: Services>(db: &Connection, principal: &str) -> wordperch_store::Result<bool> {
+    Ok(S::ReadingAccount::preferences(db, principal)?
+        .values
+        .get("library.missingVolumes")
+        .is_some_and(|v| v == "hide"))
 }
 
 pub(in crate::api) async fn series<S: Services>(
@@ -115,14 +144,16 @@ pub(in crate::api) async fn series<S: Services>(
     display: bool,
 ) -> Result<axum::response::Response, Stop> {
     let token = early(token(api, parts, display).await)?;
+    let covers = covers_asked(&parts.uri)?;
     let reader = reader(api, token, display).await?;
-    let series = series_list(api, &reader).await?;
+    let series = series_list(api, &reader, covers).await?;
     Ok(ok(&json!({ "series": series })))
 }
 
 pub(in crate::api) async fn series_list<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
+    covers: Option<usize>,
 ) -> Result<Vec<SeriesGroup>, Stop> {
     let (_, view, is_ready) = view(api, reader).await?;
     if !is_ready {
@@ -133,7 +164,18 @@ pub(in crate::api) async fn series_list<S: Services>(
         .db(move |store| {
             store.read(|db| {
                 let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
-                Ok(series_groups::<S>(db, &c, &view, &states, None)?)
+                let mut series = series_groups::<S>(db, &c, &view, &states, None)?;
+                if let Some(many) = covers {
+                    let picker = Picker {
+                        db,
+                        view: &view,
+                        principal: &p,
+                        states: &states,
+                        many,
+                    };
+                    cover_series::<S>(&picker, None, hides_missing::<S>(db, &p)?, &mut series)?;
+                }
+                Ok(series)
             })
         })
         .await?;
@@ -211,10 +253,7 @@ pub(super) fn series_page<S: Services>(
     id: &str,
 ) -> wordperch_store::Result<(SeriesDetail, bool)> {
     let states = S::LibraryCatalogStates::reading_states(db, principal, connection)?;
-    let hide = S::ReadingAccount::preferences(db, principal)?
-        .values
-        .get("library.missingVolumes")
-        .is_some_and(|v| v == "hide");
+    let hide = hides_missing::<S>(db, principal)?;
     let found = S::LibraryCatalogQuery::view_books(
         view,
         db,

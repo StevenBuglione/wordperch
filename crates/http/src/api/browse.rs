@@ -1,4 +1,5 @@
 mod authors;
+mod covers;
 mod cursor;
 mod facts;
 mod live;
@@ -33,11 +34,14 @@ use super::account::{Stop, early, ok, token};
 use super::catalog::{Reader, Upstream, combined, reader};
 use super::support::{error, query as param};
 use crate::Services;
-pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, authors};
+pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, authors, cover_authors};
+pub(super) use covers::{CoverRow, Picker, covers_asked, shelf_covers};
 pub(super) use cursor::MAX_CURSOR;
 use cursor::{CURSOR_SECONDS, MAX_ID, context, decode, encode, int_long, url_decoder};
 pub(super) use facts::add_own_facts;
-pub(super) use series::{SeriesGroup, app_series, missing, series, series_detail, series_groups, series_list};
+pub(super) use series::{
+    SeriesGroup, app_series, cover_series, missing, series, series_detail, series_groups, series_list,
+};
 use shelf::{Lists, Owner, Shelf, Shelving, rules_query, shelf_page, split};
 
 pub(super) fn provider_json<S: serde::Serializer>(id: &str, out: S) -> Result<S::Ok, S::Error> {
@@ -388,7 +392,7 @@ pub(super) async fn app_search<S: Services>(
     if !ready(api, reader, None).await? {
         return live_search(api, reader, text).await;
     }
-    Ok(super::search::search_for(api, reader, text).await?.books)
+    Ok(super::search::search_for(api, reader, text, None).await?.books)
 }
 
 pub(super) async fn live_search<S: Services>(

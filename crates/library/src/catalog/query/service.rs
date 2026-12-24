@@ -1,4 +1,6 @@
-use super::{Author, Book, Condition, Connection, HashMap, Page, Query, Series, SeriesTotal, Shown, View};
+use super::{
+    Author, Book, Brief, Condition, Connection, Group, Grouping, HashMap, Page, Query, Series, SeriesTotal, Shown, View,
+};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::catalog::query::QueryCalls<Sqlite> for crate::Library {
@@ -40,6 +42,26 @@ impl wordperch_library_api::catalog::query::QueryCalls<Sqlite> for crate::Librar
     #[inline]
     fn view_authors(this: &View, db: &Connection) -> rusqlite::Result<Vec<Author>> {
         super::view_authors(this, db)
+    }
+
+    #[inline]
+    fn view_groups(
+        this: &View,
+        db: &Connection,
+        by: Grouping,
+        only: Option<&[String]>,
+    ) -> rusqlite::Result<Vec<Group>> {
+        super::view_groups(this, db, by, only)
+    }
+
+    #[inline]
+    fn view_ids(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Vec<String>> {
+        super::view_ids(this, db, query)
+    }
+
+    #[inline]
+    fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Result<HashMap<String, Brief>> {
+        super::view_briefs(this, db, books)
     }
 
     #[inline]

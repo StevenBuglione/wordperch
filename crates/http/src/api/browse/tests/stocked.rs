@@ -123,6 +123,20 @@ impl Stocked {
         );
     }
 
+    pub(super) fn shelve(&self, id: &str, sort: &str, books: &[&str]) {
+        self.run(
+            "INSERT INTO reader_shelf(id,principal_id,kind,name,sort,position,created_at,updated_at)
+             VALUES(?1,?2,'collection',?1,?3,1,1,1)",
+            [id, &self.ada, sort],
+        );
+        for (position, book) in (0_i64..).zip(books) {
+            self.run(
+                "INSERT INTO reader_shelf_book(principal_id,shelf_id,book_id,position,added_at) VALUES(?,?,?,?,1)",
+                params![self.ada, id, book, position],
+            );
+        }
+    }
+
     pub(super) async fn get(&self, path: &str) -> Value {
         let reply = self
             .linked

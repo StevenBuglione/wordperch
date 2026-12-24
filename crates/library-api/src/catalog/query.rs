@@ -144,6 +144,31 @@ pub struct SeriesTotal {
     pub fresh: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Grouping {
+    Author,
+    Series,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Placed {
+    pub id: String,
+    pub number: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Group {
+    pub id: String,
+    pub books: Vec<Placed>,
+    pub expected: Option<i32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Brief {
+    pub title: String,
+    pub author: Option<String>,
+}
+
 pub fn scoped(connection: &str, id: &str) -> String {
     if let Some(key) = connection.strip_prefix("member-") {
         format!("@{key}/{id}")
@@ -191,6 +216,9 @@ pub trait QueryCalls<D: Db> {
     fn view_counts(this: &View, db: &D::Conn, query: &Query, groups: &[&[String]]) -> Result<Vec<i64>, D::Error>;
     fn view_series(this: &View, db: &D::Conn, matched: Option<&str>) -> Result<Vec<Series>, D::Error>;
     fn view_authors(this: &View, db: &D::Conn) -> Result<Vec<Author>, D::Error>;
+    fn view_groups(this: &View, db: &D::Conn, by: Grouping, only: Option<&[String]>) -> Result<Vec<Group>, D::Error>;
+    fn view_ids(this: &View, db: &D::Conn, query: &Query) -> Result<Vec<String>, D::Error>;
+    fn view_briefs(this: &View, db: &D::Conn, books: &[&str]) -> Result<HashMap<String, Brief>, D::Error>;
     fn view_permits(this: &View, book: &Book) -> bool;
     fn view_allows(this: &View, db: &D::Conn, book: &Book) -> Result<bool, D::Error>;
     fn view_shown(this: &View, db: &D::Conn) -> Result<Shown, D::Error>;
