@@ -25,14 +25,16 @@ function opened(userAgent, card, kind, options) {
     class HTMLCanvasElement { getContext(...it) { given = it; return card && context; } }
     const untouched = HTMLCanvasElement.prototype.getContext;
     const loads = [];
+    const window = {};
     vm.runInNewContext(bootstrap, {
+        window,
         HTMLCanvasElement, WebAssembly, Uint8Array, document: {body: {}, createElement: () => new HTMLCanvasElement()}, MutationObserver: class { observe() {} },
         navigator: {userAgent, vendor: /AppleWebKit/.test(userAgent) && !/Chrome/.test(userAgent) ? 'Apple Computer, Inc.' : ''},
         sessionStorage: {getItem: () => null}, _flutter: {loader: {load: it => void loads.push(it)}},
     });
     assert.equal(loads.length, 1);
     new HTMLCanvasElement().getContext(kind, options);
-    return {options: given[1] && {...given[1]}, wrapped: HTMLCanvasElement.prototype.getContext !== untouched, config: loads[0].config};
+    return {options: given[1] && {...given[1]}, wrapped: HTMLCanvasElement.prototype.getContext !== untouched, config: loads[0].config, webKit: window.wordperchWebKit};
 }
 
 test('Firefox on NVIDIA under Linux draws on an antialiased canvas and keeps the JavaScript build', () => {
@@ -54,5 +56,6 @@ test('other browsers keep the canvas Flutter asks for', () => {
         const it = opened(agent, cards.nvidia, 'webgl2', {antialias: 0, alpha: 1});
         assert.deepEqual(it.options, {antialias: 0, alpha: 1});
         assert.equal(it.wrapped, false);
+        assert.equal(it.webKit, agent !== agents.chromium, agent);
     }
 });

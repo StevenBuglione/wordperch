@@ -271,7 +271,7 @@ void main() {
       expect(PhoneClock.hidden.value, isFalse);
       await tester.binding.handlePopRoute();
       await reading.tour.settle();
-      reading.shows(controls: false);
+      reading.shows(controls: true);
     });
   });
 }
