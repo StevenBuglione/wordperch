@@ -8,12 +8,16 @@ use wordperch_intelligence::providers::desk::sharing;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::providers::turns::{Turn, Turns as _};
 use wordperch_intelligence_api::rules::scope::Scope;
-use wordperch_intelligence_api::voice::session::{Ahead, Incoming, Limits, Outgoing, Reading, SessionCalls as _, Wire};
+use wordperch_intelligence_api::voice::session::{
+    Ahead, Incoming, Limits, Lost, Outgoing, Reading, SessionCalls as _, Wire,
+};
 use wordperch_intelligence_api::voice::{self, Opening, VoiceCalls as _};
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
 
 use super::*;
 use crate::Tested;
+use crate::api::access::person_may;
 use crate::api::voice::chat;
 use crate::hosts::Talk;
 
@@ -181,13 +185,17 @@ impl Spoken {
     }
 }
 
-fn reading(tracked: bool) -> Reading {
+fn reading(api: &Arc<Api<Tested>>, tracked: bool) -> Reading {
+    let store = Arc::clone(&api.store().ok().unwrap());
     Reading {
         href: "two".into(),
         offset: 100,
         until: None,
         tracked,
-        signed_in: Arc::new(|| true),
+        lost: Arc::new(move || {
+            let allowed = store.read(|db| person_may::<Tested>(db, "r1", Through::App, Permission::UseAi));
+            (!allowed.unwrap()).then_some(Lost::Ai)
+        }),
     }
 }
 
@@ -197,6 +205,13 @@ fn scope(db: &rusqlite::Connection, book: &str) -> Scope {
 
 fn ahead(db: &rusqlite::Connection) -> Ahead {
     <Tested as Services>::AiVoice::ahead::<crate::Ports<Tested>>(db, "r1", "e1").unwrap()
+}
+
+fn asked_again_every_second() -> Limits {
+    Limits {
+        recheck: 1,
+        ..Limits::default()
+    }
 }
 
 impl<W: Stage> Spoken<W> {
@@ -255,9 +270,9 @@ impl<W: Stage> Spoken<W> {
             actions: wordperch_harness_api::ACTIONS.map(str::to_owned).to_vec(),
             floor: world.api().floor.clone(),
             numbered: true,
-            reading: reading(book.is_some()),
+            reading: reading(world.api(), book.is_some()),
             live: true,
-            limits: Limits::default(),
+            limits: asked_again_every_second(),
         };
         let (to, incoming) = mpsc::channel(16);
         let (outgoing, from) = mpsc::unbounded_channel();
@@ -523,6 +538,7 @@ async fn a_conversation_about_no_book_has_no_book_no_pictures_and_no_actions() {
 }
 
 mod alone;
+mod ended;
 mod private_books;
 mod recorded;
 mod remembering;

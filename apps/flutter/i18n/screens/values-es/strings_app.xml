@@ -139,40 +139,12 @@
     <string name="setup_text_size_note">El tamaño del texto de los libros en el lector.</string>
     <string name="setup_text_sample">La hora tranquila antes de que nadie más despertara era el mejor momento para leer.</string>
     <string name="setup_start_reading">Empezar a leer</string>
-    <string name="setup_signin_credentials_rejected">Ese nombre de usuario y contraseña no funcionaron. Son los que usas en Kavita.</string>
-    <string name="setup_signin_key_rejected">No se aceptó esa clave. Vuelve a copiarla desde tu cuenta de Kavita.</string>
-    <string name="setup_signin_enter_credentials">Escribe tu nombre de usuario y contraseña de Kavita.</string>
-    <string name="setup_signin_access_denied">Tu cuenta de la biblioteca aún no puede usar WordPerch. Pide acceso al propietario.</string>
-    <string name="setup_signin_admission_closed">Este servidor no acepta lectores nuevos. Pide un código de invitación al propietario.</string>
-    <string name="setup_signin_invitation_incomplete">Ese código de invitación parece incompleto. Vuelve a copiarlo.</string>
-    <string name="setup_signin_invitation_expired">Ese código de invitación no funciona. Puede que ya se haya usado. Pide uno nuevo al propietario.</string>
-    <string name="setup_signin_reader_limit">Este servidor ya tiene todos los lectores que permite. Pregunta al propietario.</string>
-    <string name="setup_signin_password_off">Este servidor inicia la sesión de los lectores con su proveedor de identidad. Usa el botón de abajo.</string>
-    <string name="setup_signin_identity_provider">tu proveedor de identidad</string>
-    <string name="setup_signin_have_invitation">Tengo un código de invitación</string>
-    <string name="setup_signin_title">Inicia sesión en tu biblioteca</string>
-    <string name="setup_signin_key_intro">Usa la clave de API de los ajustes de tu cuenta de Kavita.</string>
-    <string name="setup_signin_password_intro">Inicia sesión con tu cuenta de Kavita.</string>
-    <string name="setup_signin_provider_intro">Inicia sesión con tu cuenta de %1$s.</string>
-    <string name="setup_signin_api_key">Clave de API</string>
-    <string name="setup_signin_api_key_hint">Pega tu clave de API de Kavita</string>
-    <string name="setup_signin_username">Nombre de usuario</string>
-    <string name="setup_signin_username_hint">Tu nombre de usuario de Kavita</string>
-    <string name="setup_signin_password">Contraseña</string>
-    <string name="setup_signin_password_hint">Tu contraseña de Kavita</string>
-    <string name="setup_signin_invitation">Código de invitación</string>
-    <string name="setup_signin_invitation_hint">El código del propietario de tu servidor</string>
     <string name="setup_signin_signing_in">Iniciando sesión…</string>
-    <string name="setup_signin_sign_in">Iniciar sesión</string>
     <string name="setup_signin_continue_with">Continuar con %1$s</string>
-    <string name="setup_signin_use_password">Usar tu nombre de usuario y contraseña</string>
-    <string name="setup_signin_use_key">Usar una clave de API</string>
-    <string name="setup_signin_or">o</string>
     <string name="setup_signin_change">Cambiar</string>
     <string name="setup_pair_title">Escanea para iniciar sesión</string>
     <string name="setup_pair_camera">Usa la cámara de tu teléfono.</string>
     <string name="setup_pair_step_point">Apunta la cámara al código</string>
-    <string name="setup_pair_step_sign_in">Inicia sesión con tu cuenta de Kavita</string>
     <string name="setup_pair_step_approve">Toca Aprobar. Esta TV abrirá tu estante</string>
     <string name="setup_pair_qr">Código para escanear con la cámara de tu teléfono</string>
     <string name="setup_pair_enter_at">O escribe este código en %1$s</string>
@@ -211,7 +183,6 @@
     <string name="setup_claim_unreachable">No se puede conectar con tu servidor.</string>
     <string name="setup_owner_sign_in_label">Inicio de sesión del propietario</string>
     <string name="setup_owner_sign_in_title">Inicia sesión como propietario</string>
-    <string name="setup_owner_sign_in_body_library">Tu servidor está casi listo: su propietario aún tiene que conectar una biblioteca de Kavita. Ejecuta esto en el equipo del servidor para obtener un código de recuperación de un solo uso:</string>
     <string name="setup_owner_sign_in_body">Ejecuta esto en el equipo del servidor para obtener un código de recuperación de un solo uso:</string>
     <string name="setup_claim_title">Configura tu servidor</string>
     <string name="setup_claim_body">Este navegador se convierte en el propietario del servidor. Ejecuta esto en el equipo del servidor para obtener un código de configuración de un solo uso:</string>
@@ -255,7 +226,6 @@
     <string name="setup_not_kavita">¿No usas Kavita?</string>
     <string name="setup_other_library">Añadir otro tipo de biblioteca</string>
     <string name="setup_ready_title">Tu servidor está listo</string>
-    <string name="setup_ready_body">Kavita está conectado. Inicia sesión para leer o invita a las personas con las que compartes tu biblioteca.</string>
     <string name="setup_ready_kavita_at">Kavita en %1$s</string>
     <string name="setup_ready_connected">Conectado</string>
     <plurals name="setup_ready_books">
@@ -268,7 +238,6 @@
     <string name="setup_sign_in_to_read">Iniciar sesión para leer</string>
     <string name="setup_open_admin">Abrir la administración del servidor</string>
     <string name="setup_preview_empty_title">Tu biblioteca parece vacía</string>
-    <string name="setup_preview_no_library">Kavita respondió, pero esta cuenta de Kavita no ve ninguna biblioteca.</string>
     <string name="setup_preview_empty_body">Kavita respondió, pero %1$s aún no tiene libros.</string>
     <string name="setup_preview_try">Prueba esto en Kavita y vuelve a comprobarlo:</string>
     <string name="setup_preview_try_add">Añade una biblioteca que apunte a la carpeta de tus libros y deja que la escanee.</string>
@@ -295,14 +264,10 @@
     </plurals>
     <string name="setup_list_and">%1$s y %2$s</string>
     <string name="setup_invite_send_title">Envía este enlace a %1$s</string>
-    <string name="setup_invite_send_body">Inicia su sesión con su propia cuenta de Kavita y funciona una vez. En un teléfono, pueden escanear el código.</string>
     <string name="setup_invite_or_code">O escriben este código al iniciar sesión:</string>
     <string name="setup_invite_qr">Un código que abre la invitación de %1$s</string>
     <string name="setup_invite_another">Invitar a otra persona</string>
-    <string name="setup_invite_username_invalid">Escribe su nombre de usuario de Kavita, de hasta 80 caracteres.</string>
     <string name="setup_invite_title">Invita a tu hogar</string>
-    <string name="setup_invite_body">Cada lector inicia sesión con su propia cuenta de Kavita y solo ve las bibliotecas que Kavita le permite. Escribe el nombre de usuario de Kavita de un lector para crear su invitación.</string>
-    <string name="setup_invite_username">Su nombre de usuario de Kavita</string>
     <string name="setup_invite_username_hint">Por ejemplo, sam</string>
     <plurals name="setup_invite_count">
         <item quantity="one">Has invitado a %1$s persona hasta ahora.</item>
@@ -314,7 +279,6 @@
     <string name="setup_read_title">Abre tu primer libro</string>
     <string name="setup_read_signed_in">Ya iniciaste sesión para leer. Elige un libro de tu biblioteca.</string>
     <string name="setup_read_with_key">Lee con la cuenta de Kavita que acabas de conectar. No tendrás que volver a escribirla.</string>
-    <string name="setup_read_sign_in">Inicia sesión con tu propia cuenta de Kavita y elige un libro.</string>
     <string name="setup_read_failed">Eso no inició tu sesión. Inicia sesión con tu nombre de usuario y contraseña de Kavita.</string>
     <string name="setup_done_title">Tu hogar está configurado</string>
     <string name="setup_nearly_title">Ya casi terminas la configuración</string>
@@ -513,16 +477,6 @@
     <string name="web_push_route">el servicio de notificaciones de este navegador</string>
     <string name="web_push_unavailable">Este navegador no puede recibir novedades enviadas aquí; necesita una dirección segura (https).</string>
     <!-- What a sign-in result code the server sent the browser back with means. -->
-    <string name="setup_signin_result_linked">Tu cuenta de %1$s está vinculada. A partir de ahora puedes usarla para iniciar sesión.</string>
-    <string name="setup_signin_result_not_linked">Esa cuenta de %1$s aún no está vinculada a ningún lector aquí. Pide al propietario que añada tu correo, o inicia sesión con Kavita una vez y vincúlala en Ajustes.</string>
-    <string name="setup_signin_result_in_use">Esa cuenta de %1$s ya está vinculada a otro lector.</string>
-    <string name="setup_signin_result_role_denied">Tu cuenta de %1$s no tiene permiso para usar este servidor. Pregunta al propietario.</string>
-    <string name="setup_signin_result_cancelled">Se canceló el inicio de sesión con %1$s.</string>
-    <string name="setup_signin_result_expired">Ese inicio de sesión caducó o se empezó en otro sitio. Vuelve a intentarlo.</string>
-    <string name="setup_signin_result_inactive">Tu cuenta de lector está en pausa. Inicia sesión con Kavita para reactivarla.</string>
-    <string name="setup_signin_result_unavailable">%1$s no responde como debería. Vuelve a intentarlo o avisa al propietario.</string>
-    <string name="setup_signin_result_sign_in_first">Inicia sesión primero y luego vincula tu cuenta de %1$s.</string>
-    <string name="setup_signin_result_unfinished">El inicio de sesión con %1$s no terminó. Vuelve a intentarlo.</string>
     <!-- %1$s is how far, such as 40%, %2$s the chapter as tv_reader_chapter. -->
     <string name="tv_reader_percent_of_named">%1$s de %2$s</string>
     <string name="app_kindle_book">WordPerch todavía no lee archivos MOBI ni AZW3. Se abrirá una copia EPUB que esté en tu biblioteca.</string>
@@ -532,8 +486,6 @@
     <string name="app_invalid_fb2">El archivo está dañado o no es un FictionBook (FB2) completo.</string>
     <string name="app_invalid_fb2_title">No se puede abrir este libro FB2</string>
     <string name="web_title_chats">Chats</string>
-    <string name="setup_signin_invitation_expired_hour">Esta invitación caducó. Las invitaciones duran una hora, así que pide una nueva al propietario.</string>
-    <string name="setup_signin_invitation_other_account">Esta invitación es para otra cuenta de Kavita. Inicia sesión con la cuenta que invitó el propietario o pídele una invitación nueva.</string>
     <string name="app_tab_chats">Chats</string>
     <string name="tv_reader_ask_page">Preguntar sobre esta página</string>
     <!-- What the reader asks when they choose Explain on a selected passage (#211). %1$s is the passage. -->
@@ -556,9 +508,9 @@
     <string name="setup_phone_password_short">Elige una contraseña más larga, de al menos 15 caracteres.</string>
     <string name="setup_phone_name_rule">Usa de 3 a 64 letras, números, puntos, guiones bajos o guiones, sin espacios.</string>
     <string name="setup_phone_name_taken">Ese nombre de usuario ya existe. Elige otro.</string>
-    <string name="setup_phone_save_code">Guarda tu código de recuperación</string>
-    <string name="setup_phone_save_code_about">Lo necesitarás si olvidas tu contraseña. No se volverá a mostrar.</string>
-    <string name="setup_phone_saved_code">He guardado mi código</string>
+    <string name="setup_phone_save_code">Guarda tu contraseña y el código</string>
+    <string name="setup_phone_save_code_about">Guárdalos en un lugar seguro. El código te permite volver a entrar si olvidas la contraseña. No se volverán a mostrar.</string>
+    <string name="setup_phone_saved_code">Ya los guardé</string>
     <string name="setup_phone_books">Encuentra tus libros</string>
     <string name="setup_phone_books_about">¿Dónde están tus libros? Puedes añadir más sitios después.</string>
     <string name="setup_phone_books_device">Añadir desde este dispositivo</string>
@@ -591,9 +543,6 @@
     <string name="setup_phone_people">Invita a otras personas</string>
     <string name="setup_phone_people_about">Cada persona tiene sus propios libros, notas y posición.</string>
     <string name="setup_phone_people_name_note">Elige el nombre de usuario con el que iniciará sesión.</string>
-    <string name="setup_phone_people_kavita_note">Escribe el nombre de usuario que usa en Kavita.</string>
-    <string name="setup_phone_people_own">Cuenta nueva de WordPerch</string>
-    <string name="setup_phone_people_kavita">Su cuenta de Kavita</string>
     <string name="setup_phone_make_link">Crear una invitación</string>
     <string name="setup_phone_invited">Una invitación para %1$s</string>
     <string name="setup_phone_invited_about">Envíale el enlace o deja que escanee esto. Funciona una sola vez.</string>

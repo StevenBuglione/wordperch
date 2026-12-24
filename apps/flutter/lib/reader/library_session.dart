@@ -26,7 +26,6 @@ import '../data/reading_settings.dart';
 import '../data/shelf_repository.dart';
 import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
-import '../data/wordperch_accounts.dart';
 import 'focus/profile.dart';
 import 'music/desk.dart';
 import 'reading_spot.dart';
@@ -239,7 +238,6 @@ class LibrarySession extends ChangeNotifier {
     return _home = request;
   }
 
-  late final localAccounts = WordPerchAccounts(api).supported();
   Future<bool> get admin => access.administers;
   bool _disposed = false;
   final _ways = <String, Future<ReadingWay>>{};

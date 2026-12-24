@@ -20,6 +20,8 @@ enum NewAdminResult { ready, withPassword, needsBiometrics }
 
 enum DoorResult { opened, needsPassword, wrongPassword, locked, notTrusted }
 
+typedef NewPassword = ({DoorResult outcome, String? code});
+
 class AdminDoor {
   AdminDoor(this.api, {Biometrics? biometrics})
     : biometrics = biometrics ?? deviceBiometrics();
@@ -127,6 +129,42 @@ class AdminDoor {
     );
     await _keep(created.deviceSecret);
     return created.recoveryCode;
+  }
+
+  Future<NewPassword> choosePasswordHere(String password, String reason) async {
+    final secret = await biometrics.release(secretName, reason);
+    if (secret == null) return (outcome: DoorResult.needsPassword, code: null);
+    final chosen = await _choose(
+      NewPasswordRequest(newPassword: password, deviceSecret: secret),
+    );
+    if (chosen.outcome == DoorResult.wrongPassword) {
+      await biometrics.forget(secretName);
+    }
+    return chosen;
+  }
+
+  Future<NewPassword> changePassword(String current, String password) =>
+      _choose(NewPasswordRequest(newPassword: password, password: current));
+
+  Future<NewPassword> _choose(NewPasswordRequest body) async {
+    try {
+      final made = await _calls.choosePassword(body: body);
+      return (outcome: DoorResult.opened, code: made.recoveryCode);
+    } on ApiFailure catch (e) {
+      return switch (e.code) {
+        'admin_proof_rejected' => (
+          outcome: DoorResult.wrongPassword,
+          code: null,
+        ),
+        'admin_locked' ||
+        'request_rate_limited' => (outcome: DoorResult.locked, code: null),
+        'admin_device_not_trusted' => (
+          outcome: DoorResult.notTrusted,
+          code: null,
+        ),
+        _ => throw e,
+      };
+    }
   }
 
   Future<void> unlink() async {

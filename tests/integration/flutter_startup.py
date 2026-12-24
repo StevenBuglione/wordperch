@@ -85,7 +85,7 @@ def distribution(numbers):
 def run(browser, repeats):
     with reading_server() as (wp, _):
         verify_assets(wp.origin)
-        _, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, cookie = wp.sign_in()
         name, value = cookie.split("=", 1)
         results = {"cold": [], "warm": []}
         for _ in range(repeats):

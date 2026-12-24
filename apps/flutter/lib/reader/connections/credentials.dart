@@ -1,8 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/api.dart';
-import '../../data/offline/platform_store.dart';
-import '../../data/offline/storage.dart';
 import '../../data/vault.dart';
 import '../../kit.dart';
 import '../account_controls.dart';
@@ -11,16 +8,13 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../linked_libraries.dart';
 import '../session_host.dart';
-import '../settings/form_sheet.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 import 'activity.dart' show ago;
+import 'kavita_form.dart';
 
-const _purpose =
-    'WordPerch reads your library with your Kavita Auth Key. You’ll find it in Kavita under Settings, Account.';
-const _storage =
-    'Your server keeps it encrypted. WordPerch won’t show it again.';
+const _purpose = 'WordPerch uses this to open your Kavita library.';
 
 class ConnectedAccounts extends StatefulWidget {
   const ConnectedAccounts(this.session, {super.key});
@@ -62,11 +56,9 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
             VaultRow(widget.session, entry, reload, list: list)
           else if (list.acceptsKavita && !tv)
             SettingsItem(
-              context.words.clientKavitaAccount,
-              detail: context.words.settingsNotLinked,
-              value: context.words.settingsLink,
+              context.words.kavitaConnect,
               onTap: () async {
-                if (await _edit(context, vault, list)) reload();
+                if (await openKavitaForm(context, vault, list)) reload();
               },
             ),
         ];
@@ -163,7 +155,6 @@ class _DetailState extends State<_Detail> {
   Future<void> remove() async {
     final entry = widget.entry;
     final kavita = entry.kavita;
-    final personal = widget.session.reader.wordPerchAccount;
     if (busy ||
         !await confirmChange(
           context,
@@ -171,9 +162,7 @@ class _DetailState extends State<_Detail> {
               ? context.words.settingsRemoveKavitaTitle
               : 'Remove your ${entry.title}?',
           kavita
-              ? personal
-                    ? context.words.accessDisconnectPrimary
-                    : context.words.clientWordPerchCanTReachYourLibraryWithout
+              ? context.words.kavitaRemoveNote
               : 'WordPerch stops using it right away. Removing it here doesn’t cancel it at ${entry.title.split(' ').first}.',
           context.words.commonRemove,
         ) ||
@@ -182,19 +171,11 @@ class _DetailState extends State<_Detail> {
     }
     setState(() => busy = true);
     try {
-      await widget.vault.remove(entry, keepAccount: personal);
-      if (kavita && personal) {
-        if (mounted) SessionHost.finish(context);
-      } else if (kavita) {
-        try {
-          await widget.session.alerts.forget(revoked: true);
-          if (platformStore() case final store?) {
-            await rememberOwner(store, null);
-          }
-        } finally {
-          if (mounted) SessionHost.finish(context);
-        }
-      } else if (mounted) {
+      await widget.vault.remove(entry);
+      if (!mounted) return;
+      if (kavita) {
+        SessionHost.finish(context);
+      } else {
         Navigator.pop(context, true);
       }
     } on Object catch (e) {
@@ -238,7 +219,11 @@ class _DetailState extends State<_Detail> {
           onTap: busy
               ? null
               : () async {
-                  final saved = await _edit(context, widget.vault, list!);
+                  final saved = await openKavitaForm(
+                    context,
+                    widget.vault,
+                    list!,
+                  );
                   if (saved && context.mounted) Navigator.pop(context, true);
                 },
         ),
@@ -291,160 +276,9 @@ Future<bool> connectReaderLibrary(
   try {
     final current = await vault.list();
     if (!context.mounted || !current.acceptsKavita) return false;
-    return await _edit(context, vault, current);
+    return await openKavitaForm(context, vault, current);
   } on Object catch (error) {
     if (context.mounted) toast(context, humanError(error));
     return false;
-  }
-}
-
-Future<bool> _edit(
-  BuildContext context,
-  ReaderVault vault,
-  VaultList list,
-) async {
-  final form = _KeyDialog(vault, list);
-  return await (displayOf(context).mobile
-          ? showPhoneForm(context, form)
-          : showDialog<bool>(context: context, builder: (_) => form)) ==
-      true;
-}
-
-class _KeyDialog extends StatefulWidget {
-  const _KeyDialog(this.vault, this.list);
-  final ReaderVault vault;
-  final VaultList list;
-  @override
-  State<_KeyDialog> createState() => _KeyDialogState();
-}
-
-class _KeyDialogState extends State<_KeyDialog> {
-  final field = TextEditingController();
-  bool busy = false;
-  String? error;
-  @override
-  void dispose() {
-    field.clear();
-    field.dispose();
-    super.dispose();
-  }
-
-  Future<void> save() async {
-    if (busy || field.text.trim().isEmpty) return;
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      await widget.vault.linkKavita(widget.list, field.text);
-      if (mounted) {
-        field.clear();
-        Navigator.pop(context, true);
-      }
-    } on Object catch (e) {
-      if (mounted) {
-        setState(() {
-          busy = false;
-          error = switch (e is ApiFailure ? e.code : '') {
-            'invalid_credential' =>
-              'That wasn’t accepted. Check it and try again.',
-            'upstream_identity_changed' =>
-              'That key belongs to another Kavita account. Use the one for the account you signed in with.',
-            _ => humanError(e),
-          };
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final phone = displayOf(context).mobile;
-    final w = context.words;
-    final input = TextField(
-      controller: field,
-      autofocus: !phone,
-      readOnly: busy,
-      obscureText: true,
-      autocorrect: false,
-      enableSuggestions: false,
-      enableIMEPersonalizedLearning: false,
-      autofillHints: null,
-      style: phone ? type(17, color: Tones.of(context).ink) : null,
-      decoration: phone
-          ? preferenceInput(context, w.settingsKavitaAuthKey)
-          : InputDecoration(labelText: context.words.settingsKavitaAuthKey),
-      onSubmitted: (_) => save(),
-    );
-    if (phone) {
-      return ValueListenableBuilder(
-        valueListenable: field,
-        builder: (c, v, _) => PhoneForm(
-          w.clientKavitaAccount,
-          [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(6, 0, 6, 22),
-              child: text(_purpose, 15, color: muted, height: 1.35),
-            ),
-            PhoneGroup(
-              [
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 4,
-                  ),
-                  child: Semantics(
-                    label: w.settingsKavitaAuthKey,
-                    child: input,
-                  ),
-                ),
-              ],
-              elevated: true,
-              footer: _storage,
-            ),
-          ],
-          busy: busy,
-          submit: busy ? w.settingsChecking : w.commonSave,
-          onSave: v.text.trim().isEmpty ? null : save,
-          error: error,
-        ),
-      );
-    }
-    return PopScope(
-      canPop: !busy,
-      child: AlertDialog(
-        scrollable: true,
-        title: Text(context.words.clientKavitaAccount),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(_purpose),
-            gap(18),
-            input,
-            gap(12),
-            const Text(_storage),
-            if (error != null) Semantics(liveRegion: true, child: Text(error!)),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: busy ? null : () => Navigator.pop(context, false),
-            child: Text(context.words.commonCancel),
-          ),
-          ValueListenableBuilder(
-            valueListenable: field,
-            builder: (c, v, _) => FilledButton(
-              onPressed: busy || v.text.trim().isEmpty ? null : save,
-              child: Text(
-                busy
-                    ? context.words.settingsChecking
-                    : context.words.commonSave,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

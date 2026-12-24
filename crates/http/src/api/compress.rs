@@ -35,6 +35,7 @@ pub(super) const fn readable(route: &Route) -> bool {
         | Route::SignIn(_)
         | Route::SignedIn(_)
         | Route::AdminAccess(_)
+        | Route::NewPassword
         | Route::Linked(_) => false,
     }
 }
@@ -206,8 +207,7 @@ mod tests {
         let display = false;
         for plain in [
             Route::Setup(Setup::Claim),
-            Route::Setup(Setup::KavitaSignIn),
-            Route::Setup(Setup::Invite),
+            Route::Setup(Setup::Retired),
             Route::Devices(Devices::PairingCreate),
             Route::Devices(Devices::PairingExchange("a".into())),
             Route::Keys(Keys::ReaderCreate),

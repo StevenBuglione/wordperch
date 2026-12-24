@@ -34,6 +34,7 @@ wordperch-net = { path = "../net" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-accounts-api = { path = "../accounts-api" }
+wordperch-permissions-api = { path = "../permissions-api" }
 
 [dev-dependencies]
 wordperch-accounts-api = { path = "../accounts-api", features = ["contract"] }

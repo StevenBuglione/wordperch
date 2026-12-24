@@ -731,7 +731,7 @@ def check_tabs(wp, reader, context, state, errors, *, web_locks):
     notebook = b.url
     b.goto(wp.origin + "/api/v2/setup/status")
     b.unroute("**/api/v2/notebook")
-    _, second = wp.request("auth/kavita", body={"key": "synthetic-other"})
+    _, second = wp.join("other")
     assert second != reader and wp.request("notebook", session=second)[0]["notes"] == []
     def switch(session):
         name, value = session.split("=", 1)
@@ -1186,7 +1186,6 @@ def fixture_server(*, compare=False):
                    WORDPERCH_SHELF_DIR=str(ROOT / "plugins/shelf"),
                    WORDPERCH_KEY_FILE=str(tmp / "key"), WORDPERCH_BIND_ADDRESS="127.0.0.1",
                    WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port),
-                   WORDPERCH_ALLOW_READER_ADMISSION="true",
                    WORDPERCH_ALLOW_PRIVATE_HTTP="true", WORDPERCH_KAVITA_URL="http://127.0.0.1:%d" % books.server_port)
         server = str(rust)
 
@@ -1212,7 +1211,7 @@ def run(screens=None):
         try:
             wait_for_server(wp, process)
             wp.request("setup/claim", body=dict(code=owner, name="Trial"), status=201)
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.join("reader")
             book = synthetic_reading(tmp / "db")
             if screens is not None:
                 check_browser(wp, reader, screens, book, tmp / "db")

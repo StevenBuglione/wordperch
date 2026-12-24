@@ -1,4 +1,4 @@
-use super::{Body, Display, Media, Method, Operation, PathItem, Schema, error, reply};
+use super::{Body, Display, Media, Method, Needs, Operation, PathItem, Schema, error, reply};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
@@ -10,7 +10,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "setupStatus",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Nobody("the first page asks before anyone has an account"),
             parameters: &[],
             body: None,
             responses: &[reply(
@@ -32,7 +32,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "claimInstallation",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Nobody("the one-time code from the server computer is the proof"),
             parameters: &[],
             body: Some(Body {
                 required: true,

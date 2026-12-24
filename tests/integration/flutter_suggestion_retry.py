@@ -12,7 +12,7 @@ from flutter_reader import accessible, button
 
 def verify(engine):
     with reading_server() as (wp, book), engine.launch() as browser:
-        _, session = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, session = wp.sign_in()
 
         def get(path):
             return wp.request(path, session=session)[0]

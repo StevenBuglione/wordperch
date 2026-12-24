@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_contract::types::{AdminMusic, AdminMusicSource, MusicReaders};
 use wordperch_music_api::Access as _;
@@ -10,7 +9,7 @@ use super::player::Player;
 use super::{installed, no_source};
 use crate::Services;
 use crate::api::Api;
-use crate::api::account::{Call, Stop, ok, owner_session, trusted, untrusted};
+use crate::api::account::{Call, Stop, ok, sent_from_here};
 use crate::api::plugins;
 
 const MOST_READERS: usize = 1000;
@@ -38,16 +37,8 @@ async fn shown<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     Ok(ok(&AdminMusic { sources }))
 }
 
-pub(super) async fn overview<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner_session(api, parts).await?;
+pub(super) async fn overview<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     shown(api).await
-}
-
-async fn changing<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    owner_session(api, parts).await
 }
 
 async fn silence<S: Services>(api: &Arc<Api<S>>, reader: &str, source: &str) -> Result<(), Stop> {
@@ -70,7 +61,7 @@ async fn silence<S: Services>(api: &Arc<Api<S>>, reader: &str, source: &str) -> 
 }
 
 pub(super) async fn readers<S: Services>(api: &Arc<Api<S>>, call: &mut Call, source: String) -> Result<Response, Stop> {
-    changing(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let asked: MusicReaders = call.json(65_536, "invalid_music_request").await?;
     if asked.readers.len() > MOST_READERS {
         return Err(super::shelf::invalid());

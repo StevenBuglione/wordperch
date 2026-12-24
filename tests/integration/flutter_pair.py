@@ -3,7 +3,7 @@ import re
 
 from playwright.sync_api import sync_playwright, expect
 
-from flutter_reader import accessible, button, click, focus_field, key_choice, reading_server, use_key
+from flutter_reader import accessible, button, click, focus_field, reading_server, sign_in, signed_out
 
 
 def verify(browser):
@@ -24,14 +24,11 @@ def verify(browser):
         try:
             page.goto(wp.origin + "/reader/?pair=" + offer["code"])
             accessible(page)
-            key_choice(page)
+            signed_out(page)
             assert offer["code"] not in page.url and pending()
             page.reload()
             accessible(page)
-            use_key(page)
-            focus_field(page, page.get_by_role("textbox", name="Kavita API key"))
-            page.keyboard.type("synthetic-reader")
-            click(page, "Sign in")
+            sign_in(page)
             click(page, "Start reading")
             expect(button(page, "Connect")).to_be_visible()
             assert not pending() and not approvals
@@ -97,7 +94,7 @@ def remote(page, wp, display, book):
     # The local reader opens at the passage. Next page belongs to the phone
     # remote above. The default reader uses continuous scrolling.
     expect(button(page, "Reading mode")).to_be_visible()
-    expect(page.get_by_role("group", name="The Lantern Chapter 1")).to_be_visible()
+    expect(page.get_by_role("group", name=re.compile("^The Lantern"))).to_be_visible()
     expect(page.get_by_text(re.compile("The lantern by the quay")).first).to_be_visible()
 
 

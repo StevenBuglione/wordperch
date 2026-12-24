@@ -93,7 +93,7 @@ def run(browser, phone, screens):
         try:
             wait_for_server(wp, process)
             wp.request("setup/claim", body=dict(code=owner, name="Synthetic"), status=201)
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.join("reader")
             book = synthetic_reading(tmp / "db", open_book=lambda b: wp.request(
                 f"books/{b}/prepare", method="POST", session=reader)[0])
             check(browser, wp, reader, book, phone, screens)

@@ -14,7 +14,7 @@ use wordperch_store::Error;
 
 use super::super::super::Api;
 use super::super::super::book::{in_edition, with_book_titled};
-use super::super::super::catalog::scheduled;
+use super::super::super::catalog::for_agent;
 use super::{Fail, failure, find_read, is_high_surrogate, open_to_ai, unit};
 use crate::Services;
 
@@ -33,7 +33,7 @@ pub(super) async fn create_note<S: Services>(
     if !(4..=1000).contains(&utf16::utf16_len(&text)) || utf16::utf16_len(&body) > 4000 || utf16::is_blank(&body) {
         return Err(failure("invalid_note"));
     }
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = for_agent(api, &access.principal).await?;
     let title = with_book_titled(api, &reader, &book).await?;
     let access = access.clone();
     let made = in_edition(api, &reader, move |db, principal, now| {
@@ -90,7 +90,7 @@ pub(super) async fn bookmark<S: Services>(
     if !access.allow_changes {
         return Err(failure("agent_changes_off"));
     }
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = for_agent(api, &access.principal).await?;
     let title = with_book_titled(api, &reader, &book).await?;
     let access = access.clone();
     let mark = in_edition(api, &reader, move |db, principal, now| {

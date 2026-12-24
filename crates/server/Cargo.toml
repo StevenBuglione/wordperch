@@ -45,6 +45,7 @@ wordperch-intelligence = { path = "../intelligence" }
 wordperch-intelligence-api = { path = "../intelligence-api" }
 wordperch-net = { path = "../net" }
 wordperch-notify = { path = "../notify" }
+wordperch-permissions = { path = "../permissions" }
 wordperch-plugins = { path = "../plugins" }
 wordperch-music = { path = "../music" }
 wordperch-speech = { path = "../speech" }
@@ -70,6 +71,7 @@ sha2 = "0.11"
 tempfile = "3"
 wordperch-content = { path = "../content" }
 wordperch-manager = { path = "../manager" }
+wordperch-permissions-api = { path = "../permissions-api" }
 wordperch-plugins-api = { path = "../plugins-api" }
 wordperch-voice-api = { path = "../voice-api", features = ["contract"] }
 wordperch-testkit = { path = "../testkit", features = ["provider-contract"] }

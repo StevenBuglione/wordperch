@@ -56,6 +56,17 @@ impl wordperch_accounts_api::reader::Reader<Sqlite> for crate::Accounts {
     }
 
     #[inline]
+    fn reading<T>(
+        store: &Store,
+        token: Option<&str>,
+        display: bool,
+        now: i64,
+        block: impl FnOnce(&Connection, &Grant, String) -> Result<T>,
+    ) -> Result<(Grant, T)> {
+        super::reading(store, token, display, now, block)
+    }
+
+    #[inline]
     fn account<T>(
         store: &Store,
         grant: &Grant,

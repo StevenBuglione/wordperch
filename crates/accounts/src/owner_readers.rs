@@ -1,6 +1,7 @@
 mod service;
 
-use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
+use rusqlite::{Connection, OptionalExtension as _};
+use wordperch_permissions_api::Role;
 use wordperch_store::CachedReads as _;
 
 use crate::Result;
@@ -45,7 +46,6 @@ pub fn counts(db: &Connection, now: i64) -> Result<Counts> {
 }
 
 pub fn list(db: &Connection, now: i64) -> Result<Readers> {
-    let source = active_source(db)?.map(|s| s.0);
     let mut devices: Vec<(String, Device)> = Vec::new();
     let mut query = db.prepare_cached(
         "SELECT id,principal_id,name,expires_at FROM display_device WHERE expires_at>? ORDER BY name",
@@ -66,10 +66,11 @@ pub fn list(db: &Connection, now: i64) -> Result<Readers> {
         "SELECT r.id,r.name,(r.active OR r.id IN (SELECT principal_id FROM reader_account)),
            EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.expiry>?),
            EXISTS(SELECT 1 FROM reader_oidc_identity o WHERE o.principal_id=r.id),
-           EXISTS(SELECT 1 FROM reader_account p WHERE p.principal_id=r.id)
-         FROM library_reader r WHERE r.connection_id=? OR r.id IN (SELECT principal_id FROM reader_account) ORDER BY r.active DESC, lower(r.name)",
+           EXISTS(SELECT 1 FROM reader_account p WHERE p.principal_id=r.id),
+           EXISTS(SELECT 1 FROM admin_account a WHERE a.principal_id=r.id)
+         FROM library_reader r ORDER BY r.active DESC, lower(r.name)",
     )?;
-    let mut rows = query.query(params![now, source])?;
+    let mut rows = query.query([now])?;
     let mut readers = Vec::new();
     while let Some(row) = rows.next()? {
         let id: String = row.get(0)?;
@@ -84,6 +85,7 @@ pub fn list(db: &Connection, now: i64) -> Result<Readers> {
                 .collect(),
             oidc_linked: row.get::<_, i64>(4)? == 1,
             word_perch_account: row.get(5)?,
+            role: if row.get(6)? { Role::Admin } else { Role::Reader },
             credentials: credentials
                 .iter()
                 .filter(|(owner, _)| *owner == id)
@@ -117,13 +119,8 @@ fn credentials(db: &Connection, now: i64) -> Result<Vec<(String, Credential)>> {
 }
 
 pub fn name(db: &Connection, id: &str) -> Result<Option<String>> {
-    let source = active_source(db)?.map(|s| s.0);
     Ok(db
-        .query_row_cached(
-            "SELECT name FROM library_reader WHERE id=? AND (connection_id=? OR id IN (SELECT principal_id FROM reader_account))",
-            params![id, source],
-            |row| row.get(0),
-        )
+        .query_row_cached("SELECT name FROM library_reader WHERE id=?", [id], |row| row.get(0))
         .optional()?)
 }
 
@@ -152,29 +149,4 @@ pub fn last_groups(db: &Connection, id: &str) -> Result<Vec<String>> {
         }
     }
     Ok(groups)
-}
-
-pub fn sign_in_email(db: &Connection, id: &str) -> Result<Option<String>> {
-    Ok(db
-        .query_row_cached(
-            "SELECT email FROM reader_sign_in_email WHERE principal_id=?",
-            [id],
-            |row| row.get(0),
-        )
-        .optional()?)
-}
-
-pub fn set_sign_in_email(tx: &Transaction<'_>, id: &str, email: Option<&str>, now: i64) -> Result<bool> {
-    let Some(email) = email else {
-        tx.execute("DELETE FROM reader_sign_in_email WHERE principal_id=?", [id])?;
-        return Ok(true);
-    };
-    if crate::identity::reader_for_email(tx, email)?.is_some_and(|other| other != id) {
-        return Ok(false);
-    }
-    tx.execute(
-        "INSERT INTO reader_sign_in_email VALUES(?,?,?) ON CONFLICT(principal_id) DO UPDATE SET email=excluded.email,set_at=excluded.set_at",
-        params![id, email, now],
-    )?;
-    Ok(true)
 }

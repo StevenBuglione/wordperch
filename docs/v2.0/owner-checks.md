@@ -30,7 +30,7 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #103 (Keep each tab's place and make tapping the active tab return to its root or top): With VoiceOver, check that tapping the current tab announces "Library, top", and that swiping back works from a tab's root.
 - #155 (Connect each reader's own Claude plan from Settings and the QR handoff): On a disposable library, not the reading install, turn on Admin → AI and X-Ray → "Allow readers to connect their own Claude plan". Then sign in to Claude from Settings with your own plan.
 - #155 (Connect each reader's own Claude plan from Settings and the QR handoff): Run Explain with Claude on an approved highlight, cancel one mid-run, check a private book isn't offered, then sign out of Claude.
-- #196 (Finish household setup: the second reader, hidden or expired access, and the TV handoff): On a disposable household, not the reading install, open an invitation link as a second reader, sign in with that reader's own Kavita account and open a book. Note each step.
+- #196 (Finish household setup: the second reader, hidden or expired access, and the TV handoff): On a disposable household, not the reading install, open an invitation link as a second reader, make their WordPerch account, connect that reader's own Kavita account and open a book. Note each step.
 
 ## iPad
 

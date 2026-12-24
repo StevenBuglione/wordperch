@@ -24,10 +24,15 @@ import 'device_style.dart';
 import 'devices/approval_watch.dart';
 import 'diagnostics/mark.dart';
 import 'empty_library.dart';
+import 'finish_account.dart';
 import 'i18n/language.dart';
 import 'offline_home.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pair_screen.dart';
+import 'perch/director.dart';
+import 'perch/farewell.dart';
+import 'perch/ghost.dart';
+import 'perch/look.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
 import 'signed_in_check.dart';
@@ -55,9 +60,12 @@ class ReaderApplication extends StatefulWidget {
     this.style,
     this.signInCode,
     this.setupCode,
+    this.setupBegun = false,
     this.changeServer,
+    this.perch,
     this.browser = kIsWeb,
   });
+  final PerchDirector? perch;
   final Api api;
   final String? invitation, signInCode, setupCode;
   final String? Function()? takePair;
@@ -66,7 +74,7 @@ class ReaderApplication extends StatefulWidget {
   final BrowserHistory? history;
   final DeviceStyle? style;
   final ValueChanged<Uri>? navigate;
-  final bool browser;
+  final bool browser, setupBegun;
   final VoidCallback? changeServer;
   @override
   State<ReaderApplication> createState() => _ReaderApplication();
@@ -85,12 +93,16 @@ class _ReaderApplication extends State<ReaderApplication> {
     navigate: widget.navigate,
     result: widget.signInCode,
   );
+  late final PerchDirector? _ownPerch = widget.perch == null
+      ? PerchDirector(() => widget.style?.settings)
+      : null;
+  PerchDirector get perch => widget.perch ?? _ownPerch!;
   late Future<_Start> start;
   int generation = 0;
   late ReaderNavigation routes = _navigation();
   late final reports = DeviceReports.of(widget.api);
   late ReaderLocation link = ReaderLocation(widget.startPath);
-  bool entered = false, setupLater = false;
+  bool entered = false, setupLater = false, finishAsked = false;
   SignedInCheck? _check;
   @override
   void initState() {
@@ -180,6 +192,20 @@ class _ReaderApplication extends State<ReaderApplication> {
     });
   }
 
+  bool _firstFinish() {
+    final first = !finishAsked;
+    finishAsked = true;
+    return first;
+  }
+
+  Widget _finishing(ReaderIdentity reader, Widget child) =>
+      FinishAccountOnOpening(
+        widget.api,
+        reader,
+        first: _firstFinish,
+        child: child,
+      );
+
   void _watch(ReaderIdentity reader) {
     if (_check?.reader.id != reader.id) {
       _check?.close();
@@ -205,6 +231,7 @@ class _ReaderApplication extends State<ReaderApplication> {
     routes.close();
     widget.style?.removeListener(_restyle);
     widget.api.close();
+    _ownPerch?.dispose();
     super.dispose();
   }
 
@@ -213,7 +240,13 @@ class _ReaderApplication extends State<ReaderApplication> {
 
   void _restyle() => setState(() {});
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    textDirection: TextDirection.ltr,
+    children: [_application(context), PerchFarewell(perch)],
+  );
+
+  Widget _application(BuildContext context) => MaterialApp(
     key: ValueKey(generation),
     debugShowCheckedModeBanner: false,
     navigatorObservers: [routes],
@@ -303,20 +336,18 @@ class _ReaderApplication extends State<ReaderApplication> {
                     (s.entrance?.resumeSetup == true &&
                         !setupLater &&
                         phoneSetup(context, access)) ||
-                    [
-                      AccessForm.claim,
-                      AccessForm.recover,
-                      AccessForm.connect,
-                    ].contains(s.entrance?.form);
+                    s.entrance?.form == AccessForm.claim;
                 if (setup ||
                     (ownerPath &&
                         s.reader == null &&
                         s.entrance?.admin != true)) {
                   routes.root(ReaderLocation.setup);
+                  perch.step = null;
                   return SetupPage(
                     access,
                     reading: s.reader != null,
                     code: generation == 0 ? widget.setupCode : null,
+                    begun: generation == 0 && widget.setupBegun,
                     changeServer: widget.changeServer,
                     later: postponeSetup,
                     done: reset,
@@ -337,10 +368,11 @@ class _ReaderApplication extends State<ReaderApplication> {
                 }
               }
               if (s.reader case final reader?) {
+                perch.leave();
                 if (!reader.libraryAvailable && !widget.api.isDisplay) {
                   entered = true;
                   _watch(reader);
-                  return EmptyLibrary(access, reader);
+                  return _finishing(reader, EmptyLibrary(access, reader));
                 }
                 final style = StyleScope.of(context);
                 if (!widget.api.isDisplay &&
@@ -369,7 +401,12 @@ class _ReaderApplication extends State<ReaderApplication> {
                     ),
                   ),
                 );
-                return inside(workspace, kept: phone);
+                return inside(
+                  widget.api.isDisplay
+                      ? workspace
+                      : _finishing(reader, workspace),
+                  kept: phone,
+                );
               }
               if (widget.api.isDisplay) {
                 return PairScreen(widget.api, reset, widget.changeServer);
@@ -381,6 +418,7 @@ class _ReaderApplication extends State<ReaderApplication> {
                 access,
                 s.entrance!,
                 reset,
+                perch: perch,
                 invitation: generation == 0 ? widget.invitation : null,
                 navigate: widget.navigate,
                 changeServer: widget.changeServer,
@@ -393,6 +431,9 @@ class _ReaderApplication extends State<ReaderApplication> {
               );
             },
           ),
+          waiting: perch.onStage && perchSignIn(context)
+              ? PerchWaiting(perch)
+              : null,
           retry: reset,
           alternative: widget.changeServer,
         ),

@@ -170,7 +170,6 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         kavita_ca: var("WORDPERCH_KAVITA_CA_FILE")
             .filter(|v| !v.trim().is_empty())
             .map(PathBuf::from),
-        admit_readers: var("WORDPERCH_ALLOW_READER_ADMISSION").is_some_and(|v| v == "true"),
         catalog_page_size: var("WORDPERCH_CATALOG_PAGE_SIZE")
             .and_then(|v| v.parse::<i32>().ok())
             .map_or(30, |n| n.clamp(1, 100).unsigned_abs()),
@@ -375,6 +374,7 @@ fn running_release() -> Release {
 
 async fn serve(settings: Settings, mut stop: watch::Receiver<bool>, started: Instant) -> anyhow::Result<Ended> {
     let restart = settings.api.upkeep.restart.clone();
+    wordperch_http::api::permissions_ready::<wordperch_server::Wired>().map_err(anyhow::Error::msg)?;
     let startup = wordperch_http::api::Startup::before_serving::<wordperch_server::Wired>(&settings.api);
     let listener = listening::listen(settings.bind)
         .await

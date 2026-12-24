@@ -34,18 +34,15 @@ class LibraryAccounts extends StatelessWidget {
             FutureBuilder<VaultList>(
               future: primary,
               builder: (context, snapshot) {
-                final shownByPhone =
-                    displayOf(context).mobile &&
-                    !returnOnLink &&
-                    snapshot.data?.kavita != null;
+                final shownByPhone = displayOf(context).mobile && !returnOnLink;
                 if (snapshot.data?.acceptsKavita == true && !shownByPhone) {
                   return AccountGroup('Kavita', [
                     ListTile(
                       leading: const WpGlyph(Icons.key),
                       title: Text(
                         snapshot.data?.kavita == null
-                            ? 'Link Kavita'
-                            : 'Update Kavita sign-in',
+                            ? context.words.kavitaConnect
+                            : context.words.kavitaReconnect,
                       ),
                       trailing: const WpGlyph(Icons.chevron_right),
                       onTap: () async {

@@ -43,6 +43,38 @@ struct Input {
     secret: String,
     #[serde(default)]
     label: Option<String>,
+    #[serde(default)]
+    username: Option<String>,
+}
+
+struct LibrarySignIn {
+    username: Option<String>,
+    secret: zeroize::Zeroizing<String>,
+}
+
+fn library_sign_in(username: Option<String>, secret: &str) -> Result<LibrarySignIn, Stop> {
+    let invalid = || Stop::Fail(Error::Failure("invalid_credential"));
+    let username = username.map(|name| utf16::trim(&name).to_owned());
+    let sound = match &username {
+        Some(name) => {
+            (1..=128).contains(&utf16::utf16_len(name))
+                && (1..=256).contains(&utf16::utf16_len(secret))
+                && !name.chars().any(utf16::is_iso_control)
+        }
+        None => utf16::utf16_len(utf16::trim(secret)) >= MIN_SECRET,
+    };
+    if !sound {
+        return Err(invalid());
+    }
+    let kept = if username.is_some() {
+        secret
+    } else {
+        utf16::trim(secret)
+    };
+    Ok(LibrarySignIn {
+        username,
+        secret: zeroize::Zeroizing::new(kept.to_owned()),
+    })
 }
 
 async fn principal<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<String, Stop> {
@@ -89,12 +121,12 @@ pub(super) async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call, kind: 
             .ok_or(Stop::Fail(Error::Failure("credential_slot_not_found")))?;
         let input: Input = super::object(call, MAX_BODY, "invalid_credential").await?;
         let (secret, label) = (zeroize::Zeroizing::new(input.secret), input.label);
-        if utf16::utf16_len(utf16::trim(&secret)) < MIN_SECRET {
-            return Err(Stop::Fail(Error::Failure("invalid_credential")));
-        }
         if slot == vault::KAVITA {
-            let key = zeroize::Zeroizing::new(utf16::trim(&secret).to_owned());
-            return Ok(ok(&relink_kavita(api, &call.parts, key).await?));
+            let sent = library_sign_in(input.username, &secret)?;
+            return Ok(ok(&relink_kavita(api, &call.parts, sent).await?));
+        }
+        if input.username.is_some() || utf16::utf16_len(utf16::trim(&secret)) < MIN_SECRET {
+            return Err(Stop::Fail(Error::Failure("invalid_credential")));
         }
         S::AccountsVault::checked(slot, &secret, label.as_deref())?;
         let aead = api.aead().ok_or(Stop::Fail(Error::Failure("reader_unavailable")))?;
@@ -130,10 +162,17 @@ fn status_of<S: Services>(
         .ok_or(Error::Internal(wordperch_core::thrown::NO_MATCH))
 }
 
+fn not_connected(refused: &wordperch_kavita_api::Failure) -> Stop {
+    match refused.0 {
+        "upstream_key_rejected" | "upstream_credentials_rejected" => Stop::Fail(Error::Failure("invalid_credential")),
+        code => Stop::Reply(library_failure(code)),
+    }
+}
+
 async fn relink_kavita<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
-    key: zeroize::Zeroizing<String>,
+    sent: LibrarySignIn,
 ) -> Result<vault::Status, Stop> {
     let token = token(api, parts, false).await?;
     let (grant, connection, base) = api
@@ -150,13 +189,16 @@ async fn relink_kavita<S: Services>(
     let client = base
         .and_then(|b| api.kavita(&b))
         .ok_or_else(crate::api::served::unavailable)?;
-    let account = match client.account(&key).await {
-        Ok(account) => account,
-        Err(wordperch_kavita_api::Failure("upstream_key_rejected")) => {
-            return Err(Stop::Fail(Error::Failure("invalid_credential")));
-        }
-        Err(refused) => return Err(Stop::Reply(library_failure(refused.0))),
+    let key = match sent.username {
+        Some(username) => zeroize::Zeroizing::new(
+            client
+                .login(&username, &sent.secret)
+                .await
+                .map_err(|e| not_connected(&e))?,
+        ),
+        None => sent.secret,
     };
+    let account = client.account(&key).await.map_err(|e| not_connected(&e))?;
     let aead = api.aead().ok_or(Stop::Fail(Error::Failure("reader_unavailable")))?;
     Ok(api
         .db(move |store| {

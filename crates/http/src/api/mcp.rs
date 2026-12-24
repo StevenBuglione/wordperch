@@ -1,7 +1,6 @@
 mod tools;
 
 use std::sync::Arc;
-use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_mcp_api::json::JsonCalls as _;
 use wordperch_mcp_api::rpc::Rpc as _;
@@ -17,12 +16,14 @@ use wordperch_mcp_api::rpc;
 use wordperch_mcp_api::rpc::{Caller, Outcome, Reply};
 use wordperch_mcp_api::tokens::AgentAccess;
 use wordperch_mcp_api::turn::TurnGrant;
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::now;
 
 use super::Api;
 use super::account::{Private, Stop, finish};
 use super::support::private;
 use crate::Services;
+use crate::api::access::person_may;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -171,7 +172,7 @@ async fn agent_access<S: Services>(api: &Arc<Api<S>>, token: &str) -> Result<Opt
         .db(move |store| {
             store.write(|tx| match S::AccountsReader::active_connection(tx)? {
                 Some(connection) => S::McpTokens::authenticate(tx, &token, &connection, now(), |principal| {
-                    Ok(S::AccountsPermissions::read(tx, principal)?.intelligence)
+                    person_may::<S>(tx, principal, Through::Agent, Permission::UseAi)
                 }),
                 None => Ok(None),
             })

@@ -19,7 +19,7 @@ class Editor(Device):
         self.book = book
         self.shots = NATIVE / "editor" / form
         self.shots.mkdir(parents=True, exist_ok=True)
-        _, self.reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, self.reader = wp.sign_in()
 
     def capture(self, step):
         (self.shots / (step + ".png")).write_bytes(self.adb("exec-out", "screencap", "-p"))
@@ -34,9 +34,7 @@ class Editor(Device):
         self.launch()
         self.tap("Server address", r"(?s).*Server address.*")
         self.enter(self.wp.origin)
-        self.tap("Use a Kavita API key")
-        self.tap("Kavita API key")
-        self.enter("synthetic-reader")
+        self.sign_in()
         self.tap("Start reading")
         self.path = [self.tap(label) for label in ("Notebook", "New note", "The Lantern")]
         self.wait("Save")

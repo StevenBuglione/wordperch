@@ -17,6 +17,7 @@ use super::catalog::reader;
 use super::reading::private_no_content;
 use super::tv::href_fits;
 use crate::Services;
+use crate::api::access::Token;
 use wordperch_core::reading::shared::is_uuid;
 
 #[derive(Debug, Clone)]
@@ -76,7 +77,7 @@ fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_reading_batch"))
 }
 
-async fn cookie<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
+async fn cookie<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Option<Token>, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }

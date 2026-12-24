@@ -175,7 +175,7 @@ def run(engine, preset, runs, books):
     for index in range(runs):
         # Use a separate server, browser and HTTP cache each time.
         with reading_server(separate_libraries=True, series=books) as (wp, _):
-            _, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, cookie = wp.sign_in()
             filled(wp, cookie, books)
             key, value = cookie.split("=", 1)
             with engine.launch(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),

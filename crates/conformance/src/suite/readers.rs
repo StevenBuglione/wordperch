@@ -21,8 +21,8 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: permissions,
         },
         Scenario {
-            name: "admin: the email a reader signs in with",
-            run: sign_in_email,
+            name: "admin: a reader's provider account can be unlinked",
+            run: provider_link,
         },
     ]
 }
@@ -205,69 +205,7 @@ fn unlinking(cx: &Context<'_>, owner: As<'_>, reader: &str) -> anyhow::Result<()
     Ok(())
 }
 
-fn sign_in_email(cx: &Context<'_>) -> anyhow::Result<()> {
+fn provider_link(cx: &Context<'_>) -> anyhow::Result<()> {
     let cookie = cx.owner_cookie();
-    let owner = As::Cookie(&cookie);
-    let reader = reader_id(cx)?;
-    let page = format!("/api/v2/admin/readers/{reader}/sign-in");
-    let named = json!({"email": "  Reader.Five@Example.TEST "});
-    let elsewhere = cx.client.send(Method::PUT, owner, &page, Some(&named), &[ELSEWHERE])?;
-    refused(&elsewhere, 403, "untrusted_origin")?;
-    refused(
-        &send(cx, Method::PUT, cx.reader(), &page, Some(&named))?,
-        403,
-        "owner_required",
-    )?;
-    refused(
-        &send(
-            cx,
-            Method::PUT,
-            owner,
-            "/api/v2/admin/readers/nobody/sign-in",
-            Some(&named),
-        )?,
-        404,
-        "provider_reader_not_found",
-    )?;
-    let plain = cx
-        .client
-        .send_payload(Method::PUT, owner, &page, Payload::Raw("text/plain", b"{}"), &[])?;
-    coded(&plain, 415)?;
-    for invalid in ["not-an-email", "two@@example.test", "a@b"] {
-        let reply = send(cx, Method::PUT, owner, &page, Some(&json!({ "email": invalid })))?;
-        refused(&reply, 422, "invalid_email").with_context(|| invalid.to_owned())?;
-    }
-    refused(
-        &send(
-            cx,
-            Method::PUT,
-            owner,
-            &format!("/api/v2/admin/readers/{UNKNOWN}/sign-in"),
-            Some(&named),
-        )?,
-        404,
-        "provider_reader_not_found",
-    )?;
-    let set = send(cx, Method::PUT, owner, &page, Some(&named))?.expect(200)?;
-    let email = set.json()?.at("signInEmail").clone();
-    ensure!(email.is_string(), "no email kept: {}", set.json()?);
-
-    if let Some(other) = cx.state.get("other") {
-        let other = text(
-            cx.client.get(As::Cookie(&other), "/api/v2/me")?.expect(200)?.json()?,
-            "id",
-        )?;
-        let theirs = format!("/api/v2/admin/readers/{other}/sign-in");
-        let taken = send(cx, Method::PUT, owner, &theirs, Some(&json!({ "email": email })))?;
-        refused(&taken, 409, "email_in_use")?;
-    }
-
-    unlinking(cx, owner, &reader)?;
-
-    let blank = send(cx, Method::PUT, owner, &page, Some(&json!({"email": "   "})))?.expect(200)?;
-    ensure!(blank.json()?.at("signInEmail").is_null(), "{}", blank.json()?);
-    send(cx, Method::PUT, owner, &page, Some(&named))?.expect(200)?;
-    let none = send(cx, Method::PUT, owner, &page, Some(&json!({})))?.expect(200)?;
-    ensure!(none.json()?.at("signInEmail").is_null(), "{}", none.json()?);
-    Ok(())
+    unlinking(cx, As::Cookie(&cookie), &reader_id(cx)?)
 }

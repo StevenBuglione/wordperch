@@ -2,27 +2,17 @@ use anyhow::{Context as _, ensure};
 use serde_json::json;
 
 use super::{
-    Cookie, Provider, READER_EMAIL, READER_GROUP, START, callback, logout, now, pending, reader_cookie, reader_id,
-    sign_in, start,
+    Cookie, Provider, READER_EMAIL, READER_GROUP, START, callback, link, logout, nobody_signed_in, now, pending,
+    reader_cookie, reader_id, sign_in, start,
 };
 use crate::client::As;
 use crate::json::Lookup as _;
 use crate::suite::{Context, coded, text};
 
-pub(super) fn email_link(cx: &Context<'_>) -> anyhow::Result<()> {
+pub(super) fn only_linked(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(p) = Provider::of(cx)? else { return Ok(()) };
     let reader = reader_id(cx)?;
     ensure!(coded(&cx.client.get(As::Nobody, &format!("{START}?intent=elsewhere"))?, 400)? == "invalid_oidc_intent");
-    let named = cx
-        .client
-        .put(
-            As::Cookie(&cx.owner_cookie()),
-            &format!("/api/v2/admin/readers/{reader}/sign-in"),
-            &json!({"email": READER_EMAIL}),
-        )?
-        .expect(200)?;
-    ensure!(named.json()?.at("signInEmail") == READER_EMAIL);
-
     p.user(
         "conformance-reader",
         Some(&READER_EMAIL.to_uppercase()),
@@ -47,8 +37,16 @@ pub(super) fn email_link(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     let target = p.authorize(cx, &started)?;
     let (outcome, reply) = callback(cx, &target, Some(&started.binding))?;
-    ensure!(outcome == "signed_in", "the sign-in ended with {outcome}");
+    ensure!(
+        outcome == "oidc_not_linked",
+        "an identity nobody linked ended with {outcome}"
+    );
+    nobody_signed_in(&reply)?;
     ensure!(pending(cx, nonce)?.is_none(), "the pending sign-in stayed");
+
+    link(cx, &p)?;
+    let (outcome, reply) = sign_in(cx, &p, As::Nobody, false)?;
+    ensure!(outcome == "signed_in", "the sign-in ended with {outcome}");
     ensure!(
         Cookie::of(&reply, "wordperch-owner").is_none(),
         "a reader was made the owner"
@@ -90,37 +88,35 @@ pub(super) fn email_link(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub(super) fn owner_group(cx: &Context<'_>) -> anyhow::Result<()> {
+pub(super) fn administrators(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(p) = Provider::of(cx)? else { return Ok(()) };
-    let sid = "conformance-owner-session-1";
-    p.user(
-        "conformance-owner",
-        Some("conformance-owner@example.test"),
-        &[p.oidc.admin_group.as_str(), "someone-else"],
-        sid,
-    )?;
+    let administrator = |sub: &str, sid: &str| {
+        p.user(
+            sub,
+            Some("conformance-owner@example.test"),
+            &[p.oidc.admin_group.as_str(), "someone-else"],
+            sid,
+        )
+    };
+    administrator("conformance-owner", "conformance-owner-session-1")?;
     let (outcome, reply) = sign_in(cx, &p, As::Nobody, false)?;
-    ensure!(outcome == "owner_signed_in", "the sign-in ended with {outcome}");
-    ensure!(
-        Cookie::of(&reply, "wordperch-reader").is_none(),
-        "an unlinked account got a reader session"
-    );
-    let cookie = Cookie::of(&reply, "wordperch-owner").context("no owner cookie")?;
-    cookie.has(
-        "wordperch-owner",
-        &["Max-Age=28800", "Path=/", "HttpOnly", "SameSite=Strict"],
-    )?;
-    let owner = format!("wordperch-owner={}", cookie.token()?);
-    let me = cx.client.get(As::Cookie(&owner), "/api/v2/me")?.expect(200)?;
-    ensure!(me.json()?.at("role") == "instance_administrator", "me: {}", me.json()?);
-    cx.client
-        .get(As::Cookie(&owner), "/api/v2/admin/sign-in")?
-        .expect(200)?;
+    ensure!(outcome == "oidc_not_linked", "the sign-in ended with {outcome}");
+    nobody_signed_in(&reply)?;
 
-    logout(cx, &p.logout_token(None, Some(sid), "conformance-owner-group")?)?;
-    coded(&cx.client.get(As::Cookie(&owner), "/api/v2/admin/sign-in")?, 403)?;
-    cx.client
-        .get(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/sign-in")?
-        .expect(200)?;
+    administrator("conformance-reader", "conformance-owner-session-2")?;
+    let (outcome, reply) = sign_in(cx, &p, As::Nobody, false)?;
+    ensure!(outcome == "signed_in", "the linked sign-in ended with {outcome}");
+    ensure!(
+        Cookie::of(&reply, "wordperch-owner").is_none(),
+        "an administrator's identity opened the server"
+    );
+    let reader = reader_cookie(&reply)?;
+    let me = cx.client.get(As::Cookie(&reader), "/api/v2/me")?.expect(200)?;
+    ensure!(me.json()?.at("role") == "reader", "me: {}", me.json()?);
+    coded(&cx.client.get(As::Cookie(&reader), "/api/v2/admin/sign-in")?, 403)?;
+
+    let ended = p.logout_token(None, Some("conformance-owner-session-2"), "conformance-administrators")?;
+    logout(cx, &ended)?;
+    coded(&cx.client.get(As::Cookie(&reader), "/api/v2/me")?, 401)?;
     Ok(())
 }

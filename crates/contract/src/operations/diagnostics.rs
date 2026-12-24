@@ -1,4 +1,6 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
@@ -13,7 +15,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "What this server has recorded for the account and its devices, and whether development mode is on. Everything stays on this server.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -37,7 +39,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Deletes everything recorded for the account and its devices. Development mode stays as it is.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: None,
                 responses: &[reply("204", "Deleted", &[]), error("401"), error("403"), error("503")],
@@ -55,7 +57,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "Takes a device's queued errors, crashes and timings. The server knows the device by its sign-in, never by what the batch says. At most 256 KB and 200 entries in a batch, six batches a minute and 5,000 entries a day for each device. A batch that is refused is dropped, not sent again; one that got no answer is kept and sent again with the same id.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -94,7 +96,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "Takes a paired TV's queued errors, crashes and timings, with reportDiagnostics's limits.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -134,7 +136,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Turns development mode on for the account, on every device it uses, for 24 hours from now. While it is on, the server also records what the account searches, asks, reads through the AI and is told, without secrets. No other account is touched.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -159,7 +161,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Turns development mode off. With delete=true, everything it recorded for the account goes too.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
                     name: "delete",
                     location: Location::Query,
@@ -198,7 +200,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "The account's own records as one file, with what development mode recorded. It holds reading content when development mode was used.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -227,7 +229,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "The recent problems of the server and of every device, where the time goes, and whether records are sent to the owner's collector. It holds no reading content.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -252,7 +254,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Deletes every record this server holds, from every device and in development mode too.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[reply("204", "Deleted", &[]), error("401"), error("403"), error("503")],
@@ -277,7 +279,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "What someone fixing a problem needs: its codes, the versions, the places in the code and what everyday records hold from just before. It holds no reading content.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[
@@ -307,7 +309,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "The server's records as one file to share, with readers and devices numbered instead of named. It holds no reading content.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[
@@ -337,7 +339,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Sends the everyday records on to the owner's own OpenTelemetry collector from now on. Development mode's records are never sent.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -367,7 +369,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "removeTelemetryCollector",
                 summary: None,
                 description: Some("Stops sending records to the collector."),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[

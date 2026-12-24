@@ -1,4 +1,7 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error,
+    reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -12,7 +15,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "Background AI work (Prepare books, Home edition) running and recent, and how many reader tasks are running. Never a reader's question or book.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[
@@ -39,7 +42,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "cancelAdminAiTask",
             summary: Some("Stops a background AI task."),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -74,7 +77,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "adminFeedback",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
             parameters: &[],
             body: None,
             responses: &[
@@ -100,7 +103,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "adminMarkFeedback",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -139,7 +142,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Books that may be one work in several libraries (#187): copies that joined another library's work by themselves, likely pairs strongest first, and every decision. The owner only.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[],
             body: None,
             responses: &[
@@ -185,7 +188,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Splits a copy that joined this work by itself into a work of its own, and records the two as different books. Reading stays with the work it was done on.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[],
             body: None,
             responses: &[
@@ -214,7 +217,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "decideDifferentWorks",
             summary: None,
             description: Some("Groups two works when same is true. Otherwise records that they are different books."),
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -264,7 +267,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Takes back the decision about two works, so the pair may be suggested again. Copies stay where they are.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[],
             body: None,
             responses: &[
@@ -285,7 +288,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "postAdminFeedbackIdReply",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -323,7 +326,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "getAdminCuratorGrants",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManagePeople),
             parameters: &[],
             body: None,
             responses: &[
@@ -351,7 +354,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "putAdminCuratorGrantsId",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManagePeople),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -393,7 +396,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "getAdminMetadataJobs",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[],
             body: None,
             responses: &[
@@ -421,7 +424,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "postAdminMetadataJobsIdCancel",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -457,7 +460,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "postAdminMetadataJobsIdRetry",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,

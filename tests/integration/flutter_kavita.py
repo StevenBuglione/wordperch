@@ -14,7 +14,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/dev"))
 import sealed_tests  # noqa: E402  Keep credentials and personal services outside the fixture.
-from flutter_reader import accessible, button, click, expect, focus_field, sync_playwright, use_key  # noqa: E402
+from flutter_reader import accessible, button, click, expect, sign_in, sync_playwright  # noqa: E402
 
 
 @contextmanager
@@ -45,7 +45,7 @@ def sample():
                     time.sleep(.25)
                 origin = f"http://127.0.0.1:{port}"
                 assert data["server"] == origin and len(data["books"]) == 10
-                yield origin, (info.parent / "reader.key").read_text()
+                yield origin, json.loads((info.parent / "reader.json").read_text())
             finally:
                 if proc.poll() is None:
                     proc.send_signal(signal.SIGINT)
@@ -53,24 +53,21 @@ def sample():
         assert status == 0 and not list(Path(folder).glob("run-*"))
 
 
-def open_sample(browser, origin, key):
+def open_sample(browser, origin, reader):
     page = browser.new_page(viewport={"width": 1194, "height": 834})
     page.set_default_timeout(15000)
     page.goto(origin + "/reader/")
     assert page.locator('meta[name=wordperch-flutter-reader]').count() == 1
     accessible(page)
-    use_key(page)
-    focus_field(page, page.get_by_role("textbox", name="Kavita API key"))
-    page.keyboard.type(key)
-    click(page, "Sign in")
+    sign_in(page, **reader)
     click(page, "Start reading")
     return page
 
 
 def verify():
-    with sample() as (origin, key), sync_playwright() as pw:
+    with sample() as (origin, reader), sync_playwright() as pw:
         with pw.chromium.launch() as browser:
-            page = open_sample(browser, origin, key)
+            page = open_sample(browser, origin, reader)
             click(page, "Start reading")
             expect(button(page, "Display")).to_be_visible(timeout=20000)
             page.keyboard.press("PageDown")
@@ -80,7 +77,7 @@ def verify():
             click(page, "Close book")
             expect(button(page, "Continue reading")).to_be_visible(timeout=12000)
         with pw.webkit.launch() as browser:
-            page = open_sample(browser, origin, key)
+            page = open_sample(browser, origin, reader)
             click(page, "Continue reading")
             # The book's title shows only once it loads (its series' first), and Home's first heading may be "Since
             # you last read": the bookmark set in Chromium is what shows the same book reopened.

@@ -155,6 +155,35 @@ fn a_recovery_code_needs_a_place_and_replaces_the_last() {
 }
 
 #[test]
+fn a_reader_who_moves_to_a_replaced_library_brings_a_place_along() {
+    let (_dir, store) = store();
+    let code = "a".repeat(43);
+    store
+        .write(|db| {
+            db.execute_batch(
+                "INSERT INTO library_copy VALUES('book','book','c1','1','1','origin',0,NULL);
+                 INSERT INTO library_connection(id, generation, base_url) VALUES('c2', 2, 'http://kavita.test');
+                 INSERT INTO library_series(id) VALUES('moved');
+                 INSERT INTO library_copy VALUES('moved','moved','c2','1','1','origin',0,NULL);
+                 INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES('new', 'moved', 'sha', 'wp-text-1');
+                 INSERT INTO reading_resource(edition_id, href, text, sha256) VALUES('new', 'one.xhtml', 'Call me Ishmael.', 'a');",
+            )?;
+            position::save(db, "ann", "ed", "operation-0000001", 0, &request(5))?;
+            position::export_recovery(db, "ann", "ed", &code, "op-1", NOW)?;
+            assert!(matches!(
+                position::preview_recovery(db, "ann", "new", &code, NOW),
+                Err(Error::Failure("checkpoint_recovery_invalid"))
+            ));
+            db.execute("UPDATE library_reader SET connection_id='c2' WHERE id='ann'", [])?;
+            let preview = position::preview_recovery(db, "ann", "new", &code, NOW)?;
+            assert_eq!((preview.source_generation, preview.offset), (1, 5));
+            assert_eq!(position::restore_recovery(db, "ann", "new", &code, NOW)?.offset, 5);
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
+#[test]
 fn offline_access_lasts_thirty_days_from_the_last_confirmation() {
     let (_dir, store) = store();
     store

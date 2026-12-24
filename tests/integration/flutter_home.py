@@ -95,7 +95,7 @@ def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
 def inspect(browser, folder, *, phone, details, library, reader, search, notebook, focus):
     errors = []
     with reading_server() as (wp, book):
-        _, session = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, session = wp.sign_in()
         name, value = session.split("=", 1)
         sizes = [(name, size) for name, size in SIZES.items()
                  if (name in {"phone", "small", "landscape"}) == phone]

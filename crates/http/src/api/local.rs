@@ -8,27 +8,26 @@ use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde::de::DeserializeOwned;
-use wordperch_accounts_api::identity::Identity as _;
-use wordperch_accounts_api::local::{Enrollment, Local as _};
+use wordperch_accounts_api::local::{Enrollment, Local as _, NewAccount};
 use wordperch_accounts_api::passkeys::{Ceremony, Passkeys as _};
 use wordperch_contract::types::{
-    AccountEnrollment, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode,
+    AccountEnrollment, AccountFinish, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode,
 };
 use wordperch_contract::types::{PasskeyChallenge, PasskeyFinish, PasskeyPassword};
 use wordperch_store::{Error, Store, now};
 use zeroize::Zeroizing;
 
-use super::Api;
-use super::admission::signed_in_reply;
-use super::sessions::reader_profile;
-use super::sign_in::{OWNER_COOKIE, READER_COOKIE};
-use super::support::{body, cookie, error, failure_after_private, header, private_json};
+use super::sessions::{reader_profile, signed_in_reply};
+use super::sign_in::READER_COOKIE;
+use super::support::{body, cookie, error, failure, failure_after_private, header, private_json};
+use super::{Api, access};
 use crate::Services;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Route {
     Invite,
     Enroll,
+    Finish,
     Login,
     Recover,
     Revoke,
@@ -104,6 +103,25 @@ fn input<T: DeserializeOwned>(bytes: &[u8]) -> wordperch_store::Result<T> {
     serde_json::from_slice(bytes).map_err(|_| Error::Failure("invalid_account_request"))
 }
 
+fn finish<S: Services>(
+    api: &Api<S>,
+    store: &Store,
+    request: &Submitted,
+    time: i64,
+) -> wordperch_store::Result<Response> {
+    let data: AccountFinish = input(&request.bytes)?;
+    let password = Zeroizing::new(data.password);
+    let token = request.reader.as_deref().ok_or(Error::Failure("sign_in_required"))?;
+    let account = NewAccount {
+        token,
+        username: &data.username,
+        password: &password,
+    };
+    let recovery_code = S::AccountsLocal::finish(store, account, time)?;
+    let answer = AccountRecoveryCode { recovery_code };
+    Ok(signed_in_reply(api, token, &answer, &request.origin))
+}
+
 fn execute<S: Services>(
     api: &Api<S>,
     store: &Store,
@@ -121,7 +139,7 @@ fn execute<S: Services>(
                 S::AccountsLocal::invite(
                     tx,
                     request.owner.as_deref(),
-                    &data.username,
+                    data.username.as_deref(),
                     data.reader_id.as_deref(),
                     time,
                 )
@@ -151,6 +169,7 @@ fn execute<S: Services>(
                 &request.origin,
             ))
         }
+        Route::Finish => finish(api, store, request, time),
         Route::Login => {
             let data: AccountLogin = input(bytes)?;
             let password = Zeroizing::new(data.password);
@@ -185,7 +204,10 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let Some(origin) = header(request.headers(), header::ORIGIN).filter(|o| api.trusted(Some(o))) else {
         return error(StatusCode::FORBIDDEN, "untrusted_origin");
     };
-    let owner = cookie(request.headers(), OWNER_COOKIE).map(str::to_owned);
+    let owner = match access::of_request(&request) {
+        Ok(admitted) => admitted.opened().map(str::to_owned),
+        Err(e) => return failure(&e),
+    };
     let reader = cookie(request.headers(), READER_COOKIE).map(str::to_owned);
     let sent = if matches!(route, Route::Revoke | Route::Passkey(Passkey::Challenge)) {
         Vec::new()
@@ -206,11 +228,14 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         reader,
         bytes: Zeroizing::new(sent),
     };
-    let key = api.installation_key();
     let handle = Arc::clone(api);
     let permit = if matches!(
         route,
-        Route::Login | Route::Recover | Route::Enroll | Route::Passkey(Passkey::Register | Passkey::Clear)
+        Route::Login
+            | Route::Recover
+            | Route::Enroll
+            | Route::Finish
+            | Route::Passkey(Passkey::Register | Passkey::Clear)
     ) {
         let Ok(permit) = Arc::clone(&api.password_slots).try_acquire_owned() else {
             return error(StatusCode::TOO_MANY_REQUESTS, "request_rate_limited");
@@ -221,11 +246,6 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     };
     api.db(move |store| {
         let _permit = permit;
-        if !matches!(route, Route::Revoke)
-            && !store.read(|db| S::AccountsIdentity::password_sign_in(db, &handle.config.identity, key.as_deref()))?
-        {
-            return Err(Error::Failure("permission_denied"));
-        }
         execute(&handle, store, &submitted, route)
     })
     .await

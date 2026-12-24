@@ -8,7 +8,7 @@ from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 from flutter_markup import BOOKS
-from flutter_reader import button, click, open_reader, reading_server, speed
+from flutter_reader import button, click, open_reader, reading_modes, reading_server, speed
 
 
 def numbered_chapters(folder):
@@ -41,7 +41,7 @@ def verify(engine):
             page.on("request", record)
             page.on("response", lambda response: replies.append(response)
                     if urlsplit(response.url).path.endswith("/chapters/complete") else None)
-            click(page, "Reading mode")
+            reading_modes(page)
             click(page, "Focus")
             speed(page, 350)
             click(page, "Display")

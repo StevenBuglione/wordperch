@@ -7,6 +7,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
 use wordperch_accounts_api::keys::Access;
+use wordperch_permissions_api::Scope;
 
 use super::Api;
 use super::support::{error, failure};
@@ -37,11 +38,6 @@ pub(super) async fn check<S: Services>(
     };
     let method = request.method().as_str().to_owned();
     let path = super::Respelled::path(&request).to_owned();
-    let below = match path.strip_prefix(api.base.as_str()) {
-        Some(rest) if !api.base.is_empty() && rest.starts_with('/') => rest,
-        _ => path.as_str(),
-    };
-    let scope = S::AccountsKeys::scope_for(&method, below);
     let t = token.clone();
     let checked = api
         .db(move |store| {
@@ -62,11 +58,6 @@ pub(super) async fn check<S: Services>(
         method,
         path,
     };
-    if !key.access.may(scope) {
-        let refusal = error(StatusCode::FORBIDDEN, "api_key_scope");
-        key.logged(api, refusal.status()).await;
-        return Err(refusal);
-    }
     request.extensions_mut().insert(key.clone());
     Ok((request, Some(key)))
 }
@@ -88,6 +79,14 @@ impl KeyUse {
         self.access.principal.clone()
     }
 
+    pub(super) fn scopes(&self) -> Vec<Scope> {
+        self.access
+            .scopes
+            .iter()
+            .filter_map(|scope| Scope::named(scope))
+            .collect()
+    }
+
     async fn logged<S: Services>(&self, api: &Arc<Api<S>>, status: StatusCode) {
         let (access, method, path) = (Arc::clone(&self.access), self.method.clone(), self.path.clone());
         let written = api
@@ -107,8 +106,8 @@ pub(super) fn of(parts: &Parts) -> Option<&KeyUse> {
     parts.extensions.get::<KeyUse>()
 }
 
-pub(super) fn owner_key(parts: &Parts) -> bool {
-    parts.extensions.get::<KeyUse>().is_some_and(|key| key.access.owner())
+pub(super) fn of_request(request: &Request) -> Option<&KeyUse> {
+    request.extensions().get::<KeyUse>()
 }
 
 pub(super) fn carried(parts: &Parts) -> bool {

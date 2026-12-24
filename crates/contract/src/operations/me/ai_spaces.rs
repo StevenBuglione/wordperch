@@ -1,5 +1,7 @@
 use super::NOT_ACCEPTABLE;
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 const BOOK: Parameter = Parameter {
@@ -31,7 +33,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "One book's page in a single read (#323): its chats, what they have settled, notes, highlights, cards due, and whether a recap or quiz exists.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[BOOK],
             body: None,
             responses: &[
@@ -62,7 +64,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "Forgets everything the chats about a book have settled. The chats stay; what they say so far is never learned from or read by another chat again.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[BOOK],
             body: None,
             responses: &[
@@ -85,7 +87,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "correctReaderAiKnown",
                 summary: Some("Puts an item in the reader's own words, which no chat changes."),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[ITEM],
                 body: Some(Body {
                     required: true,
@@ -121,7 +123,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     "Forgets an item. The question and answer it came from are never read by another chat, and their chat is never learned from again.",
                 ),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[ITEM],
                 body: None,
                 responses: &[

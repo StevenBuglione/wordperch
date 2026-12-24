@@ -15,7 +15,7 @@ def leave_details(page, width):
 def verify(engine, width, height):
     errors = []
     with reading_server(separate_libraries=True) as (wp, book), engine.launch() as browser:
-        _, other = wp.request("auth/kavita", body={"key": "synthetic-other"})
+        _, other = wp.join("other")
         page = open_reader(browser, wp.origin, width, height, errors)
         try:
             click(page, "Close book")

@@ -12,7 +12,7 @@ use wordperch_store::Error;
 use super::super::super::Api;
 use super::super::super::book::{in_edition, with_book_titled};
 use super::super::super::browse::{ShelfBook, own};
-use super::super::super::catalog::{Reader, scheduled};
+use super::super::super::catalog::{Reader, for_agent};
 use super::super::super::prepare::still;
 use super::{Fail, LISTED, failure, open_to_ai};
 use crate::Services;
@@ -33,7 +33,7 @@ fn told(shelf: &Shelf) -> Map<String, Value> {
 }
 
 pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess) -> Result<String, Fail> {
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = for_agent(api, &access.principal).await?;
     let listed = api
         .db(move |store| {
             store.read(|db| {
@@ -55,7 +55,7 @@ pub(super) async fn books<S: Services>(
 ) -> Result<String, Fail> {
     let id = args.required("shelf_id", 64)?;
     let skip = usize::try_from(args.int("offset", 0, 100_000)?.unwrap_or(0)).unwrap_or(0);
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = for_agent(api, &access.principal).await?;
     let found = own::listing(api, &reader, id, (skip, LISTED)).await?;
     let books: Vec<Value> = found
         .books
@@ -94,7 +94,7 @@ pub(super) async fn create<S: Services>(
     if !S::LibraryShelves::input_valid(&input) {
         return Err(failure("invalid_shelf"));
     }
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = for_agent(api, &access.principal).await?;
     let (access, connection) = (access.clone(), reader.connection.clone());
     let (shelf, created) = in_edition(api, &reader, move |db, principal, now| {
         let wanted = input.name.to_lowercase();
@@ -153,7 +153,7 @@ pub(super) async fn change<S: Services>(
     if !access.allow_changes {
         return Err(failure("agent_changes_off"));
     }
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = for_agent(api, &access.principal).await?;
     let title = with_book_titled(api, &reader, &book).await?;
     let (access, asker) = (access.clone(), reader.clone());
     let (shelf, book, changed) = in_edition(api, &reader, move |db, principal, now| {

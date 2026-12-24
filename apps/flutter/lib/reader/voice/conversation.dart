@@ -748,6 +748,10 @@ class Conversation extends ChangeNotifier implements StageFeed {
       case VoiceDenied(:final code):
         refusal = code;
         _lost(denied: true);
+      case VoiceDropped(:final code)
+          when code == 'permission_denied' || code == 'sign_in_required':
+        refusal = code;
+        _lost(denied: true);
       case VoiceEnded() || VoiceDropped():
         _lost();
       case VoiceStopped(:final answer):
