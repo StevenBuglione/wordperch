@@ -1,6 +1,15 @@
+use serde::Serialize;
 use wordperch_core::db::Db;
 use wordperch_library_provider_api::SeriesListing;
 use wordperch_library_provider_api::{AgeLimit, BookListing};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Arriving {
+    Loading,
+    Slow,
+    Failed,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyncState {

@@ -29,7 +29,7 @@ use wordperch_store::{Error, now};
 
 use super::Api;
 use super::account::{Stop, early, ok, token};
-use super::catalog::{Reader, Upstream, combined, reader};
+use super::catalog::{FirstSync, Reader, Upstream, arriving, combined, reader};
 use super::support::{error, query as param};
 use crate::Services;
 pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, authors};
@@ -225,15 +225,17 @@ async fn ready<S: Services>(api: &Arc<Api<S>>, reader: &Reader, age: Option<AgeL
         .await?)
 }
 
+pub(super) fn joined<K>(upstream: &Upstream<K>, reader: &Reader) -> bool {
+    !upstream.others.is_empty() || upstream.source.connection != reader.connection
+}
+
 pub(super) async fn view<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
 ) -> Result<(Upstream<S::KavitaClient>, View, bool), Stop> {
     let upstream = combined(api, reader).await?;
     let view = upstream.view();
-    let is_ready = !upstream.others.is_empty()
-        || upstream.source.connection != reader.connection
-        || ready(api, reader, upstream.age).await?;
+    let is_ready = joined(&upstream, reader) || ready(api, reader, upstream.age).await?;
     Ok((upstream, view, is_ready))
 }
 
@@ -316,6 +318,11 @@ async fn catalog_shelf<S: Services>(
     if !is_ready {
         return Ok(None);
     }
+    let first = if joined(&upstream, reader) {
+        arriving(api, &upstream).await?
+    } else {
+        FirstSync::default()
+    };
     let scope = ask.scope(bound, "catalog");
     let at = cursor.map(|c| decode(api, reader, &scope, c)).transpose()?;
     let (r, libraries, ask) = (reader.clone(), upstream.libraries.clone(), ask.clone());
@@ -333,7 +340,13 @@ async fn catalog_shelf<S: Services>(
         })
         .await?;
     let next_cursor = next.map(|n| encode(api, reader, &scope, &n)).transpose()?;
-    Ok(Some(Shelf { next_cursor, ..shelf }))
+    Ok(Some(Shelf {
+        next_cursor,
+        syncing: first.syncing,
+        arriving: first.arriving,
+        arriving_from: first.from,
+        ..shelf
+    }))
 }
 
 pub(in crate::api) async fn detail_reader<S: Services>(

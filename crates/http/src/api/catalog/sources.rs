@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use super::{Api, Arc, Reader, Services, Stop, Upstream, native, query, with_upstream};
+use super::{Api, Arc, Reach, Reader, Services, Stop, Upstream, native, query, with_upstream};
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::loans::Loans as _;
@@ -96,15 +96,22 @@ pub(in crate::api) async fn combined<S: Services>(
     let mut pending = tokio::task::JoinSet::new();
     for (index, source) in sources.into_iter().enumerate() {
         let state = Arc::clone(api);
-        pending.spawn(async move { (index, with_upstream(&state, &source).await) });
+        pending.spawn(async move {
+            let access = with_upstream(&state, &source).await;
+            (index, source.connection, access)
+        });
     }
     let mut accessible = Vec::new();
+    let mut missed = Vec::new();
     let mut reason = super::super::served::unavailable();
     while let Some(result) = pending.join_next().await {
-        let (index, access) = result.map_err(|_| super::super::served::unavailable())?;
+        let (index, connection, access) = result.map_err(|_| super::super::served::unavailable())?;
         match access {
             Ok(upstream) => accessible.push((index, upstream)),
-            Err(stop @ Stop::Library(_)) => reason = stop,
+            Err(stop @ Stop::Library(code)) => {
+                missed.extend(Reach::missing(code).map(|reach| (connection, reach)));
+                reason = stop;
+            }
             Err(stop) => return Err(stop),
         }
     }
@@ -112,6 +119,7 @@ pub(in crate::api) async fn combined<S: Services>(
     let mut usable = accessible.into_iter().map(|(_, access)| access);
     let mut first = usable.next().ok_or(reason)?;
     first.others = first.view().sources;
+    first.missed = missed;
     for access in usable {
         first.others.extend(access.view().sources);
         first.can_download |= access.can_download && !access.libraries.is_empty();
