@@ -1,3 +1,6 @@
+@Tags(['impeller'])
+library;
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -71,7 +74,7 @@ void main() {
             '$out/linux-${route.name}-${fade ? 'fade-' : ''}${pale ? 'day' : 'night'}.png',
           ).writeAsBytesSync(bytes!.buffer.asUint8List());
         }
-      }, skip: !ui.ImageFilter.isShaderFilterSupported);
+      });
     }
   }
 }

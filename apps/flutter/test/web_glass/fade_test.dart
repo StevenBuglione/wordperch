@@ -1,5 +1,7 @@
+@Tags(['impeller'])
+library;
+
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -72,5 +74,5 @@ void main() {
       most = math.max(most, (direct[i] - strip[i]).abs());
     }
     expect(most, lessThan(4));
-  }, skip: !ui.ImageFilter.isShaderFilterSupported);
+  });
 }

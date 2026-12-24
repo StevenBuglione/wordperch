@@ -1,3 +1,6 @@
+@Tags(['impeller'])
+library;
+
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -112,6 +115,6 @@ void main() {
       }
       debugPrint('NESTED $name: most $most, over 8: $over');
       expect(over, lessThan(6000));
-    }, skip: !ui.ImageFilter.isShaderFilterSupported);
+    });
   }
 }

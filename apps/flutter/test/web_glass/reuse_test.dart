@@ -1,3 +1,6 @@
+@Tags(['impeller'])
+library;
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -110,8 +113,6 @@ void main() {
     );
   }
 
-  final skip = !ui.ImageFilter.isShaderFilterSupported;
-
   testWidgets('a change above the glass keeps every backdrop', (tester) async {
     await open(tester);
     for (final color in [blue, red, blue]) {
@@ -119,7 +120,7 @@ void main() {
       await tester.pump();
     }
     expect(StripLayer.taken, 0);
-  }, skip: skip);
+  });
 
   testWidgets('a change deep in the page reaches both panes', (tester) async {
     await open(tester);
@@ -133,7 +134,7 @@ void main() {
       final after = await middle(tester, y);
       expect(after.b, greaterThan(after.r));
     }
-  }, skip: skip);
+  });
 
   testWidgets('scrolling reaches both panes', (tester) async {
     await open(tester);
@@ -144,7 +145,7 @@ void main() {
       final after = await middle(tester, y);
       expect(after.g, greaterThan(after.r));
     }
-  }, skip: skip);
+  });
 
   testWidgets('moving the chosen mark redraws glass over a still page', (
     tester,
@@ -186,7 +187,7 @@ void main() {
     await tester.pump();
     expect(StripLayer.taken, 0);
     expect(await middle(tester, 130), isNot(apart));
-  }, skip: skip);
+  });
 
   testWidgets('closing the page releases every picture', (tester) async {
     var images = 0;
@@ -204,5 +205,5 @@ void main() {
     expect(images, 4);
     await tester.pumpWidget(const SizedBox());
     expect(images, 0);
-  }, skip: skip);
+  });
 }
