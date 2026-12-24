@@ -82,14 +82,10 @@ class VoiceDesk {
   VoiceAgents offer;
   bool switches = true;
 
-  static Future<VoiceDesk?> open(Api api, String reader) async {
+  static Future<VoiceDesk> open(Api api, String reader) async {
     final desk = VoiceDesk(api, reader, const VoiceAgents(agents: []));
-    try {
-      await desk.refresh();
-    } on Object catch (_) {
-      return null;
-    }
-    return desk.offer.offered ? desk : null;
+    await desk.refresh();
+    return desk;
   }
 
   Future<VoiceAgents> turn({required bool on}) async {

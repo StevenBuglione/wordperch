@@ -42,7 +42,11 @@ class SampleReplies extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path.substring('/api/v2/'.length);
     final reply = replies['${request.method} $path'] ?? replies[path];
-    final answer = reply is http.Response? Function() ? reply() : null;
+    final answer = switch (reply) {
+      final http.Response? Function() now => now(),
+      final Future<http.Response> Function() later => await later(),
+      _ => null,
+    };
     if (answer != null) {
       return http.StreamedResponse(
         Stream.value(answer.bodyBytes),

@@ -92,6 +92,9 @@ class LiveTalk extends ChangeNotifier
   final _past = <VoiceLine>[];
   Conversation? talk;
   VoiceDesk? voices;
+  VoiceAgents? _answer;
+  late Future<void> _search;
+  bool _missed = false;
   CatalogBook? book;
   OverlayEntry? _entry;
   Conversation Function(VoiceAgentInfo, VoiceDeeds?)? _create;
@@ -225,12 +228,51 @@ class LiveTalk extends ChangeNotifier
 
   String? stopped(ReaderStrings w) => lost ? talk?.stopped(w) : null;
 
-  Future<void> findVoices() async {
-    final found = await voiceDesk(desk.session);
-    if (_closed || found == null) return;
-    voices = found;
+  Future<void> findVoices() => _search = _findVoices();
+
+  Future<void> _findVoices() async {
+    final VoiceDesk? found;
+    try {
+      found = await openVoices(desk.session);
+    } on Object catch (_) {
+      if (_closed) return;
+      _missed = true;
+      notifyListeners();
+      return;
+    }
+    if (_closed) return;
+    _missed = false;
+    _answer = found?.offer ?? const VoiceAgents(agents: []);
+    if (found != null && found.offer.offered) {
+      voices = found;
+      unawaited(found.standBy());
+    }
     notifyListeners();
-    unawaited(found.standBy());
+  }
+
+  bool get mayTalk => ready || !desk.offline && _answer == null;
+
+  Future<bool> settled({Duration atMost = const Duration(seconds: 4)}) async {
+    if (_missed && !ready) {
+      _missed = false;
+      unawaited(findVoices());
+    }
+    await _search.timeout(atMost, onTimeout: () {});
+    return ready;
+  }
+
+  String whyNot(ReaderStrings w) {
+    final offer = voices?.offer ?? _answer;
+    if (offer == null) return w.talkUnsure;
+    if (offer.off == true) return w.talkTurnedOff;
+    if (offer.agents.isEmpty) return w.talkNoAgents;
+    for (final agent in offer.agents) {
+      if (agent.connectable) {
+        return w.talkNeedsAccount(agent.provider ?? agent.name_);
+      }
+    }
+    return offer.agents.map((agent) => agent.reason).nonNulls.firstOrNull ??
+        w.talkUnready;
   }
 
   void _offered() {

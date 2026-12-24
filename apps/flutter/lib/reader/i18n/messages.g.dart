@@ -5742,6 +5742,9 @@ class ReaderStrings {
   String get talkThisServer => _language == 'es' ? "En este servidor" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ţĥîš šéŕʋéŕ ŏñé⟧" : "On this server";
   String get talkTitle => _language == 'es' ? "Hablar sobre tu libro" : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ åƀöûţ ýöûŕ ƀööķ ŏñé ţŵ⟧" : "Talk about your book";
   String get talkTurnOnNote => _language == 'es' ? "Desactivada hasta que aceptes" : kDebugMode && _language == 'en-XA' ? "⟦Öƒƒ ûñţîļ ýöû åĝŕéé ŏñé ţŵ⟧" : "Off until you agree";
+  String get talkTurnedOff => _language == 'es' ? "Hablar está desactivado en tus ajustes." : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ îš ţûŕñéđ öƒƒ îñ ýöûŕ šéţţîñĝš. ŏñé ţŵŏ ţĥŕ⟧" : "Talk is turned off in your settings.";
+  String get talkUnready => _language == 'es' ? "Hablar no está disponible en este momento." : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ îšñ’ţ åʋåîļåƀļé ŕîĝĥţ ñöŵ. ŏñé ţŵŏ ţ⟧" : "Talk isn’t available right now.";
+  String get talkUnsure => _language == 'es' ? "No se pudo contactar con tu servidor para iniciar Hablar. Inténtalo de nuevo en un momento." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ ŕéåçĥ ýöûŕ šéŕʋéŕ ţö šţåŕţ Ţåļķ. Ţŕý åĝåîñ îñ å ɱöɱéñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Couldn’t reach your server to start Talk. Try again in a moment.";
   String get talkVoice => _language == 'es' ? "Voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé ŏñ⟧" : "Voice";
   String get thinkingAChapterDoing => _language == 'es' ? "Leyendo un capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ å çĥåþţéŕ ŏñé ţ⟧" : "Reading a chapter";
   String get thinkingAChapterDone => _language == 'es' ? "Leyó un capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ å çĥåþţéŕ ŏñé⟧" : "Read a chapter";
