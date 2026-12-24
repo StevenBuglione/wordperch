@@ -207,6 +207,6 @@ A setup that isn't finished ends with status 8.
 - [`crates/manager`](../../../crates/manager): the work. It prints nothing, reads no terminal and never exits. `tests/manager.rs` in the architecture crate keeps it that way. Everything outside the installation's folder goes through its `Host` trait: systemd, the server's commands and the readiness check. Tests run every step against a stand-in host with real databases.
 - [`crates/manager-cli`](../../../crates/manager-cli): the `wordperch-manager` program: arguments, words and exit statuses.
 
-`tests/integration/server_manager.py` runs real bundles in virtual machines made from the distributions' own cloud images, with no internet and no administrator rights. It kills the update service and cuts the power at each step of an update. On December 23, 2026 it passed on Debian 12, Ubuntu 24.04 and Fedora 45, all x86-64.
+`tests/integration/server_manager.py` runs real bundles in virtual machines made from the distributions' own cloud images, with no internet and no administrator rights. It kills the update service and cuts the power at each step of an update, breaks the server in the ways `doctor` knows, and runs `setup` from nothing. On December 24, 2026 all of it passed on Debian 12, Ubuntu 24.04 and Fedora 45, all x86-64.
 
 The library installs from a file on this computer. Releases from GitHub ([#347](https://github.com/StevenBuglione/wordperch/issues/347)) will fetch that file first, and everything after it is the same.
