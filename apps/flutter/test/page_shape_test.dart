@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/domain/hyphen_rules.dart';
 import 'package:wordperch_playground/reader/chapter_style.dart';
 import 'package:wordperch_playground/reader/page_shape.dart';
 import 'package:wordperch_playground/reader/paragraph_run.dart';
@@ -81,5 +82,80 @@ void main() {
         }
       });
     }
+  }
+
+  for (final justify in const [false, true]) {
+    test('no line is wider than the column, justified: $justify', () {
+      const column = 322.0;
+      for (var step = 10; step <= 60; step++) {
+        final scaler = TextScaler.linear(step / 20);
+        final shape = PageShape(
+          source: _source,
+          style: const TextStyle(
+            fontFamily: 'Newsreader',
+            fontSize: 21,
+            height: 1.38,
+            leadingDistribution: TextLeadingDistribution.even,
+          ),
+          scaler: scaler,
+          width: column,
+          spacing: (
+            gap: 0,
+            indent: 1.42,
+            dropCaps: false,
+            hyphens: true,
+            justify: justify,
+          ),
+          language: HyphenLanguage.of(_source),
+          markup: ChapterStyle(_source, const [
+            {'kind': 'heading', 'level': 1, 'start': 0, 'end': 12},
+          ]),
+        );
+        final run = ParagraphRun.shaped(
+          shape,
+          0,
+          _source.length,
+          hyphens: shape.hyphens(0, _source.length),
+        );
+        final painter = TextPainter(
+          text: run.span,
+          textAlign: justify ? TextAlign.justify : TextAlign.start,
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+        )..layout(maxWidth: column);
+        final shown = painter.plainText;
+        for (var i = 0; i < shown.length; i++) {
+          if (shown[i].trim().isEmpty) continue;
+          for (final box in painter.getBoxesForSelection(
+            TextSelection(baseOffset: i, extentOffset: i + 1),
+          )) {
+            expect(
+              box.right,
+              lessThanOrEqualTo(column + .5),
+              reason: 'size ${step / 20}, "${shown.substring(i)}"',
+            );
+            expect(box.left, greaterThanOrEqualTo(-.5));
+          }
+        }
+        final whole = shown.contains('The Crossing');
+        final titles = step > 50
+            ? const <String>[]
+            : whole
+            ? const ['The Crossing']
+            : const ['The', 'Crossing'];
+        for (final part in titles) {
+          final at = shown.indexOf(part);
+          final boxes = painter.getBoxesForSelection(
+            TextSelection(baseOffset: at, extentOffset: at + part.length),
+          );
+          expect(
+            (boxes.first.left + boxes.last.right) / 2,
+            closeTo(column / 2, 1.5),
+            reason: '$part at ${step / 20}',
+          );
+        }
+        painter.dispose();
+      }
+    });
   }
 }
