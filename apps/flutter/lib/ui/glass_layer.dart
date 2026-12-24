@@ -90,6 +90,8 @@ abstract class BackdropShaderLayer extends StripLayer {
 
   Rect? get window => null;
   List<Object?> get described;
+  List<(RSuperellipse, double)> get soft => const [];
+  static bool get blursItself => StripLayer.used;
   void write(ui.FragmentShader shader, ScreenPlace screen);
 
   @override
@@ -183,6 +185,7 @@ abstract class BackdropShaderLayer extends StripLayer {
       area: seen,
       shader: _shader,
       described: described,
+      soft: soft,
       write: (corner) => write(_shader, ScreenPlace(screen, corner, scale)),
     );
   }
@@ -205,6 +208,14 @@ class BentGlassLayer extends BackdropShaderLayer {
 
   @override
   List<Object?> get described => [look, shapes, origin, melt, touch];
+
+  @override
+  List<(RSuperellipse, double)> get soft => [
+    for (final shape in shapes)
+      if (GlassLook.before(shape.tone?.blur ?? 0) * shape.presence
+          case final blur when blur >= .5)
+        (shape.outline(origin), blur),
+  ];
 
   static double tapsFor(double blur) =>
       (12 + 8 * blur).clamp(1, 64).roundToDouble();

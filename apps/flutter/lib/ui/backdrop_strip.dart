@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -9,7 +10,7 @@ abstract class StripLayer extends ContainerLayer {
   static bool _taking = false;
 
   ui.Picture? _painted;
-  ui.Image? _behind;
+  ui.Image? _behind, _softened;
   List<ui.Picture> _flattened = const [];
   Rect _area = Rect.zero;
   List<Object?> _seen = const [], _placed = const [];
@@ -21,9 +22,10 @@ abstract class StripLayer extends ContainerLayer {
     required Rect area,
     required ui.FragmentShader shader,
     required List<Object?> described,
+    required List<(RSuperellipse, double)> soft,
     required void Function(Offset corner) write,
   }) {
-    if (!_taking) _paint(above, screen, area, shader, described, write);
+    if (!_taking) _paint(above, screen, area, shader, described, soft, write);
     if (_painted case final picture?) builder.addPicture(Offset.zero, picture);
   }
 
@@ -33,6 +35,7 @@ abstract class StripLayer extends ContainerLayer {
     Rect area,
     ui.FragmentShader shader,
     List<Object?> described,
+    List<(RSuperellipse, double)> soft,
     void Function(Offset corner) write,
   ) {
     final view = RendererBinding.instance.platformDispatcher.implicitView;
@@ -52,10 +55,17 @@ abstract class StripLayer extends ContainerLayer {
     _forget();
     _placed = placed;
     write(whole.topLeft);
+    final softened = soft.isEmpty
+        ? null
+        : _soften(image, screen, whole.topLeft, soft);
     shader
       ..setFloat(0, whole.width)
       ..setFloat(1, whole.height)
-      ..setImageSampler(0, image, filterQuality: ui.FilterQuality.low);
+      ..setImageSampler(
+        0,
+        softened ?? image,
+        filterQuality: ui.FilterQuality.low,
+      );
     final recorder = ui.PictureRecorder();
     ui.Canvas(recorder)
       ..transform(Matrix4.inverted(screen).storage)
@@ -67,11 +77,53 @@ abstract class StripLayer extends ContainerLayer {
           ..isAntiAlias = false,
       );
     _painted = recorder.endRecording();
+    _softened = softened;
+  }
+
+  static ui.Image _soften(
+    ui.Image image,
+    Matrix4 screen,
+    Offset corner,
+    List<(RSuperellipse, double)> soft,
+  ) {
+    final values = screen.storage;
+    final scale = math.sqrt(values[0] * values[0] + values[1] * values[1]);
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder)
+      ..drawImage(image, Offset.zero, ui.Paint());
+    final onStrip = Matrix4.translationValues(-corner.dx, -corner.dy, 0)
+      ..multiply(screen);
+    for (final (outline, blur) in soft) {
+      canvas
+        ..save()
+        ..transform(onStrip.storage)
+        ..clipRSuperellipse(outline)
+        ..transform(Matrix4.inverted(onStrip).storage)
+        ..drawImage(
+          image,
+          Offset.zero,
+          ui.Paint()
+            ..imageFilter = ui.ImageFilter.blur(
+              sigmaX: blur * scale,
+              sigmaY: blur * scale,
+              tileMode: TileMode.clamp,
+            ),
+        )
+        ..restore();
+    }
+    final picture = recorder.endRecording();
+    try {
+      return picture.toImageSync(image.width, image.height);
+    } finally {
+      picture.dispose();
+    }
   }
 
   void _forget() {
     _painted?.dispose();
     _painted = null;
+    _softened?.dispose();
+    _softened = null;
     _placed = const [];
   }
 
