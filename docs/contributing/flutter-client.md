@@ -545,16 +545,20 @@ Run `node --test tests/integration/app_assets.test.mjs` and `python3 tests/integ
 
 Saved to a Home Screen, the reader has no browser controls. `web_reader/index.html` asks for this with `viewport-fit=cover` and the web app tags. Don't pad the page or paint a band there: Flutter reads the safe areas from the browser as `viewPadding`, and each page places its own controls. Leave zooming on.
 
-**iOS doesn't give the page the whole screen.** On the iOS 27.2 simulator (iPhone 16 Pro, December 23, 2026), an upright Home Screen app gets 812 of the 874 points, whichever status bar style it asks for. Sideways it gets all of them.
+**iOS holds back part of the screen.** An upright Home Screen app is told it has 812 of the 874 points, whichever status bar style it asks for. Sideways it gets all of them. Measured on iOS 27.2 and 26.5 simulators with a 402 by 874 point screen on December 24, 2026.
 
-| `apple-mobile-web-app-status-bar-style` | Where the 62 points go | Result |
+| `apple-mobile-web-app-status-bar-style` | Where the 62 points go | Can the page use them? |
 | --- | --- | --- |
-| `default`, or no tag | Behind the clock | iOS fills them with the page's background colour. The tab bar sits at the bottom. WordPerch uses this. |
-| `black-translucent` | Below the page | The tab bar floats above an empty strip, and iOS blurs the top of the page. |
+| `black-translucent` | Below the page | Yes, once the document is as tall as the screen. WordPerch uses this. |
+| `default`, or no tag | Behind the clock | No. iOS fills them with the colour the page had when it opened, and keeps it until the phone is turned. |
 
-iOS picks a dark or light clock to suit the page in both styles. It keeps the style an icon was added with, so a change of style needs a new icon, and deleting an icon deletes what the app stored on the phone. WebKit tracks the lost height as [bug 313800](https://bugs.webkit.org/show_bug.cgi?id=313800).
+`index.html` therefore makes the document as tall as the screen (`html.tall`) and reports that height as the root element's `clientHeight`, which is where Flutter reads it on iOS. It does this only in an upright iOS Home Screen app that is short by no more than the clock's height. Anything else keeps the height it was given. Drawing past a shorter document isn't enough: iOS cuts the picture off at 812 points and ignores touches below it. WebKit tracks the lost height as [bug 313800](https://bugs.webkit.org/show_bug.cgi?id=313800).
 
-**The colour behind the clock.** `ClockInk` reads the colour of the page's own surface where it meets the bar, `Shades` adds the dimming of an open sheet, and `wordperchPage` gives the result to the document and to `theme-color`. This happens only in an installed app and also reaches icons people already have. An ordinary tab keeps its colour.
+**The blur behind the clock.** iOS 27.2 blurs the top of the page itself, and 26.5 doesn't. `wordperchBlurs` is true in an installed app from 27.2 on, and `ClearTop` then leaves its own blur out and keeps its fade. Versions between the two are untested and keep ours, because a second blur hardly shows while a missing one leaves the clock unreadable.
+
+**Icons people already have.** iOS keeps the style an icon was added with. An older icon keeps its bar and its 812 points and goes on working, so nobody has to add it again. Only a new icon fills the screen. Deleting an icon deletes what the app stored on the phone, including downloaded books, drafts and changes not yet sent to the server, so sync first. A new icon starts with Safari's cookies, so its owner stays signed in only if they are signed in to WordPerch in Safari.
+
+**The colour behind the clock.** `PageEdge` reads the colour of the page's own surface where it meets the bar, `Shades` adds the dimming of an open sheet, and `wordperchPage` gives the result to the document and to `theme-color`. This happens only in an installed app. An ordinary tab keeps its colour.
 
 **Turning the phone.** On iOS 27.2, turning an installed app sideways and back leaves the page scrolled by 62 points, although nothing scrolls. iOS 26.5 doesn't do this. `index.html` scrolls back to the top, except while the keyboard or zooming makes the visible part shorter.
 
