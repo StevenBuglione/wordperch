@@ -88,6 +88,16 @@ Safari hands over the right frame. In the iOS 27.2 simulator 28 of 28 menus had 
 
 `tests/integration/browser.py` therefore starts WebKit with a kept drawing buffer, which cures the delay: 60 of 60 menus had their words. Start every WebKit through it, in a lab too. If a picture from Linux WebKit still looks wrong, compare it with Safari in a simulator before looking for the cause in the reader.
 
+To start both browsers on NixOS, name each program and leave their options to the check:
+
+```bash
+export CHROME_BIN="$(command -v chromium)"
+export WEBKIT_BIN="$(nix build --no-link --print-out-paths nixpkgs#playwright-driver.passthru.components.webkit)/pw_run.sh"
+python tests/integration/flutter_reader.py
+```
+
+The output must say `browser: webkit` and its version. If WebKit stops with `Unknown option --use-gl=angle`, the Python environment has a `sitecustomize.py` that adds Chromium's graphics options to every browser. Those options belong to Chromium only: add them there when `browser_type.name` is `chromium`, or use an environment without that file.
+
 `tests/integration/flutter_stays_drawn.py` starts the release reader in Chromium and WebKit at phone size and leaves it alone for 15 seconds. It fails if Home, Library, a book's page, its menu, a page of the book or a turned page is one flat colour.
 
 Enable worker rendering for other supported browsers on the private HTTPS host. Scope isolation to the reader and its worker assets. In Caddy, place the following inside the authorized route before proxying, adjusting the public path if needed.
