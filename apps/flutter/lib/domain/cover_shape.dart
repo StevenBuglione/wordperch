@@ -24,6 +24,12 @@ abstract final class CoverShape {
     return Size(width, width / own);
   }
 
+  static Size within(double? shape, Size room) => fills(shape, room.aspectRatio)
+      ? room
+      : shape! < room.aspectRatio
+      ? Size(room.height * shape, room.height)
+      : Size(room.width, room.width / shape);
+
   static Rect inSeat(double? shape, Rect seat) {
     final size = seated(shape, seat.height);
     return Rect.fromCenter(

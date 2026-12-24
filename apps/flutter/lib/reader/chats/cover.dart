@@ -4,6 +4,7 @@ import '../../data/catalog.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../artwork.dart';
+import '../cover_slot.dart';
 import '../library_session.dart';
 
 const jacket = 1 / .704;
@@ -25,13 +26,25 @@ class ChatCover extends StatelessWidget {
         lifted: true,
       );
     }
-    final corner = BorderRadius.circular(height * .037);
-    final plain = PlainCover(book.title, width);
+    final id = book.id;
+    final room = Size(width, height);
+    if (id == null) return _small(room);
+    return CoverSlot(
+      session,
+      CoverRef(id: id, title: book.title),
+      room,
+      (context, size) => _small(size),
+    );
+  }
+
+  Widget _small(Size size) {
+    final corner = BorderRadius.circular(size.height * .037);
+    final plain = PlainCover(book.title, size.width);
     return RepaintBoundary(
       child: ExcludeSemantics(
         child: Container(
-          width: width,
-          height: height,
+          width: size.width,
+          height: size.height,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: glass,
@@ -49,8 +62,8 @@ class ChatCover extends StatelessWidget {
               : CoverImage(
                   session,
                   book.id!,
-                  width: width,
-                  height: height,
+                  width: size.width,
+                  height: size.height,
                   fallback: plain,
                   reveal: true,
                 ),

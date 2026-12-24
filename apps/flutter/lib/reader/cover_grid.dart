@@ -144,7 +144,13 @@ class _LibraryTile extends StatelessWidget {
               displayOf(context).mobile
                   ? linkedJacket(
                       context,
-                      BookCover(session, book, height, lifted: true),
+                      BookCover(
+                        session,
+                        book,
+                        height,
+                        lifted: true,
+                        alignment: Alignment.bottomCenter,
+                      ),
                     )
                   : BookCover(session, book, height, lifted: true),
             ),
