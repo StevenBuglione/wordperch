@@ -1582,8 +1582,8 @@ async def run(args):
                 app = await context.request.get(args.url + "flutter/main.dart.js", max_redirects=0)
                 assert app.ok, "Missing Studio application"
                 fingerprint = hashlib.sha256(await app.body()).hexdigest()
-                shader = await context.request.get(args.url + "flutter/assets/shaders/tab_ink.frag", max_redirects=0)
-                assert shader.ok and await shader.body(), "Missing tab shader"
+                shader = await context.request.get(args.url + "flutter/assets/shaders/glass.frag", max_redirects=0)
+                assert shader.ok and await shader.body(), "Missing glass shader"
                 ink = hashlib.sha256(await shader.body()).hexdigest()[:12]
                 for device in devices:
                     assert device in model["displays"]
