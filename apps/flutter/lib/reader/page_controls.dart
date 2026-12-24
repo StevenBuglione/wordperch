@@ -114,8 +114,7 @@ class PageControls extends StatelessWidget {
           ),
         ),
       if (notebook != null) (Icons.edit_note, words.readerNotebook, notebook!),
-      if (about != null)
-        (Icons.menu_book_outlined, words.readerAboutBook, about!),
+      if (about != null) (Icons.info_outline, words.readerAboutBook, about!),
     ];
     final choice = d.readerChrome
         ? await showGlassMenu<int>(

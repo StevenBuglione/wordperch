@@ -12,6 +12,7 @@ import '../kit.dart';
 import '../ui/clear_top.dart';
 import '../ui/faded_glass.dart';
 import '../ui/glass_menu.dart';
+import '../ui/menu_look.dart';
 import '../ui/riding_title.dart';
 import '../ui/small_title.dart';
 import '../ui/top_row.dart';
@@ -186,7 +187,7 @@ class _BookDetails extends State<BookDetails> {
             trigger,
             dismiss: context.words.commonClose,
             origin: AlignmentDirectional.topEnd,
-            width: 302,
+            width: MenuLook.widthOf(context),
             builder: (_) =>
                 BookActions(widget.session, widget.book, compact: true),
           )

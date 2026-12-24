@@ -30,10 +30,12 @@ class MenuRows<T> extends StatelessWidget {
     final look = MenuLook.of(context);
     final parent = inside;
     final tiles = parent == null && !look.large ? top : const <Never>[];
-    final rows = [
+    final rows = _apart([
       if (parent == null && look.large && top.isNotEmpty) ...[...top, null],
       ...items,
-    ];
+    ]);
+    assert(_alike(rows), 'Give every row of a menu an icon, or none');
+    assert(_redLast(rows), 'Put the red rows of a menu last');
     return MenuHold(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -67,6 +69,23 @@ class MenuRows<T> extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  static bool _marked(GlassMenuItem<Object?> item) =>
+      item.icon != null || item.symbol != null;
+
+  static bool _alike(List<GlassMenuItem<Object?>?> rows) =>
+      {for (final row in rows.nonNulls) _marked(row)}.length < 2;
+
+  static bool _redLast(List<GlassMenuItem<Object?>?> rows) => rows.nonNulls
+      .skipWhile((row) => !row.destructive)
+      .every((row) => row.destructive);
+
+  List<GlassMenuItem<T>?> _apart(List<GlassMenuItem<T>?> rows) {
+    final first = rows.indexWhere((row) => row?.destructive ?? false);
+    return first < 1 || rows[first - 1] == null
+        ? rows
+        : [...rows.take(first), null, ...rows.skip(first)];
   }
 
   Widget _row(MenuLook look, GlassMenuItem<T> item) => Semantics(

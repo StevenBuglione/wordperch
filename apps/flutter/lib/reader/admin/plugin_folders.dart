@@ -86,7 +86,12 @@ class PluginFolderGroup extends StatelessWidget {
       width: 270,
       items: [
         GlassMenuItem(false, w.foldersLookAgain, Icons.refresh),
-        GlassMenuItem(true, w.foldersRemove, Icons.delete_outline),
+        GlassMenuItem(
+          true,
+          w.foldersRemove,
+          Icons.delete_outline,
+          destructive: true,
+        ),
       ],
     );
     if (remove == null || !page.mounted) return;

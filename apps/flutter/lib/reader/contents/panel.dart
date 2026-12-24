@@ -31,35 +31,26 @@ class ReadingPanel extends StatelessWidget {
     listenable: r,
     child: child,
     builder: (context, child) {
-      final colors = PageTone.from(r.look).palette(context);
-      final tone = pageControlsTone(context, colors.background);
+      final paper = PageTone.from(r.look).palette(context).background;
+      final tone = pageControlsTone(context, paper);
       return ToneScope(
         tone,
         child: Theme(
           data: readerTheme(tone, phone: true),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-            child: Container(
+            child: SizedBox(
               height: height,
-              clipBehavior: Clip.antiAlias,
-              decoration: ShapeDecoration(
-                color: groundOf(r, context, tone),
-                shape: RoundedSuperellipseBorder(
+              child: GlassSurface(
+                radius: UiCorner.floating,
+                child: ClipRSuperellipse(
                   borderRadius: BorderRadius.circular(UiCorner.floating),
-                  side: BorderSide(
-                    color: tone.ink.withValues(alpha: .1),
-                    width: .6,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: child,
                   ),
                 ),
-                shadows: const [
-                  BoxShadow(
-                    color: Color(0x33000000),
-                    blurRadius: 32,
-                    offset: Offset(0, 6),
-                  ),
-                ],
               ),
-              child: Material(type: MaterialType.transparency, child: child),
             ),
           ),
         ),
