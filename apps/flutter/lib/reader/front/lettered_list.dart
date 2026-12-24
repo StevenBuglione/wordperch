@@ -7,6 +7,7 @@ import '../../ui/scroll_value.dart';
 import '../../ui/text_ruler.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import 'covers_once_still.dart';
 import 'letter_rail.dart';
 import 'parts.dart';
 
@@ -132,7 +133,9 @@ class _LetteredListState<T> extends State<LetteredList<T>> {
                     index < _extents.length ? _extents[index] : null,
                 itemBuilder: (context, index) => switch (_entries[index]) {
                   (final letter?, _) => _Letter(letter),
-                  (_, final T item) => widget.row(item, last: _last(index)),
+                  (_, final T item) => PassingRow(
+                    widget.row(item, last: _last(index)),
+                  ),
                   _ => null,
                 },
               ),

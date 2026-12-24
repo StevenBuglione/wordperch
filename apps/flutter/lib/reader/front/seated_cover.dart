@@ -8,6 +8,7 @@ import '../../kit.dart';
 import '../artwork.dart';
 import '../library_session.dart';
 import 'cover_faces.dart';
+import 'covers_once_still.dart';
 
 class SeatedCover extends StatelessWidget {
   const SeatedCover(
@@ -29,7 +30,20 @@ class SeatedCover extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
+  Widget build(BuildContext context) => CoversOnceStill(
+    ready: book.drawn || CoverFaces.of(session).knows(book),
+    waiting: (context) => _Seat(
+      measure(null, height, widest),
+      height,
+      child: ColoredBox(
+        color: Tones.of(context).control,
+        child: const SizedBox.expand(),
+      ),
+    ),
+    child: _shown,
+  );
+
+  Widget _shown(BuildContext context) => ValueListenableBuilder(
     valueListenable: CoverFaces.of(session).watch(book),
     builder: (context, face, _) {
       final size = measure(face, height, widest);
@@ -116,27 +130,34 @@ class CoverPile extends StatelessWidget {
   Widget build(BuildContext context) {
     final shown = books.take(3).toList();
     if (shown.isEmpty) return SizedBox(height: height);
-    return ValueListenableBuilder(
-      valueListenable: CoverFaces.of(session).watch(shown.first),
-      builder: (context, face, _) => SizedBox(
-        width:
-            SeatedCover.measure(face, height, null).width +
-            step * (shown.length - 1),
-        height: height,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            for (final (i, book) in shown.indexed.toList().reversed)
-              PositionedDirectional(
-                key: ValueKey(book.id),
-                start: i == 0 ? 0 : null,
-                end: i == 0 ? null : step * (shown.length - 1 - i),
-                bottom: 0,
-                child: SeatedCover(session, book, height * (1 - i * .09)),
-              ),
-          ],
-        ),
+    final faces = CoverFaces.of(session);
+    return CoversOnceStill(
+      ready: shown.first.drawn || faces.knows(shown.first),
+      waiting: (_) => _pile(shown, null),
+      child: (_) => ValueListenableBuilder(
+        valueListenable: faces.watch(shown.first),
+        builder: (_, face, _) => _pile(shown, face),
       ),
     );
   }
+
+  Widget _pile(List<CoverRef> shown, CoverFace? face) => SizedBox(
+    width:
+        SeatedCover.measure(face, height, null).width +
+        step * (shown.length - 1),
+    height: height,
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        for (final (i, book) in shown.indexed.toList().reversed)
+          PositionedDirectional(
+            key: ValueKey(book.id),
+            start: i == 0 ? 0 : null,
+            end: i == 0 ? null : step * (shown.length - 1 - i),
+            bottom: 0,
+            child: SeatedCover(session, book, height * (1 - i * .09)),
+          ),
+      ],
+    ),
+  );
 }

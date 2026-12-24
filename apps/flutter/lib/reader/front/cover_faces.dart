@@ -48,6 +48,8 @@ class CoverFaces {
     const CoverFace(missing: true),
   );
 
+  bool knows(CoverRef book) => _known.containsKey(book.id);
+
   ValueListenable<CoverFace?> watch(CoverRef book) {
     if (book.drawn) return _plain;
     final id = book.id;

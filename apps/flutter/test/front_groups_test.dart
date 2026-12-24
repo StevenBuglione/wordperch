@@ -1,5 +1,6 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 import 'package:wordperch_playground/data/browse.dart';
@@ -198,6 +199,52 @@ void main() {
       expect(list.childCount, lessThan(40));
     });
   });
+
+  for (final list in ['Authors', 'Series']) {
+    testWidgets('$list never asks for covers nobody stops at', (tester) async {
+      var covers = 0;
+      final server = FrontServer(
+        [for (final book in FrontServer.shelf(12)) book..remove('coverState')],
+        authors: _names(2300),
+        series: _names(1500),
+        own: true,
+      );
+      http.Response? answer(http.BaseRequest request) {
+        if (request.url.path.endsWith('/cover')) covers++;
+        return server.call(request);
+      }
+
+      await PhoneTour.run(
+        tester,
+        screen: const Size(402, 874),
+        replies: {'*': answer},
+        (tour) async {
+          await tour.steps(['Library', list]);
+          final view = find.byType(CustomScrollView).hitTestable().first;
+          covers = 0;
+          await tester.fling(view, const Offset(0, -400), 8000);
+          for (var i = 0; i < 40; i++) {
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          expect(covers, lessThan(12));
+          await tour.settle();
+          expect(covers, greaterThan(0));
+          final rail = tester.getRect(find.byType(LetterRail));
+          final finger = await tester.startGesture(
+            Offset(rail.right - 10, rail.top + 4),
+          );
+          covers = 0;
+          for (var i = 0; i < 40; i++) {
+            await finger.moveBy(Offset(0, (rail.height - 10) / 40));
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          await finger.up();
+          expect(covers, lessThan(160));
+          await tour.settle();
+        },
+      );
+    });
+  }
 
   testWidgets('a short list has no letters', (tester) async {
     await _open(tester, 'Authors', _names(6), (tour) async {

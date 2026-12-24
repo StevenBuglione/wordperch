@@ -8,7 +8,13 @@ class FrontServer {
     this.covers = true,
     this.reachable = true,
     this.authors = const ['Mae Linden'],
+    this.people = const {},
+    this.own = false,
+    this.series = const ['The Quiet Coast', 'The Harbour'],
   });
+  final bool own;
+  final List<String> series;
+  final Map<String, Map<String, Object?>> people;
   final List<String> authors;
   final List<Map<String, Object?>> books;
   final bool covers;
@@ -52,8 +58,28 @@ class FrontServer {
     'read': read,
     'author': 'Mae Linden',
     'cover': '1',
-    if (covers) 'covers': books.take(3).toList(),
+    if (own)
+      'covers': [
+        for (var i = 0; i < 2; i++) {...books.last, 'id': '$name $i'},
+      ]
+    else if (covers)
+      'covers': books.take(3).toList(),
   };
+
+  http.Response _author(String name) {
+    final written = [
+      for (final book in books)
+        if (book['author'] == name) book,
+    ];
+    return _json({
+      'id': name,
+      'name': name,
+      'books': written,
+      'read': written.where((b) => b['status'] == 'finished').length,
+      'series': 0,
+      ...?people[name],
+    });
+  }
 
   http.Response? call(http.BaseRequest request) {
     if (request.method != 'GET') return null;
@@ -78,7 +104,9 @@ class FrontServer {
         },
       }),
       'series' => _json({
-        'series': [_group('The Quiet Coast', 0), _group('The Harbour', 1)],
+        'series': [
+          for (final (i, name) in series.indexed) _group(name, i == 1 ? 1 : 0),
+        ],
       }),
       'authors' => _json({
         'authors': [
@@ -87,7 +115,10 @@ class FrontServer {
       }),
       'me/shelves' => _json({'mine': <Object>[], 'shared': <Object>[]}),
       'me/lists' => _json({'lists': <Object>[]}),
-      _ when path.endsWith('/cover') => http.Response('', 404),
+      _ when path.startsWith('authors/') && !path.endsWith('/portrait') =>
+        _author(Uri.decodeComponent(path.substring(8))),
+      _ when path.endsWith('/cover') || path.endsWith('/portrait') =>
+        http.Response('', 404),
       _ => null,
     };
   }
