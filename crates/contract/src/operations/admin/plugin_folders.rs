@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 macro_rules! json {
@@ -34,7 +36,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "getAdminPluginFolders",
                 summary: None,
                 description: Some("The folders a plugin with `folders:read` may read, and what it found in them."),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -53,7 +55,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Lets the plugin read a folder inside the shared folder. It can never change anything in it. It is read in the background.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -81,7 +83,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "removeAdminPluginFolder",
             summary: None,
             description: Some("Stops the plugin reading the folder at once. The files are kept."),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[
@@ -102,7 +104,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "lookAdminPluginFolders",
             summary: None,
             description: Some("Asks the plugin to look for changes in its folders now."),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[

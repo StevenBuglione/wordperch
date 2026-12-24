@@ -214,6 +214,8 @@ impl Scene {
     }
 }
 
+const ENGLISH: &str = "The reader uses WordPerch in English, so speak English until they use another language.";
+
 fn picture(quote: &str) -> String {
     json!({"picture": "page", "kind": "passage", "quote": quote}).to_string()
 }
@@ -230,10 +232,16 @@ async fn the_owners_voice_asks_the_readers_agent_and_says_its_answer() {
     assert_eq!(functions, [("ask_agent", true)], "the agent draws, not the voice");
     assert_eq!(scene.offered.actions, ["bookmark"]);
     assert!(scene.offered.instructions.contains("ask_agent") && scene.offered.instructions.contains("bookmark"));
+    assert!(
+        scene.offered.instructions.contains(ENGLISH),
+        "{}",
+        scene.offered.instructions
+    );
 
     let (question, reply) = scene.asks(1, "Where did Mara row?").await;
     assert_eq!(question.text, "Where did Mara row?");
     assert!(question.aloud.guide.contains("aloud"), "{}", question.aloud.guide);
+    assert!(question.aloud.guide.contains(ENGLISH), "{}", question.aloud.guide);
     let tools: Vec<_> = question
         .aloud
         .tools
@@ -251,6 +259,7 @@ async fn the_owners_voice_asks_the_readers_agent_and_says_its_answer() {
     let (call, text) = scene.returned().await;
     assert_eq!(call, "call-1");
     assert!(text.ends_with("To the lighthouse."), "{text}");
+    assert!(text.contains("in the language the reader just used"), "{text}");
     assert_eq!(scene.until("working").await["on"], false);
     let late = question
         .aloud

@@ -5,13 +5,16 @@ import 'glass_surface.dart';
 import 'motion.dart';
 import 'press.dart';
 import 'riding_title.dart';
+import 'small_title.dart';
 import 'tones.dart';
+import 'top_row.dart';
 import 'typography.dart';
 import 'wp_glyph.dart';
 
 class TitleSearch extends StatelessWidget {
   const TitleSearch({
     required this.title,
+    required this.name,
     required this.label,
     required this.close,
     required this.open,
@@ -19,20 +22,23 @@ class TitleSearch extends StatelessWidget {
     required this.focus,
     required this.start,
     required this.stop,
+    required this.fresh,
+    required this.freshLabel,
     this.enabled = true,
     super.key,
   });
   final Widget title;
-  final String label, close;
+  final String name, label, close, freshLabel;
   final bool open, enabled;
   final TextEditingController field;
   final FocusNode focus;
-  final VoidCallback start, stop;
+  final VoidCallback start, stop, fresh;
 
   Widget _button(String name, IconData icon, VoidCallback run) => Press(
     name,
     run,
     SizedBox.square(
+      key: ValueKey(icon),
       dimension: 48,
       child: Center(child: WpGlyph(icon, size: 21)),
     ),
@@ -45,62 +51,76 @@ class TitleSearch extends StatelessWidget {
       tween: Tween(end: open ? 1 : 0),
       duration: motion(context, 380),
       curve: const Cubic(.3, .8, .2, 1),
-      builder: (context, t, _) => RidingTitle(
-        hold: t,
-        SizedBox(
+      builder: (context, t, _) {
+        final beside = enabled ? 116.0 : 60.0;
+        final faded = (1 - t * 2.4).clamp(0.0, 1.0);
+        return SizedBox(
           height: 48,
-          child: Stack(
-            children: [
-              if (t < 1)
-                PositionedDirectional(
-                  start: 0,
-                  end: 60,
-                  top: 0,
-                  bottom: 0,
-                  child: Opacity(
-                    opacity: (1 - t * 2.4).clamp(0.0, 1.0),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Semantics(header: true, child: title),
+          child: GlassGroup(
+            child: Stack(
+              children: [
+                if (t < 1)
+                  PositionedDirectional(
+                    start: 0,
+                    end: beside,
+                    top: 0,
+                    bottom: 0,
+                    child: Opacity(
+                      opacity: faded,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: RidingTitle(
+                            hold: t,
+                            Semantics(header: true, child: title),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              if (enabled)
-                PositionedDirectional(
-                  end: 58 * t,
-                  top: 0,
-                  width: 48 + (box.maxWidth - 106) * t,
-                  height: 48,
-                  child: GlassSurface(
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: t == 0
-                          ? _button(label, Icons.search, start)
-                          : _field(context, t),
+                if (t < 1)
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: faded,
+                      child: PlacedTitle(
+                        end: beside,
+                        SettledTitle(hold: t, SmallTitle(name, shrinks: true)),
+                      ),
                     ),
                   ),
-                ),
-              if (t > 0)
+                if (enabled)
+                  PositionedDirectional(
+                    end: 56,
+                    top: 0,
+                    width: 48 + (box.maxWidth - 104) * t,
+                    height: 48,
+                    child: GlassSurface(
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: t == 0
+                            ? _button(label, Icons.search, start)
+                            : _field(context, t),
+                      ),
+                    ),
+                  ),
                 PositionedDirectional(
                   end: 0,
                   top: 0,
-                  child: Opacity(
-                    opacity: t,
-                    child: Transform.scale(
-                      scale: .5 + .5 * t,
-                      child: GlassSurface(
-                        child: _button(close, Icons.close, stop),
-                      ),
+                  child: GlassSurface(
+                    child: AnimatedSwitcher(
+                      duration: motion(context, 200),
+                      child: open
+                          ? _button(close, Icons.close, stop)
+                          : _button(freshLabel, Icons.edit_square, fresh),
                     ),
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     ),
   );
 
@@ -132,7 +152,11 @@ class TitleSearch extends StatelessWidget {
                   filled: false,
                   border: InputBorder.none,
                   hintText: label,
-                  hintStyle: type(17, color: tone.secondary, tracking: -.2),
+                  hintStyle: type(
+                    17,
+                    color: GlassSurface.quiet(context, tone.secondary),
+                    tracking: -.2,
+                  ),
                 ),
               ),
             ),

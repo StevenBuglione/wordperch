@@ -89,7 +89,7 @@ class _QuotePickerState extends State<_QuotePicker> {
       title: w.pagesToolQuote,
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 22),
+          padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
           sliver: SliverList.separated(
             itemCount: 1 + (found?.length ?? 0),
             separatorBuilder: (_, _) =>
@@ -126,7 +126,7 @@ class _QuotePickerState extends State<_QuotePicker> {
                           if (note.chapter case final chapter?)
                             text(
                               w.liveChapter(chapter),
-                              14,
+                              15,
                               color: tone.coverCaption,
                             ),
                         ],
@@ -134,7 +134,7 @@ class _QuotePickerState extends State<_QuotePicker> {
                     ),
                   ),
                   grow: false,
-                  radius: 10,
+                  radius: UiCorner.cell,
                 );
               }
               return Padding(

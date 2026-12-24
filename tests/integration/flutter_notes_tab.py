@@ -25,7 +25,7 @@ def verify(browser, screens=None):
     errors = []
     with reading_server() as (wp, _):
         page = open_reader(browser, wp.origin, 402, 874, errors)
-        _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, reader = wp.sign_in()
         page.set_default_timeout(12000)
 
         def pages():

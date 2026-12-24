@@ -60,7 +60,13 @@ class SyncedPreferences extends StatelessWidget {
                 builder: (c) => Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    text(title, 18, bold: true, align: TextAlign.center),
+                    text(
+                      title,
+                      18,
+                      bold: true,
+                      align: TextAlign.center,
+                      phone: PhoneText.body,
+                    ),
                     gap(10),
                     for (final entry in choices.entries)
                       ListTile(

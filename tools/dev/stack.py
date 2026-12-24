@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Run a disposable WordPerch development stack: stock Kavita plus the real server.
 
-Starts the pinned Kavita image with a small library of original sample books, creates a reader,
-starts the packaged WordPerch server on loopback port 18791 (WORDPERCH_DEV_PORT), connects the library, and installs
-and approves the Open Library plugin, the committed WebAssembly package (plugins/open-library/openlibrary.wasm, #269).
+Starts the pinned Kavita image with a small library of original sample books, starts the packaged WordPerch server
+on loopback port 18791 (WORDPERCH_DEV_PORT), connects the library, makes a WordPerch account for the reader `ada`,
+connects their own Kavita account to it, and installs and approves the Open Library plugin, the committed WebAssembly package (plugins/open-library/openlibrary.wasm, #269).
 Devices reach it through `adb reverse` or an SSH tunnel, so their requests come from the server's own loopback origin.
 
   tools/dev/flutter-reader
@@ -17,7 +17,7 @@ claims the server with the code in .dev-stack/claim.code, then connects that Kav
 with its key, so the key is typed by its owner and never passes through this script.
 
 Each sample run creates a private temporary directory in .dev-stack-sample/ and prints
-the server address and reader key path. Ctrl-C removes only that run's directory.
+the server address and the path of the reader's username and password. Ctrl-C removes only that run's directory.
 """
 import argparse
 import io
@@ -217,7 +217,6 @@ def server_env(web, state=STATE):
         "WORDPERCH_UPDATE_CHECK": "off",
         "WORDPERCH_NIGHTLY_BACKUPS": "off",
         "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
-        "WORDPERCH_ALLOW_READER_ADMISSION": "true",
         "WORDPERCH_BASE_PATH": "",
         "WORDPERCH_WEB_DIR": str(web),
         "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
@@ -334,8 +333,6 @@ def sample(executable, web, state):
         api.call("Library/scan", auth=admin, method="POST", query={"libraryId": classics, "force": "true"}, status=(200, 204))
         fixture.wait_for_catalog(api, admin, [classics])
         _, reader_key, _ = fixture.create_reader(api, admin, "ada", [classics], True)
-        (state / "reader.key").write_text(reader_key)
-        os.chmod(state / "reader.key", 0o600)
 
         env = server_env(web, state)
         (state / "plugins").mkdir(parents=True)
@@ -358,11 +355,15 @@ def sample(executable, web, state):
         wp.request("admin/library", body={"origin": api.origin, "authKey": reader_key}, session=owner)
         (state / "owner.cookie").write_text(owner)
         os.chmod(state / "owner.cookie", 0o600)
+        account = {"username": "ada", "password": token_urlsafe(18)}
+        wp.join(account["username"], reader_key, password=account["password"])
+        (state / "reader.json").write_text(json.dumps(account))
+        os.chmod(state / "reader.json", 0o600)
 
         # The plugin goes in by copying it to the plugins directory, then the owner approves it.
         install_open_library(wp, owner, state)
 
-        info = {"server": f"http://127.0.0.1:{PORT}", "kavita": api.origin, "readerKeyFile": str(state / "reader.key"),
+        info = {"server": f"http://127.0.0.1:{PORT}", "kavita": api.origin, "readerFile": str(state / "reader.json"),
                 "ownerCookieFile": str(state / "owner.cookie"), "books": [s[0] for s in SAMPLES]}
         (state / "stack.json").write_text(json.dumps(info, indent=2))
         print(json.dumps(info, indent=2), flush=True)

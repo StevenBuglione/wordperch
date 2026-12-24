@@ -30,7 +30,7 @@ use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, no_content, ok, owner_session, untrusted};
+use super::account::{Call, Private, Stop, finish, no_content, ok, untrusted};
 use super::admin_access::{confirmed, password_guards};
 use super::sign_in::READER_COOKIE;
 use super::support::{cookie, error, header};
@@ -91,7 +91,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::EndOthers => end_others(api, &mut call).await,
         Route::Test(id) => test(api, &call.parts, id).await,
         Route::Session => session(api, &call.parts).await,
-        Route::Household(reader) => household(api, &call.parts, reader).await,
+        Route::Household(reader) => household(api, reader).await,
         Route::EndHousehold { reader, device } => end_household(api, &call.parts, reader, device).await,
     };
     finish(Private::After, result)
@@ -159,7 +159,6 @@ fn shown<S: Services>(
 
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = session_token::<S>(parts)?;
-    let handle = Arc::clone(api);
     let found = api
         .db(move |store| {
             let devices = store.read(|db| {
@@ -172,7 +171,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
             })?;
             Ok(SignedInDevices {
                 devices,
-                password_to_sign_out_others: password_guards(&handle, store, &token)?,
+                password_to_sign_out_others: password_guards::<S>(store, &token)?,
             })
         })
         .await?;
@@ -225,8 +224,8 @@ async fn end_others<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<R
     sent_origin(api, &call.parts)?;
     let token = session_token::<S>(&call.parts)?;
     let SignOutOthers { password } = call.json(4_000, "invalid_device_request").await?;
-    let (handle, held) = (Arc::clone(api), token.clone());
-    if api.db(move |store| password_guards(&handle, store, &held)).await? {
+    let held = token.clone();
+    if api.db(move |store| password_guards::<S>(store, &held)).await? {
         let password = password.ok_or(Stop::Fail(Error::Failure("account_password_needed")))?;
         confirmed(api, &token, Zeroizing::new(password)).await?;
     }
@@ -302,8 +301,7 @@ fn known<S: Services>(db: &Connection, reader: &str) -> wordperch_store::Result<
         .ok_or(Error::Failure("provider_reader_not_found"))
 }
 
-async fn household<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: String) -> Result<Response, Stop> {
-    owner_session(api, parts).await?;
+async fn household<S: Services>(api: &Arc<Api<S>>, reader: String) -> Result<Response, Stop> {
     let devices = api
         .db(move |store| {
             store.read(|db| {
@@ -330,7 +328,6 @@ async fn end_household<S: Services>(
     device: String,
 ) -> Result<Response, Stop> {
     sent_origin(api, parts)?;
-    owner_session(api, parts).await?;
     let id = reader.clone();
     let ended = api
         .db(move |store| {

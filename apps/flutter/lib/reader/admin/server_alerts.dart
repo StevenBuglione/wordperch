@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/server_care.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../settings/fresh.dart';
 import '../settings/phone_rows.dart';
 import '../settings/route.dart';
 import 'agent_program_row.dart';
@@ -26,7 +27,8 @@ class ServerAlerts extends StatefulWidget {
   State<ServerAlerts> createState() => _ServerAlertsState();
 }
 
-class _ServerAlertsState extends State<ServerAlerts> {
+class _ServerAlertsState extends State<ServerAlerts>
+    with KeepsFresh<ServerAlerts> {
   static const _pause = Duration(seconds: 45);
 
   List<ServerAlert> _alerts = const [], _setAside = const [];
@@ -47,6 +49,9 @@ class _ServerAlertsState extends State<ServerAlerts> {
     _timer?.cancel();
     super.dispose();
   }
+
+  @override
+  Future<void> look() => _look();
 
   Future<void> _look() async {
     _timer?.cancel();

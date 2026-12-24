@@ -12,8 +12,8 @@ The server is the one WORDPERCH_TEST_SERVER names (tests/integration/servers.py)
 shell links against the Nix store, so `rehearse` needs a target with the same store paths (or a `nix build`).
 
 `rehearse` builds the source side on this computer: the pinned stock Kavita in Docker with two
-separate fixture libraries, and the built WordPerch server with an owner, two admitted readers, saved
-positions, notes, bookmarks and a paired display. It then takes the recovery set:
+separate fixture libraries, and the built WordPerch server with an owner, a reader with a WordPerch
+account, a reader from before those accounts who only ever signed in through Kavita, saved positions, notes, bookmarks and a paired display. It then takes the recovery set:
 
   snapshot/         `wordperch backup create-with-originals`: the database and the EPUBs it references
   key/              the installation's encryption key, kept apart from the snapshot
@@ -54,6 +54,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6"]
 LIBRARIES = {"alice": "Alice Private", "bob": "Bob Private"}
+PASSPHRASE = "Nine quiet lamps along the quay."
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -110,6 +111,18 @@ class WordPerch:
                 return data, response.headers
             value = json.loads(data) if data else None
             return value, (response.headers.get("Set-Cookie") or "").split(";", 1)[0]
+
+    def enroll(self, owner, username, reader=None):
+        """A reader opens the admin's one-time code and chooses a password."""
+        body = {"username": username, **({"readerId": reader} if reader else {})}
+        invited, _ = self.request("admin/account-invitations", body=body, session=owner)
+        code = {"username": username, "password": PASSPHRASE, "invitation": invited["code"]}
+        _, cookie = self.request("auth/enroll", body=code)
+        self.request("auth/enroll", body=code, status=403)
+        return self.request("me", session=cookie)[0], cookie
+
+    def sign_in(self, username, **kwargs):
+        return self.request("auth/wordperch", body={"username": username, "password": PASSPHRASE}, **kwargs)
 
     def books(self, session):
         until = time.monotonic() + 60
@@ -268,7 +281,7 @@ def server_env(install, state, assets, key, web, port):
             "WORDPERCH_STATE_DIR": str(state), "WORDPERCH_ASSETS_DIR": str(assets), "WORDPERCH_KEY_FILE": str(key),
             "WORDPERCH_PLUGINS_DIR": str(Path(state).parent / "plugins"), "WORDPERCH_KAVITA_URL": "",
             "WORDPERCH_SHELF_DIR": str(ROOT / "plugins/shelf"),
-            "WORDPERCH_ALLOW_PRIVATE_HTTP": "true", "WORDPERCH_ALLOW_READER_ADMISSION": "false",
+            "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
             "WORDPERCH_UPDATE_CHECK": "off", "WORDPERCH_NIGHTLY_BACKUPS": "off",
             "WORDPERCH_BASE_PATH": "", "WORDPERCH_WEB_DIR": str(web), "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
             "WORDPERCH_PORT": str(port), "WORDPERCH_LOCAL_PORT": str(port), "WORDPERCH_PUBLIC_ORIGIN": ""}
@@ -340,7 +353,7 @@ def build_source(work, bundle, kavita_port, media_path):
         keys = {}
         for reader, name in LIBRARIES.items():
             _, keys[reader], _ = fixture.create_reader(api, admin, reader, [libraries[name]], True)
-        # Carol may read Alice's library in Kavita, but WordPerch never admitted her.
+        # Carol may read Alice's library in Kavita, but has no WordPerch account.
         _, keys["carol"], _ = fixture.create_reader(api, admin, "carol", [libraries["Alice Private"]], True)
         install_id = kavita(origin, "Server/server-info-slim", auth=admin)["installId"]
         version = kavita(origin, "Account", key=keys["alice"])["kavitaVersion"]
@@ -361,12 +374,12 @@ def build_source(work, bundle, kavita_port, media_path):
         _, owner = wp.request("setup/claim", body={"code": code, "name": "Rehearsal owner"}, status=201)
         library, _ = wp.request("admin/library", body={"origin": origin, "authKey": keys["alice"]}, session=owner)
         assert library["configured"], library
-        refused, _ = wp.request("auth/kavita", body={"key": keys["carol"]}, status=403)
+        refused, _ = wp.request("auth/kavita", body={"key": keys["carol"]}, status=410)
         expected["carolRefusal"] = refused["code"]
         cookies = {}
         for reader, name in LIBRARIES.items():
-            invite, _ = wp.request("admin/reader-invitations", body={"upstreamName": reader}, session=owner, status=201)
-            profile, cookies[reader] = wp.request("auth/kavita", body={"key": keys[reader], "invitation": invite["code"]})
+            profile, cookies[reader] = wp.enroll(owner, reader)
+            wp.request("me/credentials/library/kavita", method="PUT", body={"secret": keys[reader]}, session=cookies[reader])
             books = wp.books(cookies[reader])
             assert {b["library"] for b in books} == {name}, (reader, books)
             [book] = [b["id"] for b in books]
@@ -397,6 +410,10 @@ def build_source(work, bundle, kavita_port, media_path):
                                          display if reader == "alice" else None)
             assert info["state"]["contentSha256"] == info["sourceSha256"]
         expected["displayCookie"] = display
+
+        # Bob is in the backup as an earlier server left him: signed in through Kavita, with no account of his own.
+        assert fixture.before_accounts(wp_dir / "state/wordperch.sqlite3", "bob") == expected["readers"]["bob"]["id"]
+        assert wp.request("me", session=cookies["bob"])[0]["finishAccount"]
 
         snapshot = bundle / "snapshot"
         manifest = json.loads(cli(install, env, "backup", "create-with-originals", snapshot).stdout.strip().splitlines()[-1])
@@ -577,7 +594,8 @@ def verify_readers(wp, install, env, expected):
         with OPEN(url, timeout=20) as response:
             assert response.status == 200 and response.read() == (web / name).read_bytes(), name
     checks["readerFilesRestored"] = len(files)
-    # Restore ends every old session: owners use the recovery command, readers sign in again.
+    # Restore ends every old session. The admin uses the recovery command. A reader signs in with their account, and one
+    # without an account opens the admin's one-time code.
     code = cli(install, env, "admin", "recover").stdout.strip()
     _, owner = wp.request("setup/claim", body={"code": code, "name": "Rehearsal owner"}, status=201)
     me, _ = wp.request("me", session=owner)
@@ -587,17 +605,22 @@ def verify_readers(wp, install, env, expected):
     sessions = {}
     for reader, data in expected["readers"].items():
         wp.request("books", session=data["cookie"], status=401)
-        profile, sessions[reader] = wp.request("auth/kavita", body={"key": data["key"]})
+        if reader == "alice":
+            profile, sessions[reader] = wp.sign_in(reader)
+        else:
+            wp.sign_in(reader, status=401)
+            profile, sessions[reader] = wp.enroll(owner, reader, data["id"])
         assert profile["id"] == data["id"], (reader, profile)
         books = wp.books(sessions[reader])
         assert {b["library"] for b in books} == {data["library"]}, (reader, books)
         assert [b["id"] for b in books] == [data["book"]], (reader, books)
     checks["oldReaderSessionsRejected"] = True
-    checks["readersAdmittedWithoutNewInvitation"] = True
+    checks["readerSignedInWithTheirAccount"] = True
+    checks["readerWithoutAnAccountUsedTheAdminsCode"] = True
     checks["eachReaderSeesOnlyOwnLibrary"] = True
-    refused, _ = wp.request("auth/kavita", body={"key": expected["kavita"]["carolKey"]}, status=403)
+    refused, _ = wp.request("auth/kavita", body={"key": expected["kavita"]["carolKey"]}, status=410)
     assert refused["code"] == expected["carolRefusal"], refused
-    checks["unadmittedKavitaAccountRefused"] = refused["code"]
+    checks["kavitaSignInRefused"] = refused["code"]
     # The other reader's book is not found, even by its id.
     alice, bob = expected["readers"]["alice"], expected["readers"]["bob"]
     wp.request(f"books/{bob['book']}/bookmarks", session=sessions["alice"], status=404)
@@ -684,8 +707,7 @@ def failure_cases(bundle, root, install, expected):
         try:
             wp.wait(process, 60)
             result["serverStarted"] = True
-            reply, cookie = wp.request("auth/kavita", body={"key": expected["readers"]["alice"]["key"]},
-                                       status=(200, 401, 403, 409, 500, 503))
+            reply, cookie = wp.sign_in("alice", status=(200, 401, 403, 409, 500, 503))
             result["readerSignIn"] = "accepted" if cookie else (reply or {}).get("code", "refused")
             if cookie:
                 state, _ = wp.request(f"editions/{expected['readers']['alice']['edition']}/progress", session=cookie,

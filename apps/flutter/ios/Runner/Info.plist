@@ -12,6 +12,8 @@
 	<array>
 		<string>com.wordperch.app.inbox</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>WordPerch uses the camera to scan the QR code that adds your server. No picture is saved or sent.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>WordPerch uses Face ID to check that it’s you. Your face data stays on your iPhone.</string>
 	<key>NSLocalNetworkUsageDescription</key>

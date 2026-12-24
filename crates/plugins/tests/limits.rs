@@ -21,7 +21,7 @@ async fn storage_rows_have_their_layout_and_readers_keep_their_own() {
         "200 true"
     );
     assert_eq!(
-        put(&running, &Caller::Owner, "mine/{key}", "depth", "owner's").await,
+        put(&running, &Caller::ServerCode, "mine/{key}", "depth", "owner's").await,
         "200 true"
     );
     assert_eq!(lab.row(LAB, "shared").as_deref(), Some("1"));
@@ -304,11 +304,7 @@ async fn a_trap_leaves_other_readers_instances_alone() {
     assert_eq!((count(&ann()).await, count(&bob()).await), (1, 2));
     assert_eq!(
         running.instances(),
-        [
-            Caller::Reader(ANN.into()),
-            Caller::Reader(common::BOB.into()),
-            Caller::Plugin
-        ]
+        [Caller::person(ANN), Caller::person(common::BOB), Caller::Plugin]
     );
 }
 
@@ -321,17 +317,13 @@ async fn instances_are_capped_and_stopped_when_idle() {
     let running = lab.running_lab().await;
     get(&running, &ann(), "count", &[], &[]).await.unwrap();
     get(&running, &bob(), "count", &[], &[]).await.unwrap();
-    get(&running, &Caller::Owner, "count", &[], &[]).await.unwrap();
+    get(&running, &Caller::ServerCode, "count", &[], &[]).await.unwrap();
     assert_eq!(running.instances().len(), 3, "the least recently used went");
     assert!(!running.instances().contains(&Caller::Plugin));
     assert!(lab.logged().iter().any(|line| line.contains("3 instances are running")));
     tokio::time::sleep(Duration::from_millis(500)).await;
     get(&running, &ann(), "count", &[], &[]).await.unwrap();
-    assert_eq!(
-        running.instances(),
-        [Caller::Reader(ANN.into())],
-        "idle ones were stopped"
-    );
+    assert_eq!(running.instances(), [Caller::person(ANN)], "idle ones were stopped");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

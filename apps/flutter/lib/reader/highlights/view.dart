@@ -115,6 +115,8 @@ class HighlightViewState extends State<HighlightView> {
               final empty = index.rows.isEmpty;
               final top = PageTop.of(context);
               return ReachTop(
+                heading: top?.heading,
+                held: top?.held,
                 (context, status) => CustomScrollView(
                   controller: scroll,
                   clipBehavior: top == null ? Clip.hardEdge : Clip.none,
@@ -137,7 +139,7 @@ class HighlightViewState extends State<HighlightView> {
                                         tv
                                             ? 54
                                             : d.mobile
-                                            ? 30
+                                            ? 34
                                             : 36,
                                         bold: true,
                                         lines: 1,
@@ -147,6 +149,7 @@ class HighlightViewState extends State<HighlightView> {
                                       tv ? 24 : 14,
                                       color: muted,
                                       lines: 1,
+                                      phone: PhoneText.note,
                                     ),
                                   ],
                                 ),
@@ -178,7 +181,9 @@ class HighlightViewState extends State<HighlightView> {
                           TextField(
                             controller: search,
                             onChanged: index.search,
-                            style: TextStyle(fontSize: tv ? 24 : 16),
+                            style: TextStyle(
+                              fontSize: tv ? 24 : onPhone(context, 17, 16),
+                            ),
                             decoration: InputDecoration(
                               hintText: d.mobile
                                   ? null
@@ -187,7 +192,7 @@ class HighlightViewState extends State<HighlightView> {
                                   ? searchPrompt(
                                       context,
                                       width: d.w - 112,
-                                      size: 16,
+                                      size: 17,
                                       full: context.words.notesHighlightsSearch,
                                       short: context.words.appTabSearch,
                                     )
@@ -261,6 +266,7 @@ class HighlightViewState extends State<HighlightView> {
                                 tv ? 23 : 16,
                                 color: muted,
                                 align: TextAlign.center,
+                                phone: PhoneText.second,
                               ),
                               if (index.filtered)
                                 TextButton(

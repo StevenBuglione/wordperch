@@ -43,6 +43,7 @@ void main() {
       'Mostly Jory, yes',
     );
     expect(chat('1', preview: 'Ask').said, isNull);
+    expect(chat('1', preview: 'Ask · Mara left.[1] [2]').said, 'Mara left.');
   });
 
   test('a chat from further on has no name and no last line', () {

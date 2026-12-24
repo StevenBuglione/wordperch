@@ -31,9 +31,9 @@ Create a WordPerch account, save its recovery code and add a [managed or read-on
 
 Set `KAVITA_BOOKS` to an existing EPUB directory and start `docker compose --profile kavita up --build -d --wait`. Open Kavita at `http://127.0.0.1:8786` on the host. Give Kavita the media path `/books` when creating a library and wait for its initial scan. Kavita has its own volume and stock account setup. Turn off **Send Data** in Kavita's admin settings for a local-only installation. The WordPerch server can reach this Compose service at `http://kavita:5000`.
 
-Enable `WORDPERCH_ALLOW_PRIVATE_HTTP=true` in the Compose environment if using HTTP on the private managed network. Keep invitation-only admission for a private household. Set `WORDPERCH_ALLOW_READER_ADMISSION=true` to allow any verified user from the connected Kavita to join. Recreate the WordPerch container after changing those policy settings.
+Enable `WORDPERCH_ALLOW_PRIVATE_HTTP=true` in the Compose environment if using HTTP on the private managed network. Recreate the WordPerch container after changing that setting.
 
-While signed in as the instance owner, open **Connect Kavita**. Enter `http://kavita:5000` for the private managed profile or a trusted HTTPS URL including the subpath for an external Kavita. Provide a verification Auth Key from a stock Kavita account. WordPerch verifies the reported version and reachable API without saving that key. After setup, open **Invite a reader**, enter the exact Kavita username, and share the one-time code privately. The reader opens the invitation link, or selects **I have an invitation code** on the sign-in page, and signs in with their own Kavita account. The code expires after an hour. Creating another code for that username replaces the old one. Returning readers use their own Kavita key. An explicit environment URL remains available for automation. The browser owner claim remains available if the library is down. The key file is separate from database storage. Retain it independently in a protected backup. It also wraps each reader's [credential vault](../docs/v2.0/platform/credential-vault.md) key. A database backup restored with another key file keeps the books and notes, but each reader has to link their AI keys and library accounts again. [Kavita Docker layout](https://wiki.kavitareader.com/installation/docker/) · [Kavita privacy settings](https://wiki.kavitareader.com/troubleshooting/faq/)
+While signed in as the instance owner, open **Connect Kavita**. Enter `http://kavita:5000` for the private managed profile or a trusted HTTPS URL including the subpath for an external Kavita. Provide a verification Auth Key from a stock Kavita account. WordPerch verifies the reported version and reachable API without saving that key. After setup, open **Invite a reader**, choose a username, and share the one-time code privately. The reader opens the invitation link, or selects **I have an invitation** on the sign-in page, and chooses a password for their [WordPerch account](../docs/v2.0/platform/independent-accounts.md). They then connect their own Kavita account in **Settings → Library & downloads**. The code expires after an hour. Creating another code for that username replaces the old one. An explicit environment URL remains available for automation. The browser owner claim remains available if the library is down. The key file is separate from database storage. Retain it independently in a protected backup. It also wraps each reader's [credential vault](../docs/v2.0/platform/credential-vault.md) key. A database backup restored with another key file keeps the books and notes, but each reader has to link their AI keys and library accounts again. [Kavita Docker layout](https://wiki.kavitareader.com/installation/docker/) · [Kavita privacy settings](https://wiki.kavitareader.com/troubleshooting/faq/)
 
 ## External Kavita with a private CA
 
@@ -47,19 +47,19 @@ The mounted trust bundle applies to WordPerch's Kavita client and replaces that 
 
 ## Sign-in with your identity provider
 
-Readers can also sign in with a household identity provider that speaks OpenID Connect, such as Authentik, Keycloak or Authelia. The provider must support PKCE (S256).
+Readers can link a household identity provider that speaks OpenID Connect, such as Authentik, Keycloak or Authelia, to their WordPerch account and then sign in with it. It opens only an account it was linked to. The provider must support PKCE (S256).
 
 ### Set it up in Admin
 
-Open **Admin → Sign-in** in the web reader. Enter the provider's issuer URL, the client ID, the client secret for a confidential client, and the name the sign-in button shows. Optionally, add administrator groups, whose members also get an owner session, and reader groups. When reader groups are set, only their members may sign in. The page shows the redirect URI and back-channel logout URI to register at the provider. WordPerch reads the provider's discovery document before saving, and refuses an issuer that doesn't answer or that names another issuer. The client secret is sealed with the installation key and never shown again. Leave the secret field empty to keep it. WordPerch asks the provider for `openid profile email`.
+Open **Admin → Sign-in** in the web reader. Enter the provider's issuer URL, the client ID, the client secret for a confidential client, and the name the sign-in button shows. Optionally, add reader groups. When reader groups are set, only their members may sign in. The page shows the redirect URI and back-channel logout URI to register at the provider. WordPerch reads the provider's discovery document before saving, and refuses an issuer that doesn't answer or that names another issuer. The client secret is sealed with the installation key and never shown again. Leave the secret field empty to keep it. WordPerch asks the provider for `openid profile email`.
 
-**Linking readers.** A WordPerch account holder signs in and explicitly links the provider in **Settings → Account**. Matching a verified email alone cannot link an enrolled WordPerch account. For legacy readers, the owner can set the provider email in **Admin → Readers and devices → Permissions**. That legacy route requires a verified address and never moves an existing link. Review sign-in access before disabling password sign-in.
+**Linking readers.** A reader signs in to their WordPerch account and links the provider in **Settings → Account**. An identity nobody linked opens nothing, whatever its email, name or groups. Readers from before WordPerch accounts who only used the provider [make an account once](../docs/v2.0/platform/independent-accounts.md#a-household-from-before) and keep that link.
 
 **Permissions by group.** Under **Permissions by group**, set what members of each provider group may do: libraries, downloads, uploads, metadata and Intelligence. At each sign-in, WordPerch sets the reader's permissions from the groups the provider names. A reader in several groups gets everything any of them allows. A reader in no mapped group gets the defaults. Once you change a reader's permissions by hand, your choice wins over their groups from then on. **Use groups** in that reader's panel hands them back. Request limits are always yours to set.
 
-**Password and library key sign-in.** With a provider configured, the owner can disable local password, passkey and Kavita sign-in. This also affects WordPerch enrollment and password recovery. Link accounts explicitly and test access through the provider first. Turn password sign-in back on before removing the provider. If the provider stops working, set `WORDPERCH_PASSWORD_SIGN_IN=on` and recreate WordPerch. Remove the override after restoring access.
+**If the provider goes away.** Every account keeps its password or passkey and its recovery code, so nobody is locked out when the provider stops working or is removed. The provider never opens **Your server**. That takes the linked admin's phone, passkey or password, or a code from the server computer.
 
-**TVs.** A TV pairs as before. Scanning its QR code with a phone opens the web reader. If prompted, sign in to WordPerch with an enabled method. The web reader then opens **Settings → Devices** with that TV ready to approve.
+**TVs.** A TV pairs as before. Scanning its QR code with a phone opens the web reader. If prompted, sign in to WordPerch. The web reader then opens **Settings → Devices** with that TV ready to approve.
 
 ### Set it up in the environment
 
@@ -71,10 +71,10 @@ The environment can set the provider instead. Admin then shows it without lettin
 | `WORDPERCH_OIDC_CLIENT_ID` | The client ID from the provider. |
 | `WORDPERCH_OIDC_CLIENT_SECRET_FILE` | Optional. A file holding the client secret, for a confidential client. Leave it out for a public client: PKCE protects the code either way. |
 | `WORDPERCH_OIDC_NAME` | What the sign-in button calls the provider, such as `Authentik`. |
-| `WORDPERCH_OIDC_SCOPES` | Optional extra scopes, comma-separated, such as `profile,email,groups`. `openid` is always asked for. Add `email` for readers to be linked by the email the owner enters. |
+| `WORDPERCH_OIDC_SCOPES` | Optional extra scopes, comma-separated, such as `profile,email,groups`. `openid` is always asked for. |
 | `WORDPERCH_OIDC_ROLE_CLAIM` | The claim holding group or role names. Defaults to `groups`. A dotted path such as `realm_access.roles` reaches a nested claim. |
 | `WORDPERCH_OIDC_READER_ROLES` | Optional, comma-separated. Only accounts with one of these values may sign in as a reader. Empty allows any linked account. |
-| `WORDPERCH_OIDC_ADMIN_ROLES` | Optional, comma-separated. Accounts with one of these values also get an owner session. Empty gives the provider no admin rights. |
+| `WORDPERCH_OIDC_ADMIN_ROLES` | Optional, comma-separated. Members may sign in as a reader even when they are in no reader group. It gives no admin rights. |
 | `WORDPERCH_OIDC_CHECK_MINUTES` | Optional. How often WordPerch asks the provider whether each sign-in still has access. Defaults to 15. |
 | `WORDPERCH_OIDC_SESSION_HOURS` | Optional. How long a provider sign-in lasts after the provider last confirmed it. Defaults to 12. At least twice the check interval. |
 
@@ -82,10 +82,10 @@ Use the linking steps above for each reader. A provider account links to one rea
 
 ### When the provider removes access
 
-A sign-in through the provider lasts only while the provider keeps confirming it. This covers the reader session, an owner session and any TV paired from that session. Kavita sign-ins aren't affected; manage those in Kavita. WordPerch ends a provider sign-in in three ways:
+A sign-in through the provider lasts only while the provider keeps confirming it. This covers the reader session and any TV paired from that session. Sign-ins with a password or passkey aren't affected. WordPerch ends a provider sign-in in three ways:
 
 - **Back-channel logout, at once.** Register `<WORDPERCH_PUBLIC_ORIGIN><WORDPERCH_BASE_PATH>/api/v2/auth/oidc/backchannel-logout` as the client's back-channel logout URI. When an account signs out at the provider, or the provider ends its sessions, the sign-ins it names end straight away. Turn on the provider's session ID (`sid`) option so a single sign-out ends only that session.
-- **Refresh checks, within `WORDPERCH_OIDC_CHECK_MINUTES` plus a minute.** When the provider issues refresh tokens, WordPerch uses each sign-in's token on that interval. Some providers need the `offline_access` scope in `WORDPERCH_OIDC_SCOPES` for this. A refused token or a disabled account ends the sign-in. So does an account whose groups no longer grant a role. An administrator who is now only a reader loses the owner session and keeps reading. Refresh tokens are sealed with the installation key.
+- **Refresh checks, within `WORDPERCH_OIDC_CHECK_MINUTES` plus a minute.** When the provider issues refresh tokens, WordPerch uses each sign-in's token on that interval. Some providers need the `offline_access` scope in `WORDPERCH_OIDC_SCOPES` for this. A refused token or a disabled account ends the sign-in. So does an account whose groups no longer grant a role. Refresh tokens are sealed with the installation key.
 - **The session window, within `WORDPERCH_OIDC_SESSION_HOURS`.** A sign-in the provider hasn't confirmed in that time ends, even if the provider can't be reached. Without refresh tokens, nothing renews a sign-in, so readers sign in again, and re-pair TVs, after that many hours.
 
 ### Backups and updates

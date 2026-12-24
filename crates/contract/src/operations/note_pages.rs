@@ -1,4 +1,6 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 macro_rules! json {
@@ -102,7 +104,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 "What the Notes tab shows: recent pages, a journal for each book and one thing worth knowing.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -123,7 +125,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "readerNotePages",
                 summary: Some("Finds pages, the most recently changed first, 60 at a time."),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[QUERY, IN_BOOK, KIND, BEFORE],
                 body: None,
                 responses: &[
@@ -140,7 +142,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "createNotePage",
                 summary: Some("Makes a page, in a book or on its own."),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[],
                 body: body!(t::NotePageInput),
                 responses: &[
@@ -172,7 +174,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "readerNotePage",
                 summary: Some("One page with its blocks, what it links to and what links to it."),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[PAGE],
                 body: None,
                 responses: &[
@@ -191,7 +193,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     "Deletes a page. Undoing the change brings it back for 30 days; then its words are removed for good.",
                 ),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[PAGE],
                 body: None,
                 responses: &[
@@ -218,7 +220,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "notePageHistory",
                 summary: Some("What was changed on a page, newest first, 50 at a time."),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[PAGE, BEFORE_CHANGE],
                 body: None,
                 responses: &[
@@ -238,7 +240,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     "Applies small operations to a page, all or none. Blocks nobody else touched are changed even when the page moved on.",
                 ),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[PAGE],
                 body: body!(t::NotePageEdit),
                 responses: &[
@@ -269,7 +271,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "notePageMarkdown",
             summary: Some("One page as Markdown. Links to other pages are written [[Title]]."),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[PAGE],
             body: None,
             responses: &[
@@ -299,7 +301,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 "Undoes one change on every page it touched. What was changed again afterwards stays, and is named. Undoing twice changes nothing more.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[CHANGE],
             body: None,
             responses: &[
@@ -326,7 +328,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 "A book's journal: its pages, open questions, and highlights, notes and questions no page has used yet.",
             ),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[BOOK, BEFORE],
             body: None,
             responses: &[
@@ -352,7 +354,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "The page is made by the reader's chosen model as a task they can follow and stop. A book they haven't finished, a private book, a book they kept nothing from and a server that doesn't write pages are each refused.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[BOOK],
             body: body!(t::OnePageRequest),
             responses: &[

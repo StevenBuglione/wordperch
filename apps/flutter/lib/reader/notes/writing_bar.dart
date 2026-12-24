@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/editor/manuscript.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/riding_title.dart';
@@ -147,7 +148,10 @@ class WritingBar extends StatelessWidget implements PreferredSizeWidget {
                     disabledBackgroundColor: t.raised,
                     disabledForegroundColor: t.secondary,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    textStyle: type(16, weight: FontWeight.w600),
+                    textStyle: type(
+                      onPhone(context, 17, 16),
+                      weight: FontWeight.w600,
+                    ),
                   ),
                   onPressed: saving ? null : save,
                   child: FittedBox(

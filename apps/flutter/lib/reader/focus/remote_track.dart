@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/read_share.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
 import '../listen_controller.dart';
@@ -35,13 +36,13 @@ class RemoteTrack extends StatelessWidget {
       builder: (c, _) {
         final on = node.hasPrimaryFocus;
         final f = preview.value ?? player?.position ?? r.fraction;
-        final percent = (f * 100).toInt();
+        final percent = readPercent(f);
         final step = player?.seekStep ?? .025;
         final prior = (f - step).clamp(0.0, 1.0),
             next = (f + step).clamp(0.0, 1.0);
         String value(double v) =>
             player?.seekLabel(v) ??
-            w.tvReaderPercentOfNamed('${(v * 100).round()}%', chapter);
+            w.tvReaderPercentOfNamed('${readPercent(v)}%', chapter);
         final remaining = player?.minutesLeft ?? r.remaining.chapter;
         final brief = remaining == null
             ? '$percent%'
@@ -105,11 +106,23 @@ class RemoteTrack extends StatelessWidget {
                           children: [
                             if (on)
                               Expanded(
-                                child: text(value(f), 25, bold: true, lines: 1),
+                                child: text(
+                                  value(f),
+                                  25,
+                                  bold: true,
+                                  lines: 1,
+                                  phone: PhoneText.heading,
+                                ),
                               ),
                             if (!on && status != null)
                               Expanded(
-                                child: text(status!, 24, color: gold, lines: 1),
+                                child: text(
+                                  status!,
+                                  24,
+                                  color: gold,
+                                  lines: 1,
+                                  phone: PhoneText.heading,
+                                ),
                               )
                             else if (!on)
                               const Spacer(),
@@ -125,6 +138,7 @@ class RemoteTrack extends StatelessWidget {
                                   24,
                                   color: muted,
                                   lines: 1,
+                                  phone: PhoneText.heading,
                                 ),
                               ),
                             ),

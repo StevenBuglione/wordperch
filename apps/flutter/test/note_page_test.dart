@@ -121,7 +121,7 @@ void main() {
 
   testWidgets('the line being typed stays above the keyboard', (tester) async {
     await open(tester, 'long', (tour, desk) async {
-      final lines = find.textContaining('Line 7.', findRichText: true);
+      final lines = find.textContaining('Line 5.', findRichText: true);
       final place = tester.getCenter(lines.first);
       await tester.tapAt(place);
       tester.view.viewInsets = const FakeViewPadding(bottom: 336);

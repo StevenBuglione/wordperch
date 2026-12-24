@@ -160,7 +160,9 @@ class _ChatBookPicker extends State<ChatBookPicker> {
       },
     );
     final content = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18),
+      padding: EdgeInsets.symmetric(
+        horizontal: onPhone(context, UiEdge.page, 18),
+      ),
       child: Column(
         children: [
           gap(6),

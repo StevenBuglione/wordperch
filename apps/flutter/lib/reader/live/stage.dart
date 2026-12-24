@@ -10,11 +10,13 @@ import '../../ui/haptics.dart';
 import '../composer/book_tint.dart';
 import '../i18n/language.dart';
 import '../voice/live.dart';
+import 'agreement.dart';
 import 'backdrop.dart';
 import 'beat.dart';
 import 'controls.dart';
 import 'field.dart';
 import 'orb.dart';
+import 'seats.dart';
 import 'stage/mount.dart';
 import 'talk.dart';
 import 'voices.dart';
@@ -22,6 +24,7 @@ import 'voices.dart';
 String liveStatus(ReaderStrings words, LiveTalk live) => switch (live.phase) {
   _ when live.changing => words.voicePickSaving,
   _ when live.voiceKept => words.voicePickKeptPlain,
+  _ when live.held => words.liveHeld,
   LivePhase.listening || LivePhase.thinking when live.stage.reading != null =>
     words.liveReading(live.stage.reading),
   LivePhase.connecting => words.composerConnecting,
@@ -51,8 +54,19 @@ class _LiveStageState extends State<LiveStage>
   final typed = FocusNode(debugLabel: 'Live typing');
   bool wanted = false, writing = false, docked = false, barging = false;
   late bool choosing = talk.asking;
+  VoiceAgentInfo? agreeing;
   double loud = 0, bargeUntil = 0;
-  final ground = GlobalKey();
+  late final veil = lift.drive(
+    CurveTween(curve: const Interval(0, .62, curve: Curves.easeOut)),
+  );
+  late final shown = lift.drive(CurveTween(curve: const Interval(.42, .92)));
+  ({bool raised, bool settled, bool covers, bool grounds}) reach = (
+    raised: false,
+    settled: false,
+    covers: false,
+    grounds: false,
+  );
+  Rect? _lastHome;
   double sample = 0;
   bool fetching = false;
   Offset? held;
@@ -67,6 +81,7 @@ class _LiveStageState extends State<LiveStage>
     super.initState();
     talk.addListener(_follow);
     typed.addListener(_typing);
+    lift.addListener(_reached);
     beat.start();
     if (talk.book case final book?) {
       cover = talk.desk.session.lastCover(book.id)?.imageProvider;
@@ -89,6 +104,20 @@ class _LiveStageState extends State<LiveStage>
     super.dispose();
   }
 
+  void _reached() {
+    final now = (
+      raised: lift.value > 0,
+      settled: lift.value >= 1,
+      covers:
+          lift.value >= 1 ||
+          lift.value >= .62 && lift.status == AnimationStatus.forward && wanted,
+      grounds: veil.value > .5,
+    );
+    if (now == reach) return;
+    if (now.covers != reach.covers) talk.cover(whole: now.covers);
+    setState(() => reach = now);
+  }
+
   int _pace() {
     final small = docked || lift.value == 0 || talk.stage.opened && !choosing;
     if (small || talk.motion.still) return 30;
@@ -104,6 +133,7 @@ class _LiveStageState extends State<LiveStage>
     _notice(real, state?.input ?? 0);
     talk.stage.advance(real);
     talk.motion.still = MediaQuery.disableAnimationsOf(context);
+    talk.motion.wear(talk.colors);
     final moved = talk.motion.advance(
       seconds,
       choosing
@@ -148,7 +178,7 @@ class _LiveStageState extends State<LiveStage>
     if (now != barging) setState(() => barging = now);
   }
 
-  Rect? _home() => _button() ?? _strip();
+  Rect? _home() => reach.covers ? _lastHome : _lastHome = _button() ?? _strip();
 
   Rect? _strip() {
     for (final at in talk.strips) {
@@ -162,7 +192,8 @@ class _LiveStageState extends State<LiveStage>
   Rect? _bounds(BuildContext at) {
     final box = at.findRenderObject();
     final stage = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize || stage is! RenderBox) return null;
+    if (box is! RenderBox || stage is! RenderBox) return null;
+    if (!box.attached || !stage.attached || !box.hasSize) return null;
     return box.localToGlobal(Offset.zero, ancestor: stage) & box.size;
   }
 
@@ -181,6 +212,7 @@ class _LiveStageState extends State<LiveStage>
     if (!mounted) return;
     setState(() {});
     if (talk.expanded == wanted) return;
+    _home();
     wanted = talk.expanded;
     if (!wanted) {
       typed.unfocus();
@@ -207,6 +239,7 @@ class _LiveStageState extends State<LiveStage>
     if (!choosing) return;
     setState(() {
       choosing = fetching = false;
+      agreeing = null;
       sample = 0;
     });
     if (talk.asking && !agreed) return unawaited(talk.end());
@@ -262,10 +295,7 @@ class _LiveStageState extends State<LiveStage>
     talk.desk.session,
     talk.book?.id,
     key: ValueKey(talk.book?.id),
-    (context, tint) => AnimatedBuilder(
-      animation: lift,
-      builder: (context, _) => _frame(context, tint),
-    ),
+    _frame,
   );
 
   Widget _frame(BuildContext context, CoverTint tint) {
@@ -273,32 +303,32 @@ class _LiveStageState extends State<LiveStage>
     if (!live.on.value) return const SizedBox.shrink();
     final view = MediaQuery.of(context);
     final size = view.size;
-    final p = lift.value;
-    final home = _home();
-    final rest = home ?? _resting(size, view.padding);
-    if (p == 0) {
+    if (!reach.raised) {
+      final home = _home();
+      final rest = home ?? _resting(size, view.padding);
       if (home != null || talk.leaving) return const SizedBox.shrink();
       return _pill(context, tint, size, rest);
     }
-    final round = home != null && (home.width - home.height).abs() < 1;
-    final side = math.min(rest.shortestSide, round ? pageOrb : corner);
-    final seat = Rect.fromCenter(
-      center: rest.center,
-      width: side,
-      height: side,
-    );
     return Stack(
       fit: StackFit.expand,
       children: [
         BlockSemantics(
           blocking: wanted,
           child: ExcludeSemantics(
-            excluding: p < 1 && !wanted,
-            child: _stage(context, tint, live, p, seat),
+            excluding: !reach.settled && !wanted,
+            child: _stage(context, tint, live),
           ),
         ),
       ],
     );
+  }
+
+  Rect _seat() {
+    final view = MediaQuery.of(context);
+    final rest = _lastHome ?? _resting(view.size, view.padding);
+    final round = _lastHome != null && (rest.width - rest.height).abs() < 1;
+    final side = math.min(rest.shortestSide, round ? pageOrb : corner);
+    return Rect.fromCenter(center: rest.center, width: side, height: side);
   }
 
   Widget _pill(BuildContext context, CoverTint tint, Size size, Rect rest) {
@@ -329,9 +359,7 @@ class _LiveStageState extends State<LiveStage>
                   Haptics.press();
                   talk.expand();
                 },
-                Center(
-                  child: LiveOrb(talk.motion, tint: tint, size: cornerOrb),
-                ),
+                Center(child: LiveOrb(talk.motion, size: cornerOrb)),
                 grow: false,
               ),
             ),
@@ -341,35 +369,33 @@ class _LiveStageState extends State<LiveStage>
     );
   }
 
-  Rect _orb(Size size, double top, double bottom, double keyboard) {
-    if (writing && keyboard > 0) {
-      return Rect.fromLTWH(
-        size.width - 16 - 50,
-        size.height - keyboard - 12 - 50,
-        50,
-        50,
+  Rect _orb(LiveSeats seats, double top, double bottom, double keyboard) {
+    final size = seats.page;
+    if (writing) {
+      return LiveField.orb(
+        seats.lineSide(LiveField.side),
+        size.height - _beneath(bottom, keyboard),
       );
     }
     if (talk.stage.opened && !choosing) {
-      return Rect.fromLTWH(
-        size.width - 22 - corner,
-        size.height - bottom - 12 - corner,
-        corner,
-        corner,
-      );
+      return seats.corner(bottom);
     }
-    final wide = choosing
+    final wide = agreeing != null
+        ? 84.0
+        : choosing
         ? (size.height * .19).clamp(96.0, 206.0)
         : centreOrb(size.height);
     return Rect.fromCenter(
-      center: Offset(
-        size.width / 2,
-        choosing ? top + 76 + wide / 2 : size.height * .38,
-      ),
+      center: choosing
+          ? Offset(size.width / 2, top + 76 + wide / 2)
+          : seats.orb.center,
       width: wide,
       height: wide,
     );
   }
+
+  static double _beneath(double bottom, double keyboard) =>
+      keyboard > 0 ? keyboard + 10 : bottom + 12;
 
   String? _problem(BuildContext context) => switch (talk.problem) {
     LiveProblem.microphone => context.words.composerMicDenied,
@@ -380,21 +406,15 @@ class _LiveStageState extends State<LiveStage>
     _ => null,
   };
 
-  Widget _stage(
-    BuildContext context,
-    CoverTint tint,
-    LiveTalk live,
-    double p,
-    Rect seat,
-  ) {
-    final shown = const Interval(.42, .92).transform(p);
-    final veil = const Interval(0, .62, curve: Curves.easeOut).transform(p);
+  Widget _stage(BuildContext context, CoverTint tint, LiveTalk live) {
     final view = MediaQuery.of(context);
     final size = view.size;
     final keyboard = view.viewInsets.bottom;
     final top = math.max(view.viewPadding.top, 12.0) + 4;
     final bottom = math.max(view.viewPadding.bottom, 14.0);
-    final orb = _orb(size, top, bottom, keyboard);
+    final seats = LiveSeats(size, view.viewPadding);
+    final orb = _orb(seats, top, bottom, keyboard);
+    final words = seats.words;
     return Material(
       type: MaterialType.transparency,
       child: Semantics(
@@ -411,19 +431,18 @@ class _LiveStageState extends State<LiveStage>
             fit: StackFit.expand,
             children: [
               RepaintBoundary(
-                key: ground,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     IgnorePointer(
-                      child: Opacity(
+                      child: FadeTransition(
                         opacity: veil,
                         child: LiveBackdrop(
                           talk.desk.session,
                           talk.book,
                           tint: tint,
                           cover: cover,
-                          grounds: veil > .5,
+                          grounds: reach.grounds,
                         ),
                       ),
                     ),
@@ -453,26 +472,34 @@ class _LiveStageState extends State<LiveStage>
                               shown: shown,
                               tint: tint,
                               cover: cover,
-                              orb: Rect.fromCenter(
-                                center: Offset(
-                                  size.width / 2,
-                                  size.height * .38,
-                                ),
-                                width: orb.width,
-                                height: centreOrb(size.height),
-                              ),
+                              seats: seats,
+                              words: writing && seats.sideways
+                                  ? Rect.fromLTRB(
+                                      words.left,
+                                      top + 8,
+                                      size.width - words.left,
+                                      words.bottom,
+                                    )
+                                  : words,
                             )),
                     ),
                   ],
                 ),
               ),
+              if (writing)
+                Positioned(
+                  left: seats.lineSide(LiveField.side),
+                  right: seats.lineSide(LiveField.side),
+                  bottom: _beneath(bottom, keyboard),
+                  child: LiveField(typing, typed, live.type),
+                ),
               Positioned.fill(
                 child: LiveControls(
                   talk,
-                  tint: tint,
                   orb: orb,
-                  seat: seat,
-                  lift: p,
+                  seats: seats,
+                  seat: _seat,
+                  lift: lift,
                   status: barging
                       ? context.words.composerGoAhead
                       : liveStatus(context.words, live),
@@ -489,16 +516,8 @@ class _LiveStageState extends State<LiveStage>
                     typed.requestFocus();
                   },
                   foldable: !choosing && !writing && wanted,
-                  ground: ground,
                 ),
               ),
-              if (writing)
-                Positioned(
-                  left: 16,
-                  right: 16 + 50 + 10,
-                  bottom: keyboard > 0 ? keyboard + 10 : bottom + 12,
-                  child: LiveField(typing, typed, live.type),
-                ),
             ],
           ),
         ),
@@ -511,8 +530,8 @@ class _LiveStageState extends State<LiveStage>
     Rect orb,
     double top,
     double bottom,
-    double shown,
-  ) => Opacity(
+    Animation<double> shown,
+  ) => FadeTransition(
     key: const ValueKey('voices'),
     opacity: shown,
     child: Stack(
@@ -522,15 +541,26 @@ class _LiveStageState extends State<LiveStage>
           left: 0,
           right: 0,
           bottom: bottom,
-          child: LiveVoices(
-            talk,
-            above: orb.bottom + 30 - top - 52,
-            feel: (level, {required waiting}) {
-              sample = level;
-              fetching = waiting;
-            },
-            start: () => _leaveVoices(agreed: true),
-          ),
+          child: switch (agreeing) {
+            final agent? => Padding(
+              padding: EdgeInsets.only(top: orb.bottom + 14 - top - 52),
+              child: LiveAgreement(
+                talk,
+                agent,
+                () => setState(() => agreeing = null),
+              ),
+            ),
+            null => LiveVoices(
+              talk,
+              above: orb.bottom + 30 - top - 52,
+              feel: (level, {required waiting}) {
+                sample = level;
+                fetching = waiting;
+              },
+              start: () => _leaveVoices(agreed: true),
+              agree: (agent) => setState(() => agreeing = agent),
+            ),
+          },
         ),
         Positioned(top: top, left: 20, right: 20, child: _choosing(context)),
       ],
@@ -548,7 +578,9 @@ class _LiveStageState extends State<LiveStage>
               child: circle(
                 context.words.composerBack,
                 Icons.arrow_back_ios_new,
-                _leaveVoices,
+                agreeing == null
+                    ? _leaveVoices
+                    : () => setState(() => agreeing = null),
                 flat: true,
                 size: 46,
               ),

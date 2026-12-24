@@ -11,6 +11,7 @@ use super::memory::shelf;
 use super::{SAID, TELLS_PRIVATE, TITLED, VISIBLE, book_of, private_items};
 use crate::tasks::model::{Message, Part};
 use crate::threads::messages_where;
+use crate::threads::names::{Among, Names};
 
 const FORGOTTEN_START: &str = "EXISTS (SELECT 1 FROM ai_message f WHERE f.thread_id=t.id AND f.kept_out=1
     AND f.seq=(SELECT min(g.seq) FROM ai_message g WHERE g.thread_id=t.id))";
@@ -75,7 +76,20 @@ fn others(
         },
         chat,
     )?;
-    Ok(rows.collect::<rusqlite::Result<_>>()?)
+    titled(db, space, at, ledger, rows.collect::<rusqlite::Result<_>>()?)
+}
+
+fn titled(db: &Connection, space: &Space, at: &Fence, ledger: &Ledger, mut chats: Vec<Chat>) -> Result<Vec<Chat>> {
+    if chats.is_empty() {
+        return Ok(chats);
+    }
+    let names = Names::read(db, &ledger.reader, Among::Book(book_of(space)))?;
+    for chat in &mut chats {
+        if chat.title.is_some() {
+            chat.title = names.told(db, &chat.thread, at)?;
+        }
+    }
+    Ok(chats)
 }
 
 pub fn brief(
@@ -153,7 +167,7 @@ pub fn brief(
     Ok((!written.is_empty()).then(|| written.join("\n\n")))
 }
 
-fn heard(db: &Connection, message: &str) -> Result<bool> {
+pub(crate) fn heard(db: &Connection, message: &str) -> Result<bool> {
     Ok(db.query_row_cached(
         &format!("SELECT EXISTS (SELECT 1 FROM ai_message m WHERE m.id=? AND m.kept_out=0 AND NOT ({TELLS_PRIVATE}))"),
         [message],
@@ -264,6 +278,7 @@ pub fn search_chats(db: &Connection, space: &Space, at: &Fence, ledger: &mut Led
     }
     let more = found.len() > FOUND;
     found.truncate(FOUND);
+    let found = titled(db, space, at, ledger, found)?;
     let lines: Vec<Value> = found
         .iter()
         .map(|chat| shown(chat, ledger, &around(&chat.text, &words)))
@@ -368,7 +383,11 @@ pub fn name_sources(db: &Connection, reader: &str, at: Option<&Fence>, messages:
             )
             .optional()?;
         if let Some((title, text)) = found {
-            *label = title.unwrap_or_else(|| unseen.to_owned());
+            let named = match (title, thread.as_deref()) {
+                (Some(_), Some(chat)) => Names::read(db, reader, Among::Beside(chat))?.shown(db, chat, at)?,
+                (title, _) => title,
+            };
+            *label = named.unwrap_or_else(|| unseen.to_owned());
             *quote = text.map(|text| utf16::take(&first_line(&text), 200).into_owned());
         } else {
             DELETED_LABEL.clone_into(label);

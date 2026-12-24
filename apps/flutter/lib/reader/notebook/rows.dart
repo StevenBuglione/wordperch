@@ -58,12 +58,12 @@ class NotesRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: italic
                             ? type(
-                                18,
+                                17,
                                 book: true,
                                 color: tone.ink,
                               ).copyWith(fontStyle: FontStyle.italic)
                             : type(
-                                16.5,
+                                17,
                                 weight: FontWeight.w600,
                                 tracking: -.2,
                                 height: 1.25,
@@ -73,7 +73,7 @@ class NotesRow extends StatelessWidget {
                       if (more.isNotEmpty)
                         text(
                           more,
-                          14,
+                          15,
                           color: tone.coverCaption,
                           lines: 2,
                           height: 1.32,
@@ -84,7 +84,7 @@ class NotesRow extends StatelessWidget {
                 if (trailing case final said?)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(start: 12),
-                    child: text(said, 14, color: tone.coverCaption),
+                    child: text(said, 15, color: tone.coverCaption),
                   ),
               ],
             ),
@@ -115,7 +115,7 @@ class NotesPill extends StatelessWidget {
           textAlign: TextAlign.center,
           overflow: TextOverflow.ellipsis,
           style: type(
-            16.5,
+            17,
             weight: FontWeight.w600,
             tracking: -.2,
             height: 1.15,
@@ -134,13 +134,13 @@ class NotesPill extends StatelessWidget {
       first
           ? DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(26),
+                borderRadius: BorderRadius.circular(UiCorner.menu),
                 color: tone.ink,
               ),
               child: box,
             )
-          : GlassSurface(radius: 26, child: box),
-      radius: 26,
+          : GlassSurface(radius: UiCorner.menu, child: box),
+      radius: UiCorner.menu,
       grow: false,
     );
   }

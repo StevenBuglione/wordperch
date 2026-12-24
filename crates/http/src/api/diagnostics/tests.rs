@@ -378,7 +378,7 @@ async fn a_server_started_in_development_mode_keeps_it_on_for_its_owner() {
     house
         .db
         .execute(
-            "INSERT INTO admin_account(singleton,principal_id,linked_at) SELECT 1,principal_id,1 FROM reader_account",
+            "INSERT INTO admin_account(principal_id,linked_at) SELECT principal_id,1 FROM reader_account",
             [],
         )
         .unwrap();

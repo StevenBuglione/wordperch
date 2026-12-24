@@ -4,6 +4,7 @@ mod memory;
 mod places;
 
 pub use asked::asked;
+pub(crate) use chats::heard;
 pub use chats::{brief, list_chats, name_sources, read_chat, search_chats};
 pub use memory::{correct, forget, forget_all, forget_asked, kept_out, remember, shelf, space_of};
 pub use places::{

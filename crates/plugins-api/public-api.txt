@@ -77,8 +77,10 @@ host::trait Host< D : Db >::fn watch (& self)
 host::trait Host< D : Db >::type type Provider : wordperch_library_provider_api :: LibraryProvider + Clone + std :: fmt :: Debug + 'static ;
 host::trait Host< D : Db >::type type Running : Running ;
 host::trait Host< D : Db >::type type Services : Send + 'static ;
-library::# [derive (Debug , Clone , PartialEq , Eq , Hash , PartialOrd , Ord)] pub enum Caller { Owner , Reader (String) , Plugin , }
+library::# [derive (Debug , Clone , PartialEq , Eq , Hash , PartialOrd , Ord)] pub enum Caller { ServerCode , Person { id : String , administers : bool } , Plugin , }
 library::# [derive (Debug , Clone , PartialEq , Eq)] pub struct BookFacts { pub id : String , pub title : String , pub authors : Vec < String > , }
+library::impl Caller::fn administrator (id : impl Into < String >) -> Self
+library::impl Caller::fn person (id : impl Into < String >) -> Self
 library::impl Caller::fn storage_prefix (& self) -> Option < String >
 library::trait Library
 library::trait Library::fn book (& self , caller : & Caller , id : & str) -> Option < BookFacts >

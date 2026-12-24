@@ -8,14 +8,13 @@ use axum::body::Body;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use serde_json::json;
-use wordperch_core::utf16;
 use wordperch_reading_api::export;
 use wordperch_reading_api::export::Options;
 use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Call, Private, Stop, act, library, ok, token, trusted, untrusted};
-use super::support::{private, query};
+use super::support::private;
 use crate::{Ports, Services};
 
 const LIFETIME: i64 = 300;
@@ -76,7 +75,7 @@ pub(super) async fn download<S: Services>(api: &Arc<Api<S>>, call: &mut Call) ->
 }
 
 async fn export_file<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    let ticket = query(&call.parts.uri, "ticket").filter(|t| utf16::utf16_len(t) == 43);
+    let ticket = super::access::ticket(&call.parts.uri);
     let file = if let Some(ticket) = ticket {
         by_ticket(api, &ticket).await?
     } else {

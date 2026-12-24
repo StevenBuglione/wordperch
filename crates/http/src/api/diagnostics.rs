@@ -170,10 +170,10 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Develop => mine::develop(api, &call.parts).await,
         Route::EndDevelopment => mine::end(api, &call.parts).await,
         Route::MyFile => mine::file(api, &call.parts).await,
-        Route::Server => server::shown(api, &call.parts).await,
+        Route::Server => server::shown(api).await,
         Route::DeleteServer => server::delete(api, &call.parts).await,
-        Route::Problem(id) => server::problem(api, &call.parts, id).await,
-        Route::ServerFile => server::file(api, &call.parts).await,
+        Route::Problem(id) => server::problem(api, id).await,
+        Route::ServerFile => server::file(api).await,
         Route::Collector => server::collect(api, &mut call).await,
         Route::RemoveCollector => server::stop(api, &call.parts).await,
     };

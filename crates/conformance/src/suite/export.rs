@@ -62,7 +62,7 @@ fn link_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         "invalid_export",
     )?;
     refused(
-        &c.post(As::Nobody, LINK, &json!({"format": "pdf"}))?,
+        &c.post(cx.reader(), LINK, &json!({"format": "pdf"}))?,
         422,
         "invalid_export",
     )?;
@@ -72,7 +72,9 @@ fn link_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         422,
         "invalid_export",
     )?;
-    refused(&c.post(As::Nobody, LINK, &json!({}))?, 401, "sign_in_required")?;
+    for body in [json!({}), json!({"format": "pdf"})] {
+        refused(&c.post(As::Nobody, LINK, &body)?, 401, "sign_in_required")?;
+    }
     let reply = c.send(Method::POST, As::Nobody, LINK, None, &[])?;
     refused(&reply, 401, "sign_in_required")
 }

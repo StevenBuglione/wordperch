@@ -29,6 +29,7 @@ import 'package:wordperch_playground/studio/chat_preview/server.dart';
 import 'package:wordperch_playground/studio/library.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 import 'package:wordperch_playground/studio/sample_devices.dart';
+import 'package:wordperch_playground/studio/sample_novel.dart';
 
 import 'page_measure.dart';
 
@@ -95,13 +96,17 @@ class PhoneTour {
     String? layout,
     Map<String, Object> replies = const {},
     SampleMusic? music,
+    SampleNovel? novel,
     Map<String, String> settings = const {},
     bool store = storeBuild,
     Widget Function(Widget app, StudioLibrary library)? around,
     ChatPreviewState? chats,
     DeviceReports? reports,
+    BrowserHistory? history,
   }) async {
-    final insets = const FakeViewPadding(top: 59, bottom: 34);
+    final insets = screen.width > screen.height && screen.height < 510
+        ? const FakeViewPadding(left: 59, right: 59, bottom: 21)
+        : const FakeViewPadding(top: 59, bottom: 34);
     tester.view
       ..physicalSize = screen
       ..devicePixelRatio = 1
@@ -122,6 +127,7 @@ class PhoneTour {
         signedOut: signedOut,
         layout: layout,
         music: music,
+        novel: novel,
       );
       late final ChatPreviewClient talks;
       final api = library.open(
@@ -144,6 +150,7 @@ class PhoneTour {
         style: DeviceStyle(await ReadingSettings.open(null)),
         navigate: (_) {},
         startPath: path,
+        history: history,
       );
       await tester.pumpWidget(around?.call(app, library) ?? app);
       await tour.settle();
@@ -157,7 +164,12 @@ class PhoneTour {
     }
 
     await storage.isolate(
-      () => runZoned(visit, zoneValues: {Biometrics: SampleFace()}),
+      () => runZoned(
+        visit,
+        zoneValues: {
+          Biometrics: SampleFace(known: state == 'facePhone' ? 'k' * 43 : null),
+        },
+      ),
     );
   }
 

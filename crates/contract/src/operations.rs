@@ -1,5 +1,7 @@
+use wordperch_core::permission::{Permission, Scope};
+
 use crate::contract::{
-    Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Reply, Response, Schema, WebSocket,
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Reply, Response, Schema, WebSocket,
 };
 
 mod admin;

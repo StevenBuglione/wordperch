@@ -26,6 +26,7 @@ class ListenView extends StatefulWidget {
     this.book,
     this.close,
     this.dock, {
+    required this.back,
     this.resume,
     this.bookmark,
     this.index,
@@ -37,7 +38,7 @@ class ListenView extends StatefulWidget {
   final CatalogBook book;
   final LibrarySession session;
   String get title => book.title;
-  final VoidCallback close;
+  final VoidCallback close, back;
   final ReadingDock dock;
   final Widget? bookmark, index;
   final ListenController? resume;
@@ -145,8 +146,7 @@ class _ListenView extends State<ListenView>
                 p.skip(-1),
             const SingleActivator(LogicalKeyboardKey.mediaTrackNext): () =>
                 p.skip(1),
-            const SingleActivator(LogicalKeyboardKey.escape):
-                widget.index == null ? widget.close : widget.dock.contents,
+            const SingleActivator(LogicalKeyboardKey.escape): widget.back,
             if (widget.minimize != null)
               const SingleActivator(LogicalKeyboardKey.keyM, control: true):
                   minimize,
@@ -185,6 +185,7 @@ class _ListenView extends State<ListenView>
                             context.words.readerListenEndOfBook,
                             24,
                             book: true,
+                            phone: PhoneText.heading,
                           ),
                         )
                       : null,
@@ -215,7 +216,12 @@ class _UpNext extends StatelessWidget {
     child: SingleChildScrollView(
       child: Column(
         children: [
-          text('Chapter ${player.r.section + 2}', 27, bold: true),
+          text(
+            'Chapter ${player.r.section + 2}',
+            27,
+            bold: true,
+            phone: PhoneText.title,
+          ),
           gap(12),
           text('Starting in ${player.remaining}', 17, color: muted),
           gap(16),

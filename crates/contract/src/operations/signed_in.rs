@@ -1,4 +1,6 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 const fn id(name: &'static str) -> Parameter {
@@ -21,7 +23,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "sessionState",
             summary: Some("Whether this sign-in is still active, and if not whether it was ended from another device"),
             description: None,
-            public: false,
+            needs: Needs::Nobody("it answers whether the session still counts"),
             parameters: &[],
             body: None,
             responses: &[
@@ -46,7 +48,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "listMyDevices",
             summary: Some("Every phone, tablet, browser and TV signed in to this account"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[
@@ -73,7 +75,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "signOutMyOtherDevices",
             summary: Some("End every other sign-in of this account, TVs included"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -102,7 +104,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "renameMyDevice",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[id("id")],
                 body: Some(Body {
                     required: true,
@@ -128,7 +130,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "signOutMyDevice",
                 summary: Some("End one sign-in with its notifications and its access to administration"),
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[id("id")],
                 body: None,
                 responses: &[
@@ -150,7 +152,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "testMyDevice",
             summary: Some("Send a test notification to one device"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[id("id")],
             body: None,
             responses: &[
@@ -179,7 +181,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "adminReaderDevices",
             summary: Some("Someone's devices: name, type and last activity only"),
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManagePeople),
             parameters: &[id("id")],
             body: None,
             responses: &[
@@ -207,7 +209,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "adminSignOutReaderDevice",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManagePeople),
             parameters: &[id("id"), id("device")],
             body: None,
             responses: &[

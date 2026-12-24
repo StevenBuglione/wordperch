@@ -32,6 +32,7 @@ Widget action(
   return Press(
     name,
     run,
+    feel: primary || prominent,
     Builder(
       builder: (c) {
         final tones = Tones.of(c);
@@ -93,6 +94,7 @@ Widget action(
                       tracking: prominent ? -.45 : 0,
                       color: ink,
                       weight: prominent ? FontWeight.w600 : FontWeight.w500,
+                      phone: prominent ? PhoneText.lead : PhoneText.body,
                     ),
                   ),
                 ),
@@ -150,9 +152,9 @@ Future<void> sheet(BuildContext context, String title, Widget child) {
     builder: (c) => SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          22,
+          onPhone(context, UiEdge.page, 22),
           0,
-          22,
+          onPhone(context, UiEdge.page, 22),
           36 + MediaQuery.viewInsetsOf(c).bottom,
         ),
         child: Column(

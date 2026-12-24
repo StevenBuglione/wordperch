@@ -138,6 +138,7 @@ class ChatsPageState extends State<ChatsPage> {
               child: ChatSearchBar(
                 search,
                 enabled: !empty,
+                fresh: widget.ask,
                 title: SharedPiece(
                   'chats',
                   size: 36,
@@ -237,6 +238,7 @@ class ChatsPageState extends State<ChatsPage> {
             18,
             align: TextAlign.center,
             color: Tones.of(context).coverCaption,
+            phone: PhoneText.body,
           ),
           Press(
             context.words.commonTryAgain,

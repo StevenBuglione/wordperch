@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../adaptive.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../typography.dart';
@@ -279,7 +280,7 @@ class _StepCodeState extends State<StepCode> {
                           maxLines: 1,
                           style: TextStyle(
                             fontFamily: 'monospace',
-                            fontSize: 14.5,
+                            fontSize: onPhone(context, 14, 14.5),
                             height: 1.2,
                             color: i == line
                                 ? Colors.white

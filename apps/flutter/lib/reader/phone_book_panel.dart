@@ -96,6 +96,7 @@ class _Panel extends State<PhoneBookPanel> {
                                         lines: short ? 1 : 2,
                                         height: 1.12,
                                         align: TextAlign.center,
+                                        phone: PhoneText.body,
                                       ),
                                     ),
                                     if (!short && book.author != null) ...[

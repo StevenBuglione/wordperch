@@ -6,9 +6,19 @@ from urllib.parse import urlsplit
 from browser import expect, sync_playwright
 
 from flutter_contract import reading_server
+from kavita_contract import PASSPHRASE
+
+
+# An upright phone adds the mode in use to the button's name. Other layouts don't.
+READING_MODE = re.compile("^Reading mode( (Page|Focus|Listen))?$")
 
 
 def button(page, name):
+    """A button by its whole name. The account button counts what is new."""
+    if name == "Reading mode":
+        return page.get_by_role("button", name=READING_MODE).first
+    if name == "Account":
+        return page.get_by_role("button", name=re.compile(r"^Account( \d+ new)?$")).first
     return page.get_by_role("button", name=name, exact=True).first
 
 
@@ -19,7 +29,17 @@ def speed(page, wpm):
 
 
 def click(page, name):
-    button(page, name).click()
+    """Press a button. "Reading mode" brings the book's controls up, so it is left alone where they already show:
+    a phone keeps them up while assistive technology is on. A phone keeps some reading tools in the More menu."""
+    target = button(page, name)
+    if name == "Reading mode":
+        target.wait_for()
+        if not page.get_by_role("button", name=name, exact=True).count():
+            return
+    if name in ("Display", "X-Ray", "Talk") and not target.count() and button(page, "More").count():
+        button(page, "More").click()
+        page.wait_for_timeout(350)
+    target.click()
     page.wait_for_timeout(350)
 
 
@@ -38,7 +58,7 @@ def expect_no_composer(page):
 
 def reading_modes(page):
     """Open the choice of Page, Focus and Listen. With the controls showing, the button also names the mode in use."""
-    page.get_by_role("button", name=re.compile("^Reading mode( |$)")).first.click()
+    button(page, "Reading mode").click()
     page.wait_for_timeout(350)
 
 
@@ -47,40 +67,50 @@ def choose_tab(page, name):
     page.wait_for_timeout(350)
 
 
+def settings(page):
+    """Open Settings. A phone's account button is Settings."""
+    click(page, "Account")
+    if page.viewport_size["width"] >= 600:
+        click(page, "Settings")
+
+
 def sign_out(page):
-    """Sign out from the menu or Settings. A phone asks first."""
+    """Sign out from the account menu, or from a phone's Settings, which ask first."""
+    account = page.get_by_role("button", name=re.compile(r"^Account (?!\d+ new$)"))
+    # The menu or sheet is still arriving when this is called. Wait for whichever way out this layout offers.
+    expect(account.or_(button(page, "Sign out")).first).to_be_visible()
+    if account.count():
+        account.first.click()
+        page.wait_for_timeout(350)
     click(page, "Sign out")
     if page.viewport_size["width"] < 600:
         page.get_by_role("button", name="Sign out", exact=True).last.click()
         page.wait_for_timeout(350)
 
 
-def key_choice(page):
-    """The sign-in page's Kavita API key button. A portrait phone keeps it behind More sign-in options."""
-    size = page.viewport_size
-    if size["width"] < 600 and size["height"] >= 540:
-        more = button(page, "More sign-in options")
-        more.wait_for(timeout=20000)
-        more.click()
-    choice = button(page, "Use a Kavita API key")
-    choice.wait_for()
+def signed_out(page):
+    """Wait for the sign-in page, which asks only for a WordPerch account. Returns its username field."""
+    username = page.get_by_role("textbox", name="Username", exact=True)
+    username.wait_for(timeout=20000)
+    expect(button(page, "Sign in")).to_be_visible()
+    assert "Kavita" not in page.locator("body").aria_snapshot(), "the sign-in page names a library"
     page.wait_for_timeout(350)
-    return choice
+    return username
+
+
+def sign_in(page, username="reader", password=PASSPHRASE):
+    """Sign in on the page as a reader kavita_contract.WordPerch.join made."""
+    focus_field(page, signed_out(page))
+    page.keyboard.type(username)
+    focus_field(page, page.get_by_role("textbox", name="Password", exact=True))
+    page.keyboard.type(password)
+    click(page, "Sign in")
 
 
 def administration(page):
-    """Open Administration from the sign-in page. A portrait phone keeps it behind More sign-in options."""
-    size = page.viewport_size
-    if size["width"] < 600 and size["height"] >= 540:
-        more = button(page, "More sign-in options")
-        more.wait_for(timeout=20000)
-        more.click()
-    click(page, "Administration")
-
-
-def use_key(page):
-    key_choice(page).click()
-    page.wait_for_timeout(350)
+    """Open Administration from the sign-in page of a browser that holds the admin's session."""
+    signed_out(page)
+    click(page, "Your server")
 
 
 def focus_field(page, field):
@@ -96,10 +126,20 @@ def accessible(page):
     page.locator("flt-semantics-placeholder").first.evaluate("(node) => node.click()")
 
 
+def note_errors(context, origin, errors):
+    """Add every error a page raises to errors."""
+    # The app reports how it ran as its page goes away. WebKit refuses that request and writes this line itself, which
+    # Playwright passes on as a page error, split at the first colon. The app keeps the report and sends it again.
+    refused = ("Fetch API cannot load http", origin.removeprefix("http:/") +
+               "/api/v2/me/diagnostics/reports due to access control checks.")
+    context.on("weberror", lambda e: errors.append(str(e.error)[:120])
+               if (e.error.name, e.error.message) != refused else None)
+
+
 def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(), service_workers='allow'):
     context = browser.new_context(viewport=dict(width=width, height=height), service_workers=service_workers)
     context.set_default_timeout(9000)
-    context.on("weberror", lambda e: errors.append(str(e.error)[:120]))
+    note_errors(context, origin, errors)
     page = context.new_page()
 
     def inspect(req):
@@ -112,10 +152,7 @@ def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(),
     context.on("request", inspect)
     page.goto(origin + "/reader/")
     accessible(page)
-    use_key(page)
-    focus_field(page, page.get_by_role("textbox", name="Kavita API key"))
-    page.keyboard.type("synthetic-reader")
-    click(page, "Sign in")
+    sign_in(page)
     click(page, "Start reading")
     click(page, "The Lantern")
     click(page, "Start" if width < 900 else "Start reading")
@@ -239,8 +276,7 @@ def verify():
                 click(page, "Close")
             if page == first:
                 click(page, "Home")
-            click(page, "Account")
-            click(page, "Settings")
+            settings(page)
             page.get_by_role("button", name=re.compile("^Notifications( Inbox)?$")).first.click()
             if page == first:
                 expect(page.get_by_role("switch", name=re.compile("^New books"))).to_be_attached()

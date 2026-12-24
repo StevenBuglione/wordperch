@@ -93,7 +93,7 @@ For a [manual selection check](studio-review.md#iphone-passage-and-note), open *
 
 To [review voice](studio-review.md#iphone-voice-and-return), play **Voice preview → Talk about the crossing**. Then open **Explain selection**, type a question and leave it unsent. Tap **Selected passage → Talk**. Tap the microphone twice to start and interrupt simulated speech. Swipe down to return to the draft. Studio keeps the microphone off.
 
-For the 402 × 874 iPhone choose **Sign in → Recover sign-in** and press **Play**. Leave the fields empty. The sample rejects the first request, reveals **More sign-in options**, switches methods and shows how to add and remove an invitation. From owner sign-in, swipe a short distance from the left edge and reverse. A full swipe should bring the reader form back without a flash. Never enter a real password, key or invitation into Studio.
+For the 402 × 874 iPhone choose **Sign in → Recover sign-in** and press **Play**. Leave the fields empty. The sample rejects the first request, opens the invitation page, then **Can’t sign in?** and the page for a code from the admin. Never enter a real password, key or invitation into Studio.
 
 In **Read and listen**, compare steps 4 and 18. The same jacket should appear to the left of the first result when returning from Home. See the [return review](studio-review.md#iphone-sign-in-and-search-return).
 

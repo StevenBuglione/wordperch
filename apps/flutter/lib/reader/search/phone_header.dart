@@ -52,7 +52,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
     final tones = Tones.of(context);
     final display = displayOf(context);
     final short = display.short;
-    final size = short || display.w < 400 ? 18.0 : 19.0;
+    final size = short ? 18.0 : 17.0;
     final w = context.words;
     return TextField(
       controller: widget.controller,
@@ -86,7 +86,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
             : tones.ink.withValues(alpha: .086),
         prefixIcon: WpGlyph(
           Icons.search,
-          size: short ? 22 : 25,
+          size: short ? 22 : 20,
           color: tones.ink,
         ),
         prefixIconConstraints: const BoxConstraints(
@@ -104,9 +104,9 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
             : null,
         contentPadding: EdgeInsetsDirectional.fromSTEB(
           0,
-          short ? (editing ? 12 : 19) : 21,
+          short ? (editing ? 12 : 19) : 11,
           14,
-          short ? (editing ? 12 : 19) : 21,
+          short ? (editing ? 12 : 19) : 11,
         ),
         border: const OutlineInputBorder(
           borderSide: BorderSide.none,
@@ -162,6 +162,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                           short ? 2 : 12,
                         ),
                         child: Row(
+                          spacing: 10,
                           children: [
                             if (short && active && !editing) back,
                             Expanded(child: title),
@@ -176,7 +177,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                 widget.inset,
                 8,
                 widget.inset,
-                short ? (keyboard ? 12 : 24) : 26 - 12 * progress,
+                short ? (keyboard ? 12 : 24) : 20 - 8 * progress,
               ),
               child: TextFieldTapRegion(
                 child: Row(
@@ -195,6 +196,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                     ),
                     if (!short && progress > 0)
                       ClipRect(
+                        clipBehavior: progress < 1 ? Clip.hardEdge : Clip.none,
                         child: Align(
                           alignment: AlignmentDirectional.centerEnd,
                           widthFactor: progress,
@@ -211,7 +213,6 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                                   Icons.close_rounded,
                                   widget.back,
                                   flat: true,
-                                  size: 56,
                                 ),
                               ),
                             ),
@@ -223,35 +224,23 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
               ),
             );
             return ReachTop(
+              heading: short
+                  ? null
+                  : ExcludeFocus(
+                      excluding: editing,
+                      child: IgnorePointer(ignoring: editing, child: heading),
+                    ),
+              held: short ? null : query,
               (context, status) => CustomScrollView(
                 clipBehavior: short ? Clip.hardEdge : Clip.none,
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
-                  if (status > 0) StatusRoom(status),
+                  if (status > 0)
+                    SliverToBoxAdapter(child: SizedBox(height: status)),
                   if (short) ...[
                     SliverToBoxAdapter(child: ClipRect(child: heading)),
                     SliverToBoxAdapter(child: query),
-                  ] else ...[
-                    SliverLayoutBuilder(
-                      builder: (context, constraints) {
-                        final visibility = (1 - constraints.scrollOffset / 44)
-                            .clamp(0.0, 1.0);
-                        return SliverToBoxAdapter(
-                          child: ExcludeFocus(
-                            excluding: visibility == 0 || editing,
-                            child: IgnorePointer(
-                              ignoring: visibility == 0 || editing,
-                              child: Opacity(
-                                opacity: visibility,
-                                child: heading,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    PinnedHeaderSliver(child: query),
                   ],
                   widget.results,
                   SliverToBoxAdapter(

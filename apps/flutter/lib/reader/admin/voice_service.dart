@@ -146,7 +146,7 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
       if (displayOf(context).readerChrome)
         PhoneChoice(w.adminVoiceFirst, names, current, choose)
       else ...[
-        text(w.adminVoiceFirst, 16, bold: true),
+        text(w.adminVoiceFirst, 16, bold: true, phone: PhoneText.body),
         gap(8),
         actions([
           for (final MapEntry(key: id, value: name) in names.entries)

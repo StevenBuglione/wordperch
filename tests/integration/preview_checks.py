@@ -35,19 +35,16 @@ def call(path, **kwargs):
     return wp.request(path, extra_headers={"Origin": LOCAL}, **kwargs)
 
 
-def reader_key():
-    """The admitted reader's Kavita key, read from the development stack that holds it (never printed)."""
-    stack = Path(os.environ.get("WORDPERCH_PREVIEW_DEV_STACK", Path.home() / "Work/wordperch-v2"))
-    origin = json.loads((stack / ".dev-stack/stack.json").read_text())["kavita"]
-    assert origin.rstrip("/") == (stack / ".dev-stack-playground/origin").read_text().strip().rstrip("/")
-    key = next(line.partition("=")[2].strip().strip("\"'") for line in (stack / ".env").read_text().splitlines()
-               if line.startswith("KAVITA_API_KEY="))
-    assert key
-    return origin, key
+def reader_account():
+    """The Preview reader's own WordPerch username and password, from a private file the owner made (never printed)."""
+    file = Path(os.environ.get("WORDPERCH_PREVIEW_READER", PRIVATE / "reader.json"))
+    assert file.stat().st_mode & 0o077 == 0, "the reader's sign-in file must be private to its owner"
+    account = json.loads(file.read_text())
+    return {"username": account["username"], "password": account["password"]}
 
 
 def sign_in():
-    return call("auth/kavita", body={"key": reader_key()[1]})[1]
+    return call("auth/wordperch", body=reader_account())[1]
 
 
 def logout(session):
@@ -77,7 +74,7 @@ def web(engines):
             def deny(route):
                 req = route.request
                 allowed_api = req.url.startswith(origin + "/preview/api/") and (
-                    req.method == "GET" or req.url.endswith(("/auth/kavita", "/auth/logout", "/auth/session")))
+                    req.method == "GET" or req.url.endswith(("/auth/wordperch", "/auth/logout", "/auth/session")))
                 if req.url.startswith(url) or allowed_api or req.url.startswith(("blob:", "data:")):
                     route.continue_()
                 else:
@@ -98,19 +95,20 @@ def web(engines):
             assert p.goto(url).status == 200
             assert p.evaluate("window.isSecureContext") and p.locator("meta[name=wordperch-flutter-reader]").count() == 1
             accessible()
-            if device.get("is_mobile"):
-                button("More sign-in options").click()
-            button("Use a Kavita API key").wait_for()
+            username = p.get_by_role("textbox", name="Username", exact=True)
+            username.wait_for()
+            assert "Kavita" not in text(), "the sign-in page names a library"
             print(engine.name, "PWA sign-in ready", flush=True)
-            button("Use a Kavita API key").click()
-            p.wait_for_timeout(600)
-            p.get_by_role("textbox", name="Kavita API key").first.click()
-            p.wait_for_timeout(420)
-            p.keyboard.type(reader_key()[1])
-            with p.expect_response(lambda r: r.url == origin + "/preview/api/v2/auth/kavita") as reply:
+            account = reader_account()
+            for field, value in ((username, account["username"]),
+                                 (p.get_by_role("textbox", name="Password", exact=True), account["password"])):
+                field.click()
+                p.wait_for_timeout(420)
+                p.keyboard.type(value)
+            with p.expect_response(lambda r: r.url == origin + "/preview/api/v2/auth/wordperch") as reply:
                 button("Sign in").click()
             assert reply.value.status == 200
-            print(engine.name, "Kavita sign-in ok", flush=True)
+            print(engine.name, "sign-in ok", flush=True)
 
             def signed_in():
                 p.wait_for_timeout(2400)

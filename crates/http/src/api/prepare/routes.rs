@@ -19,6 +19,7 @@ use super::format::{self, Format, Unread};
 use super::{files, lock, pages};
 use crate::Services;
 use crate::api::Api;
+use crate::api::access::Token;
 use crate::api::account::{Call, Private, Stop, early, finish, library, ok, token, trusted, untrusted};
 use crate::api::book::{checked_edition, in_edition, refused};
 use crate::api::catalog::{Reader, reader};
@@ -155,7 +156,7 @@ async fn prepared_file<S: Services>(api: &Arc<Api<S>>, reader: Reader, edition: 
     })
 }
 
-async fn signed<S: Services>(api: &Arc<Api<S>>, token: Option<String>, display: bool) -> Result<Reader, Stop> {
+async fn signed<S: Services>(api: &Arc<Api<S>>, token: Option<Token>, display: bool) -> Result<Reader, Stop> {
     reader(api, token, display).await
 }
 
@@ -541,7 +542,7 @@ async fn content<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String)
         Stop::Fail(e) => Stop::Reply(crate::api::support::failure(&e)),
         other @ (Stop::Reply(_) | Stop::Library(_)) => other,
     })?;
-    let ticket = param(parts, "ticket").filter(|t| utf16::utf16_len(t) == 43);
+    let ticket = crate::api::access::ticket(&parts.uri);
     let original = if let Some(ticket) = ticket {
         let taken = lock(&api.prepare.tickets).remove(&ticket);
         let (reader, wanted, expires) = taken.ok_or_else(|| refused("sign_in_required"))?;

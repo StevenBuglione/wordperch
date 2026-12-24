@@ -141,6 +141,7 @@ class _ActivityPanelState extends State<ActivityPanel> {
                   context.words.aiActivityTitle,
                   tv ? 34 : 23,
                   bold: true,
+                  phone: PhoneText.heading,
                 ),
               ),
             ),
@@ -161,7 +162,13 @@ class _ActivityPanelState extends State<ActivityPanel> {
         for (final entry in sections.entries) ...[
           Semantics(
             header: true,
-            child: text(entry.key, tv ? 22 : 14, bold: true, color: muted),
+            child: text(
+              entry.key,
+              tv ? 22 : 14,
+              bold: true,
+              color: muted,
+              phone: PhoneText.second,
+            ),
           ),
           for (final job in entry.value)
             _JobTile(
@@ -255,7 +262,12 @@ class _JobTile extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           text(job.title, tv ? 28 : 17, bold: true, lines: 2),
-                          text(job.detail(now), tv ? 22 : 14, color: tint),
+                          text(
+                            job.detail(now),
+                            tv ? 22 : 14,
+                            color: tint,
+                            phone: PhoneText.second,
+                          ),
                         ],
                       ),
                     ),

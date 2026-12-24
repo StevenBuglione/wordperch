@@ -60,7 +60,9 @@ take no taps that would need words. Without voices there is no voice list. Stop 
 
 An agent program that also talks, such as Codex, lists its voices in the `voices` field of its `harness` part. The picked
 voice's `id` takes the place of `$voice` in the `conversation` arguments. An argument group with `$voice` is left out when
-the manifest lists no voices, and a voice the manifest doesn't list never reaches the command line.
+the manifest lists no voices, and a voice the manifest doesn't list never reaches the command line. A program that takes
+its voice from a settings file has `$voice` as a whole value in its [`terminal.files`](harness-contract.md) instead,
+which needs `"apiMinor": 4`. Without a voice that field is left out.
 
 An agent that lists voices is always opened with one: the reader's pick or, without one, the first in its list. A saved
 voice that is no longer listed gives way to that first voice too. Talks, samples and the owner's test all use this rule,
@@ -94,6 +96,16 @@ small format of its own and offers two agents.
   saved at all.
 - **Actions.** An agent only asks for them. The server decides, and the app or the server does them. See
   [Spoken actions](#spoken-actions).
+
+## The language of a talk
+
+The app sends its own language in `open`. The server names it in what every voice and every agent behind a voice is told
+("The reader uses WordPerch in English, so speak English until they use another language"), then asks them to answer in
+the language of the reader's latest words, spoken or typed, and to change when the reader does. A language the reader
+asks for wins. The book's language, its title, a passage, a tool's result and an earlier answer never decide. The words
+are in [`voice/tongue.rs`](../../../crates/intelligence/src/voice/tongue.rs), and the same ones reach a call with
+ChatGPT, a plugin's voice, the owner's service and the agent that draws the pictures. A talk opened without a language
+starts in English if the voice can't tell.
 
 ## Spoken actions
 
@@ -391,12 +403,45 @@ reopens the call without the falling pair. On an iPhone the rising pair waits ab
 settled. The app makes both sounds itself, in
 [`tones.dart`](../../../apps/flutter/lib/reader/voice/tones.dart).
 
+### A color for every voice
+
+Each voice has its own pair of colors, in Settings, in a call's voice page and on every orb of a live call.
+`lib/reader/voice/voice_colors.dart` is the only place that decides it. A plugin has no field for it, and a reader has no
+setting.
+
+- The palette has 28 pairs. A voice's id picks where to start looking, and the first free pair that differs enough from
+  the voice before it is taken. No two voices of a service share a pair, and the answer depends only on the service's
+  list of voices, so every device agrees.
+- A voice added at the end of the list leaves the others as they were. One added in the middle can move some of them, so
+  add new ones at the end. The owner approved the pairs and the shipped voices' colors on December 23, 2026, and
+  `test/voice_colors_test.dart` pins both.
+- A service with more than 28 voices gets new combinations of the same colors.
+- `marin`, and a service that names no voice, get teal and gold.
+
+`LiveMotion.wear` changes the color, and `advance` blends to it over 0.7 seconds by turning through the hues. The blend
+runs while the call is muted and with reduced motion too, because it moves nothing. The name is always shown and read
+aloud beside the color.
+
+The Voice page in Settings draws the call's own `LiveOrb`. Its light follows the loudness of the sample
+(`lib/domain/loudness.dart`). Only the voice in the middle moves at rest, and two move during a swipe. All of them stop
+when the page is covered or the orbs are scrolled out of sight, and with reduced motion until a sample plays.
+
+The page names a voice's language only when the service's voices speak more than one.
+
 ### Changing the voice during a call
 
 **Voice** is one of the call's buttons, next to Mute, also while it is muted or the microphone failed. It shows the
 voices of the service in use and every other service the reader can use. Swiping anywhere from the orb to the names
 moves between the voices. The pick is saved on leaving the page, ending the call or leaving the app, and the page says
 when saving failed. The call goes on with the same conversation, and an unchanged voice doesn't reopen it.
+
+A program that runs one conversation at a time is still closing the old one when the new one starts. The new one waits up
+to 12 seconds for that. A conversation that is running somewhere else is still refused after a second.
+
+A voice that [only the owner may use](harness-contract.md) is listed while it's off for an administrator who has connected
+its account. Its row says **Turn on**. In a call the points and **I agree** appear on the same page, then its voices. In
+`GET /api/v2/me/voice/agents` such an agent has `turnOn`, with the points and their version. `question` is true when the
+vendor's own question still waits for an answer, and the row says **Answer**.
 
 ### Writing on a page
 

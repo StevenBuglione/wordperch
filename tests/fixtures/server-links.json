@@ -1,0 +1,34 @@
+[
+  {
+    "link": "https://books.example.com/reader/",
+    "server": "https://books.example.com"
+  },
+  {
+    "link": "https://books.example.com/reader/#/setup?code=Ab3_-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+    "server": "https://books.example.com",
+    "setupCode": "Ab3_-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+  },
+  {
+    "link": "https://books.example.com:8443/reader/",
+    "server": "https://books.example.com:8443"
+  },
+  {
+    "link": "https://books.example.com:8443/reader/#/setup?code=Ab3_-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+    "server": "https://books.example.com:8443",
+    "setupCode": "Ab3_-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+  },
+  {
+    "link": "https://books.example.com/team/reader/",
+    "server": "https://books.example.com/team"
+  },
+  {
+    "link": "https://books.example.com/team/reader/#/setup?code=Ab3_-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+    "server": "https://books.example.com/team",
+    "setupCode": "Ab3_-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+  },
+  {
+    "link": "https://books.example.com/team/reader/#/join?invite=wp-Ab3_-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+    "server": "https://books.example.com/team",
+    "invitation": "wp-Ab3_-kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+  }
+]

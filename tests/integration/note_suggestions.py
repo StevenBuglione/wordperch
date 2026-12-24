@@ -44,6 +44,9 @@ def check(browser, wp, reader, book, phone, screens):
             if (request.method == "POST" and request.url == f"{wp.origin}/api/v2/books/{book}/study"
                     and (request.post_data_json or {}).get("mode") == "progress"):
                 return
+            # The app sends its own start and frame times to the reader's server.
+            if request.url.endswith("/me/diagnostics/reports"):
+                return
             writes.append(request.url)
 
         page.on("request", record)
@@ -95,7 +98,7 @@ def run(browser, phone, screens):
         try:
             wait_for_server(wp, process)
             wp.request("setup/claim", body=dict(code=owner, name="Synthetic"), status=201)
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.join("reader")
             book = synthetic_reading(tmp / "db", open_book=lambda b: wp.request(
                 f"books/{b}/prepare", method="POST", session=reader)[0])
             check(browser, wp, reader, book, phone, screens)

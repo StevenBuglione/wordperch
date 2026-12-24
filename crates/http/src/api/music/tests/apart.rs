@@ -1,9 +1,7 @@
 use serde_json::json;
-use wordperch_accounts_api::keys::Keys as _;
 use wordperch_testkit::music::QUIET;
 
 use super::world::{ANN, BOOK, World};
-use crate::{Services, Tested};
 
 const CHAPTERS: [&str; 2] = ["zephyr-arrives.xhtml", "zephyr-leaves.xhtml"];
 const MARKS: [&str; 6] = ["zephyr", BOOK, "Lantern", "edition-9", "chapter", ANN];
@@ -81,9 +79,8 @@ fn a_script_key_reaches_no_music() {
     let items = wordperch_contract::operations::paths().into_iter();
     for item in items.filter(|item| item.path.contains("music")) {
         for operation in item.operations {
-            let method = operation.method.key().to_ascii_uppercase();
-            let scope = <Tested as Services>::AccountsKeys::scope_for(&method, item.path);
-            assert_eq!(scope, None, "{method} {}", item.path);
+            let method = operation.method.key();
+            assert_eq!(operation.needs.scope(), None, "{method} {}", item.path);
             music += 1;
         }
     }

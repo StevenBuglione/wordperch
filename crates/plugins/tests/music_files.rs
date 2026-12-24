@@ -415,3 +415,25 @@ async fn turned_off_or_removed_there_is_no_music_from_files() {
         .unwrap();
     assert_eq!(left, 0);
 }
+
+#[tokio::test]
+async fn another_version_keeps_the_folder_and_every_song_without_reading_them_again() {
+    let home = shelf().await;
+    let (before, folder) = (home.items(View::Tracks).await, home.folder().id);
+    let playlists = home.items(View::Playlists).await;
+    for version in ["1.9.0", "1.0.0"] {
+        let manifest = include_str!("../../../plugins/music-files/plugin.json");
+        let mut manifest: serde_json::Value = serde_json::from_str(manifest).unwrap();
+        manifest["version"] = version.into();
+        let package = wordperch_plugins::package::with_manifest(&songs::music_files(), &manifest.to_string());
+        home.install(MUSIC, package).await;
+        assert_eq!(home.lab.host.plugin(MUSIC).unwrap().version(), version);
+        home.looked().await;
+        assert_eq!(home.folder().id, folder);
+        assert_eq!(home.items(View::Tracks).await, before);
+        assert_eq!(home.items(View::Playlists).await, playlists);
+        assert_eq!(home.read(), 3, "{version} read a song again");
+        let tide = home.named("Tide").await;
+        assert_eq!(heard(&home, &tide.id).await, wav(&SONGS[0]));
+    }
+}

@@ -14,6 +14,7 @@ import '../../../domain/notebook/steps.dart';
 import '../../../domain/notebook/whole_book.dart';
 import '../../../domain/notebook_visuals/spoken_words.dart';
 import '../../../kit.dart';
+import '../../../ui/clear_top.dart';
 import '../../../ui/glass_menu.dart';
 import '../../../ui/haptics.dart';
 import '../../../ui/notebook/pen.dart';
@@ -1177,8 +1178,8 @@ class NotePageViewState extends State<NotePageView>
         key: _keyOf(held.id),
         duration: motion(context, 300),
         margin: EdgeInsets.only(
-          left: 12,
-          right: 12,
+          left: 10,
+          right: 10,
           top: switch (held.kind) {
             LineKind.heading => 14,
             LineKind.prompt || LineKind.callout => 8,
@@ -1193,7 +1194,9 @@ class NotePageViewState extends State<NotePageView>
           },
         ),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(prompt ? 28 : 16),
+          borderRadius: BorderRadius.circular(
+            prompt ? UiCorner.group : UiCorner.card,
+          ),
           color: chosen && !prompt
               ? look.tone.ink.withValues(alpha: look.paper ? .055 : .08)
               : look.tone.ink.withValues(alpha: 0),
@@ -1446,59 +1449,64 @@ class NotePageViewState extends State<NotePageView>
                       }
                       return false;
                     },
-                    child: CustomScrollView(
-                      controller: scroll,
-                      physics: const AlwaysScrollableScrollPhysics(
-                        parent: BouncingScrollPhysics(),
-                      ),
-                      slivers: [
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(76, top, 124, 0),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 44),
-                              child: BookPlace(widget.doors, now.card),
+                    child: ClearTop(
+                      clock: edge.top,
+                      child: CustomScrollView(
+                        controller: scroll,
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        ),
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(76, top, 124, 0),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 44,
+                                ),
+                                child: BookPlace(widget.doors, now.card),
+                              ),
                             ),
                           ),
-                        ),
-                        SliverToBoxAdapter(
-                          child: _titleLine(context, look, now),
-                        ),
-                        if (writer.trouble case final trouble?)
                           SliverToBoxAdapter(
-                            child: _trouble(context, look, trouble),
+                            child: _titleLine(context, look, now),
                           ),
-                        if (now.blocks.isEmpty)
-                          SliverToBoxAdapter(child: _firstLine(look))
-                        else
-                          SliverReorderableList(
-                            itemCount: now.blocks.length,
-                            findChildIndexCallback: (key) {
-                              return switch (key) {
-                                GlobalObjectKey(
-                                  value: ValueKey<String>(value: final id),
-                                ) ||
-                                ValueKey<String>(
-                                  value: final id,
-                                ) => now.at(id) < 0 ? null : now.at(id),
-                                _ => null,
-                              };
-                            },
-                            itemBuilder: (context, i) =>
-                                _line(context, look, i),
-                            proxyDecorator: _lift,
-                            onReorderStart: _start,
-                            onReorderItem: _drop,
-                            onReorderEnd: _end,
-                          ),
-                        if (now.linkedFrom.isNotEmpty && !typing)
+                          if (writer.trouble case final trouble?)
+                            SliverToBoxAdapter(
+                              child: _trouble(context, look, trouble),
+                            ),
+                          if (now.blocks.isEmpty)
+                            SliverToBoxAdapter(child: _firstLine(look))
+                          else
+                            SliverReorderableList(
+                              itemCount: now.blocks.length,
+                              findChildIndexCallback: (key) {
+                                return switch (key) {
+                                  GlobalObjectKey(
+                                    value: ValueKey<String>(value: final id),
+                                  ) ||
+                                  ValueKey<String>(
+                                    value: final id,
+                                  ) => now.at(id) < 0 ? null : now.at(id),
+                                  _ => null,
+                                };
+                              },
+                              itemBuilder: (context, i) =>
+                                  _line(context, look, i),
+                              proxyDecorator: _lift,
+                              onReorderStart: _start,
+                              onReorderItem: _drop,
+                              onReorderEnd: _end,
+                            ),
+                          if (now.linkedFrom.isNotEmpty && !typing)
+                            SliverToBoxAdapter(
+                              child: _linked(context, look, now),
+                            ),
                           SliverToBoxAdapter(
-                            child: _linked(context, look, now),
+                            child: SizedBox(height: _foot(context)),
                           ),
-                        SliverToBoxAdapter(
-                          child: SizedBox(height: _foot(context)),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -1557,7 +1565,6 @@ class NotePageViewState extends State<NotePageView>
               PageTalk(
                 live,
                 key: talking,
-                tint: look.tint,
                 tap: () => unawaited(_talk()),
                 keys: keys,
                 safe: edge.bottom,
@@ -1604,7 +1611,7 @@ class NotePageViewState extends State<NotePageView>
   Widget _titleLine(BuildContext context, PageLook look, NotePage now) {
     final chosen = current == _title;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 18, 19, 14),
+      padding: const EdgeInsets.fromLTRB(UiEdge.page, 18, 17, 14),
       child: AnimatedOpacity(
         opacity: !typing || chosen ? 1 : .3,
         duration: motion(context, 300),
@@ -1628,7 +1635,7 @@ class NotePageViewState extends State<NotePageView>
   }
 
   Widget _firstLine(PageLook look) => Padding(
-    padding: const EdgeInsets.fromLTRB(22, 5, 19, 6),
+    padding: const EdgeInsets.fromLTRB(UiEdge.page, 5, 17, 6),
     child: AnimatedOpacity(
       opacity: typing ? .3 : 1,
       duration: motion(context, 300),
@@ -1645,7 +1652,7 @@ class NotePageViewState extends State<NotePageView>
   Widget _trouble(BuildContext context, PageLook look, PageTrouble trouble) {
     final w = context.words;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+      padding: const EdgeInsets.fromLTRB(UiEdge.page, 0, UiEdge.page, 12),
       child: Semantics(
         liveRegion: true,
         child: Column(
@@ -1700,7 +1707,7 @@ class NotePageViewState extends State<NotePageView>
         if (seen.add(link.page)) link,
     ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 30, 22, 0),
+      padding: const EdgeInsets.fromLTRB(UiEdge.page, 30, UiEdge.page, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

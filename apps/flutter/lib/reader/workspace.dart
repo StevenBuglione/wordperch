@@ -147,18 +147,18 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (mounted) setState(() {});
   }
 
+  void wrote() {
+    if (calling.value) changedSpot();
+  }
+
   final dockKey = GlobalKey();
   Destination? searchOrigin;
   bool sidebar = false;
   ChatHub? _hub;
-  ChatHub get hub => _hub ??= ChatHub(
-    context,
-    session,
-    resumes: true,
-    opened: rememberChat,
-    listening: listening,
-    read: read,
-  )..live.on.addListener(called);
+  ChatHub get hub => _hub ??=
+      ChatHub(context, session, resumes: true, opened: rememberChat, read: read)
+        ..live.on.addListener(called)
+        ..desk.writing.addListener(wrote);
   ChatRooms? _rooms;
   ChatRooms get rooms => _rooms ??= ChatRooms(hub.desk);
 
@@ -181,7 +181,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         (!again || showingHistory || newChatOn(context))) {
       return composeChat();
     }
-    if (newChat && next == Destination.ask && again && !showingHistory) {
+    if (next == Destination.ask && again && !showingHistory) {
       hub.desk.writing.value = true;
       return;
     }
@@ -592,6 +592,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.readingSpot.removeListener(changedSpot);
     _rooms?.dispose();
     _hub?.live.on.removeListener(called);
+    _hub?.desk.writing.removeListener(wrote);
     _hub?.dispose();
     calling.dispose();
     listening.dispose();
@@ -657,7 +658,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   bool get inChats => selected == Destination.ask && newChatOn(context);
 
   ShelfPlayer? shelfPlayer(BuildContext c, {GlobalKey? key}) {
-    if (_hub?.live case final live? when calling.value && !inChats) {
+    if (_hub?.live case final live?
+        when calling.value && !(inChats && hub.desk.writing.value)) {
       return CallStrip(session, live, key: key);
     }
     final item = listening.visibleItem;
@@ -1041,7 +1043,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       toggleHistory: showHistory,
       onThread: rememberChat,
       open: openChat,
-      activityButton: displayOf(context).mobile || displayOf(context).narrow
+      activityButton: displayOf(context).narrow
           ? ActivityButton(session, openChat)
           : null,
     ),
@@ -1091,7 +1093,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Widget notebookViews(BuildContext context) => NotebookViews(
     highlightsFocus: session.api.isDisplay ? highlightsFocus : null,
     highlights: highlights,
-    create: session.api.isDisplay
+    create: session.api.isDisplay || notebookBusy
         ? null
         : () => notebookKey.currentState?.createNote(),
     inspect: inspectingNote && !highlights,
@@ -1175,9 +1177,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     final account = AccountBadge(
       widget.reader.name,
       profile,
-      unread: d.mobile ? session.account.unread : null,
+      unread: d.mobile ? session.attention : null,
     );
-    final activity = ActivityButton(session, openChat);
+    final activity = d.mobile
+        ? const SizedBox.shrink()
+        : ActivityButton(session, openChat);
     final body = IndexedStack(
       key: pageStack,
       index: selected.index,
@@ -1192,24 +1196,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           ),
       ],
     );
-    final side =
-        d.mobile &&
-            !d.short &&
-            selected == Destination.notebook &&
-            !highlights &&
-            !notebookBusy &&
-            !session.api.isDisplay
-        ? (
-            title: olderNotes
-                ? context.words.notesNewNote
-                : context.words.pagesNew,
-            icon: Icons.edit_square,
-            open: () => olderNotes
-                ? unawaited(notebookKey.currentState?.createNote())
-                : notebookStage.currentState?.write(),
-            selected: false,
-          )
-        : null;
     final frame = WorkspaceFrame(
       homeScroll: homeScroll,
       session: session,
@@ -1231,39 +1217,16 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       toggleSidebar: () => setState(() => sidebar = !sidebar),
       player: player?.atCollapse,
       back: back,
-      side: side,
       chatBar: chats && newChatOn(context)
           ? (dock) => ListenableBuilder(
               listenable: Listenable.merge([rooms, hub.desk, calling]),
               builder: (context, _) => ChatDock(
                 hub.desk,
-                player: player?.atCollapse,
-                side: side,
                 active: selected == Destination.ask,
-                labels: prefs.enabled('labels'),
                 safeBottom: widget.safeBottom,
                 dock: dock,
                 talk: hub.talk,
                 live: hub.live,
-                tabs: [
-                  for (final item in Destination.visible(
-                    prefs,
-                    phone: true,
-                    chats: chats,
-                  ))
-                    (
-                      title: item.title(context.words),
-                      icon: item.icon,
-                      open: () => selectTab(item),
-                      selected: item == Destination.ask,
-                    ),
-                  (
-                    title: context.words.appTabSearch,
-                    icon: Icons.search,
-                    open: findBooks,
-                    selected: false,
-                  ),
-                ],
               ),
             )
           : null,

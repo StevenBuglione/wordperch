@@ -14,7 +14,7 @@ Decision record for [#149](https://github.com/StevenBuglione/wordperch/issues/14
   - A reader's key can also be limited to some of the reader's libraries, up to 50.
   - The secret is `wpk_` plus 43 base64url characters. It is shown once and stored only as a SHA-256 digest with its last four characters.
   - A reader or the owner may have 20 live keys.
-- **Scopes.** Each scope opens a fixed list of routes. A request to any other route gets `403 api_key_scope` before it reaches the route. The list is `scope_for` in [`wordperch_accounts::keys`](../../../crates/accounts/src/keys.rs).
+- **Scopes.** Each scope opens a fixed list of routes. A request to any other route gets `403 api_key_scope` before it reaches the route. Each operation in the contract names the scope that opens it ([Declaring a permission](permissions.md#declaring-a-permission)).
 
   | Scope | Who | Opens |
   | --- | --- | --- |
@@ -25,6 +25,7 @@ Decision record for [#149](https://github.com/StevenBuglione/wordperch/issues/14
   | `admin` | Owner | The overview, readers and their permissions, settings, feedback, jobs, libraries, AI usage and Home rows, and starting a backup or steering a job |
 
   Neither kind of key reaches setup, recovery, sign-in, keys, MCP, exports, uploads or book text. A key's changes carry no `Origin`, so the server takes the key's scope as the proof a browser's `Origin` gives.
+- **Only in the header.** A key is accepted in `Authorization` and nowhere else. Until December 2026 a reader's key in the `wordperch-reader` cookie counted as that reader's full sign-in: its scopes weren't checked and its use wasn't logged. It now signs nobody in and gets `401 sign_in_required`.
 - **Acting as the reader.** A reader's key goes through the same grant as the reader's sign-in. That covers their libraries narrowed by the owner's [permissions](../../../crates/accounts/src/permissions.rs) and their age limit, then narrowed again to the key's own libraries. A deactivated reader's keys stop. So does a key whose reader belongs to a library the server no longer serves.
 - **Ending a key.** An expired or revoked key gets `401 api_key_invalid`, as does an unknown one. Revoked and expired keys stay listed with their log. Removing a reader's profile removes their keys and logs.
 - **The log.** Every request a key makes is written to `api_key_use` after the response, with its method, path and status. Refused requests are included. Settings and Admin show each key's last three requests and its count. Uses older than 90 days are pruned as new ones are written.

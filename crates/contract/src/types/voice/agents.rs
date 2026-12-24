@@ -34,6 +34,7 @@ pub enum VoiceProblem {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 #[wire(description = "One live voice and what it can do. An app offers only what is listed here.")]
+#[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
 pub struct VoiceAgentInfo {
     pub id: String,
     pub name: String,
@@ -64,6 +65,18 @@ pub struct VoiceAgentInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, description = "Why not, in words to show the reader")]
     pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Only for the server's owner, for a voice that is off and whose account they have connected: what to read and agree to. setAdminOwnerVoice then turns it on."
+    )]
+    pub turn_on: Option<OwnerVoice>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[wire(
+        optional,
+        description = "The account is connected, but its provider asks something first. The reader answers it with answerAiQuestion."
+    )]
+    pub question: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,

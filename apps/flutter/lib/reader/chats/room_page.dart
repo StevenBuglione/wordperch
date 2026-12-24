@@ -6,10 +6,13 @@ import '../../domain/chat_attachment.dart';
 import '../../domain/chat_memory.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
+import '../../ui/riding_title.dart';
+import '../../ui/small_title.dart';
 import '../../ui/wp_glyph.dart';
 import '../composer/panels.dart' show pickHighlight;
 import '../i18n/language.dart';
 import '../page_top.dart';
+import '../phone_chrome.dart';
 import 'actions.dart';
 import 'cards.dart';
 import 'cover.dart';
@@ -95,68 +98,82 @@ class RoomPageState extends State<RoomPage> {
       final now = DateTime.now();
       final chats = this.chats;
       final known = this.known;
-      return Stack(
-        fit: StackFit.expand,
-        clipBehavior: Clip.none,
-        children: [
-          RoomLight(session, books.firstOrNull?.id, reach: .62),
-          NotificationListener<ScrollStartNotification>(
-            onNotification: (_) {
-              opened.value = null;
-              return false;
-            },
-            child: ReachTop(
-              (context, status) => CustomScrollView(
-                controller: scroll,
-                clipBehavior: Clip.none,
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  SliverToBoxAdapter(child: SizedBox(height: status)),
-                  SliverToBoxAdapter(child: _subject(context)),
-                  if (widget.room is BookRoom)
-                    SliverToBoxAdapter(child: _tools(context)),
-                  SliverToBoxAdapter(child: _state(context)),
-                  SliverToBoxAdapter(
-                    child: AnimatedSize(
-                      duration: motion(context, 260),
-                      curve: curve,
-                      alignment: Alignment.topCenter,
-                      child: KnownPassage(
-                        known,
-                        showWhatIsKnown,
-                        later: ai && (space?.knownLater ?? false),
+      return RidingTitles(
+        child: Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.none,
+          children: [
+            RoomLight(session, books.firstOrNull?.id, reach: .62),
+            NotificationListener<ScrollStartNotification>(
+              onNotification: (_) {
+                opened.value = null;
+                return false;
+              },
+              child: ReachTop(
+                (context, status) => CustomScrollView(
+                  controller: scroll,
+                  clipBehavior: Clip.none,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  slivers: [
+                    SliverToBoxAdapter(child: SizedBox(height: status)),
+                    SliverToBoxAdapter(child: _subject(context)),
+                    if (widget.room is BookRoom)
+                      SliverToBoxAdapter(child: _tools(context)),
+                    SliverToBoxAdapter(child: _state(context)),
+                    SliverToBoxAdapter(
+                      child: AnimatedSize(
+                        duration: motion(context, 260),
+                        curve: curve,
+                        alignment: Alignment.topCenter,
+                        child: KnownPassage(
+                          known,
+                          showWhatIsKnown,
+                          later: ai && (space?.knownLater ?? false),
+                        ),
                       ),
                     ),
-                  ),
-                  if (!ai || rooms.chats == null && rooms.problem != null)
-                    const SliverToBoxAdapter()
-                  else if (rooms.chats == null)
-                    const SliverPadding(
-                      padding: EdgeInsets.only(top: 34),
-                      sliver: WaitingChats(),
-                    )
-                  else if (chats.isEmpty)
-                    SliverToBoxAdapter(child: _none(context))
-                  else
-                    ..._list(context, chats, now),
-                  if (space case final found? when found.kept.isNotEmpty)
-                    SliverToBoxAdapter(child: _marks(context, found)),
-                  SliverToBoxAdapter(
-                    child: DockRoom(
-                      (_, top) => SizedBox(height: top + DockRoom.rest),
+                    if (!ai || rooms.chats == null && rooms.problem != null)
+                      const SliverToBoxAdapter()
+                    else if (rooms.chats == null)
+                      const SliverPadding(
+                        padding: EdgeInsets.only(top: 34),
+                        sliver: WaitingChats(),
+                      )
+                    else if (chats.isEmpty)
+                      SliverToBoxAdapter(child: _none(context))
+                    else
+                      ..._list(context, chats, now),
+                    if (space case final found? when found.kept.isNotEmpty)
+                      SliverToBoxAdapter(child: _marks(context, found)),
+                    SliverToBoxAdapter(
+                      child: DockRoom(
+                        (_, top) => SizedBox(height: top + DockRoom.rest),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          PositionedDirectional(top: 6, start: 20, child: _back(context)),
-          UndoBar(rooms),
-        ],
+            PositionedDirectional(top: 6, start: 20, child: _back(context)),
+            Positioned(
+              top: 6,
+              left: 76,
+              right: 76,
+              height: 46,
+              child: Center(
+                child: ArrivingTitle(
+                  under: PhoneChrome.statusOf(context) + 52,
+                  SmallTitle(widget.room.name),
+                ),
+              ),
+            ),
+            UndoBar(rooms),
+          ],
+        ),
       );
     },
   );
@@ -227,6 +244,7 @@ class RoomPageState extends State<RoomPage> {
                       height: 1.36,
                       align: TextAlign.center,
                       color: Tones.of(context).coverCaption,
+                      phone: PhoneText.body,
                     ),
                   ),
                   if (act != null && run != null)
@@ -243,6 +261,7 @@ class RoomPageState extends State<RoomPage> {
                           color: ai
                               ? Tones.of(context).accent
                               : Theme.of(context).colorScheme.error,
+                          phone: PhoneText.body,
                         ),
                       ),
                       grow: false,
@@ -283,14 +302,17 @@ class RoomPageState extends State<RoomPage> {
           gap(20),
           Semantics(
             header: true,
-            child: text(
-              widget.room.name,
-              25,
-              weight: FontWeight.w700,
-              tracking: -.6,
-              height: 1.16,
-              lines: 3,
-              align: TextAlign.center,
+            child: LargeTitle(
+              text(
+                widget.room.name,
+                25,
+                weight: FontWeight.w700,
+                tracking: -.6,
+                height: 1.16,
+                lines: 3,
+                align: TextAlign.center,
+                phone: PhoneText.heading,
+              ),
             ),
           ),
           if (goal ?? _place(context) case final line?) ...[
@@ -300,6 +322,7 @@ class RoomPageState extends State<RoomPage> {
               16,
               color: Tones.of(context).coverCaption,
               align: TextAlign.center,
+              phone: PhoneText.body,
             ),
           ],
         ],
@@ -354,14 +377,29 @@ class RoomPageState extends State<RoomPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 4,
                 children: [
-                  text(mark.quote, 18, book: true, height: 1.36, lines: 3),
+                  text(
+                    mark.quote,
+                    18,
+                    book: true,
+                    height: 1.36,
+                    lines: 3,
+                    phone: PhoneText.body,
+                  ),
                   if (mark.note.isNotEmpty)
-                    text(mark.note, 16, color: muted, height: 1.3, lines: 2)
+                    text(
+                      mark.note,
+                      16,
+                      color: muted,
+                      height: 1.3,
+                      lines: 2,
+                      phone: PhoneText.second,
+                    )
                   else if (mark.chapter case final chapter?)
                     text(
                       context.words.aiBookChapter(chapter),
                       14,
                       color: muted,
+                      phone: PhoneText.second,
                     ),
                 ],
               ),
@@ -432,12 +470,13 @@ class RoomPageState extends State<RoomPage> {
                                 lines: 2,
                                 align: TextAlign.center,
                                 color: Tones.of(context).coverCaption,
+                                phone: PhoneText.second,
                               ),
                             ),
                           ],
                         ),
                         grow: false,
-                        radius: 16,
+                        radius: UiCorner.card,
                       ),
                     ),
                 ],
@@ -488,7 +527,7 @@ class RoomPageState extends State<RoomPage> {
                 ),
               ),
               grow: false,
-              radius: 10,
+              radius: UiCorner.cell,
             );
           }
           final chat = shown[i];

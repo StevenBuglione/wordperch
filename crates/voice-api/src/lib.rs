@@ -11,6 +11,8 @@ pub mod contract;
 mod live;
 mod service;
 
+pub const QUESTION_WAITING: &str = "voice_question_waiting";
+
 pub use actions::ActionGate;
 pub use agent::{Abilities, About, Codes, Obstacle, Opened, Payer, Pending, Refusal, SAMPLE_RATE, Talking, VoiceAgent};
 pub use choices::{Choices, Chosen, Consent, KeyChange, Saved, Service};

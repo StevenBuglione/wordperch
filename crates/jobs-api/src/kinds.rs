@@ -38,7 +38,7 @@ pub const CATALOG_SYNC: Kind = Kind {
         ),
         (
             "upstream_key_rejected",
-            "Kavita refused this reader's key. They sign in with Kavita again in Settings, and their next sync starts by itself.",
+            "Kavita refused this reader's key. They connect Kavita again in Settings, and their next sync starts by itself.",
         ),
         (
             "library_changed",

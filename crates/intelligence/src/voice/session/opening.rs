@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use serde_json::{Value, json};
 use wordperch_harness_api::{ACTIONS, Conversation, Failure, Problem, Tools, VoiceFunction};
 use wordperch_intelligence_api::voice::session::{INTERNAL, Outgoing, Wire};
 use wordperch_signals::Trace;
@@ -8,7 +9,7 @@ use wordperch_signals::turn::{Begun, Ended, Turn};
 use wordperch_store::Error;
 use wordperch_voice_api::{About, LiveTool, Payer};
 
-use super::{Talk, deny, helper};
+use super::{Live, Talk, deny, helper};
 use crate::gate::{self, Record, Usage};
 use crate::harness::why;
 use crate::tasks::model::{Sent, Status, TaskKind, TaskProvider};
@@ -40,17 +41,20 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
     let able = talk.agent.abilities();
     let voices = &able.voices;
     let asks = talk.backing.is_some() && able.functions;
-    let doing = Doing {
-        acts: talk.reading.tracked && talk.book.is_some(),
-        shows,
-        pages: talk.pages.follows,
+    let worked = || {
+        let doing = Doing {
+            acts: talk.reading.tracked && talk.book.is_some(),
+            shows,
+            pages: talk.pages.follows,
+        };
+        work(doing, &talk.language, talk.known.as_deref(), talk.brief.as_deref())
     };
     let mut said = if asks {
-        asks_for(&offered)
+        asks_for(&offered, &talk.language)
     } else if able.tools {
-        work(doing, talk.known.as_deref(), talk.brief.as_deref())
+        worked()
     } else {
-        instructions(&offered, able.hands_off)
+        instructions(&offered, able.hands_off, &talk.language)
     };
     let draws = able.functions && shows && !asks;
     if draws {
@@ -64,11 +68,7 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
         } else {
             Vec::new()
         },
-        work: if able.hands_off {
-            work(doing, talk.known.as_deref(), talk.brief.as_deref())
-        } else {
-            String::new()
-        },
+        work: if able.hands_off { worked() } else { String::new() },
         earlier: talk.earlier.clone(),
         tools: Tools::default(),
         instructions: said,
@@ -241,5 +241,48 @@ pub(super) fn end_task(handle: &Handle, ending: &str, dropped: &'static str) {
         "stopped" => handle.end(Status::Stopped, None),
         "dropped" => handle.end(Status::Failed, Some(dropped)),
         _ => handle.end(Status::Done, None),
+    }
+}
+
+impl Live<'_> {
+    pub(super) fn connected(&self) -> Value {
+        let mut connected = json!({"type": "connected"});
+        if self.numbered {
+            connected = json!({"type": "connected", "numbered": true, "actions": self.actions.gate.offered()});
+        }
+        if self.microphone.live()
+            && let Some(fields) = connected.as_object_mut()
+        {
+            fields.insert("live".to_owned(), true.into());
+        }
+        if self.shows
+            && let Some(fields) = connected.as_object_mut()
+        {
+            fields.insert("shows".to_owned(), self.board.shows().into());
+        }
+        if self.thinks
+            && let Some(fields) = connected.as_object_mut()
+        {
+            fields.insert("thinks".to_owned(), true.into());
+        }
+        if self.saver.saves()
+            && let Some(fields) = connected.as_object_mut()
+        {
+            fields.insert("saves".to_owned(), true.into());
+        }
+        if self.board.follows()
+            && let Some(fields) = connected.as_object_mut()
+        {
+            fields.insert("pages".to_owned(), true.into());
+        }
+        connected
+    }
+
+    pub(super) fn ended(&self, reason: &str, seconds: u64) -> Value {
+        let mut ended = json!({"type": "ended", "reason": reason, "seconds": seconds});
+        if let Some(fields) = ended.as_object_mut().filter(|_| self.shows) {
+            fields.insert("turns".to_owned(), self.board.turns().into());
+        }
+        ended
     }
 }

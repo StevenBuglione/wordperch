@@ -41,7 +41,9 @@ class PhoneLayout extends StatelessWidget {
       child: Material(
         color: preferenceBackground(context, sheet: true),
         clipBehavior: Clip.antiAlias,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(UiCorner.sheet),
+        ),
         child: LayoutBuilder(
           builder: (context, size) {
             final sampleHeight = (size.maxHeight * .28).clamp(72.0, 224.0);
@@ -163,7 +165,13 @@ class LayoutOptions extends StatelessWidget {
         padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 10),
         child: Semantics(
           header: true,
-          child: text(title, 24, bold: true, tracking: -.5),
+          child: text(
+            title,
+            24,
+            bold: true,
+            tracking: -.5,
+            phone: PhoneText.heading,
+          ),
         ),
       ),
       PhoneGroup(rows, elevated: true),
@@ -230,7 +238,12 @@ class _LayoutChoiceState extends State<LayoutChoice> {
               widget.typeface &&
                   MediaQuery.textScalerOf(context).scale(20) <= 24
               ? ExcludeSemantics(
-                  child: text(context.words.clientAa, 18, bold: true),
+                  child: text(
+                    context.words.clientAa,
+                    18,
+                    bold: true,
+                    phone: PhoneText.body,
+                  ),
                 )
               : null,
           value:
@@ -288,7 +301,7 @@ class _LayoutChoiceState extends State<LayoutChoice> {
                                     entry.value,
                                     style:
                                         type(
-                                          21,
+                                          20,
                                           book: entry.key == 'newsreader',
                                           color: tone.ink,
                                         ).copyWith(

@@ -116,6 +116,7 @@ class _NoteHistory extends State<NoteHistory> {
                                 ? GlassSurface.selection(c)
                                 : Tones.of(c).secondary)
                           : gold,
+                      phone: PhoneText.second,
                     ),
                     if (phone) ...[
                       if (i == 0 || list[i - 1]['quote'] != v['quote']) ...[

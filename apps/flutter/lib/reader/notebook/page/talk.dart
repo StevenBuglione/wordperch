@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/notebook/spoken_tail.dart';
 import '../../../kit.dart';
-import '../../../ui/cover_tint.dart';
 import '../../../ui/notebook/visuals/spoken_line.dart' show WordsArrival;
 import '../../../ui/wp_glyph.dart';
 import '../../i18n/language.dart';
@@ -20,7 +19,6 @@ typedef MissedNote = ({String label, bool up, VoidCallback go});
 class PageTalk extends StatefulWidget {
   const PageTalk(
     this.live, {
-    required this.tint,
     required this.tap,
     required this.keys,
     required this.safe,
@@ -32,7 +30,6 @@ class PageTalk extends StatefulWidget {
     super.key,
   });
   final LiveTalk live;
-  final CoverTint tint;
   final VoidCallback tap;
   final double keys, safe;
   final bool typing, tools, chosen, hint;
@@ -222,7 +219,6 @@ class PageTalkState extends State<PageTalk> {
     child: Align(
       alignment: Alignment.centerRight,
       child: GlassSurface(
-        radius: 28,
         overArtwork: true,
         child: Press(
           context.words.pagesFirstHint,
@@ -232,7 +228,7 @@ class PageTalkState extends State<PageTalk> {
             child: Text(context.words.pagesFirstHint, style: _style(context)),
           ),
           grow: false,
-          radius: 28,
+          radius: UiCorner.sheet,
         ),
       ),
     ),
@@ -254,7 +250,7 @@ class PageTalkState extends State<PageTalk> {
             AnimatedOpacity(
               opacity: on && live.expanded ? 0 : 1,
               duration: motion(context, 200),
-              child: LiveOrb(live.motion, tint: widget.tint, size: pageOrb),
+              child: LiveOrb(live.motion, size: pageOrb),
             ),
           ),
           grow: false,
@@ -279,7 +275,6 @@ class PageTalkState extends State<PageTalk> {
       child: Align(
         alignment: Alignment.centerRight,
         child: GlassSurface(
-          radius: 28,
           overArtwork: true,
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -317,7 +312,7 @@ class PageTalkState extends State<PageTalk> {
                     ),
                   ),
                   grow: false,
-                  radius: 28,
+                  radius: UiCorner.sheet,
                 ),
               ),
               EndCall(live),

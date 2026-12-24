@@ -313,17 +313,18 @@ fn recovery(db: &Connection, reader: &str, edition: &str, code: &str, now: i64) 
         .query_row_cached(
             "SELECT original.generation,r.href,r.utf16_offset,r.operation_id,r.accepted_principal,r.accepted_edition
              FROM checkpoint_recovery r
-             JOIN library_reader oldreader ON oldreader.id=r.previous_principal
-             JOIN library_connection original ON original.id=oldreader.connection_id
-             JOIN library_reader newreader ON newreader.id=?1
-             JOIN library_connection target ON target.id=newreader.connection_id
              JOIN reading_edition prior ON prior.id=r.previous_edition
+             JOIN library_copy prior_copy ON prior_copy.work_id=prior.series_id
+             JOIN library_connection original ON original.id=prior_copy.connection_id
+             JOIN library_reader reader ON reader.id=?1
+             JOIN library_connection target ON target.id=reader.connection_id
              JOIN reading_edition current ON current.id=?2
              JOIN reading_resource previous_text ON previous_text.edition_id=prior.id AND previous_text.href=r.href
              JOIN reading_resource current_text ON current_text.edition_id=current.id AND current_text.href=r.href
              WHERE r.verifier=?3 AND r.expires_at>?4 AND original.generation<target.generation
                  AND prior.source_sha256=current.source_sha256 AND prior.text_version=current.text_version
-                 AND previous_text.sha256=current_text.sha256",
+                 AND previous_text.sha256=current_text.sha256
+             ORDER BY original.generation LIMIT 1",
             params![
                 reader,
                 edition,

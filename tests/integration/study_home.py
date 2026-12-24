@@ -50,7 +50,7 @@ def saved_study(*, with_position=False, keep_place=True):
         try:
             demo.wait_for_server(wp, process)
             wp.request("setup/claim", body=dict(code=owner, name="Synthetic"), status=201)
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.join("reader")
             book, started = seed(tmp / "db", wp, reader)
             check_profile_guard(wp, book, reader)
             if with_position:
@@ -208,8 +208,9 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         capture(f"{sizes[0][0]}-source")
         check_picker()
         writes = []
-        page.on("request", lambda r: writes.append(r)
-                if r.method == "POST" and not r.url.endswith("/me/diagnostics/reports") else None)
+        # The app sends its own start and frame times to the reader's server.
+        page.on("request", lambda r: writes.append(r) if r.method == "POST"
+                and not r.url.endswith("/me/diagnostics/reports") else None)
 
         def asked():
             """Every request about an answer since the explanation, by its last part."""
@@ -231,7 +232,8 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         page.get_by_text("No model connected", exact=False).first.wait_for()
         assert not button("ChatGPT").count()
         # A page under Models and privacy opens and comes back without writing anything.
-        activate(button("Recent activity").first)
+        listing = "Requests and costs" if sizes[0][0] < 600 else "Recent activity"
+        activate(button(listing).first)
         empty = page.get_by_text("No recent requests", exact=True)
         empty.wait_for()
         page.wait_for_timeout(300)
@@ -240,7 +242,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         # The sentence lights about 500 pixels at every size, however tall its row is. A stale canvas lights none.
         area = bounds["width"] * bounds["height"]
         lit = demo.painted(page, bounds, lambda share: share * area > 440) * area
-        assert lit > 440, ("Recent activity did not paint", lit)
+        assert lit > 440, (f"{listing} did not paint", lit)
         page.go_back()
         privacy.wait_for()
         page.wait_for_timeout(350)
@@ -321,7 +323,7 @@ def check_book_privacy(page, wp, reader, book, capture):
     lookup = f"me/intelligence?book={book}"
     person = wp.request("me", session=reader)[0]["id"]
     # A second session changes the policy before the first tab taps its switch.
-    _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+    _, peer = wp.sign_in()
     changes = []
     page.on("request", lambda r: changes.append(r) if r.method == "PUT" and r.url.endswith(path) else None)
 
@@ -457,7 +459,7 @@ def run(out, webkit, citation_only=False):
     from playwright.sync_api import sync_playwright
 
     with saved_study(with_position=citation_only) as (wp, _, _, _), sync_playwright() as p:
-        _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, peer = wp.sign_in()
         browser = p.webkit.launch() if webkit else p.chromium.launch(
             executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
             args=["--disable-background-networking", "--enable-unsafe-swiftshader"])

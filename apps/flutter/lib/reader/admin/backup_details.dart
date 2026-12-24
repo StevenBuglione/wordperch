@@ -26,7 +26,12 @@ class BackupDetails extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: text(dateAt(context, backup.at) ?? '', 23, bold: true),
+          child: text(
+            dateAt(context, backup.at) ?? '',
+            23,
+            bold: true,
+            phone: PhoneText.heading,
+          ),
         ),
         gap(18),
         PhoneGroup(

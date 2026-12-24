@@ -30,6 +30,5 @@ pub enum Claim {
 
 pub trait Owner<D: Db> {
     fn name(db: &D::Conn) -> Result<Option<String>, D::Failure>;
-    fn for_session(db: &D::Conn, token: Option<&str>, now: i64) -> Result<Option<String>, D::Failure>;
     fn claim(db: &D::Tx<'_>, token: &str, name: &str, stay: Stay, now: i64) -> Result<Claim, D::Failure>;
 }

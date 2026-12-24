@@ -56,7 +56,10 @@ class _Drafts extends State<Drafts> {
             return Notice(context.words.clientNoUnfinishedNotesFromYourTV);
           }
           return ListView.separated(
-            padding: flowInsets(context, const EdgeInsets.all(22)),
+            padding: flowInsets(
+              context,
+              EdgeInsets.all(onPhone(context, UiEdge.page, 22)),
+            ),
             itemCount: items.length,
             separatorBuilder: (_, _) => const Divider(height: 40),
             itemBuilder: (c, i) {
@@ -68,6 +71,7 @@ class _Drafts extends State<Drafts> {
                     entry['fromDevice'] as String? ?? 'Television',
                     16,
                     color: gold,
+                    phone: PhoneText.body,
                   ),
                   gap(12),
                   text(
@@ -76,6 +80,7 @@ class _Drafts extends State<Drafts> {
                     book: true,
                     lines: 5,
                     height: 1.35,
+                    phone: PhoneText.lead,
                   ),
                   gap(12),
                   if (draft.body.isNotEmpty)

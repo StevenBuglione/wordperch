@@ -166,8 +166,10 @@ enum Operation {
   deleteMetadataSchedule('DELETE', '/api/v2/metadata/schedules/{id}'),
   exportMetadataBundle('POST', '/api/v2/metadata/exports'),
   importMetadataBundle('POST', '/api/v2/metadata/imports'),
+  choosePassword('POST', '/api/v2/me/password'),
   inviteAccount('POST', '/api/v2/admin/account-invitations'),
   enrollAccount('POST', '/api/v2/auth/enroll'),
+  finishAccount('POST', '/api/v2/me/account'),
   signInWordPerch('POST', '/api/v2/auth/wordperch'),
   recoverAccount('POST', '/api/v2/auth/recover'),
   signOutEverywhere('POST', '/api/v2/auth/logout-all'),
@@ -176,7 +178,6 @@ enum Operation {
   beginPasskeySignIn('POST', '/api/v2/auth/passkeys/challenge'),
   signInWithPasskey('POST', '/api/v2/auth/passkeys/authenticate'),
   clearPasskeys('POST', '/api/v2/auth/passkeys/clear'),
-  signInKavita('POST', '/api/v2/auth/kavita'),
   signOut('POST', '/api/v2/auth/logout'),
   signInMethods('GET', '/api/v2/auth/methods'),
   startOidcSignIn('GET', '/api/v2/auth/oidc/start'),
@@ -352,7 +353,6 @@ enum Operation {
   activateSourceReplacement('POST', '/api/v2/admin/library/replacement/activate'),
   setupProgress('GET', '/api/v2/admin/setup'),
   changeSetup('POST', '/api/v2/admin/setup'),
-  inviteReader('POST', '/api/v2/admin/reader-invitations'),
   connectKavita('POST', '/api/v2/admin/library'),
   adminApiKeysList('GET', '/api/v2/admin/keys'),
   adminApiKeyCreate('POST', '/api/v2/admin/keys'),
@@ -386,12 +386,11 @@ enum Operation {
   adminReaderPermissions('GET', '/api/v2/admin/readers/{id}/permissions'),
   changeAdminReaderPermissions('PUT', '/api/v2/admin/readers/{id}/permissions'),
   useGroupPermissions('DELETE', '/api/v2/admin/readers/{id}/permissions'),
-  setReaderSignInEmail('PUT', '/api/v2/admin/readers/{id}/sign-in'),
+  changeReaderRole('PUT', '/api/v2/admin/readers/{id}/role'),
   unlinkReaderProviderAccount('DELETE', '/api/v2/admin/readers/{id}/sign-in/oidc'),
   adminSignIn('GET', '/api/v2/admin/sign-in'),
   setAdminSignIn('PUT', '/api/v2/admin/sign-in'),
   removeAdminSignIn('DELETE', '/api/v2/admin/sign-in'),
-  setPasswordSignIn('PUT', '/api/v2/admin/sign-in/password'),
   setGroupPermissions('PUT', '/api/v2/admin/sign-in/groups'),
   adminFolders('GET', '/api/v2/admin/libraries/folders'),
   folderInbox('GET', '/api/v2/admin/libraries/inbox'),
@@ -564,7 +563,10 @@ Operation forDisplay(Operation operation) {
     Operation.release ||
     Operation.pluginViews ||
     Operation.pluginViewAction ||
-    Operation.pluginEndpointPost => operation,
+    Operation.pluginEndpointGet ||
+    Operation.pluginEndpointPost ||
+    Operation.pluginEndpointPut ||
+    Operation.pluginEndpointDelete => operation,
     Operation.readerIntelligence => Operation.displayIntelligence,
     Operation.listReaderAiTasks => Operation.listDisplayAiTasks,
     Operation.followReaderAiTasks => Operation.followDisplayAiTasks,

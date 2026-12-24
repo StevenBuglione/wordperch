@@ -60,7 +60,7 @@ class _BookPlaceState extends State<BookPlace> {
         if (chapter != null)
           Text(
             context.words.liveChapter(chapter),
-            style: type(14, height: 1.3, color: tone.coverCaption),
+            style: type(15, height: 1.3, color: tone.coverCaption),
           ),
       ],
     );

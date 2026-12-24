@@ -228,7 +228,7 @@ pub struct VoiceAnswer {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[wire(
-    description = "The voice stopped on its own (such as `voice_dropped`) or lost its account (`signed_out`); `ended` follows."
+    description = "The voice stopped on its own (such as `voice_dropped`) or lost its account (`signed_out`), or the reader lost their sign-in (`sign_in_required`) or the use of AI (`permission_denied`); `ended` follows."
 )]
 pub struct VoiceDropped {
     #[wire(constant = "dropped")]

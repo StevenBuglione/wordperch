@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -10,11 +11,25 @@ pub(super) struct Rooms(Mutex<HashMap<String, Arc<Room>>>);
 struct Room {
     held: Arc<RwLock<()>>,
     leave: watch::Sender<u64>,
+    closing: AtomicBool,
 }
 
 pub(super) struct Alone {
     pub(super) leave: watch::Receiver<u64>,
+    room: Arc<Room>,
     _held: OwnedRwLockWriteGuard<()>,
+}
+
+impl Alone {
+    pub(super) fn closing(&self) {
+        self.room.closing.store(true, Ordering::Release);
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Patience {
+    pub(super) busy: Duration,
+    pub(super) closing: Duration,
 }
 
 impl Rooms {
@@ -24,6 +39,7 @@ impl Rooms {
             Arc::new(Room {
                 held: Arc::default(),
                 leave: watch::Sender::new(0),
+                closing: AtomicBool::new(false),
             })
         });
         Arc::clone(room)
@@ -33,11 +49,21 @@ impl Rooms {
         Arc::clone(&self.of(reader).held).try_read_owned().ok()
     }
 
-    pub(super) fn alone(&self, reader: &str) -> Option<Alone> {
+    pub(super) async fn alone(&self, reader: &str, patience: Patience) -> Option<Alone> {
         let room = self.of(reader);
-        let held = Arc::clone(&room.held).try_write_owned().ok()?;
+        let free = Arc::clone(&room.held).write_owned();
+        tokio::pin!(free);
+        let held = match tokio::time::timeout(patience.busy, &mut free).await {
+            Ok(held) => held,
+            Err(_) if room.closing.load(Ordering::Acquire) => {
+                tokio::time::timeout(patience.closing, free).await.ok()?
+            }
+            Err(_) => return None,
+        };
+        room.closing.store(false, Ordering::Release);
         Some(Alone {
             leave: room.leave.subscribe(),
+            room,
             _held: held,
         })
     }
@@ -58,15 +84,41 @@ impl Rooms {
 mod tests {
     use super::*;
 
+    const BRIEF: Patience = Patience {
+        busy: Duration::from_millis(20),
+        closing: Duration::from_secs(5),
+    };
+
+    #[tokio::test]
+    async fn a_new_conversation_waits_for_one_that_is_closing() {
+        let rooms = Rooms::default();
+        let call = rooms.alone("ann", BRIEF).await.unwrap();
+        assert!(rooms.alone("ann", BRIEF).await.is_none(), "still talking");
+        call.closing();
+        let ends = async {
+            tokio::time::sleep(BRIEF.busy * 3).await;
+            drop(call);
+        };
+        let (next, ()) = tokio::join!(rooms.alone("ann", BRIEF), ends);
+        let next = next.unwrap();
+        assert!(rooms.alone("ann", BRIEF).await.is_none(), "the new one isn't closing");
+        next.closing();
+        let short = Patience {
+            closing: BRIEF.busy,
+            ..BRIEF
+        };
+        assert!(rooms.alone("ann", short).await.is_none(), "it never closed");
+    }
+
     #[tokio::test]
     async fn one_conversation_has_the_account_to_itself() {
         let rooms = Rooms::default();
         let task = rooms.shared("ann").unwrap();
-        assert!(rooms.shared("ann").is_some() && rooms.alone("ann").is_none());
+        assert!(rooms.shared("ann").is_some() && rooms.alone("ann", BRIEF).await.is_none());
         drop(task);
-        let mut call = rooms.alone("ann").unwrap();
-        assert!(rooms.alone("ann").is_none() && rooms.shared("ann").is_none());
-        assert!(rooms.alone("bob").is_some());
+        let mut call = rooms.alone("ann", BRIEF).await.unwrap();
+        assert!(rooms.alone("ann", BRIEF).await.is_none() && rooms.shared("ann").is_none());
+        assert!(rooms.alone("bob", BRIEF).await.is_some());
 
         let short = Duration::from_millis(20);
         assert!(rooms.after_voice("ann", short).await.is_none());

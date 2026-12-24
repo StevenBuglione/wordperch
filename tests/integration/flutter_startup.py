@@ -70,7 +70,7 @@ def sample(context, origin):
           .reduce((n, item) => n + (item.transferSize || 0), 0)
     ]""")
     page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-    button(page, "Display").wait_for(state="visible")
+    button(page, "Reading mode").wait_for(state="visible")
     elapsed = page.evaluate("performance.now()") - ready
     assert not errors, errors
     page.close()
@@ -85,7 +85,7 @@ def distribution(numbers):
 def run(browser, repeats):
     with reading_server() as (wp, _):
         verify_assets(wp.origin)
-        _, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, cookie = wp.sign_in()
         name, value = cookie.split("=", 1)
         results = {"cold": [], "warm": []}
         for _ in range(repeats):

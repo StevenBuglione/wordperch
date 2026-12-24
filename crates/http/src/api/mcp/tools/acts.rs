@@ -9,7 +9,7 @@ use wordperch_mcp_api::turn::TurnGrant;
 
 use super::super::super::Api;
 use super::super::super::book::with_book_titled;
-use super::super::super::catalog::scheduled;
+use super::super::super::catalog::for_agent;
 use super::turn::Answer;
 use super::{Fail, failure};
 use crate::Services;
@@ -130,7 +130,7 @@ pub(super) async fn act<S: Services>(
     plays: bool,
 ) -> Result<Answer, Fail> {
     let turn = api.floor.turn(&grant.reader, book);
-    let reader = scheduled(api, &grant.reader).await?;
+    let reader = for_agent(api, &grant.reader).await?;
     with_book_titled(api, &reader, book).await?;
     let turn = turn.ok_or_else(|| failure("voice_reader_not_here"))?;
     let source = if grant.spoken {

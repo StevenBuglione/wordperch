@@ -1,8 +1,4 @@
 {
-  "clientMoreSignInOptions": {
-    "en": "More sign-in options",
-    "es": "Más opciones de inicio de sesión"
-  },
   "clientReviewTerms": {
     "en": "Review terms",
     "es": "Revisar condiciones"
@@ -359,10 +355,6 @@
     "en": "Eligible models can read images and reply in text. Live voice and image generation are unavailable through this sign-in.",
     "es": "Los modelos compatibles pueden leer imágenes y responder con texto. Este inicio de sesión no permite conversar por voz en directo ni generar imágenes."
   },
-  "clientEmail": {
-    "en": "Email",
-    "es": "Correo electrónico"
-  },
   "clientEnableTheOperatorPlanFirst": {
     "en": "Enable the operator plan first.",
     "es": "Activa primero el plan del operador."
@@ -499,10 +491,6 @@
     "en": "Interruptions",
     "es": "Interrupciones"
   },
-  "clientInviteReader": {
-    "en": "Invite reader",
-    "es": "Invitar a un lector"
-  },
   "clientInviteYourFirstReader": {
     "en": "Invite your first reader.",
     "es": "Invita a tu primer lector."
@@ -522,14 +510,6 @@
   "clientJustifyText": {
     "en": "Justify text",
     "es": "Justificar texto"
-  },
-  "clientKavitaAPIKey": {
-    "en": "Kavita API key",
-    "es": "Clave de API de Kavita"
-  },
-  "clientKavitaAccount": {
-    "en": "Kavita account",
-    "es": "Cuenta de Kavita"
   },
   "clientKavitaCouldNotListTheseLibrariesThe": {
     "en": "Couldn’t check these libraries. The saved choice still applies.",
@@ -1247,14 +1227,6 @@
     "en": "Uptime monitor",
     "es": "Monitor de disponibilidad"
   },
-  "clientUseAKavitaAPIKey": {
-    "en": "Use a Kavita API key",
-    "es": "Usar una clave de API de Kavita"
-  },
-  "clientUseAPassword": {
-    "en": "Use a password",
-    "es": "Usar una contraseña"
-  },
   "clientUseDeviceDefaults": {
     "en": "Use device defaults",
     "es": "Usar los ajustes del dispositivo"
@@ -1267,10 +1239,6 @@
     "en": "Use server’s choice",
     "es": "Usar la selección del servidor"
   },
-  "clientUseTheServerRecoveryCodeIfYou": {
-    "en": "Use the server recovery code if you lose access to your identity provider.",
-    "es": "Si pierdes el acceso al proveedor de identidad, usa el código de recuperación del servidor."
-  },
   "clientUseTheSharedAccount": {
     "en": "Use the shared account",
     "es": "Usar la cuenta compartida"
@@ -1278,10 +1246,6 @@
   "clientUseThisPassage": {
     "en": "Use this passage",
     "es": "Usar este pasaje"
-  },
-  "clientUseUpTo80Characters": {
-    "en": "Use up to 80 characters.",
-    "es": "Usa un máximo de 80 caracteres."
   },
   "clientUseYourPhoneSCamera": {
     "en": "Use your phone’s camera.",
@@ -1318,10 +1282,6 @@
   "clientWhyThisRow": {
     "en": "Why this row",
     "es": "Por qué aparece esta fila"
-  },
-  "clientWordPerchCanTReachYourLibraryWithout": {
-    "en": "WordPerch can’t reach your library without it, so you’ll be signed out on every device. Sign in with Kavita to link it again.",
-    "es": "Sin ella, WordPerch no puede acceder a tu biblioteca y se cerrará tu sesión en todos los dispositivos. Inicia sesión con Kavita para volver a vincularla."
   },
   "clientWordsArenTAvailableOnThisPage": {
     "en": "Words aren’t available on this page.",
@@ -1479,13 +1439,9 @@
     "en": "Books will appear here when they’re added to your library.",
     "es": "Los libros aparecerán aquí cuando se añadan a tu biblioteca."
   },
-  "accessRemoveInvite": {
-    "en": "Remove invitation",
-    "es": "Quitar invitación"
-  },
-  "accessRejected": {
-    "en": "Check your details and try again.",
-    "es": "Revisa tus datos e inténtalo de nuevo."
+  "accessReadyAddBooks": {
+    "en": "Your account is ready. Add books to start reading.",
+    "es": "Tu cuenta está lista. Añade libros para empezar a leer."
   },
   "rsvpThemes": {
     "en": "Themes & Settings",
@@ -1791,18 +1747,6 @@
     "en": "Your WordPerch account",
     "es": "Tu cuenta de WordPerch"
   },
-  "accessPasswordSignIn": {
-    "en": "Password and library key sign-in",
-    "es": "Acceso con contraseña y clave de biblioteca"
-  },
-  "accessPasswordScope": {
-    "en": "Allow WordPerch passwords and passkeys, plus Kavita sign-in if configured.",
-    "es": "Permitir contraseñas y llaves de acceso de WordPerch y el inicio de sesión con Kavita si está configurado."
-  },
-  "accessDisconnectPrimary": {
-    "en": "You’ll lose access to these copies. Your WordPerch account, notes and reading positions stay available. Sessions started with Kavita will end.",
-    "es": "Perderás el acceso a estos ejemplares. Conservarás tu cuenta de WordPerch, notas y posiciones de lectura. Se cerrarán las sesiones iniciadas con Kavita."
-  },
   "accessPairStep": {
     "en": "Sign in to WordPerch on your phone",
     "es": "Inicia sesión en WordPerch en tu teléfono"
@@ -2016,8 +1960,8 @@
     "es": "Pagas por el tiempo que hables."
   },
   "voiceNeverKept": {
-    "en": "What you both say is saved in your chat. The voice also gets that chat’s earlier messages and what your chats about this book have settled. WordPerch never keeps the audio, and private books are never sent.",
-    "es": "Todo lo que se diga se guarda en tu chat. La voz también recibe los mensajes anteriores de ese chat y lo que ya quedó claro en tus chats sobre este libro. WordPerch nunca guarda el audio y los libros privados nunca se envían."
+    "en": "What you both say is saved in your chat. The voice also gets that chat’s earlier messages. When you talk about a book, it also gets parts of your other chats about that book. WordPerch never keeps the audio, and private books are never sent.",
+    "es": "Todo lo que se diga se guarda en tu chat. La voz también recibe los mensajes anteriores de ese chat. Cuando hablas de un libro, también recibe partes de tus otros chats sobre ese libro. WordPerch nunca guarda el audio y los libros privados nunca se envían."
   },
   "voiceAllow": {
     "en": "Allow and talk",
@@ -2871,10 +2815,6 @@
     "en": "Show tabs",
     "es": "Mostrar pestañas"
   },
-  "composerWrite": {
-    "en": "Write a question",
-    "es": "Escribir una pregunta"
-  },
   "composerAskAnything": {
     "en": "Ask anything",
     "es": "Pregunta lo que quieras"
@@ -3226,10 +3166,6 @@
   "composerCantSee": {
     "en": "%1$s can’t read these",
     "es": "%1$s no puede leerlos"
-  },
-  "composerAllFrom": {
-    "en": "All %2$s from %1$s",
-    "es": "Los %1$s de %2$s"
   },
   "composerGoesTo": {
     "en": "Your voice and this passage go to %1$s",
@@ -3667,10 +3603,6 @@
     "en": "Version",
     "es": "Versión"
   },
-  "marketRunsOn": {
-    "en": "Runs on %1$s’s program, version %2$s",
-    "es": "Funciona con el programa de %1$s, versión %2$s"
-  },
   "marketDownloadingOf": {
     "en": "Downloading: %1$s of %2$s MB",
     "es": "Descargando: %1$s de %2$s MB"
@@ -3939,6 +3871,30 @@
     "en": "Unknown device",
     "es": "Dispositivo desconocido"
   },
+  "devicesUnused": {
+    "en": "Not used lately",
+    "es": "Sin uso últimamente"
+  },
+  "devicesUnusedNote": {
+    "en": "Not used for 90 days or more. They stay signed in until you sign them out.",
+    "es": "Sin uso desde hace 90 días o más. Siguen con la sesión iniciada hasta que la cierres."
+  },
+  "devicesUnusedSignOut": {
+    "en": "Sign out all of these",
+    "es": "Cerrar sesión en todos estos"
+  },
+  "devicesUnusedSignOutAsk": {
+    "en": "Sign out the devices not used lately?",
+    "es": "¿Cerrar sesión en los dispositivos sin uso reciente?"
+  },
+  "devicesUnusedSignOutNote": {
+    "en": "They delete their saved books the next time they connect. TVs need a new code.",
+    "es": "Eliminarán sus libros guardados la próxima vez que se conecten. Los televisores necesitarán un código nuevo."
+  },
+  "devicesEmulator": {
+    "en": "Test device",
+    "es": "Dispositivo de prueba"
+  },
   "devicesNotUsedYet": {
     "en": "Not used recently",
     "es": "Sin uso reciente"
@@ -3966,6 +3922,18 @@
   "devicesHandhelds": {
     "en": "Phones and tablets",
     "es": "Teléfonos y tabletas"
+  },
+  "devicesConnectPhone": {
+    "en": "Connect a phone",
+    "es": "Conectar un teléfono"
+  },
+  "devicesConnectPhoneCode": {
+    "en": "QR code with this server's address",
+    "es": "Código QR con la dirección de este servidor"
+  },
+  "devicesConnectPhoneNote": {
+    "en": "On the other phone, open WordPerch, tap Scan QR code and sign in. You can also scan it with the camera to read in the browser.",
+    "es": "En el otro teléfono, abre WordPerch, toca Escanear código QR e inicia sesión. También puedes escanearlo con la cámara para leer en el navegador."
   },
   "devicesTvs": {
     "en": "TVs",
@@ -4284,8 +4252,12 @@
     "es": "Ha pasado demasiado tiempo y no ha cambiado nada. Vuelve a empezar en el equipo del servidor."
   },
   "finishAccountSaveFirst": {
-    "en": "Save your recovery code first",
-    "es": "Guarda antes tu código de recuperación"
+    "en": "Save your password and code first",
+    "es": "Guarda antes tu contraseña y el código"
+  },
+  "accountKind": {
+    "en": "WordPerch account",
+    "es": "Cuenta de WordPerch"
   },
   "accountSignsInAs": {
     "en": "WordPerch account: %1$s",
@@ -4314,18 +4286,6 @@
   "adminTrustedRemoveNote": {
     "en": "It stays signed in for reading but can’t open Your server.",
     "es": "Mantiene la sesión para leer, pero no podrá abrir Tu servidor."
-  },
-  "adminUnlinkAccount": {
-    "en": "Unlink account",
-    "es": "Desvincular cuenta"
-  },
-  "adminUnlinkAsk": {
-    "en": "Unlink %1$s?",
-    "es": "¿Desvincular %1$s?"
-  },
-  "adminUnlinkNote": {
-    "en": "Every device will need a server code to open Your server again.",
-    "es": "Todos los dispositivos necesitarán un código para volver a abrir Tu servidor."
   },
   "phoneThemeText": {
     "en": "Theme & text",
@@ -4358,10 +4318,6 @@
   "phonePasskeys": {
     "en": "Passkeys",
     "es": "Llaves de acceso"
-  },
-  "phoneAddSignIn": {
-    "en": "Add WordPerch sign-in",
-    "es": "Añadir inicio de sesión de WordPerch"
   },
   "phoneSignOutAsk": {
     "en": "Sign out of WordPerch?",
@@ -4438,6 +4394,30 @@
   "phoneAiAccounts": {
     "en": "AI accounts",
     "es": "Cuentas de IA"
+  },
+  "phoneModelNote": {
+    "en": "Used for recaps, quizzes, X-Ray and word help. A new chat starts with the model you last chose in a chat.",
+    "es": "Se usa en resúmenes, cuestionarios, X-Ray y ayuda con palabras. Un chat nuevo empieza con el modelo que elegiste por última vez en un chat."
+  },
+  "phoneUsageCost": {
+    "en": "Cost, last 30 days",
+    "es": "Coste, últimos 30 días"
+  },
+  "phoneRequestUncertain": {
+    "en": "We couldn’t confirm whether this was charged.",
+    "es": "No pudimos confirmar si se cobró."
+  },
+  "phoneRequestsNote": {
+    "en": "The last 20 requests from the past 30 days. Book text and answers aren’t kept here.",
+    "es": "Las últimas 20 solicitudes de los últimos 30 días. Aquí no se guardan el texto de los libros ni las respuestas."
+  },
+  "phoneUsageNote": {
+    "en": "Requests you sent to a model. Requests and costs has the details of each one.",
+    "es": "Solicitudes que enviaste a un modelo. En Solicitudes y costes están los detalles de cada una."
+  },
+  "serverConnectionDetails": {
+    "en": "Connection details",
+    "es": "Detalles de la conexión"
   },
   "phoneOneModel": {
     "en": "Use this model everywhere",
@@ -5003,6 +4983,282 @@
     "en": "That didn’t work",
     "es": "No funcionó"
   },
+  "signInTitle": {
+    "en": "Sign in to WordPerch",
+    "es": "Inicia sesión en WordPerch"
+  },
+  "signInAbout": {
+    "en": "Use your account on this server.",
+    "es": "Usa tu cuenta en este servidor."
+  },
+  "signInWrong": {
+    "en": "Check your username and password, then try again.",
+    "es": "Revisa tu nombre de usuario y contraseña, y vuelve a intentarlo."
+  },
+  "signInPasskey": {
+    "en": "Use a passkey",
+    "es": "Usar una llave de acceso"
+  },
+  "signInPasskeyFailed": {
+    "en": "The passkey didn’t work. Try again or use your password.",
+    "es": "La llave de acceso no funcionó. Vuelve a intentarlo o usa tu contraseña."
+  },
+  "signInHelp": {
+    "en": "Can’t sign in?",
+    "es": "¿No puedes iniciar sesión?"
+  },
+  "signInHelpReset": {
+    "en": "Reset your password",
+    "es": "Restablecer tu contraseña"
+  },
+  "signInHelpResetNote": {
+    "en": "With the recovery code you saved",
+    "es": "Con el código de recuperación que guardaste"
+  },
+  "signInHelpCode": {
+    "en": "Use a code from the admin",
+    "es": "Usar un código del administrador"
+  },
+  "signInHelpCodeNote": {
+    "en": "If you don’t have a recovery code",
+    "es": "Si no tienes un código de recuperación"
+  },
+  "signInHelpServer": {
+    "en": "I run this server",
+    "es": "Administro este servidor"
+  },
+  "signInHelpServerNote": {
+    "en": "With a code from the server computer",
+    "es": "Con un código del equipo del servidor"
+  },
+  "joinTitle": {
+    "en": "Accept your invitation",
+    "es": "Acepta tu invitación"
+  },
+  "joinAbout": {
+    "en": "Enter the code and username you were sent, then choose a password.",
+    "es": "Escribe el código y el nombre de usuario que recibiste, y elige una contraseña."
+  },
+  "joinCode": {
+    "en": "Invitation code",
+    "es": "Código de invitación"
+  },
+  "joinCodeMissing": {
+    "en": "Enter the code you were sent.",
+    "es": "Escribe el código que recibiste."
+  },
+  "joinRefused": {
+    "en": "Check your username and code. The code may have expired.",
+    "es": "Revisa tu nombre de usuario y el código. Puede que haya caducado."
+  },
+  "returnTitle": {
+    "en": "Use your code",
+    "es": "Usa tu código"
+  },
+  "returnAbout": {
+    "en": "Enter the code and username from your admin, then choose a password. Your notes and reading progress are still here.",
+    "es": "Escribe el código y el nombre de usuario de tu administrador, y elige una contraseña. Tus notas y tu progreso de lectura siguen aquí."
+  },
+  "returnCode": {
+    "en": "One-time code",
+    "es": "Código de un solo uso"
+  },
+  "resetTitle": {
+    "en": "Reset your password",
+    "es": "Restablece tu contraseña"
+  },
+  "resetAbout": {
+    "en": "This signs you out everywhere, disconnects your TVs and removes any passkeys.",
+    "es": "Esto cierra tu sesión en todas partes, desconecta tus televisores y quita las llaves de acceso que tengas."
+  },
+  "resetCodeMissing": {
+    "en": "Enter your recovery code.",
+    "es": "Escribe tu código de recuperación."
+  },
+  "resetRefused": {
+    "en": "Check your username and recovery code.",
+    "es": "Revisa tu nombre de usuario y el código de recuperación."
+  },
+  "ownAccountTitle": {
+    "en": "Create your account",
+    "es": "Crea tu cuenta"
+  },
+  "ownAccountAbout": {
+    "en": "You’ll read with this account. You can add books next.",
+    "es": "Leerás con esta cuenta. Después podrás añadir libros."
+  },
+  "newPassword": {
+    "en": "New password",
+    "es": "Contraseña nueva"
+  },
+  "finishAccountReaderAbout": {
+    "en": "Choose how you’ll sign in from now on. Your books, notes and reading progress stay as they are.",
+    "es": "Elige cómo iniciarás sesión a partir de ahora. Tus libros, notas y progreso de lectura se quedan como están."
+  },
+  "finishAccountReaderRow": {
+    "en": "Choose a username and password",
+    "es": "Elige un nombre de usuario y una contraseña"
+  },
+  "finishAccountLater": {
+    "en": "Not now",
+    "es": "Ahora no"
+  },
+  "finishAccountLeave": {
+    "en": "Sign out without an account?",
+    "es": "¿Cerrar sesión sin una cuenta?"
+  },
+  "finishAccountLeaveNote": {
+    "en": "You haven’t finished your WordPerch account. To get back in, you’ll need a code from the admin.",
+    "es": "No has terminado tu cuenta de WordPerch. Para volver a entrar necesitarás un código del administrador."
+  },
+  "kavitaConnect": {
+    "en": "Connect Kavita",
+    "es": "Conectar Kavita"
+  },
+  "kavitaReconnect": {
+    "en": "Reconnect Kavita",
+    "es": "Volver a conectar Kavita"
+  },
+  "kavitaPasswordNote": {
+    "en": "Your server checks this with Kavita and doesn’t keep your password.",
+    "es": "Tu servidor lo comprueba con Kavita y no guarda tu contraseña."
+  },
+  "kavitaUseKey": {
+    "en": "Use an Auth Key instead",
+    "es": "Usar una Auth Key"
+  },
+  "kavitaUsePassword": {
+    "en": "Use your username and password",
+    "es": "Usar tu nombre de usuario y contraseña"
+  },
+  "kavitaKeyNote": {
+    "en": "You’ll find it in Kavita under Settings, Account. Your server keeps it encrypted.",
+    "es": "La encontrarás en Kavita, en Ajustes, Cuenta. Tu servidor la guarda cifrada."
+  },
+  "kavitaRefused": {
+    "en": "Kavita didn’t accept that. Check it and try again.",
+    "es": "Kavita no lo aceptó. Revísalo y vuelve a intentarlo."
+  },
+  "kavitaOtherAccount": {
+    "en": "That’s a different Kavita account from the one you used here before.",
+    "es": "Es una cuenta de Kavita distinta de la que usabas aquí."
+  },
+  "kavitaInUse": {
+    "en": "Another reader here already uses that Kavita account.",
+    "es": "Otro lector de este servidor ya usa esa cuenta de Kavita."
+  },
+  "kavitaRemoveNote": {
+    "en": "Its books leave your shelves. Your account, notes and reading progress stay.",
+    "es": "Sus libros salen de tus estantes. Tu cuenta, tus notas y tu progreso de lectura se quedan."
+  },
+  "readerCodeMake": {
+    "en": "New sign-in code",
+    "es": "Nuevo código de inicio de sesión"
+  },
+  "readerCodeAsk": {
+    "en": "Make a new sign-in code for %1$s?",
+    "es": "¿Crear un nuevo código de inicio de sesión para %1$s?"
+  },
+  "readerCodeReplaces": {
+    "en": "With it they choose a new password, which you never see. Their other devices are signed out, and their passkeys and old recovery code stop working. Their books, notes and progress stay.",
+    "es": "Con él eligen una contraseña nueva, que tú nunca ves. Se cierra su sesión en sus otros dispositivos, y sus llaves de acceso y su código de recuperación anterior dejan de funcionar. Sus libros, notas y progreso se quedan."
+  },
+  "readerCodeFirst": {
+    "en": "Choose a username for %1$s. They keep their books, notes and progress.",
+    "es": "Elige un nombre de usuario para %1$s. Conserva sus libros, notas y progreso."
+  },
+  "readerCodeFor": {
+    "en": "Code for %1$s",
+    "es": "Código para %1$s"
+  },
+  "readerCodeHow": {
+    "en": "On the sign-in page, choose “Can’t sign in?”, then “Use a code from the admin”.",
+    "es": "En la página de inicio de sesión, elige «¿No puedes iniciar sesión?» y luego «Usar un código del administrador»."
+  },
+  "readerInviteHow": {
+    "en": "On the sign-in page, choose “I have an invitation” and enter this username and code.",
+    "es": "En la página de inicio de sesión, elige «Tengo una invitación» y escribe este nombre de usuario y el código."
+  },
+  "readerCodeOnce": {
+    "en": "Share it privately. It works once, for one hour.",
+    "es": "Compártelo en privado. Funciona una vez, durante una hora."
+  },
+  "readerInviteTitle": {
+    "en": "Invite a reader",
+    "es": "Invitar a un lector"
+  },
+  "currentPassword": {
+    "en": "Current password",
+    "es": "Contraseña actual"
+  },
+  "passwordShow": {
+    "en": "Show password",
+    "es": "Mostrar contraseña"
+  },
+  "passwordHide": {
+    "en": "Hide password",
+    "es": "Ocultar contraseña"
+  },
+  "passwordCopy": {
+    "en": "Copy password",
+    "es": "Copiar contraseña"
+  },
+  "recoveryCopy": {
+    "en": "Copy recovery code",
+    "es": "Copiar código de recuperación"
+  },
+  "saveCopyAll": {
+    "en": "Copy everything",
+    "es": "Copiar todo"
+  },
+  "choosePasswordTitle": {
+    "en": "Choose a new password",
+    "es": "Elige una contraseña nueva"
+  },
+  "choosePasswordAbout": {
+    "en": "You stay signed in here. Your other devices and TVs are signed out, and any passkeys are removed.",
+    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores, y se quitan las llaves de acceso que tengas."
+  },
+  "choosePasswordWith": {
+    "en": "Continue with %1$s",
+    "es": "Continuar con %1$s"
+  },
+  "choosePasswordSave": {
+    "en": "Change password",
+    "es": "Cambiar contraseña"
+  },
+  "choosePasswordKnown": {
+    "en": "Use your current password",
+    "es": "Usar tu contraseña actual"
+  },
+  "choosePasswordUnproven": {
+    "en": "This phone couldn’t confirm it’s you. Use your current password.",
+    "es": "Este teléfono no pudo confirmar que eres tú. Usa tu contraseña actual."
+  },
+  "forgottenPassword": {
+    "en": "Forgot your password?",
+    "es": "¿Olvidaste tu contraseña?"
+  },
+  "forgottenRecovery": {
+    "en": "Use your recovery code",
+    "es": "Usar tu código de recuperación"
+  },
+  "forgottenRecoveryNote": {
+    "en": "The one you saved with your password",
+    "es": "El que guardaste con tu contraseña"
+  },
+  "forgottenCode": {
+    "en": "Use a code from the admin",
+    "es": "Usar un código del administrador"
+  },
+  "forgottenCodeNote": {
+    "en": "They can make one for you",
+    "es": "Puede crear uno para ti"
+  },
+  "forgottenAdmin": {
+    "en": "A phone that opens Your server with Face ID or a fingerprint can choose a new password without the old one.",
+    "es": "Un teléfono que abre Tu servidor con Face ID o una huella puede elegir una contraseña nueva sin la anterior."
+  },
   "diagnosticsProblems": {
     "en": "Problems",
     "es": "Problemas"
@@ -5298,6 +5554,294 @@
   "focusTurnEnd": {
     "en": "The End",
     "es": "Fin"
+  },
+  "aiChatsNoAnswer": {
+    "en": "No answer yet",
+    "es": "Aún sin respuesta"
+  },
+  "aiChatsCard": {
+    "en": "A picture card",
+    "es": "Una tarjeta con imagen"
+  },
+  "composerMoreFrom": {
+    "en": "More from %1$s",
+    "es": "Más de %1$s"
+  },
+  "composerSourcesMore": {
+    "en": "%1$s more",
+    "es": "%1$s más"
+  },
+  "composerSourcesFewer": {
+    "en": "Show fewer",
+    "es": "Mostrar menos"
+  },
+  "modelPicks": {
+    "en": "Picks a model for you",
+    "es": "Elige un modelo por ti"
+  },
+  "modelQuick": {
+    "en": "Quick answers",
+    "es": "Respuestas rápidas"
+  },
+  "modelQuickEveryday": {
+    "en": "Quick, for everyday questions",
+    "es": "Rápido, para preguntas del día a día"
+  },
+  "modelEveryday": {
+    "en": "For everyday questions",
+    "es": "Para preguntas del día a día"
+  },
+  "modelThorough": {
+    "en": "Thorough, for harder questions",
+    "es": "A fondo, para preguntas difíciles"
+  },
+  "modelThoroughEveryday": {
+    "en": "Thorough, for everyday and harder questions",
+    "es": "A fondo, para preguntas del día a día y difíciles"
+  },
+  "modelOlder": {
+    "en": "An older model",
+    "es": "Un modelo anterior"
+  },
+  "modelHeavy": {
+    "en": "Uses more of your plan",
+    "es": "Usa más de tu plan"
+  },
+  "modelPaid": {
+    "en": "You pay for each answer",
+    "es": "Pagas cada respuesta"
+  },
+  "modelFree": {
+    "en": "Free",
+    "es": "Gratis"
+  },
+  "accountBadgeNew": {
+    "en": "%1$s new",
+    "es": "Novedades: %1$s"
+  },
+  "phoneAiActivity": {
+    "en": "AI activity",
+    "es": "Actividad de la IA"
+  },
+  "phoneAiActivityNeedsYou": {
+    "en": "Needs you",
+    "es": "Te necesita"
+  },
+  "phoneAiActivityEmptyTitle": {
+    "en": "Nothing in the last week",
+    "es": "Nada en la última semana"
+  },
+  "phoneAiActivityEmpty": {
+    "en": "Answers, recaps and quizzes show here while they’re being written, and for a week after.",
+    "es": "Las respuestas, los resúmenes y los cuestionarios aparecen aquí mientras se escriben y durante una semana más."
+  },
+  "phoneAiRequests": {
+    "en": "Requests and costs",
+    "es": "Solicitudes y costes"
+  },
+  "readerAskWordHere": {
+    "en": "What does “%1$s” mean here?",
+    "es": "¿Qué significa «%1$s» aquí?"
+  },
+  "readerCloseSelection": {
+    "en": "Close selection",
+    "es": "Cerrar selección"
+  },
+  "readerHighlightedHere": {
+    "en": "Highlighted",
+    "es": "Resaltado"
+  },
+  "readerAskSelection": {
+    "en": "Ask about selection",
+    "es": "Preguntar sobre la selección"
+  },
+  "liveHeld": {
+    "en": "Paused while you listen",
+    "es": "En pausa mientras escuchas"
+  },
+  "listenPausedForCall": {
+    "en": "Listening is paused",
+    "es": "La lectura en voz alta está en pausa"
+  },
+  "listenCarryOn": {
+    "en": "Keep listening",
+    "es": "Seguir escuchando"
+  },
+  "marketRunsOn": {
+    "en": "Runs on %1$s’s program, version %2$s",
+    "es": "Funciona con el programa de %1$s, versión %2$s"
+  },
+  "perchConnect": {
+    "en": "Connect",
+    "es": "Conectar"
+  },
+  "perchDifferentServer": {
+    "en": "Use a different server",
+    "es": "Usar otro servidor"
+  },
+  "perchFreshBegin": {
+    "en": "Set up this server",
+    "es": "Configurar este servidor"
+  },
+  "perchFreshBooks": {
+    "en": "Add your books",
+    "es": "Añade tus libros"
+  },
+  "perchFreshPeople": {
+    "en": "Invite people",
+    "es": "Invita a otras personas"
+  },
+  "perchFreshTitle": {
+    "en": "This server is new. Let’s set it up.",
+    "es": "Este servidor es nuevo. Vamos a configurarlo."
+  },
+  "perchFreshWait": {
+    "en": "Can wait",
+    "es": "Puede esperar"
+  },
+  "perchPicture": {
+    "en": "A white bird standing on an open golden book",
+    "es": "Un pájaro blanco posado sobre un libro dorado abierto"
+  },
+  "perchScan": {
+    "en": "Scan QR code",
+    "es": "Escanear código QR"
+  },
+  "perchScanAim": {
+    "en": "Point your camera at the code your WordPerch server shows.",
+    "es": "Apunta la cámara al código que muestra tu servidor de WordPerch."
+  },
+  "perchScanChecking": {
+    "en": "Checking the code…",
+    "es": "Comprobando el código…"
+  },
+  "perchScanFound": {
+    "en": "Found %1$s",
+    "es": "Encontramos %1$s"
+  },
+  "perchScanFoundInvitation": {
+    "en": "Found your invitation",
+    "es": "Encontramos tu invitación"
+  },
+  "perchScanFoundNew": {
+    "en": "Found a new server",
+    "es": "Encontramos un servidor nuevo"
+  },
+  "perchScanFoundServer": {
+    "en": "Found your server",
+    "es": "Encontramos tu servidor"
+  },
+  "perchScanMissing": {
+    "en": "The camera isn’t available right now. Try again, or enter the address instead.",
+    "es": "La cámara no está disponible en este momento. Inténtalo de nuevo o escribe la dirección."
+  },
+  "perchScanPlain": {
+    "en": "This code’s address isn’t secure. WordPerch needs one that starts with https://.",
+    "es": "La dirección de este código no es segura. WordPerch necesita una que empiece por https://."
+  },
+  "perchScanRefused": {
+    "en": "WordPerch can’t use the camera. Allow it in Settings, or enter the address instead.",
+    "es": "WordPerch no puede usar la cámara. Permítelo en Ajustes o escribe la dirección."
+  },
+  "perchScanSettings": {
+    "en": "Open Settings",
+    "es": "Abrir Ajustes"
+  },
+  "perchScanTyped": {
+    "en": "Enter the address instead",
+    "es": "Escribir la dirección"
+  },
+  "perchScanWrong": {
+    "en": "This code can’t add a server. Look for the one WordPerch shows.",
+    "es": "Este código no sirve para añadir un servidor. Busca el que muestra WordPerch."
+  },
+  "perchServerButton": {
+    "en": "%1$s, your server",
+    "es": "%1$s, tu servidor"
+  },
+  "perchServerHint": {
+    "en": "The address you use to open WordPerch in a browser. An invitation link works too.",
+    "es": "La dirección que usas para abrir WordPerch en un navegador. También sirve un enlace de invitación."
+  },
+  "perchWhere": {
+    "en": "Where do I find this?",
+    "es": "¿Dónde la encuentro?"
+  },
+  "perchWhereInvited": {
+    "en": "Someone invited you",
+    "es": "Alguien te ha invitado"
+  },
+  "perchWhereInvitedNote": {
+    "en": "Ask them for an invitation link, then paste the whole link here.",
+    "es": "Pídele un enlace de invitación y pega aquí el enlace completo."
+  },
+  "perchWhereOwner": {
+    "en": "You run the server",
+    "es": "El servidor es tuyo"
+  },
+  "perchWhereOwnerNote": {
+    "en": "Open WordPerch in a browser and copy the address at the top. It looks like books.example.com.",
+    "es": "Abre WordPerch en un navegador y copia la dirección de arriba. Se parece a books.example.com."
+  },
+  "voiceAiOff": {
+    "en": "AI is turned off for you on this server. Its owner can turn it on for you.",
+    "es": "La IA está desactivada para ti en este servidor. Quien lo administra puede activártela."
+  },
+  "voiceSignInAgain": {
+    "en": "Sign in again, then start Talk again.",
+    "es": "Vuelve a iniciar sesión y empieza a hablar de nuevo."
+  },
+  "choosePasswordPasskeys": {
+    "en": "You stay signed in here. Your other devices and TVs are signed out, and your passkeys are removed.",
+    "es": "Tu sesión sigue abierta aquí. Se cierra en tus otros dispositivos y televisores, y se quitan tus llaves de acceso."
+  },
+  "personRole": {
+    "en": "Role",
+    "es": "Rol"
+  },
+  "personRoleReader": {
+    "en": "Reader",
+    "es": "Lector"
+  },
+  "personRoleAdmin": {
+    "en": "Admin",
+    "es": "Administrador"
+  },
+  "personRoleHelp": {
+    "en": "An admin is a reader who can also open Your server.",
+    "es": "Un administrador es un lector que también puede abrir Tu servidor."
+  },
+  "personRoleGiveAsk": {
+    "en": "Make %1$s an admin?",
+    "es": "¿Hacer administrador a %1$s?"
+  },
+  "personRoleGiveNote": {
+    "en": "They can change people, libraries and settings. They can’t see anyone else’s notes, chats or progress.",
+    "es": "Podrá cambiar personas, bibliotecas y ajustes. No podrá ver las notas, los chats ni el progreso de los demás."
+  },
+  "personRoleGive": {
+    "en": "Make Admin",
+    "es": "Hacer administrador"
+  },
+  "personRoleTakeAsk": {
+    "en": "Make %1$s a reader?",
+    "es": "¿Hacer lector a %1$s?"
+  },
+  "personRoleTakeNote": {
+    "en": "They can no longer open Your server. Their books, notes and progress stay.",
+    "es": "Ya no podrá abrir Tu servidor. Conserva sus libros, notas y progreso."
+  },
+  "personRoleTake": {
+    "en": "Make Reader",
+    "es": "Hacer lector"
+  },
+  "personRoleLast": {
+    "en": "Your server needs an admin. Make someone else an admin first.",
+    "es": "Tu servidor necesita un administrador. Haz administrador a otra persona primero."
+  },
+  "personRoleNoSignIn": {
+    "en": "%1$s can’t sign in yet. Give them a sign-in code first.",
+    "es": "%1$s aún no puede iniciar sesión. Dale primero un código de acceso."
   },
   "pagesHintQuestion": {
     "en": "What are you wondering?",
@@ -5794,5 +6338,33 @@
   "pagesJournal": {
     "en": "%1$s, journal",
     "es": "%1$s, diario"
+  },
+  "talkSends": {
+    "en": "When you talk, your voice and passages you’ve read go to %1$s.",
+    "es": "Cuando hablas, tu voz y pasajes que ya leíste se envían a %1$s."
+  },
+  "talkService": {
+    "en": "Voice service",
+    "es": "Servicio de voz"
+  },
+  "talkTurnOnNote": {
+    "en": "Off until you agree",
+    "es": "Desactivada hasta que aceptes"
+  },
+  "talkAlsoTurnOn": {
+    "en": "You can turn on %1$s too",
+    "es": "También puedes activar %1$s"
+  },
+  "talkAnswer": {
+    "en": "Answer",
+    "es": "Responder"
+  },
+  "voicePickSwipeOnly": {
+    "en": "Swipe to the voice you want.",
+    "es": "Desliza hasta la voz que quieras."
+  },
+  "adminOwnerVoiceConfirm": {
+    "en": "Turn on %1$s voice",
+    "es": "Activar la voz de %1$s"
   }
 }

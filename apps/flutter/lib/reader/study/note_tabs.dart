@@ -178,7 +178,13 @@ class _PracticeState extends State<_Practice> {
             ),
       child: Semantics(
         liveRegion: true,
-        child: text(answer, tv ? 32 : 21, book: true, height: 1.42),
+        child: text(
+          answer,
+          tv ? 32 : 21,
+          book: true,
+          height: 1.42,
+          phone: PhoneText.lead,
+        ),
       ),
     );
     return Align(
@@ -205,11 +211,18 @@ class _PracticeState extends State<_Practice> {
                     : context.words.notesFromMemory,
                 tv ? 24 : 16,
                 color: muted,
+                phone: PhoneText.second,
               ),
               gap(14),
               Semantics(
                 header: true,
-                child: text(prompt, tv ? 38 : 25, book: true, height: 1.32),
+                child: text(
+                  prompt,
+                  tv ? 38 : 25,
+                  book: true,
+                  height: 1.32,
+                  phone: PhoneText.heading,
+                ),
               ),
               if (phone)
                 AnimatedSize(

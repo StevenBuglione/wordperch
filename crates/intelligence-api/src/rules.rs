@@ -15,6 +15,7 @@ pub mod scope;
 pub mod spaces;
 pub mod study;
 mod text;
+pub mod titles;
 pub mod turns;
 pub mod unread;
 pub mod words;

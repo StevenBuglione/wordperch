@@ -142,15 +142,21 @@ class _RecapSetupState extends State<RecapSetup> {
     if (d.short) return StudyColumns(section(coverage), section(perspective));
     final intro = d.sidePanels || tv ? widget.intro : null;
     final form = section([
-      if (tv) text(w.studyCatchMeUp, 44, bold: true),
+      if (tv) text(w.studyCatchMeUp, 44, bold: true, phone: PhoneText.page),
       if (phone) ...[
         if (studyShowsBook(context))
           StudyHeading(w.studyRecap)
         else
-          text(w.studyRecap, 27, tracking: -.8, bold: true),
+          text(
+            w.studyRecap,
+            27,
+            tracking: -.8,
+            bold: true,
+            phone: PhoneText.title,
+          ),
         if (intro == null && !studyShowsBook(context)) ...[
           gap(5),
-          text(widget.title, 18, color: muted, lines: 2),
+          text(widget.title, 18, color: muted, lines: 2, phone: PhoneText.body),
         ],
         if (!d.compactTablet) gap(8),
       ],

@@ -122,7 +122,7 @@ class _JournalCoversState extends State<JournalCovers> {
     final tone = Tones.of(context);
     final cover = DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(UiCorner.small),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(
@@ -135,7 +135,7 @@ class _JournalCoversState extends State<JournalCovers> {
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(9),
+        borderRadius: BorderRadius.circular(UiCorner.small),
         child: CoverImage(
           widget.session,
           book.book,
@@ -154,7 +154,7 @@ class _JournalCoversState extends State<JournalCovers> {
         child: SharedPiece('journal:${book.book}', size: wide, child: cover),
       ),
       grow: false,
-      radius: 9,
+      radius: UiCorner.small,
     );
   }
 }

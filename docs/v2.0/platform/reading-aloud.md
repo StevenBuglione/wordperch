@@ -4,6 +4,8 @@
 [#308](https://github.com/StevenBuglione/wordperch/issues/308).** Listen uses the device's own voices unless a reader
 picks one of the server's. The server gets its voices from a speech service the owner connects, or from a plugin.
 
+On an iPhone or iPad, the list has the installed voices for the system language, the enhanced and premium ones first, without Apple's novelty voices. If a novelty voice was chosen before, Listen reads with the usual voice instead of failing.
+
 | | Speech service | Plugin |
 | --- | --- | --- |
 | Who sets it up | The owner enters an address. No code. | The owner installs a plugin that declares `reading-aloud`. |

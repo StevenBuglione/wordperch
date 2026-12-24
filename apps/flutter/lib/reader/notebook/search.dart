@@ -124,7 +124,7 @@ List<Widget> foundNotes(
     if (search.pages.isNotEmpty) ...[
       SliverToBoxAdapter(child: NotesHeading(w.pagesFoundPages)),
       SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 22),
+        padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
         sliver: SliverList.builder(
           itemCount: search.pages.length,
           itemBuilder: (context, i) => PageRow(
@@ -138,7 +138,7 @@ List<Widget> foundNotes(
     if (notes.isNotEmpty) ...[
       SliverToBoxAdapter(child: NotesHeading(w.pagesFoundNotes)),
       SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 22),
+        padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
         sliver: SliverList.builder(
           itemCount: notes.length,
           itemBuilder: (context, i) {
@@ -164,7 +164,7 @@ class NotesHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(22, 26, 22, 8),
+    padding: const EdgeInsets.fromLTRB(UiEdge.page, 26, UiEdge.page, 8),
     child: Semantics(
       header: true,
       child: text(label, 22, weight: FontWeight.w700, tracking: -.5),

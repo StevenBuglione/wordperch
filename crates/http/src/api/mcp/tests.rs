@@ -12,8 +12,10 @@ use super::*;
 use crate::api::served::tests::{api, migrated};
 
 mod book_page;
+mod every_operation;
 
 const LANTERN: &str = "work-lantern";
+const ORIGIN: &str = "https://wordperch.test";
 const PLENTY: TurnBudget = TurnBudget {
     calls: 60,
     chars: 200_000,
@@ -133,6 +135,7 @@ impl World {
         seed(&db, kavita.base().trim_end_matches('/'), &key);
         let mut server = api(state.path(), true, None);
         server.config.identity.allow_http = true;
+        server.config.origins = vec![ORIGIN.to_owned()];
         Self {
             api: Arc::new(server),
             db,

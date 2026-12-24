@@ -4,9 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import 'data/access.dart' show serverPlace;
 import 'data/api.dart';
 import 'data/app_lock.dart';
 import 'data/biometrics.dart';
+import 'data/device_screen.dart';
 import 'data/diagnostics/reports.dart';
 import 'data/diagnostics/store_host.dart';
 import 'data/lock_device.dart';
@@ -14,18 +16,26 @@ import 'data/native_session.dart';
 import 'data/offline/book_files_host.dart';
 import 'data/offline/platform_store.dart';
 import 'data/offline/storage.dart';
+import 'data/reader_link.dart';
 import 'data/this_device.dart';
 import 'kit.dart';
 import 'native/account_preview.dart';
 import 'native/background_inbox.dart';
+import 'native/code_scanner.dart';
 import 'native/installation.dart';
 import 'native/server_field.dart';
 import 'native/start_over.dart';
 import 'reader/application.dart';
+import 'reader/awake.dart';
 import 'reader/device_style.dart';
 import 'reader/diagnostics/start.dart';
 import 'reader/i18n/language.dart';
 import 'reader/lock/gate.dart';
+import 'reader/perch/director.dart';
+import 'reader/perch/fresh_step.dart';
+import 'reader/perch/look.dart';
+import 'reader/perch/scan_page.dart';
+import 'reader/perch/server_step.dart';
 import 'reader/server_step.dart';
 import 'reader/television.dart';
 import 'ui/steady_semantics.dart';
@@ -44,41 +54,69 @@ void main() {
   final vault = Vault();
   const device = PhoneLockDevice();
   runApp(
-    AppLockGate(
-      keeper: AppLockKeeper(vault, device, deviceBiometrics()),
-      erase: StartOver(
-        installations: Installations(vault, allowLoopback: kDebugMode),
-        device: device,
-        removeSaved: () async {
-          await reports.signedOut();
-          await DeviceFiles().clear();
-          await PlatformReports().clear();
-        },
-        clearVault: vault.clear,
-      ).run,
-      app: (style) => NativeReader(style: style, reports: reports),
+    AwakeScope(
+      screen: DeviceScreen(),
+      child: AppLockGate(
+        keeper: AppLockKeeper(vault, device, deviceBiometrics()),
+        erase: StartOver(
+          installations: Installations(vault, allowLoopback: kDebugMode),
+          device: device,
+          removeSaved: () async {
+            await reports.signedOut();
+            await DeviceFiles().clear();
+            await PlatformReports().clear();
+          },
+          clearVault: vault.clear,
+        ).run,
+        app: (style) => NativeReader(style: style, reports: reports),
+      ),
     ),
   );
 }
 
 class NativeReader extends StatefulWidget {
-  const NativeReader({required this.style, this.reports, super.key});
+  const NativeReader({
+    required this.style,
+    this.reports,
+    this.installations,
+    this.transport = http.Client.new,
+    this.scanner = const PhoneCodeScanner(),
+    super.key,
+  });
+  final Installations? installations;
+  final http.Client Function() transport;
+  final CodeScanner scanner;
   final DeviceStyle style;
   final DeviceReports? reports;
   @override
   State<NativeReader> createState() => _NativeReader();
 }
 
+@immutable
+class _Arrival {
+  const _Arrival(this.destination, this.state, this.name);
+  final Destination destination;
+  final ServerState state;
+  final String? name;
+  bool get fresh => state == ServerState.fresh;
+}
+
 class _NativeReader extends State<NativeReader> {
-  final installations = Installations(
-    Vault(),
-    allowLoopback: kDebugMode,
-    householdTv:
-        kReleaseMode &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        const bool.fromEnvironment('WORDPERCH_HOUSEHOLD_TV'),
-  );
+  late final installations =
+      widget.installations ??
+      Installations(
+        Vault(),
+        allowLoopback: kDebugMode,
+        householdTv:
+            kReleaseMode &&
+            defaultTargetPlatform == TargetPlatform.android &&
+            const bool.fromEnvironment('WORDPERCH_HOUSEHOLD_TV'),
+      );
   final server = TextEditingController();
+  final typing = FocusNode();
+  _Arrival? fresh;
+  bool perched = false, begun = false;
+  late final perch = PerchDirector(() => style.settings);
   Api? api;
   String? waiting, invitation, setupCode;
   DeviceStyle get style => widget.style;
@@ -93,12 +131,14 @@ class _NativeReader extends State<NativeReader> {
   @override
   void dispose() {
     server.dispose();
+    typing.dispose();
+    perch.dispose();
     super.dispose();
   }
 
   Api buildApi(Uri address) => Api(
     address,
-    client: http.Client(),
+    client: widget.transport(),
     isDisplay: tv,
     personal: accountPreview(address, tv: tv),
     cookies: NativeSession(address.origin, installations.vault),
@@ -117,6 +157,13 @@ class _NativeReader extends State<NativeReader> {
       final install = await installations.restore();
       if (!mounted) return;
       _tv = tv = install.tv;
+      if (!tv) {
+        unawaited(
+          widget.scanner.available().then((found) {
+            if (mounted && found) setState(() => perch.scans = true);
+          }),
+        );
+      }
       if (tv) {
         FocusManager.instance.highlightStrategy =
             FocusHighlightStrategy.alwaysTraditional;
@@ -138,45 +185,138 @@ class _NativeReader extends State<NativeReader> {
     }
   }
 
+  Future<_Arrival> ask(Destination destination) async {
+    final address = destination.server;
+    final naming = tv ? null : serverNamed(address, widget.transport());
+    final state = await serverState(address, widget.transport());
+    return _Arrival(destination, state, await naming);
+  }
+
+  Future<void> open(_Arrival arrival) async {
+    final address = arrival.destination.server;
+    if (platformStore() case final store?) await rememberOwner(store, null);
+    await installations.remember(address);
+    if (!mounted) return;
+    waiting = fresh = null;
+    style.settings.nameServer(arrival.name);
+    server.text = address.toString();
+    invitation = arrival.destination.invitation;
+    setupCode = arrival.destination.setupCode;
+    begun = perched && arrival.fresh;
+    api = buildApi(address);
+  }
+
   Future<void> connect() async {
-    if (busy) return;
-    setState(() {
-      busy = true;
-      error = null;
-    });
     Uri? address;
-    try {
+    await attempt(() async {
       final destination = enteredDestination(
         server.text,
         tv: tv,
         installations: installations,
       );
       address = destination.server;
-      final link = await setupLink(address, http.Client());
+      perch
+        ..address = server.text.trim()
+        ..flurry(address!.host.split('').take(16), every: .045);
+      final arrival = await ask(destination);
       if (!mounted) return;
-      if (link != null && tv) {
+      if (tv && arrival.state != ServerState.ready) {
         if (waiting != null) error = (w) => w.setupFinishWebNotYet;
-        waiting = link;
-        return;
+        waiting = readerPage(address!, fragment: '/setup').toString();
+      } else {
+        await arrive(arrival);
       }
-      if (platformStore() case final store?) await rememberOwner(store, null);
-      await installations.remember(address);
-      if (!mounted) return;
-      waiting = null;
-      server.text = address.toString();
-      invitation = destination.invitation;
-      setupCode = destination.setupCode;
-      api = buildApi(address);
-    } on FormatException {
-      error = (w) => w.appConnectEnterAddress;
-    } on ApiFailure catch (e) {
-      error = (w) => e.status == 0
-          ? w.appConnectUnreachable(address)
-          : w.appConnectNotWordperch;
-    } on Object catch (_) {
-      error = (w) => w.optionsStatusStorage;
+    }, () => address);
+  }
+
+  Future<void> arrive(_Arrival arrival) async {
+    if (perched && arrival.fresh) {
+      fresh = arrival;
+    } else {
+      await open(arrival);
+    }
+    perch.flurry(List.filled(arrival.fresh ? 22 : 10, null), every: .03);
+  }
+
+  Future<void> attempt(
+    Future<void> Function() work,
+    Uri? Function() address,
+  ) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await work();
+    } on Object catch (e) {
+      error = trouble(e, address());
     } finally {
+      if (error != null) perch.refuse();
       if (mounted) setState(() => busy = false);
+    }
+  }
+
+  String Function(ReaderStrings) trouble(Object problem, Uri? address) =>
+      switch (problem) {
+        FormatException() => (w) => w.appConnectEnterAddress,
+        ApiFailure(status: 0) => (w) => w.appConnectUnreachable(address),
+        ApiFailure() => (w) => w.appConnectNotWordperch,
+        _ => (w) => w.optionsStatusStorage,
+      };
+
+  Future<void> scan(BuildContext context) async {
+    if (busy) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    perch.finish();
+    setState(() => error = null);
+    _Arrival? arrival;
+    Destination? asked;
+    Object? problem;
+    final end = await showPerchScan(
+      context,
+      scanner: widget.scanner,
+      read: (text) {
+        final code = scannedCode(text, installations: installations);
+        final destination = code.destination;
+        if (destination == null) {
+          return ScanReading.refused(
+            (w) => code.insecure ? w.perchScanPlain : w.perchScanWrong,
+          );
+        }
+        return ScanReading.known(() async {
+          asked = destination;
+          try {
+            final found = arrival = await ask(destination);
+            return (ReaderStrings w) => found.fresh
+                ? w.perchScanFoundNew
+                : destination.invitation != null
+                ? w.perchScanFoundInvitation
+                : found.name == null
+                ? w.perchScanFoundServer
+                : w.perchScanFound(found.name);
+          } on Object catch (e) {
+            problem = e;
+            return null;
+          }
+        });
+      },
+    );
+    if (!mounted) return;
+    switch (end) {
+      case ScanEnd.found:
+        final found = arrival!;
+        perch.address = serverPlace(found.destination.server);
+        await attempt(() => arrive(found), () => found.destination.server);
+      case ScanEnd.unanswered:
+        setState(() {
+          server.text = asked!.server.toString();
+          error = trouble(problem!, asked!.server);
+        });
+        perch.refuse();
+      case ScanEnd.typing:
+        typing.requestFocus();
+      case null:
     }
   }
 
@@ -199,7 +339,9 @@ class _NativeReader extends State<NativeReader> {
         api = null;
         invitation = null;
         setupCode = null;
+        begun = false;
         server.clear();
+        style.settings.nameServer(null);
       });
     }
   }
@@ -211,8 +353,10 @@ class _NativeReader extends State<NativeReader> {
         client,
         invitation: invitation,
         setupCode: setupCode,
+        setupBegun: begun,
         style: style,
         changeServer: change,
+        perch: perch,
       );
     }
     final tones = interfaceTones(context, style, tv: tv);
@@ -231,14 +375,48 @@ class _NativeReader extends State<NativeReader> {
           ToneScope(tones, child: tv ? Television(child: child!) : child!),
         ),
       ),
-      home: Scaffold(
-        body: SafeArea(child: Builder(builder: entry)),
-      ),
+      home: Scaffold(body: Builder(builder: entry)),
     );
   }
 
   Widget entry(BuildContext context) {
     final w = context.words;
+    perched = !tv && perchSignIn(context);
+    if (restored && waiting == null && perched) {
+      if (fresh case final arrival?) {
+        return PerchFreshStep(
+          perch,
+          address: serverPlace(arrival.destination.server),
+          busy: busy,
+          problem: error?.call(w),
+          begin: () =>
+              attempt(() => open(arrival), () => arrival.destination.server),
+          another: () => setState(() {
+            fresh = null;
+            error = null;
+            server.clear();
+          }),
+        );
+      }
+      return PerchServerStep(
+        perch,
+        focus: typing,
+        scan: perch.scans ? () => unawaited(scan(context)) : null,
+        server: server,
+        busy: busy,
+        locked: locked,
+        problem: error?.call(w),
+        connect: connect,
+        retry: restore,
+        edited: () {
+          if (error != null) setState(() => error = null);
+        },
+      );
+    }
+    return SafeArea(child: plain(w));
+  }
+
+  Widget plain(ReaderStrings w) {
     if (!restored) {
       return Center(
         child: CircularProgressIndicator(semanticsLabel: w.appLoading),

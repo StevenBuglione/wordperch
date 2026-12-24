@@ -12,6 +12,7 @@ class ReaderNavigation extends NavigatorObserver {
   ReaderLocation _root = ReaderLocation.home;
   int _depth = 0, _pops = 0;
   bool _appBack = false, _handling = false, _closed = false;
+  VoidCallback? _above;
   Visit? visit;
   ValueChanged<ReaderLocation>? shown;
   void close() {
@@ -31,11 +32,23 @@ class ReaderNavigation extends NavigatorObserver {
       ReaderLocation.home,
     _root,
     ..._pages.values,
+    if (_above != null) _pages.values.lastOrNull ?? _root,
   ];
 
   ReaderLocation? get collection {
     final current = _pages.keys.lastOrNull?.settings.arguments;
     return current is ReaderLocation && current.key == 'shelf' ? current : null;
+  }
+
+  void cover(VoidCallback? leave) {
+    _above = leave;
+    _sync();
+  }
+
+  bool uncover() {
+    final leave = _above;
+    leave?.call();
+    return leave != null;
   }
 
   bool showingBook(String id) {
@@ -102,6 +115,7 @@ class ReaderNavigation extends NavigatorObserver {
   }
 
   Future<bool> _attemptPop(NavigatorState nav) async {
+    if (uncover()) return true;
     _pendingClose = null;
     try {
       final handled = await nav.maybePop();
@@ -136,6 +150,7 @@ class ReaderNavigation extends NavigatorObserver {
         }
       } else {
         if (requested.hash != _addresses.last.hash) {
+          uncover();
           if (const {
                 'home',
                 'library',

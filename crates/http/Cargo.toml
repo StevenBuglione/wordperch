@@ -68,6 +68,8 @@ wordperch-reading-api = { path = "../reading-api" }
 wordperch-notify-api = { path = "../notify-api" }
 wordperch-kavita-api = { path = "../kavita-api" }
 wordperch-mcp-api = { path = "../mcp-api" }
+# What a person may do, asked once before every handler (#341).
+wordperch-permissions-api = { path = "../permissions-api" }
 # The WebAssembly plugin host's contract, served while the front door runs plugins (M9, #269).
 wordperch-plugins-api = { path = "../plugins-api" }
 
@@ -77,6 +79,7 @@ wordperch-folders = { path = "../folders" }
 wordperch-intelligence = { path = "../intelligence" }
 wordperch-mcp = { path = "../mcp" }
 wordperch-kavita = { path = "../kavita" }
+wordperch-permissions = { path = "../permissions" }
 wordperch-plugins = { path = "../plugins" }
 wordperch-notify = { path = "../notify" }
 wordperch-reading = { path = "../reading" }

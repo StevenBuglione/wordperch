@@ -53,7 +53,7 @@ On `SIGTERM` the server stops accepting connections, drains them for up to ten s
 
 Every request goes through the same steps before its route (`crates/http/src/api`):
 
-- **Script keys** (`script_keys.rs`). A first `Authorization` that is an API key (`Bearer wpk_…`) is authenticated in one write transaction. A key that isn't live gets 401 `api_key_invalid`; one without the route's scope gets 403 `api_key_scope`. Every request a live key makes is logged to `api_key_use` with its path and status. Any other `Authorization` is left to the route. A reader's key in the reader cookie acts as that reader, limited to the key's libraries, and is never logged.
+- **Script keys** (`script_keys.rs`). A first `Authorization` that is an API key (`Bearer wpk_…`) is authenticated in one write transaction. A key that isn't live gets 401 `api_key_invalid`; one without the route's scope gets 403 `api_key_scope`. Every request a live key makes is logged to `api_key_use` with its path and status. Any other `Authorization` is left to the route. A key belongs in that header only. In the reader cookie it signs nobody in, because that way it skipped its scopes and the log ([API keys](api-keys.md)).
 - **Reader permissions** (`fallback/permission.rs`): 403 `permission_denied` before routing.
 - **Routing** (`fallback/`). The route tree is `api/fallback/routes.txt`. Empty segments are dropped and each segment is decoded on its own, so `/api/v2//me` and `/api/v2/m%65` reach `GET /me`. A path with a malformed escape is a plain-text 400 `Url decode failed for …`. A miss is an empty 404, a known path with another method an empty 405 with no `Allow`, and the voice socket without its upgrade headers an empty 400. `{base}` and `{base}/reader` redirect with an empty 302 to `{base}/reader/`.
 - **Queries** (`crate::query`). A name without `=` has an empty value, `+` is a space, and bytes that aren't UTF-8 decode leniently. An escape that can't be decoded is a plain-text 400 `Unable to decode query parameters`. Numbers accept digits of any script.
@@ -103,11 +103,12 @@ The boot ID, made at each start, marks which reading leases are live: a lease fr
 
 ## Accounts and sign-in
 
-The storage is `crates/accounts`; the routes are in `crates/http/src/api` (`setup.rs`, `sessions.rs`, `sign_in.rs`, `oidc.rs`, `display.rs`, `keys.rs`, `readers.rs`).
+The storage is `crates/accounts`; the routes are in `crates/http/src/api` (`setup.rs`, `sessions.rs`, `sign_in.rs`, `local.rs`, `oidc.rs`, `display.rs`, `keys.rs`, `readers.rs`).
 
 - **Setup and the owner.** `GET /setup`, `POST /setup/claim`, the setup checklist, recovery, and the owner's readers and their permissions. A reader's permissions are the owner's choice or follow the provider's groups.
-- **Kavita sign-in** (`wordperch-kavita`): `GET /api/Account` and `POST /api/Account/login`, 3 seconds to connect and 8 in all, no redirects and no proxy. HTTPS uses rustls with *ring*. A `WORDPERCH_KAVITA_CA_FILE` bundle is the only trust for an `https` Kavita; without one, Mozilla's roots are used. A reader's Kavita key is kept in their vault (`reader_credential`, sealed with their data key, which the installation key wraps), with an audit row for each change.
-- **OpenID Connect** (`wordperch_accounts::identity`). The provider is the environment's or the one the owner saved. Tokens are checked with *ring* (RSA up to 8192 bits, ECDSA, Ed25519) and the nonce compared in constant time. Once a minute, sessions the provider has ended are ended here too. Password sign-in follows `identity::password_sign_in`.
+- **WordPerch accounts** (`wordperch_accounts::local`, `passkeys`). A password, a passkey or the admin's one-time code opens a reader session, and so does a linked identity. Nothing else does. See [every way in](independent-accounts.md#every-way-in).
+- **Connecting Kavita** (`wordperch-kavita`): `GET /api/Account` and `POST /api/Account/login`, 3 seconds to connect and 8 in all, no redirects and no proxy. HTTPS uses rustls with *ring*. A `WORDPERCH_KAVITA_CA_FILE` bundle is the only trust for an `https` Kavita; without one, Mozilla's roots are used. A reader's Kavita key is kept in their vault (`reader_credential`, sealed with their data key, which the installation key wraps), with an audit row for each change.
+- **OpenID Connect** (`wordperch_accounts::identity`). The provider is the environment's or the one the owner saved. Tokens are checked with *ring* (RSA up to 8192 bits, ECDSA, Ed25519) and the nonce compared in constant time. Once a minute, sessions the provider has ended are ended here too. An identity opens only the account it was linked to (`wordperch_accounts::outside`).
 - **Sessions and TVs.** `GET /me`, sign-out, capabilities, display pairing (five routes), devices. A paired TV acts as its reader under `/api/v2/display`.
 - **API keys.** The owner's and readers' keys (`/admin/keys`, `/me/keys`), with scopes and a use log.
 
@@ -389,7 +390,7 @@ This answers [#98](https://github.com/StevenBuglione/wordperch/issues/98):
   7. The installation row is written if there is none.
 
   The history table is `flyway_schema_history`, the name existing databases already have, with its CRC32 checksums, an empty `installed_by` and `success` 1. `tests/fixtures/store/flyway-table.json` and `schema.json` fix its shape and the schema after every step.
-- **Checking SQL.** `cargo xtask sql-check` prepares every SQL statement in the server crates against a fully migrated database. Statements built from run-time values are listed with a reason in `xtask/src/sql/allowed.rs`.
+- **Checking SQL.** `cargo xtask sql-check` prepares every SQL statement in the server crates against a fully migrated database. Statements built from run-time values are listed with a reason in `xtask/src/sql/allowed.rs`. A statement shared by one file may be a `static` that a `LazyLock` formats once; it is checked where it is written.
 - **Search** uses SQLite FTS5. Search words are written as quoted prefix terms, so `OR`, `AND` and `NOT` are searched for, never read as syntax ([#272](https://github.com/StevenBuglione/wordperch/issues/272)).
 
 ### Encryption reads existing keys

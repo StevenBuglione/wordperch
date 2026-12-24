@@ -140,10 +140,13 @@ class _NotesHomeState extends State<NotesHome> {
             ),
             Positioned(
               top: 6,
-              left: 22,
-              right: 20,
+              left: UiEdge.page,
+              right: UiEdge.page,
               child: TitleSearch(
                 title: PhoneTitle(w.appTabNotes, landscape: false),
+                name: w.appTabNotes,
+                freshLabel: w.pagesNew,
+                fresh: () => widget.write(null),
                 label: w.pagesSearch,
                 close: w.commonClose,
                 open: widget.search.open,
@@ -173,7 +176,7 @@ class _NotesHomeState extends State<NotesHome> {
       if (shelf.unread)
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
+            padding: const EdgeInsets.fromLTRB(UiEdge.page, 0, UiEdge.page, 18),
             child: text(
               w.pagesUnread,
               15,
@@ -194,7 +197,7 @@ class _NotesHomeState extends State<NotesHome> {
         SliverToBoxAdapter(child: _said(context, home, book, empty: empty)),
       ],
       SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 22),
+        padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
         sliver: SliverList.list(
           children: [
             if (book == null)
@@ -238,7 +241,7 @@ class _NotesHomeState extends State<NotesHome> {
       if (home.recent.isNotEmpty) ...[
         SliverToBoxAdapter(child: NotesHeading(w.pagesRecent)),
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 22),
+          padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
           sliver: SliverList.builder(
             itemCount: home.recent.length,
             itemBuilder: (context, i) {
@@ -289,7 +292,7 @@ class _NotesHomeState extends State<NotesHome> {
     ].join(', ');
     final line = telling ? worth.text : book.title;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 26, 22, 34),
+      padding: const EdgeInsets.fromLTRB(UiEdge.page, 26, UiEdge.page, 34),
       child: Column(
         children: [
           AnimatedSwitcher(
@@ -309,7 +312,7 @@ class _NotesHomeState extends State<NotesHome> {
                       line,
                       textAlign: TextAlign.center,
                       style: type(
-                        30,
+                        28,
                         book: true,
                         height: 1.12,
                         tracking: -.6,
@@ -332,7 +335,7 @@ class _NotesHomeState extends State<NotesHome> {
                 ),
               ),
               grow: false,
-              radius: 12,
+              radius: UiCorner.cell,
             ),
           ),
           const SizedBox(height: 22),
@@ -369,7 +372,7 @@ class _NotesHomeState extends State<NotesHome> {
                   children: [
                     text(
                       w.pagesUnread,
-                      18,
+                      17,
                       height: 1.4,
                       align: TextAlign.center,
                       color: Tones.of(context).coverCaption,

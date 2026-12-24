@@ -117,7 +117,7 @@ class _PagePickerState extends State<_PagePicker> {
                       children: [
                         text(title, 17, weight: FontWeight.w500, lines: 2),
                         if (detail != null && detail.isNotEmpty)
-                          text(detail, 14, color: tone.coverCaption, lines: 1),
+                          text(detail, 15, color: tone.coverCaption, lines: 1),
                       ],
                     ),
                   ),
@@ -126,7 +126,7 @@ class _PagePickerState extends State<_PagePicker> {
             ),
           ),
           grow: false,
-          radius: 10,
+          radius: UiCorner.cell,
         );
     return NotesSheet(
       title: w.pagesLink,
@@ -141,7 +141,7 @@ class _PagePickerState extends State<_PagePicker> {
       ),
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 22),
+          padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
           sliver: SliverList.list(
             children: [
               if (words.isNotEmpty && !known)
@@ -149,12 +149,12 @@ class _PagePickerState extends State<_PagePicker> {
               if (failed)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 18),
-                  child: text(w.pagesUnread, 16, color: tone.coverCaption),
+                  child: text(w.pagesUnread, 17, color: tone.coverCaption),
                 )
               else if (found != null && found.isEmpty && words.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 18),
-                  child: text(w.pagesNoneToLink, 16, color: tone.coverCaption),
+                  child: text(w.pagesNoneToLink, 17, color: tone.coverCaption),
                 )
               else
                 for (final page in found ?? const <PageCard>[])

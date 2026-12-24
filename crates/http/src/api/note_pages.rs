@@ -13,7 +13,7 @@ use wordperch_notebook_api::{Draft, Edits, NewPage, Notebook as _, Operation, Ou
 use wordperch_store::{Error, now_millis, uuid};
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, id_in, ok, personal, token, trusted, untrusted};
+use super::account::{Call, Private, Stop, finish, id_in, ok, personal, sent_from_here, token};
 use super::ai::reply;
 use super::book::with_book;
 use super::catalog::reader;
@@ -92,8 +92,8 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 }
 
 async fn answered<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: &Route) -> Result<Response, Stop> {
-    if route.writes() && !trusted(api, &call.parts) {
-        return Err(untrusted());
+    if route.writes() {
+        sent_from_here(api, &call.parts)?;
     }
     match route {
         Route::Home => {

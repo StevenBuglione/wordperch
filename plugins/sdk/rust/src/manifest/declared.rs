@@ -12,6 +12,7 @@ const TEXT: &str = "text:read";
 pub const SINCE_MINOR: i32 = 1;
 const PROGRAM_FILES_SINCE: i32 = 2;
 const MUSIC_THINKING_AND_BACKUPS_SINCE: i32 = 3;
+const VOICE_IN_FILES_SINCE: i32 = 4;
 const FOLDERS_SINCE: i32 = 4;
 const ALLOWANCES_SINCE: i32 = 4;
 
@@ -192,6 +193,9 @@ impl Declared<'_> {
         }
         if self.api_minor < PROGRAM_FILES_SINCE && self.harness.is_some_and(HarnessSpec::is_newer) {
             out.push("harness.models, terminal and ownerOnly, and sha512, files and disclosure in harness.supply, need \"apiMinor\": 2".into());
+        }
+        if self.api_minor < VOICE_IN_FILES_SINCE && self.harness.is_some_and(HarnessSpec::places_voice) {
+            out.push("$voice in harness.terminal.files needs \"apiMinor\": 4".into());
         }
         let thinks = self.harness.is_some_and(HarnessSpec::names_thinking)
             || self.voice.is_some_and(|voice| voice.thinking.is_some());

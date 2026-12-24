@@ -36,6 +36,7 @@ ctutils = { version = "0.4", default-features = false, features = ["subtle"] }
 digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["mac", "std"] }
 digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid", "zeroize"] }
 ecdsa = { version = "0.17", features = ["algorithm", "getrandom", "pem", "std"] }
+either = { version = "1", features = ["use_std"] }
 elliptic-curve = { version = "0.14", features = ["ecdh", "getrandom", "pem", "std"] }
 fastrand = { version = "2" }
 flate2 = { version = "1", features = ["zlib-rs"] }
@@ -53,7 +54,10 @@ hyper = { version = "1", features = ["client", "http1", "http2", "server"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "server", "service"] }
 indexmap = { version = "2", features = ["serde"] }
 inout = { version = "0.2", default-features = false, features = ["block-padding"] }
+itertools = { version = "0.15" }
 jiff = { version = "1", default-features = false, features = ["serde", "tz-system", "tzdb-zoneinfo"] }
+lalrpop-util = { version = "0.23" }
+libc = { version = "0.2" }
 lzma-rust2 = { version = "0.26", default-features = false, features = ["encoder", "optimization", "std", "xz"] }
 memchr = { version = "2" }
 miniz_oxide = { version = "0.8", features = ["simd"] }
@@ -65,8 +69,8 @@ pkcs8 = { version = "0.11", default-features = false, features = ["encryption", 
 proc-macro2 = { version = "1" }
 quote = { version = "1" }
 rand = { version = "0.10" }
-regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa", "perf", "std", "unicode"] }
-regex-syntax = { version = "0.8" }
+regex = { version = "1" }
+regex-automata = { version = "0.4" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "query", "rustls-no-provider", "stream"] }
 rusqlite = { version = "0.44", features = ["backup", "bundled", "functions"] }
 rustix = { version = "1", features = ["fs", "process", "termios"] }
@@ -74,6 +78,7 @@ semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", features = ["alloc", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order", "raw_value", "unbounded_depth"] }
+serde_with = { version = "3", features = ["base64", "json"] }
 sha1 = { version = "0.11" }
 sha2 = { version = "0.11", features = ["zeroize"] }
 simd-adler32 = { version = "0.3" }
@@ -114,6 +119,7 @@ digest-93f6ce9d446188ac = { package = "digest", version = "0.10", features = ["m
 digest-a6292c17cd707f01 = { package = "digest", version = "0.11", features = ["alloc", "mac", "oid", "zeroize"] }
 displaydoc = { version = "0.2" }
 ecdsa = { version = "0.17", features = ["algorithm", "getrandom", "pem", "std"] }
+either = { version = "1", features = ["use_std"] }
 elliptic-curve = { version = "0.14", features = ["ecdh", "getrandom", "pem", "std"] }
 fastrand = { version = "2" }
 flate2 = { version = "1", features = ["zlib-rs"] }
@@ -131,7 +137,10 @@ hyper = { version = "1", features = ["client", "http1", "http2", "server"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "server", "service"] }
 indexmap = { version = "2", features = ["serde"] }
 inout = { version = "0.2", default-features = false, features = ["block-padding"] }
+itertools = { version = "0.15" }
 jiff = { version = "1", default-features = false, features = ["serde", "tz-system", "tzdb-zoneinfo"] }
+lalrpop-util = { version = "0.23" }
+libc = { version = "0.2" }
 lzma-rust2 = { version = "0.26", default-features = false, features = ["encoder", "optimization", "std", "xz"] }
 memchr = { version = "2" }
 miniz_oxide = { version = "0.8", features = ["simd"] }
@@ -143,8 +152,8 @@ pkcs8 = { version = "0.11", default-features = false, features = ["encryption", 
 proc-macro2 = { version = "1" }
 quote = { version = "1" }
 rand = { version = "0.10" }
-regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa", "perf", "std", "unicode"] }
-regex-syntax = { version = "0.8" }
+regex = { version = "1" }
+regex-automata = { version = "0.4" }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "query", "rustls-no-provider", "stream"] }
 rusqlite = { version = "0.44", features = ["backup", "bundled", "functions"] }
 rustix = { version = "1", features = ["fs", "process", "termios"] }
@@ -152,6 +161,7 @@ semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
 serde_core = { version = "1", features = ["alloc", "rc"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order", "raw_value", "unbounded_depth"] }
+serde_with = { version = "3", features = ["base64", "json"] }
 sha1 = { version = "0.11" }
 sha2 = { version = "0.11", features = ["zeroize"] }
 simd-adler32 = { version = "0.3" }
@@ -168,6 +178,7 @@ tower = { version = "0.5", default-features = false, features = ["make", "util"]
 tracing = { version = "0.1", features = ["log"] }
 typenum = { version = "1", default-features = false, features = ["const-generics"] }
 unicode-normalization = { version = "0.1" }
+unicode-xid = { version = "0.2" }
 url = { version = "2", features = ["serde"] }
 x509-cert = { version = "0.3", features = ["builder", "hazmat"] }
 zerocopy = { version = "0.8", default-features = false, features = ["derive", "simd"] }
@@ -176,7 +187,6 @@ zlib-rs = { version = "0.6", default-features = false, features = ["std"] }
 
 [target.x86_64-unknown-linux-gnu.dependencies]
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
-libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
@@ -184,7 +194,6 @@ tower = { version = "0.5", default-features = false, features = ["retry", "timeo
 
 [target.x86_64-unknown-linux-gnu.build-dependencies]
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
-libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
@@ -192,7 +201,6 @@ tower = { version = "0.5", default-features = false, features = ["retry", "timeo
 
 [target.aarch64-unknown-linux-gnu.dependencies]
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
-libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
@@ -200,7 +208,6 @@ tower = { version = "0.5", default-features = false, features = ["retry", "timeo
 
 [target.aarch64-unknown-linux-gnu.build-dependencies]
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
-libc = { version = "0.2" }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "ioctl", "no_std", "prctl"] }
 rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }

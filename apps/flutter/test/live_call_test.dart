@@ -210,7 +210,7 @@ void main() {
     await call(tester, (tour, line) async {
       Rect shape() => tester
           .widget<GrowingGlass>(find.byType(GrowingGlass))
-          .shape()
+          .shape(Size.zero)
           .outerRect;
       Future<void> tap() =>
           tester.tapAt(tester.getCenter(find.byType(LiveOrb).last));

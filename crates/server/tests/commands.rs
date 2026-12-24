@@ -155,7 +155,7 @@ fn appoint_opens_one_phone_and_prints_nothing_secret() {
     db.execute("UPDATE installation SET owner='Fixture Owner'", []).unwrap();
     install.refused(
         appoint,
-        "Nobody reads here yet. Sign in to the WordPerch app on a phone, then run this again.",
+        "Nobody reads here yet. Open the WordPerch app on a phone and set up this server there.",
     );
     db.execute_batch(
         "INSERT INTO library_reader(id,name,key_ciphertext,active,key_in_vault) VALUES('r1','Ada',x'01',1,1);
@@ -347,7 +347,7 @@ fn password_changes_the_admins_password_and_keeps_every_device() {
         "INSERT INTO library_reader(id,name,key_ciphertext,active,key_in_vault) VALUES('r1','Ada',x'01',1,1),('r2','Bo',x'01',1,1);
          INSERT INTO reader_account(principal_id,username,password_hash,recovery_verifier,changed_at,legacy_sign_in)
          VALUES('r1','ada','old-a',randomblob(32),1,0),('r2','bo','old-b',randomblob(32),1,0);
-         INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'r1',1);
+         INSERT INTO admin_account(principal_id,linked_at) VALUES('r1',1);
          INSERT INTO reader_session VALUES(zeroblob(32),'r1',99999999999);
          INSERT INTO admin_trusted_device(verifier,secret_verifier,trusted_at) VALUES(zeroblob(32),randomblob(32),1);",
     )

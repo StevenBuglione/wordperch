@@ -1,7 +1,10 @@
 use std::sync::{Arc, PoisonError};
 
+use rusqlite::Connection;
 use wordperch_harness_api::Supplied;
+use wordperch_intelligence_api::providers::AccountStatus;
 use wordperch_intelligence_api::providers::accounts::OwnerVoice;
+use wordperch_intelligence_api::providers::readers::Agreement;
 use wordperch_store::{Error, Result, now};
 use wordperch_voice_api::VoiceAgent;
 
@@ -9,6 +12,13 @@ use super::Accounts;
 use crate::providers::agreements;
 use crate::providers::plugged::voice::{OWNER_ONLY, disclosure, holder, kept_as};
 use crate::settings;
+
+pub(super) fn owner(db: &Connection, id: &str) -> Result<Option<String>> {
+    match settings::program_voice(db, id)? {
+        Some(owner) => Ok(Some(owner)),
+        None => settings::codex_operator(db),
+    }
+}
 
 impl Accounts {
     pub async fn voices(&self) -> Vec<Arc<dyn VoiceAgent>> {
@@ -49,6 +59,25 @@ impl Accounts {
         })
     }
 
+    pub async fn waiting_owner_voices(&self, reader: &str, owns: bool) -> Result<Vec<OwnerVoice>> {
+        let mut waiting = Vec::new();
+        if !owns {
+            return Ok(waiting);
+        }
+        for voice in self.owner_voices()? {
+            let owner = self.wiring.store.read(|db| owner(db, &voice.id))?;
+            if voice.reader.is_some() || owner.is_some_and(|owner| owner != reader) {
+                continue;
+            }
+            let connections = self.get(&voice.id)?.connections;
+            let current = connections.agreement(reader)? != Agreement::Outdated;
+            if current && matches!(connections.status(reader).await, Ok(AccountStatus::Connected)) {
+                waiting.push(voice);
+            }
+        }
+        Ok(waiting)
+    }
+
     pub fn allow_owner_voice(&self, id: &str, reader: &str, agreed: &str) -> Result<()> {
         let supplied = self.owner_only().into_iter().find(|one| one.id == id);
         let supplied = supplied.ok_or(Error::Failure("voice_agent_not_found"))?;
@@ -57,11 +86,7 @@ impl Accounts {
             return Err(Error::Failure("voice_agreement_changed"));
         }
         self.wiring.store.write(|tx| {
-            let owner = match settings::program_voice(tx, id)? {
-                Some(owner) => Some(owner),
-                None => settings::codex_operator(tx)?,
-            };
-            if owner.is_some_and(|owner| owner != reader) {
+            if owner(tx, id)?.is_some_and(|owner| owner != reader) {
                 return Err(Error::Failure(OWNER_ONLY));
             }
             agreements::agree(tx, reader, &kept_as(id), &shown, false, now())?;

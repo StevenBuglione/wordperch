@@ -61,7 +61,8 @@ Future<void> _start() async {
   await storage.isolate(() async {
     SteadyBinding.ensureInitialized();
     final style = DeviceStyle(await ReadingSettings.open(null));
-    final library = StudioLibrary('standard');
+    final owner = query['owner'] == 'on';
+    final library = StudioLibrary('standard', antigravity: owner);
     final server = ChatPreviewState()
       ..change(slow: query['state'] == 'loading')
       ..lateCovers = query.containsKey('late')
@@ -85,6 +86,7 @@ Future<void> _start() async {
         cover: query['cover'],
       ),
     );
+    if (owner) client.own();
     final talks = PreviewTalks(() => library.books);
     final steps = PreviewSteps(app, server, client, talks, style, look);
     runApp(

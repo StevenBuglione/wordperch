@@ -1,11 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
-import '../../ui/riding_title.dart';
+import '../../ui/title_search.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'actions.dart';
@@ -113,129 +112,30 @@ class ChatSearchBar extends StatelessWidget {
     this.search, {
     required this.title,
     required this.enabled,
+    required this.fresh,
     super.key,
   });
   final ChatSearch search;
   final Widget title;
   final bool enabled;
+  final VoidCallback fresh;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => TweenAnimationBuilder<double>(
-      tween: Tween(end: search.open ? 1 : 0),
-      duration: motion(context, 380),
-      curve: const Cubic(.3, .8, .2, 1),
-      builder: (context, t, _) {
-        final w = context.words;
-        final full = box.maxWidth - 58;
-        return RidingTitle(
-          hold: t,
-          SizedBox(
-            height: 48,
-            child: Stack(
-              children: [
-                if (t < 1)
-                  PositionedDirectional(
-                    start: 0,
-                    end: 60,
-                    top: 0,
-                    bottom: 0,
-                    child: Opacity(
-                      opacity: (1 - t * 2.4).clamp(0.0, 1.0),
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Semantics(header: true, child: title),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (enabled)
-                  PositionedDirectional(
-                    end: 58 * t,
-                    top: 0,
-                    width: 48 + (full - 48) * t,
-                    height: 48,
-                    child: GlassSurface(
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: t == 0
-                            ? circle(
-                                w.aiChatsSearch,
-                                Icons.search,
-                                search.start,
-                                flat: true,
-                                size: 48,
-                              )
-                            : _field(context, t),
-                      ),
-                    ),
-                  ),
-                if (t > 0)
-                  PositionedDirectional(
-                    end: 0,
-                    top: 0,
-                    child: Opacity(
-                      opacity: t,
-                      child: Transform.scale(
-                        scale: .5 + .5 * t,
-                        child: GlassSurface(
-                          child: circle(
-                            w.commonClose,
-                            Icons.close,
-                            search.stop,
-                            flat: true,
-                            size: 48,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    ),
-  );
-
-  Widget _field(BuildContext context, double t) {
-    final tone = Tones.of(context);
-    return Row(
-      children: [
-        SizedBox(
-          width: 46,
-          child: Center(
-            child: WpGlyph(Icons.search, size: 20, color: tone.ink),
-          ),
-        ),
-        Expanded(
-          child: Opacity(
-            opacity: ((t - .4) / .6).clamp(0.0, 1.0),
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.4,
-              child: TextField(
-                controller: search.field,
-                focusNode: search.focus,
-                autocorrect: false,
-                textInputAction: TextInputAction.search,
-                inputFormatters: [LengthLimitingTextInputFormatter(100)],
-                style: type(17, color: tone.ink, tracking: -.2),
-                onSubmitted: (_) => search.focus.unfocus(),
-                decoration: InputDecoration(
-                  isCollapsed: true,
-                  filled: false,
-                  border: InputBorder.none,
-                  hintText: context.words.aiChatsSearch,
-                  hintStyle: type(17, color: tone.secondary, tracking: -.2),
-                ),
-              ),
-            ),
-          ),
-        ),
-        gap(14),
-      ],
+  Widget build(BuildContext context) {
+    final w = context.words;
+    return TitleSearch(
+      title: title,
+      name: w.appTabChats,
+      label: w.aiChatsSearch,
+      close: w.commonClose,
+      open: search.open,
+      field: search.field,
+      focus: search.focus,
+      start: search.start,
+      stop: search.stop,
+      fresh: fresh,
+      freshLabel: w.composerFresh,
+      enabled: enabled,
     );
   }
 }
@@ -276,12 +176,14 @@ class FoundChats extends StatelessWidget {
                   weight: FontWeight.w700,
                   tracking: -.4,
                   align: TextAlign.center,
+                  phone: PhoneText.lead,
                 ),
                 text(
                   context.words.aiChatsNoneFoundBody,
                   16,
                   color: Tones.of(context).coverCaption,
                   align: TextAlign.center,
+                  phone: PhoneText.body,
                 ),
               ],
             ),
@@ -357,6 +259,7 @@ class ChatTile extends StatelessWidget {
                           14,
                           color: muted,
                           lines: 1,
+                          phone: PhoneText.note,
                         ),
                       ),
                       if (!large)
@@ -366,6 +269,7 @@ class ChatTile extends StatelessWidget {
                           color: muted,
                           tracking: -.05,
                           lines: 1,
+                          phone: PhoneText.note,
                         ),
                     ],
                   ),

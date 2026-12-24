@@ -48,22 +48,42 @@ final class AccountEnrollment {
   };
 }
 
+final class AccountFinish {
+  const AccountFinish({
+    required this.username,
+    required this.password,
+  });
+
+  factory AccountFinish.fromJson(Json json) => AccountFinish(
+    username: switch (json['username']) { final v? => v as String, _ => throw const FormatException('username') },
+    password: switch (json['password']) { final v? => v as String, _ => throw const FormatException('password') },
+  );
+
+  final String username;
+  final String password;
+
+  Json toJson() => {
+    'username': username,
+    'password': password,
+  };
+}
+
 final class AccountInvitationRequest {
   const AccountInvitationRequest({
-    required this.username,
+    this.username,
     this.readerId,
   });
 
   factory AccountInvitationRequest.fromJson(Json json) => AccountInvitationRequest(
-    username: switch (json['username']) { final v? => v as String, _ => throw const FormatException('username') },
+    username: switch (json['username']) { null => null, final v => v as String },
     readerId: switch (json['readerId']) { null => null, final v => v as String },
   );
 
-  final String username;
+  final String? username;
   final String? readerId;
 
   Json toJson() => {
-    'username': username,
+    if (username != null) 'username': username!,
     if (readerId != null) 'readerId': readerId!,
   };
 }
@@ -1080,6 +1100,7 @@ final class AdminReader {
     this.oidcLinked,
     this.wordPerchAccount,
     this.credentials,
+    this.role,
   });
 
   factory AdminReader.fromJson(Json json) => AdminReader(
@@ -1091,6 +1112,7 @@ final class AdminReader {
     oidcLinked: switch (json['oidcLinked']) { null => null, final v => v as bool },
     wordPerchAccount: switch (json['wordPerchAccount']) { null => null, final v => v as bool },
     credentials: switch (json['credentials']) { null => null, final v => [for (final e in v as List) AdminCredential.fromJson(e as Json)] },
+    role: switch (json['role']) { null => null, final v => PersonRole.fromJson(v) },
   );
 
   final String id;
@@ -1101,6 +1123,7 @@ final class AdminReader {
   final bool? oidcLinked;
   final bool? wordPerchAccount;
   final List<AdminCredential>? credentials;
+  final PersonRole? role;
 
   Json toJson() => {
     'id': id,
@@ -1111,6 +1134,7 @@ final class AdminReader {
     if (oidcLinked != null) 'oidcLinked': oidcLinked!,
     if (wordPerchAccount != null) 'wordPerchAccount': wordPerchAccount!,
     if (credentials != null) 'credentials': [for (final e in credentials!) e.toJson()],
+    if (role != null) 'role': role!.toJson(),
   };
 }
 
@@ -1127,6 +1151,22 @@ final class AdminReaders {
 
   Json toJson() => {
     'readers': [for (final e in readers) e.toJson()],
+  };
+}
+
+final class AdminRoleChange {
+  const AdminRoleChange({
+    required this.role,
+  });
+
+  factory AdminRoleChange.fromJson(Json json) => AdminRoleChange(
+    role: switch (json['role']) { final v? => PersonRole.fromJson(v), _ => throw const FormatException('role') },
+  );
+
+  final PersonRole role;
+
+  Json toJson() => {
+    'role': role.toJson(),
   };
 }
 
@@ -6439,19 +6479,23 @@ final class CredentialInput {
   const CredentialInput({
     required this.secret,
     this.label,
+    this.username,
   });
 
   factory CredentialInput.fromJson(Json json) => CredentialInput(
     secret: switch (json['secret']) { final v? => v as String, _ => throw const FormatException('secret') },
     label: switch (json['label']) { null => null, final v => v as String },
+    username: switch (json['username']) { null => null, final v => v as String },
   );
 
   final String secret;
   final String? label;
+  final String? username;
 
   Json toJson() => {
     'secret': secret,
     if (label != null) 'label': label!,
+    if (username != null) 'username': username!,
   };
 }
 
@@ -9550,22 +9594,6 @@ final class IntelligenceState {
   };
 }
 
-final class InviteReaderRequest {
-  const InviteReaderRequest({
-    required this.upstreamName,
-  });
-
-  factory InviteReaderRequest.fromJson(Json json) => InviteReaderRequest(
-    upstreamName: switch (json['upstreamName']) { final v? => v as String, _ => throw const FormatException('upstreamName') },
-  );
-
-  final String upstreamName;
-
-  Json toJson() => {
-    'upstreamName': upstreamName,
-  };
-}
-
 final class LendInput {
   const LendInput({
     required this.borrower,
@@ -11309,6 +11337,30 @@ final class NewLibrary {
   };
 }
 
+final class NewPasswordRequest {
+  const NewPasswordRequest({
+    required this.newPassword,
+    this.password,
+    this.deviceSecret,
+  });
+
+  factory NewPasswordRequest.fromJson(Json json) => NewPasswordRequest(
+    newPassword: switch (json['newPassword']) { final v? => v as String, _ => throw const FormatException('newPassword') },
+    password: switch (json['password']) { null => null, final v => v as String },
+    deviceSecret: switch (json['deviceSecret']) { null => null, final v => v as String },
+  );
+
+  final String newPassword;
+  final String? password;
+  final String? deviceSecret;
+
+  Json toJson() => {
+    'newPassword': newPassword,
+    if (password != null) 'password': password!,
+    if (deviceSecret != null) 'deviceSecret': deviceSecret!,
+  };
+}
+
 final class NextIssue {
   const NextIssue({
     required this.book,
@@ -12841,22 +12893,6 @@ final class PasskeyPassword {
   };
 }
 
-final class PasswordSignInChange {
-  const PasswordSignInChange({
-    required this.on,
-  });
-
-  factory PasswordSignInChange.fromJson(Json json) => PasswordSignInChange(
-    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
-  );
-
-  final bool on;
-
-  Json toJson() => {
-    'on': on,
-  };
-}
-
 enum PdfLayoutDirection {
   ltr('ltr'),
   rtl('rtl');
@@ -13049,6 +13085,21 @@ final class PersonResult {
     'mentions': mentions,
     'firstChapter': firstChapter,
   };
+}
+
+enum PersonRole {
+  admin('admin'),
+  reader('reader');
+
+  const PersonRole(this.wire);
+  final String wire;
+
+  static PersonRole fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown PersonRole: $value'),
+  );
+
+  String toJson() => wire;
 }
 
 final class PluginChange {
@@ -14415,6 +14466,7 @@ final class Reader {
     this.libraryAvailable,
     this.wordPerchAccount,
     this.username,
+    this.finishAccount,
   });
 
   factory Reader.fromJson(Json json) => Reader(
@@ -14425,6 +14477,7 @@ final class Reader {
     libraryAvailable: switch (json['libraryAvailable']) { null => null, final v => v as bool },
     wordPerchAccount: switch (json['wordPerchAccount']) { null => null, final v => v as bool },
     username: switch (json['username']) { null => null, final v => v as String },
+    finishAccount: switch (json['finishAccount']) { null => null, final v => v as bool },
   );
 
   final String id;
@@ -14434,6 +14487,7 @@ final class Reader {
   final bool? libraryAvailable;
   final bool? wordPerchAccount;
   final String? username;
+  final bool? finishAccount;
 
   Json toJson() => {
     'id': id,
@@ -14443,6 +14497,7 @@ final class Reader {
     if (libraryAvailable != null) 'libraryAvailable': libraryAvailable!,
     if (wordPerchAccount != null) 'wordPerchAccount': wordPerchAccount!,
     if (username != null) 'username': username!,
+    if (finishAccount != null) 'finishAccount': finishAccount!,
   };
 }
 
@@ -14738,19 +14793,23 @@ final class ReaderInvitation {
   const ReaderInvitation({
     required this.code,
     required this.expiresAt,
+    this.username,
   });
 
   factory ReaderInvitation.fromJson(Json json) => ReaderInvitation(
     code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
     expiresAt: switch (json['expiresAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('expiresAt') },
+    username: switch (json['username']) { null => null, final v => v as String },
   );
 
   final String code;
   final int expiresAt;
+  final String? username;
 
   Json toJson() => {
     'code': code,
     'expiresAt': expiresAt,
+    if (username != null) 'username': username!,
   };
 }
 
@@ -14982,7 +15041,6 @@ final class ReaderPermissionsPage {
     this.librariesAvailable,
     this.oidcLinked,
     this.wordPerchAccount,
-    this.signInEmail,
     this.setBy,
     this.groups,
     this.usage,
@@ -14996,7 +15054,6 @@ final class ReaderPermissionsPage {
     librariesAvailable: switch (json['librariesAvailable']) { null => null, final v => v as bool },
     oidcLinked: switch (json['oidcLinked']) { null => null, final v => v as bool },
     wordPerchAccount: switch (json['wordPerchAccount']) { null => null, final v => v as bool },
-    signInEmail: switch (json['signInEmail']) { null => null, final v => v as String },
     setBy: switch (json['setBy']) { null => null, final v => ReaderPermissionsPageSetBy.fromJson(v) },
     groups: switch (json['groups']) { null => null, final v => [for (final e in v as List) e as String] },
     usage: switch (json['usage']) { null => null, final v => UsageSummary.fromJson(v as Json) },
@@ -15009,7 +15066,6 @@ final class ReaderPermissionsPage {
   final bool? librariesAvailable;
   final bool? oidcLinked;
   final bool? wordPerchAccount;
-  final String? signInEmail;
   final ReaderPermissionsPageSetBy? setBy;
   final List<String>? groups;
   final UsageSummary? usage;
@@ -15022,7 +15078,6 @@ final class ReaderPermissionsPage {
     if (librariesAvailable != null) 'librariesAvailable': librariesAvailable!,
     if (oidcLinked != null) 'oidcLinked': oidcLinked!,
     if (wordPerchAccount != null) 'wordPerchAccount': wordPerchAccount!,
-    if (signInEmail != null) 'signInEmail': signInEmail!,
     if (setBy != null) 'setBy': setBy!.toJson(),
     if (groups != null) 'groups': groups!,
     if (usage != null) 'usage': usage!.toJson(),
@@ -15302,22 +15357,6 @@ final class ReaderSignIn {
     if (kavita != null) 'kavita': kavita!,
     if (oidc != null) 'oidc': oidc!.toJson(),
     if (linked != null) 'linked': linked!.toJson(),
-  };
-}
-
-final class ReaderSignInEmail {
-  const ReaderSignInEmail({
-    this.email,
-  });
-
-  factory ReaderSignInEmail.fromJson(Json json) => ReaderSignInEmail(
-    email: switch (json['email']) { null => null, final v => v as String },
-  );
-
-  final String? email;
-
-  Json toJson() => {
-    if (email != null) 'email': email!,
   };
 }
 
@@ -18078,34 +18117,6 @@ final class SignInMethods {
   };
 }
 
-final class SignInRequest {
-  const SignInRequest({
-    this.key,
-    this.username,
-    this.password,
-    this.invitation,
-  });
-
-  factory SignInRequest.fromJson(Json json) => SignInRequest(
-    key: switch (json['key']) { null => null, final v => v as String },
-    username: switch (json['username']) { null => null, final v => v as String },
-    password: switch (json['password']) { null => null, final v => v as String },
-    invitation: switch (json['invitation']) { null => null, final v => v as String },
-  );
-
-  final String? key;
-  final String? username;
-  final String? password;
-  final String? invitation;
-
-  Json toJson() => {
-    if (key != null) 'key': key!,
-    if (username != null) 'username': username!,
-    if (password != null) 'password': password!,
-    if (invitation != null) 'invitation': invitation!,
-  };
-}
-
 final class SignOutOthers {
   const SignOutOthers({
     this.password,
@@ -19739,6 +19750,8 @@ final class VoiceAgentInfo {
     required this.paidBy,
     this.problem,
     this.reason,
+    this.turnOn,
+    this.question,
     this.allowed,
     this.saves,
     required this.languages,
@@ -19760,6 +19773,8 @@ final class VoiceAgentInfo {
     paidBy: switch (json['paidBy']) { final v? => PluginPayer.fromJson(v), _ => throw const FormatException('paidBy') },
     problem: switch (json['problem']) { null => null, final v => VoiceProblem.fromJson(v) },
     reason: switch (json['reason']) { null => null, final v => v as String },
+    turnOn: switch (json['turnOn']) { null => null, final v => OwnerVoice.fromJson(v as Json) },
+    question: switch (json['question']) { null => null, final v => v as bool },
     allowed: switch (json['allowed']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
     languages: switch (json['languages']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('languages') },
@@ -19780,6 +19795,8 @@ final class VoiceAgentInfo {
   final PluginPayer paidBy;
   final VoiceProblem? problem;
   final String? reason;
+  final OwnerVoice? turnOn;
+  final bool? question;
   final bool? allowed;
   final bool? saves;
   final List<String> languages;
@@ -19800,6 +19817,8 @@ final class VoiceAgentInfo {
     'paidBy': paidBy.toJson(),
     if (problem != null) 'problem': problem!.toJson(),
     if (reason != null) 'reason': reason!,
+    if (turnOn != null) 'turnOn': turnOn!.toJson(),
+    if (question != null) 'question': question!,
     if (allowed != null) 'allowed': allowed!,
     if (saves != null) 'saves': saves!,
     'languages': languages,

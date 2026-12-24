@@ -13,6 +13,7 @@ from xml.etree import ElementTree
 from android_emulator import ROOT, emulator_app
 from flutter_android_startup import prepare
 from flutter_contract import reading_server
+from kavita_contract import PASSPHRASE
 
 NATIVE = ROOT / "apps/flutter/build/native"
 APP = "com.wordperch.app"
@@ -69,9 +70,11 @@ class Device:
         self.keys("ENTER")
 
     def sign_in(self):
-        self.tap("Use an API key instead")
-        self.tap("Paste your Kavita API key")
-        self.enter("synthetic-reader")
+        self.tap("Username")
+        time.sleep(.6)
+        self.shell("input", "text", "reader")
+        self.tap("Password")
+        self.enter(PASSPHRASE.replace(" ", "%s"))
         self.wait("Start reading")
 
     def phone(self, db, book):
@@ -92,7 +95,7 @@ class Device:
         self.enter(self.wp.origin)
         self.sign_in()
         self.shell("am", "force-stop", self.app)
-        _, reader = self.wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, reader = self.wp.sign_in()
         self.wp.request("me/preferences", session=reader, method="PUT", body={"values": {
             "notify.newBooks": "every", "notify.reminder": "21:00", "notify.quiet": "off"
         }})
@@ -115,12 +118,12 @@ class Device:
         self.tap("Start")
         self.tap("Reading mode")
         self.tap("Ask")
-        self.tap("Minimize")
-        self.tap("Open")
-        self.tap("Open full screen")
+        self.wait("Connect an AI account")
         self.keys("BACK")
+        width, height = map(int, self.shell("wm", "size").split()[-1].split("x"))
+        self.shell("input", "tap", str(width // 2), str(height // 2))
         self.wait("Reading mode")
-        print("Verified in-book Ask, minimize, expand and Back", flush=True)
+        print("Verified the chat opens over the book and Back returns to it", flush=True)
         self.tap("Reading mode")
         self.tap("Listen")
         self.wait("Next sentence")
@@ -350,7 +353,7 @@ class Device:
         self.keys("ENTER")
         code, _ = self.wait("pairing code", "[A-Z0-9]{8}")
         wp = self.wp
-        _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        _, reader = wp.sign_in()
         payload = {"code": code}
         candidate, _ = wp.request("pairings/review", body=payload, session=reader)
         wp.request("pairings/" + candidate["id"] + "/approve", body=payload, session=reader, status=204)

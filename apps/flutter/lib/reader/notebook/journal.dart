@@ -183,7 +183,12 @@ class _JournalPageState extends State<JournalPage> {
                 SliverToBoxAdapter(child: _head(context, journal)),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 20, 22, 30),
+                    padding: const EdgeInsets.fromLTRB(
+                      UiEdge.page,
+                      20,
+                      UiEdge.page,
+                      30,
+                    ),
                     child: NotesPills(
                       write: widget.write,
                       writeLabel: w.pagesWrite,
@@ -212,7 +217,12 @@ class _JournalPageState extends State<JournalPage> {
                 else if (journal.empty)
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 6, 22, 0),
+                      padding: const EdgeInsets.fromLTRB(
+                        UiEdge.page,
+                        6,
+                        UiEdge.page,
+                        0,
+                      ),
                       child: text(
                         w.pagesJournalEmpty,
                         17,
@@ -231,7 +241,9 @@ class _JournalPageState extends State<JournalPage> {
                       ),
                     ),
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: UiEdge.page,
+                    ),
                     sliver: SliverList.builder(
                       itemCount: items.length,
                       itemBuilder: (context, i) => ThreadLine(
@@ -251,7 +263,12 @@ class _JournalPageState extends State<JournalPage> {
                   if (journal.next case final next?)
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 26, 22, 0),
+                        padding: const EdgeInsets.fromLTRB(
+                          UiEdge.page,
+                          26,
+                          UiEdge.page,
+                          0,
+                        ),
                         child: NotesPill(
                           reading ? w.commonLoading : w.pagesOlder,
                           () => unawaited(_more(next)),
@@ -331,7 +348,7 @@ class _JournalPageState extends State<JournalPage> {
         'journal:$id',
         size: 104,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(UiCorner.small),
           child: CoverImage(
             shelf.session,
             id,
@@ -351,7 +368,7 @@ class _JournalPageState extends State<JournalPage> {
           child: Text(
             widget.book.title,
             style: type(
-              35,
+              34,
               book: true,
               weight: FontWeight.w500,
               height: 1.02,
@@ -366,7 +383,7 @@ class _JournalPageState extends State<JournalPage> {
       ],
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 22),
+      padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
       child: large
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -393,7 +410,7 @@ class _JournalPageState extends State<JournalPage> {
       );
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 10, 22, 0),
+      padding: const EdgeInsets.fromLTRB(UiEdge.page, 10, UiEdge.page, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

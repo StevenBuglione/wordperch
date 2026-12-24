@@ -3,6 +3,7 @@ mod boundaries;
 mod chats;
 mod memory;
 mod music;
+mod names;
 mod notebook;
 mod page;
 mod places;

@@ -6,7 +6,6 @@ import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
-import '../composer/book_tint.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../portrait_dock.dart';
@@ -49,12 +48,7 @@ class CallStrip extends ShelfPlayer {
                         spacing: 10,
                         children: [
                           if (book != null) BookCover(session, book, 35),
-                          BookTint(
-                            session,
-                            book?.id,
-                            (context, tint) =>
-                                LiveOrb(live.motion, tint: tint, size: 34),
-                          ),
+                          LiveOrb(live.motion, size: 34),
                           Expanded(
                             child: text(
                               status,

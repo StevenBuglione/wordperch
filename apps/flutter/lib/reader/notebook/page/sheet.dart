@@ -44,7 +44,7 @@ class NotesSheet extends StatelessWidget {
             child: SheetGrip(),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 0, 12, 10),
+            padding: const EdgeInsets.fromLTRB(UiEdge.page, 0, 12, 10),
             child: Row(
               children: [
                 Expanded(
@@ -52,7 +52,7 @@ class NotesSheet extends StatelessWidget {
                     header: true,
                     child: text(
                       title,
-                      24,
+                      22,
                       weight: FontWeight.w700,
                       tracking: -.6,
                     ),
@@ -125,12 +125,14 @@ class SheetField extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
             child: ExcludeSemantics(
-              child: text(label, 14, color: tone.coverCaption),
+              child: text(label, 15, color: tone.coverCaption),
             ),
           ),
         DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(search ? 24 : 16),
+            borderRadius: BorderRadius.circular(
+              search ? UiCorner.group : UiCorner.card,
+            ),
             color: tone.ink.withValues(alpha: tone == Tones.paper ? .07 : .09),
           ),
           child: Padding(

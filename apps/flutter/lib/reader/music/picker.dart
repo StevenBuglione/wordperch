@@ -403,7 +403,7 @@ class _MusicPickerState extends State<MusicPicker> {
       trailing: !track
           ? const Forward()
           : seconds > 0
-          ? text(clock(seconds), 14, color: muted)
+          ? text(clock(seconds), 14, color: muted, phone: PhoneText.second)
           : null,
       divider: divider,
       onTap: () => open(source, item),
@@ -643,6 +643,7 @@ class _Album extends StatelessWidget {
                     lines: 2,
                     weight: FontWeight.w500,
                     tracking: -.2,
+                    phone: PhoneText.body,
                   ),
                 ),
                 if (chosen) ...[
@@ -656,11 +657,18 @@ class _Album extends StatelessWidget {
               ],
             ),
             if (artist != null)
-              text(artist, 14, lines: 2, color: muted, tracking: -.1),
+              text(
+                artist,
+                14,
+                lines: 2,
+                color: muted,
+                tracking: -.1,
+                phone: PhoneText.second,
+              ),
           ],
         ),
         grow: false,
-        radius: 14,
+        radius: onPhone(context, UiCorner.cell, 14),
       ),
     );
   }
@@ -687,6 +695,7 @@ class _Empty extends StatelessWidget {
               weight: FontWeight.w700,
               tracking: -.5,
               align: TextAlign.center,
+              phone: PhoneText.heading,
             ),
             gap(8),
             text(
@@ -695,6 +704,7 @@ class _Empty extends StatelessWidget {
               color: muted,
               height: 1.35,
               align: TextAlign.center,
+              phone: PhoneText.second,
             ),
             if (choose case final choose?) ...[
               gap(26),

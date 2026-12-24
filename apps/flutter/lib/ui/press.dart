@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'haptics.dart';
 import 'motion.dart';
 import 'tokens.dart';
 import 'tones.dart';
@@ -20,6 +21,7 @@ class Press extends StatefulWidget {
     this.solidFocus = false,
     this.grow = true,
     this.pointerFeedback = true,
+    this.feel = false,
   });
   final String name;
   final Widget child;
@@ -30,6 +32,7 @@ class Press extends StatefulWidget {
   final bool solidFocus;
   final bool grow;
   final bool pointerFeedback;
+  final bool feel;
   final double radius;
   final bool first;
   @override
@@ -42,6 +45,11 @@ class _PressState extends State<Press> {
   Object? _activate(Intent _) {
     widget.run();
     return null;
+  }
+
+  void _tapped() {
+    if (widget.feel && displayOf(context).mobile) Haptics.press();
+    widget.run();
   }
 
   @override
@@ -88,7 +96,7 @@ class _PressState extends State<Press> {
           ),
         },
         child: GestureDetector(
-          onTap: widget.run,
+          onTap: _tapped,
           onLongPress: widget.onLongPress,
           behavior: HitTestBehavior.opaque,
           onTapDown: (_) => setState(() => down = true),

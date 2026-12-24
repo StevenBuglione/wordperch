@@ -154,7 +154,7 @@ class ThreadLine extends StatelessWidget {
 
   Widget _over(BuildContext context, String label) => Padding(
     padding: const EdgeInsets.only(bottom: 3),
-    child: text(label, 14, height: 1.3, color: Tones.of(context).coverCaption),
+    child: text(label, 15, height: 1.3, color: Tones.of(context).coverCaption),
   );
 
   Widget _body(BuildContext context, Tones tone, ThreadItem item) {
@@ -171,7 +171,7 @@ class ThreadLine extends StatelessWidget {
             Text(
               title,
               style: type(
-                23,
+                22,
                 book: true,
                 height: 1.16,
                 tracking: -.3,
@@ -184,7 +184,7 @@ class ThreadLine extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 6),
                 child: text(
                   caption,
-                  14,
+                  15,
                   height: 1.36,
                   color: tone.coverCaption,
                   lines: 2,
@@ -194,7 +194,7 @@ class ThreadLine extends StatelessWidget {
         ),
       ),
       grow: false,
-      radius: 10,
+      radius: UiCorner.cell,
     );
     return switch (item) {
       PageItem(page: final card) => entry(
@@ -227,7 +227,7 @@ class ThreadLine extends StatelessWidget {
           ),
         ),
         grow: false,
-        radius: 10,
+        radius: UiCorner.cell,
       ),
       HereItem(:final chapter) => text(
         w.pagesHere(chapter),
@@ -237,7 +237,7 @@ class ThreadLine extends StatelessWidget {
       ),
       ClosedItem() => text(
         w.pagesClosed,
-        14,
+        15,
         height: 1.4,
         color: tone.coverCaption,
       ),
@@ -302,7 +302,7 @@ class ThreadLine extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: light
                                   ? type(
-                                      19,
+                                      20,
                                       book: true,
                                       height: 1.24,
                                       color: tone.ink,
@@ -310,7 +310,7 @@ class ThreadLine extends StatelessWidget {
                                     ).copyWith(fontStyle: FontStyle.italic)
                                   : type(17, height: 1.34, color: tone.ink),
                             ),
-                            text(how, 14, color: tone.coverCaption),
+                            text(how, 15, color: tone.coverCaption),
                           ],
                         ),
                       ),
@@ -380,7 +380,7 @@ class _ThreadPainter extends CustomPainter {
           textDirection: TextDirection.ltr,
           text: TextSpan(
             text: '?',
-            style: type(12, weight: FontWeight.w800, color: ground),
+            style: type(13, weight: FontWeight.w800, color: ground),
           ),
         )..layout();
         letter

@@ -20,7 +20,7 @@ class PeopleStrip extends StatelessWidget {
     child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       clipBehavior: Clip.none,
-      padding: const EdgeInsets.fromLTRB(22, 0, 22, 30),
+      padding: const EdgeInsets.fromLTRB(UiEdge.page, 0, UiEdge.page, 30),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 16,
@@ -80,7 +80,7 @@ class _Person extends StatelessWidget {
                   child: Text(
                     name.characters.first.toUpperCase(),
                     style: type(
-                      27,
+                      28,
                       book: true,
                       height: 1,
                       color: tone.ink,
@@ -92,7 +92,7 @@ class _Person extends StatelessWidget {
             ),
             text(
               name,
-              14,
+              13,
               lines: 2,
               height: 1.2,
               align: TextAlign.center,
@@ -102,7 +102,7 @@ class _Person extends StatelessWidget {
         ),
       ),
       grow: false,
-      radius: 14,
+      radius: UiCorner.cell,
     );
   }
 }

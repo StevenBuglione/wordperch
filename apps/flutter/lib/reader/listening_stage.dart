@@ -73,6 +73,8 @@ class _ListeningStage extends State<ListeningStage> {
         ),
       if (d.ask case final ask?)
         (w.readerAsk, Icons.chat_bubble_outline_rounded, ask),
+      if (d.talk case final talk? when display.mobile)
+        (w.readerTalk, Icons.graphic_eq, talk),
       if (p.r.music case final music? when music.offered)
         (
           w.musicTitle,

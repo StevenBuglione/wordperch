@@ -21,7 +21,7 @@ class ActivityList {
   ActivityList(Iterable<Json> tasks, int seen) {
     for (final row in tasks) {
       final job = ActivityJob(row);
-      final own = row['origin'] != 'preview';
+      final own = !job.preview;
       if (job.status == 'running') {
         running.add(job);
         if (own) active++;
@@ -31,6 +31,7 @@ class ActivityList {
       } else {
         earlier.add(job);
         if (own && (job.finished ?? 0) > seen) finished = true;
+        if ((job.finished ?? 0) > latest) latest = job.finished!;
       }
     }
     earlier.sort(
@@ -47,11 +48,32 @@ class ActivityList {
                 other.started > job.started,
           ),
     );
+    for (final job in earlier) {
+      if (job.fix == null || job.preview || _answeredSince(job)) continue;
+      waitingForReader.add(job);
+      if ((job.finished ?? 0) > seen) attention++;
+    }
   }
+
+  bool _answeredSince(ActivityJob job) =>
+      job.thread != null &&
+      earlier.any(
+        (later) =>
+            later.status == 'done' &&
+            later.thread == job.thread &&
+            later.started > job.started,
+      );
+
+  final waitingForReader = <ActivityJob>[];
+  List<ActivityJob> get settled => [
+    for (final job in earlier)
+      if (!waitingForReader.contains(job)) job,
+  ];
   final List<ActivityJob> running = [], waiting = [], earlier = [];
-  int active = 0, queued = 0;
+  int active = 0, queued = 0, attention = 0, latest = 0;
   bool finished = false;
   int get badge => active + queued;
+  bool get quiet => running.isEmpty && waiting.isEmpty && earlier.isEmpty;
   bool get visible => badge > 0 || finished;
   String get spoken {
     if (badge == 0) return 'AI tasks finished';
@@ -94,6 +116,13 @@ class ActivityJob {
   bool get tidying => row['kind'] == 'tidy';
   bool get canRetry => tidying && row['retryable'] == true;
   bool get free => provider?['free'] == true;
+  bool get preview => row['origin'] == 'preview';
+  JobFix? get fix => switch (status) {
+    'refused' => refusal.fix,
+    'failed' when problem?.endsWith('_signed_out') == true =>
+      account == null ? JobFix.settings : JobFix.account,
+    _ => null,
+  };
   String get title => row['title'] as String? ?? feature;
   String get feature => switch (row['mode'] ?? row['kind']) {
     'ask' => 'Ask',
@@ -129,16 +158,21 @@ class ActivityJob {
     return thread == null ? null : JobAction.open;
   }
 
+  String ended(String when) => [
+    feature,
+    ?(free ? 'free model' : provider?['model'] ?? provider?['label']),
+    when,
+  ].join(' · ');
+
   String detail(int now) {
     final seconds =
         ((finished ?? now) - started).clamp(0, 1125899906842624) ~/ 1000;
     final elapsed = seconds < 60 && !taskRunning(row)
         ? '$seconds s'
         : '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-    final who = free ? 'free model' : provider?['model'] ?? provider?['label'];
     final ahead = (row['queue'] as Map?)?['position'] as int? ?? 0;
     return switch (status) {
-      'running' || 'done' => [feature, ?who, elapsed].join(' · '),
+      'running' || 'done' => ended(elapsed),
       'queued' =>
         '$feature · waiting for ${free ? 'the free model' : 'its turn'}${ahead > 0 ? ', $ahead ahead' : ''}',
       'stopped' =>

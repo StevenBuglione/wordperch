@@ -4,6 +4,7 @@ import '../kit.dart';
 import '../reader/device_style.dart';
 import '../reader/page_modes.dart';
 import '../ui/adaptive.dart';
+import '../ui/phone_tabs.dart';
 
 class Components extends StatefulWidget {
   const Components(this.style, {super.key});
@@ -18,6 +19,44 @@ class _Components extends State<Components> {
   int selection = 0;
   bool choosing = false;
   int mode = 2;
+  Widget _tabs(BuildContext context, bool tv) {
+    void pick(int i) => setState(() => selection = i);
+    const marks = [
+      ('Home', Icons.home_outlined),
+      ('Library', Icons.auto_stories_outlined),
+      ('Chats', Icons.chat_bubble_outline_rounded),
+      ('Notebook', Icons.edit_note_rounded),
+      ('Search', Icons.search),
+    ];
+    if (displayOf(context).mobile) {
+      final buttons = [
+        for (final (i, mark) in marks.indexed)
+          (
+            title: mark.$1,
+            icon: mark.$2,
+            open: () => pick(i),
+            selected: selection == i,
+          ),
+      ];
+      return PhoneTabs(
+        tabs: buttons.sublist(0, 4),
+        search: buttons.last,
+        chosen: selection < 4 ? selection : -1,
+        labels: true,
+      );
+    }
+    return GlassTabs(
+      index: selection,
+      phone: false,
+      tv: tv,
+      labels: true,
+      tabs: [
+        for (final (i, mark) in marks.indexed)
+          (title: mark.$1, icon: mark.$2, open: () => pick(i), focus: null),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tones = interfaceTones(context, widget.style);
@@ -38,29 +77,7 @@ class _Components extends State<Components> {
                     return ListView(
                       padding: EdgeInsets.all(tv ? 82 : 22),
                       children: [
-                        Align(
-                          child: GlassTabs(
-                            index: selection,
-                            phone: displayOf(context).mobile,
-                            tv: tv,
-                            labels: true,
-                            tabs: [
-                              for (final (i, mark) in [
-                                ('Home', Icons.home_outlined),
-                                ('Library', Icons.auto_stories_outlined),
-                                ('Chats', Icons.chat_bubble_outline_rounded),
-                                ('Notebook', Icons.edit_note_rounded),
-                                ('Search', Icons.search),
-                              ].indexed)
-                                (
-                                  title: mark.$1,
-                                  icon: mark.$2,
-                                  open: () => setState(() => selection = i),
-                                  focus: null,
-                                ),
-                            ],
-                          ),
-                        ),
+                        Align(child: _tabs(context, tv)),
                         gap(28),
                         text('Reader controls', tv ? 48 : 26, bold: true),
                         gap(22),

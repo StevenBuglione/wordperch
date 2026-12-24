@@ -7,12 +7,14 @@ import '../../data/diagnostics/reports.dart';
 import '../../data/voice_agents.dart';
 import '../../data/voice_receipts.dart';
 import '../../domain/reader_citation.dart';
+import '../../domain/screen_rest.dart';
 import '../../domain/stage_event.dart';
 import '../../domain/thinking.dart';
+import '../../ui/orb_light.dart' show OrbColors;
+import '../awake.dart';
 import '../composer/desk.dart';
 import '../composer/extras.dart';
 import '../i18n/language.dart';
-import '../listening_dock.dart';
 import '../voice/call_sound.dart';
 import '../voice/conversation.dart';
 import '../voice/deeds.dart';
@@ -20,9 +22,12 @@ import '../voice/live.dart';
 import '../voice/open_note.dart';
 import '../voice/reader_hands.dart';
 import '../voice/scope.dart';
+import '../voice/sound_floor.dart';
 import '../voice/status.dart';
 import '../voice/talk.dart';
 import '../voice/voice_choice.dart';
+import '../voice/voice_colors.dart';
+import 'back.dart';
 import 'motion.dart';
 import 'place.dart';
 import 'stage.dart';
@@ -34,6 +39,7 @@ typedef ReadAt =
       String? href,
       ReaderCitation? citation,
     ]);
+typedef TalkPage = ({ReaderPlace place, VoiceDeeds deeds});
 typedef _Face = ({
   LivePhase phase,
   LiveProblem? problem,
@@ -48,22 +54,29 @@ typedef _Face = ({
   String? thread,
 });
 
-class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
-  LiveTalk(this.desk, {this.listening, this.read}) {
+class LiveTalk extends ChangeNotifier
+    with WidgetsBindingObserver
+    implements Speaks {
+  LiveTalk(this.desk, {this.read, this.page, this.ended, this.cutOff}) {
     desk.chat.addListener(_look);
     buttonShown.addListener(_offered);
     unawaited(findVoices());
   }
   final ChatDesk desk;
-  final ListeningDock? listening;
   final ReadAt? read;
-  final motion = LiveMotion();
+  final TalkPage? Function()? page;
+  final ValueChanged<VoiceDeeds?>? ended;
+  final ValueChanged<Speaks>? cutOff;
+  late final _back = LiveBack(minimise);
+  late final motion = LiveMotion(colors);
+  (VoiceAgentInfo, String?)? trying;
 
   @override
   void notifyListeners() {
     DeviceReports.of(desk.session.api)?.over = on.value && expanded
         ? 'live_voice'
         : null;
+    _back.cover(whole: on.value && expanded);
     super.notifyListeners();
   }
 
@@ -85,7 +98,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   CatalogBook? book;
   OverlayEntry? _entry;
   Conversation Function(VoiceAgentInfo, VoiceDeeds?)? _create;
-  VoiceDeeds? deeds;
+  VoiceDeeds? deeds, _done;
   SaveTalk? _save;
   CallSound? sound;
   VoiceChoice? choice;
@@ -101,17 +114,57 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   int _opening = 0;
   Future<void> _goodbye = Future.value();
   bool _saved = false;
-  bool _resume = false, _spoken = false, _wasOpen = false, _closed = false;
-  bool _onPage = false;
+  bool _spoken = false, _wasOpen = false, _closed = false;
+  bool _held = false, _heldOpen = false, _onPage = false;
+  Speaks? _cut;
 
   bool get active => on.value && !leaving;
   bool get reachable => voices?.offer.current != null && !desk.offline;
+  bool get held => _held;
+
+  @override
+  bool get sounding => active && !_held;
+
+  @override
+  bool get canCarryOn => active && _held;
+
+  @override
+  void giveWay() {
+    if (!sounding) return;
+    final now = talk;
+    _held = true;
+    _cut = null;
+    _heldOpen = !_spoken || (now?.microphoneOpen ?? false);
+    if (now != null && (now.canMute || now.answering || now.playing)) {
+      now.quiet();
+    }
+    sound?.held = true;
+    notifyListeners();
+  }
+
+  @override
+  void carryOn() {
+    if (!active) return;
+    _cut = SoundFloor.shared.take(this) ?? _cut;
+    if (!_held) return;
+    _held = false;
+    sound?.held = false;
+    if (_heldOpen && _spoken && (talk?.canSpeak ?? false)) {
+      unawaited(talk!.speak());
+    }
+    notifyListeners();
+  }
+
   bool get ready =>
       on.value ||
       reachable && (subject != null || desk.chat.thread?['book'] is! String);
   CatalogBook? get subject {
     if (desk.chat.thread?['book'] case final String id) {
-      return desk.chat.book?.id == id ? desk.chat.book : _known[id];
+      return [
+        desk.chat.book,
+        desk.within,
+        _known[id],
+      ].nonNulls.where((book) => book.id == id).firstOrNull;
     }
     return desk.book ?? desk.chat.book;
   }
@@ -133,6 +186,10 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   VoiceAgentInfo? get agent => talk?.agent ?? _joined ?? voices?.offer.current;
+  OrbColors get colors => switch (trying) {
+    (final agent, final voice) => voiceColors(agent, voice),
+    null => voiceColors(agent, agent?.voice),
+  };
   LiveVoice? get state => talk?.state.value;
   bool get muted => _spoken && !(talk?.microphoneOpen ?? false);
   bool get canType => !leaving && (talk?.canType ?? false);
@@ -208,6 +265,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     book = about;
     _onPage = onPage;
     desk.focus.unfocus();
+    _back.over(context);
     final language = Localizations.localeOf(context).toLanguageTag();
     final made = context.getInheritedWidgetOfExactType<VoiceScope>()?.create;
     final phone = sound = CallSound(voiceAudio(context));
@@ -222,20 +280,27 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
             measured: DeviceReports.of(desk.session.api)?.talked,
           );
     _save = ChatExtras.of(context)?.saveTalk;
-    final player = listening?.item?.player;
-    _resume = player?.canPause ?? false;
-    if (_resume) player!.pause();
+    _held = false;
     _thread = thread;
     _from = desk.place;
     _past.clear();
     leaving = lost = _spoken = _saved = false;
     _joined = null;
     on.value = true;
+    _cut = SoundFloor.shared.take(this);
     asking = offer.allowed == false;
     expanded = asking || !onPage;
     if (asking) choice = VoiceChoice(voices!);
     WidgetsBinding.instance.addObserver(this);
-    final entry = _entry = OverlayEntry(builder: (_) => LiveStage(this));
+    final entry = _entry = OverlayEntry(
+      builder: (_) => StaysAwake(
+        watch: this,
+        need: () => on.value && expanded && phase != LivePhase.ended
+            ? ScreenNeed.throughout
+            : null,
+        child: LiveStage(this),
+      ),
+    );
     Overlay.of(context, rootOverlay: true).insert(entry);
     if (!asking) unawaited(_open(offer));
     notifyListeners();
@@ -249,18 +314,28 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       final about = book;
-      final place = about == null ? null : await talkPlace(desk, about.id);
+      final here = about == null ? null : page?.call();
+      final place = about == null
+          ? null
+          : here == null
+          ? await talkPlace(desk, about.id)
+          : (
+              bookId: about.id,
+              href: here.place.href,
+              offset: here.place.offset,
+            );
       if (mine != _opening || leaving || !on.value) return;
       deeds = place == null
           ? null
-          : VoiceDeeds(
-              CallHands((
-                href: place.href,
-                offset: place.offset,
-              ), () => desk.session.pageOf(place.bookId)),
-              VoiceReceipts(desk.session.api),
-              able: const ['bookmark', 'note', 'undo'],
-            );
+          : here?.deeds ??
+                VoiceDeeds(
+                  CallHands((
+                    href: place.href,
+                    offset: place.offset,
+                  ), () => desk.session.pageOf(place.bookId)),
+                  VoiceReceipts(desk.session.api),
+                  able: const ['bookmark', 'note', 'undo'],
+                );
       deeds?.addListener(notifyListeners);
       final now = talk = _create!(agent, deeds)
         ..watchesWork = true
@@ -289,6 +364,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     now.dispose();
     talk = null;
     deeds?.removeListener(notifyListeners);
+    _done = deeds ?? _done;
     deeds = null;
   }
 
@@ -297,7 +373,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     if (now == null || leaving) return;
     if (now.phase == TalkPhase.ready && !_spoken) {
       _spoken = true;
-      if (now.canSpeak) {
+      if (now.canSpeak && !_held) {
         unawaited(now.speak());
         return;
       }
@@ -348,6 +424,10 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void toggleMute() {
+    if (_held) {
+      _heldOpen = true;
+      return carryOn();
+    }
     final now = talk;
     if (now == null) return;
     if (now.canMute) {
@@ -442,7 +522,13 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   void expand() {
     desk.focus.unfocus();
     expanded = true;
+    carryOn();
     notifyListeners();
+  }
+
+  void cover({required bool whole}) {
+    final entry = _entry;
+    if (entry != null) entry.opaque = whole;
   }
 
   void minimise() {
@@ -470,7 +556,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
           ? null
           : ReaderCitation(open.id, anchor, quote, end: place.end),
     );
-    if (!_closed && active && !expanded) expand();
+    if (!_closed && active && !expanded && !_held) expand();
   }
 
   Future<void> end() async {
@@ -529,22 +615,26 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
       ..dispose();
     _entry = null;
     on.value = false;
-    final player = listening?.item?.player;
-    if (_resume && player != null) {
-      unawaited(
-        _goodbye.then((_) {
-          if (!_closed && !on.value && !player.canPause) player.toggle();
-        }),
-      );
-    }
-    _resume = false;
+    SoundFloor.shared.leave(this);
+    _held = false;
+    final cut = _cut;
+    _cut = null;
+    final done = _done;
+    _done = null;
+    unawaited(
+      _goodbye.then((_) {
+        if (_closed) return;
+        ended?.call(done);
+        if (cut != null && cut.canCarryOn && !on.value) cutOff?.call(cut);
+      }),
+    );
     notifyListeners();
   }
 
   @override
   void dispose() {
-    _resume = false;
     desk.chat.removeListener(_look);
+    _back.close();
     gone();
     DeviceReports.of(desk.session.api)?.over = null;
     _closed = true;

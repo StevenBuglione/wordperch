@@ -7,8 +7,8 @@ use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
 use wordperch_intelligence_api::settings::SettingsCalls as _;
 use wordperch_intelligence_api::usage::UsageCalls as _;
 
+use axum::http::Method;
 use axum::http::request::Parts;
-use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use wordperch_accounts_api::vault;
 use wordperch_intelligence_api::gate::Usage as Reported;
@@ -23,12 +23,8 @@ use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, act, early, id_in, no_content, ok, token, trusted, untrusted};
 use crate::api::book::with_book;
 use crate::api::catalog::reader;
-use crate::api::edition::permitted;
-use crate::api::support::{cookie, error};
 use crate::{Ports, Services};
 
-const READER_COOKIE: &str = "wordperch-reader";
-const DISPLAY_COOKIE: &str = "wordperch-display";
 const RECONCILE: Duration = Duration::from_secs(15);
 
 type Answer = (Private, Result<Response, Stop>);
@@ -65,7 +61,6 @@ pub(in crate::api) fn kept_private<S: Services>(
 }
 
 async fn change_privacy<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
-    permitted(api, &call.parts, |p| p.intelligence).await?;
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -261,15 +256,6 @@ pub(super) async fn resolve<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id:
 }
 
 async fn consent_reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<String, Stop> {
-    if cookie(&parts.headers, READER_COOKIE).is_none() {
-        let tv = cookie(&parts.headers, DISPLAY_COOKIE).is_some();
-        let (status, code) = if tv {
-            (StatusCode::FORBIDDEN, "ai_sign_in_on_tv")
-        } else {
-            (StatusCode::UNAUTHORIZED, "sign_in_required")
-        };
-        return Err(Stop::Reply(error(status, code)));
-    }
     let token = token(api, parts, false).await?;
     let grant = api
         .db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), false, now()))

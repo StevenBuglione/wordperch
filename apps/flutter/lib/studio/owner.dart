@@ -50,7 +50,15 @@ Object ownerData(String name) => switch (name) {
   },
   'admin/readers' => <String, dynamic>{
     'readers': <Json>[
-      {'id': 'user', 'name': 'A reader', 'active': true},
+      {'id': 'owner', 'name': 'Alex', 'active': true, 'role': 'admin'},
+      {'id': 'user', 'name': 'A reader', 'active': true, 'role': 'reader'},
+      {
+        'id': 'sam',
+        'name': 'Sam',
+        'active': true,
+        'role': 'reader',
+        'wordPerchAccount': true,
+      },
     ],
   },
   'admin/readers/user/permissions' => <String, dynamic>{
@@ -188,9 +196,6 @@ class SampleOwner {
       _match = null;
       return {};
     }
-    if (path == 'admin/account-invitations' && method == 'POST') {
-      return {'code': 'x' * 43, 'expiresAt': _now + 3600};
-    }
     if (path.startsWith('admin/marketplace') ||
         path.startsWith('admin/plugin-updates')) {
       return market.reply(method, path, input);
@@ -217,14 +222,26 @@ class SampleOwner {
       return _page('admin/sign-in')..['groups'] = input;
     }
     if (input is! Json) return null;
-    if (path == 'admin/reader-invitations' && method == 'POST') {
-      final id = 'sample-${++_number}';
-      (_page('admin/readers')['readers'] as List).cast<Json>().add({
-        'name': input['upstreamName'],
-        'id': id,
-        'active': true,
-      });
-      return {'code': 'STUDIO-INVITE-$_number', 'expiresAt': _now + 86400};
+    if (path == 'admin/account-invitations' && method == 'POST') {
+      final readers = (_page('admin/readers')['readers'] as List).cast<Json>();
+      final known = readers
+          .where((r) => r['id'] == input['readerId'])
+          .firstOrNull;
+      final username = input['username'] ?? known?['name'];
+      if (known == null) {
+        readers.add({
+          'name': username,
+          'id': 'sample-${++_number}',
+          'active': true,
+          'wordPerchAccount': true,
+          'role': 'reader',
+        });
+      }
+      return {
+        'code': 'STUDIO-INVITE-${++_number}',
+        'username': username,
+        'expiresAt': _now + 3600,
+      };
     }
     if (path == 'admin/keys' && method == 'POST') {
       final days = input['expiresInDays'] as int?;
@@ -268,9 +285,6 @@ class SampleOwner {
           if (input.containsKey(key)) key: input[key],
       });
     }
-    if (path == 'admin/sign-in/password' && method == 'PUT') {
-      return _page('admin/sign-in')..['passwordSignIn'] = input['on'];
-    }
     if (path.startsWith('admin/readers/') &&
         path.endsWith('/permissions') &&
         (_page('admin/readers')['readers'] as List).cast<Json>().any(
@@ -279,6 +293,21 @@ class SampleOwner {
       if (method == 'DELETE') return _page(path)..remove('permissions');
       if (method != 'PUT') return null;
       return _page(path)..['permissions'] = input;
+    }
+    if (path.startsWith('admin/readers/') &&
+        path.endsWith('/role') &&
+        method == 'PUT') {
+      final page = _page('admin/readers');
+      final readers = (page['readers'] as List).cast<Json>();
+      final person = readers
+          .where((r) => r['id'] == path.split('/')[2])
+          .firstOrNull;
+      final others = readers.where((r) => r != person && r['role'] == 'admin');
+      if (person == null || input['role'] == 'reader' && others.isEmpty) {
+        return null;
+      }
+      person['role'] = input['role'];
+      return page;
     }
     if (path == 'admin/feedback/f' && method == 'PATCH' ||
         path == 'admin/feedback/f/reply' && method == 'POST') {

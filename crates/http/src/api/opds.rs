@@ -12,11 +12,13 @@ use axum::response::{IntoResponse as _, Response};
 use rusqlite::Connection;
 use wordperch_accounts_api::reading_apps::{Fetch, Login};
 use wordperch_core::utf16;
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::{Error, now};
 
 use super::Api;
+use super::access::person_may;
 use super::account::{Call, Private, Stop, finish, library};
-use super::catalog::scheduled;
+use super::catalog::{Reader, on_behalf};
 use super::support::private;
 use super::{book, browse, prepare};
 
@@ -91,6 +93,7 @@ async fn answer<S: Services>(api: &Arc<Api<S>>, parts: &Parts, route: Route) -> 
     let cursor = param(parts, "cursor").filter(|c| utf16::utf16_len(c) <= browse::MAX_CURSOR);
     let access = authenticate(api, parts).await?;
     let principal = access.principal.as_str();
+    may(api, principal, &route).await?;
     match route {
         Route::Redirect | Route::Root => Ok(root(api)),
         Route::Shelf { reading } => shelf(api, principal, reading, cursor.as_deref()).await,
@@ -125,6 +128,25 @@ async fn authenticate<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<A
     access.ok_or_else(refused)
 }
 
+async fn may<S: Services>(api: &Arc<Api<S>>, principal: &str, route: &Route) -> Result<(), Stop> {
+    let principal = principal.to_owned();
+    let needed = if matches!(route, Route::File(_)) {
+        Permission::Download
+    } else {
+        Permission::ReadLibrary
+    };
+    let allowed = api
+        .db(move |store| store.read(|db| person_may::<S>(db, &principal, Through::ReadingApp, needed)))
+        .await?;
+    if allowed {
+        Ok(())
+    } else if needed == Permission::Download {
+        Err(Stop::Fail(Error::Failure("download_denied")))
+    } else {
+        Err(refused())
+    }
+}
+
 fn access<S: Services>(
     db: &Connection,
     login: &str,
@@ -155,6 +177,10 @@ fn access<S: Services>(
         principal,
         password: id,
     }))
+}
+
+async fn browsing<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reader, Stop> {
+    on_behalf(api, principal, Through::ReadingApp, Permission::ReadLibrary).await
 }
 
 fn refused() -> Stop {
@@ -238,7 +264,7 @@ async fn shelf<S: Services>(
     reading: bool,
     cursor: Option<&str>,
 ) -> Result<Response, Stop> {
-    let reader = scheduled(api, principal).await?;
+    let reader = browsing(api, principal).await?;
     let (path, title, status) = if reading {
         ("reading", "Continue reading", "reading")
     } else {
@@ -266,7 +292,7 @@ fn counted(n: i64, one: &str, many: &str) -> String {
 }
 
 async fn series<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Response, Stop> {
-    let reader = scheduled(api, principal).await?;
+    let reader = browsing(api, principal).await?;
     let all = browse::series_list(api, &reader).await?;
     let mut out = feed(api, "series", "series", "Series", NAVIGATION);
     out.link("up", out.href(""), Some(NAVIGATION));
@@ -290,7 +316,7 @@ async fn series<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Respo
 }
 
 async fn authors<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Response, Stop> {
-    let reader = scheduled(api, principal).await?;
+    let reader = browsing(api, principal).await?;
     let all = browse::author_list(api, &reader).await?;
     let mut out = feed(api, "authors", "authors", "Authors", NAVIGATION);
     out.link("up", out.href(""), Some(NAVIGATION));
@@ -324,7 +350,7 @@ fn provider_id(id: &str, missing: &'static str) -> Result<(), Stop> {
 
 async fn series_books<S: Services>(api: &Arc<Api<S>>, principal: &str, id: String) -> Result<Response, Stop> {
     provider_id(&id, "series_not_found")?;
-    let reader = scheduled(api, principal).await?;
+    let reader = browsing(api, principal).await?;
     let detail = browse::app_series(api, &reader, id.clone()).await?;
     let id = segment(&id);
     let mut out = feed(
@@ -343,7 +369,7 @@ async fn series_books<S: Services>(api: &Arc<Api<S>>, principal: &str, id: Strin
 
 async fn author_books<S: Services>(api: &Arc<Api<S>>, principal: &str, id: String) -> Result<Response, Stop> {
     provider_id(&id, "author_not_found")?;
-    let reader = scheduled(api, principal).await?;
+    let reader = browsing(api, principal).await?;
     let detail = browse::app_author(api, &reader, id.clone()).await?;
     let id = segment(&id);
     let mut out = feed(
@@ -375,7 +401,7 @@ async fn search<S: Services>(api: &Arc<Api<S>>, principal: &str, parts: &Parts) 
     );
     out.link("up", out.href(""), Some(NAVIGATION));
     if !query.is_empty() {
-        let reader = scheduled(api, principal).await?;
+        let reader = browsing(api, principal).await?;
         let mut seen = std::collections::HashSet::new();
         for book in browse::app_search(api, &reader, query).await? {
             if seen.insert(book.id.clone()) {
@@ -388,7 +414,7 @@ async fn search<S: Services>(api: &Arc<Api<S>>, principal: &str, parts: &Parts) 
 
 async fn cover<S: Services>(api: &Arc<Api<S>>, principal: &str, id: &str) -> Result<Response, Stop> {
     provider_id(id, "book_not_found")?;
-    let reader = scheduled(api, principal).await?;
+    let reader = browsing(api, principal).await?;
     let cover = book::book_cover(api, &reader, id).await?;
     let mut reply = (StatusCode::OK, Body::from(cover.bytes)).into_response();
     private(reply.headers_mut());
@@ -400,7 +426,7 @@ async fn cover<S: Services>(api: &Arc<Api<S>>, principal: &str, id: &str) -> Res
 
 async fn file<S: Services>(api: &Arc<Api<S>>, access: &Access, id: &str) -> Result<Response, Stop> {
     provider_id(id, "book_not_found")?;
-    let reader = scheduled(api, &access.principal).await?;
+    let reader = on_behalf(api, &access.principal, Through::ReadingApp, Permission::Download).await?;
     let copy = prepare::prepare(api, &reader, id, true).await?;
     let original = prepare::routes::original_for(api, &reader, &copy.edition_id).await?;
     let (p, w, b, t) = (

@@ -9,7 +9,7 @@ fn this_test_runs_in_a_sealed_home() {
     let name = home
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    assert!(name.starts_with("wordperch-test-home-"), "{}", home.display());
+    assert!(name.starts_with("wpt-"), "{}", home.display());
 }
 
 #[test]

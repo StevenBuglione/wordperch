@@ -131,7 +131,7 @@ class PageTools extends StatelessWidget {
                     child: Text(
                       'Aa',
                       style: type(
-                        18,
+                        17,
                         weight: FontWeight.w600,
                         tracking: -.3,
                         color: tone.ink,

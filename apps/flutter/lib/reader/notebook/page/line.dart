@@ -243,7 +243,7 @@ class PageLine extends StatelessWidget {
                       child: Text(
                         from,
                         style: type(
-                          14,
+                          15,
                           weight: FontWeight.w500,
                           color: look.accent,
                         ),
@@ -309,7 +309,7 @@ class PageLine extends StatelessWidget {
                           ? context.words.pagesAnswer
                           : context.words.pagesChangeAnswer,
                       style: type(
-                        14,
+                        15,
                         weight: FontWeight.w600,
                         color: look.accent,
                       ),
@@ -380,7 +380,7 @@ class PageLine extends StatelessWidget {
                   child: Text(
                     c < row.length ? row[c] : '',
                     style: type(
-                      16,
+                      15,
                       height: 1.36,
                       color: i == 0 ? look.accent : look.tone.ink,
                       weight: i == 0 ? FontWeight.w600 : null,

@@ -99,7 +99,12 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
         Row(
           children: [
             Expanded(
-              child: text(context.words.adminPermissions, 22, bold: true),
+              child: text(
+                context.words.adminPermissions,
+                22,
+                bold: true,
+                phone: PhoneText.lead,
+              ),
             ),
             IconButton(
               tooltip: context.words.commonClose,
@@ -126,7 +131,6 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
     final options = items(value, 'libraries');
     final libraries = <Object?>{...?selected};
     final usage = value['usage'] as Json?;
-    final email = value['signInEmail'] as String? ?? '';
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -231,7 +235,8 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
             child: Text(context.words.clientSavePermissions),
           ),
         ),
-        section(context.words.adminColumnSignIn),
+        if (value['oidcLinked'] == true)
+          section(context.words.adminColumnSignIn),
         if (value['setBy'] == 'groups')
           Text('Managed by groups · ${listText(value['groups'])}'),
         if (value['setBy'] == 'owner' && value['oidcLinked'] == true)
@@ -243,36 +248,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
               child: Text(context.words.clientUseGroupPermissions),
             ),
           ]),
-        if (email.isNotEmpty) SelectableText(email),
         actions([
-          TextButton(
-            onPressed: saving
-                ? null
-                : () async {
-                    final v = await ownerForm(
-                      context,
-                      context.words.adminSignInEmail,
-                      [
-                        OwnerField(
-                          'email',
-                          context.words.clientEmail,
-                          value: email,
-                          optional: true,
-                          hint: 'Leave blank to clear the saved email.',
-                        ),
-                      ],
-                    );
-                    if (v != null && mounted) {
-                      await save(
-                        Operation.setReaderSignInEmail,
-                        body: {
-                          'email': v['email']!.isEmpty ? null : v['email'],
-                        },
-                      );
-                    }
-                  },
-            child: Text(context.words.adminSignInEmail),
-          ),
           if (value['oidcLinked'] == true)
             TextButton(
               onPressed: saving

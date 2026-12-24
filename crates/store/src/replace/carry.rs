@@ -26,6 +26,7 @@ pub(super) fn today(current: &Path, staged: &Path) -> rusqlite::Result<Effects> 
     }
     end_openings_without_their_device(&from, &tx)?;
     keep_owner(&from, &tx)?;
+    give_the_admin_what_plugins_kept_for_the_owner(&tx)?;
     withdrawn.keep(&tx)?;
     if let Some(permissions) = permissions {
         narrowed::keep(&tx, permissions)?;
@@ -107,6 +108,22 @@ fn keep_owner(from: &Connection, to: &Transaction<'_>) -> rusqlite::Result<()> {
     to.execute(
         "UPDATE installation SET owner=? WHERE singleton=1 AND owner IS NULL",
         [owner],
+    )?;
+    Ok(())
+}
+
+fn give_the_admin_what_plugins_kept_for_the_owner(to: &Transaction<'_>) -> rusqlite::Result<()> {
+    to.execute(
+        "INSERT INTO plugin_storage(plugin_id,key,value,updated_at)
+         SELECT kept.plugin_id,'reader/'||a.principal_id||'/'||substr(kept.key,length('reader/owner/')+1),
+                kept.value,kept.updated_at
+         FROM plugin_storage kept JOIN admin_account a
+         WHERE substr(kept.key,1,length('reader/owner/'))='reader/owner/'
+           AND (SELECT count(*) FROM admin_account)=1
+           AND NOT EXISTS(
+               SELECT 1 FROM plugin_storage own WHERE own.plugin_id=kept.plugin_id
+               AND substr(own.key,1,length('reader/'||a.principal_id||'/'))='reader/'||a.principal_id||'/')",
+        [],
     )?;
     Ok(())
 }

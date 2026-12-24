@@ -38,7 +38,7 @@ class PageLook {
       optical: true,
     ),
     LineKind.passage => type(
-      25,
+      22,
       book: true,
       height: 1.24,
       tracking: -.3,
@@ -47,7 +47,7 @@ class PageLook {
       optical: true,
     ).copyWith(fontStyle: FontStyle.italic),
     LineKind.prompt => type(
-      26,
+      22,
       book: true,
       height: 1.14,
       tracking: -.3,
@@ -56,7 +56,7 @@ class PageLook {
       optical: true,
     ),
     _ => type(
-      18,
+      17,
       height: 1.48,
       tracking: -.1,
       weight: bold ? FontWeight.w600 : FontWeight.w400,
@@ -66,7 +66,7 @@ class PageLook {
   };
 
   TextStyle get title => type(
-    38,
+    34,
     book: true,
     height: 1.05,
     tracking: -.9,

@@ -1,9 +1,14 @@
 mod after_code;
 mod appointed;
+mod entrances;
+mod roles;
 
+use axum::body::Body;
+use axum::http::{Request, header};
 use serde_json::{Value, json};
 use wordperch_store::now;
 
+use crate::api::access;
 use crate::api::signed_in::tests::{From, House, PASSWORD};
 
 const PHONE: From<'static> = From::App("phone", "Ada%E2%80%99s%20iPhone");
@@ -45,7 +50,8 @@ impl Linked {
     }
 
     async fn administers(&self, owner: &str) -> bool {
-        let reply = self.house.call("GET", "admin/readers", owner, Value::Null).await;
+        let both = format!("{}; {owner}", self.phone);
+        let reply = self.house.call("GET", "admin/readers", &both, Value::Null).await;
         reply.status == 200
     }
 }
@@ -116,6 +122,41 @@ async fn administration_stays_closed_to_everyone_else() {
     let both = format!("{bob}; {}", home.house.owner);
     let elsewhere = home.house.call("POST", "admin/link", &both, link).await;
     assert_eq!(elsewhere.body["code"], "admin_linked_elsewhere");
+}
+
+async fn owns(house: &House, name: &str, cookies: &str) -> bool {
+    let sent = Request::builder()
+        .uri("/api/v2/me/voice/agents")
+        .header(header::COOKIE, cookies)
+        .body(Body::empty())
+        .unwrap();
+    let admitted = access::admit(&house.server, sent, access::Manner::Request)
+        .await
+        .unwrap();
+    let (parts, _) = admitted.into_parts();
+    let reader: String = house
+        .db
+        .query_row("SELECT id FROM library_reader WHERE name=?", [name], |row| row.get(0))
+        .unwrap();
+    crate::api::voice::private::owns(&house.server, &parts, &reader)
+        .await
+        .unwrap_or_else(|_| panic!("{reader}"))
+}
+
+#[tokio::test]
+async fn an_administrator_is_offered_the_owners_voice_after_their_session_has_ended() {
+    let home = linked().await;
+    let bob = home.house.enroll("bob", From::App("phone", "Bob")).await;
+    assert!(owns(&home.house, "ada", &home.phone).await);
+    assert!(!owns(&home.house, "bob", &bob).await);
+    assert!(owns(&home.house, "bob", &format!("{bob}; {}", home.house.owner)).await);
+
+    let turn_on = json!({ "on": true, "agreed": "any" });
+    let refused = home
+        .house
+        .call("PUT", "admin/voice/owner/any", &home.phone, turn_on)
+        .await;
+    assert_eq!(refused.body["code"], "owner_required", "being offered it opens nothing");
 }
 
 #[tokio::test]
@@ -238,7 +279,13 @@ async fn a_trusted_phone_approves_a_new_one() {
         .await;
     assert_eq!(again.body["code"], "admin_approval_expired");
     let (_, owner, _) = home.open(&second, secret).await;
-    assert!(home.administers(&owner).await);
+    let here = format!("{second}; {owner}");
+    let reply = home.house.call("GET", "admin/readers", &here, Value::Null).await;
+    assert_eq!(reply.status, 200);
+    assert!(
+        !home.administers(&owner).await,
+        "it opens nothing on the phone that approved it"
+    );
 }
 
 #[tokio::test]
@@ -296,6 +343,33 @@ async fn signing_the_phone_out_closes_administration_on_it() {
     assert_eq!(ended.status, 204);
     assert!(!home.administers(&owner).await);
     assert_eq!(home.house.count("SELECT count(*) FROM admin_trusted_device"), 0);
+}
+
+#[tokio::test]
+async fn open_administration_counts_only_with_the_sign_in_that_opened_it() {
+    let home = linked().await;
+    let (_, owner, _) = home.open(&home.phone, home.secret()).await;
+    assert!(home.administers(&owner).await);
+    let bob = home.house.enroll("bob", From::App("phone", "Bob")).await;
+    let second = home.house.sign_in("ada", SECOND, "").await;
+    let tv = home.phone.replace("wordperch-reader", "wordperch-display");
+    for other in [
+        String::new(),
+        format!("{bob}; "),
+        format!("{second}; "),
+        format!("{tv}; "),
+    ] {
+        for path in ["admin/readers", "admin/backups", "admin/plugins"] {
+            let reply = home
+                .house
+                .call("GET", path, &format!("{other}{owner}"), Value::Null)
+                .await;
+            assert_eq!((reply.status, &reply.body["code"]), (403, &json!("owner_required")));
+        }
+    }
+    let ended = format!("UPDATE admin_session SET expiry={}", now());
+    home.house.db.execute_batch(&ended).unwrap();
+    assert!(!home.administers(&owner).await, "an hour later");
 }
 
 #[tokio::test]

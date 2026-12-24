@@ -16,7 +16,7 @@ class WpGlyph extends Icon {
   @override
   Widget build(BuildContext context) {
     final symbol = symbols[icon];
-    final tint = color == null ? null : Tones.of(context).resolve(color!);
+    final tint = color == null ? null : Tones.paint(context, color!);
     if (symbol == null) {
       return Icon(
         icon,

@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import signal
 
+from kavita_contract import PASSPHRASE
 from intelligence_demo import STORY, fixture_server, sample_publication, stop, synthetic_reading, wait_for_server
 
 
@@ -50,14 +51,14 @@ def reading_server(*, publication=None, owner=False, separate_libraries=False,
             wp.interrupt = interrupt
             wait_for_server(wp, process)
             _, owner_session = wp.request("setup/claim", body=dict(code=claim, name="Synthetic"), status=201)
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.join("reader")
             book = synthetic_reading(tmp / "db", in_context=True, prepare_only=publication is not None,
                                      open_book=lambda b: wp.request(f"books/{b}/prepare", method="POST", session=reader)[0])
             if setup_data is not None:
                 setup_data(tmp / "db" / "wordperch.sqlite3", book)
             # For tools that drive the prepared server from outside (tests/integration/serve.py).
             wp.state, wp.env, wp.server, wp.process = tmp, env, server, process
-            wp.owner_session, wp.reader_session = owner_session, reader
+            wp.owner_session, wp.reader_session, wp.library = owner_session, reader, books
             yield (wp, book, owner_session) if owner else (wp, book)
         finally:
             stop(process)
@@ -72,7 +73,8 @@ def run():
         with reading_server() as (wp, book):
             # Flutter's own test runner: the reader's data code uses Flutter, which plain Dart can't load.
             subprocess.run(["flutter", "test", "--no-pub", "tool/contract_probe.dart"], cwd=root / "apps/flutter", check=True,
-                           timeout=240, env={**env, "WORDPERCH_PROBE_SERVER": wp.origin, "WORDPERCH_PROBE_BOOK": book})
+                           timeout=240, env={**env, "WORDPERCH_PROBE_SERVER": wp.origin, "WORDPERCH_PROBE_BOOK": book,
+                                         "WORDPERCH_PROBE_PASSWORD": PASSPHRASE})
         subprocess.run(["dart", "run", "tool/wire_check.dart", str(log)], cwd=root / "apps/flutter", check=True,
                        timeout=120)
 

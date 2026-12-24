@@ -51,7 +51,7 @@ def verify(engine, width, height):
                 row("Send a test").click()
             assert checked.value.json()["state"] == "delivered"
             assert toggle()
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.sign_in()
             reference = wp.request(f"books/{book}/notes", session=reader)[0]["notes"][0]
             note = {k: reference[k] for k in ("href", "start", "end", "quote", "chapter")}
             note.update(id=str(uuid4()), body="A note from the waiting list.")

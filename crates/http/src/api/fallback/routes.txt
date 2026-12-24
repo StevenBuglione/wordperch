@@ -65,6 +65,8 @@ health
               (method:GET) *
               (method:PUT) *
               (method:DELETE) *
+            role
+              (method:PUT) *
             sign-in
               (method:PUT) *
               oidc
@@ -302,6 +304,10 @@ health
         methods
           (method:GET) *
       me
+        account
+          (method:POST) *
+        password
+          (method:POST) *
         diagnostics
           (method:GET) *
           (method:DELETE) *

@@ -523,7 +523,11 @@ fn voice_is_for_the_owner_alone_and_has_the_chats_tools_and_limits() {
         url: "http://10.88.0.2:8090/mcp",
         token: "wpt_contract-stand-in",
     };
-    let files = spec.terminal.unwrap().talking(&usual, tools, "Be brief.").unwrap();
+    let files = spec
+        .terminal
+        .unwrap()
+        .talking(&usual, tools, None, "Be brief.")
+        .unwrap();
     let read = |path: &str| {
         let found = files.iter().find(|(name, _)| name == path).unwrap();
         serde_json::from_str::<Value>(&found.1).unwrap()

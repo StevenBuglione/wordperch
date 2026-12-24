@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/word_lookup.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
+import '../ui/clear_top.dart';
 import 'chapter_scroll.dart';
 import 'chapter_surface.dart';
 import 'chat/phone_passage.dart';
@@ -19,7 +20,6 @@ import 'page_heading.dart';
 import 'page_layout.dart';
 import 'page_room.dart';
 import 'page_turn.dart';
-import 'passage_lift.dart';
 import 'passage_tools.dart';
 import 'player_pull.dart';
 import 'reading_session.dart';
@@ -71,7 +71,24 @@ class _PageBody extends State<PageBody> {
   }
 
   GlobalKey _tail = GlobalKey();
-  TextSelection? selection;
+  TextSelection? _selection;
+  TextSelection? get selection => _selection;
+  set selection(TextSelection? value) {
+    _selection = value;
+    widget.reader.openOver.show(
+      this,
+      open: value != null && !value.isCollapsed,
+      close: letGo,
+    );
+  }
+
+  void letGo() {
+    FocusManager.instance.primaryFocus?.unfocus(
+      disposition: UnfocusDisposition.previouslyFocusedChild,
+    );
+    setState(() => selection = null);
+  }
+
   (String, int, int)? selectedPage;
   Timer? _visible, _pendingTap;
   double? tapX;
@@ -140,6 +157,7 @@ class _PageBody extends State<PageBody> {
   void dispose() {
     _pendingTap?.cancel();
     _visible?.cancel();
+    widget.reader.openOver.forget(this);
     super.dispose();
   }
 
@@ -148,13 +166,6 @@ class _PageBody extends State<PageBody> {
     final r = widget.reader, d = displayOf(context);
     final look = r.look, ink = PageTone.of(r).palette(context).ink;
     final question = PhoneQuestionSlot.passageOf(context, r.href, r.text);
-    final window = PhoneQuestionSlot.windowOf(context);
-    final passage = window == null || question == null
-        ? null
-        : PassageWindow(
-            window.level,
-            window.height - pageHeadingHeight(context),
-          );
     final format = PageFormat(context, r);
     final continuous = format.continuous, columns = format.columns;
     final gutter = format.gutter;
@@ -289,10 +300,10 @@ class _PageBody extends State<PageBody> {
                   if (widget.highlight != null)
                     (
                       existing == null
-                          ? 'Highlight'
+                          ? context.words.readerOriginalHighlight
                           : existing.body.trim().isEmpty
-                          ? 'Highlighted'
-                          : 'Your note',
+                          ? context.words.readerHighlightedHere
+                          : context.words.readerYourNote,
                       Icons.border_color_outlined,
                       () => widget.highlight!(range),
                     ),
@@ -304,15 +315,21 @@ class _PageBody extends State<PageBody> {
                     ),
                   if (widget.ask != null && words != null) ...[
                     (
-                      'Ask about selection',
+                      kIsWeb
+                          ? context.words.readerAskSelection
+                          : context.words.aiFeatureAsk,
                       Icons.chat_bubble_outline,
                       () => ask(false),
                     ),
-                    ('Explain', Icons.lightbulb_outline, () => ask(true)),
+                    (
+                      context.words.aiFeatureExplain,
+                      Icons.lightbulb_outline,
+                      () => ask(true),
+                    ),
                   ],
                   if (picked(value) case final PickedWord word)
                     (
-                      'Look up',
+                      context.words.clientLookUp,
                       Icons.menu_book_outlined,
                       () => widget.lookup!(word),
                     ),
@@ -489,7 +506,6 @@ class _PageBody extends State<PageBody> {
                       },
                       key: ValueKey((r.href, current)),
                       room: room,
-                      passage: passage,
                       selection: question,
                       showContext:
                           d.mobile &&
@@ -518,7 +534,13 @@ class _PageBody extends State<PageBody> {
                           : null,
                     )
                   : spread();
-              Widget pageSurface = surface;
+              Widget pageSurface = continuous
+                  ? ClearTop(
+                      enabled: room != null,
+                      clock: above - pageHeadingHeight(context),
+                      child: surface,
+                    )
+                  : surface;
               if (!continuous && page.end == r.text.length) {
                 pageSurface = SingleChildScrollView(
                   key: ValueKey((r.href, page.start)),
@@ -539,18 +561,7 @@ class _PageBody extends State<PageBody> {
                   pageSurface = PageFade(
                     key: ValueKey((r.href, current)),
                     start: page.start,
-                    child: PassageLift(
-                      passage,
-                      passage == null || question == null
-                          ? 0
-                          : passage.pageLift(
-                              current,
-                              page.start,
-                              page.end,
-                              question,
-                            ),
-                      pageSurface,
-                    ),
+                    child: pageSurface,
                   );
                 }
                 final canSwipe = !continuous && selection?.isCollapsed != false;
@@ -588,10 +599,7 @@ class _PageBody extends State<PageBody> {
                                   height,
                                 )
                               : Alignment.bottomCenter,
-                          child: PassageTools(tools, ink, () {
-                            FocusManager.instance.primaryFocus?.unfocus();
-                            setState(() => selection = null);
-                          }),
+                          child: PassageTools(tools, ink, letGo),
                         ),
                       )
                     else if (selected != null && !selected.isCollapsed)

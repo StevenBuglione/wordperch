@@ -12,9 +12,7 @@ class ProgramTones {
     : good = tones == Tones.paper
           ? const Color(0xff1f7a35)
           : const Color(0xff30d158),
-      bad = tones == Tones.paper
-          ? const Color(0xffc0271f)
-          : const Color(0xffff6961),
+      bad = tones.danger,
       warn = tones == Tones.paper ? const Color(0xff8f5300) : tones.notice;
   final Color good, bad, warn;
 }
