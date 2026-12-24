@@ -54,6 +54,7 @@ pub(crate) struct State {
     backups: backups::Backups,
     destination: String,
     folders: Vec<TestFolder>,
+    open: Rc<()>,
     progress: BTreeMap<String, Progress>,
     records: records::Lists,
 }
@@ -139,6 +140,7 @@ impl<P: Plugin + Default> TestHost<P> {
             backups: backups::Backups::default(),
             destination: String::new(),
             folders: Vec::new(),
+            open: Rc::default(),
             progress: BTreeMap::new(),
             records: records::Lists::new(),
         };

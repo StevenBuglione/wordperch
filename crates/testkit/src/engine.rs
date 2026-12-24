@@ -28,8 +28,16 @@ impl Request {
     }
 }
 
+pub const ANY_IMAGE: &str = "*";
+
 #[derive(Default)]
 struct Programs(BTreeMap<String, Arc<dyn Program>>);
+
+impl Programs {
+    fn of(&self, image: &str) -> Option<Arc<dyn Program>> {
+        self.0.get(image).or_else(|| self.0.get(ANY_IMAGE)).cloned()
+    }
+}
 
 impl std::fmt::Debug for Programs {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

@@ -153,7 +153,7 @@ fn begin(state: &mut State, id: &str, spec: &Value) {
         .queues
         .get_mut(&image)
         .and_then(std::collections::VecDeque::pop_front);
-    let program = state.programs.0.get(&image).cloned();
+    let program = state.programs.of(&image);
     let assigned = queued
         .or_else(|| program.and_then(|p| p.start(spec)))
         .unwrap_or_else(|| state.scripts.get(&image).cloned().unwrap_or_default());

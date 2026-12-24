@@ -7,6 +7,7 @@ use super::voice::{MODEL_SETTING, VoiceSpec};
 
 pub const SERVICE: &str = "network:service";
 pub const FOLDERS: &str = "folders:read";
+pub const MOST_FILES_OPEN: usize = 8;
 const TEXT: &str = "text:read";
 pub const SINCE_MINOR: i32 = 1;
 const PROGRAM_FILES_SINCE: i32 = 2;

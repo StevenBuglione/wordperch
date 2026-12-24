@@ -119,6 +119,10 @@ impl Updating {
         stopped.problem()
     }
 
+    pub(in crate::api::marketplace) fn last_problem(&self, program: &str) -> Option<String> {
+        self.held().by_program.get(program)?.problem()
+    }
+
     pub(super) fn problem_of(&self, program: &str, row: &Row) -> Option<String> {
         let held = self.held();
         let stopped = held.by_program.get(program).filter(|one| one.of == row.key())?;
