@@ -111,7 +111,7 @@ class _GrowingMenuState extends State<GrowingMenu> {
   Rect _button(Size size) {
     const seed = UiSize.iconButton;
     final button = widget.start.button;
-    if (button.longestSide <= 2.5 * seed) return button;
+    if (MenuSource.fits(button.size)) return button;
     final half = math.min(seed, button.shortestSide) / 2;
     final inner = button.deflate(half);
     final middle = size.center(Offset.zero);

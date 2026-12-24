@@ -44,7 +44,7 @@ abstract interface class MenuSource {
   static MenuSource? of(BuildContext trigger) {
     final above = trigger.findAncestorStateOfType<_GlassSurfaceState>();
     if (above != null) return above._small ? above : null;
-    if (!_fits(trigger.size)) return null;
+    if (!fits(trigger.size)) return null;
     _GlassSurfaceState? found;
     void look(Element element) {
       if (found != null) return;
@@ -59,8 +59,8 @@ abstract interface class MenuSource {
     return found != null && found!._small ? found : null;
   }
 
-  static bool _fits(Size? size) =>
-      size != null && size.shortestSide <= 64 && size.longestSide <= 110;
+  static bool fits(Size? size) =>
+      size != null && size.shortestSide <= 64 && size.longestSide <= 132;
 }
 
 class _GlassSurfaceState extends State<GlassSurface>
@@ -72,7 +72,7 @@ class _GlassSurfaceState extends State<GlassSurface>
   MenuGrowth? _menu;
   bool _glass = false;
 
-  bool get _small => _glass && MenuSource._fits(context.size);
+  bool get _small => _glass && MenuSource.fits(context.size);
 
   @override
   Rect placeIn(RenderBox overlay) {

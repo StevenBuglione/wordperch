@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/phone_book_panel.dart';
 import 'package:wordperch_playground/ui/glass_pane.dart';
 import 'package:wordperch_playground/ui/growing_glass.dart';
 
@@ -106,6 +107,17 @@ void main() {
       route.navigator!.removeRoute(route);
       await tour.settle();
       expect(left(), 1);
+    });
+  });
+
+  testWidgets('joined buttons turn into the menu together', (tester) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.visit(['book', 'test']);
+      final pill = tester.getRect(find.byType(PhoneBookTools));
+      await tour.tap('Book actions');
+      final open = tester.getRect(find.byType(GrowingGlass));
+      expect(open.top, closeTo(pill.top, 1));
+      expect(open.right, closeTo(pill.right, 1));
     });
   });
 
