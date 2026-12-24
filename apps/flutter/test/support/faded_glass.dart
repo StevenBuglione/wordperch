@@ -32,6 +32,57 @@ bool _fades(Element element) => switch (element.widget) {
   _ => false,
 };
 
+bool _fadesAlone(Element element) {
+  final made = madeIn(element.widget);
+  return made != null && !made.startsWith('lib/ui/glass_surface.dart');
+}
+
+bool _shaded(Widget widget) => switch (widget) {
+  DecoratedBox(decoration: BoxDecoration(:final boxShadow?)) => boxShadow.any(
+    (shadow) => shadow.color.a > 0,
+  ),
+  PhysicalModel(:final elevation, :final shadowColor) ||
+  PhysicalShape(
+    :final elevation,
+    :final shadowColor,
+  ) => elevation > 0 && shadowColor.a > 0,
+  _ => false,
+};
+
+bool _dims(Widget widget) => switch (widget) {
+  ColoredBox(:final color) ||
+  DecoratedBox(
+    decoration: BoxDecoration(
+      :final color?,
+      borderRadius: null,
+      shape: BoxShape.rectangle,
+    ),
+  ) => color.a > 0 && color.a < 1,
+  _ => false,
+};
+
+bool _clips(Widget widget) =>
+    widget is ClipRRect ||
+    widget is ClipRSuperellipse ||
+    widget is ClipPath ||
+    widget is ClipOval;
+
+Rect? _placed(Element element) {
+  final box = element.findRenderObject();
+  if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+  final place = MatrixUtils.transformRect(
+    box.getTransformTo(null),
+    Offset.zero & box.size,
+  );
+  return place.isFinite && !place.isEmpty ? place : null;
+}
+
+bool _lidOver(Rect lid, Rect box) =>
+    lid.inflate(1).contains(box.topLeft) &&
+    lid.inflate(1).contains(box.bottomRight) &&
+    lid.width < box.width + 24 &&
+    lid.height < box.height + 24;
+
 bool _covers(Element element) => switch (element.widget) {
   Scaffold(:final backgroundColor) =>
     (backgroundColor ?? Theme.of(element).scaffoldBackgroundColor).a == 1,
@@ -85,10 +136,25 @@ void _besides(Element faded, Element element, Set<String> found) {
 
 Set<String> fadedGlass(WidgetTester tester) {
   final found = <String>{};
-  void look(Element element, Element? fade) {
+  final shaded = <(Rect, Element)>[];
+  void look(Element element, Element? fade, Rect? clip) {
     final widget = element.widget;
     if (widget is GlassPane && fade != null) {
       found.add('${madeAt(fade)} fades ${madeAt(element)}');
+    }
+    if (_shaded(widget)) {
+      if (fade != null && _fadesAlone(fade)) {
+        found.add('${madeAt(fade)} fades the shadow of ${madeAt(element)}');
+      }
+      if (_placed(element) case final place?) shaded.add((place, element));
+    } else if (_dims(widget)) {
+      final lid = _placed(element);
+      final rounded = lid != null && clip != null && _lidOver(clip, lid);
+      for (final (place, box) in shaded) {
+        if (lid != null && !rounded && _lidOver(lid, place)) {
+          found.add('${madeAt(element)} is a square lid on ${madeAt(box)}');
+        }
+      }
     }
     if (widget is FadedGlass) _besides(element, element, found);
     final under = _covers(element) || _grounded(element)
@@ -96,10 +162,11 @@ Set<String> fadedGlass(WidgetTester tester) {
         : _fades(element)
         ? element
         : fade;
-    element.visitChildren((child) => look(child, under));
+    final inside = _clips(widget) ? _placed(element) : clip;
+    element.visitChildren((child) => look(child, under, inside));
   }
 
-  look(tester.binding.rootElement!, null);
+  look(tester.binding.rootElement!, null, null);
   return found;
 }
 
