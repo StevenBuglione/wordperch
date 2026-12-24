@@ -73,7 +73,7 @@ pub enum Trouble {
     NotKept,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
     pub available: bool,
@@ -86,6 +86,18 @@ pub struct Status {
     pub trouble: Option<Trouble>,
     pub trouble_since: Option<i64>,
     pub signed_in_until: Option<i64>,
+}
+
+impl Debug for Status {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Status")
+            .field("reach", &self.reach)
+            .field("phase", &self.phase)
+            .field("origin", &self.origin)
+            .field("trouble", &self.trouble)
+            .field("signed_in_until", &self.signed_in_until)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Status {

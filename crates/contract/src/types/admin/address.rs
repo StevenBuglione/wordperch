@@ -34,7 +34,7 @@ pub enum AddressPhase {
     Trouble,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ServerAddress {
     #[wire(description = "Whether this installation can make itself a secure address")]
@@ -72,6 +72,17 @@ pub struct ServerAddress {
     pub signed_in_until: Option<i64>,
     #[wire(description = "Whether that is less than 14 days away")]
     pub ends_soon: bool,
+}
+
+impl std::fmt::Debug for ServerAddress {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ServerAddress")
+            .field("reach", &self.reach)
+            .field("phase", &self.phase)
+            .field("origin", &self.origin)
+            .field("problem", &self.problem)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

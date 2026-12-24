@@ -10,7 +10,7 @@ pub struct AgentAsk {
     pub name: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentOffer {
     #[wire(format = "uuid")]
@@ -22,18 +22,36 @@ pub struct AgentOffer {
     pub expires_at: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+impl std::fmt::Debug for AgentOffer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AgentOffer").finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentExchange {
     #[wire(min_length = 43, max_length = 43)]
     pub proof: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+impl std::fmt::Debug for AgentExchange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AgentExchange").finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentCode {
     #[wire(pattern = "^[23456789BCDFGHJKMNPQRSTVWXYZ]{8}$")]
     pub code: String,
+}
+
+impl std::fmt::Debug for AgentCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AgentCode").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -45,11 +63,17 @@ pub struct AgentRequest {
     pub expires_at: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentApproval {
     #[wire(pattern = "^[23456789BCDFGHJKMNPQRSTVWXYZ]{8}$")]
     pub code: String,
     #[wire(minimum = 1, maximum = 90)]
     pub expires_in_days: i64,
+}
+
+impl std::fmt::Debug for AgentApproval {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AgentApproval").finish_non_exhaustive()
+    }
 }

@@ -10,7 +10,7 @@ pub const LONGEST_LINE: usize = 2 << 20;
 pub const LARGEST_STATE: usize = 1 << 20;
 const LONGEST_LINK: usize = 512;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
     pub phase: Phase,
@@ -22,6 +22,17 @@ pub struct Report {
     pub trouble: Option<Trouble>,
     #[serde(default)]
     pub signed_in_until: Option<i64>,
+}
+
+impl fmt::Debug for Report {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Report")
+            .field("phase", &self.phase)
+            .field("origin", &self.origin)
+            .field("trouble", &self.trouble)
+            .field("signed_in_until", &self.signed_in_until)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Report {
@@ -209,5 +220,22 @@ mod tests {
             value: Some("secret".to_owned()),
         };
         assert_eq!(format!("{told:?} {said:?}"), "Work Keep");
+    }
+    #[test]
+    fn printing_how_far_the_address_is_never_shows_the_sign_in_page() {
+        let link = "https://sign-in.test/a/made-up-secret";
+        let report = Report {
+            phase: Phase::SignIn,
+            link: Some(link.to_owned()),
+            origin: None,
+            trouble: None,
+            signed_in_until: None,
+        };
+        let status = Status {
+            phase: Phase::SignIn,
+            link: Some(link.to_owned()),
+            ..Status::default()
+        };
+        assert!(!format!("{report:?} {status:?}").contains("made-up-secret"));
     }
 }
