@@ -85,7 +85,7 @@ class CatchUpOverState extends State<CatchUpOver> {
   }
 
   ({Widget? top, Widget? bottom}) _middles(ReadingSession r, bool leaf) => (
-    top: leaf ? const SizedBox.shrink() : null,
+    top: null,
     bottom: leaf
         ? ReadOnButton(const CatchUpWords().readOn, turn)
         : switch (widget.elsewhere) {

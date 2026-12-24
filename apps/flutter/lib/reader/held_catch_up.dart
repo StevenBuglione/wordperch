@@ -42,6 +42,7 @@ class _CatchUpChoiceState extends State<CatchUpChoice> {
             WpGlyph(
               Icons.history,
               size: MenuLook.mark * MenuLook.of(context).marks,
+              color: Tones.of(context).ink,
             ),
             Expanded(
               child: Column(
