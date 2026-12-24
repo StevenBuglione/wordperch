@@ -661,6 +661,8 @@ def main():
     # server is then stopped, the state copied while nothing writes to it, and every server started the same way, so
     # their start-up times compare.
     os.environ["WORDPERCH_TEST_SERVER"] = "rust"
+    # The comparison ends before a catalogue is old enough to sync again, so it needs to know when this one was made.
+    prepared_at = int(time.time())
     # The other reader's libraries don't hold the book, so the reader can lend it to them.
     with reading_server(owner=True, separate_libraries=True, catalog=True) as (wp, book, _):
         tmp, env, kavita = wp.state, dict(wp.env), wp.env["WORDPERCH_KAVITA_URL"]
@@ -691,7 +693,7 @@ def main():
             fresh_servers = start(fresh_plans, processes, label="fresh-")
             arg.out.write_text(json.dumps({
                 "servers": servers, "owner_cookie": wp.owner_session, "reader_cookie": wp.reader_session,
-                "book": book, "kavita": kavita, "kavita_accounts": KAVITA_ACCOUNTS,
+                "prepared_at": prepared_at, "book": book, "kavita": kavita, "kavita_accounts": KAVITA_ACCOUNTS,
                 "expired_invitation": lapsed,
                 "fresh": {"servers": fresh_servers, "owner_cookie": fresh_owner},
                 "receivers": receivers.describe(), "plugin_fixtures": plugin_fixtures(),
