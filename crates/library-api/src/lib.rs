@@ -6,6 +6,7 @@ pub mod catalog;
 pub mod contract;
 pub mod copies;
 pub mod events;
+pub mod fitting;
 pub mod fonts;
 pub mod highlights;
 pub mod home;
