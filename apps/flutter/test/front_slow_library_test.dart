@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'support/front_library.dart';
@@ -132,6 +135,35 @@ void main() {
       await _later(tester, tour, 11);
       expect(find.text('North is slow to answer'), findsNothing);
     });
+  });
+
+  testWidgets('Library and Search say they are loading after two seconds', (
+    tester,
+  ) async {
+    for (final tab in ['Library', 'Search']) {
+      final waiting = Completer<http.Response>();
+      final server = FrontServer(FrontServer.shelf(4));
+      await PhoneTour.run(
+        tester,
+        screen: const Size(402, 874),
+        replies: {'books': () => waiting.future, '*': server.call},
+        (tour) async {
+          await tour.tap(tab);
+          await _later(tester, tour, 2);
+          expect(
+            find.text('Loading your books').hitTestable(),
+            findsOneWidget,
+            reason: tab,
+          );
+          waiting.complete(
+            server.call(http.Request('GET', Uri.parse('/api/v2/books')))!,
+          );
+          await tour.settle();
+          expect(find.text('Loading your books'), findsNothing, reason: tab);
+          expect(find.text('Tide 3').hitTestable(), findsWidgets, reason: tab);
+        },
+      );
+    }
   });
 
   testWidgets('books already shown stay when their library goes silent', (

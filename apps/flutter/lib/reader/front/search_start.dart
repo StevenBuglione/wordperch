@@ -12,6 +12,7 @@ import '../../ui/glass_menu.dart';
 import '../../ui/whole_words.dart';
 import '../collection_page.dart';
 import '../i18n/language.dart';
+import '../library_notice.dart';
 import '../library_session.dart';
 import '../looks_again.dart';
 import '../shelves.dart';
@@ -154,7 +155,10 @@ class _SearchStartState extends State<SearchStart> {
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (arriving case final late?) LateLine(late),
+          if (arriving case final late?)
+            LateLine(late)
+          else if (found == null)
+            const LateWords(LateLine(Arrival.loading)),
           if (widget.finds.items case final recent when recent.isNotEmpty) ...[
             FrontHeading(words.libraryRecent),
             _Recents(
