@@ -3,7 +3,7 @@ from contextlib import ExitStack
 import re
 from urllib.parse import urlsplit
 
-from browser import expect, sync_playwright
+from browser import BrowserTimeout, expect, sync_playwright
 
 from flutter_contract import reading_server
 from kavita_contract import PASSPHRASE
@@ -96,10 +96,17 @@ def sign_out(page):
     account = page.get_by_role("button", name=re.compile(r"^Account (?!\d+ new$)"))
     # The menu or sheet is still arriving when this is called. Wait for whichever way out this layout offers.
     expect(account.or_(button(page, "Sign out")).first).to_be_visible()
+    if not account.count():
+        try:
+            button(page, "Sign out").click(timeout=3000)
+        except BrowserTimeout:
+            # That button was on a page that was leaving, so Settings and its account row are here now.
+            expect(account.first).to_be_visible()
     if account.count():
         account.first.click()
         page.wait_for_timeout(350)
-    click(page, "Sign out")
+        button(page, "Sign out").click()
+    page.wait_for_timeout(350)
     if page.viewport_size["width"] < 600:
         page.get_by_role("button", name="Sign out", exact=True).last.click()
         page.wait_for_timeout(350)

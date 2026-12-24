@@ -75,8 +75,8 @@ def verify(browser, comic=False):
             with page.expect_response(lambda r: r.request.method == "PUT" and r.url.endswith("/progress")) as saved:
                 click(page, "Try again")
             assert saved.value.ok
-            checkpoint = saved.value.json()
-            assert checkpoint["revision"] > 0
+            # WebKit doesn't keep this answer's body, so ask the server what it holds.
+            assert wp.request(saved.value.url.split("/api/v2/")[1], session=wp.reader_session)[0]["revision"] > 0
             page.wait_for_function(f"() => {SAVED}?.placeUnsent === false")
             # Only the static shell can enter Cache Storage, never book or API data.
             cached = page.evaluate('''async () => {

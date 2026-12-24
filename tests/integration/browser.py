@@ -11,7 +11,7 @@ import sys
 
 try:
     from playwright.async_api import async_playwright as _async_playwright, expect as async_expect
-    from playwright.sync_api import expect, sync_playwright as _sync_playwright
+    from playwright.sync_api import TimeoutError as BrowserTimeout, expect, sync_playwright as _sync_playwright
 except ModuleNotFoundError as missing:
     absent = missing
 
@@ -20,8 +20,9 @@ except ModuleNotFoundError as missing:
 
     _async_playwright = _sync_playwright
     expect = async_expect = None
+    BrowserTimeout = TimeoutError
 
-__all__ = ["async_expect", "async_playwright", "expect", "sync_playwright"]
+__all__ = ["BrowserTimeout", "async_expect", "async_playwright", "expect", "sync_playwright"]
 
 PROGRAMS = {"chromium": "CHROME_BIN", "webkit": "WEBKIT_BIN", "firefox": "FIREFOX_BIN"}
 # Only V8 has Intl.v8BreakIterator and only Gecko has mozInnerScreenX. A user agent can be set to anything.
