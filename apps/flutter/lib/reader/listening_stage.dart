@@ -17,6 +17,7 @@ import 'live/clear.dart';
 import 'mode_transition.dart';
 import 'music/dock.dart';
 import 'music/picker.dart';
+import 'page_room.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
 import 'xray.dart';
@@ -101,7 +102,7 @@ class _ListeningStage extends State<ListeningStage> {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), p = widget.player, w = context.words;
-    final ink = Tones.of(context).ink;
+    final ink = Tones.of(context).ink, cornered = pageMeetsEdges(context);
     return LayoutBuilder(
       builder: (context, b) {
         final h = b.maxHeight, width = b.maxWidth;
@@ -122,7 +123,7 @@ class _ListeningStage extends State<ListeningStage> {
             p,
             lift: lift,
             title: widget.book.title,
-            more: tools,
+            more: cornered ? null : tools,
             bookmark: widget.bookmark,
             contents: widget.dock.contents,
             short: short && !landscape,
@@ -228,35 +229,38 @@ class _ListeningStage extends State<ListeningStage> {
                 body: body,
                 index: widget.index,
                 horizontal: layout.horizontal,
+                foot: layout.foot,
                 top: layout.top(question != null),
               ),
             ),
-            if (question case final bar?)
+            if (question case final bar? when !cornered)
               Positioned(
                 left: 12,
                 width: (width - 132) / 2,
                 top: 0,
                 child: ModeArrival.reveal(context, bar),
               ),
-            Align(
-              alignment: Alignment.topCenter,
-              child: Semantics(
-                container: true,
-                child: Press(
-                  w.studyMinimize,
-                  widget.minimize,
-                  SizedBox(
-                    width: 100,
-                    height: 44,
-                    child: Center(
-                      child: ArrivingGrip(
-                        route: route,
-                        child: Container(
-                          width: 60,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: ink.withValues(alpha: .42),
-                            borderRadius: BorderRadius.circular(9),
+            if (!cornered)
+              Align(
+                alignment: Alignment.topCenter,
+                child: Semantics(
+                  container: true,
+                  child: Press(
+                    w.studyMinimize,
+                    widget.minimize,
+                    SizedBox(
+                      width: 100,
+                      height: 44,
+                      child: Center(
+                        child: ArrivingGrip(
+                          route: route,
+                          child: Container(
+                            width: 60,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: ink.withValues(alpha: .42),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
                           ),
                         ),
                       ),
@@ -264,7 +268,6 @@ class _ListeningStage extends State<ListeningStage> {
                   ),
                 ),
               ),
-            ),
           ],
         );
       },

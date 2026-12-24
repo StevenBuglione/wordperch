@@ -3579,6 +3579,7 @@ class ReaderStrings {
   String get readerBookmarkRestoreFailed => _language == 'es' ? "No se pudo restaurar el marcador." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ ŕéšţöŕé ţĥé ƀööķɱåŕķ. ŏñé ţŵŏ ţ⟧" : "Couldn’t restore the bookmark.";
   String get readerBookmarks => _language == 'es' ? "Marcadores" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķš ŏñé⟧" : "Bookmarks";
   String readerBookmarksCount(Object? v1) => _language == 'es' ? "Marcadores ($v1)" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķš ($v1) ŏñé⟧" : "Bookmarks ($v1)";
+  String get readerBookmarksHighlights => _language == 'es' ? "Marcadores y subrayados" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķš & ĥîĝĥļîĝĥţš ŏñé ţŵŏ⟧" : "Bookmarks & highlights";
   String get readerBrighter => _language == 'es' ? "Más brillante" : kDebugMode && _language == 'en-XA' ? "⟦Ɓŕîĝĥţéŕ ŏñ⟧" : "Brighter";
   String get readerBrightness => _language == 'es' ? "Brillo" : kDebugMode && _language == 'en-XA' ? "⟦Ɓŕîĝĥţñéšš ŏñé⟧" : "Brightness";
   String get readerBrightnessDevice => _language == 'es' ? "Dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Đéʋîçé ŏñ⟧" : "Device";
@@ -3670,6 +3671,7 @@ class ReaderStrings {
   String get readerFirstLetterLarge => _language == 'es' ? "Grande" : kDebugMode && _language == 'en-XA' ? "⟦Ļåŕĝé ŏñ⟧" : "Large";
   String get readerFirstLetterPlain => _language == 'es' ? "Normal" : kDebugMode && _language == 'en-XA' ? "⟦Þļåîñ ŏñ⟧" : "Plain";
   String get readerFocus => _language == 'es' ? "Enfoque" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöçûš ŏñ⟧" : "Focus";
+  String get readerFocusFirstTime => _language == 'es' ? "Toca para empezar. Desliza para volver atrás." : kDebugMode && _language == 'en-XA' ? "⟦Ţåþ ţö šţåŕţ. Šŵîþé ţö ĝö ƀåçķ. ŏñé ţŵŏ ţ⟧" : "Tap to start. Swipe to go back.";
   String get readerGesturesCanceled => _language == 'es' ? "Cancelado" : kDebugMode && _language == 'en-XA' ? "⟦Çåñçéļéđ ŏñ⟧" : "Canceled";
   String get readerGesturesOriginalPosition => _language == 'es' ? "Posición original" : kDebugMode && _language == 'en-XA' ? "⟦Öŕîĝîñåļ þöšîţîöñ ŏñé ţ⟧" : "Original position";
   String get readerGesturesPlaybackSpeed => _language == 'es' ? "Velocidad de reproducción" : kDebugMode && _language == 'en-XA' ? "⟦Þļåýƀåçķ šþééđ ŏñé⟧" : "Playback speed";
@@ -3743,6 +3745,7 @@ class ReaderStrings {
   String get readerLoadPassageFailed => _language == 'es' ? "No se pudo cargar este pasaje. Pulsa Reproducir para reintentarlo." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ ļöåđ ţĥîš þåššåĝé. Þŕéšš Þļåý ţö ŕéţŕý. ŏñé ţŵŏ ţĥŕéé⟧" : "Couldn’t load this passage. Press Play to retry.";
   String get readerMatchDevice => _language == 'es' ? "Igual que el dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåţçĥ ţĥé đéʋîçé ŏñé ţ⟧" : "Match the device";
   String readerMinutes(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 min" : "$v1 min") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ɱîñ ŏ⟧" : "⟦$v1 ɱîñ ŏ⟧") : (count == 1 ? "$v1 min" : "$v1 min");
+  String readerMinutesLeftInChapter(Object? v1) => _language == 'es' ? "Quedan $v1 min del capítulo" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱîñ ļéƒţ îñ çĥåþţéŕ ŏñé ţŵ⟧" : "$v1 min left in chapter";
   String get readerMore => _language == 'es' ? "Más" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöŕé ŏ⟧" : "More";
   String get readerMoreDisplay => _language == 'es' ? "Más ajustes de visualización" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöŕé đîšþļåý šéţţîñĝš ŏñé ţŵ⟧" : "More display settings";
   String get readerNoBookmarks => _language == 'es' ? "Aún no hay marcadores" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ƀööķɱåŕķš ýéţ ŏñé ţ⟧" : "No bookmarks yet";
@@ -3853,6 +3856,7 @@ class ReaderStrings {
   String get readerThemeNight => _language == 'es' ? "Noche" : kDebugMode && _language == 'en-XA' ? "⟦Ñîĝĥţ ŏñ⟧" : "Night";
   String get readerThemePaper => _language == 'es' ? "Papel" : kDebugMode && _language == 'en-XA' ? "⟦Þåþéŕ ŏñ⟧" : "Paper";
   String get readerThemeSepia => _language == 'es' ? "Sepia" : kDebugMode && _language == 'en-XA' ? "⟦Šéþîå ŏñ⟧" : "Sepia";
+  String get readerThemesSettings => _language == 'es' ? "Temas y ajustes" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéɱéš & Šéţţîñĝš ŏñé ţ⟧" : "Themes & Settings";
   String get readerThisPassage => _language == 'es' ? "Este pasaje" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš þåššåĝé ŏñé⟧" : "This passage";
   String get readerThisSection => _language == 'es' ? "esta sección" : kDebugMode && _language == 'en-XA' ? "⟦ţĥîš šéçţîöñ ŏñé⟧" : "this section";
   String get readerThree => _language == 'es' ? "Tres" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥŕéé ŏñ⟧" : "Three";

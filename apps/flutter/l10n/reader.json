@@ -5630,5 +5630,21 @@
   "adminVoicePlugin": {
     "en": "Live voice through your own service needs its plugin. The address and key are kept.",
     "es": "La voz en directo con tu propio servicio necesita su complemento. La dirección y la clave se conservan."
+  },
+  "readerThemesSettings": {
+    "en": "Themes & Settings",
+    "es": "Temas y ajustes"
+  },
+  "readerBookmarksHighlights": {
+    "en": "Bookmarks & highlights",
+    "es": "Marcadores y subrayados"
+  },
+  "readerMinutesLeftInChapter": {
+    "en": "%1$d min left in chapter",
+    "es": "Quedan %1$d min del capítulo"
+  },
+  "readerFocusFirstTime": {
+    "en": "Tap to start. Swipe to go back.",
+    "es": "Toca para empezar. Desliza para volver atrás."
   }
 }

@@ -1,49 +1,32 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/clear_top.dart';
-import '../ui/faded_glass.dart';
 import '../ui/ground.dart';
 import '../ui/phone_clock.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'dock_scroll.dart';
-import 'focus/progress.dart';
-import 'i18n/language.dart';
-import 'live/clear.dart';
 import 'page_heading.dart';
-import 'page_icons.dart';
 import 'page_room.dart';
-import 'page_timeline.dart';
-import 'page_tone.dart';
 import 'reading_session.dart';
 
 class PhoneReadingPage extends StatefulWidget {
   const PhoneReadingPage({
     required this.r,
-    required this.title,
     required this.shown,
-    required this.back,
-    required this.bookmark,
-    required this.more,
-    required this.dock,
     required this.child,
     this.reveal,
     this.hide,
     super.key,
   });
   final ReadingSession r;
-  final String title;
   final bool shown;
-  final VoidCallback back;
   final VoidCallback? reveal, hide;
-  final Widget bookmark, child;
-  final ValueChanged<BuildContext> more;
-  final Widget Function(Widget progress, {required bool resting}) dock;
+  final Widget child;
 
   @override
   State<PhoneReadingPage> createState() => _PhoneReadingPageState();
@@ -61,13 +44,7 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
     curve: Curves.easeOutCubic,
     reverseCurve: Curves.easeInCubic,
   );
-  static const _oneMore = 44.0 + 8;
   final _scroll = GlobalKey<DockScrollState>();
-  final _bars = FocusNode(
-    debugLabel: 'reading bars',
-    canRequestFocus: false,
-    skipTraversal: true,
-  );
   late final _clock = PhoneClock(() => widget.reveal?.call());
   bool _shown = true;
   Size? _size;
@@ -102,7 +79,6 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
   void _settle() {
     _shown = widget.shown || MediaQuery.accessibleNavigationOf(context);
     _scroll.currentState?.compact.value = !widget.shown;
-    if (!_shown && _bars.hasFocus) _bars.unfocus();
     if (MediaQuery.disableAnimationsOf(context)) {
       _motion.value = _shown ? 1 : 0;
     } else {
@@ -131,7 +107,6 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
     _clock.dispose();
     _level.dispose();
     _motion.dispose();
-    _bars.dispose();
     super.dispose();
   }
 
@@ -143,11 +118,6 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
 
   Widget _page(BuildContext context) {
     final r = widget.r, flowing = !r.look.paged;
-    final safe = MediaQuery.paddingOf(context);
-    final tones = pageControlsTone(
-      context,
-      PageTone.of(r).palette(context).background,
-    );
     final page = GestureDetector(
       excludeFromSemantics: true,
       behavior: HitTestBehavior.opaque,
@@ -166,230 +136,32 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
               PhoneClock.canHide ? _level : kAlwaysCompleteAnimation,
               child: PageRoom.behindBars(context, child: widget.child),
             )
-          : Padding(
-              padding: EdgeInsets.only(
-                top: safe.top + pageHeadingHeight(context),
-                bottom:
-                    safe.bottom +
-                    pageBottomInset(
-                      context,
-                      paged: true,
-                      safeBottom: safe.bottom,
-                    ),
-              ),
-              child: widget.child,
-            ),
+          : _bounded(context),
     );
     return Grounded(
       PlainGround.of(PageTone.of(r).palette(context).background),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          DockScroll(
-            key: _scroll,
-            child: Builder(
-              builder: (context) => flowing
-                  ? DockScroll.of(context).observe(context, page)
-                  : page,
-            ),
-          ),
-          if (showPageProgress(context))
-            IgnorePointer(
-              child: FadedGlass.over(
-                ReverseAnimation(_level),
-                ToneScope(tones, child: _FloatingProgress(r)),
-              ),
-            ),
-          _Reach(
-            open: _shown,
-            child: Focus(
-              focusNode: _bars,
-              onFocusChange: (inside) {
-                if (inside && !_shown) widget.reveal?.call();
-              },
-              child: FadedGlass.over(
-                _level,
-                heardWhenGone: true,
-                ToneScope(
-                  tones,
-                  child: SafeArea(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Align(
-                          alignment: Alignment.topCenter,
-                          child: _Slide(_level, -14, _header(context)),
-                        ),
-                        Align(
-                          alignment: Alignment.bottomCenter,
-                          child: KeepClear(
-                            child: _Slide(
-                              _level,
-                              14,
-                              _dock(context, safe.bottom),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+      child: DockScroll(
+        key: _scroll,
+        child: Builder(
+          builder: (context) =>
+              flowing ? DockScroll.of(context).observe(context, page) : page,
+        ),
       ),
     );
   }
 
-  Widget _header(BuildContext context) {
-    final words = context.words, ink = pageInk(widget.r);
+  Widget _bounded(BuildContext context) {
+    final safe = MediaQuery.paddingOf(context);
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: (pageHeadingHeight(context) - 44) / 2,
+      padding: EdgeInsets.only(
+        top: safe.top + pageHeadingHeight(context),
+        bottom:
+            safe.bottom +
+            pageBottomInset(context, paged: true, safeBottom: safe.bottom),
       ),
-      child: SizedBox(
-        height: 44,
-        child: GlassGroup(
-          child: NavigationToolbar(
-            middleSpacing: 10,
-            leading: GlassSurface(
-              child: pageButton(
-                words.clientCloseBook,
-                PageIcon.chevronLeft,
-                widget.back,
-                tint: ink,
-              ),
-            ),
-            middle: LayoutBuilder(
-              builder: (context, room) => ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: math.max(0, room.maxWidth - _oneMore),
-                ),
-                child: PageTitle(widget.title),
-              ),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                GlassSurface(child: widget.bookmark),
-                gap(8),
-                Builder(
-                  builder: (anchor) => GlassSurface(
-                    child: pageButton(
-                      words.readerChromeMore,
-                      PageIcon.ellipsis,
-                      () => widget.more(anchor),
-                      tint: ink,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      child: widget.child,
     );
   }
-
-  Widget _dock(BuildContext context, double safeBottom) {
-    final r = widget.r, margin = displayOf(context).w < 380 ? 12.0 : 24.0;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(margin, 0, margin, dockMargin(safeBottom)),
-      child: GestureDetector(
-        onVerticalDragEnd: (drag) {
-          if ((drag.primaryVelocity ?? 0) > 125) widget.hide?.call();
-        },
-        child: ProgressControls(
-          r,
-          (toggle, hideInfo) => widget.dock(
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: PageTimeline(
-                r,
-                foreground: pageInk(r),
-                showLabel: showPageProgress(context),
-                docked: true,
-                toggleInfo: toggle,
-                hideInfo: hideInfo,
-              ),
-            ),
-            resting: !_shown,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Slide extends StatelessWidget {
-  const _Slide(this.level, this.away, this.child);
-  final Animation<double> level;
-  final double away;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: level,
-    child: child,
-    builder: (context, child) => Transform.translate(
-      offset: Offset(0, away * (1 - level.value)),
-      child: child,
-    ),
-  );
-}
-
-class _Reach extends SingleChildRenderObjectWidget {
-  const _Reach({required this.open, super.child});
-  final bool open;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderReach(open);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderReach render) =>
-      render.open = open;
-}
-
-class _RenderReach extends RenderProxyBox {
-  _RenderReach(this.open);
-  bool open;
-
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
-      open && super.hitTest(result, position: position);
-}
-
-class _FloatingProgress extends StatelessWidget {
-  const _FloatingProgress(this.r);
-  final ReadingSession r;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Align(
-      alignment: Alignment.bottomCenter,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          0,
-          24,
-          dockMargin(MediaQuery.paddingOf(context).bottom),
-        ),
-        child: GlassSurface(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-            child: text(
-              pageProgressLabel(context, r),
-              13,
-              weight: FontWeight.w500,
-              lines: 1,
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 class PageTitle extends StatelessWidget {

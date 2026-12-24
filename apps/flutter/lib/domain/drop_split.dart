@@ -1,0 +1,45 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+abstract final class DropSplit {
+  static const size = 44.0, apart = 14.0, pitch = size + apart;
+  static const tag = 30.0, beside = 8.0;
+
+  static double melt(double out) => out <= 0 || out >= 1
+      ? 0
+      : math.min(70 * out, 120 * (1 - out)).clamp(0, 44);
+
+  static Offset middle(Offset home, int rank, double out) =>
+      home - Offset(0, pitch * rank * out);
+
+  static Rect drop(
+    Offset home,
+    int rank,
+    double out, {
+    double speed = 0,
+    double swell = 0,
+  }) {
+    final pull = (speed.abs() * .022 * rank).clamp(0.0, .2);
+    final wide = size * (1 + swell);
+    return Rect.fromCenter(
+      center: middle(home, rank, out),
+      width: wide * (1 - pull * .7),
+      height: wide * (1 + pull),
+    );
+  }
+
+  static Rect label(
+    Rect drop,
+    double width,
+    double out, {
+    bool toLeft = false,
+  }) {
+    final shown = out.clamp(0.0, 1.0);
+    final wide = tag + (width - tag) * shown;
+    final near = lerpDouble(-tag, beside, shown)!;
+    final left = toLeft ? drop.left - near - wide : drop.right + near;
+    return Rect.fromLTWH(left, drop.center.dy - tag / 2, wide, tag);
+  }
+
+  static double named(double out) => ((out - .62) / .38).clamp(0.0, 1.0);
+}

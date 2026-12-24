@@ -152,43 +152,17 @@ class PageControls extends StatelessWidget {
     }
   }
 
-  Widget _phone(BuildContext context) {
-    void open(VoidCallback run) {
-      hide();
-      run();
-    }
-
-    final tools = ReadingTools(session, book, r);
-    return PhoneReadingPage(
-      r: r,
-      title: book.title,
-      shown: expanded,
-      reveal: reveal,
-      hide: hide,
-      back: back,
-      bookmark: BookmarkButton(places, r),
-      more: (anchor) => more(context, anchor, hasBookmark: true),
-      dock: (progress, {required resting}) => ReadingDock(
-        r,
-        contents: () => open(contents),
-        display: (_) => open(() => tools.display(context)),
-        xray: session.reader.canAsk
-            ? () => open(() => tools.xray(context))
-            : null,
-        ask: ask == null ? null : () => open(ask!),
-        talk: talk == null ? null : () => open(talk!),
-        close: hide,
-        choosing: reveal,
-        resting: resting,
-        progress: progress,
-      ),
-      child: child,
-    );
-  }
+  Widget _phone() => PhoneReadingPage(
+    r: r,
+    shown: expanded,
+    reveal: reveal,
+    hide: hide,
+    child: child,
+  );
 
   @override
   Widget build(BuildContext context) {
-    if (pageMeetsEdges(context)) return _phone(context);
+    if (pageMeetsEdges(context)) return _phone();
     final d = displayOf(context), words = context.words;
     final settings = StyleScope.of(context)?.settings.chrome;
     final progress = showPageProgress(context);
