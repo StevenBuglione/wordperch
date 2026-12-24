@@ -5,6 +5,7 @@ import 'access_scope.dart';
 import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'growing_menu.dart';
+import 'hold_slide.dart';
 import 'menu_placement.dart';
 import 'menu_pull.dart';
 import 'motion.dart';
@@ -405,11 +406,13 @@ class _PanelState extends State<GlassMenuPanel> {
         covers: widget.source != null,
       ),
       child: phone
-          ? GrowingMenu(
-              widget.animation,
-              start,
-              source: widget.source,
-              child: choices,
+          ? SlideArea(
+              child: GrowingMenu(
+                widget.animation,
+                start,
+                source: widget.source,
+                child: choices,
+              ),
             )
           : GlassMenuReveal(animation, child: choices),
     );
