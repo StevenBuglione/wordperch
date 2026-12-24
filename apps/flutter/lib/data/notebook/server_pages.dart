@@ -98,6 +98,14 @@ class ServerPages implements PagesRemote {
   ];
 
   @override
+  Future<Json> onePage(String book, String operation) => api.get(
+    Operation.putReaderBookOnOnePage,
+    path: {'book': book},
+    reader: reader,
+    body: {'operationId': operation},
+  );
+
+  @override
   Future<Undoing> undo(String change) async {
     final reply = await api.get(
       Operation.undoNotePageChange,

@@ -71,7 +71,7 @@ def verify(engine, width, height):
             with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as saved:
                 click(page, "Save")
             assert saved.value.ok, saved.value.status
-            payload = saved.value.request.post_data_json
+            payload, first = saved.value.request.post_data_json, saved.value.json()["id"]
             assert payload["body"] == text
             assert payload["quote"] and payload["end"] - payload["start"] == len(payload["quote"].encode("utf-16-le")) // 2
             click(page, "#return")
@@ -105,7 +105,7 @@ def verify(engine, width, height):
                 click(page, "Apply 1 change")
             card = created.value.json()
             assert created.value.ok and card["body"].endswith("\n\n#flashcard")
-            assert card["id"] != saved.value.json()["id"]
+            assert card["id"] != first
             assert card["body"].startswith("Who kept the lantern lit?")
             assert card["quote"] == payload["quote"]
             with page.expect_response(lambda r: r.request.method == "DELETE") as removed:

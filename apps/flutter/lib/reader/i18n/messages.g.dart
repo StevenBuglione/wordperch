@@ -3754,6 +3754,15 @@ class ReaderStrings {
   String get pagesUndoneSome => _language == 'es' ? "Restaurado, salvo lo que cambió después." : kDebugMode && _language == 'en-XA' ? "⟦Þûţ ƀåçķ, éхçéþţ ŵĥåţ ŵåš çĥåñĝéđ šîñçé. ŏñé ţŵŏ ţĥŕé⟧" : "Put back, except what was changed since.";
   String get pagesUnread => _language == 'es' ? "Ahora no se puede cargar. Comprueba tu conexión." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš çåñ’ţ ƀé ļöåđéđ ŕîĝĥţ ñöŵ. Çĥéçķ ýöûŕ çöññéçţîöñ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "This can’t be loaded right now. Check your connection.";
   String get pagesUntitled => _language == 'es' ? "Página sin título" : kDebugMode && _language == 'en-XA' ? "⟦Ûñţîţļéđ þåĝé ŏñé⟧" : "Untitled page";
+  String get pagesWhole => _language == 'es' ? "Este libro en una página" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ƀööķ öñ öñé þåĝé ŏñé ţŵ⟧" : "This book on one page";
+  String get pagesWholeAbout => _language == 'es' ? "Qué te pareció, quién y qué importó, y lo que te preguntaste" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ýöû ɱåđé öƒ îţ, ŵĥö åñđ ŵĥåţ ɱåţţéŕéđ, åñđ ŵĥåţ ýöû ŵöñđéŕéđ ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "What you made of it, who and what mattered, and what you wondered";
+  String get pagesWholeAgain => _language == 'es' ? "Ponerla al día" : kDebugMode && _language == 'en-XA' ? "⟦Ɓŕîñĝ îţ ûþ ţö đåţé ŏñé ţŵ⟧" : "Bring it up to date";
+  String get pagesWholeAgainAbout => _language == 'es' ? "Lo que cambiaste a mano se queda." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ýöû çĥåñĝéđ ƀý ĥåñđ šţåýš. ŏñé ţŵŏ ţ⟧" : "What you changed by hand stays.";
+  String get pagesWholeEdit => _language == 'es' ? "Editar" : kDebugMode && _language == 'en-XA' ? "⟦Éđîţ ŏ⟧" : "Edit";
+  String get pagesWholeFailed => _language == 'es' ? "No se pudo hacer la página. Tus notas siguen como estaban." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé þåĝé çöûļđñ’ţ ƀé ɱåđé. Ýöûŕ ñöţéš åŕé åš ţĥéý ŵéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "The page couldn’t be made. Your notes are as they were.";
+  String get pagesWholeMake => _language == 'es' ? "Poner este libro en una página" : kDebugMode && _language == 'en-XA' ? "⟦Þûţ ţĥîš ƀööķ öñ öñé þåĝé ŏñé ţŵŏ⟧" : "Put this book on one page";
+  String get pagesWholeMaking => _language == 'es' ? "Poniendo este libro en una página…" : kDebugMode && _language == 'en-XA' ? "⟦Þûţţîñĝ ţĥîš ƀööķ öñ öñé þåĝé… ŏñé ţŵŏ ţ⟧" : "Putting this book on one page…";
+  String get pagesWholeSources => _language == 'es' ? "De dónde viene" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé ţĥîš çöɱéš ƒŕöɱ ŏñé ţŵ⟧" : "Where this comes from";
   String get pagesWondering => _language == 'es' ? "Sin responder" : kDebugMode && _language == 'en-XA' ? "⟦Šţîļļ ŵöñđéŕîñĝ ŏñé⟧" : "Still wondering";
   String pagesWordColumn(Object? v1) => _language == 'es' ? "Columna $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöļûɱñ $v1 ŏñ⟧" : "Column $v1";
   String get pagesWordLine => _language == 'es' ? "Palabras" : kDebugMode && _language == 'en-XA' ? "⟦Ŵöŕđš ŏñ⟧" : "Words";

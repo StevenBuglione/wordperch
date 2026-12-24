@@ -29,6 +29,12 @@ class FakePages implements PagesRemote {
   }
 
   @override
+  Future<Json> onePage(String book, String operation) async {
+    _reach();
+    return {'id': operation, 'status': 'done'};
+  }
+
+  @override
   Future<Edited> create(PageCard card, String operation) async {
     _reach();
     final page = pages[card.id] ??= NotePage(

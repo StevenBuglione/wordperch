@@ -690,6 +690,7 @@ Practice uses a temporary list. Again puts a prompt at the end. Only the separat
 - Check the Notebook list and split preview with `tests/integration/flutter_home.py --notebook --screens <new-directory>` on the local browser build.
 - Run `tests/integration/flutter_notebook.py` on the isolated Flutter distribution to check pin persistence, passage offsets, an exact tag, a single note write, a local proposal, explicit acceptance and undo in Chromium and WebKit.
 - Run `tests/integration/flutter_notes_tab.py` on the same distribution for the phone's Notes tab: a new page, a lost connection, an edit from elsewhere, delete, undo and the journal.
+- Run `tests/integration/flutter_notebook_whole.py` on the same distribution for a finished book on one page: a novel and a book of ideas, the offer in the journal, an edit by hand, a line's sources and the passage behind it.
 - Run `test/notebook_workflows_test.dart`, `test/notebook_connected_test.dart` and `test/note_facts_test.dart` for the twelve layouts, AppFlowy and accessible editing, rotation, shortcuts and data rules.
 - Run `test/note_proposal_test.dart` and `test/note_proposal_ui_test.dart` for selection, rejection, interruption, conflicts, lost responses and revision-aware undo.
 

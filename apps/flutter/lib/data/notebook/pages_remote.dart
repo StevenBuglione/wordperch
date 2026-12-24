@@ -25,4 +25,5 @@ abstract interface class PagesRemote {
   Future<String> delete(String page);
   Future<List<PastChange>> history(String page);
   Future<Undoing> undo(String change);
+  Future<Json> onePage(String book, String operation);
 }

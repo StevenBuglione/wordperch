@@ -11,6 +11,7 @@ import '../../../domain/notebook/editing.dart';
 import '../../../domain/notebook/marks.dart';
 import '../../../domain/notebook/note_page.dart';
 import '../../../domain/notebook/steps.dart';
+import '../../../domain/notebook/whole_book.dart';
 import '../../../domain/notebook_visuals/spoken_words.dart';
 import '../../../kit.dart';
 import '../../../ui/clear_top.dart';
@@ -34,6 +35,7 @@ import 'page_picker.dart';
 import 'quote_picker.dart';
 import 'talk.dart';
 import 'tools.dart';
+import 'whole.dart';
 import 'words_sheet.dart';
 
 enum _Move {
@@ -66,7 +68,9 @@ Future<void> openNotePage(
   if (steps.isNotEmpty) writer.act(steps);
   final deleted = await showPage<String>(
     context,
-    NotePageView(doors, writer),
+    id == null
+        ? NotePageView(doors, writer)
+        : Builder(builder: (context) => _door(context, doors, writer)),
     allowSnapshotting: false,
   ).whenComplete(() => desk.close(writer));
   if (deleted == null || !context.mounted) return;
@@ -80,6 +84,28 @@ Future<void> openNotePage(
           if (context.mounted) _tellUndone(context, result);
         }),
       ),
+    ),
+  );
+}
+
+Widget _door(BuildContext context, NotesDoors doors, PageWriter writer) {
+  Future<void> edit() async {
+    final deleted = await showPage<String>(
+      context,
+      NotePageView(doors, writer),
+      allowSnapshotting: false,
+    );
+    if (deleted != null && context.mounted) Navigator.of(context).pop(deleted);
+  }
+
+  return NotePageDoor(
+    writer,
+    page: (_) => NotePageView(doors, writer),
+    whole: (_) => WholeBookView(
+      doors,
+      writer,
+      edit: () => unawaited(edit()),
+      open: (page) => unawaited(openNotePage(context, doors, id: page)),
     ),
   );
 }
@@ -1190,7 +1216,10 @@ class NotePageViewState extends State<NotePageView>
                       LineKind.picture || LineKind.divider => 10,
                       _ => _Grip.room,
                     }, 6),
-              child: line,
+              child: switch (WholeBook.about(held)) {
+                final about? => _about(look, about.names, about.chapter, line),
+                null => line,
+              },
             ),
             if (writing)
               PositionedDirectional(
@@ -1250,6 +1279,22 @@ class NotePageViewState extends State<NotePageView>
           : ReorderableDelayedDragStartListener(index: index, child: acting),
     );
   }
+
+  Widget _about(PageLook look, List<String> names, int? chapter, Widget line) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            [
+              ...names,
+              if (chapter != null) context.words.liveChapter(chapter),
+            ].join(', '),
+            style: type(14, height: 1.4, color: look.soft),
+          ),
+          line,
+        ],
+      );
 
   Widget? _land(PageBlock held, PageLook look) {
     final words = _landing[held.id];
