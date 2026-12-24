@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
+import '../../domain/note_markup.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/cover_lift.dart';
@@ -10,6 +11,7 @@ import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../components.dart';
 import '../cover_press.dart';
+import '../cover_slot.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 
@@ -209,6 +211,11 @@ class GroupMatch extends StatelessWidget {
           : Icons.person_outline,
       color: muted,
     );
+    final room = featured
+        ? const Size(54, 80)
+        : tv
+        ? const Size(60, 90)
+        : const Size(40, 60);
     return MatchTile(
       group.name,
       detail,
@@ -227,17 +234,8 @@ class GroupMatch extends StatelessWidget {
                 ],
               ),
             )
-          : SizedBox(
-              width: featured
-                  ? 54
-                  : tv
-                  ? 60
-                  : 40,
-              height: featured
-                  ? 80
-                  : tv
-                  ? 90
-                  : 60,
+          : SizedBox.fromSize(
+              size: room,
               child: group.cover == null
                   ? featured
                         ? Center(
@@ -252,26 +250,34 @@ class GroupMatch extends StatelessWidget {
                       future: session.cover(group.cover!),
                       builder: (context, s) => s.data == null
                           ? fallback
-                          : ClipRRect(
-                              borderRadius: BorderRadius.circular(6),
-                              child: Image(
-                                image: ResizeImage(
-                                  s.data!,
-                                  width:
-                                      ((featured
-                                                  ? 64
-                                                  : tv
-                                                  ? 60
-                                                  : 40) *
-                                              MediaQuery.devicePixelRatioOf(
-                                                context,
-                                              ))
-                                          .ceil(),
-                                  policy: ResizeImagePolicy.fit,
+                          : CoverSlot(
+                              session,
+                              CoverRef(id: group.cover!, title: group.name),
+                              room,
+                              (context, size) => ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: SizedBox.fromSize(
+                                  size: size,
+                                  child: Image(
+                                    image: ResizeImage(
+                                      s.data!,
+                                      width:
+                                          ((featured
+                                                      ? 64
+                                                      : tv
+                                                      ? 60
+                                                      : 40) *
+                                                  MediaQuery.devicePixelRatioOf(
+                                                    context,
+                                                  ))
+                                              .ceil(),
+                                      policy: ResizeImagePolicy.fit,
+                                    ),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => fallback,
+                                    excludeFromSemantics: true,
+                                  ),
                                 ),
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => fallback,
-                                excludeFromSemantics: true,
                               ),
                             ),
                     ),
@@ -322,7 +328,8 @@ class NoteMatch extends StatelessWidget {
     final tv = displayOf(context).couch, w = context.words;
     final quote = note['quote'] as String?,
         words = noteWords(note['body'] as String? ?? '');
-    final body = withoutGaps(words.front), answer = withoutGaps(words.back);
+    final body = previewed(withoutGaps(words.front)),
+        answer = previewed(withoutGaps(words.back));
     final chapter = note['chapter']?.toString() ?? '';
     final label = switch (note['kind']) {
       'highlight' => w.librarySearchYourHighlight,

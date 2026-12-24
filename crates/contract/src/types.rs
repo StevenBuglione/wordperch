@@ -176,11 +176,12 @@ pub use music::{
 };
 pub use note_drafts::NoteDrafts;
 pub use note_pages::{
-    BookJournal, NoteAuthor, NoteBlock, NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteMoveBlock, NoteOperation,
-    NotePage, NotePageCard, NotePageChange, NotePageChangeOrigin, NotePageChanged, NotePageConflict, NotePageEdit,
-    NotePageHistory, NotePageInput, NotePageKept, NotePageLink, NotePageTouched, NotePageUndone, NotePages,
-    NoteQuestion, NoteRemoveBlock, NoteScrap, NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NotebookBook,
-    NotebookHome, NotebookInsight,
+    BookJournal, NewerNoteRule, NoteAuthor, NoteBlock, NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteMoveBlock,
+    NoteOperation, NotePage, NotePageCard, NotePageChange, NotePageChangeOrigin, NotePageChanged, NotePageConflict,
+    NotePageEdit, NotePageHistory, NotePageInput, NotePageKept, NotePageLink, NotePageTouched, NotePageUndone,
+    NotePages, NoteQuestion, NoteRemoveBlock, NoteRule, NoteRuleInput, NoteScrap, NoteSetLayout, NoteSetTitle,
+    NoteSource, NoteSpan, NoteTrial, NoteTrialKept, NoteTrialRequest, NotebookBook, NotebookHome, NotebookInsight,
+    NotebookLayoutInput, NotebookWay, OnePageRequest,
 };
 pub use notebook::{CardGrade, CardReview, DisplayCinemaNote, NotebookPage};
 pub use notes::{
@@ -225,6 +226,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_ma_to_pu(registry);
     register_re_to_sa(registry);
     register_se_to_sp(registry);
+    books::register_words(registry);
     editions::register(registry);
     folders::register(registry);
     home::register(registry);
@@ -239,7 +241,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     admin::register_access(registry);
     voice::agents::register(registry);
     register_sr_to_vo(registry);
-    register_wo_to_xr(registry);
+    register_wo(registry);
 }
 
 fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
@@ -554,19 +556,8 @@ fn register_sr_to_vo(registry: &mut crate::wire::Registry) {
     registry.include::<VoiceAvailability>();
 }
 
-fn register_wo_to_xr(registry: &mut crate::wire::Registry) {
-    registry.include::<WordLocation>();
-    registry.include::<WordLookup>();
-    registry.include::<WordMoment>();
-    registry.include::<WordRequest>();
+fn register_wo(registry: &mut crate::wire::Registry) {
     registry.include::<WorkMatches>();
     registry.include::<WorkPair>();
     registry.include::<WorkSplit>();
-    registry.include::<XrayDescription>();
-    registry.include::<XrayEntry>();
-    registry.include::<XrayIndex>();
-    registry.include::<XrayLink>();
-    registry.include::<XrayMoment>();
-    registry.include::<XrayOffer>();
-    registry.include::<XrayPerson>();
 }

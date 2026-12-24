@@ -93,7 +93,7 @@ pub struct PersonRecord {
     pub works: Vec<KnownWork>,
     pub born: Option<String>,
     pub died: Option<String>,
-    pub biography: Option<CreditedText>,
+    pub biographies: Vec<CreditedText>,
     pub portrait: Option<PictureLink>,
     pub facts: Vec<Fact>,
 }
@@ -148,6 +148,13 @@ pub struct BookRecord {
     pub facts: Vec<Fact>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PersonLookup {
+    pub identifier: Identifier,
+    pub languages: Vec<String>,
+    pub otherwise: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PersonQuery {
     pub names: Vec<String>,
@@ -165,7 +172,7 @@ pub struct BookQuery {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Question {
-    ReadPerson(Identifier),
+    ReadPerson(PersonLookup),
     FindPeople(PersonQuery),
     ReadBook(Identifier),
     FindBooks(BookQuery),

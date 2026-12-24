@@ -28,6 +28,7 @@ fn source(id: &str) -> Arc<Speaks> {
                 reads: vec![id.to_owned()],
                 finds: true,
                 supplies: ["biography", "portrait", "years"].map(str::to_owned).to_vec(),
+                languages: ["en", "es"].map(str::to_owned).to_vec(),
             }),
             ..Introduction::default()
         },
@@ -41,7 +42,7 @@ impl Speaks {
         Answered { answer, requests: 1 }
     }
 
-    fn record(&self, name: &str) -> PersonRecord {
+    fn record(&self, name: &str, languages: &[String]) -> PersonRecord {
         let id = &self.introduction.id;
         let credit = Credit {
             licence: Some("CC BY-SA 4.0".to_owned()),
@@ -56,11 +57,17 @@ impl Speaks {
                 value: name.to_owned(),
             }],
             born: Some("1901-02-03".to_owned()),
-            biography: Some(CreditedText {
-                text: format!("{name}, says {id}."),
-                language: Some("en".to_owned()),
-                credit: credit.clone(),
-            }),
+            biographies: languages
+                .iter()
+                .map(|language| CreditedText {
+                    text: match language.as_str() {
+                        "en" => format!("{name}, says {id}."),
+                        other => format!("{name}, says {id} in {other}."),
+                    },
+                    language: Some(language.clone()),
+                    credit: credit.clone(),
+                })
+                .collect(),
             portrait: Some(PictureLink {
                 address: format!("https://{id}.test/{name}.jpg"),
                 width: None,
@@ -90,11 +97,11 @@ impl Source for Speaks {
         let answer = match question {
             _ if self.down.load(Ordering::Relaxed) => Answer::Failed("It is down.".to_owned()),
             Question::FindPeople(query) => {
-                let mut record = self.record(&query.names[0]);
+                let mut record = self.record(&query.names[0], &[]);
                 record.works = query.works.clone();
                 Answer::Found(vec![record])
             }
-            Question::ReadPerson(asked) => Answer::Found(vec![self.record(&asked.value)]),
+            Question::ReadPerson(asked) => Answer::Found(vec![self.record(&asked.identifier.value, &asked.languages)]),
             Question::ReadBook(_) | Question::FindBooks(_) => Answer::Nothing,
         };
         Box::pin(async move { Self::answer(answer) })
@@ -272,6 +279,36 @@ async fn the_author_a_reader_opened_last_is_the_next_to_be_looked_up() {
             panic!("{asked:?}");
         };
         assert_eq!(query.names, [wanted.name]);
+    }
+}
+
+#[tokio::test]
+async fn a_reader_sees_the_biography_in_the_apps_language_and_english_when_it_is_an_odd_one() {
+    let told = Told::by(&["a"]).await;
+    let name = AUTHORS[1].name;
+    let id = told.shelf.id_of(name).await;
+    let page = async |language: &str| {
+        let page = told.shelf.ask(&format!("authors/{id}?language={language}")).await;
+        page["biography"]["text"].as_str().unwrap().to_owned()
+    };
+    let (english, spanish) = (format!("{name}, says a."), format!("{name}, says a in es."));
+    told.sources[0].asked();
+    assert_eq!(page("es").await, english, "nobody asked in Spanish yet");
+    told.asked().await;
+    let asked = told.sources[0].asked();
+    let languages: Vec<&[String]> = asked
+        .iter()
+        .filter_map(|question| match question {
+            Question::ReadPerson(lookup) => Some(lookup.languages.as_slice()),
+            Question::FindPeople(_) | Question::ReadBook(_) | Question::FindBooks(_) => None,
+        })
+        .collect();
+    assert_eq!((languages.len(), asked.len()), (AUTHORS.len(), AUTHORS.len()));
+    assert!(languages.iter().all(|one| *one == ["es"]), "{languages:?}");
+    assert_eq!(page("es").await, spanish);
+    assert_eq!(page("es-MX").await, spanish);
+    for odd in ["en", "fr", "", "%00", "es%2F.."] {
+        assert_eq!(page(odd).await, english, "{odd}");
     }
 }
 

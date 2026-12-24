@@ -5,6 +5,8 @@ mod change;
 pub mod contract;
 mod ports;
 mod tidy;
+mod way;
+mod whole;
 mod writing;
 
 pub use change::{Applied, Draft, Edits, NewPage, Operation, Outcome, PageEdit, Place, Step};
@@ -12,11 +14,14 @@ pub use ports::{Asked, NotedBook, Ports, Spot};
 pub use tidy::{
     Asking, Excerpt, KnownBlock, KnownPage, OpenQuestion, Packet, Passage, Reading, StorySoFar, Tidied, Tidying,
 };
+pub use way::{Eyes, Goal, Keeper, KeptRule, LAYOUTS, PLAIN, Reworked, RuleWish, Trying};
+pub use whole::{ElsewhereNote, KeptNote, Whole};
 pub use writing::{Beside, Line, LineKind, Tweak, Wish, Writing};
 
 use serde_json::Value;
 use wordperch_contract::types::{
     BookJournal, NotePage, NotePageChanged, NotePageHistory, NotePageUndone, NotePages, NoteScrap, NotebookHome,
+    NotebookWay,
 };
 use wordperch_core::db::Db;
 
@@ -78,6 +83,56 @@ pub trait Notebook<D: Db> {
         tidying: &Tidying,
         now: i64,
     ) -> Result<Tidied, D::Failure>;
+
+    fn whole<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str, finished: i64) -> Result<Option<Whole>, D::Failure>;
+    fn asking_whole(whole: &Whole) -> Asking;
+    fn judged_whole(whole: &Whole, answer: &Value) -> Result<Option<Tidying>, &'static str>;
+    fn save_whole<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        whole: &Whole,
+        written: &Tidying,
+        now: i64,
+    ) -> Result<Tidied, D::Failure>;
+
+    fn way<P: Ports<D>>(db: &D::Conn, reader: &str, eyes: Eyes) -> Result<NotebookWay, D::Failure>;
+    fn choose_layout(db: &D::Conn, reader: &str, layout: &str, now: i64) -> Result<(), D::Failure>;
+    fn add_rule<P: Ports<D>>(db: &D::Conn, reader: &str, rule: &RuleWish, now: i64) -> Result<String, D::Failure>;
+    fn change_rule<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        id: &str,
+        rule: &RuleWish,
+        now: i64,
+    ) -> Result<(), D::Failure>;
+    fn remove_rule(db: &D::Conn, reader: &str, id: &str) -> Result<(), D::Failure>;
+    fn trying<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        page: &str,
+        goal: &Goal,
+        operation: &str,
+    ) -> Result<Trying, D::Failure>;
+    fn begin_trial(db: &D::Conn, reader: &str, trying: &Trying, now: i64) -> Result<(), D::Failure>;
+    fn begun_trial(db: &D::Conn, reader: &str, operation: &str) -> Result<Option<(String, Goal)>, D::Failure>;
+    fn trial_lines(trying: &Trying) -> Vec<String>;
+    fn asking_trial(trying: &Trying) -> Asking;
+    fn judged_trial(trying: &Trying, answer: &Value) -> Result<Vec<Reworked>, &'static str>;
+    fn save_trial<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        trying: &Trying,
+        lines: &[Reworked],
+        turn: Option<&str>,
+        now: i64,
+    ) -> Result<Tidied, D::Failure>;
+    fn keep_trial<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        by: Keeper<'_>,
+        now: i64,
+    ) -> Result<Option<Applied>, D::Failure>;
+    fn leave_trial(db: &D::Conn, reader: &str) -> Result<(), D::Failure>;
 
     fn forget_tidied<P: Ports<D>>(
         db: &D::Conn,

@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/catalog.dart';
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/wp_glyph.dart';
+import '../cover_slot.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 
@@ -14,33 +16,36 @@ class CoverThumb extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(height * .11),
-    child: SizedBox(
-      width: height * .68,
-      height: height,
-      child: FutureBuilder(
-        future: session.cover(book),
-        builder: (context, cover) => cover.data == null
-            ? ColoredBox(
-                color: Tones.of(context).control,
-                child: WpGlyph(
-                  Icons.menu_book_outlined,
-                  size: height * .42,
-                  color: Tones.of(context).secondary,
-                ),
-              )
-            : Image(
-                image: ResizeImage(
-                  cover.data!,
-                  height: (height * 3).round(),
-                  policy: ResizeImagePolicy.fit,
-                ),
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-              ),
-      ),
+  Widget build(BuildContext context) => CoverSlot(
+    session,
+    CoverRef(id: book, title: ''),
+    Size(height * .68, height),
+    (context, size) => ClipRRect(
+      borderRadius: BorderRadius.circular(height * .11),
+      child: SizedBox.fromSize(size: size, child: _picture()),
     ),
+  );
+
+  Widget _picture() => FutureBuilder(
+    future: session.cover(book),
+    builder: (context, cover) => cover.data == null
+        ? ColoredBox(
+            color: Tones.of(context).control,
+            child: WpGlyph(
+              Icons.menu_book_outlined,
+              size: height * .42,
+              color: Tones.of(context).secondary,
+            ),
+          )
+        : Image(
+            image: ResizeImage(
+              cover.data!,
+              height: (height * 3).round(),
+              policy: ResizeImagePolicy.fit,
+            ),
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+          ),
   );
 }
 

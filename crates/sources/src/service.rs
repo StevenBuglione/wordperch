@@ -4,7 +4,7 @@ use wordperch_sources_api::source::{Answer, Introduction};
 use wordperch_sources_api::{Ask, Fetched, Finding, Installed, Portrait, Progress, SourceFacts, Subject, Who, Writer};
 use wordperch_store::Sqlite;
 
-use crate::{Sources, agreement, asking, order, portraits};
+use crate::{Sources, agreement, asking, languages, order, portraits};
 
 impl wordperch_sources_api::Sources<Sqlite> for Sources {
     #[inline]
@@ -40,6 +40,11 @@ impl wordperch_sources_api::Sources<Sqlite> for Sources {
     #[inline]
     fn set_order(db: &Connection, subject: Subject, ids: &[String]) -> Result<()> {
         order::set_order(db, subject, ids)
+    }
+
+    #[inline]
+    fn read_in(db: &Connection, read_in: &[&str], now: i64) -> Result<()> {
+        languages::read_in(db, read_in, now)
     }
 
     #[inline]

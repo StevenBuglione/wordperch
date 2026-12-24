@@ -25,6 +25,7 @@ fn about(declared: &FactsAbout) -> About {
         reads: declared.reads.clone(),
         finds: declared.finds,
         supplies: declared.supplies.clone(),
+        languages: declared.languages.clone(),
     }
 }
 

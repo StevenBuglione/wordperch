@@ -3,6 +3,8 @@ use wordperch_notebook_api::Passage;
 
 const SHORTEST: usize = 3;
 const LONGEST: usize = 600;
+const NEAR: usize = 60;
+const WORDS: usize = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Found {
@@ -118,11 +120,109 @@ pub(crate) fn find(read: &[Passage], quote: &str) -> Option<Found> {
     None
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mark {
+    Opens(char),
+    Closes(char),
+}
+
+fn mark(before: Option<char>, c: char, after: Option<char>, open: &[(char, usize)]) -> Option<Mark> {
+    let worded = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    let spaced = |c: Option<char>| c.is_none_or(char::is_whitespace);
+    let quoting = open.iter().any(|(kind, _)| *kind == '"');
+    let inside_a_word = worded(before) && worded(after);
+    let begins = !worded(before) && !spaced(after) && (spaced(before) || worded(after));
+    match c {
+        '\'' | '\u{2019}' if inside_a_word => None,
+        '\u{2018}' => Some(Mark::Opens('\'')),
+        '\'' if begins => Some(Mark::Opens('\'')),
+        '\'' | '\u{2019}' => Some(Mark::Closes('\'')),
+        '\u{201d}' | '\u{bb}' => Some(Mark::Closes('"')),
+        '"' if quoting => Some(Mark::Closes('"')),
+        '"' | '\u{201c}' | '\u{201e}' | '\u{ab}' => Some(Mark::Opens('"')),
+        _ => None,
+    }
+}
+
+fn spoken(marks: &[At]) -> Vec<(usize, usize)> {
+    let mut pairs = Vec::new();
+    let mut open: Vec<(char, usize)> = Vec::new();
+    let mut before: Option<&At> = None;
+    for (index, at) in marks.iter().enumerate() {
+        if before.is_some_and(|before| before.passage != at.passage) {
+            open.clear();
+        }
+        let same = |other: &&At| other.passage == at.passage;
+        let after = marks.get(index + 1).filter(same).map(|at| at.whole);
+        match mark(before.filter(same).map(|at| at.whole), at.whole, after, &open) {
+            Some(Mark::Opens(kind)) => open.push((kind, index)),
+            Some(Mark::Closes(kind)) => {
+                if let Some(held) = open.iter().rposition(|(opened, _)| *opened == kind) {
+                    pairs.extend(open.get(held).map(|(_, opened)| (*opened, index)));
+                    open.truncate(held);
+                }
+            }
+            None => {}
+        }
+        before = Some(at);
+    }
+    pairs
+}
+
+fn worded(marks: &[At]) -> usize {
+    let text: String = marks.iter().map(|at| at.whole).collect();
+    text.split_whitespace().count()
+}
+
+fn longer(marks: &[At], (from, to): (usize, usize), at: usize) -> (usize, usize) {
+    let said = |from: usize, to: usize| marks.get(from..to).map_or(0, worded);
+    if said(from, at) > said(at + 1, to) {
+        (from, at)
+    } else {
+        (at + 1, to)
+    }
+}
+
+fn balanced(marks: &[At], (from, to): (usize, usize)) -> (usize, usize) {
+    let pairs = spoken(marks);
+    let (mut from, mut to) = (from, to);
+    for _ in 0..=pairs.len() {
+        let cut = pairs
+            .iter()
+            .find(|(open, close)| (from..to).contains(open) != (from..to).contains(close));
+        let Some((open, close)) = cut.copied() else {
+            break;
+        };
+        let (inside, near) = if open < from {
+            (close, from - open <= NEAR)
+        } else {
+            (open, close - to < NEAR)
+        };
+        let kept = longer(marks, (from, to), inside);
+        if near || marks.get(kept.0..kept.1).map_or(0, worded) < WORDS {
+            (from, to) = (from.min(open), to.max(close + 1));
+        } else {
+            (from, to) = kept;
+        }
+    }
+    let blank = |at: usize| marks.get(at).is_some_and(|at| at.whole == ' ');
+    while from < to && blank(from) {
+        from += 1;
+    }
+    while from < to && blank(to - 1) {
+        to -= 1;
+    }
+    (from, to)
+}
+
 fn within(section: &[&Passage], wanted: &str) -> Option<Found> {
     let (text, marks) = laid_out(section);
     let start = text.find(wanted)?;
     let end = start + wanted.len();
-    let held: Vec<&At> = marks.iter().filter(|at| (start..end).contains(&at.byte)).collect();
+    let from = marks.iter().position(|at| (start..end).contains(&at.byte))?;
+    let to = marks.iter().rposition(|at| (start..end).contains(&at.byte))? + 1;
+    let (from, to) = balanced(&marks, (from, to));
+    let held = marks.get(from..to)?;
     let (first, last) = (held.first()?, held.last()?);
     let passage = section.get(first.passage)?;
     Some(Found {
@@ -174,6 +274,53 @@ mod tests {
         let found = find(&read, "shut. Then it").map(|found| (found.start, found.end, found.text));
         assert_eq!(found, Some((9, 23, "shut. Then it".to_owned())));
         assert_eq!(find(&read, "rained. Morning"), None);
+    }
+
+    #[test]
+    fn a_quote_cut_inside_somebodys_words_gets_its_other_mark_back_or_loses_the_stray_one() {
+        let far = format!(
+            "'{} he had not begun,' she said, and she left the room.",
+            "Because ".repeat(12)
+        );
+        for (text, quote, shown) in [
+            (
+                "He stopped. 'If I'd written it down,' he said, 'it would have been so.' Then he left.",
+                "If I'd written it down,' he said, 'it would have been so.",
+                "'If I'd written it down,' he said, 'it would have been so.'",
+            ),
+            (
+                "\u{201c}You\u{2019}ll want soup,\u{201d} he said.",
+                "want soup,\u{201d} he said.",
+                "\u{201c}You\u{2019}ll want soup,\u{201d} he said.",
+            ),
+            (
+                "She said, \"It rained.\" He nodded.",
+                "said, \"It rained",
+                "said, \"It rained.\"",
+            ),
+            (
+                &far,
+                "begun,' she said, and she left the room",
+                "she said, and she left the room",
+            ),
+            (
+                "The boys' boat isn't there. 'Go,' he said.",
+                "The boys' boat isn't there",
+                "The boys' boat isn't there",
+            ),
+            (
+                "'You did not get up,' he said.",
+                "You did not get up",
+                "You did not get up",
+            ),
+        ] {
+            let read = [passage("one", 7, text)];
+            let found = find(&read, quote).unwrap();
+            assert_eq!(found.text, shown);
+            let whole = text.encode_utf16().skip(usize::try_from(found.start - 7).unwrap());
+            let whole: Vec<u16> = whole.take(usize::try_from(found.end - found.start).unwrap()).collect();
+            assert_eq!(String::from_utf16(&whole).unwrap(), shown);
+        }
     }
 
     #[test]

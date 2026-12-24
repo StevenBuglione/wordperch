@@ -115,7 +115,7 @@ class _Round extends State<PracticeNotes> {
                 text(
                   prompt,
                   tv ? 40 : 27,
-                  book: true,
+                  label: true,
                   height: 1.32,
                   phone: PhoneText.title,
                 ),
@@ -138,7 +138,8 @@ class _Round extends State<PracticeNotes> {
                       answer,
                       tv ? 33 : 22,
                       color: muted,
-                      book: true,
+                      label: true,
+                      weight: FontWeight.w400,
                       height: 1.4,
                       phone: PhoneText.lead,
                     ),

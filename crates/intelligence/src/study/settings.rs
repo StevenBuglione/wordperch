@@ -23,6 +23,7 @@ fn settings(p: &Preferences, display: bool) -> Value {
         .opt("openRouterFreeModel", p.open_router_free_model.as_deref())
         .opt("openRouterFreeAcceptedAt", p.open_router_free_accepted_at)
         .put("chatFavorites", p.chat_favorites.wire(Mode::Full))
+        .put("keepNotes", p.keeps_notes())
         .done()
 }
 
@@ -99,6 +100,7 @@ pub fn update(db: &Connection, reader: &str, change: &Change, models: &[ModelOpt
         .open_router_free_accepted_at
         .map(|_| old.open_router_free_accepted_at.unwrap_or(now));
     settings.chat_favorites.clone_from(&old.chat_favorites);
+    settings.keep_notes = settings.keep_notes.or(old.keep_notes);
     if current.revision != change.revision {
         return Err(Error::Failure("intelligence_conflict"));
     }

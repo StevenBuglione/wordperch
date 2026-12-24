@@ -35,6 +35,23 @@ const REFUSES: &str = "dont not never stop nevermind forget cancel leave no nunc
     pas jamais arrête nicht nie stopp halt non mai basta não nunca pare";
 const AGREES: &str = "yes yeah yep yup sure ok okay please exactly right perfect sí claro oui ja sì sim certo genau";
 
+const KEPT: &str = "note notes notebook rule rules page pages card cards summary summaries quote quotes quotation quotations \
+    question questions sentence sentences line lines wording layout \
+    nota notas cuaderno regla reglas página páginas tarjeta tarjetas resumen cita citas pregunta preguntas frase frases \
+    règle règles carnet fiche fiches résumé citation citations phrase phrases \
+    notiz notizen regel regeln seite seiten karte karten zusammenfassung zitat zitate frage fragen satz sätze \
+    appunto appunti regola regole pagina pagine scheda schede riassunto citazione citazioni domanda domande frasi \
+    regra regras cartão cartões resumo citação citações pergunta perguntas";
+const MANNER: &str = "always never only every each just instead from keep make write want like love prefer need use put add start \
+    include leave skip avoid stop remove change drop short shorter long longer simple simpler plain more less fewer no \
+    siempre nunca solo cada quiero prefiero usa escribe haz pon corto cortas largo largas más menos sin no quita cambia \
+    toujours jamais seulement chaque veux préfère utilise écris fais mets court courtes long longues plus moins sans pas enlève change \
+    immer nie nur jede jeden will möchte lieber nutze schreib mach kurz kurze lang lange mehr weniger ohne keine nicht entferne ändere \
+    sempre mai solo ogni voglio preferisco usa scrivi fai metti corto brevi lungo lunghi più meno senza non togli cambia \
+    só cada quero prefiro escreve faz põe curto curtas longo longas mais menos sem não tira muda";
+const BACKS_OUT: &str =
+    "nevermind forget cancel stop wait olvida cancela para oublie annule vergiss stopp dimentica annulla esquece";
+
 const LONGEST: usize = 4_000;
 const TELLS: usize = 3;
 
@@ -126,6 +143,47 @@ pub fn answers_about_writing(asked: &str, question: &str, said: &str) -> bool {
     wondered && asks_to_write(asked) && settled(&sentences(said), |sentence| !sentence.wonders())
 }
 
+impl Sentence {
+    fn holds(&self, list: &str) -> bool {
+        self.words.iter().any(|word| among(list, word))
+    }
+
+    fn backs_out(&self) -> bool {
+        let first = self.words.iter().find(|word| !among("no ok okay oh well please", word));
+        let never_mind = self.words.windows(2).any(|pair| pair == ["never", "mind"]);
+        never_mind
+            || first.is_none()
+            || first.is_some_and(|word| among(BACKS_OUT, word))
+            || self.words.len() <= TELLS && self.refuses()
+    }
+
+    fn keeps_notes(&self) -> bool {
+        let polite = self.opener().is_some_and(|opener| among(POLITE, opener));
+        (polite || !self.wonders()) && self.holds(KEPT) && self.holds(MANNER) && !self.backs_out()
+    }
+}
+
+pub fn says_how_notes_are_kept(said: &str) -> bool {
+    let said = sentences(said);
+    let at = said.iter().rposition(Sentence::keeps_notes);
+    at.is_some_and(|at| !said.iter().skip(at + 1).any(Sentence::backs_out))
+}
+
+pub fn settles_how_notes_are_kept(asked: &str, question: &str, said: &str) -> bool {
+    let question = sentences(question);
+    let wondered = question.last().is_some_and(|last| last.question);
+    let about_notes = question.iter().any(|sentence| sentence.holds(KEPT)) || says_how_notes_are_kept(asked);
+    let said = sentences(said);
+    let answers = said.iter().any(|sentence| !sentence.wonders());
+    wondered && about_notes && answers && !said.iter().any(Sentence::backs_out)
+}
+
+pub fn says_yes(question: &str, said: &str) -> bool {
+    let wondered = sentences(question).iter().any(|sentence| sentence.question);
+    let agrees = |sentence: &Sentence| sentence.agrees() || sentence.orders(true);
+    wondered && settled(&sentences(said), agrees)
+}
+
 fn settled(said: &[Sentence], asks: impl Fn(&Sentence) -> bool) -> bool {
     let asked = said.iter().rposition(asks);
     asked.is_some_and(|at| !said.iter().skip(at).any(Sentence::refuses))
@@ -195,6 +253,69 @@ mod tests {
         ] {
             assert!(!writes_on_a_page(said), "{said}");
         }
+    }
+
+    #[test]
+    fn a_rule_is_kept_only_when_the_reader_says_how_they_want_their_notes() {
+        for said in [
+            "Keep my notes short.",
+            "Never write about the weather in my notes.",
+            "From now on, always keep the exact quote.",
+            "I want one idea in each note. That's it.",
+            "Can you make my notes simpler?",
+            "Don't use long sentences.",
+            "Quiero notas más cortas.",
+            "Ich will kurze Notizen.",
+        ] {
+            assert!(says_how_notes_are_kept(said), "{said}");
+        }
+        for said in [
+            "",
+            "Who is Mara?",
+            "What are my rules?",
+            "I think Mara lied.",
+            "I don't know how to take notes.",
+            "Keep my notes short. No, forget it.",
+            "Never mind the notes.",
+        ] {
+            assert!(!says_how_notes_are_kept(said), "{said}");
+        }
+        let offer = "One short sentence for each note could suit you. Shall I keep them that way?";
+        for said in ["Yes.", "Yes please, that sounds good", "The first one."] {
+            assert!(
+                settles_how_notes_are_kept("I don't know how to take notes.", offer, said),
+                "{said}"
+            );
+        }
+        for said in ["No.", "What would that look like?", "Never mind."] {
+            assert!(
+                !settles_how_notes_are_kept("I don't know how to take notes.", offer, said),
+                "{said}"
+            );
+        }
+        assert!(!settles_how_notes_are_kept(
+            "Who is Mara?",
+            "Which Mara?",
+            "The first one."
+        ));
+    }
+
+    #[test]
+    fn only_a_yes_to_a_question_keeps_what_was_shown() {
+        let asked = "It would be one line shorter. Shall I change the page?";
+        for said in ["Yes.", "Sure, go ahead", "Keep it.", "Sí"] {
+            assert!(says_yes(asked, said), "{said}");
+        }
+        for said in [
+            "No.",
+            "What else would change?",
+            "Hmm.",
+            "Yes. No, stop.",
+            "Don't change it.",
+        ] {
+            assert!(!says_yes(asked, said), "{said}");
+        }
+        assert!(!says_yes("It would be one line shorter.", "Yes."));
     }
 
     #[test]

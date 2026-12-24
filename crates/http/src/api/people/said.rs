@@ -57,13 +57,17 @@ fn told<S: Services>(finding: Finding) -> SourceSaid {
             link: record.link,
             ..SourceCredit::default()
         },
-        biography: record.biography.and_then(|text| {
-            Some(SourceText {
-                text: S::LibraryPeople::biography_text(&text.text)?,
-                language: text.language,
-                credit: credit(name, text.credit),
+        biographies: record
+            .biographies
+            .into_iter()
+            .filter_map(|text| {
+                Some(SourceText {
+                    text: S::LibraryPeople::biography_text(&text.text)?,
+                    language: text.language,
+                    credit: credit(name.clone(), text.credit),
+                })
             })
-        }),
+            .collect(),
         born,
         died,
         sort_name: record.sort_name,

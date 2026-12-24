@@ -604,6 +604,7 @@ name = "wordperch-harness-claude"
 version = "0.0.0"
 dependencies = [
  "serde_json",
+ "wit-bindgen",
  "wordperch-harness",
 ]
 

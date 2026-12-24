@@ -52,8 +52,9 @@ kinds::# [derive (Debug)] pub struct Kind { pub id : & 'static str , pub lanes :
 kinds::const BACKUP: Kind
 kinds::const CATALOG_SYNC: Kind
 kinds::const COVER_CHECK: Kind
-kinds::const KINDS: [& Kind ; 5]
+kinds::const KINDS: [& Kind ; 6]
 kinds::const NOTEBOOK_TIDY: Kind
+kinds::const NOTEBOOK_WHOLE: Kind
 kinds::const PDF_PAGES: Kind
 kinds::fn advice (reason : & str) -> & 'static str
 kinds::impl Kind::fn advice (& self , reason : & str) -> & 'static str

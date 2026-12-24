@@ -25,7 +25,12 @@ class ShelfCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final phone = d.mobile && !d.short;
-    final cover = BookCover(session, book, height);
+    final cover = BookCover(
+      session,
+      book,
+      height,
+      alignment: Alignment.bottomCenter,
+    );
     return CoverLift(
       Stack(
         children: [
@@ -75,7 +80,13 @@ class VolumeCover extends StatelessWidget {
   Widget build(BuildContext context) => CoverLift(
     Stack(
       children: [
-        BookCover(session, book, height, dimmed: selected),
+        BookCover(
+          session,
+          book,
+          height,
+          dimmed: selected,
+          alignment: Alignment.bottomCenter,
+        ),
         Positioned(
           left: 6,
           bottom: 6,

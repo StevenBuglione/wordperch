@@ -225,7 +225,7 @@ fn person(note: &str, asked: &Identifier, body: &str) -> Step {
 impl Facts for OpenLibrary {
     fn begin(&self, question: &Question) -> Step {
         match question {
-            Question::ReadPerson(author) if author.kind == AUTHOR => read(&author.value, RECORD),
+            Question::ReadPerson(asked) if asked.identifier.kind == AUTHOR => read(&asked.identifier.value, RECORD),
             Question::FindPeople(query) => find(query),
             Question::ReadPerson(_) | Question::ReadBook(_) | Question::FindBooks(_) => Step::Nothing,
         }
@@ -236,7 +236,7 @@ impl Facts for OpenLibrary {
             return step;
         }
         match question {
-            Question::ReadPerson(asked) => person(note, asked, &reply.body),
+            Question::ReadPerson(asked) => person(note, &asked.identifier, &reply.body),
             Question::FindPeople(query) => found(query, note, &reply.body),
             Question::ReadBook(_) | Question::FindBooks(_) => Step::Nothing,
         }

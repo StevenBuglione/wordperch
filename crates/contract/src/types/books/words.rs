@@ -103,3 +103,10 @@ pub struct WordRequest {
     #[wire(optional, nullable, max_length = 200)]
     pub model: Option<String>,
 }
+
+pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<WordLocation>();
+    registry.include::<WordLookup>();
+    registry.include::<WordMoment>();
+    registry.include::<WordRequest>();
+}

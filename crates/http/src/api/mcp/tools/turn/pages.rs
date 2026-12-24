@@ -22,6 +22,7 @@ use super::{Answer, SPENT, admitted, allowed};
 use crate::{Ports, Services};
 
 mod asked;
+mod rules;
 
 use asked::{ChangeAsked, LineAsked, asked_for, line, line_of, list, page_of, tweak, wrong};
 
@@ -154,7 +155,8 @@ pub(super) async fn page_tool<S: Services>(
             let to = page_of(grant, &args.required("to", 12)?)?;
             write(api, grant, changing(grant, page, vec![Tweak::Link { block, to }])).await
         }
-        _ => undo(api, grant, args).await,
+        "undo_page_change" => undo(api, grant, args).await,
+        name => rules::rule_tool(api, grant, name, args).await,
     }
 }
 

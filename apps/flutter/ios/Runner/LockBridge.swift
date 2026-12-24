@@ -4,8 +4,8 @@ import UIKit
 
 final class LockBridge {
   private(set) static var guarding = false
-  private static let personal = "^wordperch[.](adding|alerts|push|search|notebook|ask|home|fonts|saved|notes|cards|reader|listen|comic)[.]"
-  private static let unsent = "^wordperch[.]((notes|cards)[.]waiting([.].+)?|saved[.]books)$"
+  private static let personal = "^wordperch[.](adding|alerts|push|search|chat|notebook|ask|home|fonts|saved|notes|cards|reader|listen|comic)[.]"
+  private static let unsent = "^wordperch[.]((notes|cards)[.]waiting([.].+)?|notebook[.]unsent[.].+|chat[.]drafts|saved[.]books)$"
   private let channel: FlutterMethodChannel
   private let work = DispatchQueue(label: "com.wordperch.app.lock", qos: .userInitiated)
   private var canvas = UIColor.black

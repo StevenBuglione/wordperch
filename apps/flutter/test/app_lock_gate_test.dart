@@ -200,11 +200,21 @@ void main() {
   ) async {
     await f.locked();
     f.keeper = await _fresh(f);
-    f.phone.waiting = {'notes.waiting.one': '[{"id":"a"},{"id":"b"}]'};
+    f.phone.waiting = {
+      'notes.waiting.one': '[{"id":"a"},{"id":"b"}]',
+      'notebook.unsent.one': '["p"]',
+      'chat.drafts': '{"a":{"text":"Why?"}}',
+    };
     await show(tester);
     await tester.tap(find.text('Forgot password?'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('2 changes to your notes'), findsOneWidget);
+    for (final lost in [
+      '2 changes to your notes',
+      '1 notebook page',
+      '1 chat message you were writing',
+    ]) {
+      expect(find.textContaining(lost), findsOneWidget);
+    }
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(erased, 0);

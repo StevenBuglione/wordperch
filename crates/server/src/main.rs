@@ -202,7 +202,6 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         intelligence: wordperch_http::api::Intelligence {
             ai_providers: var("WORDPERCH_AI_PROVIDERS").is_some_and(|v| v.split(',').any(|p| !p.trim().is_empty())),
             comparisons: var("WORDPERCH_MODEL_COMPARISON").as_deref() == Some("true"),
-            tidying: var("WORDPERCH_NOTEBOOK_TIDYING").as_deref() == Some("on"),
         },
         ai: wordperch_http::AiOptions::read(&raw),
         plugins: wordperch_http::api::Plugins {

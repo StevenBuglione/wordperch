@@ -62,6 +62,7 @@ pub fn record(body: &[u8], reference: &str, model: &str) -> Result<Option<Report
         currency: Some("USD".to_owned()),
         estimated: false,
         reference: Some(reference.to_owned()),
+        plan: None,
     }))
 }
 

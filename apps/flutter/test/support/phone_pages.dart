@@ -1,11 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/adding/queue.dart';
+import 'package:wordperch_playground/data/adding/shown.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' show AgentRequest;
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/domain/home_shape.dart';
+import 'package:wordperch_playground/domain/notebook_visuals/note_sheet.dart';
 import 'package:wordperch_playground/reader/account_enrollment.dart';
 import 'package:wordperch_playground/reader/account_preferences.dart';
 import 'package:wordperch_playground/reader/activity_page.dart';
+import 'package:wordperch_playground/reader/adding/batch.dart';
 import 'package:wordperch_playground/reader/admin/agent_access.dart';
 import 'package:wordperch_playground/reader/admin/household_devices.dart';
 import 'package:wordperch_playground/reader/admin/matches.dart';
@@ -39,6 +43,7 @@ import 'package:wordperch_playground/reader/passkey_settings.dart';
 import 'package:wordperch_playground/reader/tab_settings.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 
+import 'adding_door.dart';
 import 'address_pages.dart';
 import 'backup_pages.dart';
 import 'front_library.dart';
@@ -149,6 +154,34 @@ PhonePage _tabs(
 );
 
 const _older = 'All highlights and notes';
+
+PhonePage _adding(
+  String name,
+  List<String> files,
+  List<Type> cards, [
+  List<String> then = const [],
+]) => PhonePage(name, (tour) async {
+  final paper = PaperFiles();
+  tour.session.takeBooks(
+    AddingQueue(
+      AddingStandIn(),
+      paper,
+      ShownArrivals(null, 'ada'),
+      arrived: tour.session.refresh,
+    ),
+  );
+  await tour.settle();
+  await tour.tap('Library');
+  paper.next = [for (final file in files) PaperFile(file)];
+  await tour.tap('Add books');
+  await tour.tester.pump(const Duration(seconds: 2));
+  await tour.settle();
+  for (final card in cards) {
+    await tour.tester.tap(find.byType(card));
+    await tour.settle();
+  }
+  await tour.steps(then);
+});
 
 PhonePage _page(String name, {String? line, List<String> then = const []}) =>
     PhonePage(name, (tour) async {
@@ -330,6 +363,8 @@ final phonePages = <PhonePage>[
   ),
   PhonePage('Books', (t) => t.allBooks()),
   _tabs('Search', ['Search']),
+  _adding('Books being added', ['a.epub', 'b.epub'], [BatchCard]),
+  _adding('Details of an added book', ['a.epub'], [], ['More', 'Book details']),
   _link('Search results', ['search', 'river']),
   _link('Authors', ['authors']),
   _link('Series', ['series']),
@@ -421,9 +456,24 @@ final phonePages = <PhonePage>[
   _link('Notebook', ['notebook']),
   _link('All highlights and notes', ['notebook'], then: [_older]),
   _link('A journal', ['notebook'], then: ['The River Gate, journal']),
+  _link(
+    'A finished book on one page',
+    ['notebook'],
+    then: ['This book on one page'],
+  ),
+  _link(
+    'How your notes are kept',
+    ['notebook'],
+    then: ['How your notes are kept'],
+  ),
   _link('Searching the notebook', ['notebook'], then: ['Search your notebook']),
   _link('A new page', ['notebook'], then: ['New page']),
   _page('A page'),
+  PhonePage('A page shown as questions', (tour) async {
+    await tour.session.pages.remote.chooseLayout(SheetLayout.questions);
+    await tour.visit(['notebook']);
+    await tour.tap('Why Mara trusts the map');
+  }),
   _page('A page, edited', line: 'The map is the only'),
   _page(
     'Moving a line',

@@ -19,7 +19,7 @@ Some things stay visible outside the app:
 - **Face ID and fingerprints.** They are offered when the phone has them set up, and the password always works. The prompt starts once by itself. After a refusal it waits for a tap, or for the next real absence. Adding a face or fingerprint to the phone turns this off until the password is entered and it's turned on again. Android needs version 11 or newer and a sensor the system rates as strong.
 - **Wrong passwords.** The first two cost nothing. The next waits are 5, 15 and 30 seconds, then 1, 5 and 15 minutes, then an hour each time. An attempt is saved before it's checked, so closing the app doesn't avoid it. Restarting the phone starts the current wait again.
 - **Changes.** Turning the lock off, or changing any part of it, asks for the password or Face ID first.
-- **Forgot password?** After a confirmation that names any notes, cards or reading places not yet sent, WordPerch signs out and removes the lock, saved books and reading settings from this phone. The server's address stays filled in for the next sign-in. Without a connection the phone still forgets its session, but the server keeps it until it expires or someone uses **Sign out everywhere**.
+- **Forgot password?** After a confirmation that names any notes, notebook pages, chat messages, cards or reading places not yet sent, WordPerch signs out and removes the lock, saved books and reading settings from this phone. The server's address stays filled in for the next sign-in. Without a connection the phone still forgets its session, but the server keeps it until it expires or someone uses **Sign out everywhere**.
 
 ## How it works
 

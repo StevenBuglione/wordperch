@@ -6,9 +6,9 @@ import '../../domain/notebook/journal.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/pane_stack.dart';
-import '../artwork.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'page_cover.dart';
 
 class JournalCovers extends StatefulWidget {
   const JournalCovers(
@@ -118,7 +118,7 @@ class _JournalCoversState extends State<JournalCovers> {
   Widget _cover(BuildContext context, PageController pages, int i) {
     final book = widget.books[i];
     final tone = Tones.of(context);
-    final cover = AnimatedBuilder(
+    Widget shaded(Widget cover) => AnimatedBuilder(
       animation: pages,
       builder: (context, child) {
         final shown = math.max(.45, 1 - _away(pages, i) / 420);
@@ -127,16 +127,7 @@ class _JournalCoversState extends State<JournalCovers> {
           child: Opacity(opacity: shown, child: child),
         );
       },
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(UiCorner.small),
-        child: CoverImage(
-          widget.session,
-          book.book,
-          width: wide,
-          height: tall,
-          fallback: PlainCover(book.title, wide),
-        ),
-      ),
+      child: cover,
     );
     return Press(
       context.words.pagesJournal(book.title),
@@ -144,7 +135,17 @@ class _JournalCoversState extends State<JournalCovers> {
       SizedBox(
         width: wide,
         height: tall,
-        child: SharedPiece('journal:${book.book}', size: wide, child: cover),
+        child: SharedPiece(
+          'journal:${book.book}',
+          size: wide,
+          child: PageCover(
+            widget.session,
+            book.book,
+            book.title,
+            wide,
+            frame: shaded,
+          ),
+        ),
       ),
       grow: false,
       radius: UiCorner.small,
