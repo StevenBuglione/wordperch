@@ -158,6 +158,14 @@ abstract class StripLayer extends ContainerLayer {
     return image;
   }
 
+  static Object? _cut(ContainerLayer layer) => switch (layer) {
+    ClipRectLayer(:final clipRect) => clipRect,
+    ClipRRectLayer(:final clipRRect) => clipRRect,
+    ClipRSuperellipseLayer(:final clipRSuperellipse) => clipRSuperellipse,
+    ClipPathLayer(:final clipPath) => clipPath,
+    _ => null,
+  };
+
   static Matrix4 _step(ContainerLayer from, Layer to) {
     final step = Matrix4.identity();
     from.applyTransform(to, step);
@@ -185,7 +193,7 @@ abstract class StripLayer extends ContainerLayer {
       } else if (at.engineLayer != null && !_hasStrip(at)) {
         found.add(at.engineLayer);
       } else {
-        if (at is ClipRectLayer) found.add(at.clipRect);
+        found.add(_cut(at));
         if (at.firstChild case final first?) found.add(_step(at, first));
         for (
           var child = at.firstChild;
@@ -200,7 +208,7 @@ abstract class StripLayer extends ContainerLayer {
     for (var i = 0; i < above.length; i++) {
       final next = i + 1 < above.length ? above[i + 1] : this;
       found.add(_step(above[i], next));
-      if (above[i] case ClipRectLayer(:final clipRect)) found.add(clipRect);
+      found.add(_cut(above[i]));
       for (
         var child = above[i].firstChild;
         child != null && child != next;
@@ -222,9 +230,22 @@ abstract class StripLayer extends ContainerLayer {
     _taking = true;
     for (var i = 0; i < above.length; i++) {
       final next = i + 1 < above.length ? above[i + 1] : this;
-      if (above[i] case ClipRectLayer(:final clipRect?)) {
-        opened.add(builder.pushClipRect(clipRect));
-      }
+      final cut = switch (above[i]) {
+        ClipRectLayer(:final clipRect?) => builder.pushClipRect(clipRect),
+        ClipRRectLayer(:final clipRRect?, :final clipBehavior) =>
+          builder.pushClipRRect(clipRRect, clipBehavior: clipBehavior),
+        ClipRSuperellipseLayer(
+          :final clipRSuperellipse?,
+          :final clipBehavior,
+        ) =>
+          builder.pushClipRSuperellipse(
+            clipRSuperellipse,
+            clipBehavior: clipBehavior,
+          ),
+        ClipPathLayer(:final clipPath?) => builder.pushClipPath(clipPath),
+        _ => null,
+      };
+      if (cut != null) opened.add(cut);
       opened.add(builder.pushTransform(_step(above[i], next).storage));
       for (
         var child = above[i].firstChild;

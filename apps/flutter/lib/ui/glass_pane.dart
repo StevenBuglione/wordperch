@@ -7,6 +7,7 @@ import '../domain/glass_tone.dart';
 import 'glass_layer.dart';
 import 'glass_look.dart';
 import 'glass_mood.dart';
+import 'glass_shadow.dart';
 import 'ground_sheet.dart';
 
 export 'glass_layer.dart' show GlassShape, GlassTouch;
@@ -364,7 +365,9 @@ class _GlassPainter {
   final _frosted = LayerHandle<BackdropFilterLayer>();
   final _outline = LayerHandle<ClipPathLayer>();
   final _pieces =
-      <(LayerHandle<ClipPathLayer>, LayerHandle<BackdropFilterLayer>)>[];
+      <
+        (LayerHandle<ClipRSuperellipseLayer>, LayerHandle<BackdropFilterLayer>)
+      >[];
   GlassLook? _frostedLook;
   ui.ImageFilter? _frost;
 
@@ -404,7 +407,9 @@ class _GlassPainter {
         last > shapes.length ? shapes.length : last,
       );
       final slot = first ~/ GlassBend.most;
-      _soften(context, offset, part, first);
+      if (!BackdropShaderLayer.blursItself) {
+        _soften(context, offset, part, first);
+      }
       if (_bent.length <= slot) {
         _bent.add(LayerHandle());
         _windows.add(LayerHandle());
@@ -471,12 +476,12 @@ class _GlassPainter {
     layer
       ..filter = filter
       ..backdropKey = backdrop;
-    final path = Path()..addRSuperellipse(shape.outline(Offset.zero));
-    outline.layer = context.pushClipPath(
+    final edge = shape.outline(Offset.zero);
+    outline.layer = context.pushClipRSuperellipse(
       true,
       offset,
-      path.getBounds(),
-      path,
+      edge.outerRect,
+      edge,
       (context, _) => context.addLayer(layer),
       oldLayer: outline.layer,
     );
@@ -561,25 +566,15 @@ class _GlassPainter {
     GlassTouch? touch,
     BackdropKey? backdrop,
   ) {
-    const reach = GlassForm.shadeOutside * 1.6;
     for (final (i, shape) in shapes.indexed) {
       final tone = shape.tone!;
       final edge = shape.outline(offset);
-      context.canvas
-        ..save()
-        ..clipPath(
-          Path()
-            ..fillType = PathFillType.evenOdd
-            ..addRect(edge.outerRect.inflate(reach + GlassForm.shadeDrop))
-            ..addRSuperellipse(edge),
-        )
-        ..drawRSuperellipse(
-          edge.shift(const Offset(0, GlassForm.shadeDrop)),
-          Paint()
-            ..color = Color.fromRGBO(0, 0, 0, tone.shade * shape.presence)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 13),
-        )
-        ..restore();
+      GlassShadow.paint(
+        context.canvas,
+        edge.outerRect,
+        shape.radius,
+        tone.shade * shape.presence,
+      );
       if (look.fill case final fill?) {
         context.canvas.drawRSuperellipse(
           edge,

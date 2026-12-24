@@ -3,7 +3,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../../ui/glass_look.dart';
+import '../../ui/glass_mood.dart';
 import '../../ui/glass_pane.dart';
+import '../../ui/tones.dart';
 
 class FallbackParts extends StatelessWidget {
   const FallbackParts({
@@ -22,7 +24,9 @@ class FallbackParts extends StatelessWidget {
     builder: (context, box) => Stack(
       children: [
         for (final shape in shapes(box.biggest)) ...[
-          Positioned.fill(child: CustomPaint(painter: _Shadow(shape, parts))),
+          Positioned.fill(
+            child: CustomPaint(painter: _Shadow(shape, parts, look)),
+          ),
           if (_clip(shape) case final clipped?)
             Positioned.fromRect(rect: shape.box, child: clipped),
           Positioned.fill(child: CustomPaint(painter: _Rim(shape, parts))),
@@ -36,9 +40,9 @@ class FallbackParts extends StatelessWidget {
       filter: look.frost(),
       child: const SizedBox.expand(),
     );
-    final round = BorderRadius.circular(shape.corner.$1);
+    final round = BorderRadius.circular(shape.radius);
     if (parts.contains('p')) {
-      return ClipPath(clipper: _Outline(shape.corner.$1), child: frost);
+      return ClipPath(clipper: _Outline(shape.radius), child: frost);
     }
     if (parts.contains('q')) {
       return ClipRSuperellipse(borderRadius: round, child: frost);
@@ -68,10 +72,11 @@ class _Outline extends CustomClipper<Path> {
 }
 
 class _Shadow extends CustomPainter {
-  _Shadow(this.shape, this.parts);
+  _Shadow(this.shape, this.parts, this.look);
 
   final GlassShape shape;
   final String parts;
+  final GlassLook look;
   static final _kept = <(Size, double), ui.Image>{};
   static const _reach = 60.0;
   static const _ratio = 3.0;
@@ -79,7 +84,7 @@ class _Shadow extends CustomPainter {
   void _draw(Canvas canvas, Rect box) {
     final edge = RSuperellipse.fromRectAndRadius(
       box,
-      Radius.circular(shape.corner.$1),
+      Radius.circular(shape.radius),
     );
     canvas
       ..save()
@@ -105,7 +110,7 @@ class _Shadow extends CustomPainter {
       canvas.drawRSuperellipse(
         RSuperellipse.fromRectAndRadius(
           box.shift(const Offset(0, 8)),
-          Radius.circular(shape.corner.$1),
+          Radius.circular(shape.radius),
         ),
         _soft,
       );
@@ -114,19 +119,42 @@ class _Shadow extends CustomPainter {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           box.shift(const Offset(0, 8)),
-          Radius.circular(shape.corner.$1),
+          Radius.circular(shape.radius),
         ),
         _soft,
       );
     }
     if (parts.contains('i')) {
       final around = box.inflate(_reach);
-      final image = _kept[(box.size, shape.corner.$1)] ??= _keep(box.size);
+      final image = _kept[(box.size, shape.radius)] ??= _keep(box.size);
       canvas.drawImageRect(
         image,
         Offset.zero & Size(image.width * 1.0, image.height * 1.0),
         around,
         Paint()..filterQuality = FilterQuality.low,
+      );
+    }
+    final outline = shape.outline(Offset.zero);
+    if (parts.contains('t')) {
+      final tone = shape.tone ?? GlassMood(look).toneFor(box.shortestSide);
+      final cover = (1 - tone.gain).clamp(.02, 1.0);
+      final grey = (tone.body / cover).clamp(0.0, 1.0);
+      canvas.drawRSuperellipse(
+        outline,
+        Paint()
+          ..color = Color.from(
+            alpha: cover,
+            red: grey,
+            green: grey,
+            blue: grey,
+          ),
+      );
+    }
+    if (parts.contains('d')) {
+      final tones = look.pale ? Tones.paper : Tones.phoneDark;
+      canvas.drawRSuperellipse(
+        outline,
+        Paint()..color = tones.raised.withValues(alpha: .86),
       );
     }
   }
@@ -161,7 +189,7 @@ class _Rim extends CustomPainter {
       ..strokeWidth = 1
       ..color = const Color(0x55ffffff);
     final box = shape.box.deflate(.5);
-    final corner = Radius.circular(shape.corner.$1 - .5);
+    final corner = Radius.circular(shape.radius - .5);
     if (parts.contains('e')) {
       canvas.drawRSuperellipse(
         RSuperellipse.fromRectAndRadius(box, corner),
