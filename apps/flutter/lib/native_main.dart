@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'data/access.dart' show serverPlace;
+import 'data/adding/files_device.dart';
 import 'data/api.dart';
 import 'data/app_lock.dart';
 import 'data/biometrics.dart';
@@ -64,6 +65,7 @@ void main() {
           removeSaved: () async {
             await reports.signedOut();
             await DeviceFiles().clear();
+            await forgetAddingFiles();
             await PlatformReports().clear();
           },
           clearVault: vault.clear,
