@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/reader/chapter_end.dart';
 import 'package:wordperch_playground/reader/chapter_scroll.dart';
+import 'package:wordperch_playground/reader/corners/room.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/page_controls.dart';
 import 'package:wordperch_playground/reader/page_timeline.dart';
-import 'package:wordperch_playground/reader/phone_reading_dock.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 
 import 'support/page_measure.dart';
@@ -49,13 +49,21 @@ Future<void> _open(PhoneTour tour) async {
   await tour.settle(40);
 }
 
-Finder get _dock => find.byType(PhoneReadingDock).hitTestable();
+Finder get _corner => find
+    .byWidgetPredicate(
+      (widget) =>
+          widget is Semantics && widget.properties.label == 'Close book',
+    )
+    .hitTestable();
+
+double _cornersTop(WidgetTester tester) =>
+    CornerRoom.of(tester.element(find.byType(PageBody))).view.top;
 
 Future<void> _tapPage(PhoneTour tour, {required bool shows}) async {
   final screen = tour.tester.view.physicalSize;
   await tour.tester.tapAt(screen.center(Offset.zero));
   await tour.settle();
-  expect(_dock, shows ? findsOneWidget : findsNothing);
+  expect(_corner, shows ? findsOneWidget : findsNothing);
 }
 
 void main() {
@@ -69,7 +77,7 @@ void main() {
     final screen = Size(width, 874);
     final name = '$width wide, $tone page, ${scale}x text';
 
-    testWidgets('Text runs under the reading dock at $name', (tester) async {
+    testWidgets('Text runs under the corner buttons at $name', (tester) async {
       await PhoneTour.run(
         tester,
         screen: screen,
@@ -81,8 +89,8 @@ void main() {
           final page = _place(find.byType(ChapterScroll));
           expect((page.top, page.bottom), (0, screen.height));
           expect(_overThePage(tester), isEmpty);
-          final dock = _place(find.byType(PhoneReadingDock));
-          expect(_lines().any((line) => line.bottom > dock.top), isTrue);
+          final corners = _cornersTop(tester);
+          expect(_lines().any((line) => line.bottom > corners), isTrue);
           for (var i = 0; i < 40; i++) {
             await tester.drag(
               find.byType(ChapterScroll),
@@ -92,18 +100,18 @@ void main() {
             await tester.pump(const Duration(milliseconds: 60));
           }
           await tour.settle();
-          expect(_dock, findsNothing);
+          expect(_corner, findsNothing);
           expect(_overThePage(tester), isEmpty);
           final end = _place(find.byType(ChapterEnd));
-          expect(end.bottom, lessThanOrEqualTo(dock.top));
+          expect(end.bottom, lessThanOrEqualTo(corners));
           for (final line in _lines()) {
-            expect(line.bottom, lessThanOrEqualTo(dock.top));
+            expect(line.bottom, lessThanOrEqualTo(corners));
           }
         },
       );
     });
 
-    testWidgets('No line of a page sits under the dock at $name', (
+    testWidgets('No line of a page sits under the corner buttons at $name', (
       tester,
     ) async {
       await PhoneTour.run(
@@ -115,11 +123,11 @@ void main() {
         (tour) async {
           await _open(tour);
           expect(_overThePage(tester), isEmpty);
-          final dock = _place(find.byType(PhoneReadingDock));
+          final corners = _cornersTop(tester);
           for (var page = 0; page < 3; page++) {
             expect(_lines(), isNotEmpty);
             for (final line in _lines()) {
-              expect(line.bottom, lessThan(dock.top));
+              expect(line.bottom, lessThan(corners));
             }
             final still = _lines().toList();
             await _tapPage(tour, shows: false);
@@ -127,7 +135,7 @@ void main() {
             expect(_lines(), still);
             await tester.tapAt(Offset(width - 12, 400));
             await tour.settle();
-            expect(_dock, findsNothing);
+            expect(_corner, findsNothing);
             await _tapPage(tour, shows: true);
           }
         },
