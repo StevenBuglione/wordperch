@@ -13,7 +13,12 @@ READING_MODE = re.compile("^Reading mode( (Page|Focus|Listen))?$")
 
 
 def button(page, name):
-    return page.get_by_role("button", name=READING_MODE if name == "Reading mode" else name, exact=True).first
+    """A button by its whole name. The account button counts what is new."""
+    if name == "Reading mode":
+        return page.get_by_role("button", name=READING_MODE).first
+    if name == "Account":
+        return page.get_by_role("button", name=re.compile("^Account( Inbox, .*)?$")).first
+    return page.get_by_role("button", name=name, exact=True).first
 
 
 def speed(page, wpm):
@@ -23,7 +28,14 @@ def speed(page, wpm):
 
 
 def click(page, name):
-    button(page, name).click()
+    """Press a button. "Reading mode" brings the book's controls up, so it is left alone where they already show:
+    a phone keeps them up while assistive technology is on."""
+    target = button(page, name)
+    if name == "Reading mode":
+        target.wait_for()
+        if not page.get_by_role("button", name=name, exact=True).count():
+            return
+    target.click()
     page.wait_for_timeout(350)
 
 
@@ -35,8 +47,9 @@ def expect_no_composer(page):
 
 
 def reading_modes(page):
-    """Open the choice of Page, Focus and Listen."""
-    click(page, "Reading mode")
+    """Open the choice of Page, Focus and Listen. With the controls showing, the button also names the mode in use."""
+    button(page, "Reading mode").click()
+    page.wait_for_timeout(350)
 
 
 def choose_tab(page, name):
@@ -44,8 +57,19 @@ def choose_tab(page, name):
     page.wait_for_timeout(350)
 
 
+def settings(page):
+    """Open Settings. A phone's account button is Settings."""
+    click(page, "Account")
+    if page.viewport_size["width"] >= 600:
+        click(page, "Settings")
+
+
 def sign_out(page):
-    """Sign out from the menu or Settings. A phone asks first."""
+    """Sign out from the account menu, or from a phone's Settings, which ask first."""
+    account = page.get_by_role("button", name=re.compile("^Account (?!Inbox, )"))
+    if account.count():
+        account.first.click()
+        page.wait_for_timeout(350)
     click(page, "Sign out")
     if page.viewport_size["width"] < 600:
         page.get_by_role("button", name="Sign out", exact=True).last.click()
@@ -238,8 +262,7 @@ def verify():
                 click(page, "Close")
             if page == first:
                 click(page, "Home")
-            click(page, "Account")
-            click(page, "Settings")
+            settings(page)
             page.get_by_role("button", name=re.compile("^Notifications( Inbox)?$")).first.click()
             if page == first:
                 expect(page.get_by_role("switch", name=re.compile("^New books"))).to_be_attached()
