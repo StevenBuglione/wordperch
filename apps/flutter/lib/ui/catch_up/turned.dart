@@ -9,8 +9,14 @@ import '../story/look.dart';
 import '../tokens.dart';
 
 class TurnedLeaf extends StatefulWidget {
-  const TurnedLeaf({required this.child, required this.gone, super.key});
+  const TurnedLeaf({
+    required this.child,
+    required this.gone,
+    this.arrives = false,
+    super.key,
+  });
   final Widget child;
+  final bool arrives;
   final VoidCallback gone;
 
   @override
@@ -19,10 +25,22 @@ class TurnedLeaf extends StatefulWidget {
 
 class TurnedLeafState extends State<TurnedLeaf>
     with SingleTickerProviderStateMixin {
-  late final _away = AnimationController.unbounded(vsync: this);
+  late final _away = AnimationController.unbounded(
+    vsync: this,
+    value: widget.arrives ? 1 : 0,
+  );
   bool _going = false;
 
   double get _wide => MediaQuery.sizeOf(context).width + 40;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.arrives) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_going) unawaited(_run(0, 0));
+    });
+  }
 
   @override
   void dispose() {

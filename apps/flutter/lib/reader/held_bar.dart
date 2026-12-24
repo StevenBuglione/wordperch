@@ -301,6 +301,12 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     });
   }
 
+  void _leave(VoidCallback then) {
+    if (_closing || _leaving) return;
+    _close();
+    then();
+  }
+
   void _choose(HeldMove move) {
     if (_closing || _leaving) return;
     if (move.way == widget.facts.way || (_down && move == HeldMove.about)) {
@@ -475,6 +481,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
                           : -_rise(_place(_sheet)?.size ?? Size.zero, 1 - at),
                       open: () => unawaited(_enter()),
                       choose: _choose,
+                      leave: _leave,
                     ),
                   ),
                   if (!_still) _ghost(context),

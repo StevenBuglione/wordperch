@@ -9,6 +9,7 @@ import '../../reader/corners/capsule.dart';
 import '../../reader/corners/host.dart';
 import '../../reader/corners/middle_proposal.dart';
 import '../../reader/corners/room.dart';
+import '../../reader/held_catch_up.dart';
 import '../../reader/page_body.dart';
 import '../../reader/reading_session.dart';
 import '../../ui/catch_up/leaf.dart';
@@ -29,6 +30,7 @@ class CatchUpOver extends StatefulWidget {
     this.talks = true,
     this.remember,
     this.elsewhere,
+    this.made = true,
     super.key,
   });
   final Widget page;
@@ -36,7 +38,7 @@ class CatchUpOver extends StatefulWidget {
   final CatchUpSize size;
   final String stop;
   final StoryLook Function(Widget child) look;
-  final bool talks;
+  final bool talks, made;
   final VoidCallback? remember;
   final String? elsewhere;
 
@@ -49,7 +51,8 @@ class CatchUpOverState extends State<CatchUpOver> {
   final _leaf = GlobalKey<TurnedLeafState>();
   ReadingSession? _reader;
   int? _began;
-  bool _line = true, _there = true, _before = true;
+  bool _line = true, _before = true, _asked = false;
+  late bool _there = widget.size == CatchUpSize.leaf;
 
   CornersHost? _host() {
     CornersHost? found;
@@ -102,6 +105,19 @@ class CatchUpOverState extends State<CatchUpOver> {
     await r.load(section, at < 0 ? 0 : at);
   }
 
+  HeldCatchUp get _held {
+    const words = CatchUpWords();
+    final story = widget.catchUp;
+    return HeldCatchUp(
+      !story.written
+          ? words.aboutPlain(marked: story.marked.isNotEmpty)
+          : widget.made && widget.size != CatchUpSize.nothing
+          ? story.short
+          : words.about(ideas: story.ideas),
+      () => setState(() => _there = _asked = true),
+    );
+  }
+
   void _talk() {
     _host()?.acts.talk?.call();
     Timer(const Duration(milliseconds: 900), () {
@@ -143,13 +159,14 @@ class CatchUpOverState extends State<CatchUpOver> {
       setState(() {});
     });
     final room = CornerRoom.of(context), r = _reader;
-    final leaf = widget.size == CatchUpSize.leaf && _there;
+    final leaf = _there;
     final page = r == null || r.focus || r.listening;
     return Stack(
       fit: StackFit.expand,
       children: [
         MiddleProposal(
           (r) => _middles(r, leaf),
+          catchUp: _held,
           child: KeyedSubtree(key: _page, child: widget.page),
         ),
         if (r != null &&
@@ -169,6 +186,7 @@ class CatchUpOverState extends State<CatchUpOver> {
               child: widget.look(
                 TurnedLeaf(
                   key: _leaf,
+                  arrives: _asked,
                   gone: () => setState(() => _there = false),
                   child: CatchUpLeaf(
                     widget.catchUp,

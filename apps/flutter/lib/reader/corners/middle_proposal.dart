@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../held_catch_up.dart';
 import '../reading_session.dart';
 
 typedef ProposedMiddles =
@@ -11,11 +12,16 @@ class MiddleProposal extends InheritedWidget {
   const MiddleProposal(
     this.middles, {
     this.end,
+    this.catchUp,
     required super.child,
     super.key,
   });
   final ProposedMiddles middles;
   final ProposedEnd? end;
+  final HeldCatchUp? catchUp;
+
+  static HeldCatchUp? catchUpOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MiddleProposal>()?.catchUp;
 
   static Widget? endOf(
     BuildContext context,
@@ -37,5 +43,5 @@ class MiddleProposal extends InheritedWidget {
 
   @override
   bool updateShouldNotify(MiddleProposal old) =>
-      old.middles != middles || old.end != end;
+      old.middles != middles || old.end != end || old.catchUp != catchUp;
 }
