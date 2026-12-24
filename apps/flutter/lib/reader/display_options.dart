@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
+import '../domain/page_theme.dart';
 import '../kit.dart';
 import '../ui/reader_slider.dart';
 import '../ui/wp_glyph.dart';
@@ -12,14 +13,42 @@ import 'i18n/language.dart';
 import 'reading_session.dart';
 import 'spacing_options.dart';
 
-enum PageTone {
-  night(base, white),
-  graphite(Color(0xff1f1f21), Color(0xffd9d6d0)),
-  sepia(Color(0xfff2e8d5), Color(0xff4b3a2a)),
-  paper(Color(0xfffaf8f4), Color(0xff1e1d1b));
+@immutable
+class PageTone {
+  const PageTone(this.theme, {required this.light});
+  final PageTheme theme;
+  final bool light;
 
-  const PageTone(this.background, this.ink);
-  final Color background, ink;
+  static const night = PageTone(PageTheme.perch, light: false);
+  static const values = [
+    night,
+    PageTone(PageTheme.mist, light: false),
+    PageTone(PageTheme.parchment, light: true),
+    PageTone(PageTheme.perch, light: true),
+  ];
+
+  static bool lit(PageShade shade, Brightness device) => switch (shade) {
+    PageShade.light => true,
+    PageShade.dark => false,
+    PageShade.match => device == Brightness.light,
+  };
+
+  static PageTone from(ReadingSettings look) => PageTone(
+    look.theme,
+    light: lit(
+      look.shade,
+      WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    ),
+  );
+
+  static PageTone of(ReadingSession r) => r.focus ? night : from(r.look);
+
+  String get name => PageTheme.earlierName(theme, light: light) ?? theme.name;
+  Color get background => this == night
+      ? base
+      : Color(0xff000000 | theme.colors(light: light).paper);
+  Color get ink =>
+      this == night ? white : Color(0xff000000 | theme.colors(light: light).ink);
 
   ({Color background, Color ink}) palette(BuildContext context) {
     if (this == night) {
@@ -29,21 +58,22 @@ enum PageTone {
             MediaQuery.highContrastOf(context)) {
           return (background: Colors.black, ink: Colors.white);
         }
+        final page = theme.dark;
         return (
-          background: const Color(0xff161514),
-          ink: const Color(0xffede8e0),
+          background: Color(0xff000000 | page.paper),
+          ink: Color(0xff000000 | page.ink),
         );
       }
     }
     return (background: background, ink: ink);
   }
 
-  static PageTone of(ReadingSession r) => r.focus
-      ? night
-      : values.firstWhere(
-          (t) => t.name == r.look.get('theme'),
-          orElse: () => night,
-        );
+  @override
+  bool operator ==(Object other) =>
+      other is PageTone && other.theme == theme && other.light == light;
+
+  @override
+  int get hashCode => Object.hash(theme, light);
 }
 
 Color pageInk(ReadingSession r) => PageTone.of(r).ink;

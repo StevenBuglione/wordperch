@@ -568,6 +568,14 @@ class ReadingSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  void restyle(void Function(ReadingSettings look) edit) {
+    final before = look.font;
+    edit(look);
+    if (look.font != before) unawaited(_loadFont());
+    _refreshLook();
+    notifyListeners();
+  }
+
   void defaults({bool promote = false}) {
     look.reset(promote: promote);
     unawaited(_loadFont());
