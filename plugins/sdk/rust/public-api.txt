@@ -149,6 +149,7 @@ manifest::declared::const BACKUP_STORAGE: & str
 manifest::declared::const CONTRACTS: [(& str , u32) ; 6]
 manifest::declared::const FOLDERS: & str
 manifest::declared::const LIBRARY: & str
+manifest::declared::const MOST_FILES_OPEN: usize
 manifest::declared::const READING_ALOUD: & str
 manifest::declared::const SERVICE: & str
 manifest::declared::const SINCE_MINOR: i32
