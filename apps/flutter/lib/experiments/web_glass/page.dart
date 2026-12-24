@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../ui/clear_top.dart';
 import '../../ui/glass_look.dart';
 import '../../ui/glass_pane.dart';
 import 'parts.dart';
@@ -71,6 +72,7 @@ class WebGlassPage extends StatefulWidget {
     required this.covers,
     required this.route,
     this.parts = '',
+    this.fade = false,
     this.pale = false,
     this.menu = false,
     this.start = 300,
@@ -84,6 +86,7 @@ class WebGlassPage extends StatefulWidget {
   final List<ui.Image> covers;
   final GlassRoute route;
   final String parts;
+  final bool fade;
   final bool pale, menu;
   final double start, speed;
   final int nudges;
@@ -131,6 +134,9 @@ class _WebGlassPageState extends State<WebGlassPage>
     super.dispose();
   }
 
+  Widget _faded(Widget list) =>
+      widget.fade ? ClearTop(clock: 62, child: list) : list;
+
   Widget _glass(List<GlassShape> Function(Size size) shapes) {
     final look = widget.pale ? GlassLook.day : GlassLook.night;
     const child = SizedBox.expand();
@@ -167,19 +173,23 @@ class _WebGlassPageState extends State<WebGlassPage>
             children: [
               Positioned.fill(
                 child: RepaintBoundary(
-                  child: ListView.builder(
-                    controller: scroll,
-                    itemExtent: wide * 1.5 + 58,
-                    itemCount: 60,
-                    itemBuilder: (context, row) => Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          for (var i = 0; i < across; i++) ...[
-                            if (i > 0) const SizedBox(width: 14),
-                            Expanded(child: _book(row * across + i, wide, ink)),
+                  child: _faded(
+                    ListView.builder(
+                      controller: scroll,
+                      itemExtent: wide * 1.5 + 58,
+                      itemCount: 60,
+                      itemBuilder: (context, row) => Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < across; i++) ...[
+                              if (i > 0) const SizedBox(width: 14),
+                              Expanded(
+                                child: _book(row * across + i, wide, ink),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),

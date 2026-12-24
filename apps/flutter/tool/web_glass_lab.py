@@ -3,24 +3,27 @@
 Build lib/experiments/web_glass/main.dart into build/web-glass first.
 """
 import argparse
-from functools import cache
-from io import BytesIO
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
-from random import Random
-from threading import Thread
-from urllib.parse import urlsplit, parse_qs, urlencode
+from urllib.parse import parse_qs, urlencode
 from xml.etree import ElementTree
 
-from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
-WEB = Path(__file__).resolve().parents[1] / "build/web-glass"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from web_glass_server import serve  # noqa: E402
+
 HOOKS = """
+if (location.search.includes('fade=1')) {
+  const put = CSSStyleDeclaration.prototype.setProperty;
+  CSSStyleDeclaration.prototype.setProperty = function(name, value, ...rest) {
+    return put.call(this, name, String(value).includes('safe-area-inset-top') ? '62px' : value, ...rest);
+  };
+}
 for (const name of ['instantiate', 'instantiateStreaming']) {
   const old = WebAssembly[name];
   WebAssembly[name] = async function(...a) {
@@ -72,70 +75,6 @@ CARD = """() => {
   const e = g.getExtension('WEBGL_debug_renderer_info');
   return g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER);
 }"""
-
-
-@cache
-def cover(index):
-    dice = Random(index)
-    picture = Image.new("RGB", (600, 900), tuple(dice.randrange(60, 220) for _ in range(3)))
-    pen = ImageDraw.Draw(picture)
-    for _ in range(12):
-        x, y, r = dice.randrange(600), dice.randrange(900), dice.randrange(40, 160)
-        pen.ellipse((x - r, y - r, x + r, y + r), fill=tuple(dice.randrange(256) for _ in range(3)))
-    for line in range(14):
-        pen.rectangle((40, 50 + line * 60, 560 - dice.randrange(260), 65 + line * 60), fill="white")
-    out = BytesIO()
-    picture.save(out, "JPEG", quality=88)
-    return out.getvalue()
-
-
-class Files(SimpleHTTPRequestHandler):
-    isolated = False
-
-    def __init__(self, *a):
-        super().__init__(*a, directory=str(WEB))
-
-    def log_message(self, *a):
-        pass
-
-    def end_headers(self):
-        if self.isolated:
-            self.send_header("Cross-Origin-Opener-Policy", "same-origin")
-            self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
-        self.send_header("Cache-Control", "no-store")
-        super().end_headers()
-
-    def do_GET(self):
-        if self.path.startswith("/cover/"):
-            if "slow=1" in self.headers.get("Referer", ""):
-                time.sleep(0.4 + int(self.path[7:-4]) % 6 * 0.4)
-            data = cover(int(self.path[7:-4]))
-            self.send_response(200)
-            self.send_header("Content-Type", "image/jpeg")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-            return
-        if urlsplit(self.path).path != "/flutter_bootstrap.js":
-            return super().do_GET()
-        text = (WEB / "flutter_bootstrap.js").read_text()
-        text = text[:text.index("window.wpReport")]
-        ask = parse_qs(urlsplit(self.headers.get("Referer", "")).query, keep_blank_values=True)
-        config = {"canvasKitBaseUrl": "canvaskit/", "suppressMultithreadingWarning": True,
-                  "wasmAllowList": {"gecko": True, "webkit": True, "blink": True}}
-        if "cpu" in ask:
-            config["canvasKitForceCpuOnly"] = True
-        if "single" in ask:
-            config["forceSingleThreadedSkwasm"] = True
-        if "js" in ask:
-            config["renderer"] = "canvaskit"
-        data = (text + "\ndocument.getElementById('launch')?.remove();"
-                f"_flutter.loader.load({{config: {json.dumps(config)}}});").encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "text/javascript")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
 
 
 def launch(pw, name, uncapped, window=False):
@@ -229,12 +168,6 @@ def visit(browser, port, size, ratio, ask, shot=None, wait=None):
         out["console"] = [x[:300] for x in other[:4]]
     context.close()
     return out
-
-
-def serve(isolated):
-    server = ThreadingHTTPServer(("localhost", 0), type("F", (Files,), {"isolated": isolated}))
-    Thread(target=server.serve_forever, daemon=True).start()
-    return server.server_port
 
 
 if __name__ == "__main__":

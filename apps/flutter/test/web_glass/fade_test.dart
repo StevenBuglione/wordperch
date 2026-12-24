@@ -59,8 +59,9 @@ void main() {
       }))!;
     }
 
-    await shot(strip: false);
+    final whileLoading = await shot(strip: false);
     final direct = await shot(strip: false);
+    expect(whileLoading, direct);
     final again = await shot(strip: false);
     expect(again, direct);
     StripLayer.taken = 0;

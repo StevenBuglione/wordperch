@@ -12,11 +12,17 @@ import 'package:wordperch_playground/ui/glass_layer.dart';
 void main() {
   final out = Platform.environment['WEB_GLASS_SHOTS'];
   for (final route in [GlassRoute.app, GlassRoute.capture]) {
-    for (final pale in [false, true]) {
-      testWidgets('${route.name} pale $pale', (tester) async {
+    for (final (pale, fade) in [
+      (false, false),
+      (true, false),
+      (false, true),
+      (true, true),
+    ]) {
+      testWidgets('${route.name} pale $pale fade $fade', (tester) async {
         tester.view
           ..physicalSize = const Size(1206, 2622)
-          ..devicePixelRatio = 3;
+          ..devicePixelRatio = 3
+          ..padding = FakeViewPadding(top: fade ? 186 : 0);
         addTearDown(tester.view.reset);
         StripLayer.used = route == GlassRoute.capture;
         addTearDown(() => StripLayer.used = false);
@@ -35,16 +41,25 @@ void main() {
             key: key,
             child: Directionality(
               textDirection: TextDirection.ltr,
-              child: WebGlassPage(
-                covers: covers,
-                route: route,
-                pale: pale,
-                menu: true,
+              child: MediaQuery.fromView(
+                view: tester.view,
+                child: WebGlassPage(
+                  covers: covers,
+                  route: route,
+                  pale: pale,
+                  menu: !fade,
+                  fade: fade,
+                ),
               ),
             ),
           ),
         );
-        await tester.pump();
+        for (var i = 0; i < (fade ? 4 : 1); i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 60)),
+          );
+          await tester.pump(const Duration(milliseconds: 400));
+        }
         final bytes = await tester.runAsync(() async {
           final box =
               key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -53,7 +68,7 @@ void main() {
         });
         if (out != null) {
           File(
-            '$out/linux-${route.name}-${pale ? 'day' : 'night'}.png',
+            '$out/linux-${route.name}-${fade ? 'fade-' : ''}${pale ? 'day' : 'night'}.png',
           ).writeAsBytesSync(bytes!.buffer.asUint8List());
         }
       }, skip: !ui.ImageFilter.isShaderFilterSupported);

@@ -23,6 +23,7 @@ Future<void> main() async {
   }
   final covers = await paintCovers(24);
   if (route != GlassRoute.capture) StripLayer.used = false;
+  if (ask['strips'] == '1') StripLayer.used = true;
   GlassBend.prepare();
   while (StripLayer.used && GlassBend.ready.value == null) {
     await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -37,6 +38,7 @@ Future<void> main() async {
             covers: covers,
             route: route,
             parts: ask['parts'] ?? '',
+            fade: ask['fade'] == '1',
             pale: ask['tone'] == 'day',
             menu: ask['menu'] == '1',
             start: double.parse(ask['at'] ?? '300'),
