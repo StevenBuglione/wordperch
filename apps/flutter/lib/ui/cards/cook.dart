@@ -66,7 +66,6 @@ class _CookAlongState extends State<CookAlong> {
       setState(() => spent[i] = math.min(total(i), (spent[i] ?? 0) + 6));
       if (spent[i]! >= total(i)) {
         timer.cancel();
-        Haptics.commit();
         setState(() => running = -1);
       }
     });
@@ -75,7 +74,7 @@ class _CookAlongState extends State<CookAlong> {
   void go(int by) {
     final next = widget.at + by;
     if (next < 0 || next >= widget.steps.length) return;
-    Haptics.press();
+    Haptics.selection();
     widget.move(next);
   }
 

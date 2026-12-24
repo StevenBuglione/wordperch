@@ -52,7 +52,7 @@ class NightSky extends StatelessWidget {
         onHorizontalDragUpdate: (d) {
           final next = (ahead + d.delta.dx / 7).round().clamp(0, 29);
           if (next == ahead) return;
-          Haptics.select();
+          Haptics.selection();
           move(next);
         },
         child: ClipRRect(
@@ -121,7 +121,7 @@ class NightSky extends StatelessWidget {
                                   .round()
                                   .clamp(0, 29);
                               if (next == ahead) return;
-                              Haptics.select();
+                              Haptics.selection();
                               move(next);
                             }
 

@@ -96,7 +96,7 @@ class _AgentsState extends State<AgentChoices> {
           allowed: true,
           voice: voiceOf(agent),
         );
-        Haptics.select();
+        Haptics.set();
         shown = agent.id;
         if (talk && mounted) {
           Navigator.pop(context, true);

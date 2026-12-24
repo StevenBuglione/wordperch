@@ -67,7 +67,7 @@ class CallStrip extends ShelfPlayer {
                 Press(
                   context.words.composerEndTalk,
                   () {
-                    Haptics.commit();
+                    Haptics.set();
                     unawaited(live.end());
                   },
                   SizedBox.square(

@@ -98,7 +98,7 @@ class ComposerPanels extends StatelessWidget {
                 color: Tones.of(context).ink,
               ),
               run: () {
-                Haptics.select();
+                Haptics.press();
                 close();
                 desk.draft.clear();
                 unawaited(desk.send(action: action));
@@ -142,7 +142,7 @@ class ComposerPanels extends StatelessWidget {
               ),
               checked: model.id == desk.chat.selected?.id,
               run: () {
-                Haptics.select();
+                Haptics.set();
                 desk.draft.value = TextEditingValue(
                   text: text.substring(0, at),
                   selection: TextSelection.collapsed(offset: at),
@@ -274,7 +274,7 @@ class _AddMenu extends StatelessWidget {
     final navigator = Navigator.of(context).context;
     Widget icon(IconData mark) => WpGlyph(mark, size: 21, color: tone.ink);
     void then(Future<void> Function() open) {
-      Haptics.select();
+      Haptics.press();
       close();
       desk.focus.unfocus();
       unawaited(open());

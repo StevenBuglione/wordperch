@@ -30,7 +30,7 @@ class _SayItSmallerState extends State<SayItSmaller> {
   int get goal => widget.goals[stage].whole('count');
 
   void drop(int i) {
-    Haptics.select();
+    Haptics.selection();
     setState(() => gone.contains(i) ? gone.remove(i) : gone.add(i));
   }
 
@@ -56,7 +56,7 @@ class _SayItSmallerState extends State<SayItSmaller> {
   }
 
   void suggest() {
-    Haptics.commit();
+    Haptics.press();
     setState(() {
       gone
         ..clear()

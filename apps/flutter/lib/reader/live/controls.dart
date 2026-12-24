@@ -274,7 +274,7 @@ class LiveControlsState extends State<LiveControls>
         label: words.composerCaptions,
         icon: Icons.closed_caption_outlined,
         run: () {
-          Haptics.select();
+          Haptics.set();
           talk.showCaptions(on: !talk.captions);
         },
         on: talk.captions,
@@ -284,7 +284,7 @@ class LiveControlsState extends State<LiveControls>
       label: words.composerEnd,
       icon: Icons.close_rounded,
       run: () {
-        Haptics.commit();
+        Haptics.set();
         unawaited(talk.end());
       },
       on: false,

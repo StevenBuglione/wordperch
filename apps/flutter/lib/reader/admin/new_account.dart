@@ -113,7 +113,7 @@ class _NewAccountPageState extends State<NewAccountPage> {
     if (code != null) {
       TextInput.finishAutofillContext();
       password.clear();
-      Haptics.commit();
+      Haptics.success();
     }
     setState(() {
       busy = false;

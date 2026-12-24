@@ -42,7 +42,7 @@ class _IdeaAtlasState extends State<IdeaAtlas>
   }
 
   void decide(bool keep) {
-    Haptics.commit();
+    Haptics.set();
     final i = at;
     setState(() {
       if (keep) kept.add(i);
@@ -106,7 +106,7 @@ class _IdeaAtlasState extends State<IdeaAtlas>
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () {
-                          Haptics.select();
+                          Haptics.selection();
                           setState(
                             () => open = open == n.text('id')
                                 ? null
