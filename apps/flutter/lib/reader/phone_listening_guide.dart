@@ -106,6 +106,7 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
               Icons.more_horiz,
               () => choose(anchor),
               flat: true,
+              menu: true,
             ),
           ),
         ),

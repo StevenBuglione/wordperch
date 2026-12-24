@@ -34,6 +34,7 @@ import 'device_style.dart';
 import 'finished_book.dart';
 import 'focus/next.dart';
 import 'focus/turn_stage.dart';
+import 'held_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
@@ -108,6 +109,7 @@ class ReadingPage extends StatefulWidget {
     this.about,
     this.notebook,
     this.startListening = false,
+    this.move,
     super.key,
   });
   final ListenController? resume;
@@ -118,6 +120,7 @@ class ReadingPage extends StatefulWidget {
   final String? person;
   final ReaderCitation? citation;
   final bool startListening;
+  final HeldMove? move;
   final LibrarySession session;
   final CatalogBook book;
   final String? href;
@@ -142,7 +145,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       return null;
     }
     final spot = widget.session.readingSpot.value;
-    return spot?.book.id == widget.book.id && spot?.ready != null ? spot : null;
+    final way = widget.move?.way;
+    return spot?.book.id == widget.book.id &&
+            spot?.ready != null &&
+            (way == null || way == spot?.way)
+        ? spot
+        : null;
   }
 
   late Future<ReadingSession> opened;
@@ -331,10 +339,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!arrived) controls = pageMeetsEdges(context);
-    arrived = true;
     mobilePace = displayOf(context).mobile;
     reader?.playback.mobilePace = mobilePace;
+    if (!arrived) {
+      controls = pageMeetsEdges(context);
+      opened = open();
+    }
+    arrived = true;
     if (mobilePace) unawaited(widget.session.focusProfile.ready);
   }
 
@@ -347,7 +358,6 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       unawaited(widget.session.alerts.opened(widget.book.title));
     }
     returning = widget.resume;
-    opened = open();
   }
 
   Future<ReadingSession> open() async {
@@ -368,6 +378,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     if (widget.startListening && !r.original) {
       r.focus = false;
       r.listening = true;
+    }
+    if (widget.move?.way case final way? when !r.original) {
+      way == ReadingWay.listen ? r.listen() : r.mode(way == ReadingWay.focus);
     }
     if (mounted) {
       if (widget.citation != null && !r.markCitation(widget.citation!)) {
@@ -460,6 +473,26 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       r.dispose();
     }
     return r;
+  }
+
+  late bool opensContents = widget.move == HeldMove.contents;
+
+  void startContents(VoidCallback show) {
+    opensContents = false;
+    final arriving = ModalRoute.of(context)?.animation;
+    void when(AnimationStatus status) {
+      if (status != AnimationStatus.completed) return;
+      arriving?.removeStatusListener(when);
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) show();
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (arriving == null || arriving.isCompleted) {
+        when(AnimationStatus.completed);
+      } else {
+        arriving.addStatusListener(when);
+      }
+    });
   }
 
   List<int> _lengths(ReadingSession r) => [
@@ -1047,6 +1080,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     final talk = canAsk ? talkingIn(r) : null;
     void ask() => _ask(r);
     void showContents() => _contents(r);
+    if (opensContents) startContents(showContents);
     ReadingDock dock({
       ValueChanged<BuildContext>? display,
       bool speaks = false,

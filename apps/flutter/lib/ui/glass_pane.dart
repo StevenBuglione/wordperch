@@ -64,6 +64,8 @@ class GlassGroup extends StatefulWidget {
   const GlassGroup({required this.child, super.key});
   final Widget child;
 
+  static Widget leave({required Widget child}) => _Cluster(null, child: child);
+
   static GlassCluster? _of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_Cluster>()?.cluster;
 
@@ -86,7 +88,7 @@ class _GlassGroupState extends State<GlassGroup> {
 
 class _Cluster extends InheritedWidget {
   const _Cluster(this.cluster, {required super.child});
-  final GlassCluster cluster;
+  final GlassCluster? cluster;
 
   @override
   bool updateShouldNotify(_Cluster old) => old.cluster != cluster;
