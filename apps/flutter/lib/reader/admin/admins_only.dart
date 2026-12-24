@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api/models.g.dart';
+import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 
 extension AdminsOnlyAccess on AdminAccess {
-  bool get adminsOnly => !linked && unclaimed == false && appointedUntil == null;
+  bool get adminsOnly =>
+      !linked && unclaimed == false && appointedUntil == null;
 }
 
 class AdminsOnly extends StatelessWidget {

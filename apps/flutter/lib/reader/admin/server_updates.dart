@@ -202,7 +202,7 @@ class _ServerUpdatesState extends State<ServerUpdates>
             troubleTitle(w, change),
             tint: ProgramTones(context).bad,
             subtitle: troubleNote(w, change, update.current),
-          roomy: true,
+            roomy: true,
           ),
           if (!change.goingBack)
             _action(w.updatesAgain, () => _start(change.version))

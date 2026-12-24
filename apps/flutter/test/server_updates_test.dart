@@ -177,20 +177,25 @@ void main() {
   testWidgets('a reader who follows a link is told who can, without a code', (
     tester,
   ) async {
-    await PhoneTour.run(tester, (tour) async {
-      for (final path in [
-        ['admin'],
-        ['admin', 'updates'],
-      ]) {
-        await tour.visit(path);
-        expect(
-          find.text('Only an admin can manage this server'),
-          findsOneWidget,
-        );
-        expect(find.byType(TextField), findsNothing);
-        expect(find.byTooltip('Back'), findsWidgets);
-      }
-    }, screen: const Size(402, 874), state: 'account');
+    await PhoneTour.run(
+      tester,
+      (tour) async {
+        for (final path in [
+          ['admin'],
+          ['admin', 'updates'],
+        ]) {
+          await tour.visit(path);
+          expect(
+            find.text('Only an admin can manage this server'),
+            findsOneWidget,
+          );
+          expect(find.byType(TextField), findsNothing);
+          expect(find.byTooltip('Back'), findsWidgets);
+        }
+      },
+      screen: const Size(402, 874),
+      state: 'account',
+    );
   });
 
   testWidgets('one switch turns updates at night off', (tester) async {
