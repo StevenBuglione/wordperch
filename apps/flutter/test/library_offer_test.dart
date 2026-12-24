@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/reader/corners/view_button.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/ui/glass_surface.dart';
 
 import 'support/phone_tour.dart';
 
@@ -97,6 +98,30 @@ void main() {
       await _open(tour);
       expect(find.text('In Kavita you’re about 71% in'), findsOneWidget);
       expect(places.saved, isEmpty);
+    });
+  });
+
+  testWidgets('The words and the button sit evenly in the notice', (
+    tester,
+  ) async {
+    await _tour(tester, _Places(_here(_library())), (tour) async {
+      await _open(tour);
+      final notice = tester.getRect(
+        find.ancestor(
+          of: find.text(_where),
+          matching: find.byWidgetPredicate((w) => w is GlassSurface && w.heavy),
+        ),
+      );
+      final words = tester.getRect(find.text(_where));
+      final button = tester.getRect(find.text(_take));
+      expect(button.top, greaterThan(words.bottom));
+      expect(
+        words.top - notice.top,
+        moreOrLessEquals(notice.bottom - button.bottom, epsilon: 5),
+      );
+      for (final row in [words, button]) {
+        expect(row.center.dx, moreOrLessEquals(notice.center.dx, epsilon: 1));
+      }
     });
   });
 
