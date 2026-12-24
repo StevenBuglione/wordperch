@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/text_anchor.dart';
 import 'chapter_style.dart';
 import 'hyphenation.dart';
+import 'page_shape.dart';
 import 'paragraph_run.dart';
 
 typedef PageLine = ({int at, double top, double bottom});
@@ -30,7 +31,9 @@ class PageLayout {
     this.indent = 0,
     this.hyphens = const [],
     this.autoHyphens = false,
+    this.shape,
   }) : _markup = markup;
+  final PageShape? shape;
   final List<int> hyphens;
   final bool autoHyphens;
   final _runs = <(int, int), ParagraphRun>{};
@@ -46,6 +49,7 @@ class PageLayout {
       return;
     }
     _markup = updated;
+    shape?.markup = updated;
     _runs.clear();
   }
 
@@ -57,6 +61,18 @@ class PageLayout {
         f,
   ];
   ParagraphRun run(int start, int end) {
+    if (shape case final shape?) {
+      final key = (start, end);
+      final cached = _runs[key];
+      if (cached != null) return cached;
+      if (_runs.length >= 12) _runs.remove(_runs.keys.first);
+      return _runs[key] = ParagraphRun.shaped(
+        shape,
+        start,
+        end,
+        hyphens: shape.hyphens(start, end),
+      );
+    }
     ParagraphRun compose(List<int> points) => ParagraphRun(
       source,
       start,
@@ -113,7 +129,24 @@ class PageLayout {
   }
 
   int _next(int start) {
-    final limit = math.min(source.length, start + 8192);
+    final around = shape;
+    if (around == null) return _fill(start, start + 8192);
+    final size = scaler.scale(style.fontSize!);
+    for (
+      var reach =
+          400 + (this.size.width * this.size.height) ~/ (size * size * .36);
+      ;
+      reach *= 2
+    ) {
+      final end = _fill(start, start + reach);
+      if (end < start + reach || end == source.length) {
+        return end == source.length ? end : around.blocks.pastGap(end);
+      }
+    }
+  }
+
+  int _fill(int start, int most) {
+    final limit = math.min(source.length, most);
     final end = validOffsets(source, start, limit) ? limit : limit - 1;
     final art = pictures(start, end);
     final cuts = <int>{start, ...art.map((f) => f.at), end}.toList()..sort();
