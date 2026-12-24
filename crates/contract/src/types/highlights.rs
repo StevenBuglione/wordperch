@@ -102,3 +102,11 @@ pub struct HighlightPage {
     #[wire(optional)]
     pub tags: Option<Vec<String>>,
 }
+
+pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<HighlightBookCount>();
+    registry.include::<HighlightEntry>();
+    registry.include::<HighlightExportRequest>();
+    registry.include::<HighlightFilter>();
+    registry.include::<HighlightPage>();
+}

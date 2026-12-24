@@ -222,6 +222,8 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_se_to_sp(registry);
     editions::register(registry);
     folders::register(registry);
+    home::register(registry);
+    highlights::register(registry);
     note_pages::register(registry);
     notebook::register(registry);
     speech::register(registry);
@@ -311,7 +313,6 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<BorrowedLoan>();
     registry.include::<Arriving>();
     registry.include::<CatalogProgress>();
-    registry.include::<CatchUp>();
     registry.include::<Challenge>();
     registry.include::<ChapterDebrief>();
     registry.include::<ConsentChange>();
@@ -364,16 +365,6 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<HarnessCheck>();
     registry.include::<HarnessInstall>();
     registry.include::<HarnessReadiness>();
-    registry.include::<HighlightBookCount>();
-    registry.include::<HighlightEntry>();
-    registry.include::<HighlightExportRequest>();
-    registry.include::<HighlightFilter>();
-    registry.include::<HighlightPage>();
-    registry.include::<Home>();
-    registry.include::<HomeBook>();
-    registry.include::<HomeHighlight>();
-    registry.include::<HomeNote>();
-    registry.include::<HomeShelf>();
     registry.include::<IdentitySetup>();
     registry.include::<IdentitySetupChange>();
     registry.include::<ImportReport>();
@@ -425,7 +416,6 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<NoteSuggestions>();
     registry.include::<OidcMethod>();
     registry.include::<Owner>();
-    registry.include::<Passage>();
     registry.include::<PersonResult>();
     registry.include::<PluginInfo>();
     registry.include::<PluginFolder>();
