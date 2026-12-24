@@ -61,9 +61,7 @@
     <string name="library_minutes_short">⟦%1$d ɱîñ ŏ⟧</string>
     <string name="library_hours_short">⟦%1$d ĥ ŏ⟧</string>
     <string name="library_hours_minutes_short">⟦%1$d ĥ %2$d ɱîñ ŏñ⟧</string>
-    <string name="library_left_minutes">⟦åƀöûţ %1$d ɱîñ ļéƒţ ŏñé⟧</string>
-    <string name="library_left_hours">⟦åƀöûţ %1$d ĥ ļéƒţ ŏñé⟧</string>
-    <string name="library_left_hours_minutes">⟦åƀöûţ %1$d ĥ %2$d ɱîñ ļéƒţ ŏñé ţ⟧</string>
+    <string name="library_about_left">⟦åƀöûţ %1$s ļéƒţ ŏñé⟧</string>
     <string name="library_chapter">⟦Çĥåþţéŕ %1$d ŏñ⟧</string>
     <string name="library_chapter_and_time">⟦Çĥåþţéŕ %1$d, %2$s ŏñé⟧</string>
     <string name="library_percent_read">⟦%1$d% ŕéåđ ŏñ⟧</string>

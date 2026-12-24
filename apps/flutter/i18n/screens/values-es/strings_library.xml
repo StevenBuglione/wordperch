@@ -68,9 +68,7 @@
     <string name="library_hours_minutes_short">%1$d h %2$d min</string>
 
     <!-- Where the reader is in a book -->
-    <string name="library_left_minutes">quedan unos %1$d min</string>
-    <string name="library_left_hours">quedan unas %1$d h</string>
-    <string name="library_left_hours_minutes">quedan unas %1$d h %2$d min</string>
+    <string name="library_about_left">quedan aprox. %1$s</string>
     <string name="library_chapter">Capítulo %1$d</string>
     <string name="library_chapter_and_time">Capítulo %1$d, %2$s</string>
     <string name="library_percent_read">%1$d % leído</string>

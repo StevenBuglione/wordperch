@@ -2000,6 +2000,7 @@ class ReaderStrings {
   String languageDeviceDetail(Object? v1) => _language == 'es' ? "Sigue a este dispositivo: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöļļöŵš ţĥîš đéʋîçé: $v1 ŏñé ţŵ⟧" : "Follows this device: $v1";
   String get languageNote => _language == 'es' ? "Tus libros, notas y respuestas de IA se quedan en su propio idioma." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ƀööķš, ñöţéš åñđ ÅÎ åñšŵéŕš šţåý îñ ţĥéîŕ öŵñ ļåñĝûåĝé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Your books, notes and AI answers stay in their own language.";
   String get languageTitle => _language == 'es' ? "Idioma" : kDebugMode && _language == 'en-XA' ? "⟦Ļåñĝûåĝé ŏñ⟧" : "Language";
+  String libraryAboutLeft(Object? v1) => _language == 'es' ? "quedan aprox. $v1" : kDebugMode && _language == 'en-XA' ? "⟦åƀöûţ $v1 ļéƒţ ŏñé⟧" : "about $v1 left";
   String get libraryAddBooks => _language == 'es' ? "Añadir libros" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ ƀööķš ŏñé⟧" : "Add books";
   String get libraryAddBooksNote => _language == 'es' ? "Añade una biblioteca y sus libros aparecerán aquí para todas las personas con quienes la compartas." : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ļîƀŕåŕý åñđ îţš ƀööķš åþþéåŕ ĥéŕé ƒöŕ éʋéŕýöñé ýöû šĥåŕé îţ ŵîţĥ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧" : "Add a library and its books appear here for everyone you share it with.";
   String libraryAllBooksCount(int count, Object? v1) => _language == 'es' ? (count == 1 ? "Tu $v1 libro" : "Los $v1 libros") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦Ýöûŕ $v1 ƀööķ ŏñé⟧" : "⟦Åļļ $v1 ƀööķš ŏñé⟧") : (count == 1 ? "Your $v1 book" : "All $v1 books");
@@ -2189,9 +2190,6 @@ class ReaderStrings {
   String get libraryLanguageRu => _language == 'es' ? "Ruso" : kDebugMode && _language == 'en-XA' ? "⟦Ŕûššîåñ ŏñ⟧" : "Russian";
   String get libraryLanguageSv => _language == 'es' ? "Sueco" : kDebugMode && _language == 'en-XA' ? "⟦Šŵéđîšĥ ŏñ⟧" : "Swedish";
   String get libraryLanguageZh => _language == 'es' ? "Chino" : kDebugMode && _language == 'en-XA' ? "⟦Çĥîñéšé ŏñ⟧" : "Chinese";
-  String libraryLeftHours(Object? v1) => _language == 'es' ? "quedan unas $v1 h" : kDebugMode && _language == 'en-XA' ? "⟦åƀöûţ $v1 ĥ ļéƒţ ŏñé⟧" : "about $v1 h left";
-  String libraryLeftHoursMinutes(Object? v1, Object? v2) => _language == 'es' ? "quedan unas $v1 h $v2 min" : kDebugMode && _language == 'en-XA' ? "⟦åƀöûţ $v1 ĥ $v2 ɱîñ ļéƒţ ŏñé ţ⟧" : "about $v1 h $v2 min left";
-  String libraryLeftMinutes(Object? v1) => _language == 'es' ? "quedan unos $v1 min" : kDebugMode && _language == 'en-XA' ? "⟦åƀöûţ $v1 ɱîñ ļéƒţ ŏñé⟧" : "about $v1 min left";
   String get libraryLetters => _language == 'es' ? "Letras" : kDebugMode && _language == 'en-XA' ? "⟦Ļéţţéŕš ŏñ⟧" : "Letters";
   String get libraryLibrary => _language == 'es' ? "Biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Ļîƀŕåŕý ŏñ⟧" : "Library";
   String libraryLineEnd(Object? v1) => _language == 'es' ? "$v1." : kDebugMode && _language == 'en-XA' ? "⟦$v1. ŏ⟧" : "$v1.";
@@ -4024,9 +4022,6 @@ class ReaderStrings {
   String get readerDimmer => _language == 'es' ? "Más tenue" : kDebugMode && _language == 'en-XA' ? "⟦Đîɱɱéŕ ŏñ⟧" : "Dimmer";
   String get readerDisplay => _language == 'es' ? "Visualización" : kDebugMode && _language == 'en-XA' ? "⟦Đîšþļåý ŏñ⟧" : "Display";
   String readerDrawerClose(Object? v1) => _language == 'es' ? "Cerrar $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çļöšé $v1 ŏñ⟧" : "Close $v1";
-  String readerDurationHours(Object? v1) => _language == 'es' ? "$v1 h" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ĥ ŏ⟧" : "$v1 h";
-  String readerDurationHoursMinutes(Object? v1, Object? v2) => _language == 'es' ? "$v1 h $v2 min" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ĥ $v2 ɱîñ ŏñ⟧" : "$v1 h $v2 min";
-  String readerDurationMinutes(Object? v1) => _language == 'es' ? "$v1 min" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱîñ ŏ⟧" : "$v1 min";
   String get readerExplain => _language == 'es' ? "Explicar" : kDebugMode && _language == 'en-XA' ? "⟦Éхþļåîñ ŏñ⟧" : "Explain";
   String get readerFindInBook => _language == 'es' ? "Buscar en el libro" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ îñ ƀööķ ŏñé⟧" : "Search in book";
   String get readerFinishBook => _language == 'es' ? "Terminar el libro" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥ ţĥé ƀööķ ŏñé⟧" : "Finish the book";
@@ -4167,9 +4162,7 @@ class ReaderStrings {
   String get readerPdfPagesNote => _language == 'es' ? "Las páginas se muestran tal como se imprimieron. Texto compone el libro con tu tema y tamaño, y lo lee en voz alta." : kDebugMode && _language == 'en-XA' ? "⟦Þåĝéš šĥöŵ åš þŕîñţéđ. Ţéхţ šéţš ţĥé ƀööķ ŵîţĥ ýöûŕ ţĥéɱé åñđ šîžé, åñđ ŕéåđš îţ åļöûđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧" : "Pages show as printed. Text sets the book with your theme and size, and reads it aloud.";
   String get readerPdfScannedNote => _language == 'es' ? "Este PDF está escaneado, así que sus páginas se muestran tal cual, sin texto que componer ni leer en voz alta." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ÞĐƑ îš šçåññéđ, šö îţš þåĝéš šĥöŵ åš ţĥéý åŕé, ŵîţĥ ñö ţéхţ ţö šéţ öŕ ŕéåđ åļöûđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧" : "This PDF is scanned, so its pages show as they are, with no text to set or read aloud.";
   String readerPercent(Object? v1) => _language == 'es' ? "$v1 %" : kDebugMode && _language == 'en-XA' ? "⟦$v1% ŏ⟧" : "$v1%";
-  String readerPillBookHours(Object? v1) => _language == 'es' ? "Quedan $v1 h del libro" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ĥ ļéƒţ îñ ţĥé ƀööķ ŏñé ţŵ⟧" : "$v1 h left in the book";
-  String readerPillBookHoursMinutes(Object? v1, Object? v2) => _language == 'es' ? "Quedan $v1 h $v2 min del libro" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ĥ $v2 ɱîñ ļéƒţ îñ ţĥé ƀööķ ŏñé ţŵŏ⟧" : "$v1 h $v2 min left in the book";
-  String readerPillBookMinutes(Object? v1) => _language == 'es' ? "Quedan $v1 min del libro" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ɱîñ ļéƒţ îñ ţĥé ƀööķ ŏñé ţŵ⟧" : "$v1 min left in the book";
+  String readerPillBook(Object? v1) => _language == 'es' ? "Quedan $v1 del libro" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ļéƒţ îñ ţĥé ƀööķ ŏñé ţ⟧" : "$v1 left in the book";
   String get readerPillLastPage => _language == 'es' ? "Última página" : kDebugMode && _language == 'en-XA' ? "⟦Ļåšţ þåĝé ŏñé⟧" : "Last page";
   String get readerPillOnePage => _language == 'es' ? "Queda 1 página" : kDebugMode && _language == 'en-XA' ? "⟦1 þåĝé ļéƒţ ŏñé⟧" : "1 page left";
   String readerPillPages(Object? v1) => _language == 'es' ? "Quedan $v1 páginas" : kDebugMode && _language == 'en-XA' ? "⟦$v1 þåĝéš ļéƒţ ŏñé⟧" : "$v1 pages left";

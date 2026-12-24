@@ -69,9 +69,7 @@
     <string name="library_hours_minutes_short">%1$d h %2$d min</string>
 
     <!-- Where the reader is in a book -->
-    <string name="library_left_minutes">about %1$d min left</string>
-    <string name="library_left_hours">about %1$d h left</string>
-    <string name="library_left_hours_minutes">about %1$d h %2$d min left</string>
+    <string name="library_about_left">about %1$s left</string>
     <string name="library_chapter">Chapter %1$d</string>
     <string name="library_chapter_and_time">Chapter %1$d, %2$s</string>
     <string name="library_percent_read">%1$d% read</string>
