@@ -1,5 +1,5 @@
 use crate::files::{CHANGED, INVALID, OFFLINE};
-use crate::{files, metadata};
+use crate::{adding, files, metadata};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use std::fs::File;
 use std::io::Seek as _;
@@ -8,8 +8,10 @@ use wordperch_folders_api::{Correction, Entry, Folder, Job, Metadata};
 use wordperch_store::{Error, Result};
 
 pub(crate) fn folders(db: &Connection, root: &Path) -> Result<Vec<Folder>> {
-    let mut query =
-        db.prepare("SELECT directory,writable,connection_id,failure,scanned_at FROM folder_source ORDER BY directory")?;
+    let mut query = db.prepare(
+        "SELECT directory,writable,connection_id,failure,scanned_at FROM folder_source
+         WHERE connection_id NOT IN (SELECT connection_id FROM added_library) ORDER BY directory",
+    )?;
     let mut out = query
         .query_map([], |r| {
             Ok(Folder {
@@ -119,6 +121,9 @@ pub(crate) fn correct(db: &Connection, connection: &str, id: &str, edit: Option<
     {
         return Err(Error::Failure("invalid_metadata"));
     }
+    if adding::is_added(db, connection)? {
+        return adding::correct(db, connection, id, edit, now);
+    }
     let changes = edit.map(serde_json::to_string).transpose().map_err(|_| INVALID)?;
     if db.execute(
         "UPDATE folder_entry SET correction=?,changed_at=? WHERE connection_id=? AND id=? AND missing_since IS NULL",
@@ -140,9 +145,14 @@ pub(crate) fn content(db: &Connection, job: Job<'_>, id: &str, limit: u64) -> Re
         )
         .optional()?
         .ok_or(Error::Failure("book_not_found"))?;
-    let file = files::open(&open(db, job, false)?, &path)?;
+    let added = adding::is_added(db, job.connection)?;
+    let file = if added {
+        adding::open(job.originals, &digest)?
+    } else {
+        files::open(&open(db, job, false)?, &path)?
+    };
     let stat = file.metadata().map_err(|_| OFFLINE)?;
-    if files::stamp(&stat) != expected {
+    if !added && files::stamp(&stat) != expected {
         return Err(CHANGED);
     }
     if stat.len() > limit.min(metadata::MAX) {
@@ -174,7 +184,8 @@ pub(crate) fn cover(db: &Connection, job: Job<'_>, id: &str) -> Result<Option<(V
 }
 
 pub(crate) fn sections(db: &Connection) -> Result<Vec<wordperch_library_provider_api::LibrarySection>> {
-    let mut query=db.prepare("SELECT m.connection_id,m.name FROM library_member m JOIN folder_source f USING(connection_id) WHERE m.enabled=1 ORDER BY m.position")?;
+    let mut query=db.prepare("SELECT m.connection_id,m.name FROM library_member m JOIN folder_source f USING(connection_id)
+        WHERE m.enabled=1 AND m.connection_id NOT IN (SELECT connection_id FROM added_library WHERE shared=0) ORDER BY m.position")?;
     Ok(query
         .query_map([], |r| {
             Ok(wordperch_library_provider_api::LibrarySection {

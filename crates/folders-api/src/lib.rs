@@ -3,11 +3,20 @@ use workspace_hack as _;
 #[cfg(feature = "contract")]
 pub mod contract;
 
+pub mod adding;
+
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use wordperch_core::db::Db;
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(deny_unknown_fields)]
+pub struct Identifier {
+    pub kind: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Metadata {
     pub title: String,
@@ -18,6 +27,14 @@ pub struct Metadata {
     pub isbn: Option<String>,
     pub cover: Option<String>,
     pub words: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub identifiers: Vec<Identifier>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -71,6 +88,7 @@ pub struct Folder {
 #[derive(Debug, Clone, Copy)]
 pub struct Job<'a> {
     pub root: &'a Path,
+    pub originals: &'a Path,
     pub connection: &'a str,
 }
 pub const UPLOAD_LIMIT: usize = 128 * 1024 * 1024;
@@ -97,11 +115,28 @@ pub trait Folders<D: Db> {
 
 pub const NATIVE: &str = "native-folders";
 use wordperch_library_provider_api::{BookListing, LibraryProvider, LibrarySection, SeriesListing};
+
+#[derive(Debug, Clone)]
+pub struct Files {
+    pub root: std::path::PathBuf,
+    pub originals: std::path::PathBuf,
+}
+
+impl Files {
+    pub fn job<'a>(&'a self, connection: &'a str) -> Job<'a> {
+        Job {
+            root: &self.root,
+            originals: &self.originals,
+            connection,
+        }
+    }
+}
+
 pub trait NativeProvider<D: Db>: LibraryProvider + Clone + 'static {
     fn open(
         db: &D::Conn,
         store: std::sync::Arc<D::Store>,
-        root: std::path::PathBuf,
+        files: Files,
         principal: &str,
         allowed: &[LibrarySection],
     ) -> Result<Self, D::Failure>;

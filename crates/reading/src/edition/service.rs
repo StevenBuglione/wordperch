@@ -15,6 +15,11 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
+    fn series_with(db: &Connection, digest: &str) -> Result<Vec<String>> {
+        super::series_with(db, digest)
+    }
+
+    #[inline]
     fn series_digests(db: &Connection, series: &str) -> Result<Vec<String>> {
         super::series_digests(db, series)
     }

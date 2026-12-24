@@ -1,0 +1,313 @@
+mod checking;
+mod details;
+mod shown;
+#[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
+mod tests;
+
+use std::sync::Arc;
+
+use axum::body::to_bytes;
+use axum::extract::Request;
+use axum::http::request::Parts;
+use axum::http::{Method, StatusCode};
+use axum::response::Response;
+use rusqlite::Connection;
+use wordperch_contract::types as t;
+use wordperch_folders_api::NATIVE;
+use wordperch_folders_api::adding::{
+    Added, Adding as _, Announcement, At, Audience, FILE_LIMIT, FORMATS, OPEN_LIMIT, PART_LIMIT, PRIVATE_PROVIDER,
+    Part, Places, SHARED_PROVIDER, State, There,
+};
+use wordperch_library_api::copies::Copies as _;
+use wordperch_library_api::members::Members as _;
+use wordperch_permissions_api::Permission;
+use wordperch_store::{Error, now};
+
+use super::access::{self, Admitted};
+use super::account::{Call, Private, Stop, finish, no_content, ok, personal, token, trusted, untrusted};
+use super::support::{error, query};
+use super::{Api, catalog};
+use crate::Services;
+
+pub(super) use checking::{Checking, start, tidy};
+
+#[derive(Debug, Clone)]
+pub(super) enum Route {
+    List,
+    Announce,
+    One(String),
+    Remove(String),
+    Send(String),
+    Share(String),
+    Details(String),
+    Edit(String, String),
+    Restore(String, String),
+}
+
+pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
+    let rest = local.strip_prefix("me/added-books")?;
+    if rest.is_empty() {
+        return match *method {
+            Method::GET => Some(Route::List),
+            Method::POST => Some(Route::Announce),
+            _ => None,
+        };
+    }
+    let parts = rest
+        .strip_prefix('/')?
+        .split('/')
+        .map(super::segment)
+        .collect::<Option<Vec<_>>>()?;
+    let parts = parts.iter().map(String::as_str).collect::<Vec<_>>();
+    Some(match (method, parts.as_slice()) {
+        (&Method::GET, [id]) => Route::One((*id).to_owned()),
+        (&Method::DELETE, [id]) => Route::Remove((*id).to_owned()),
+        (&Method::PUT, [id, "file"]) => Route::Send((*id).to_owned()),
+        (&Method::PUT, [id, "audience"]) => Route::Share((*id).to_owned()),
+        (&Method::GET, [id, "details"]) => Route::Details((*id).to_owned()),
+        (&Method::PUT, [id, "details", field]) => Route::Edit((*id).to_owned(), (*field).to_owned()),
+        (&Method::DELETE, [id, "details", field]) => Route::Restore((*id).to_owned(), (*field).to_owned()),
+        _ => return None,
+    })
+}
+
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Response {
+    let (parts, body) = request.into_parts();
+    let mut call = Call { parts, body };
+    let result = answer(api, &mut call, route).await;
+    finish(Private::Before, result)
+}
+
+async fn answer<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -> Result<Response, Stop> {
+    if call.parts.method != Method::GET && !trusted(api, &call.parts) {
+        return Err(untrusted());
+    }
+    match route {
+        Route::List => list(api, &call.parts).await,
+        Route::Announce => announce(api, call).await,
+        Route::One(id) => Ok(ok(&shown::one(api, &call.parts, id).await?)),
+        Route::Remove(id) => remove(api, &call.parts, id).await,
+        Route::Send(id) => send(api, call, id).await,
+        Route::Share(id) => share(api, call, id).await,
+        Route::Details(id) => details::read(api, &call.parts, id).await,
+        Route::Edit(id, field) => details::edit(api, call, id, field).await,
+        Route::Restore(id, field) => details::restore(api, &call.parts, id, field).await,
+    }
+}
+
+impl<S: Services> Api<S> {
+    pub(super) fn places(&self) -> Places {
+        let dirs = &self.prepare.dirs;
+        Places {
+            originals: dirs.originals(),
+            adding: dirs.staging().join("adding"),
+        }
+    }
+
+    fn added_changed(&self) {
+        self.folders.clear();
+        self.home.libraries_changed();
+    }
+}
+
+fn may_share<S: Services>(db: &Connection, who: &Admitted) -> wordperch_store::Result<bool> {
+    let shared = S::Adding::library(db, None)?;
+    Ok(who.may_share::<S>(shared.as_deref()))
+}
+
+fn library<S: Services>(
+    db: &Connection,
+    reader: &str,
+    audience: Audience,
+    now: i64,
+) -> wordperch_store::Result<String> {
+    let owner = match audience {
+        Audience::Everyone => None,
+        Audience::Private => Some(reader),
+    };
+    if let Some(known) = S::Adding::library(db, owner)? {
+        return Ok(known);
+    }
+    let (name, provider) = match audience {
+        Audience::Everyone => ("Added books", SHARED_PROVIDER),
+        Audience::Private => ("My books", PRIVATE_PROVIDER),
+    };
+    let id = S::LibraryMembers::register(db, name, "added:", provider, now)?;
+    S::Adding::open_library(db, &id, owner)?;
+    Ok(id)
+}
+
+const fn wire_audience(audience: Audience) -> t::AddedBookAudience {
+    match audience {
+        Audience::Everyone => t::AddedBookAudience::Everyone,
+        Audience::Private => t::AddedBookAudience::Private,
+    }
+}
+
+const fn audience(wire: t::AddedBookAudience) -> Audience {
+    match wire {
+        t::AddedBookAudience::Everyone => Audience::Everyone,
+        t::AddedBookAudience::Private => Audience::Private,
+    }
+}
+
+fn count(size: impl TryInto<i64>) -> i64 {
+    size.try_into().unwrap_or(i64::MAX)
+}
+
+async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
+    let who = access::of(parts)?.clone();
+    let items = shown::all(api, parts).await?;
+    let may_share = items.may_share;
+    Ok(ok(&t::AddedBooks {
+        limits: t::AddedBookLimits {
+            bytes: count(FILE_LIMIT),
+            part: count(PART_LIMIT),
+            open: count(OPEN_LIMIT),
+            formats: FORMATS.map(str::to_owned).to_vec(),
+        },
+        may_add: who.may::<S>(Permission::Upload),
+        starts_as: wire_audience(starts_as(&who, may_share)),
+        items: items.items,
+    }))
+}
+
+fn starts_as(who: &Admitted, may_share: bool) -> Audience {
+    if who.is_an_admin() && may_share {
+        Audience::Everyone
+    } else {
+        Audience::Private
+    }
+}
+
+async fn announce<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
+    let input: t::AddedBookInput = call.json(4096, "invalid_book_file").await?;
+    let bytes = u64::try_from(input.bytes).map_err(|_| Error::Failure("invalid_book_file"))?;
+    let who = access::of(&call.parts)?.clone();
+    let there = match input.sha256.as_deref() {
+        Some(digest) => checking::already_there(api, &call.parts, digest).await?,
+        None => None,
+    };
+    let places = api.places();
+    let item = personal(api, &call.parts, false, true, move |db, grant, now| {
+        let may_share = may_share::<S>(db, &who)?;
+        let wanted = input.audience.map_or_else(|| starts_as(&who, may_share), audience);
+        if wanted == Audience::Everyone && !may_share {
+            return Err(Error::Failure("sharing_denied"));
+        }
+        let at = At {
+            places: &places,
+            reader: &grant.id,
+            now,
+        };
+        let file = Announcement {
+            key: &input.key,
+            name: &input.name,
+            bytes,
+            sha256: input.sha256.as_deref(),
+            audience: wanted,
+        };
+        let free = S::Adding::free(&places.adding)?;
+        S::Adding::announce(db, at, file, there.as_ref(), free)
+    })
+    .await?;
+    Ok(ok(&shown::one(api, &call.parts, item.id).await?))
+}
+
+async fn send<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
+    let from = query(&call.parts.uri, "from")
+        .and_then(|from| from.parse::<u64>().ok())
+        .ok_or(Error::Failure("invalid_book_file"))?;
+    if call.parts.headers.get("content-type").and_then(|v| v.to_str().ok()) != Some("application/octet-stream") {
+        return Err(Stop::Reply(error(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "expected_binary",
+        )));
+    }
+    let reader = personal(api, &call.parts, false, false, |_, grant, _| Ok(grant.id.clone())).await?;
+    let bytes = to_bytes(std::mem::take(&mut call.body), PART_LIMIT)
+        .await
+        .map_err(|_| Stop::Reply(error(StatusCode::PAYLOAD_TOO_LARGE, "request_too_large")))?;
+    let (places, person, file) = (api.places(), reader.clone(), id.clone());
+    let item = api
+        .db(move |store| {
+            let at = At {
+                places: &places,
+                reader: &person,
+                now: now(),
+            };
+            let free = S::Adding::free(&places.adding)?;
+            S::Adding::receive(store, at, &file, Part { from, bytes: &bytes }, free)
+        })
+        .await?;
+    if item.state == State::Checking {
+        checking::begin(api, &call.parts, reader, id.clone()).await;
+    }
+    Ok(ok(&shown::one(api, &call.parts, id).await?))
+}
+
+async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
+    let input: t::AddedBookAudienceInput = call.json(1024, "invalid_library").await?;
+    let who = access::of(&call.parts)?.clone();
+    let wanted = audience(input.audience);
+    let (places, item) = (api.places(), id.clone());
+    personal(api, &call.parts, false, true, move |db, grant, now| {
+        if !may_share::<S>(db, &who)? {
+            return Err(Error::Failure("sharing_denied"));
+        }
+        let at = At {
+            places: &places,
+            reader: &grant.id,
+            now,
+        };
+        let entry = S::Adding::item(db, at, &item)?.entry;
+        if let (Audience::Private, Some(entry)) = (wanted, entry)
+            && !S::LibraryCopies::alone(db, NATIVE, &entry)?
+        {
+            return Err(Error::Failure("book_joined"));
+        }
+        S::Adding::show_to(db, at, &item, wanted, &|db, audience| {
+            library::<S>(db, &grant.id, audience, now)
+        })
+    })
+    .await?;
+    api.added_changed();
+    Ok(ok(&shown::one(api, &call.parts, id).await?))
+}
+
+async fn remove<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
+    let places = api.places();
+    personal(api, parts, false, true, move |db, grant, now| {
+        let at = At {
+            places: &places,
+            reader: &grant.id,
+            now,
+        };
+        S::Adding::remove(db, at, &id)
+    })
+    .await?;
+    api.added_changed();
+    Ok(no_content())
+}
+
+pub(super) fn forget<S: Services>(db: &Connection, reader: &str, now: i64) -> wordperch_store::Result<Vec<String>> {
+    let Some(gone) = S::Adding::forget(db, reader, now)? else {
+        return Ok(Vec::new());
+    };
+    S::LibraryMembers::drop_private(db, &gone.library)?;
+    Ok(gone.books)
+}
+
+async fn asking<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Option<catalog::Reader> {
+    let token = token(api, parts, false).await.ok()?;
+    catalog::reader(api, token, false).await.ok()
+}
+
+fn place(added: &Added) -> Option<There> {
+    added
+        .entry
+        .clone()
+        .map(There::Entry)
+        .or_else(|| added.book.clone().map(There::Book))
+}

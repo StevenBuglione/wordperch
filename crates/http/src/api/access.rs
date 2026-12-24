@@ -11,10 +11,11 @@ use axum::http::{Extensions, HeaderMap, StatusCode, Uri};
 use axum::response::Response;
 use rusqlite::Connection;
 use wordperch_accounts_api::standing::{Caller, Standing as _};
+use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_contract::contract::Needs;
 use wordperch_core::utf16::utf16_len;
 use wordperch_intelligence_api::voice::session::Lost;
-use wordperch_permissions_api::{Administration, Ask, Permission, Permissions as _, Scope, SignedIn, Through};
+use wordperch_permissions_api::{Administration, Ask, Permission, Permissions as _, Role, Scope, SignedIn, Through};
 use wordperch_store::Error;
 
 pub(super) use asking::{Asking, Token, granted, private_to_ai};
@@ -225,6 +226,28 @@ impl Admitted {
 
     pub(super) fn may<S: Services>(&self, permission: Permission) -> bool {
         may::<S>(&self.who, permission)
+    }
+
+    pub(super) fn is_an_admin(&self) -> bool {
+        self.who
+            .person
+            .as_ref()
+            .is_some_and(|person| person.role == Role::Admin)
+    }
+
+    pub(super) fn may_share<S: Services>(&self, shared: Option<&str>) -> bool {
+        let in_reach = |allowed: &[String], id: &str| {
+            let id = [id.to_owned()];
+            !S::AccountsUpstream::scoped_sections(Some(allowed), wordperch_folders_api::NATIVE, &id).is_empty()
+        };
+        let person = self.who.person.as_ref();
+        let sees_what_is_shared = person.is_some_and(|person| match (&person.libraries, shared) {
+            (None, _) => true,
+            (Some(allowed), Some(id)) => in_reach(allowed, id),
+            (Some(_), None) => false,
+        });
+        let allowed = self.may::<S>(Permission::Upload) && self.may::<S>(Permission::EditDetails);
+        sees_what_is_shared && (allowed || self.is_an_admin())
     }
 
     pub(super) const fn refused(&self) -> Option<&'static str> {

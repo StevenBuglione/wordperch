@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fs::{self, DirBuilder, File};
 use std::io::{Read as _, Write as _};
 use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
@@ -55,21 +56,29 @@ pub(super) fn digests_in(db: &Connection) -> Result<Vec<String>, SnapshotError> 
             .optional()?
             .is_some())
     };
-    if !table("reading_edition")? {
-        return Ok(Vec::new());
+    let mut digests = BTreeSet::new();
+    if table("reading_edition")? {
+        let mut read = if table("offline_original")? {
+            db.prepare(
+                "SELECT source_sha256 FROM reading_edition
+                 WHERE source_sha256 NOT IN (SELECT sha256 FROM offline_original WHERE evicted_at IS NOT NULL)",
+            )?
+        } else {
+            db.prepare("SELECT source_sha256 FROM reading_edition")?
+        };
+        for digest in read.query_map([], |r| r.get::<_, String>(0))? {
+            digests.insert(digest?);
+        }
     }
-    let kept = if table("offline_original")? {
-        " WHERE source_sha256 NOT IN (SELECT sha256 FROM offline_original WHERE evicted_at IS NOT NULL)"
-    } else {
-        ""
-    };
-    let digests = db
-        .prepare(&format!(
-            "SELECT DISTINCT source_sha256 FROM reading_edition{kept} ORDER BY source_sha256"
-        ))?
-        .query_map([], |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
-    Ok(digests)
+    if table("added_library")? {
+        let mut added = db.prepare(
+            "SELECT f.digest FROM folder_entry f JOIN added_library USING(connection_id) WHERE f.missing_since IS NULL",
+        )?;
+        for digest in added.query_map([], |r| r.get::<_, String>(0))? {
+            digests.insert(digest?);
+        }
+    }
+    Ok(digests.into_iter().collect())
 }
 
 pub(super) fn original_path(root: &Path, sha: &str) -> Result<PathBuf, SnapshotError> {
