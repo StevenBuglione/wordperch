@@ -67,7 +67,10 @@ async fn show<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
         people: people.readers,
         invited: people.invited,
         books,
-        music_folders: super::music::chosen_folders(api).await?,
+        music_folders: super::music::chosen_folders(api).await.unwrap_or_else(|_| {
+            tracing::warn!("The music folders could not be counted");
+            None
+        }),
         plugins: i64::try_from(plugins).unwrap_or(i64::MAX),
         backups: backups(api, now).await?,
         clock: t::ServerGlanceClock {

@@ -195,7 +195,7 @@ pub struct ServerGlance {
         description = "How many books the server's libraries hold, without those turned off. Null before a first sync ends"
     )]
     pub books: Option<i64>,
-    #[wire(description = "Folders chosen for music. Null without a music plugin")]
+    #[wire(description = "Folders chosen for music. Null without a music plugin, or when one can't say")]
     pub music_folders: Option<i64>,
     pub plugins: i64,
     pub backups: ServerGlanceBackups,
