@@ -15,7 +15,15 @@ import 'library_parts.dart';
 import 'pieces.dart';
 
 class FrontLibrary extends StatelessWidget {
-  const FrontLibrary({this.size = LibrarySize.usual, this.scroll, super.key});
+  const FrontLibrary({
+    this.size = LibrarySize.usual,
+    this.scroll,
+    this.above,
+    this.add,
+    super.key,
+  });
+  final Widget? above;
+  final VoidCallback? add;
   final LibrarySize size;
   final ScrollController? scroll;
 
@@ -42,7 +50,7 @@ class FrontLibrary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ReachTop(
-    heading: LibraryTop('Library', menu: size == LibrarySize.usual),
+    heading: LibraryTop('Library', menu: size == LibrarySize.usual, add: add),
     (context, status) => ListView(
       controller: scroll,
       clipBehavior: Clip.none,
@@ -50,7 +58,7 @@ class FrontLibrary extends StatelessWidget {
         top: status,
         bottom: PhoneChrome.clearanceOf(context) + 24,
       ),
-      children: _sections,
+      children: [?above, ..._sections],
     ),
   );
 }
@@ -60,10 +68,12 @@ class LibraryTop extends StatelessWidget {
     this.title, {
     this.menu = true,
     this.byTitle = false,
+    this.add,
     super.key,
   });
   final String title;
   final bool menu, byTitle;
+  final VoidCallback? add;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -74,7 +84,18 @@ class LibraryTop extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 10,
         children: [
-          if (menu) SortButton(byTitle: byTitle),
+          if (add case final adds?)
+            GlassSurface(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  circle('Add books', Icons.add, adds, flat: true),
+                  if (menu) SortButton(byTitle: byTitle, joined: true),
+                ],
+              ),
+            )
+          else if (menu)
+            SortButton(byTitle: byTitle),
           ?PhoneChrome.accountOf(context),
         ],
       ),
@@ -85,8 +106,8 @@ class LibraryTop extends StatelessWidget {
 enum ShelfChoice { newest, recent, title, author, length, covers, list }
 
 class SortButton extends StatelessWidget {
-  const SortButton({this.byTitle = false, super.key});
-  final bool byTitle;
+  const SortButton({this.byTitle = false, this.joined = false, super.key});
+  final bool byTitle, joined;
 
   @override
   Widget build(BuildContext context) => GlassMenuButton<ShelfChoice>(
@@ -127,13 +148,13 @@ class SortButton extends StatelessWidget {
         checked: false,
       ),
     ],
-    child: GlassSurface(
-      child: SizedBox.square(
-        dimension: 44,
-        child: Center(
-          child: WpGlyph(Icons.tune, size: 22, color: Tones.of(context).ink),
-        ),
-      ),
+    child: joined ? _face(context) : GlassSurface(child: _face(context)),
+  );
+
+  Widget _face(BuildContext context) => SizedBox.square(
+    dimension: 44,
+    child: Center(
+      child: WpGlyph(Icons.tune, size: 22, color: Tones.of(context).ink),
     ),
   );
 }

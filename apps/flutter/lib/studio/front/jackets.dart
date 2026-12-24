@@ -79,6 +79,21 @@ class Jackets extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> put(FrontBook book, ui.Image image) async {
+    _faces[book] = JacketFace(
+      image,
+      await CoverColors.resolve(image, image),
+      null,
+      chosen: CoverChoice.original,
+    );
+    notifyListeners();
+  }
+
+  void bind(FrontBook book, int cloth) {
+    _faces[book] = JacketFace(null, null, null, cloth: cloth);
+    notifyListeners();
+  }
+
   static Future<Jackets> load() async {
     final sheets = <String, ui.Image>{};
     Future<ui.Image> asset(String path) async =>
