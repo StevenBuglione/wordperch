@@ -24,7 +24,7 @@ in
     mkdir $CARGO_HOME
 
     cp -r --no-preserve=mode ${server} server
-    cp ${serverCrates}/config.toml $CARGO_HOME/config.toml
+    cp --no-preserve=mode ${serverCrates}/config.toml $CARGO_HOME/config.toml
     (cd server
       cargo tree --offline --locked --edges normal --prefix none --target ${cpu}-unknown-linux-gnu --format '{p}' \
         --package wordperch-server --package wordperch-content-helper --package wordperch-manager-cli
