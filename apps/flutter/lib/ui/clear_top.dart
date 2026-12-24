@@ -35,7 +35,7 @@ class ClearTop extends StatefulWidget {
     return view.padding.top / view.devicePixelRatio;
   }
 
-  static const below = 88.0, arrival = 40.0, most = .86;
+  static const below = 88.0, arrival = 40.0, most = .94;
   static const curve = <(double, double)>[
     (0, 1),
     (4, .985),
