@@ -187,6 +187,36 @@ The request includes the form the model fills in. Tokens are estimated at four b
 
 The tool also judges the notes: what each session must mention, what it must not say because it is invented or not read yet, and which pages must be linked. It can write the requests out and judge the answers a model gave. A live trial with Claude or ChatGPT needs the owner's approval each time, and none has been run.
 
+## A finished book on one page
+
+[#331](https://github.com/StevenBuglione/wordperch/issues/331) puts what a reader kept from a finished book on one page: what they made of it, who and what mattered, what they wondered and where they changed their mind. The same switch as tidying turns it on, so it is off until the owner says otherwise.
+
+**When it is made.** The tidying loop looks for books finished in the last two days. Once the reader has stopped reading and the last session's notes are filed, the book gets one `notebook_whole` job for that finish. A book finished earlier gets its page when the reader asks: its journal shows **Put this book on one page**, and the page has **Bring it up to date**. The request answers with a task that can be followed and stopped in Activity as "One page for" and the book's title. While one is under way for a book, asking again gives the same task.
+
+**What is sent.** Everything the reader kept and has reached, filed or not, and the notes made from it. Up to 120 scraps and 160 lines of notes go, within 36,000 characters, with what the reader wrote themselves first. Passages from the book go along to help the model understand and can't be a source. It uses the same account, limits, privacy checks and receipt as tidying. The answer may be 9,000 tokens at most.
+
+**What is checked.** Every statement names the scraps or notes it came from, and the server looks each one up. The chapter comes from the source and never from the model. An answer is refused as a whole if a statement has no source or names one that wasn't sent, if it tells of something the reader hasn't reached, if a text holds more than one idea, or if both sides of a changed mind come from the same source.
+
+**How it is stored.** It is an ordinary page of kind `book`, so undo, search, export, backup and [forgetting a book](#when-the-book-goes) work as they do for any page. Its blocks say what they are in their fields:
+
+| `part` | Other fields |
+|---|---|
+| `made` | |
+| `thing` | `name`, `thing` (`person`, `place`, `thing` or `idea`), `chapter`, `ends` |
+| `tie` | `one`, `other`, `chapter`, `ends` |
+| `wondered` | `answer`, and `answered` with the sources that gave it |
+| `changed` | `about`, `pair`, `side` (`before` or `after`) |
+
+`own` marks the reader's own words. `pages` lists the note pages a line came from when it has no closer source. `kept` is how many scraps there were. An app that doesn't know the parts shows the lines as text.
+
+**Changing it by hand.** **Edit** opens the same page in the page editor. An update replaces only the lines WordPerch wrote. A line the reader changed stays as they left it, and neither it nor a line they removed is said again.
+
+**Reading again.** The page's lines carry the place the reader had reached. When they start the book again, a model can't read lines from later than where they are now. The reader still sees the whole page.
+
+**Little to go on.** With fewer than five notes, the page says so and shows what there is. A book the reader kept nothing from gets no page.
+
+Meeting another book they have read isn't there yet.
+
 ## API
 
 | Route | Does |
@@ -200,7 +230,8 @@ The tool also judges the notes: what each session must mention, what it must not
 | `GET /api/v2/me/notebook/pages/{page}/changes?before=` | What was changed, newest first, 50 at a time |
 | `GET /api/v2/me/notebook/pages/{page}/markdown` | The page as Markdown |
 | `POST /api/v2/me/notebook/changes/{change}/undo` | Undoes one change, across every page it touched, and says what it left alone |
-| `GET /api/v2/me/notebook/books/{book}?before=` | A book's journal: its pages, open questions and scraps not filed yet |
+| `GET /api/v2/me/notebook/books/{book}?before=` | A book's journal: its pages, open questions, scraps not filed yet, and `canMakeOnePage` once it can be put on one page |
+| `POST /api/v2/me/notebook/books/{book}/one-page` | Puts a finished book on one page or brings that page up to date, and returns the task |
 
 - **Order and nesting.** Blocks come in the order they are read. `depth` says how far one is nested under the blocks before it.
 - **Kinds** are the names the app's editor uses: `paragraph`, `heading`, `list`, `ordered`, `checklist`, `callout`, `divider`, `passage`, `link`, `character`, `table`, `research` and `prompt`, plus `picture`. A `prompt` is an open question until its `answer` field is filled in.
@@ -263,6 +294,10 @@ Every line can also be moved from its menu, and from VoiceOver's actions, withou
 
 To check it, run `flutter test test/page_writer_test.dart test/note_page_test.dart test/domain/notebook` in `apps/flutter`, and `tests/integration/flutter_notes_tab.py` against a server and the release reader. In Studio, the scenes are `notes`, `journal`, `notePage`, `notePageLong` (500 lines) and `notesOlder`. The sample pages are made up.
 
+### The finished book
+
+`lib/reader/notebook/page/whole.dart` shows a page of kind `book`, and `lib/domain/notebook/whole_book.dart` turns its blocks into what [`FinishedBookBody`](#the-visual-pieces) draws. Tapping a statement opens the passage, note, chat or page it came from, or a list if there are several. A line with no source shows only if the reader wrote it. **Talk about it** opens a chat about the book, and the orb talks about the open page. `flutter test test/whole_book_test.dart` checks the rules, and `tests/integration/flutter_notebook_whole.py` opens it for a novel and a book of ideas.
+
 ### Talking to a page
 
 The orb floats at the bottom of a page when the reader can use a voice and the server has the chat. It is the same call as the one in a book or a chat, with the same orb, so a call that is already on goes along to the page.
@@ -279,7 +314,7 @@ The orb floats at the bottom of a page when the reader can use a voice and the s
 
 ## The visual pieces
 
-`SpokenLine` is on the page, for [talking to a page](#talking-to-a-page). The others are not in the app yet. They wait for the finished book, tidying and own rules. Their words are in `lib/reader/notebook/visual_words.dart`.
+`SpokenLine` is on the page, for [talking to a page](#talking-to-a-page). `FinishedBookBody` is on [the finished book](#the-finished-book). The others are not in the app yet. They wait for tidying and own rules. Their words are in `lib/reader/notebook/visual_words.dart`.
 
 `apps/flutter/lib/ui/notebook/visuals` holds the parts that move. Each takes plain values from `lib/domain/notebook_visuals`, the book's `CoverTint` and a `NotebookCopy` for its words. None of them knows the server.
 

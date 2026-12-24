@@ -11,11 +11,12 @@ from intelligence_demo import STORY, fixture_server, sample_publication, stop, s
 
 @contextmanager
 def reading_server(*, publication=None, owner=False, separate_libraries=False,
-                   markdown=False, setup_data=None, web_root=None, catalog=False, series=1):
+                   markdown=False, setup_data=None, web_root=None, catalog=False, series=1, settings=None):
     with fixture_server(compare=True) as (tmp, books, server, _, env, wp):
         if web_root is not None:
             # Preserve the current/web link across a staged reader switch.
             env["WORDPERCH_WEB_DIR"] = str(web_root.absolute())
+        env.update(settings or {})
         books.separate_libraries = separate_libraries
         books.catalog = catalog
         books.series = series
