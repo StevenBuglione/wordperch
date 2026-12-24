@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/reading_settings.dart';
@@ -12,6 +11,7 @@ import '../../ui/glass_pane.dart';
 import '../../ui/haptics.dart';
 import '../i18n/language.dart';
 import 'icons.dart';
+import 'reach.dart';
 
 class ViewButton extends StatefulWidget {
   const ViewButton({
@@ -250,12 +250,21 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
   List<GlassShape> _shapes(Map<ReadingWay, double> widths, bool toLeft) {
     final home = Rect.fromCircle(center: widget.home, radius: 22);
     final held = _hold.place(home);
-    final shapes = [GlassShape(held, held.shortestSide / 2)];
+    final shapes = [
+      GlassShape(held, held.shortestSide / 2, body: _body(_average)),
+    ];
     final moves = _open || _drops.any((drop) => drop.out.value > .01);
     if (!moves || _seen.value == 0) return shapes;
     for (final (i, drop) in _drops.indexed) {
       final box = _box(i, drop);
-      shapes.add(GlassShape(box, box.shortestSide / 2, presence: _seen.value));
+      shapes.add(
+        GlassShape(
+          box,
+          box.shortestSide / 2,
+          presence: _seen.value,
+          body: _body(drop.out.value),
+        ),
+      );
     }
     for (final (i, drop) in _drops.indexed) {
       final named = _named(drop);
@@ -267,7 +276,7 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
         toLeft: toLeft,
       );
       shapes.add(
-        GlassShape(tag, tag.height / 2, presence: _seen.value * named),
+        GlassShape(tag, tag.height / 2, presence: _seen.value * named, body: 1),
       );
     }
     return shapes;
@@ -281,9 +290,12 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
     swell: drop.swell.value,
   );
 
-  double _melt() => _still
-      ? 0
-      : DropSplit.melt((_drops[0].out.value + _drops[1].out.value) / 2);
+  double get _average => (_drops[0].out.value + _drops[1].out.value) / 2;
+
+  double _body(double out) =>
+      const Interval(.05, .6).transform(out.clamp(0, 1)) * _seen.value;
+
+  double _melt() => _still ? 0 : DropSplit.melt(_average);
 
   static TextStyle _writing(BuildContext context) => type(
     15,
@@ -352,7 +364,7 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
     ReaderStrings words,
     Map<ReadingWay, double> widths,
     bool toLeft,
-  ) => _Touchable(
+  ) => Reach(
     holds: _holds,
     child: Listener(
       behavior: HitTestBehavior.opaque,
@@ -465,28 +477,4 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
       child: child,
     ),
   );
-}
-
-class _Touchable extends SingleChildRenderObjectWidget {
-  const _Touchable({required this.holds, super.child});
-  final bool Function(Offset point) holds;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderTouchable(holds);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderTouchable renderObject,
-  ) => renderObject.holds = holds;
-}
-
-class _RenderTouchable extends RenderProxyBox {
-  _RenderTouchable(this.holds);
-  bool Function(Offset point) holds;
-
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
-      holds(position) && super.hitTest(result, position: position);
 }

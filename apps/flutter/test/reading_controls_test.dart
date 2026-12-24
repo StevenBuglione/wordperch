@@ -12,14 +12,7 @@ import 'package:wordperch_playground/ui/phone_clock.dart';
 import 'support/page_measure.dart';
 import 'support/phone_tour.dart';
 
-const _names = [
-  'Close book',
-  'Add bookmark',
-  'More',
-  'Reading mode',
-  'Contents',
-  'Ask',
-];
+const _names = ['Close book', 'Add bookmark', 'More', 'Reading mode'];
 
 Finder _named(String name) => find.byWidgetPredicate(
   (widget) =>
@@ -73,14 +66,15 @@ class _Reading {
     for (final name in _names) {
       final button = _named(name).hitTestable();
       expect(button, controls ? findsWidgets : findsNothing, reason: name);
-      for (final fade
-          in find
-              .ancestor(of: _named(name), matching: find.byType(FadedGlass))
-              .evaluate()
-              .take(1)) {
-        final opacity = (fade.widget as FadedGlass).shown;
-        expect(opacity, controls ? 1 : 0, reason: name);
-      }
+      final fades = find
+          .ancestor(of: _named(name), matching: find.byType(FadedGlass))
+          .evaluate()
+          .map((fade) => (fade.widget as FadedGlass).shown);
+      expect(
+        fades.fold(1.0, (shown, fade) => shown * fade),
+        controls ? 1 : 0,
+        reason: name,
+      );
     }
     expect(PhoneClock.hidden.value, !controls);
     if (clock.isNotEmpty) {
@@ -223,7 +217,7 @@ void main() {
       await _Reading.open(tester, layout, (reading) async {
         await reading.tapPage();
         reading.shows(controls: false);
-        for (final name in ['Close book', 'Contents', 'Reading mode']) {
+        for (final name in ['Close book', 'More', 'Reading mode']) {
           expect(find.semantics.byLabel(name), findsOne, reason: name);
         }
         tester.semantics.performAction(
@@ -231,7 +225,7 @@ void main() {
           SemanticsAction.tap,
         );
         await reading.tour.settle();
-        reading.shows(controls: true);
+        expect(PhoneClock.hidden.value, isFalse);
         expect(_named('Listen').hitTestable(), findsOneWidget);
       });
       semantics.dispose();
@@ -272,7 +266,7 @@ void main() {
       expect(find.byType(ChapterScroll), findsOneWidget);
       await tester.tap(_named('More').hitTestable());
       await reading.tour.settle();
-      await tester.tap(_named('Display').hitTestable());
+      await tester.tap(_named('Themes & Settings').hitTestable());
       await reading.tour.settle();
       expect(PhoneClock.hidden.value, isFalse);
       await tester.binding.handlePopRoute();

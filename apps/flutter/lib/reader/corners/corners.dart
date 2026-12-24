@@ -11,6 +11,7 @@ import '../live/clear.dart';
 import '../place_store.dart';
 import '../reading_session.dart';
 import 'icons.dart';
+import 'reach.dart';
 import 'room.dart';
 import 'view_button.dart';
 
@@ -81,8 +82,8 @@ class _ReadingCornersState extends State<ReadingCorners>
   }
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    ignoring: !widget.shown,
+  Widget build(BuildContext context) => Reach(
+    holds: (_) => widget.shown,
     child: ExcludeFocus(
       excluding: !widget.shown && widget.reveal == null,
       child: Focus(
@@ -148,8 +149,10 @@ class _ReadingCornersState extends State<ReadingCorners>
           way: widget.way,
           home: room.view.center,
           choose: widget.choose,
-          opened: ({required open, required close}) =>
-              widget.r.openOver.show(this, open: open, close: close),
+          opened: ({required open, required close}) {
+            if (open && !widget.shown) widget.reveal?.call();
+            widget.r.openOver.show(this, open: open, close: close);
+          },
         ),
       ],
     );

@@ -117,6 +117,7 @@ class _ReadingStill extends State<ReadingStill> {
     acts: CornerActs(
       close: () {},
       reveal: () {},
+      hide: () {},
       contents: () {},
       places: () {},
       find: () {},

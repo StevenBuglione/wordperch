@@ -31,6 +31,7 @@ class CornerActs {
   const CornerActs({
     required this.close,
     required this.reveal,
+    required this.hide,
     required this.contents,
     required this.places,
     required this.find,
@@ -39,7 +40,7 @@ class CornerActs {
     this.about,
     this.notebook,
   });
-  final VoidCallback close, reveal, contents, places, find;
+  final VoidCallback close, reveal, hide, contents, places, find;
   final VoidCallback? ask, talk, about, notebook;
 }
 
@@ -191,7 +192,10 @@ class CornersHost extends StatelessWidget {
       contents: () => quiet(acts.contents),
       find: () => quiet(acts.find),
       places: () => quiet(acts.places),
-      themes: () => unawaited(tools.themes(anchor)),
+      themes: () {
+        if (way == ReadingWay.page) acts.hide();
+        unawaited(tools.themes(anchor));
+      },
       own: own.rows,
       closed: own.finish,
       music: music == null || !music.offered

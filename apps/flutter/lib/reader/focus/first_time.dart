@@ -44,12 +44,18 @@ class _FirstTimeState extends State<FirstTime> {
       ),
       child: ExcludeSemantics(
         excluding: !_waits,
-        child: text(
-          context.words.readerFocusFirstTime,
-          15,
-          align: TextAlign.center,
-          color: Tones.of(context).secondary,
-          phone: PhoneText.second,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 2,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: text(
+              context.words.readerFocusFirstTime,
+              15,
+              align: TextAlign.center,
+              color: Tones.of(context).secondary,
+              phone: PhoneText.second,
+            ),
+          ),
         ),
       ),
     ),
