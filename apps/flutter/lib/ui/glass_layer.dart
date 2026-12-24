@@ -102,28 +102,47 @@ abstract class BackdropShaderLayer extends ContainerLayer {
     _ => false,
   };
 
-  (Matrix4, Offset) _toCanvas() {
+  (Matrix4, Offset?) _toCanvas() {
     final chain = <ContainerLayer>[this];
     for (var at = parent; at != null; at = at.parent) {
       chain.add(at);
     }
     final matrix = Matrix4.identity();
     Rect? seen;
-    var corner = Offset.zero;
+    Offset? corner;
     for (var i = chain.length - 1; i > 0; i--) {
       if (_window(chain[i]) case final window?) {
         final box = MatrixUtils.transformRect(matrix, window);
         seen = seen?.intersect(box) ?? box;
       }
-      if (seen != null && _separate(chain[i])) {
-        corner = Offset(
-          math.max(0, seen.left.floorToDouble()),
-          math.max(0, seen.top.floorToDouble()),
-        );
+      if (_separate(chain[i])) {
+        corner = seen == null
+            ? Offset.zero
+            : Offset(
+                math.max(0, seen.left.floorToDouble()),
+                math.max(0, seen.top.floorToDouble()),
+              );
       }
       chain[i].applyTransform(chain[i - 1], matrix);
     }
     return (matrix, corner);
+  }
+
+  static ui.Picture _drawPin() {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawRect(
+      const Rect.fromLTWH(0, 0, 1, 1),
+      Paint()..color = const Color.from(alpha: .001, red: 0, green: 0, blue: 0),
+    );
+    return recorder.endRecording();
+  }
+
+  static final _faint = _drawPin();
+
+  static void _pin(ui.SceneBuilder builder, Matrix4 screen, Offset corner) {
+    final back = Matrix4.tryInvert(screen);
+    if (back == null) return;
+    builder.addPicture(MatrixUtils.transformPoint(back, corner), _faint);
   }
 
   @override
@@ -132,7 +151,8 @@ abstract class BackdropShaderLayer extends ContainerLayer {
     final values = screen.storage;
     final scale = math.sqrt(values[0] * values[0] + values[1] * values[1]);
     if (scale <= 0 || !scale.isFinite) return;
-    write(_shader, ScreenPlace(screen, corner, scale));
+    if (corner != null) _pin(builder, screen, corner);
+    write(_shader, ScreenPlace(screen, corner ?? Offset.zero, scale));
     final drawn = ui.ImageFilter.shader(
       _shader,
       filterQuality: ui.FilterQuality.low,
@@ -175,6 +195,17 @@ class BentGlassLayer extends BackdropShaderLayer {
   double melt = 0;
   GlassTouch? touch;
   GlassShape? mark;
+
+  @override
+  Rect get window => look.reach(
+    shapes
+        .skip(1)
+        .fold(
+          shapes.first.box,
+          (area, shape) => area.expandToInclude(shape.box),
+        )
+        .shift(origin),
+  );
 
   @override
   double get softens {

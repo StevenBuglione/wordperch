@@ -318,7 +318,6 @@ class RenderGlass extends RenderProxyBox {
 class _GlassPainter {
   final _bent = <LayerHandle<BentGlassLayer>>[];
   final _own = BackdropKey();
-  final _windows = <LayerHandle<ClipRectLayer>>[];
   final _frosted = LayerHandle<BackdropFilterLayer>();
   final _outline = LayerHandle<ClipPathLayer>();
   final _pieces =
@@ -328,9 +327,6 @@ class _GlassPainter {
 
   void dispose() {
     for (final handle in _bent) {
-      handle.layer = null;
-    }
-    for (final handle in _windows) {
       handle.layer = null;
     }
     for (final (outline, frosted) in _pieces) {
@@ -369,7 +365,6 @@ class _GlassPainter {
       for (final pass in passes) {
         if (_bent.length <= slot) {
           _bent.add(LayerHandle());
-          _windows.add(LayerHandle());
         }
         var layer = _bent[slot].layer;
         if (layer == null || layer.program != program || layer.pass != pass) {
@@ -383,14 +378,7 @@ class _GlassPainter {
           ..touch = touch
           ..mark = mark
           ..backdrop = backdrop ?? _own;
-        final glass = layer;
-        _windows[slot].layer = context.pushClipRect(
-          true,
-          offset,
-          look.reach(_around(part)),
-          (context, _) => context.addLayer(glass),
-          oldLayer: _windows[slot].layer,
-        );
+        context.addLayer(layer);
         slot++;
       }
     }
@@ -422,10 +410,6 @@ class _GlassPainter {
       oldLayer: outline.layer,
     );
   }
-
-  Rect _around(List<GlassShape> shapes) => shapes
-      .skip(1)
-      .fold(shapes.first.box, (area, shape) => area.expandToInclude(shape.box));
 
   void _paint(
     PaintingContext context,
