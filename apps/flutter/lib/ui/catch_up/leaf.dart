@@ -14,12 +14,13 @@ class CatchUpLeaf extends StatefulWidget {
     required this.go,
     this.talk,
     this.held,
+    this.test,
     this.words = const CatchUpWords(),
     super.key,
   });
   final CatchUp catchUp;
   final ValueChanged<BookLine> go;
-  final VoidCallback? talk;
+  final VoidCallback? talk, test;
   final ValueChanged<BuildContext>? held;
   final CatchUpWords words;
 
@@ -60,7 +61,10 @@ class _CatchUpLeafState extends State<CatchUpLeaf> {
           toggle: () => setState(() => path = !path),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: _items(c.path),
+            children: [
+              ..._items(c.path),
+              if (widget.test case final test?) LeafTest(words, test),
+            ],
           ),
         ),
       ],

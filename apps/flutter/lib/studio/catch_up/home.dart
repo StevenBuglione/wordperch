@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/catch_up.dart';
@@ -13,6 +15,7 @@ import '../a2ui/story/home.dart';
 import '../front/home_sections.dart';
 import '../front/pieces.dart';
 import 'edition.dart';
+import 'talk_menu.dart';
 
 class ReturnHome extends StatelessWidget {
   const ReturnHome(
@@ -20,6 +23,7 @@ class ReturnHome extends StatelessWidget {
     this.size,
     this.cover, {
     this.talk,
+    this.tryFirst,
     this.resume,
     this.scroll,
     this.told = false,
@@ -28,7 +32,7 @@ class ReturnHome extends StatelessWidget {
   final CatchUpBook book;
   final CatchUpSize size;
   final StoryCover cover;
-  final VoidCallback? talk, resume;
+  final VoidCallback? talk, tryFirst, resume;
   final ScrollController? scroll;
   final bool told;
 
@@ -81,6 +85,7 @@ class ReturnHome extends StatelessWidget {
             ).card,
             open: resume ?? () {},
             talk: talk,
+            tryFirst: tryFirst,
           ),
           gap(46),
         ],
@@ -121,70 +126,92 @@ class ReturnCard extends StatelessWidget {
     required this.open,
     this.ago,
     this.talk,
+    this.tryFirst,
     super.key,
   });
   final String now;
   final String? ago;
   final Color fill;
   final VoidCallback open;
-  final VoidCallback? talk;
+  final VoidCallback? talk, tryFirst;
+
+  VoidCallback? _held(BuildContext card) => switch ((talk, tryFirst)) {
+    (final talk?, final tryFirst?) => () => unawaited(
+      chooseTalk(
+        card,
+        talk: talk,
+        tryFirst: tryFirst,
+        origin: AlignmentDirectional.bottomStart,
+      ),
+    ),
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
     final ink = Tones.of(context).ink;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: pageEdge),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Press(
-              now,
-              open,
-              Padding(
-                padding: EdgeInsets.fromLTRB(20, 18, 20, talk == null ? 18 : 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    text(now, 20, weight: FontWeight.w600),
-                    if (ago case final ago?)
-                      text(ago, 16, color: Tones.of(context).coverCaption),
-                  ],
-                ),
-              ),
-              radius: 24,
-              grow: false,
-            ),
-            if (talk case final talk?)
+      child: Builder(
+        builder: (card) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Press(
-                const CatchUpWords().talk,
-                talk,
+                now,
+                open,
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
-                  child: Row(
-                    spacing: 9,
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    18,
+                    20,
+                    talk == null ? 18 : 4,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
                     children: [
-                      WpGlyph(Icons.graphic_eq, size: 22, color: ink),
-                      Flexible(
-                        child: text(
-                          const CatchUpWords().talk,
-                          17,
-                          weight: FontWeight.w600,
-                          tracking: -.3,
-                        ),
-                      ),
+                      text(now, 20, weight: FontWeight.w600),
+                      if (ago case final ago?)
+                        text(ago, 16, color: Tones.of(context).coverCaption),
                     ],
                   ),
                 ),
+                onLongPress: _held(card),
                 radius: 24,
                 grow: false,
               ),
-          ],
+              if (talk case final talk?)
+                Press(
+                  const CatchUpWords().talk,
+                  talk,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+                    child: Row(
+                      spacing: 9,
+                      children: [
+                        WpGlyph(Icons.graphic_eq, size: 22, color: ink),
+                        Flexible(
+                          child: text(
+                            const CatchUpWords().talk,
+                            17,
+                            weight: FontWeight.w600,
+                            tracking: -.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  onLongPress: _held(card),
+                  radius: 24,
+                  grow: false,
+                ),
+            ],
+          ),
         ),
       ),
     );

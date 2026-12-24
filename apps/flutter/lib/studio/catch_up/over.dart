@@ -15,10 +15,10 @@ import '../../reader/reading_session.dart';
 import '../../ui/catch_up/leaf.dart';
 import '../../ui/catch_up/read_on.dart';
 import '../../ui/catch_up/turned.dart';
-import '../../ui/glass_menu.dart';
 import '../../ui/motion.dart';
 import '../../ui/story/look.dart';
 import '../../ui/tones.dart';
+import 'talk_menu.dart';
 
 class CatchUpOver extends StatefulWidget {
   const CatchUpOver({
@@ -29,6 +29,7 @@ class CatchUpOver extends StatefulWidget {
     required this.look,
     this.talks = true,
     this.remember,
+    this.test,
     this.elsewhere,
     this.made = true,
     super.key,
@@ -39,7 +40,7 @@ class CatchUpOver extends StatefulWidget {
   final String stop;
   final StoryLook Function(Widget child) look;
   final bool talks, made;
-  final VoidCallback? remember;
+  final VoidCallback? remember, test;
   final String? elsewhere;
 
   @override
@@ -125,26 +126,14 @@ class CatchUpOverState extends State<CatchUpOver> {
     });
   }
 
-  Future<void> _choose(BuildContext anchor) async {
-    const words = CatchUpWords();
-    final run = await showGlassMenu<VoidCallback>(
-      anchor,
-      dismiss: MaterialLocalizations.of(anchor).modalBarrierDismissLabel,
-      origin: AlignmentDirectional.bottomEnd,
-      items: [
-        GlassMenuItem(_talk, words.talk, Icons.graphic_eq),
-        GlassMenuItem(
-          () {
-            widget.remember?.call();
-            _talk();
-          },
-          words.tryFirst,
-          Icons.record_voice_over_outlined,
-        ),
-      ],
-    );
-    run?.call();
-  }
+  Future<void> _choose(BuildContext anchor) => chooseTalk(
+    anchor,
+    talk: _talk,
+    tryFirst: () {
+      widget.remember?.call();
+      _talk();
+    },
+  );
 
   void turn() => _leaf.currentState?.turn();
 
@@ -193,6 +182,7 @@ class CatchUpOverState extends State<CatchUpOver> {
                     go: (line) => unawaited(_open(r, line)),
                     talk: widget.talks ? _talk : null,
                     held: widget.talks ? (at) => unawaited(_choose(at)) : null,
+                    test: widget.test,
                   ),
                 ),
               ),

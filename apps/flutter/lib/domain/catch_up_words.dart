@@ -22,6 +22,8 @@ class CatchUpWords {
   String get behind => 'You’ve read';
   String get talk => 'Talk me back in';
   String get tryFirst => 'Let me try first';
+  String get testMe => 'Test me';
+  String get testAbout => 'Four questions, only up to your page';
   String get readOn => 'Read on';
   String get leaf => 'Before you read on';
   String elsewhere(String device, int chapter) =>

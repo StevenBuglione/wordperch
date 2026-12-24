@@ -319,3 +319,51 @@ class LeafFold extends StatelessWidget {
     );
   }
 }
+
+class LeafTest extends StatelessWidget {
+  const LeafTest(this.words, this.run, {super.key});
+  final CatchUpWords words;
+  final VoidCallback run;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = StoryLook.of(context);
+    return Press(
+      '${words.testMe}. ${words.testAbout}',
+      run,
+      radius: UiCorner.cell,
+      grow: false,
+      Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            WpGlyph(Icons.checklist, size: 22, color: look.ink),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    words.testMe,
+                    style: type(
+                      17,
+                      weight: FontWeight.w600,
+                      color: look.ink,
+                      tracking: -.3,
+                    ),
+                  ),
+                  Text(
+                    words.testAbout,
+                    style: type(14, color: look.quiet, tracking: -.1),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

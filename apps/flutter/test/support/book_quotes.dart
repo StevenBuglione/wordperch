@@ -6,6 +6,7 @@ import 'package:wordperch_playground/domain/story_book.dart';
 import 'package:wordperch_playground/studio/a2ui/story/novel.dart';
 import 'package:wordperch_playground/studio/a2ui/story/science.dart';
 import 'package:wordperch_playground/studio/catch_up/chapter_end.dart';
+import 'package:wordperch_playground/studio/catch_up/chat.dart';
 import 'package:wordperch_playground/studio/catch_up/edition.dart';
 import 'package:wordperch_playground/studio/catch_up/novel.dart';
 import 'package:wordperch_playground/studio/catch_up/talks.dart';
@@ -34,6 +35,7 @@ List<BookLine> quotesOf(CatchUpBook book) {
             ...?spokenLines['novel'],
             wickham.from,
             wickham.settled,
+            ...chatLines,
             ..._asked(novelStory),
           ]
         : [
