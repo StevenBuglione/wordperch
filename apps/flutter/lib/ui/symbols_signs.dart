@@ -232,6 +232,26 @@ void drawListDone(SymbolPen pen) => pen
   ..line(3.6, 18, 8.6, 18)
   ..shape(const [(12.4, 16.2, 0), (15.2, 19, .4), (20.8, 12.2, 0)], open: true);
 
+void drawMoveTop(SymbolPen pen) => pen
+  ..line(4.6, 3.8, 19.4, 3.8)
+  ..line(12, 20.4, 12, 8.4)
+  ..shape(const [(7.4, 12.6, 0), (12, 8, .3), (16.6, 12.6, 0)], open: true);
+
+void drawMoveBottom(SymbolPen pen) =>
+    pen.turned(180, 12, 12, () => drawMoveTop(pen));
+
+void _pushed(SymbolPen pen, List<Corner> arrow) => pen
+  ..line(3.6, 5, 20.4, 5)
+  ..line(11.6, 12, 20.4, 12)
+  ..line(3.6, 19, 20.4, 19)
+  ..shape(arrow, open: true);
+
+void drawIndent(SymbolPen pen) =>
+    _pushed(pen, const [(3.8, 8.9, 0), (6.9, 12, .3), (3.8, 15.1, 0)]);
+
+void drawOutdent(SymbolPen pen) =>
+    _pushed(pen, const [(6.9, 8.9, 0), (3.8, 12, .3), (6.9, 15.1, 0)]);
+
 void drawGrip(SymbolPen pen) {
   for (final y in const [6.0, 12.0, 18.0]) {
     pen
