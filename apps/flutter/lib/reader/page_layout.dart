@@ -128,6 +128,49 @@ class PageLayout {
     return false;
   }
 
+  bool get counted => _breaks.last == source.length;
+  int get count => math.max(1, _breaks.length - 1);
+  void countPage() {
+    if (!counted) _breaks.add(_next(_breaks.last));
+  }
+
+  double? get lettersPerPage =>
+      _breaks.length < 3 ? null : _breaks[_breaks.length - 2] / (count - 1);
+
+  int indexOf(int offset) {
+    while (_breaks.last <= offset && !counted) {
+      countPage();
+    }
+    return (lowerBound(_breaks, offset + 1) - 1).clamp(0, count - 1);
+  }
+
+  int startOf(int index) {
+    while (_breaks.length <= index && !counted) {
+      countPage();
+    }
+    return _breaks[index.clamp(0, count - 1)];
+  }
+
+  int near(double share) {
+    final at = (source.length * share).round().clamp(0, source.length);
+    return validOffsets(source, at, at) ? at : at - 1;
+  }
+
+  PageLayout like(String source, ChapterStyle? markup) => PageLayout(
+    source,
+    style,
+    scaler,
+    size,
+    markup: markup,
+    titleStyle: titleStyle,
+    dropCaps: dropCaps,
+    justify: justify,
+    gap: gap,
+    indent: indent,
+    autoHyphens: autoHyphens,
+    shape: shape?.like(source, markup),
+  );
+
   int _next(int start) {
     final around = shape;
     if (around == null) return _fill(start, start + 8192);

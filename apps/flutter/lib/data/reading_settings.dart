@@ -113,7 +113,7 @@ class ReadingSettings {
           'listen.rate',
           'music.volume',
           'reader.translateTo',
-          if (book != null) 'reader.pdfView.$book',
+          if (book != null) ...['reader.pdfView.$book', 'reader.pages@$book'],
           if (series != null) ...[
             'comic.layout@$series',
             'comic.direction@$series',
@@ -212,6 +212,11 @@ class ReadingSettings {
       _apply({'music.volume': volume.clamp(0, 1).toStringAsFixed(2)});
   String? get translateTo => _values['reader.translateTo'];
   void setTranslateTo(String code) => _apply({'reader.translateTo': code});
+  String? get pageCounts => _values['reader.pages@$book'];
+  set pageCounts(String? value) {
+    if (book != null) _apply({'reader.pages@$book': value});
+  }
+
   bool get original => _values['reader.pdfView.$book'] == 'original';
   void setOriginal(bool on) =>
       _apply({'reader.pdfView.$book': on ? 'original' : 'text'});

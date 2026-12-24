@@ -19205,11 +19205,46 @@ class ReaderStrings {
       : kDebugMode && _language == 'en-XA'
       ? "⟦Ĥîĝĥļîĝĥţš ñééđ ţéхţ. Ţĥîš ÞĐƑ îš å šçåñ. ŏñé ţŵŏ ţĥŕé⟧"
       : "Highlights need text. This PDF is a scan.";
+  String readerPageAbout(Object? v1, Object? v2) => _language == 'es'
+      ? "Aprox. $v1 de $v2"
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Åƀöûţ $v1 öƒ $v2 ŏñé⟧"
+      : "About $v1 of $v2";
+  String readerPageBack(Object? v1) => _language == 'es'
+      ? "Volver a la página $v1"
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Ɓåçķ ţö þåĝé $v1 ŏñé⟧"
+      : "Back to page $v1";
+  String get readerPageLast => _language == 'es'
+      ? "Última página del capítulo"
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Ļåšţ þåĝé îñ çĥåþţéŕ ŏñé ţŵ⟧"
+      : "Last page in chapter";
   String get readerPageLayout => _language == 'es'
       ? "Diseño"
       : kDebugMode && _language == 'en-XA'
       ? "⟦Ļåýöûţ ŏñ⟧"
       : "Layout";
+  String get readerPageLeft => _language == 'es'
+      ? "Queda 1 página del capítulo"
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦1 þåĝé ļéƒţ îñ çĥåþţéŕ ŏñé ţŵŏ⟧"
+      : "1 page left in chapter";
+  String readerPageNumber(Object? v1) => _language == 'es'
+      ? "Página $v1"
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Þåĝé $v1 ŏñ⟧"
+      : "Page $v1";
+  String readerPagePlace(Object? v1, Object? v2) => _language == 'es'
+      ? "$v1 de $v2"
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦$v1 öƒ $v2 ŏ⟧"
+      : "$v1 of $v2";
+  String get readerPageScrubber => _language == 'es'
+      ? "Página del libro"
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Þåĝé îñ ţĥé ƀööķ ŏñé ţ⟧"
+      : "Page in the book";
   String readerPagedOpenNote(Object? v1) => _language == 'es'
       ? "Abrir nota $v1"
       : kDebugMode && _language == 'en-XA'
@@ -19231,6 +19266,16 @@ class ReaderStrings {
       : kDebugMode && _language == 'en-XA'
       ? "⟦Þåĝéš ŏñ⟧"
       : "Pages";
+  String readerPagesLeft(Object? v1) => _language == 'es'
+      ? "Quedan $v1 páginas del capítulo"
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦$v1 þåĝéš ļéƒţ îñ çĥåþţéŕ ŏñé ţŵŏ⟧"
+      : "$v1 pages left in chapter";
+  String readerPagesLeftAbout(Object? v1) => _language == 'es'
+      ? "Quedan unas $v1 páginas del capítulo"
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Åƀöûţ $v1 þåĝéš ļéƒţ îñ çĥåþţéŕ ŏñé ţŵŏ⟧"
+      : "About $v1 pages left in chapter";
   String get readerPagesOrScroll => _language == 'es'
       ? "Páginas o desplazamiento"
       : kDebugMode && _language == 'en-XA'
