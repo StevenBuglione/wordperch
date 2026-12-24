@@ -115,3 +115,62 @@ impl std::fmt::Debug for Renewed {
         f.debug_struct("Renewed").finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Enrolled, Enrollment, NewAccount, NewPassword, OwnProof, Renewed};
+    use std::fmt::Debug;
+
+    const PASSWORD: &str = "made-up-password";
+    const NEXT_PASSWORD: &str = "made-up-next-password";
+    const TOKEN: &str = "made-up-token";
+    const SESSION: &str = "made-up-session";
+    const INVITATION: &str = "made-up-invitation";
+    const RECOVERY: &str = "made-up-recovery-code";
+    const ENDED: [u8; 32] = [251; 32];
+
+    fn hides(value: &impl Debug, secrets: &[&str]) {
+        for printed in [format!("{value:?}"), format!("{value:#?}")] {
+            for secret in secrets {
+                assert!(!printed.contains(secret), "{secret} is in {printed}");
+            }
+        }
+    }
+
+    #[test]
+    fn printing_an_account_request_or_its_answer_never_shows_a_secret() {
+        let enrollment = Enrollment {
+            username: "ada",
+            password: PASSWORD,
+            invitation: INVITATION,
+            reader_session: Some(SESSION),
+        };
+        hides(&enrollment, &[PASSWORD, INVITATION, SESSION]);
+        let enrolled = Enrolled {
+            token: TOKEN.to_owned(),
+            recovery_code: RECOVERY.to_owned(),
+        };
+        hides(&enrolled, &[TOKEN, RECOVERY]);
+        let account = NewAccount {
+            token: TOKEN,
+            username: "ada",
+            password: PASSWORD,
+        };
+        hides(&account, &[TOKEN, PASSWORD]);
+        for proof in [OwnProof::Password(PASSWORD), OwnProof::TrustedDevice(SESSION)] {
+            hides(&proof, &[PASSWORD, SESSION]);
+            let change = NewPassword {
+                token: TOKEN,
+                proof,
+                password: NEXT_PASSWORD,
+            };
+            hides(&change, &[TOKEN, PASSWORD, SESSION, NEXT_PASSWORD]);
+        }
+        let renewed = Renewed {
+            principal: "ada".to_owned(),
+            recovery_code: RECOVERY.to_owned(),
+            ended: vec![ENDED],
+        };
+        hides(&renewed, &[RECOVERY, "251"]);
+    }
+}
