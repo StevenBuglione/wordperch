@@ -97,4 +97,12 @@
         <item quantity="one">%1$s complemento</item>
         <item quantity="other">%1$s complementos</item>
     </plurals>
+    <plurals name="owner_library_from">
+        <item quantity="one">De %1$s biblioteca</item>
+        <item quantity="other">De %1$s bibliotecas</item>
+    </plurals>
+    <plurals name="owner_library_count">
+        <item quantity="one">%1$s biblioteca</item>
+        <item quantity="other">%1$s bibliotecas</item>
+    </plurals>
 </resources>

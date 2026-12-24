@@ -15,7 +15,6 @@ import 'admin/identity.dart';
 import 'admin/intelligence.dart';
 import 'admin/jobs.dart';
 import 'admin/keys.dart';
-import 'admin/lending.dart';
 import 'admin/libraries.dart';
 import 'admin/metadata.dart';
 import 'admin/music.dart';
@@ -28,6 +27,7 @@ import 'admin/problems.dart';
 import 'admin/readers.dart';
 import 'admin/server_card.dart';
 import 'admin/server_home.dart';
+import 'admin/server_libraries.dart';
 import 'admin/server_people.dart';
 import 'admin/settings.dart';
 import 'admin/slots.dart';
@@ -192,10 +192,7 @@ class _OwnerPage extends State<OwnerPage> {
             OwnerOverview(api, () => move(OwnerPlace.libraries)),
         ],
       ),
-      OwnerPlace.libraries when phone => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [OwnerLibraries(api), LendingSwitch(api)],
-      ),
+      OwnerPlace.libraries when phone => ServerLibraries(api, open: openPhone),
       OwnerPlace.libraries => OwnerLibraries(api),
       OwnerPlace.readers when phone => AdminDevicesScope(
         api,
@@ -276,6 +273,7 @@ class _OwnerPage extends State<OwnerPage> {
   static const drawn = {
     OwnerPlace.overview,
     OwnerPlace.readers,
+    OwnerPlace.libraries,
     OwnerPlace.backups,
     OwnerPlace.plugins,
   };

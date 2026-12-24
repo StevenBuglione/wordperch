@@ -489,7 +489,7 @@
     "actions": {
       "Finish setting up your server": {
         "calls": [],
-        "opens": ""
+        "opens": "Set up your server"
       },
       "I’m done": {
         "calls": [
@@ -1537,6 +1537,681 @@
       "OpenRouter / API keys": {
         "calls": [],
         "opens": "OpenRouter / API keys"
+      }
+    }
+  },
+  "Libraries: three that answer": {
+    "facts": [
+      "89 KB",
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Back",
+      "Choose books",
+      "Choose books, then review each one before adding it to a library.",
+      "Close",
+      "Close inbox",
+      "Connection details",
+      "Disable",
+      "Edit book details",
+      "Family books",
+      "Hide books",
+      "Kavita",
+      "Kavita · 258 books",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "Mara Quill",
+      "More",
+      "Move up",
+      "Novels",
+      "Read-only folder · 812 books",
+      "Readers can lend books",
+      "Remove",
+      "Replace Kavita",
+      "Restore file metadata",
+      "Review duplicates",
+      "Review inbox",
+      "Review new library",
+      "Review the new connection first. Your current library stays active during review.",
+      "Scan now",
+      "The Lantern",
+      "WordPerch · 214 books",
+      "quay.epub"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Choose books": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Close": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Close inbox": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Connection details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Disable": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/member-novels"
+        ],
+        "opens": "Libraries"
+      },
+      "Edit book details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Family books": {
+        "calls": [],
+        "opens": "Move down"
+      },
+      "Hide books": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Move up": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/order"
+        ],
+        "opens": "Libraries"
+      },
+      "Novels": {
+        "calls": [],
+        "opens": "Move up"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
+      },
+      "Remove": {
+        "calls": [],
+        "opens": "Remove Novels?"
+      },
+      "Restore file metadata": {
+        "calls": [],
+        "opens": "Restore file metadata?"
+      },
+      "Review duplicates": {
+        "calls": [],
+        "opens": "Review duplicates"
+      },
+      "Review inbox": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Review new library": {
+        "calls": [],
+        "opens": "Replace Kavita"
+      },
+      "Scan now": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "The Lantern": {
+        "calls": [],
+        "opens": "Edit details"
+      },
+      "quay.epub": {
+        "calls": [],
+        "opens": "Add quay.epub to"
+      }
+    }
+  },
+  "Libraries: a folder first": {
+    "facts": [
+      "89 KB",
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Back",
+      "Choose books",
+      "Choose books, then review each one before adding it to a library.",
+      "Close",
+      "Close inbox",
+      "Connect Kavita",
+      "Connection details",
+      "Disable",
+      "Edit book details",
+      "Family books",
+      "Hide books",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "Mara Quill",
+      "More",
+      "Move up",
+      "Novels",
+      "Read-only folder · 812 books",
+      "Readers can lend books",
+      "Remove",
+      "Restore file metadata",
+      "Review duplicates",
+      "Review inbox",
+      "Scan now",
+      "The Lantern",
+      "WordPerch · 214 books",
+      "quay.epub"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Choose books": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Close": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Close inbox": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Connect Kavita": {
+        "calls": [],
+        "opens": "Connect Kavita"
+      },
+      "Connection details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Disable": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/member-family"
+        ],
+        "opens": "Libraries"
+      },
+      "Edit book details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Family books": {
+        "calls": [],
+        "opens": "Move up"
+      },
+      "Hide books": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Move up": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/order"
+        ],
+        "opens": "Libraries"
+      },
+      "Novels": {
+        "calls": [],
+        "opens": "Move down"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
+      },
+      "Remove": {
+        "calls": [],
+        "opens": "Remove Family books?"
+      },
+      "Restore file metadata": {
+        "calls": [],
+        "opens": "Restore file metadata?"
+      },
+      "Review duplicates": {
+        "calls": [],
+        "opens": "Review duplicates"
+      },
+      "Review inbox": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Scan now": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "The Lantern": {
+        "calls": [],
+        "opens": "Edit details"
+      },
+      "quay.epub": {
+        "calls": [],
+        "opens": "Add quay.epub to"
+      }
+    }
+  },
+  "Libraries: one with accounts of its own": {
+    "facts": [
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Attic",
+      "Back",
+      "Close",
+      "Connection details",
+      "Disable",
+      "Kavita",
+      "Kavita · 258 books",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "More",
+      "Personal accounts · 1 linked",
+      "Readers can lend books",
+      "Remove",
+      "Replace Kavita",
+      "Review duplicates",
+      "Review new library",
+      "Review the new connection first. Your current library stays active during review.",
+      "Stump · 42 books"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Attic": {
+        "calls": [],
+        "opens": "Disable"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Close": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Connection details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Disable": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/member-attic"
+        ],
+        "opens": "Libraries"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
+      },
+      "Remove": {
+        "calls": [],
+        "opens": "Remove Attic?"
+      },
+      "Review duplicates": {
+        "calls": [],
+        "opens": "Review duplicates"
+      },
+      "Review new library": {
+        "calls": [],
+        "opens": "Replace Kavita"
+      }
+    }
+  },
+  "Libraries: one needs attention": {
+    "facts": [
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Attic",
+      "Back",
+      "Check the connection and provider in Plugins. Your notes and reading positions are safe.",
+      "Connection details",
+      "Kavita",
+      "Kavita · 258 books",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "More",
+      "Personal accounts · 0 linked",
+      "Readers can lend books",
+      "Replace Kavita",
+      "Review duplicates",
+      "Review new library",
+      "Review the new connection first. Your current library stays active during review.",
+      "Stump · Needs attention",
+      "Try again"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Attic": {
+        "calls": [],
+        "opens": "Disable"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Connection details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
+      },
+      "Review duplicates": {
+        "calls": [],
+        "opens": "Review duplicates"
+      },
+      "Review new library": {
+        "calls": [],
+        "opens": "Replace Kavita"
+      },
+      "Try again": {
+        "calls": [],
+        "opens": "Libraries"
+      }
+    }
+  },
+  "Libraries: the plugin is off": {
+    "facts": [
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Back",
+      "Close",
+      "Connection details",
+      "Disable",
+      "Edit book details",
+      "Family books",
+      "Its books won’t open until it’s back, except copies already saved on this server. Reading progress, notes and accounts are kept.",
+      "Kavita",
+      "Kavita is turned off · 258 books",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "More",
+      "Readers can lend books",
+      "Remove",
+      "Replace Kavita",
+      "Review duplicates",
+      "Review inbox",
+      "Review new library",
+      "Review the new connection first. Your current library stays active during review.",
+      "Scan now",
+      "Turn on",
+      "WordPerch · 214 books"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Close": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Connection details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Disable": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/member-family"
+        ],
+        "opens": "Libraries"
+      },
+      "Edit book details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Family books": {
+        "calls": [],
+        "opens": "Disable"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
+      },
+      "Remove": {
+        "calls": [],
+        "opens": "Remove Family books?"
+      },
+      "Review duplicates": {
+        "calls": [],
+        "opens": "Review duplicates"
+      },
+      "Review inbox": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Review new library": {
+        "calls": [],
+        "opens": "Replace Kavita"
+      },
+      "Scan now": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Turn on": {
+        "calls": [],
+        "opens": "Turn on Kavita first"
+      }
+    }
+  },
+  "Libraries: one is paused": {
+    "facts": [
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Back",
+      "Close",
+      "Connection details",
+      "Enable",
+      "Family books",
+      "Kavita",
+      "Kavita · 258 books",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "More",
+      "Readers can lend books",
+      "Remove",
+      "Replace Kavita",
+      "Review duplicates",
+      "Review new library",
+      "Review the new connection first. Your current library stays active during review.",
+      "WordPerch · Paused · 214 books"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Close": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Connection details": {
+        "calls": [],
+        "opens": "Libraries"
+      },
+      "Enable": {
+        "calls": [
+          "PUT /api/v2/admin/libraries/member-family"
+        ],
+        "opens": "Libraries"
+      },
+      "Family books": {
+        "calls": [],
+        "opens": "Enable"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
+      },
+      "Remove": {
+        "calls": [],
+        "opens": "Remove Family books?"
+      },
+      "Review duplicates": {
+        "calls": [],
+        "opens": "Review duplicates"
+      },
+      "Review new library": {
+        "calls": [],
+        "opens": "Replace Kavita"
+      }
+    }
+  },
+  "Libraries: nothing yet": {
+    "facts": [
+      "Add Kavita",
+      "Add Read-only folder",
+      "Add Stump",
+      "Add WordPerch",
+      "Back",
+      "Choose WordPerch to upload books, or connect a folder or library server.",
+      "Connect Kavita",
+      "Libraries",
+      "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+      "Readers can lend books",
+      "Start your library"
+    ],
+    "actions": {
+      "Add Kavita": {
+        "calls": [],
+        "opens": "Add Kavita"
+      },
+      "Add Read-only folder": {
+        "calls": [],
+        "opens": "Choose a mounted folder"
+      },
+      "Add Stump": {
+        "calls": [],
+        "opens": "Add Stump"
+      },
+      "Add WordPerch": {
+        "calls": [],
+        "opens": "Add WordPerch"
+      },
+      "Back": {
+        "calls": [],
+        "opens": "Your server"
+      },
+      "Connect Kavita": {
+        "calls": [],
+        "opens": "Connect Kavita"
+      },
+      "Readers can lend books": {
+        "calls": [
+          "PUT /api/v2/admin/settings"
+        ],
+        "opens": "Libraries"
       }
     }
   }

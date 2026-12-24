@@ -49,8 +49,14 @@ class ServerScenario {
   final List<String> path, inside;
   final bool store;
 
-  ServerScenario within(List<String> pages) =>
-      ServerScenario(name, replies, path: path, state: state, inside: pages);
+  ServerScenario within(List<String> pages) => ServerScenario(
+    name,
+    replies,
+    path: path,
+    state: state,
+    inside: pages,
+    store: store,
+  );
 
   Future<void> _visit(
     WidgetTester tester,
@@ -81,7 +87,7 @@ class ServerScenario {
     final found = <(String?, String)>[];
     for (final page in [null, ...inside]) {
       await _visit(tester, (tour, _) async {
-        if (page != null) await tour.tap(page);
+        await _go(tour, page);
         facts.addAll(
           tour.labels
               .expand((label) => label.split('\n'))
@@ -95,7 +101,7 @@ class ServerScenario {
     for (final (page, name) in found) {
       if (only?.contains(name) == false || actions.containsKey(name)) continue;
       await _visit(tester, (tour, calls) async {
-        if (page != null) await tour.tap(page);
+        await _go(tour, page);
         calls.clear();
         final node = tappables(tester)[name];
         if (node == null) return;
@@ -108,6 +114,14 @@ class ServerScenario {
       });
     }
     return PageInventory(facts, actions);
+  }
+
+  static const deeper = ' › ';
+
+  static Future<void> _go(PhoneTour tour, String? page) async {
+    for (final step in page?.split(deeper) ?? const <String>[]) {
+      await tour.tap(step);
+    }
   }
 
   static final _moment = RegExp(

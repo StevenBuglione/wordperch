@@ -97,4 +97,12 @@
         <item quantity="one">%1$s plugin</item>
         <item quantity="other">%1$s plugins</item>
     </plurals>
+    <plurals name="owner_library_from">
+        <item quantity="one">From %1$s library</item>
+        <item quantity="other">From %1$s libraries</item>
+    </plurals>
+    <plurals name="owner_library_count">
+        <item quantity="one">%1$s library</item>
+        <item quantity="other">%1$s libraries</item>
+    </plurals>
 </resources>

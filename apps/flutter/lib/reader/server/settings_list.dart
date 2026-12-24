@@ -68,19 +68,7 @@ class SettingsGroup extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final (i, line) in lines.indexed) ...[
-                  if (i > 0)
-                    Padding(
-                      padding: EdgeInsets.only(
-                        left: indent,
-                        right: ListMeasure.lineEnd,
-                      ),
-                      child: SizedBox(
-                        height: 1,
-                        child: ColoredBox(
-                          color: tones.ink.withValues(alpha: .125),
-                        ),
-                      ),
-                    ),
+                  if (i > 0) ListRule(indent),
                   line,
                 ],
               ],
@@ -92,6 +80,20 @@ class SettingsGroup extends StatelessWidget {
       ),
     );
   }
+}
+
+class ListRule extends StatelessWidget {
+  const ListRule(this.indent, {super.key});
+  final double indent;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(left: indent, right: ListMeasure.lineEnd),
+    child: SizedBox(
+      height: 1,
+      child: ColoredBox(color: Tones.of(context).ink.withValues(alpha: .125)),
+    ),
+  );
 }
 
 class SettingsCard extends StatelessWidget {
@@ -119,6 +121,7 @@ class SettingsLine extends StatelessWidget {
     this.badge = 0,
     this.action = false,
     this.menu = false,
+    this.danger = false,
     this.open,
     super.key,
   });
@@ -126,7 +129,7 @@ class SettingsLine extends StatelessWidget {
   final String? value, detail;
   final Widget? leading, trailing;
   final int badge;
-  final bool action, menu;
+  final bool action, menu, danger;
   final VoidCallback? open;
 
   @override
@@ -201,6 +204,7 @@ class SettingsLine extends StatelessWidget {
     final name = _text(title, 17, switch (action) {
       false => tones.ink,
       true when open == null => tones.secondary,
+      true when danger => tones.danger,
       true => tones.accent,
     });
     return Padding(

@@ -97,4 +97,12 @@
         <item quantity="one">⟦%1$s þļûĝîñ ŏñ⟧</item>
         <item quantity="other">⟦%1$s þļûĝîñš ŏñ⟧</item>
     </plurals>
+    <plurals name="owner_library_from">
+        <item quantity="one">⟦Ƒŕöɱ %1$s ļîƀŕåŕý ŏñé⟧</item>
+        <item quantity="other">⟦Ƒŕöɱ %1$s ļîƀŕåŕîéš ŏñé⟧</item>
+    </plurals>
+    <plurals name="owner_library_count">
+        <item quantity="one">⟦%1$s ļîƀŕåŕý ŏñ⟧</item>
+        <item quantity="other">⟦%1$s ļîƀŕåŕîéš ŏñé⟧</item>
+    </plurals>
 </resources>

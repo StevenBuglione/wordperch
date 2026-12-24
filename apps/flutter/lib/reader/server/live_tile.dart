@@ -68,6 +68,57 @@ class LiveTile extends StatelessWidget {
   );
 }
 
+class PlainTile extends StatelessWidget {
+  const PlainTile(
+    this.symbol,
+    this.color, {
+    this.side = ListMeasure.tile,
+    super.key,
+  });
+  final WpSymbol symbol;
+  final Color color;
+  final double side;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: CustomPaint(
+      size: Size.square(side),
+      painter: _PlainPainter(
+        symbol,
+        Tones.of(context) == Tones.contrast ? Colors.black : color,
+      ),
+    ),
+  );
+}
+
+class _PlainPainter extends CustomPainter {
+  const _PlainPainter(this.symbol, this.color);
+  final WpSymbol symbol;
+  final Color color;
+
+  static const _symbol = 20.0, _edge = (ListMeasure.tile - _symbol) / 2;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..scale(size.width / ListMeasure.tile);
+    paintTile(canvas, const Size.square(ListMeasure.tile), color);
+    canvas.translate(_edge, _edge);
+    symbol.paint(
+      canvas,
+      const Size.square(_symbol),
+      Colors.white,
+      weight: SymbolWeight.medium,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_PlainPainter old) =>
+      old.symbol != symbol || old.color != color;
+}
+
 void paintTile(Canvas canvas, Size size, Color color) {
   final shape = RSuperellipse.fromRectAndRadius(
     Offset.zero & size,

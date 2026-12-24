@@ -6,6 +6,8 @@ A WordPerch account can read a folder library on a fresh installation without a 
 
 ## Add books
 
+The steps name the buttons on a tablet, computer or TV. On a phone, **Your server → Libraries** has **Your own files** for Add WordPerch, **Files waiting to be added** for Review inbox and **A folder on your server** for Add Read-only folder. **Look for new books** and **Correct a book’s details** are on the library’s own page.
+
 1. Sign in as the installation owner. Choose **Add WordPerch**, give the library a display name and choose a single directory name such as Books. The server creates the directory and inbox under `$WORDPERCH_STATE_DIR/library-files`.
 2. Choose **Review inbox**. Choose books on a phone, tablet or computer. In a web browser you can also drag them into the open inbox. On a new server, [phone setup](household-setup.md#on-a-phone) does these steps for you. An operator can also put complete files directly into `library-files/inbox`. Publish by renaming from a staging file after writing.
 3. Review each name and size. Select a destination to file a book. WordPerch checks the selected file again, refuses to overwrite an existing book and indexes the destination. Pending files are invisible to readers.

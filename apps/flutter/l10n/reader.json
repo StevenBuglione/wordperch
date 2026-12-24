@@ -6646,5 +6646,265 @@
   "serverLastGood": {
     "en": "Your last good one: %1$s",
     "es": "La última que salió bien: %1$s"
+  },
+  "ownerLibraryYours": {
+    "en": "Your libraries",
+    "es": "Tus bibliotecas"
+  },
+  "ownerLibraryOrder": {
+    "en": "Hold a library and drag it to change the order readers see.",
+    "es": "Mantén pulsada una biblioteca y arrástrala para cambiar el orden que ven los lectores."
+  },
+  "ownerLibraryAdd": {
+    "en": "Add a library",
+    "es": "Añadir una biblioteca"
+  },
+  "ownerLibraryAddButton": {
+    "en": "Add",
+    "es": "Añadir"
+  },
+  "ownerLibraryOwn": {
+    "en": "Your own files",
+    "es": "Tus propios archivos"
+  },
+  "ownerLibraryOwnNote": {
+    "en": "Upload them here",
+    "es": "Súbelos aquí"
+  },
+  "ownerLibraryFolder": {
+    "en": "A folder on your server",
+    "es": "Una carpeta de tu servidor"
+  },
+  "ownerLibraryFolderNote": {
+    "en": "Only read, never changed",
+    "es": "Solo se lee, nunca se cambia"
+  },
+  "ownerLibraryFolderAbout": {
+    "en": "A folder on your server, only read",
+    "es": "Una carpeta de tu servidor, solo de lectura"
+  },
+  "ownerLibraryAddedAbout": {
+    "en": "Books people added themselves",
+    "es": "Libros que han añadido los lectores"
+  },
+  "ownerLibraryServerNote": {
+    "en": "Books from a %1$s server",
+    "es": "Libros de un servidor %1$s"
+  },
+  "ownerLibraryWaiting": {
+    "en": "Files waiting to be added",
+    "es": "Archivos por añadir"
+  },
+  "ownerLibraryTwice": {
+    "en": "Books you have twice",
+    "es": "Libros que tienes repetidos"
+  },
+  "ownerLibraryMove": {
+    "en": "Move to another Kavita",
+    "es": "Cambiar a otro Kavita"
+  },
+  "ownerLibraryMoveNote": {
+    "en": "You check the new one first. Until then, everything stays as it is.",
+    "es": "Primero compruebas el nuevo. Hasta entonces, todo sigue igual."
+  },
+  "ownerLibraryLend": {
+    "en": "For 21 days, renewed once. They’re read on this server, never downloaded. Turning this off ends every loan at once, and notes and places stay.",
+    "es": "Durante 21 días, con una renovación. Se leen en este servidor y nunca se descargan. Si lo desactivas, todos los préstamos terminan de inmediato, y las notas y posiciones se conservan."
+  },
+  "ownerLibraryNoBooks": {
+    "en": "No books yet",
+    "es": "Aún no hay libros"
+  },
+  "ownerLibraryNoBooksNote": {
+    "en": "Choose where your books come from.",
+    "es": "Elige de dónde vienen tus libros."
+  },
+  "ownerLibraryShelfPicture": {
+    "en": "Books on a shelf, a few from each library.",
+    "es": "Libros en un estante, algunos de cada biblioteca."
+  },
+  "ownerLibraryLastKnown": {
+    "en": "%1$s of them in %2$s, when it last answered.",
+    "es": "%1$s de ellos en %2$s, la última vez que respondió."
+  },
+  "ownerLibraryBooksThen": {
+    "en": "%1$s, when it last answered",
+    "es": "%1$s, la última vez que respondió"
+  },
+  "ownerLibraryQuiet": {
+    "en": "Not answering",
+    "es": "No responde"
+  },
+  "ownerLibraryQuietNote": {
+    "en": "Its books open only where they’re downloaded. Everyone’s notes and places are safe.",
+    "es": "Sus libros solo se abren donde están descargados. Las notas y posiciones de todos están a salvo."
+  },
+  "ownerLibraryUnwell": {
+    "en": "%1$s needs attention",
+    "es": "%1$s necesita tu atención"
+  },
+  "ownerLibraryUnwellValue": {
+    "en": "Needs attention",
+    "es": "Necesita atención"
+  },
+  "ownerLibraryUnwellNote": {
+    "en": "Check its connection and its plugin. Everyone’s notes and places are safe.",
+    "es": "Comprueba su conexión y su complemento. Las notas y posiciones de todos están a salvo."
+  },
+  "ownerLibrarySeePlugins": {
+    "en": "See plugins",
+    "es": "Ver complementos"
+  },
+  "ownerLibraryPaused": {
+    "en": "Paused",
+    "es": "En pausa"
+  },
+  "ownerLibraryLook": {
+    "en": "Look for new books",
+    "es": "Buscar libros nuevos"
+  },
+  "ownerLibraryLooking": {
+    "en": "Looking for new books…",
+    "es": "Buscando libros nuevos…"
+  },
+  "ownerLibraryFound": {
+    "en": "Books found: %1$s",
+    "es": "Libros encontrados: %1$s"
+  },
+  "ownerLibraryFresh": {
+    "en": "New or changed: %1$s",
+    "es": "Nuevos o cambiados: %1$s"
+  },
+  "ownerLibraryGone": {
+    "en": "Removed: %1$s",
+    "es": "Quitados: %1$s"
+  },
+  "ownerLibraryUnread": {
+    "en": "Couldn’t be opened: %1$s",
+    "es": "No se pudieron abrir: %1$s"
+  },
+  "ownerLibraryLeft": {
+    "en": "Still to do: %1$s",
+    "es": "Pendientes: %1$s"
+  },
+  "ownerLibraryCorrect": {
+    "en": "Correct a book’s details",
+    "es": "Corregir los detalles de un libro"
+  },
+  "ownerLibraryDirectory": {
+    "en": "Folder",
+    "es": "Carpeta"
+  },
+  "ownerLibraryAddress": {
+    "en": "Address",
+    "es": "Dirección"
+  },
+  "ownerLibraryAccounts": {
+    "en": "Readers with their own account there",
+    "es": "Lectores con cuenta propia allí"
+  },
+  "ownerLibraryShown": {
+    "en": "Show its books to readers",
+    "es": "Mostrar sus libros a los lectores"
+  },
+  "ownerLibraryShownNote": {
+    "en": "Paused, its books leave the shelves. Notes and reading places stay.",
+    "es": "En pausa, sus libros salen de los estantes. Las notas y posiciones de lectura se conservan."
+  },
+  "ownerLibraryRemove": {
+    "en": "Remove this library",
+    "es": "Quitar esta biblioteca"
+  },
+  "ownerLibraryRemoveNote": {
+    "en": "The files stay where they are, and notes and reading places are kept.",
+    "es": "Los archivos se quedan donde están, y se conservan las notas y posiciones de lectura."
+  },
+  "ownerLibraryRemoveTitle": {
+    "en": "Remove %1$s?",
+    "es": "¿Quitar %1$s?"
+  },
+  "ownerLibraryKeyNote": {
+    "en": "Each reader connects with a personal key. The administrator key verifies the server.",
+    "es": "Cada lector se conecta con su propia clave. La clave de administración verifica el servidor."
+  },
+  "ownerLibraryFind": {
+    "en": "Find a title or author",
+    "es": "Buscar un título o autor"
+  },
+  "ownerLibraryNoneYet": {
+    "en": "No books found in it yet.",
+    "es": "Aún no se han encontrado libros."
+  },
+  "ownerLibraryNoMatch": {
+    "en": "No matches.",
+    "es": "Sin resultados."
+  },
+  "ownerLibraryFileDetails": {
+    "en": "Use the file’s own details",
+    "es": "Usar los detalles del archivo"
+  },
+  "ownerLibraryMore": {
+    "en": "Show more",
+    "es": "Mostrar más"
+  },
+  "ownerLibraryChoose": {
+    "en": "Choose books",
+    "es": "Elegir libros"
+  },
+  "ownerLibraryChooseNote": {
+    "en": "Choose books, then review each one before adding it to a library.",
+    "es": "Elige libros y revisa cada uno antes de añadirlo a una biblioteca."
+  },
+  "ownerLibraryNoneWaiting": {
+    "en": "Nothing is waiting.",
+    "es": "No hay nada pendiente."
+  },
+  "ownerLibraryUnreadable": {
+    "en": "The server can’t read %1$s",
+    "es": "El servidor no puede leer %1$s"
+  },
+  "ownerLibraryUnreadableNote": {
+    "en": "Check that its folder is still there. Everyone’s notes and places are safe.",
+    "es": "Comprueba que su carpeta sigue ahí. Las notas y posiciones de todos están a salvo."
+  },
+  "ownerLibraryAddNamed": {
+    "en": "Add %1$s",
+    "es": "Añadir %1$s"
+  },
+  "ownerLibraryMain": {
+    "en": "Kavita becomes your main library, listed first.",
+    "es": "Kavita será tu biblioteca principal, la primera de la lista."
+  },
+  "ownerLibraryWhichFolder": {
+    "en": "Which folder?",
+    "es": "¿Qué carpeta?"
+  },
+  "ownerLibraryNoFolder": {
+    "en": "There’s no folder to choose yet. Put one inside library-files on the server, then try again.",
+    "es": "Aún no hay ninguna carpeta que elegir. Pon una dentro de library-files en el servidor y vuelve a intentarlo."
+  },
+  "ownerLibraryAddTo": {
+    "en": "Add %1$s to",
+    "es": "Añadir %1$s a"
+  },
+  "ownerLibraryAuthors": {
+    "en": "Authors, one per line",
+    "es": "Autores, uno por línea"
+  },
+  "ownerLibrarySeries": {
+    "en": "Series",
+    "es": "Serie"
+  },
+  "ownerLibraryEditNote": {
+    "en": "Your edits stay in WordPerch. The file stays unchanged.",
+    "es": "Tus cambios se quedan en WordPerch. El archivo no cambia."
+  },
+  "ownerLibraryFileDetailsTitle": {
+    "en": "Use the file’s own details?",
+    "es": "¿Usar los detalles del archivo?"
+  },
+  "ownerLibraryEditTitle": {
+    "en": "Edit details",
+    "es": "Editar detalles"
   }
 }
