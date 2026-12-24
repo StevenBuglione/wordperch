@@ -70,6 +70,9 @@ async fn a_trusted_phone_opens_administration_without_a_terminal_code() {
         assert!(owner.starts_with("wordperch-owner="));
         assert!(body["deviceSecret"].is_null());
         assert!(home.administers(&owner).await);
+        let both = format!("{}; {owner}", home.phone);
+        let glance = home.house.call("GET", "admin/glance", &both, Value::Null).await;
+        assert_eq!(glance.body["devices"], 1, "{}", glance.body);
     }
     let longest = home
         .house

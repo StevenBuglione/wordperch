@@ -281,7 +281,7 @@ owner_readers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Counts { p
 owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] # [expect (clippy :: struct_excessive_bools , reason = "the admin wire format reports independent account, session, source and OIDC states")] pub struct Reader { pub id : String , pub name : String , pub active : bool , pub signed_in : bool , pub devices : Vec < Device > , pub oidc_linked : bool , pub word_perch_account : bool , pub credentials : Vec < Credential > , # [serde (serialize_with = "named")] pub role : Role , }
 owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Credential { pub kind : String , pub provider : String , pub state : String , pub updated_at : i64 , }
 owner_readers::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Device { pub id : String , pub name : String , pub expires_at : i64 , }
-owner_readers::# [derive (Debug , Clone , Serialize)] pub struct Readers { pub readers : Vec < Reader > , }
+owner_readers::# [derive (Debug , Clone , Serialize)] pub struct Readers { pub readers : Vec < Reader > , pub invited : Vec < String > , }
 owner_readers::trait OwnerReaders< D : Db >
 owner_readers::trait OwnerReaders< D : Db >::fn active_source (db : & D :: Conn) -> Result < Option < (String , String) > , D :: Failure >
 owner_readers::trait OwnerReaders< D : Db >::fn counts (db : & D :: Conn , now : i64) -> Result < Counts , D :: Failure >

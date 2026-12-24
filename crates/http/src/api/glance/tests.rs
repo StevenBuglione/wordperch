@@ -39,6 +39,10 @@ async fn a_new_server_says_only_what_it_knows() {
     assert_eq!(told["people"], 0);
     assert_eq!(told["messages"], 0);
     assert_eq!(told["musicFolders"], Value::Null);
+    assert!(
+        told.get("problems").is_none(),
+        "records of the past are no open problem"
+    );
     assert_eq!(told["backups"]["running"], false);
     assert_eq!(told["backups"]["last"], Value::Null);
     assert_eq!(told["backups"]["next"], Value::Null, "nightly backups are off");
@@ -79,12 +83,45 @@ async fn it_counts_people_invitations_and_unread_messages() {
     }
     let told = glance(&house).await;
     assert_eq!(told["messages"], 1);
+    assert_eq!(told["devices"], Value::Null, "a server code is no device");
     assert_eq!(told["people"], 1);
     assert_eq!(told["invited"], 1, "a used-up time or a new password is no invitation");
     let said = told.to_string();
     for word in ["Ada", "mira", "Larger type"] {
         assert!(!said.contains(word), "{word}");
     }
+}
+
+#[tokio::test]
+async fn an_open_invitation_has_a_name_until_it_is_used() {
+    let house = House::new();
+    let names = async || {
+        let reply = house.call("GET", "admin/readers", &house.owner, Value::Null).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        reply.body["invited"].clone()
+    };
+    assert_eq!(names().await, json!([]));
+    let invite = json!({ "username": "Pia" });
+    let reply = house
+        .call("POST", "admin/account-invitations", &house.owner, invite)
+        .await;
+    assert_eq!(names().await, json!(["Pia"]));
+    let account = json!({
+        "username": "Pia",
+        "password": "a long enough password",
+        "invitation": reply.body["code"],
+    });
+    let used = house.call("POST", "auth/enroll", "", account).await;
+    assert_eq!(used.status, 200, "{}", used.body);
+    assert_eq!(names().await, json!([]));
+    house
+        .db
+        .execute(
+            "INSERT INTO account_invitation(verifier, username, expires_at) VALUES(?, 'Late', ?)",
+            rusqlite::params![[7_u8; 32].as_slice(), now() - 1],
+        )
+        .unwrap();
+    assert_eq!(names().await, json!([]), "its time is up");
 }
 
 #[tokio::test]

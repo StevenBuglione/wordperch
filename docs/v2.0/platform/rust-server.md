@@ -283,7 +283,7 @@ Prefetching the next book and evicting originals within the owner's cap run afte
 
 ### The server at a glance
 
-`GET /admin/glance` (`crates/http/src/api/glance.rs`) answers everything the first page of a server shows: alerts and those put off, unread messages, problems, people, open invitations, books, music folders, plugins, backups and the server's clock. Only an admin may ask. It names no reader and says nothing about what anyone reads.
+`GET /admin/glance` (`crates/http/src/api/glance.rs`) answers everything the first page of a server shows: alerts and those put off, unread messages, people, open invitations, the asking admin's trusted devices, books, music folders, plugins, backups and the server's clock. Only an admin may ask. It names no reader and says nothing about what anyone reads. An open problem is an alert. The records behind `admin/diagnostics` are a history of the last 14 days and never count as open, so the answer leaves them out.
 
 - **The next backup** is the first minute the nightly rule (`jobs::backup::due`) would start one, not a fixed hour. It rests after a try the way the rule does.
 - **A missed night** is one that ended more than 20 hours after the last backup that worked. That can be a finished backup job whose files were deleted since, so deleting a backup never counts as missing a night. Finished jobs go after a week; without any trace left the answer is null.

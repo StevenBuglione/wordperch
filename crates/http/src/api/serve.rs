@@ -180,7 +180,7 @@ impl<S: Services> Api<S> {
             Linked::Diagnostics(route) => diagnostics::serve(self, request, route).await,
             Linked::Copies(route) => Box::pin(copies::serve(self, request, route)).await,
             Linked::Alerts(route) => alerts::serve(self, request, route).await,
-            Linked::Glance(glance::Route) => glance::serve(self).await,
+            Linked::Glance(glance::Route) => glance::serve(self, request).await,
             Linked::Update(updates::Route) => updates::serve(self).await,
         }
     }

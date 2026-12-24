@@ -1177,16 +1177,20 @@ final class AdminReader {
 final class AdminReaders {
   const AdminReaders({
     required this.readers,
+    this.invited,
   });
 
   factory AdminReaders.fromJson(Json json) => AdminReaders(
     readers: switch (json['readers']) { final v? => [for (final e in v as List) AdminReader.fromJson(e as Json)], _ => throw const FormatException('readers') },
+    invited: switch (json['invited']) { null => null, final v => [for (final e in v as List) e as String] },
   );
 
   final List<AdminReader> readers;
+  final List<String>? invited;
 
   Json toJson() => {
     'readers': [for (final e in readers) e.toJson()],
+    if (invited != null) 'invited': invited!,
   };
 }
 
@@ -17370,9 +17374,9 @@ final class ServerGlance {
     required this.alerts,
     required this.setAside,
     required this.messages,
-    required this.problems,
     required this.people,
     required this.invited,
+    required this.devices,
     required this.books,
     required this.musicFolders,
     required this.plugins,
@@ -17384,9 +17388,9 @@ final class ServerGlance {
     alerts: switch (json['alerts']) { final v? => [for (final e in v as List) ServerAlert.fromJson(e as Json)], _ => throw const FormatException('alerts') },
     setAside: switch (json['setAside']) { final v? => [for (final e in v as List) ServerAlert.fromJson(e as Json)], _ => throw const FormatException('setAside') },
     messages: switch (json['messages']) { final v? => (v as num).toInt(), _ => throw const FormatException('messages') },
-    problems: switch (json['problems']) { null => null, final v => (v as num).toInt() },
     people: switch (json['people']) { final v? => (v as num).toInt(), _ => throw const FormatException('people') },
     invited: switch (json['invited']) { final v? => (v as num).toInt(), _ => throw const FormatException('invited') },
+    devices: switch (json['devices']) { null => null, final v => (v as num).toInt() },
     books: switch (json['books']) { null => null, final v => (v as num).toInt() },
     musicFolders: switch (json['musicFolders']) { null => null, final v => (v as num).toInt() },
     plugins: switch (json['plugins']) { final v? => (v as num).toInt(), _ => throw const FormatException('plugins') },
@@ -17397,9 +17401,9 @@ final class ServerGlance {
   final List<ServerAlert> alerts;
   final List<ServerAlert> setAside;
   final int messages;
-  final int? problems;
   final int people;
   final int invited;
+  final int? devices;
   final int? books;
   final int? musicFolders;
   final int plugins;
@@ -17410,9 +17414,9 @@ final class ServerGlance {
     'alerts': [for (final e in alerts) e.toJson()],
     'setAside': [for (final e in setAside) e.toJson()],
     'messages': messages,
-    'problems': problems == null ? null : problems!,
     'people': people,
     'invited': invited,
+    'devices': devices == null ? null : devices!,
     'books': books == null ? null : books!,
     'musicFolders': musicFolders == null ? null : musicFolders!,
     'plugins': plugins,
