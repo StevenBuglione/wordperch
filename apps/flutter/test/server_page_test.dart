@@ -17,6 +17,7 @@ const _reworded = {
   'Connect your first library': 'Add your books',
   'Invite your first reader.': 'Invite someone',
   'Invite a reader': 'Invite someone',
+  'See how': 'Open Updates',
   'Invited · No WordPerch account yet · Identity provider':
       'No WordPerch account yet',
   'Signed in · 12 requests in 30 days': 'AI: 12 requests in 30 days',
@@ -42,12 +43,18 @@ const _shownByThePictureAndPlace = {'Needs you'};
 
 const _renamedActions = {
   'Finish setting up your server': 'Continue setup',
+  'See how': 'Open Updates',
   'Connect your first library': 'Add your books',
   'Invite your first reader.': 'Invite someone',
   'Invite a reader': 'Invite someone',
 };
 
-const _movedTo = {'AI': 'Theo', 'Invite a reader': 'Invite someone'};
+const _movedTo = {
+  'AI': 'Theo',
+  'Invite a reader': 'Invite someone',
+  'See how': 'Updates',
+  'Updates': 'Updates',
+};
 
 PageInventory _before(String name) => PageInventory.fromJson(
   (jsonDecode(File('test/fixtures/server_page_before.json').readAsStringSync())
@@ -103,7 +110,11 @@ void main() {
     );
   });
 
-  for (final scenario in [...backupScenarios, ...pluginScenarios]) {
+  for (final scenario in [
+    ...backupScenarios,
+    ...pluginScenarios,
+    ...updateScenarios,
+  ]) {
     testWidgets(
       'A page of the server keeps what it said and did: ${scenario.name}',
       (tester) => compare(tester, scenario),

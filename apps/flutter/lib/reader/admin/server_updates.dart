@@ -13,6 +13,7 @@ import 'agent_program_row.dart';
 import 'common.dart';
 import 'decision_sheet.dart';
 import 'place.dart';
+import 'update_page.dart';
 import 'update_progress.dart';
 import 'update_words.dart';
 
@@ -255,9 +256,16 @@ class _ServerUpdatesState extends State<ServerUpdates>
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _watch,
-    builder: (_, _) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: _content(),
-    ),
+    builder: (context, _) => displayOf(context).mobile
+        ? UpdatePage(_watch, (
+            start: _start,
+            goBack: _goBack,
+            automatic: (on) => _tell(() => _watch.automatic(on: on)),
+            steps: () => widget.open(OwnerPlace.settings),
+          ))
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _content(),
+          ),
   );
 }

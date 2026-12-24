@@ -59,14 +59,12 @@
     <string name="care_library_silent_note">Los lectores no pueden abrir sus libros si no los han descargado. Comprueba que esté en marcha.</string>
     <string name="care_approval">%1$s te está esperando</string>
     <string name="care_approval_note">Seguirá desactivado para los lectores hasta que revises lo que pide.</string>
-    <string name="care_update">WordPerch %1$s ya está disponible</string>
-    <string name="care_update_note">Los lectores pueden seguir igual. Actualiza cuando te venga bien.</string>
     <string name="care_update_failed">La actualización a WordPerch %1$s no funcionó</string>
     <string name="care_update_failed_note">Tu servidor sigue con la versión anterior y todo sigue ahí. Abre Actualizaciones para ver por qué.</string>
     <string name="care_open_backups">Ver copias</string>
     <string name="care_open_library">Abrir bibliotecas</string>
     <string name="care_open_plugins">Revisar</string>
-    <string name="care_open_update">Ver cómo</string>
+    <string name="care_open_update">Abrir Actualizaciones</string>
     <string name="update_none">Al día</string>
     <string name="update_available">%1$s disponible</string>
     <string name="update_off">Sin comprobar</string>
@@ -77,7 +75,6 @@
     <string name="update_how_other">Consigue la versión %1$s igual que instalaste esta y vuelve a iniciar el servidor.</string>
     <string name="update_who">La persona que instaló este servidor lo actualiza. Tus libros y notas se conservan.</string>
     <string name="update_backup_first">Haz una copia antes de actualizar.</string>
-    <string name="update_notes">Ver novedades</string>
     <plurals name="server_people_count">
         <item quantity="one">%1$s persona</item>
         <item quantity="other">%1$s personas</item>

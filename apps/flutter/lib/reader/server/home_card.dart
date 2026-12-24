@@ -33,6 +33,7 @@ class CardWords extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
+    final told = note?.split('\n\n') ?? const [];
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, later == null ? 20 : 6),
       child: Column(
@@ -52,9 +53,9 @@ class CardWords extends StatelessWidget {
               ),
             ),
           ),
-          for (final line in [?note, ?since])
+          for (final (i, line) in [...told, ?since].indexed)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: EdgeInsets.only(top: i > 0 && told.length > 1 ? 9 : 4),
               child: Semantics(
                 liveRegion: share != null,
                 child: Balanced(

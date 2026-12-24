@@ -1,6 +1,9 @@
+import 'package:wordperch_playground/data/api.dart';
+
 import 'backup_pages.dart';
 import 'plugin_pages.dart';
 import 'server_inventory.dart';
+import 'update_pages.dart';
 
 const _hour = 3600;
 final _now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -97,4 +100,60 @@ final pluginScenarios = [
   _plugins('one waits', {'GET admin/marketplace': pluginWaiting}),
   _plugins('one has a newer version', {'GET admin/marketplace': pluginUpdate}),
   _plugins('from a store', const {}, store: true),
+];
+
+ServerScenario _updates(String name, Json state) => ServerScenario(
+  'Updates: $name',
+  {'GET admin/server-update': state},
+  path: const ['admin', 'updates'],
+);
+
+final updateScenarios = [
+  _updates('up to date', updateState()),
+  _updates('never looked', {...updateState(), 'checkedAt': null}),
+  _updates('not checked', {...updateState(), 'checks': false}),
+  _updates('a new version', updateState(newer: true)),
+  _updates(
+    'a new version, not by itself',
+    updateState(newer: true, automatic: false),
+  ),
+  for (final state in [
+    'asked',
+    'preparing',
+    'trying',
+    'backingUp',
+    'restarting',
+    'checking',
+  ])
+    _updates(
+      state,
+      updateState(newer: true, more: updateChange(state, percent: 40)),
+    ),
+  _updates(
+    'going back',
+    updateState(updated: true, more: updateChange('trying', kind: 'back')),
+  ),
+  _updates(
+    'just updated',
+    updateState(
+      updated: true,
+      more: {...updateChange('done', percent: 100), ...updateBack()},
+    ),
+  ),
+  _updates('went back by itself', updateFailed),
+  _updates('nothing changed', updateRefused),
+  _updates(
+    'going back failed',
+    updateState(
+      updated: true,
+      more: {
+        ...updateChange('refused', kind: 'back', code: 'busy'),
+        ...updateBack(),
+      },
+    ),
+  ),
+  _updates(
+    'on another kind of server',
+    updateState(newer: true, install: 'container', automatic: null),
+  ),
 ];

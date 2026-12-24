@@ -128,9 +128,9 @@ class _ServerHomeState extends State<ServerHome>
 
   bool get _headed => _onCard != null;
 
-  ServerMatter? get _onCard =>
-      _updating || _backingUp || _failedAlone
-      ? null : watch.matters.firstOrNull;
+  ServerMatter? get _onCard => _updating || _backingUp || _failedAlone
+      ? null
+      : watch.matters.firstOrNull;
 
   bool get _failedAlone => _unchecked && !watch.matters.any(_isAlert);
 
@@ -246,7 +246,7 @@ class _ServerHomeState extends State<ServerHome>
 
   Widget _matter(ServerMatter matter, {bool aside = false}) {
     final said = matterSaid(context.words, matter, watch.partsLeft);
-    final free = !watch.busy;
+    final free = !watch.busy && !_updating;
     return SettingsGroup(key: ValueKey(matter.id), [
       SettingsLine(
         said.title,

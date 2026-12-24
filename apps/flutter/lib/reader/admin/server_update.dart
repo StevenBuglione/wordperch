@@ -5,7 +5,6 @@ import '../i18n/language.dart';
 import '../server/director.dart';
 import '../server/live_tile.dart';
 import '../server/settings_list.dart';
-import 'common.dart';
 
 class ServerUpdateRow extends StatelessWidget {
   const ServerUpdateRow(this.update, this.open, {this.clock, super.key});

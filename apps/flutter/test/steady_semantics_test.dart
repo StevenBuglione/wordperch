@@ -84,12 +84,11 @@ void main() {
   final binding = SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
 
-  for (final (name, behind, helped, words) in [
-    ('Server name', 'People', true, ['Server name', 'Name', 'Save', 'Cancel']),
+  for (final (name, behind, words) in [
+    ('Server name', 'People', ['Server name', 'Name', 'Save', 'Cancel']),
     (
       'Updates, asking first',
       'Update now',
-      false,
       ['Update to WordPerch 0.2.0', 'Update', 'Cancel'],
     ),
   ]) {
@@ -109,7 +108,10 @@ void main() {
             final sheet = _readOut(tester);
             Navigator.of(tour.context).pop();
             await tour.settle();
-            expect(find.bySemanticsLabel(behind), findsOneWidget);
+            expect(
+              find.bySemanticsLabel(RegExp('^$behind\\b')),
+              findsOneWidget,
+            );
             read[appearance] = (sheet, _readOut(tester));
           },
           screen: const Size(402, 874),

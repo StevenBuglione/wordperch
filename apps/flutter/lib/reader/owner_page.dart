@@ -293,6 +293,7 @@ class _OwnerPage extends State<OwnerPage> {
     OwnerPlace.libraries,
     OwnerPlace.backups,
     OwnerPlace.plugins,
+    OwnerPlace.updates,
   };
 
   Widget away(Object failure) => ServerAway(failure, recheck);

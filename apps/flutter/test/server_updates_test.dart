@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -5,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/domain/server_updates.dart';
+import 'package:wordperch_playground/reader/server/home_card.dart';
+import 'package:wordperch_playground/reader/server/moment.dart';
 
 import 'support/phone_tour.dart';
 import 'support/steady_binding.dart';
@@ -226,6 +229,44 @@ void main() {
       screen: const Size(402, 874),
       state: 'account',
     );
+  });
+
+  testWidgets('the bird and the words tell the same state', (tester) async {
+    for (final (state, title, picture) in [
+      (updateState(), 'Your server is up to date', 'A bird sits'),
+      (updateState(newer: true), 'WordPerch 0.2.0', 'holds a letter'),
+      (
+        updateState(newer: true, more: updateChange('checking')),
+        'Updating to WordPerch 0.2.0',
+        'Letters rise',
+      ),
+      (updateFailed, 'WordPerch 0.2.0 didn’t work', 'looking at you'),
+    ]) {
+      await runZoned(
+        () => _on(tester, FakeUpdates(state), (_) async {
+          final card = find.byType(SceneCard);
+          expect(tester.widget<SceneCard>(card).picture, contains(picture));
+          expect(
+            find.descendant(of: card, matching: find.text(title)),
+            findsOne,
+          );
+        }),
+        zoneValues: {HomeMoment: () => DateTime(2026, 3, 28, 10)},
+      );
+    }
+  });
+
+  testWidgets('a screen reader hears each step of an update', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final server = FakeUpdates(
+      updateState(newer: true, more: updateChange('trying', percent: 38)),
+    );
+    await _on(tester, server, (tour) async {
+      final step = find.textContaining('Trying the new version');
+      final heard = tester.getSemantics(step).getSemanticsData();
+      expect(heard.flagsCollection.isLiveRegion, isTrue);
+    });
+    semantics.dispose();
   });
 
   testWidgets('one switch turns updates at night off', (tester) async {

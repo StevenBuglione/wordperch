@@ -57,6 +57,7 @@ const placeFiles = {
   OwnerPlace.address: ['$admin/server_address.dart'],
   OwnerPlace.updates: [
     '$admin/server_updates.dart',
+    '$admin/update_page.dart',
     '$admin/update_progress.dart',
     '$admin/update_words.dart',
   ],

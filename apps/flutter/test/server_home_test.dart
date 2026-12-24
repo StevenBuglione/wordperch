@@ -12,6 +12,7 @@ import 'package:wordperch_playground/reader/server/settings_list.dart';
 
 import 'support/phone_tour.dart';
 import 'support/server_inventory.dart';
+import 'support/update_pages.dart';
 
 ServerAlert _alert(String kind) => ServerAlert.from({
   'id': kind,
@@ -184,6 +185,92 @@ void main() {
       });
     });
   }
+
+  for (final (name, state, title, note, picture) in [
+    (
+      'an update',
+      updateChange('trying', percent: 38),
+      'Updating to WordPerch 0.2.0',
+      'Trying the new version on a copy first. Everyone can keep reading.',
+      'Letters rise from the bird’s book.',
+    ),
+    (
+      'going back',
+      updateChange('restarting', kind: 'back'),
+      'Going back to WordPerch 0.1.0',
+      'Your server is restarting. This page carries on by itself.',
+      'Letters rise from the bird’s book.',
+    ),
+  ]) {
+    testWidgets('$name shows on Your server, before any warning', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        'disk_full',
+        replies: {
+          'GET admin/server-update': updateState(newer: true, more: state),
+        },
+        (_) async {
+          expect(_title(tester), title);
+          expect(_picture(tester), picture);
+          expect(find.text(note), findsOne);
+          expect(find.text('Updating now'), findsOne);
+          expect(find.byType(CardProgress), findsOne);
+          expect(find.text('Your server is 93% full'), findsOne);
+          final buttons = tester.widgetList<CardLater>(find.byType(CardLater));
+          expect(buttons.map((button) => button.run).nonNulls, isEmpty);
+        },
+      );
+    });
+  }
+
+  testWidgets('an update that failed and the address lead to their pages', (
+    tester,
+  ) async {
+    for (final (alert, title, action, page) in [
+      (
+        ('update_failed', '0.2.0', 'open_update'),
+        'The update to WordPerch 0.2.0 didn’t work',
+        'Open Updates',
+        'Updates',
+      ),
+      (
+        ('address_trouble', 'tailscale_removed', 'open_address'),
+        'Your server can’t be reached away from home',
+        'See the address',
+        'Secure address',
+      ),
+    ]) {
+      final (kind, name, fix) = alert;
+      await _open(
+        tester,
+        'all is well',
+        replies: {
+          'GET admin/alerts': {
+            'alerts': [
+              {
+                'id': kind,
+                'kind': kind,
+                'since': 0,
+                'name': name,
+                'action': fix,
+              },
+            ],
+            'setAside': <Json>[],
+          },
+        },
+        (tour) async {
+          expect(_title(tester), title);
+          final row = find.widgetWithText(SettingsLine, 'Problems');
+          expect(tester.widget<SettingsLine>(row).value, '1');
+          await tour.tap(action);
+          expect(find.text(page), findsWidgets);
+          expect(find.text('Your server'), findsNothing);
+        },
+      );
+    }
+  });
 
   testWidgets('a screen reader hears the news without looking for it', (
     tester,
