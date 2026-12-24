@@ -82,8 +82,7 @@ class LiveTalk extends ChangeNotifier
 
   late final stage = StageRun(this);
   final talkButton = GlobalKey();
-  final writeButton = GlobalKey();
-  final buttonShown = ValueNotifier(false), writeShown = ValueNotifier(false);
+  final buttonShown = ValueNotifier(false);
   final _known = <String, CatalogBook>{};
   String? _looking;
   final on = ValueNotifier(false);
@@ -629,7 +628,6 @@ class LiveTalk extends ChangeNotifier
     stage.dispose();
     motion.dispose();
     buttonShown.dispose();
-    writeShown.dispose();
     on.dispose();
     super.dispose();
   }

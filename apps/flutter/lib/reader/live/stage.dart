@@ -217,11 +217,7 @@ class _LiveStageState extends State<LiveStage>
   }
 
   Rect? _button() {
-    final at = talk.buttonShown.value
-        ? talk.talkButton.currentContext
-        : talk.writeShown.value
-        ? talk.writeButton.currentContext
-        : null;
+    final at = talk.buttonShown.value ? talk.talkButton.currentContext : null;
     if (at == null || !at.mounted) return null;
     if (ModalRoute.of(at)?.isCurrent == false) return null;
     return _bounds(at);
