@@ -1,21 +1,30 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import 'library_session.dart';
+import 'portrait_dock.dart';
 import 'shelf_player.dart';
 
-class StepAside extends StatefulWidget {
-  const StepAside(
-    this.session,
-    this.player,
-    this.fold, {
-    required this.home,
-    super.key,
-  });
+class PlayerAside {
+  const PlayerAside(this.session, this.player, {required this.home});
   final LibrarySession session;
   final ShelfPlayer player;
-  final double fold;
   final bool home;
+
+  bool get now {
+    final resume = session.resumeShown.value;
+    return home && resume != null && player.restingBook == resume;
+  }
+
+  Listenable get asks => Listenable.merge([session.resumeShown, player.sound]);
+}
+
+class StepAside extends StatefulWidget {
+  const StepAside(this.aside, this.fold, {super.key});
+  final PlayerAside aside;
+  final double fold;
 
   static const time = Duration(milliseconds: 260);
   static const drop = 10.0;
@@ -34,16 +43,9 @@ class _StepAsideState extends State<StepAside>
   );
   late Listenable _asks = _listen();
 
-  bool get _wanted {
-    final resume = widget.session.resumeShown.value;
-    return !widget.home ||
-        resume == null ||
-        widget.player.restingBook != resume;
-  }
+  bool get _wanted => !widget.aside.now;
 
-  Listenable _listen() =>
-      Listenable.merge([widget.session.resumeShown, widget.player.sound])
-        ..addListener(_move);
+  Listenable _listen() => widget.aside.asks..addListener(_move);
 
   void _move() {
     if (_wanted == _there.isForwardOrCompleted) return;
@@ -74,9 +76,12 @@ class _StepAsideState extends State<StepAside>
     final still = MediaQuery.disableAnimationsOf(context);
     return AnimatedBuilder(
       animation: _there,
-      child: widget.player.atCollapse(widget.fold),
+      child: widget.aside.player.atCollapse(widget.fold),
       builder: (context, player) {
-        final shown = Curves.easeInOut.transform(_there.value);
+        final shown = math.max(
+          Curves.easeInOut.transform(_there.value),
+          PortraitDock.opened(widget.fold),
+        );
         return Visibility.maintain(
           visible: shown > 0,
           child: IgnorePointer(

@@ -63,11 +63,22 @@ class MiniPlayer extends ShelfPlayer {
         ? 50.0
         : 62.0;
     final actionSize = tv ? 68.0 : 48.0;
-    final cover = Hero(
+    final hero = Hero(
       createRectTween: (a, b) => RectTween(begin: a, end: b),
       tag: ('listening', item.book.id),
-      child: BookCover(session, item.book, portrait ? 35 : height - 14),
+      child: BookCover(
+        session,
+        item.book,
+        portrait ? PortraitDock.seat.height : height - 14,
+        cut: CoverCut.seated,
+      ),
     );
+    final cover = portrait
+        ? SizedBox.fromSize(
+            size: PortraitDock.seat,
+            child: Center(child: hero),
+          )
+        : hero;
     Widget row({VoidCallback? choices, bool jacket = true}) => SizedBox(
       height: height,
       child: ListenableBuilder(
@@ -138,7 +149,7 @@ class MiniPlayer extends ShelfPlayer {
                           if (jacket)
                             cover
                           else
-                            const SizedBox(width: 35 * .675, height: 35),
+                            SizedBox.fromSize(size: PortraitDock.seat),
                           Expanded(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,

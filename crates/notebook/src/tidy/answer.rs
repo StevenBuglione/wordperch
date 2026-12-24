@@ -3,13 +3,13 @@ use serde_json::Value;
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub(super) enum About {
+pub(crate) enum About {
     Fiction,
     Nonfiction,
 }
 
 impl About {
-    pub(super) const fn name(self) -> &'static str {
+    pub(crate) const fn name(self) -> &'static str {
         match self {
             Self::Fiction => "fiction",
             Self::Nonfiction => "nonfiction",
@@ -46,6 +46,10 @@ pub(super) struct Note {
     pub(super) scraps: Vec<String>,
     pub(super) quote: String,
     pub(super) links: Vec<String>,
+    #[serde(default)]
+    pub(super) cue: String,
+    #[serde(default)]
+    pub(super) name: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -72,6 +76,13 @@ pub(super) struct Ask {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(super) struct Clash {
+    pub(super) older: String,
+    pub(super) newer: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Answer {
     pub(super) about: About,
     pub(super) notes: Vec<Note>,
@@ -81,13 +92,15 @@ pub(super) struct Answer {
     pub(super) answers: Vec<Reply>,
     #[serde(default)]
     pub(super) ask: Option<Ask>,
+    #[serde(default)]
+    pub(super) clashes: Vec<Clash>,
 }
 
 pub(super) fn read(answer: &Value) -> Option<Answer> {
     Answer::deserialize(answer).ok()
 }
 
-pub(super) fn number(name: &str, letter: char) -> Option<usize> {
+pub(crate) fn number(name: &str, letter: char) -> Option<usize> {
     let digits = name.trim().strip_prefix(letter)?;
     let plain = !digits.is_empty() && digits.len() <= 4 && digits.bytes().all(|b| b.is_ascii_digit());
     digits.parse::<usize>().ok().filter(|_| plain)?.checked_sub(1)

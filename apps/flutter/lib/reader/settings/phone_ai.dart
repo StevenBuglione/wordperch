@@ -171,6 +171,14 @@ class _ModelsState extends State<_Models> {
               ? null
               : () => save(state, {'tasks': const <String, String>{}}),
         ),
+      if (state != null && usable)
+        SettingsSwitch(
+          w.phoneKeepNotes,
+          state.settings.keepNotes,
+          busy ? null : (on) => save(state, {'keepNotes': on}),
+          key: const ValueKey(PhoneSetting.keepNotes),
+          detail: w.phoneKeepNotesNote,
+        ),
     ], footer: usable ? w.phoneModelNote : null);
   }
 }

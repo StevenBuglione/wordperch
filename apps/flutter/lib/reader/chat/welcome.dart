@@ -68,7 +68,13 @@ class ReaderWelcome extends StatelessWidget {
                   Press(
                     selected ? words.aiAskAboutBook(book.title) : book.title,
                     attach,
-                    BookCover(session, book, width / .704, lifted: true),
+                    BookCover(
+                      session,
+                      book,
+                      width / .704,
+                      lifted: true,
+                      cut: CoverCut.whole,
+                    ),
                     radius: 10,
                   ),
                   gap(d.h < 700 ? 14 : 24),

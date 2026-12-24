@@ -150,7 +150,7 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
                                   text(
                                     w.readerChapterNext,
                                     tv ? 74 : 30,
-                                    book: true,
+                                    label: true,
                                     lines: 1,
                                     phone: PhoneText.title,
                                   ),

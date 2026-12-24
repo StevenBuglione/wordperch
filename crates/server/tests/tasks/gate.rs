@@ -19,6 +19,7 @@ fn call(route: &str, charge: &str, free_terms: bool) -> Call {
                     model: Some("synthetic/a:free".into()),
                     via: None,
                     free: true,
+                    plan: None,
                 },
                 recipient: route.into(),
             },

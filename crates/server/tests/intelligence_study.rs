@@ -229,6 +229,7 @@ fn call() -> Call {
                     model: Some("synthetic/a".into()),
                     via: None,
                     free: false,
+                    plan: None,
                 },
                 recipient: "claude".into(),
             },

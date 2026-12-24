@@ -71,6 +71,7 @@ Widget text(
   String title,
   double size, {
   bool book = false,
+  bool label = false,
   bool bold = false,
   double tracking = 0,
   FontWeight? weight,
@@ -81,29 +82,39 @@ Widget text(
   TextAlign? align,
   PhoneText? phone,
 }) => Builder(
-  builder: (context) => Text(
-    title,
-    style: type(
-      phone != null && displayOf(context).mobile ? phone.size : size,
-      book: book,
-      optical:
-          optical ||
-          displayOf(context).mobile ||
-          Tones.of(context) == Tones.phoneDark,
-      bold: bold || MediaQuery.maybeOf(context)?.boldText == true,
-      color: Tones.paint(context, color),
-      height: height,
-      tracking: tracking,
-      weight:
-          MediaQuery.maybeOf(context)?.boldText == true &&
-              (weight?.value ?? 400) < 600
-          ? FontWeight.w600
-          : weight,
-    ),
-    maxLines: lines,
-    textAlign: align,
-    overflow: lines == null ? null : TextOverflow.ellipsis,
-  ),
+  builder: (context) {
+    final mobile = displayOf(context).mobile;
+    final shown = phone != null && mobile ? phone.size : size;
+    final named = label && mobile;
+    final strong =
+        weight ??
+        (!named
+            ? null
+            : shown < 22
+            ? FontWeight.w600
+            : FontWeight.w700);
+    final boldText = MediaQuery.maybeOf(context)?.boldText == true;
+    return Text(
+      title,
+      style: type(
+        shown,
+        book: book || label && !mobile,
+        optical: optical || mobile || Tones.of(context) == Tones.phoneDark,
+        bold: bold || boldText,
+        color: Tones.paint(context, color),
+        height: height,
+        tracking: named && tracking == 0
+            ? -shown * (shown < 22 ? .02 : .03)
+            : tracking,
+        weight: boldText && (strong?.value ?? 400) < 600
+            ? FontWeight.w600
+            : strong,
+      ),
+      maxLines: lines,
+      textAlign: align,
+      overflow: lines == null ? null : TextOverflow.ellipsis,
+    );
+  },
 );
 
 class BarTitle extends StatelessWidget {

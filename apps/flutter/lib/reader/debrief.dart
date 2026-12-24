@@ -284,7 +284,7 @@ class _Debrief extends State<Debrief> {
                           text(
                             widget.book.title,
                             tv ? 34 : 22,
-                            book: true,
+                            label: true,
                             lines: 2,
                             phone: PhoneText.lead,
                           ),
@@ -302,7 +302,7 @@ class _Debrief extends State<Debrief> {
                           text(
                             context.words.studyChapterComplete,
                             tv ? 40 : 24,
-                            book: true,
+                            label: true,
                             phone: PhoneText.heading,
                           ),
                           gap(20),

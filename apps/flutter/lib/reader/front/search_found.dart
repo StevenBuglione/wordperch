@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
+import '../../domain/note_markup.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/whole_words.dart';
@@ -272,18 +273,15 @@ class _BestGroup extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (author)
-                  WrittenName(group.name, PhoneText.heading.size)
-                else
-                  WholeWords(
-                    group.name,
-                    PhoneText.heading.size,
-                    room: pageRoom(context, giantText(context) ? 36 : 168),
-                    weight: FontWeight.w700,
-                    tracking: -.65,
-                    height: 1.1,
-                    lines: 4,
-                  ),
+                WholeWords(
+                  group.name,
+                  PhoneText.heading.size,
+                  room: pageRoom(context, giantText(context) ? 36 : 168),
+                  weight: FontWeight.w700,
+                  tracking: -.65,
+                  height: 1.1,
+                  lines: 4,
+                ),
                 gap(5),
                 text(
                   standing,
@@ -360,8 +358,8 @@ class _FoundNote extends StatelessWidget {
     final quote = withoutGaps(note['quote'] as String? ?? '').trim();
     final said = noteWords(note['body'] as String? ?? '');
     final own = [
-      withoutGaps(said.front),
-      withoutGaps(said.back),
+      previewed(withoutGaps(said.front)),
+      previewed(withoutGaps(said.back)),
     ].where((line) => line.isNotEmpty).join('\n');
     final chapter = note['chapter']?.toString() ?? '';
     final place = [

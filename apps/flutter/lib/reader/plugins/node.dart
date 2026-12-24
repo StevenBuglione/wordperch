@@ -61,7 +61,7 @@ class ViewPart extends StatelessWidget {
         return switch (node['style']) {
           'FOOTNOTE' => text(words, small - 2, color: muted),
           'SECONDARY' => text(words, small, color: muted),
-          _ => text(words, small + 2, book: true),
+          _ => text(words, small + 2, book: !displayOf(context).mobile),
         };
       case 'row':
         return MergeSemantics(

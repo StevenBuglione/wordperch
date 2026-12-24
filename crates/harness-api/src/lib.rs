@@ -24,9 +24,9 @@ pub use pages::{Checkbox, Page, VendorChoice, VendorLink, VendorQuestion};
 pub use protocol::{Guard, Protocol};
 pub use reason::{REASONS, SETTINGS, UNKNOWN, of_the_image, program_tool, reason, setting};
 pub use session::{
-    AccountState, Conversation, EarlierMessage, Failure, Fault, Harness, Harnesses, Image, Input, Loaded, Model,
-    Opened, Operation, OperationKind, Outcome, Output, Pending, Problem, Questions, Seen, Session, Speaker, Supplied,
-    Support, Task, Tools, Usage, VoiceFunction, Voiced, WorkState,
+    AccountState, Allowance, Conversation, EarlierMessage, Failure, Fault, Harness, Harnesses, Image, Input, Loaded,
+    Model, Opened, Operation, OperationKind, Outcome, Output, Pending, Problem, Questions, Seen, Session, Speaker,
+    Supplied, Support, Task, Tools, Usage, VoiceFunction, Voiced, WorkState,
 };
 pub use supply::{Disclosure, LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 pub use terminal::{OwnerOnly, Phrases, StatusReport, Terminal};

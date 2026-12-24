@@ -268,7 +268,6 @@ class _Author extends StatelessWidget {
         textAlign: TextAlign.center,
         style: type(
           PhoneText.lead.size,
-          book: true,
           optical: true,
           height: 1.15,
           bold: MediaQuery.boldTextOf(context),

@@ -351,7 +351,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                         child: text(
                           widget.title,
                           22,
-                          book: true,
+                          label: true,
                           lines: 1,
                           phone: PhoneText.lead,
                         ),
@@ -372,7 +372,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                   text(
                     widget.title,
                     tv ? 44 : 31,
-                    book: true,
+                    label: true,
                     phone: PhoneText.title,
                   ),
                 ],
