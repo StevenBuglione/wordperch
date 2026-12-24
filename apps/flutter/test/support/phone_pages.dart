@@ -455,11 +455,7 @@ final phonePages = <PhonePage>[
     await t.tapStarting('The old map shows a bridge');
   }),
   PhonePage('The page', (t) => t.visit(['reader', 'test'])),
-  _link(
-    'Page contents',
-    ['reader', 'test'],
-    then: ['More', 'Contents'],
-  ),
+  _link('Page contents', ['reader', 'test'], then: ['More', 'Contents']),
   _link(
     'Themes & Settings',
     ['reader', 'test'],
