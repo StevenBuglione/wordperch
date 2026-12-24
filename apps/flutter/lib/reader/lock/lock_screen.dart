@@ -16,6 +16,10 @@ import 'wait.dart';
 String unsentSummary(ReaderStrings w, UnsentWork work) => [
   if (work.notes > 0)
     work.notes == 1 ? w.lockUnsentNote : w.lockUnsentNotes(work.notes),
+  if (work.pages > 0)
+    work.pages == 1 ? w.lockUnsentPage : w.lockUnsentPages(work.pages),
+  if (work.chats > 0)
+    work.chats == 1 ? w.lockUnsentChat : w.lockUnsentChats(work.chats),
   if (work.cards > 0)
     work.cards == 1 ? w.lockUnsentCard : w.lockUnsentCards(work.cards),
   if (work.places > 0)
