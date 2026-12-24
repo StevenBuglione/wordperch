@@ -5,7 +5,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 target=${1:-}
 usage() {
   echo "Usage: $0 {android|tv-household} [armeabi-v7a|arm64-v8a|x86_64]" >&2
-  echo "       $0 emulator|emulator-release-id|tv-preview|simulator|iphone" >&2
+  echo "       $0 emulator|emulator-profile|emulator-release-id|tv-preview|simulator|iphone" >&2
   exit 2
 }
 abi= platform_target=
@@ -21,7 +21,7 @@ case "$target" in
         *) usage ;;
       esac
     fi ;;
-  emulator|emulator-release-id|tv-preview|simulator|iphone) (( $# == 1 )) || usage ;;
+  emulator|emulator-profile|emulator-release-id|tv-preview|simulator|iphone) (( $# == 1 )) || usage ;;
   *) usage ;;
 esac
 export FLUTTER_SUPPRESS_ANALYTICS=true COCOAPODS_DISABLE_STATS=true
@@ -75,7 +75,18 @@ if [[ $platform == android ]]; then
     cp android/household/AndroidManifest.xml android/app/src/release/
     args+=(--dart-define=WORDPERCH_HOUSEHOLD_TV=true)
   fi
-  if [[ $target == android || $target == tv-household ]]; then
+  if [[ $target == emulator-profile ]]; then
+    # Compiled like a release, for frame times that mean something. It keeps the emulator build's application ID
+    # and its loopback-only network rule, in this staged copy only.
+    mkdir -p android/app/src/profile/res/xml
+    cp android/app/src/debug/res/xml/loopback.xml android/app/src/profile/res/xml/
+    cp android/app/src/debug/AndroidManifest.xml android/app/src/profile/
+    sed -i 's/allowLoopback: kDebugMode/allowLoopback: !kReleaseMode/' lib/native_main.dart lib/native/background_inbox.dart
+    printf 'android.buildTypes.named { it == "profile" }.configureEach { applicationIdSuffix = ".preview" }\n' \
+      >>android/app/build.gradle.kts
+    flutter build apk --profile --target-platform=android-x64 "${args[@]}"
+    apk=build/app/outputs/flutter-apk/app-profile.apk
+  elif [[ $target == android || $target == tv-household ]]; then
     # A single target keeps the same version code on every processor.
     if [[ -n $abi ]]; then
       export ORG_GRADLE_PROJECT_wordperchAbi="$abi"
