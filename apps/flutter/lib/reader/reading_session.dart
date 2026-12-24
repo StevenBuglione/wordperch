@@ -296,6 +296,7 @@ class ReadingSession extends ChangeNotifier {
   String get href => edition.chapters[section];
   Timer? _pulse;
   final turns = TurnStage();
+  final holding = ValueNotifier(false);
   final stretch = FocusStretch();
   VoidCallback? onFocusBoundary, onFocusEnd, cancelSeek;
   late final playback = FocusPlayback(
@@ -475,16 +476,23 @@ class ReadingSession extends ChangeNotifier {
   Future<(String, ChapterStyle?)> peek(int chapter) {
     final kept = _near.remove(chapter) ?? _peek(chapter);
     _near[chapter] = kept;
-    if (_near.length > 3) _near.remove(_near.keys.first);
-    kept
-        .then<void>(
-          (_) {},
-          onError: (Object _) {
-            _near.removeWhere((key, _) => key == chapter);
-          },
-        )
-        .ignore();
+    if (_near.length > 3) {
+      final oldest = _near.keys.first;
+      _near.removeWhere((key, _) => key == oldest);
+    }
+    unawaited(_forgetFailed(chapter, kept));
     return kept;
+  }
+
+  Future<void> _forgetFailed(
+    int chapter,
+    Future<(String, ChapterStyle?)> kept,
+  ) async {
+    try {
+      await kept;
+    } on Object {
+      if (_near[chapter] == kept) _near.removeWhere((key, _) => key == chapter);
+    }
   }
 
   Future<(String, ChapterStyle?)> _peek(int chapter) async {

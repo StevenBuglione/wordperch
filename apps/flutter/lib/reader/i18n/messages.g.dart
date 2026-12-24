@@ -18247,6 +18247,11 @@ class ReaderStrings {
       : kDebugMode && _language == 'en-XA'
       ? "⟦Ɓööķɱåŕķš ($v1) ŏñé⟧"
       : "Bookmarks ($v1)";
+  String get readerBookmarksHighlights => _language == 'es'
+      ? "Marcadores y subrayados"
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Ɓööķɱåŕķš & ĥîĝĥļîĝĥţš ŏñé ţŵŏ⟧"
+      : "Bookmarks & highlights";
   String get readerBrighter => _language == 'es'
       ? "Más brillante"
       : kDebugMode && _language == 'en-XA'
@@ -18708,6 +18713,11 @@ class ReaderStrings {
       : kDebugMode && _language == 'en-XA'
       ? "⟦Ƒöçûš ŏñ⟧"
       : "Focus";
+  String get readerFocusFirstTime => _language == 'es'
+      ? "Toca para empezar. Desliza para volver atrás."
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Ţåþ ţö šţåŕţ. Šŵîþé ţö ĝö ƀåçķ. ŏñé ţŵŏ ţ⟧"
+      : "Tap to start. Swipe to go back.";
   String get readerGesturesCanceled => _language == 'es'
       ? "Cancelado"
       : kDebugMode && _language == 'en-XA'
@@ -19075,6 +19085,11 @@ class ReaderStrings {
       : kDebugMode && _language == 'en-XA'
       ? (count == 1 ? "⟦$v1 ɱîñ ŏ⟧" : "⟦$v1 ɱîñ ŏ⟧")
       : (count == 1 ? "$v1 min" : "$v1 min");
+  String readerMinutesLeftInChapter(Object? v1) => _language == 'es'
+      ? "Quedan $v1 min del capítulo"
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦$v1 ɱîñ ļéƒţ îñ çĥåþţéŕ ŏñé ţŵ⟧"
+      : "$v1 min left in chapter";
   String get readerMore => _language == 'es'
       ? "Más"
       : kDebugMode && _language == 'en-XA'
@@ -19671,6 +19686,11 @@ class ReaderStrings {
       : kDebugMode && _language == 'en-XA'
       ? "⟦Šéþîå ŏñ⟧"
       : "Sepia";
+  String get readerThemesSettings => _language == 'es'
+      ? "Temas y ajustes"
+      : kDebugMode && _language == 'en-XA'
+      ? "⟦Ţĥéɱéš & Šéţţîñĝš ŏñé ţ⟧"
+      : "Themes & Settings";
   String get readerThisPassage => _language == 'es'
       ? "Este pasaje"
       : kDebugMode && _language == 'en-XA'

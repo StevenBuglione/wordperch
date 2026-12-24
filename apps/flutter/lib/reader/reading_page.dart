@@ -28,6 +28,7 @@ import 'composer/book_chat.dart';
 import 'composer/hub.dart';
 import 'composer/open_book.dart';
 import 'composer/switch.dart';
+import 'corners/host.dart';
 import 'device_style.dart';
 import 'finished_book.dart';
 import 'focus/next.dart';
@@ -280,6 +281,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     if (mounted && _canCarryOn) ChatHub.offerListening(context, carryOn);
   }
 
+  ListenController? listener;
   TvPlaces? tvPlaces;
   bool busy = false, controls = false, showModes = false, carried = false;
   bool listeningIndex = false, arrived = false;
@@ -901,324 +903,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 opened,
                 (r) => ListenableBuilder(
                   listenable: r,
-                  builder: (c, _) {
-                    final d = displayOf(c);
-                    final canAsk =
-                        widget.session.reader.canAsk && !widget.session.offline;
-                    final talk = canAsk ? talkingIn(r) : null;
-                    void ask() {
-                      if (newChatOn(c)) {
-                        unawaited(askHere());
-                        return;
-                      }
-                      r.stopVoice?.call();
-                      r.pause();
-                      unawaited(
-                        askFromReading(
-                          c,
-                          widget.session,
-                          widget.book,
-                          null,
-                          r.chapter(r.href),
-                        ),
-                      );
-                    }
-
-                    void showContents() => chapters(
-                      context,
-                      r,
-                      places,
-                      load,
-                      offline: widget.session.offline,
-                    );
-                    ReadingDock dock({
-                      ValueChanged<BuildContext>? display,
-                      bool speaks = false,
-                    }) {
-                      final tools = ReadingTools(
-                        widget.session,
-                        widget.book,
-                        r,
-                      );
-                      void paused(VoidCallback open) {
-                        r.stopVoice?.call();
-                        r.pause();
-                        open();
-                      }
-
-                      return ReadingDock(
-                        r,
-                        display: display,
-                        talk: speaks ? talk : null,
-                        contents: () {
-                          if (r.listening && listeningIndex) {
-                            dismissIndex();
-                          } else if (r.listening && d.splitPlayer) {
-                            unawaited(places.refresh());
-                            setState(() => listeningIndex = true);
-                          } else {
-                            paused(showContents);
-                          }
-                        },
-                        ask: canAsk ? ask : null,
-                        xray: canAsk ? () => paused(() => tools.xray(c)) : null,
-                        chooseMode: () => paused(() => tools.mode(c)),
-                      );
-                    }
-
-                    Widget focusDock({ValueChanged<BuildContext>? display}) =>
-                        dock(display: display, speaks: display != null);
-
-                    Widget mode(Widget child) => ReadingModeTransition(
-                      key: ObjectKey(r),
-                      mode: r.listening
-                          ? ReadingWay.listen
-                          : r.focus
-                          ? ReadingWay.focus
-                          : ReadingWay.page,
-                      enabled: d.mobile && !d.short,
-                      child: child,
-                    );
-                    Widget pullToClose(Widget child) => PlayerPull(
-                      enabled: d.mobile,
-                      minimize: close,
-                      allowed: () =>
-                          !busy &&
-                          !transferred &&
-                          r.cancelSeek == null &&
-                          askHost.currentState?.hasQuestion != true,
-                      child: child,
-                    );
-                    if (r.listening) {
-                      return mode(
-                        ListenView(
-                          r,
-                          widget.session,
-                          widget.book,
-                          close,
-                          dock(speaks: d.mobile),
-                          back: back,
-                          index: listeningIndex
-                              ? ReadingIndex(
-                                  r,
-                                  places,
-                                  offline: widget.session.offline,
-                                  saved: false,
-                                  onSelect: (target) {
-                                    dismissIndex();
-                                    if (target == null) return;
-                                    r.stopVoice?.call();
-                                    unawaited(load(target.$1, target.$2));
-                                  },
-                                )
-                              : null,
-                          bookmark: widget.session.offline
-                              ? null
-                              : BookmarkButton(places, r),
-                          resume: returning,
-                          minimize: widget.minimize == null ? null : minimize,
-                          transferred: () => transferred,
-                        ),
-                      );
-                    }
-                    returning = null;
-                    if (r.original) {
-                      final underGlass = d.mobile && !d.short && d.w >= 350;
-                      return pullToClose(
-                        ToneGround(
-                          d.mobile ? phoneCanvas : Colors.black,
-                          child: SafeArea(
-                            top: !underGlass,
-                            bottom: !underGlass,
-                            child: PrintedReader(
-                              r,
-                              widget.session,
-                              widget.book,
-                              places,
-                              close,
-                              back: back,
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-                    final edges = pageMeetsEdges(c);
-                    final body = PageBody(
-                      r,
-                      (range) => note(range, exact: true),
-                      linkedPassage: widget.href,
-                      reveal: edges && controls ? hide : reveal,
-                      turned: edges ? hide : null,
-                      barsShown: edges && controls,
-                      end: ChapterEnd(
-                        widget.session,
-                        widget.book,
-                        r,
-                        key: ValueKey(r.href),
-                      ),
-                      highlight: widget.session.api.isDisplay
-                          ? null
-                          : highlight,
-                      ask: canAsk && !d.couch && !widget.session.api.isDisplay
-                          ? (quote, explain, range) {
-                              if (newChatOn(c)) {
-                                unawaited(
-                                  askHere(
-                                    passage: (
-                                      href: r.href,
-                                      range: range,
-                                      quote: quote,
-                                    ),
-                                    explain: explain,
-                                  ),
-                                );
-                                return;
-                              }
-                              r.pause();
-                              final actions = passageActions(r, (
-                                href: r.href,
-                                quote: quote,
-                                range: range,
-                              ), voice: d.mobile && !d.short);
-                              askHost.currentState?.open(
-                                ReadingQuestion(
-                                  chapter: r.chapter(r.href),
-                                  quote: quote,
-                                  explain: explain,
-                                ),
-                                anchor: (href: r.href, range: range),
-                                talk: actions.talk,
-                                annotate: actions.annotate,
-                              );
-                            }
-                          : null,
-                      lookup: widget.session.api.isDisplay
-                          ? null
-                          : (word) => showWord(
-                              c,
-                              r,
-                              widget.session,
-                              widget.book,
-                              word,
-                              note,
-                            ),
-                    );
-                    final pageMode = !r.focus;
-                    void find() {
-                      hide();
-                      unawaited(findInBook(context, r, widget.book.id));
-                    }
-
-                    Widget page() => Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (d.couch)
-                          TvPage(
-                            widget.session,
-                            widget.book,
-                            r,
-                            expanded: controls,
-                            reveal: reveal,
-                            hide: hide,
-                            contents: showContents,
-                            bookmarks: () => chapters(
-                              context,
-                              r,
-                              places,
-                              load,
-                              offline: widget.session.offline,
-                              bookmarks: true,
-                            ),
-                            ask: canAsk ? ask : null,
-                            about: widget.about == null
-                                ? null
-                                : () => close(destination: widget.about),
-                            note: (speak) {
-                              final range = r.visiblePage;
-                              if (range != null) {
-                                unawaited(note(range, speak: speak));
-                              }
-                            },
-                            child: body,
-                          )
-                        else
-                          PageControls(
-                            widget.session,
-                            widget.book,
-                            r,
-                            places,
-                            expanded: controls,
-                            reveal: reveal,
-                            switchModes: () {
-                              showModes = true;
-                              reveal();
-                            },
-                            showModes: showModes,
-                            hide: hide,
-                            back: close,
-                            find: find,
-                            contents: showContents,
-                            about: widget.about == null
-                                ? null
-                                : () => close(destination: widget.about),
-                            notebook: widget.notebook == null
-                                ? null
-                                : () => close(destination: widget.notebook),
-                            ask: canAsk ? ask : null,
-                            talk: talk,
-                            child: body,
-                          ),
-                        if (busy)
-                          const SafeArea(
-                            child: Align(
-                              alignment: Alignment.topCenter,
-                              child: LinearProgressIndicator(),
-                            ),
-                          ),
-                      ],
-                    );
-                    return mode(
-                      pullToClose(
-                        ReadingFrame(
-                          r,
-                          widget.session,
-                          widget.book,
-                          close: close,
-                          find: find,
-                          controls: controls && !edges,
-                          dock: focusDock,
-                          extras: (trigger) => [
-                            if (talk != null) (c.words.readerTalk, talk),
-                            if (canAsk)
-                              (
-                                c.words.settingsXray,
-                                () => ReadingTools(
-                                  widget.session,
-                                  widget.book,
-                                  r,
-                                ).xray(c),
-                              ),
-                            if (r.music case final music?
-                                when music.offered && music.on)
-                              (
-                                c.words.musicTitle,
-                                () => unawaited(
-                                  showMusicCard(
-                                    trigger,
-                                    music,
-                                    origin: AlignmentDirectional.topEnd,
-                                  ),
-                                ),
-                              ),
-                          ],
-                          remoteDock: d.couch && r.focus ? dock() : null,
-                          busy: busy,
-                          page: pageMode ? page() : null,
-                          escape: back,
-                        ),
-                      ),
-                    );
-                  },
+                  builder: (c, _) => _cornered(c, r, _view(c, r)),
                 ),
                 initial: widget.resume?.r,
                 waiting: saved != null
@@ -1264,6 +949,345 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       ),
     ),
   );
+
+  bool get _canAsk => widget.session.reader.canAsk && !widget.session.offline;
+
+  void _ask(ReadingSession r) {
+    if (newChatOn(context)) {
+      unawaited(askHere());
+      return;
+    }
+    r.stopVoice?.call();
+    r.pause();
+    unawaited(
+      askFromReading(
+        askHost.currentContext ?? context,
+        widget.session,
+        widget.book,
+        null,
+        r.chapter(r.href),
+      ),
+    );
+  }
+
+  void _contents(ReadingSession r, {bool saved = false}) => chapters(
+    context,
+    r,
+    places,
+    load,
+    offline: widget.session.offline,
+    bookmarks: saved,
+  );
+
+  void _find(ReadingSession r) {
+    hide();
+    unawaited(findInBook(context, r, widget.book.id));
+  }
+
+  void _leaveBook(ReadingSession r) {
+    final player = listener;
+    if (r.listening && player != null && widget.minimize != null) {
+      return minimize(player);
+    }
+    unawaited(close());
+  }
+
+  Widget _cornered(BuildContext c, ReadingSession r, Widget view) {
+    if (!r.listening) listener = null;
+    if (r.original || !pageMeetsEdges(c)) return view;
+    final about = widget.about, notebook = widget.notebook;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        view,
+        CornersHost(
+          widget.session,
+          widget.book,
+          r,
+          key: ValueKey(('corners', r)),
+          places: places,
+          player: listener,
+          shown: controls,
+          acts: CornerActs(
+            close: () => _leaveBook(r),
+            reveal: reveal,
+            contents: () => _contents(r),
+            places: () => _contents(r, saved: true),
+            find: () => _find(r),
+            ask: _canAsk ? () => _ask(r) : null,
+            talk: _canAsk ? talkingIn(r) : null,
+            about: about == null ? null : () => close(destination: about),
+            notebook: notebook == null
+                ? null
+                : () => close(destination: notebook),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _view(BuildContext c, ReadingSession r) {
+    final d = displayOf(c);
+    final canAsk = _canAsk;
+    final talk = canAsk ? talkingIn(r) : null;
+    void ask() => _ask(r);
+    void showContents() => _contents(r);
+    ReadingDock dock({
+      ValueChanged<BuildContext>? display,
+      bool speaks = false,
+    }) {
+      final tools = ReadingTools(widget.session, widget.book, r);
+      void paused(VoidCallback open) {
+        r.stopVoice?.call();
+        r.pause();
+        open();
+      }
+
+      return ReadingDock(
+        r,
+        display: display,
+        talk: speaks ? talk : null,
+        contents: () {
+          if (r.listening && listeningIndex) {
+            dismissIndex();
+          } else if (r.listening && d.splitPlayer) {
+            unawaited(places.refresh());
+            setState(() => listeningIndex = true);
+          } else {
+            paused(showContents);
+          }
+        },
+        ask: canAsk ? ask : null,
+        xray: canAsk ? () => paused(() => tools.xray(c)) : null,
+        chooseMode: () => paused(() => tools.mode(c)),
+      );
+    }
+
+    Widget focusDock({ValueChanged<BuildContext>? display}) =>
+        dock(display: display, speaks: display != null);
+
+    Widget mode(Widget child) => ReadingModeTransition(
+      key: ObjectKey(r),
+      mode: r.listening
+          ? ReadingWay.listen
+          : r.focus
+          ? ReadingWay.focus
+          : ReadingWay.page,
+      enabled: d.mobile && !d.short,
+      child: child,
+    );
+    Widget pullToClose(Widget child) => PlayerPull(
+      enabled: d.mobile,
+      minimize: close,
+      allowed: () =>
+          !busy &&
+          !transferred &&
+          r.cancelSeek == null &&
+          askHost.currentState?.hasQuestion != true,
+      child: child,
+    );
+    if (r.listening) {
+      return mode(
+        ListenView(
+          r,
+          widget.session,
+          widget.book,
+          close,
+          dock(speaks: d.mobile),
+          back: back,
+          index: listeningIndex
+              ? ReadingIndex(
+                  r,
+                  places,
+                  offline: widget.session.offline,
+                  saved: false,
+                  onSelect: (target) {
+                    dismissIndex();
+                    if (target == null) return;
+                    r.stopVoice?.call();
+                    unawaited(load(target.$1, target.$2));
+                  },
+                )
+              : null,
+          bookmark: widget.session.offline ? null : BookmarkButton(places, r),
+          resume: returning,
+          minimize: widget.minimize == null ? null : minimize,
+          transferred: () => transferred,
+          ready: (now) => setState(() => listener = now),
+        ),
+      );
+    }
+    returning = null;
+    if (r.original) {
+      final underGlass = d.mobile && !d.short && d.w >= 350;
+      return pullToClose(
+        ToneGround(
+          d.mobile ? phoneCanvas : Colors.black,
+          child: SafeArea(
+            top: !underGlass,
+            bottom: !underGlass,
+            child: PrintedReader(
+              r,
+              widget.session,
+              widget.book,
+              places,
+              close,
+              back: back,
+            ),
+          ),
+        ),
+      );
+    }
+    final edges = pageMeetsEdges(c);
+    final body = PageBody(
+      r,
+      (range) => note(range, exact: true),
+      linkedPassage: widget.href,
+      reveal: edges && controls ? hide : reveal,
+      turned: edges ? hide : null,
+      barsShown: edges && controls,
+      end: ChapterEnd(widget.session, widget.book, r, key: ValueKey(r.href)),
+      highlight: widget.session.api.isDisplay ? null : highlight,
+      ask: canAsk && !d.couch && !widget.session.api.isDisplay
+          ? (quote, explain, range) {
+              if (newChatOn(c)) {
+                unawaited(
+                  askHere(
+                    passage: (href: r.href, range: range, quote: quote),
+                    explain: explain,
+                  ),
+                );
+                return;
+              }
+              r.pause();
+              final actions = passageActions(r, (
+                href: r.href,
+                quote: quote,
+                range: range,
+              ), voice: d.mobile && !d.short);
+              askHost.currentState?.open(
+                ReadingQuestion(
+                  chapter: r.chapter(r.href),
+                  quote: quote,
+                  explain: explain,
+                ),
+                anchor: (href: r.href, range: range),
+                talk: actions.talk,
+                annotate: actions.annotate,
+              );
+            }
+          : null,
+      lookup: widget.session.api.isDisplay
+          ? null
+          : (word) => showWord(c, r, widget.session, widget.book, word, note),
+    );
+    final pageMode = !r.focus;
+    void find() => _find(r);
+    Widget page() => Stack(
+      fit: StackFit.expand,
+      children: [
+        if (d.couch)
+          TvPage(
+            widget.session,
+            widget.book,
+            r,
+            expanded: controls,
+            reveal: reveal,
+            hide: hide,
+            contents: showContents,
+            bookmarks: () => chapters(
+              context,
+              r,
+              places,
+              load,
+              offline: widget.session.offline,
+              bookmarks: true,
+            ),
+            ask: canAsk ? ask : null,
+            about: widget.about == null
+                ? null
+                : () => close(destination: widget.about),
+            note: (speak) {
+              final range = r.visiblePage;
+              if (range != null) {
+                unawaited(note(range, speak: speak));
+              }
+            },
+            child: body,
+          )
+        else
+          PageControls(
+            widget.session,
+            widget.book,
+            r,
+            places,
+            expanded: controls,
+            reveal: reveal,
+            switchModes: () {
+              showModes = true;
+              reveal();
+            },
+            showModes: showModes,
+            hide: hide,
+            back: close,
+            find: find,
+            contents: showContents,
+            about: widget.about == null
+                ? null
+                : () => close(destination: widget.about),
+            notebook: widget.notebook == null
+                ? null
+                : () => close(destination: widget.notebook),
+            ask: canAsk ? ask : null,
+            talk: talk,
+            child: body,
+          ),
+        if (busy)
+          const SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: LinearProgressIndicator(),
+            ),
+          ),
+      ],
+    );
+    return mode(
+      pullToClose(
+        ReadingFrame(
+          r,
+          widget.session,
+          widget.book,
+          close: close,
+          find: find,
+          controls: controls && !edges,
+          dock: focusDock,
+          extras: (trigger) => [
+            if (talk != null) (c.words.readerTalk, talk),
+            if (canAsk)
+              (
+                c.words.settingsXray,
+                () => ReadingTools(widget.session, widget.book, r).xray(c),
+              ),
+            if (r.music case final music? when music.offered && music.on)
+              (
+                c.words.musicTitle,
+                () => unawaited(
+                  showMusicCard(
+                    trigger,
+                    music,
+                    origin: AlignmentDirectional.topEnd,
+                  ),
+                ),
+              ),
+          ],
+          remoteDock: d.couch && r.focus ? dock() : null,
+          busy: busy,
+          page: pageMode ? page() : null,
+          escape: back,
+        ),
+      ),
+    );
+  }
 
   void retryOpen() => setState(() {
     opened = open();
