@@ -6,7 +6,6 @@ import '../../ui/adaptive.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
-import '../passage_lift.dart';
 import 'passage_deck.dart';
 
 enum PassageChoice { note, talk }
@@ -18,7 +17,6 @@ Future<PassageChoice?> showPhonePassage(
   bool selected = false,
   PassageDeckState<PassageChoice>? deck,
   bool canAnnotate = false,
-  ValueChanged<double>? onNoteHeight,
   Future<VoidCallback?>? talk,
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
@@ -52,7 +50,7 @@ Future<PassageChoice?> showPhonePassage(
                     () => finish(null),
                   )
                 else
-                  circle(w.commonClose, Icons.close, () => finish(null)),
+                  const SizedBox(width: 44),
                 Expanded(
                   child: Semantics(
                     header: true,
@@ -66,7 +64,10 @@ Future<PassageChoice?> showPhonePassage(
                     ),
                   ),
                 ),
-                const SizedBox(width: 44),
+                if (embedded)
+                  const SizedBox(width: 44)
+                else
+                  circle(w.commonClose, Icons.close, () => finish(null)),
               ],
             ),
           ),
@@ -100,18 +101,12 @@ Future<PassageChoice?> showPhonePassage(
               child: FutureBuilder<VoidCallback?>(
                 future: talk,
                 builder: (context, available) {
-                  final note = action(w.clientAddNote, Icons.edit_square, () {
-                    final sheet = c.findRenderObject();
-                    if (sheet is RenderBox && sheet.hasSize) {
-                      onNoteHeight?.call(
-                        embedded
-                            ? MediaQuery.sizeOf(c).height -
-                                  sheet.localToGlobal(Offset.zero).dy
-                            : sheet.size.height,
-                      );
-                    }
-                    finish(PassageChoice.note);
-                  }, primary: true);
+                  final note = action(
+                    w.clientAddNote,
+                    Icons.edit_square,
+                    () => finish(PassageChoice.note),
+                    primary: true,
+                  );
                   if (!available.hasData) {
                     return SizedBox(width: double.infinity, child: note);
                   }
@@ -163,14 +158,13 @@ class PhoneAskHeader extends StatelessWidget {
     required this.minimize,
     required this.restore,
     required this.source,
-    this.annotate,
     super.key,
   });
 
   final String title;
   final bool draggable;
   final VoidCallback close, minimize, restore;
-  final VoidCallback? expand, source, annotate;
+  final VoidCallback? expand, source;
 
   @override
   Widget build(BuildContext context) {
@@ -247,13 +241,10 @@ class PhoneAskHeader extends StatelessWidget {
                           close,
                         )
                       : tool(w.commonClose, Icons.close, close),
-                  if (!full && !large && annotate != null)
-                    tool(w.notesNewNote, Icons.edit_square, annotate!),
                 ],
               ),
             ),
-            if (!full && !large && annotate == null && source == null)
-              const SizedBox(width: 44),
+            if (!full && !large && source == null) const SizedBox(width: 44),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -330,15 +321,10 @@ class PhoneQuestionSlot extends InheritedWidget {
   const PhoneQuestionSlot(
     this.bar, {
     this.passage,
-    this.window,
     required super.child,
     super.key,
   });
   final ({String href, ReadRange range, String quote})? passage;
-  final PassageWindow? window;
-
-  static PassageWindow? windowOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<PhoneQuestionSlot>()?.window;
 
   static ReadRange? passageOf(BuildContext context, String href, String body) {
     final mark = context
@@ -358,9 +344,7 @@ class PhoneQuestionSlot extends InheritedWidget {
 
   @override
   bool updateShouldNotify(PhoneQuestionSlot oldWidget) =>
-      oldWidget.bar != bar ||
-      oldWidget.passage != passage ||
-      oldWidget.window != window;
+      oldWidget.bar != bar || oldWidget.passage != passage;
 }
 
 class PhoneQuestionBar extends StatelessWidget {

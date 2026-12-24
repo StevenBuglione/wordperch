@@ -45,7 +45,7 @@ def check(engine):
             expect(heading).to_be_visible()
             button(page, "Read passage").tap()
             page.wait_for_url(wp.origin + "/reader/#/reader/*")
-            button(page, "Display").wait_for()
+            button(page, "Reading mode").wait_for()
             # Wait beyond the autosave interval after the paragraph near the bottom is clamped.
             page.wait_for_timeout(3000)
             assert "Mara left the old iron key with Jory by the river." in page.locator("body").aria_snapshot()

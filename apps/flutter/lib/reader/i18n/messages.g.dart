@@ -3525,6 +3525,8 @@ class ReaderStrings {
   String get readerAlignment => _language == 'es' ? "Alineación" : kDebugMode && _language == 'en-XA' ? "⟦Åļîĝñɱéñţ ŏñé⟧" : "Alignment";
   String get readerAppliesThisBook => _language == 'es' ? "Se aplica a este libro" : kDebugMode && _language == 'en-XA' ? "⟦Åþþļîéš ţö ţĥîš ƀööķ ŏñé ţŵ⟧" : "Applies to this book";
   String get readerAsk => _language == 'es' ? "Preguntar" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ ŏ⟧" : "Ask";
+  String get readerAskSelection => _language == 'es' ? "Preguntar sobre la selección" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ åƀöûţ šéļéçţîöñ ŏñé ţŵ⟧" : "Ask about selection";
+  String readerAskWordHere(Object? v1) => _language == 'es' ? "¿Qué significa «$v1» aquí?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ đöéš “$v1” ɱéåñ ĥéŕé? ŏñé ţŵŏ⟧" : "What does “$v1” mean here?";
   String get readerAutoRotate => _language == 'es' ? "Girar automáticamente" : kDebugMode && _language == 'en-XA' ? "⟦Åûţö-ŕöţåţé ŏñé⟧" : "Auto-rotate";
   String readerBackToChapter(Object? v1) => _language == 'es' ? "Volver al capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ ţö Çĥåþţéŕ $v1 ŏñé ţ⟧" : "Back to Chapter $v1";
   String get readerBackToPlace => _language == 'es' ? "Volver a donde estabas" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ ţö ŵĥéŕé ýöû ŵéŕé ŏñé ţŵŏ⟧" : "Back to where you were";
@@ -3580,6 +3582,7 @@ class ReaderStrings {
   String get readerChromePlay => _language == 'es' ? "Reproducir" : kDebugMode && _language == 'en-XA' ? "⟦Þļåý ŏ⟧" : "Play";
   String get readerChromeSettings => _language == 'es' ? "Ajustes" : kDebugMode && _language == 'en-XA' ? "⟦Šéţţîñĝš ŏñ⟧" : "Settings";
   String get readerChromeStay => _language == 'es' ? "Quedarme" : kDebugMode && _language == 'en-XA' ? "⟦Šţåý ŏ⟧" : "Stay";
+  String get readerCloseSelection => _language == 'es' ? "Cerrar selección" : kDebugMode && _language == 'en-XA' ? "⟦Çļöšé šéļéçţîöñ ŏñé⟧" : "Close selection";
   String get readerComicBookmarkPage => _language == 'es' ? "Añadir marcador a esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ ţĥîš þåĝé ŏñé ţ⟧" : "Bookmark this page";
   String get readerComicBookmarks => _language == 'es' ? "Marcadores" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķš ŏñé⟧" : "Bookmarks";
   String get readerComicDirection => _language == 'es' ? "Sentido de lectura" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ đîŕéçţîöñ ŏñé ţ⟧" : "Reading direction";
@@ -3640,6 +3643,7 @@ class ReaderStrings {
   String get readerGesturesSlideToCancel => _language == 'es' ? "Desliza hacia arriba para cancelar" : kDebugMode && _language == 'en-XA' ? "⟦Šļîđé ûþ ţö çåñçéļ ŏñé ţ⟧" : "Slide up to cancel";
   String get readerHighlight => _language == 'es' ? "Resaltar" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţ ŏñé⟧" : "Highlight";
   String get readerHighlighted => _language == 'es' ? "Resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ ŏñé⟧" : "Highlighted";
+  String get readerHighlightedHere => _language == 'es' ? "Resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ ŏñé⟧" : "Highlighted";
   String readerHighlightedWords(Object? v1) => _language == 'es' ? "Resaltado: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ: $v1 ŏñé⟧" : "Highlighted: $v1";
   String get readerHoldToPlace => _language == 'es' ? "Mantén pulsado el párrafo al que pertenece tu nota." : kDebugMode && _language == 'en-XA' ? "⟦Þŕéšš åñđ ĥöļđ ţĥé þåŕåĝŕåþĥ ýöûŕ ñöţé ƀéļöñĝš ţö. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Press and hold the paragraph your note belongs to.";
   String get readerHyphenation => _language == 'es' ? "Separación silábica" : kDebugMode && _language == 'en-XA' ? "⟦Ĥýþĥéñåţîöñ ŏñé⟧" : "Hyphenation";

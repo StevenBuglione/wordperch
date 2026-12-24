@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/ground.dart';
 import '../ui/phone_clock.dart';
-import 'chat/phone_passage.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'dock_scroll.dart';
@@ -59,6 +58,7 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
     curve: Curves.easeOutCubic,
     reverseCurve: Curves.easeInCubic,
   );
+  static const _oneMore = 44.0 + 8;
   final _scroll = GlobalKey<DockScrollState>();
   final _bars = FocusNode(
     debugLabel: 'reading bars',
@@ -97,10 +97,7 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
       : widget.reveal?.call();
 
   void _settle() {
-    _shown =
-        widget.shown ||
-        PhoneQuestionSlot.of(context) != null ||
-        MediaQuery.accessibleNavigationOf(context);
+    _shown = widget.shown || MediaQuery.accessibleNavigationOf(context);
     _scroll.currentState?.compact.value = !widget.shown;
     if (!_shown && _bars.hasFocus) _bars.unfocus();
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -109,11 +106,7 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
       unawaited(_shown ? _motion.forward() : _motion.reverse());
     }
     if (widget.hide == null) return;
-    _clock.hide(
-      !_shown &&
-          PhoneQuestionSlot.windowOf(context) == null &&
-          ModalRoute.of(context)?.isCurrent != false,
-    );
+    _clock.hide(!_shown && ModalRoute.of(context)?.isCurrent != false);
   }
 
   MediaQueryData _steady(MediaQueryData screen) {
@@ -260,7 +253,14 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
               tint: ink,
             ),
           ),
-          middle: PhoneQuestionSlot.of(context) ?? _title(),
+          middle: LayoutBuilder(
+            builder: (context, room) => ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: math.max(0, room.maxWidth - _oneMore),
+              ),
+              child: PageTitle(widget.title),
+            ),
+          ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -282,20 +282,6 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
       ),
     );
   }
-
-  Widget _title() => GlassSurface(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 44),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Center(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: text(widget.title, 16, lines: 1, bold: true),
-        ),
-      ),
-    ),
-  );
 
   Widget _dock(BuildContext context, double safeBottom) {
     final r = widget.r, margin = displayOf(context).w < 380 ? 12.0 : 24.0;
@@ -389,6 +375,28 @@ class _FloatingProgress extends StatelessWidget {
               weight: FontWeight.w500,
               lines: 1,
             ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class PageTitle extends StatelessWidget {
+  const PageTitle(this.title, {super.key});
+  final String title;
+  @override
+  Widget build(BuildContext context) => GlassSurface(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.35,
+            child: text(title, 16, lines: 1, bold: true),
           ),
         ),
       ),

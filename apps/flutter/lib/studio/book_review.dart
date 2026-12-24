@@ -266,7 +266,7 @@ const catalogueReview = [
 
 const passageReview = [
   ('more', 'Open the page menu', 'More', 'Find in book', 'pageMore'),
-  ('dismiss', 'Dismiss the menu', '@back', 'X-Ray', 'kit:reader'),
+  ('dismiss', 'Dismiss the menu', '@back', 'More', 'kit:reader'),
   ('index', 'Look up this chapter', 'X-Ray', 'text:Mara', 'before:xray'),
   ('book', 'Check the book so far', 'Book', 'text:Mara', 'before:xray'),
   (

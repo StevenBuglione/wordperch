@@ -79,6 +79,12 @@ class ReadingTray extends StatelessWidget {
     final duration = motion(context, 255);
     final nested = back != null;
     final floating = floatingTray(context) && !nested;
+    final trailing = displayOf(context).mobile;
+    final close = circle(
+      closeLabel,
+      floating ? Icons.close_rounded : Icons.close,
+      () => Navigator.pop(context),
+    );
     return PopScope<void>(
       canPop: !nested,
       onPopInvokedWithResult: (popped, _) {
@@ -107,13 +113,9 @@ class ReadingTray extends StatelessWidget {
                 children: [
                   if (nested)
                     circle(backLabel!, Icons.chevron_left, back!)
-                  else
-                    circle(
-                      closeLabel,
-                      floating ? Icons.close_rounded : Icons.close,
-                      () => Navigator.pop(context),
-                    ),
-                  const SizedBox(width: 10),
+                  else if (!trailing)
+                    close,
+                  SizedBox(width: trailing && !nested ? 6 : 10),
                   Expanded(
                     child: Semantics(
                       header: true,
@@ -125,7 +127,9 @@ class ReadingTray extends StatelessWidget {
                       closeLabel,
                       Icons.check,
                       () => Navigator.pop(context),
-                    ),
+                    )
+                  else if (trailing)
+                    close,
                 ],
               ),
             ),

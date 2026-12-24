@@ -7,8 +7,8 @@ import '../data/reader_lookup.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'book_search.dart';
-import 'chat/reader_pane.dart';
 import 'components.dart';
+import 'composer/book_chat.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
@@ -89,7 +89,7 @@ Future<void> openXray(
         citation: citation,
       );
     case Question(:final prompt):
-      await askFromReading(context, session, book, prompt);
+      await askInBook(context, session, book, question: prompt);
   }
 }
 

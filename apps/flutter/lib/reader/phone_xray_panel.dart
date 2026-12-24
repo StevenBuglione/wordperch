@@ -60,7 +60,7 @@ class PhoneXrayPanel extends StatelessWidget {
                 spacing: 8,
                 children: [
                   if (name == null)
-                    close
+                    const SizedBox(width: 44)
                   else
                     circle(
                       previous == null ? w.readerXrayBack : w.commonBack,
@@ -91,7 +91,7 @@ class PhoneXrayPanel extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (name != null) close else const SizedBox(width: 44),
+                  close,
                 ],
               ),
             ),

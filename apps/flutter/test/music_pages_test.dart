@@ -78,6 +78,11 @@ void main() {
     await tour.settle(8);
   }
 
+  Future<void> openPlayer(PhoneTour tour, [String name = 'Music']) async {
+    await press(tour, name == 'Music' ? 'More' : 'Más');
+    await press(tour, name);
+  }
+
   Future<void> choose(PhoneTour tour) async {
     tour.start(openMusic(tour.context, session, session.music.choices('test')));
     await tour.settle(20);
@@ -225,12 +230,12 @@ void main() {
     });
   });
 
-  testWidgets('The reader’s one control opens the player', (t) async {
+  testWidgets('The reader’s menu opens the player', (t) async {
     await run(t, music: RecordedMusic(), (tour) async {
       await read(tour);
-      expect(find.byType(MusicButton), findsOne);
+      expect(find.byType(MusicButton), findsNothing);
       expect(outputs.single.playing, isTrue);
-      await press(tour, 'Music');
+      await openPlayer(tour);
       expect(find.byType(MusicCard), findsOne);
       expect(find.text('Low water'), findsOne);
       await press(tour, 'Pause music');
@@ -241,6 +246,8 @@ void main() {
       expect(find.byType(MusicCard), findsNothing);
       expect(find.byType(MusicButton), findsNothing);
       expect(outputs.single.playing, isFalse);
+      await t.tapAt(const Offset(200, 430));
+      await tour.settle(8);
       await press(tour, 'More');
       expect(find.text(whileReading), findsOne);
     });
@@ -249,7 +256,7 @@ void main() {
   testWidgets('Only what the source offers is shown', (t) async {
     await run(t, music: RecordedMusic(step: 'bare'), (tour) async {
       await read(tour);
-      await press(tour, 'Music');
+      await openPlayer(tour);
       expect(find.text('Kitchen tape 4'), findsOne);
       expect(pressed('Pause music'), findsOne);
       expect(pressed('Next track'), findsNothing);
@@ -261,7 +268,7 @@ void main() {
     final music = RecordedMusic(step: 'gone');
     await run(t, music: music, (tour) async {
       await read(tour);
-      await press(tour, 'Music');
+      await openPlayer(tour);
       expect(
         find.text(
           'The Kitchen speaker isn’t answering, so the music has stopped.',
@@ -280,7 +287,7 @@ void main() {
     final music = RecordedMusic(step: 'places');
     await run(t, music: music, (tour) async {
       await read(tour);
-      await press(tour, 'Music');
+      await openPlayer(tour);
       await tour.tapStarting('Kitchen');
       await tour.tap('Study');
       expect(music.asked, contains(contains('"destination":"study"')));
@@ -375,7 +382,7 @@ void main() {
     addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await run(t, music: RecordedMusic(step: 'places'), (tour) async {
       await read(tour);
-      await press(tour, 'Music');
+      await openPlayer(tour);
       final card = find.byType(MusicCard);
       final moving = find.ancestor(
         of: card,
@@ -397,9 +404,8 @@ void main() {
     final semantics = t.ensureSemantics();
     await run(t, music: RecordedMusic(), (tour) async {
       await read(tour);
-      final button = t.getSemantics(find.byType(MusicButton));
-      expect(button.label, contains('Music'));
-      expect(button.value, 'Low water');
+      await press(tour, 'More');
+      expect(find.bySemanticsLabel('Music'), findsOne);
       await press(tour, 'Music');
       for (final name in ['Pause music', 'Next track', 'Turn off music']) {
         expect(find.bySemanticsLabel(name), findsOne);
@@ -428,8 +434,7 @@ void main() {
           );
           Future<void> card(PhoneTour tour) async {
             await read(tour);
-            await t.tap(find.byType(MusicButton));
-            await tour.settle(8);
+            await openPlayer(tour, language == 'en' ? 'Music' : 'Música');
             expect(find.byType(MusicCard), findsOne);
             expect(
               t.getRect(find.byType(MusicCard)).top,

@@ -142,8 +142,8 @@ def verify(engine, width, height, name):
                 click(page, "Start")
                 click(page, "Reading mode")
                 click(page, "Ask")
-                speak("Speak a question")
-                leave("Speak a question", "Close")
+                speak("Dictate", done="Done")
+                leave("Dictate", "Back")
             else:
                 visit("ask/" + quote(book, safe=""))
                 speak("Speak a question")

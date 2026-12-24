@@ -1,4 +1,5 @@
-"""Synthetic reader voice. The socket never connects to a provider or captures a real device."""
+"""Synthetic reader voice in the panel tablets and desktops use. Phones open the live call instead.
+The socket never connects to a provider or captures a real device."""
 import json
 import math
 from pathlib import Path
@@ -261,7 +262,7 @@ def capture(browser):
                     socket.send('{"type":"connected","numbered":true,"live":true}')
             socket.on_message(receive)
 
-        page = open_reader(browser, wp.origin, 402, 874, errors, service_workers="block")
+        page = open_reader(browser, wp.origin, 834, 1194, errors, service_workers="block")
         click(page, "Close book")
         agents = {"chosen": "server", "agents": [dict(AGENT, allowed=True)]}
         page.route("**/api/v2/me/voice/agents", lambda route: route.fulfill(json=agents))
@@ -312,6 +313,6 @@ def capture(browser):
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
-        verify(pw.chromium, 402, 874)
+        verify(pw.chromium, 834, 1194)
         verify(pw.webkit, 1194, 834)
         fake_microphone(pw)

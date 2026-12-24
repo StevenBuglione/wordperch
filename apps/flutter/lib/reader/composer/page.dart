@@ -15,6 +15,7 @@ import '../chats/waiting.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
 import 'book_tint.dart';
+import 'chips.dart';
 import 'desk.dart';
 import 'panels.dart';
 import 'turns.dart';
@@ -62,8 +63,8 @@ class ChatPage extends StatelessWidget {
           children: [
             Positioned(
               top: -edge.top,
-              left: 0,
-              right: 0,
+              left: -edge.left,
+              right: -edge.right,
               bottom: -edge.bottom,
               child: IgnorePointer(
                 child: Stack(
@@ -332,7 +333,6 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final book = desk.subject;
-    final tone = Tones.of(context);
     return LayoutBuilder(
       builder: (context, box) {
         final room = box.maxHeight - top - bottom;
@@ -340,7 +340,8 @@ class _Empty extends StatelessWidget {
         final tight = room < 330;
         final large = MediaQuery.textScalerOf(context).scale(17) > 26;
         final cover = (room * .40).clamp(120.0, 230.0);
-        final rows = desk.unconnected || desk.offline || tight
+        final beside = tight && room >= 150 && box.maxWidth >= 480;
+        final rows = desk.unconnected || desk.offline || (tight && !beside)
             ? const <(String, IconData, VoidCallback)>[]
             : starters(context);
         return Padding(
@@ -365,31 +366,54 @@ class _Empty extends StatelessWidget {
                   ),
                 ),
               ),
-              for (final (label, icon, run) in rows)
-                Press(
-                  label,
-                  run,
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 11,
-                      horizontal: 6,
-                    ),
-                    child: Row(
-                      children: [
-                        WpGlyph(icon, size: 20, color: tone.coverCaption),
-                        gap(14),
-                        Expanded(child: text(label, 17, tracking: -.2)),
-                      ],
+              if (beside)
+                Center(
+                  child: SideFade(
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          for (final row in rows)
+                            _starter(context, row, stretch: false),
+                        ],
+                      ),
                     ),
                   ),
-                  grow: false,
-                  radius: 14,
-                ),
+                )
+              else
+                for (final row in rows) _starter(context, row, stretch: true),
               gap(8),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _starter(
+    BuildContext context,
+    (String, IconData, VoidCallback) starter, {
+    required bool stretch,
+  }) {
+    final (label, icon, run) = starter;
+    final words = text(label, 17, tracking: -.2);
+    return Press(
+      label,
+      run,
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+        child: Row(
+          mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            WpGlyph(icon, size: 20, color: Tones.of(context).coverCaption),
+            gap(stretch ? 14 : 10),
+            if (stretch) Expanded(child: words) else words,
+          ],
+        ),
+      ),
+      grow: false,
+      radius: 14,
     );
   }
 

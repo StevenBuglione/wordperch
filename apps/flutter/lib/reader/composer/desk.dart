@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../data/api.dart';
 import '../../data/catalog.dart';
 import '../../data/chat_drafts.dart';
 import '../../data/conversations.dart';
@@ -56,6 +58,7 @@ class ChatDesk extends ChangeNotifier {
     required this.connect,
     required this.phrase,
     this.resumes = false,
+    this.within,
     QueueStore? store,
   }) : _store = store,
        chat = AskController(
@@ -67,12 +70,17 @@ class ChatDesk extends ChangeNotifier {
       ..draft.addListener(_wrote);
     focus.addListener(_focused);
     unawaited(chat.refreshModels());
+    if (within case final book?) {
+      _resting = _continue(book);
+      return;
+    }
     unawaited(_wake());
     unawaited(_suggest());
   }
 
   final LibrarySession session;
   final bool resumes;
+  final CatalogBook? within;
   final QueueStore? _store;
   final Future<bool> Function() consent;
   final Future<void> Function() connect;
@@ -103,6 +111,10 @@ class ChatDesk extends ChangeNotifier {
   final _moments = <String, _Moment>{};
   String _key = '';
   String get place => _key;
+  Future<void> _resting = Future.value();
+  bool _placed = true;
+  bool get placed => _placed;
+  Future<void> get settled => _resting;
   static bool _new(String key) => key.isEmpty || key.startsWith('book:');
 
   TextEditingController get draft => chat.draft;
@@ -170,6 +182,33 @@ class ChatDesk extends ChangeNotifier {
     if (at != null) _key = at;
     await _restore(chosen: true);
     _publish();
+  }
+
+  Future<void> _continue(CatalogBook book) async {
+    _placed = false;
+    try {
+      await _latest(book);
+    } finally {
+      _placed = true;
+    }
+  }
+
+  Future<void> _latest(CatalogBook book) async {
+    _blank('book:${book.id}', book);
+    await _restore();
+    if (_closed || unsent || !_new(_key)) return;
+    final turn = moved.value;
+    try {
+      final chats = await chat.remote.history(book: book.id);
+      int at(Json chat) => chat['updatedAt'] as int? ?? 0;
+      final last = chats
+          .where((chat) => chat['book'] == book.id && chat['mode'] == 'ask')
+          .sorted((a, b) => at(b).compareTo(at(a)))
+          .firstOrNull;
+      if (last == null || _closed || turn != moved.value) return;
+      if (unsent || chat.busy || !_new(_key)) return;
+      await _open(last['id'] as String);
+    } on Object catch (_) {}
   }
 
   Future<void> _restore({bool chosen = false}) async {
@@ -407,15 +446,20 @@ class ChatDesk extends ChangeNotifier {
     _publish();
   }
 
-  Future<void> send({String? words, ChatAction? action}) async {
+  Future<void> send({
+    String? words,
+    ChatAction? action,
+    List<ChatAttachment>? about,
+  }) async {
+    final drafted = words == null && about == null;
     final item = Outgoing(
-      (words ?? draft.text).trim(),
-      words == null ? attachments : const [],
+      (drafted ? draft.text : words ?? '').trim(),
+      drafted ? attachments : about ?? const [],
       action == null ? null : phrase(action),
     );
     if (item.question.trim().length < 2 || offline) return;
     if (chat.selected?.enabled != true) return connect();
-    if (words == null) clear();
+    if (drafted) clear();
     if (chat.responding || chat.busy) {
       queue = [...queue, item];
       _keep();
@@ -509,6 +553,7 @@ class ChatDesk extends ChangeNotifier {
 
   void renew() {
     if (chat.busy) return;
+    if (within case final book?) return startIn(book);
     panel.value = ComposerPanel.none;
     _wanted = null;
     if (waiting case final key?) {

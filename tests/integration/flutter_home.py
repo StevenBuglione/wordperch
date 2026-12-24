@@ -22,7 +22,7 @@ SIZES = {
 
 
 def inspect_controls(page, folder, preset, width, height, phone):
-    expect(button(page, "Display")).to_be_in_viewport(timeout=15000)
+    expect(button(page, "Contents")).to_be_in_viewport(timeout=15000)
     # This check turns on the accessibility tree, as a screen reader does. An upright phone then keeps its controls.
     kept = phone and width < height
     if kept:
@@ -33,7 +33,10 @@ def inspect_controls(page, folder, preset, width, height, phone):
     pointer = page.touchscreen.tap if phone else page.mouse.click
     pointer(width / 2, height * .4)
     expect(button(page, "More")).to_be_in_viewport()
-    expect(button(page, "X-Ray")).to_be_in_viewport()
+    if phone:
+        expect(button(page, "X-Ray")).to_have_count(0)
+    else:
+        expect(button(page, "X-Ray")).to_be_in_viewport()
     expect(page.get_by_role("button", name="Focus", exact=True)).to_have_count(0)
     reading_modes(page)
     positions = []
@@ -55,7 +58,7 @@ def inspect_controls(page, folder, preset, width, height, phone):
     expect(button(page, "Focus")).to_have_count(0)
     if not kept:
         expect(button(page, "More")).to_have_count(0)
-    expect(button(page, "Display")).to_be_in_viewport()
+    expect(button(page, "Contents")).to_be_in_viewport()
 
 
 def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
@@ -66,7 +69,7 @@ def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
         pointer(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
 
     if enter:
-        expect(button(page, "Display")).to_be_in_viewport(timeout=15000)
+        expect(button(page, "Contents")).to_be_in_viewport(timeout=15000)
         page.wait_for_timeout(650)
         pointer(width / 2, height * .4)
         reading_modes(page)
@@ -78,7 +81,7 @@ def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
     page.wait_for_timeout(650)
     box = button(page, "Play").bounding_box()
     assert abs(box["x"] + box["width"] / 2 - width / 2) < 3, (preset, box)
-    for name in ("More", "Back a sentence", "Ahead a sentence", "Display"):
+    for name in ("More", "Back a sentence", "Ahead a sentence", "Contents"):
         expect(button(page, name)).to_be_in_viewport()
     for name in ("Playback speed", "Reading position"):
         expect(page.get_by_role("slider", name=name)).to_be_in_viewport()
@@ -151,7 +154,7 @@ def inspect(browser, folder, *, phone, details, library, reader, search, noteboo
                 print(preset, "Focus passed", flush=True)
                 continue
             if reader:
-                expect(button(page, "Display")).to_be_visible(timeout=15000)
+                expect(button(page, "Contents")).to_be_visible(timeout=15000)
                 page.wait_for_timeout(850)
                 inspect_controls(page, folder, preset, width, height, phone)
                 assert not errors, errors

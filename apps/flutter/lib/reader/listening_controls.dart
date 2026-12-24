@@ -372,11 +372,10 @@ class _ListenMode extends StatelessWidget {
       child: Press(
         w.clientReadingMode,
         () async {
-          player.pause();
           await showGlassPopover<void>(
             context,
             dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-            origin: AlignmentDirectional.bottomCenter,
+            origin: AlignmentDirectional.center,
             width: 316,
             builder: (menu) => Padding(
               padding: const EdgeInsets.all(5),

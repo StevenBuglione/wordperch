@@ -6,7 +6,6 @@ import 'package:wordperch_playground/data/device_storage.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/composer/dock.dart';
-import 'package:wordperch_playground/reader/composer/switch.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
 import 'package:wordperch_playground/studio/chat_preview/server.dart';
@@ -114,8 +113,6 @@ void main() {
     testWidgets(
       'Nothing is painted between a page and its bars in $appearance',
       (tester) async {
-        newChatInTests = true;
-        addTearDown(() => newChatInTests = null);
         tester.view
           ..physicalSize = _screen
           ..devicePixelRatio = 1

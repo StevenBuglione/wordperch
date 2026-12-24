@@ -51,6 +51,7 @@ function tourForDevice(id) {
   if($('scene').value==='admin' && supportsTours(id) && !model.reviewLayouts[id])return $('state').value==='owner' ? phoneServer : null;
   const tour=readerTours[$('scene').value];
   if(tour?.display && id!==tour.display)return null;
+  if(tour?.larger && ['phone','small','landscape'].includes(id))return null;
   if(model.reviewLayouts[id] && tabletTours[$('scene').value]){
     if($('state').value!=='standard')return null;
     return model.reviewLayouts[id]==='landscape' && $('scene').value==='library' ? tabletTours.landscapeNavigation : tabletTours[$('scene').value];
@@ -451,10 +452,10 @@ async function init(){
   readerTours.focus={name:'Resume across reading modes',display:'phone',command:'focusReview',actions:model.focusReview};
   readerTours.person={name:'Follow a connection',command:'connectionReview',actions:model.connectionReview};
   readerTours.signin={name:'Recover sign-in',display:'phone',command:'accessReview',actions:model.accessReview};
-  readerTours.talk={name:'Talk about the crossing',command:'voiceReview',actions:model.voiceReview};
+  readerTours.talk={name:'Talk about the crossing',larger:true,command:'voiceReview',actions:model.voiceReview};
   readerTours.editor={name:'Edit and revisit a note',command:'writingReview',actions:model.writingReview};
   readerTours.bookAsk={name:'Recap and test yourself',command:'studyReview',actions:model.studyReview};
-  readerTours.selection={name:'Keep a question open',command:'questionReview',actions:model.questionReview};
+  readerTours.selection={name:'Keep a question open',larger:true,command:'questionReview',actions:model.questionReview};
   readerTours.controls={name:'Read with X-Ray',command:'passageReview',actions:model.passageReview};
   readerTours.author={name:'Explore a large catalogue',display:'phone',state:'catalogue',command:'catalogueReview',actions:model.catalogueReview};
   readerTours.search={name:'Find a book by author',display:'phone',command:'discoveryReview',actions:model.discoveryReview};

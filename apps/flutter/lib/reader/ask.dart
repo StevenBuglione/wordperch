@@ -14,7 +14,6 @@ import 'ask_controller.dart';
 import 'chat/composer.dart';
 import 'chat/empty.dart';
 import 'chat/model_menu.dart';
-import 'chat/phone_context.dart';
 import 'chat/pick_book.dart';
 import 'chat/read_further.dart';
 import 'chat/terms.dart';
@@ -24,8 +23,6 @@ import 'components.dart';
 import 'i18n/language.dart';
 import 'intelligence/accounts.dart';
 import 'library_session.dart';
-import 'phone_chrome.dart';
-import 'voice/talk.dart';
 
 class AskPage extends StatefulWidget {
   const AskPage(
@@ -150,28 +147,17 @@ class AskPageState extends State<AskPage> {
           return;
         }
         final body = IntelligenceAccounts(widget.session, fromChat: true);
-        final d = displayOf(context);
-        if (d.mobile) {
-          await showPanel<void>(
-            context,
-            SizedBox(
-              height: MediaQuery.sizeOf(context).height * .73,
-              child: body,
+        await showDialog<void>(
+          context: context,
+          builder: (c) => Dialog(
+            backgroundColor: Tones.of(c).raised,
+            child: SizedBox(
+              width: 540,
+              height: 640,
+              child: Padding(padding: const EdgeInsets.all(18), child: body),
             ),
-          );
-        } else {
-          await showDialog<void>(
-            context: context,
-            builder: (c) => Dialog(
-              backgroundColor: Tones.of(c).raised,
-              child: SizedBox(
-                width: 540,
-                height: 640,
-                child: Padding(padding: const EdgeInsets.all(18), child: body),
-              ),
-            ),
-          );
-        }
+          ),
+        );
         if (mounted) await controller.refreshModels();
         return;
       }
@@ -254,13 +240,7 @@ class AskPageState extends State<AskPage> {
           return LayoutBuilder(
             builder: (c, box) {
               final tight = box.maxHeight < 240;
-              final portrait = display.mobile && !display.short;
-              final phoneAsk =
-                  portrait ||
-                  display.panelLayout ||
-                  widget.paneHeader != null &&
-                      widget.origin == null &&
-                      display.mobile;
+              final phoneAsk = display.panelLayout;
               final insets = tv && widget.header
                   ? const EdgeInsets.symmetric(horizontal: 90, vertical: 40)
                   : EdgeInsets.symmetric(
@@ -275,7 +255,7 @@ class AskPageState extends State<AskPage> {
                           : 12,
                       vertical: tight
                           ? 0
-                          : phoneAsk && !display.short
+                          : phoneAsk
                           ? 6
                           : 8,
                     );
@@ -287,13 +267,12 @@ class AskPageState extends State<AskPage> {
               final conversation =
                   widget.paneHeader != null && widget.origin == null;
               final welcome =
-                  (conversation || portrait && widget.header) &&
+                  conversation &&
                   freeContext &&
                   m.messages.isEmpty &&
                   !m.responding &&
                   !tight;
               final topModel =
-                  !display.mobile &&
                   conversation &&
                   m.thread == null &&
                   box.maxWidth < 620 &&
@@ -306,22 +285,6 @@ class AskPageState extends State<AskPage> {
                 models: models,
                 send: send,
                 pick: freeContext ? pickBook : null,
-                talk:
-                    freeContext &&
-                        m.book != null &&
-                        m.includeBook &&
-                        portrait &&
-                        widget.session.reader.canAsk &&
-                        !widget.session.offline &&
-                        !widget.session.api.isDisplay
-                    ? context
-                          .dependOnInheritedWidgetOfExactType<VoiceScope>()
-                          ?.bookAction
-                          ?.call(context, widget.session, m.book!)
-                    : null,
-                cover: portrait && m.book != null
-                    ? BookCover(widget.session, m.book!, 36)
-                    : null,
                 modelInHeader: topModel,
               );
               final composer = topModel
@@ -335,12 +298,7 @@ class AskPageState extends State<AskPage> {
                   : input;
               final centered =
                   welcome &&
-                  !portrait &&
-                  (box.maxHeight > 505 ||
-                      display.short &&
-                          box.maxHeight >= 280 &&
-                          box.maxWidth >= 660 &&
-                          MediaQuery.textScalerOf(context).scale(17) < 22) &&
+                  box.maxHeight > 505 &&
                   MediaQuery.viewInsetsOf(context).bottom == 0 &&
                   m.error == null;
               final content = Padding(
@@ -354,16 +312,7 @@ class AskPageState extends State<AskPage> {
                         padding: EdgeInsets.symmetric(vertical: tv ? 16 : 0),
                         child: Row(
                           children: [
-                            if (portrait)
-                              GlassSurface(
-                                child: circle(
-                                  context.words.commonBack,
-                                  Icons.arrow_back_ios_new,
-                                  () => Navigator.maybePop(context),
-                                  flat: true,
-                                ),
-                              )
-                            else if (!tv)
+                            if (!tv)
                               SizedBox(
                                 width: 58,
                                 child: circle(
@@ -375,39 +324,20 @@ class AskPageState extends State<AskPage> {
                               ),
                             Expanded(
                               child: BarTitle(
-                                Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: portrait ? 8 : 0,
-                                  ),
-                                  child: text(
-                                    title,
-                                    tv
-                                        ? 30
-                                        : portrait
-                                        ? 17
-                                        : 16,
-                                    color: portrait
-                                        ? Tones.of(c).ink
-                                        : tv
-                                        ? white
-                                        : muted,
-                                    lines: 1,
-                                    bold: true,
-                                    align: tv
-                                        ? TextAlign.left
-                                        : TextAlign.center,
-                                  ),
+                                text(
+                                  title,
+                                  tv ? 30 : 16,
+                                  color: tv ? white : muted,
+                                  lines: 1,
+                                  bold: true,
+                                  align: tv ? TextAlign.left : TextAlign.center,
                                 ),
                               ),
                             ),
-                            if (!tv) SizedBox(width: portrait ? 44 : 58),
+                            if (!tv) const SizedBox(width: 58),
                           ],
                         ),
                       ),
-                    if (portrait &&
-                        !tight &&
-                        (widget.header || widget.origin != null))
-                      gap(8),
                     if (unavailable)
                       Expanded(
                         child: m.error == null
@@ -447,9 +377,7 @@ class AskPageState extends State<AskPage> {
                                                       maxHeight: tv ? 254 : 250,
                                                       maxWidth: tv
                                                           ? 880
-                                                          : display.short ||
-                                                                display
-                                                                    .panelLayout
+                                                          : display.panelLayout
                                                           ? 620
                                                           : 680,
                                                     ),
@@ -458,10 +386,6 @@ class AskPageState extends State<AskPage> {
                                                 : null,
                                             suggest: !widget.header,
                                           )
-                                        : portrait &&
-                                              (widget.origin != null ||
-                                                  m.bookContext != null)
-                                        ? PhoneChatWelcome(m, widget.session)
                                         : EmptyChat(
                                             m,
                                             tv,
@@ -490,7 +414,7 @@ class AskPageState extends State<AskPage> {
                           color: Tones.of(context).notice,
                           lines: tight ? 1 : 2,
                         ),
-                      if (!portrait && (m.busy || m.responding))
+                      if (m.busy || m.responding)
                         const LinearProgressIndicator(),
                       if (!centered)
                         ConstrainedBox(
@@ -514,35 +438,6 @@ class AskPageState extends State<AskPage> {
               );
               if (conversation) {
                 final showCover = m.messages.isEmpty && m.bookContext != null;
-                if (display.mobile) {
-                  final edge = PhoneChrome.backgroundOf(context);
-                  return Stack(
-                    fit: StackFit.expand,
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned(
-                        top: -edge.top,
-                        left: 0,
-                        right: 0,
-                        bottom: -edge.bottom,
-                        child: IgnorePointer(
-                          child: BookLight(
-                            widget.session,
-                            portrait && showCover ? m.book : null,
-                            ColoredBox(
-                              color: Tones.of(
-                                context,
-                              ).navigationCanvas.withValues(alpha: .42),
-                            ),
-                            navigation: true,
-                            dim: .18,
-                          ),
-                        ),
-                      ),
-                      content,
-                    ],
-                  );
-                }
                 if (welcome && m.bookContext == null) return content;
                 return BookLight(
                   widget.session,

@@ -11,8 +11,9 @@ import '../domain/text_anchor.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'book_search.dart';
-import 'chat/reader_pane.dart';
 import 'components.dart';
+import 'composer/book_chat.dart';
+import 'composer/open_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
@@ -45,11 +46,12 @@ Future<void> showWord(
     case 'saved':
       toast(context, 'Saved ${word.text} to Notebook');
     case 'ask':
-      await askFromReading(
+      await askInBook(
         context,
         session,
         book,
-        'What does “${word.text}” mean here?',
+        question: context.words.readerAskWordHere(word.text),
+        passage: _around(r, word),
       );
     case 'jump':
       await jumpTo(
@@ -59,6 +61,16 @@ Future<void> showWord(
         result.start!,
       );
   }
+}
+
+PagePassage? _around(ReadingSession r, PickedWord word) {
+  final range = wordAt(r.text, word.range.start)?.sentence;
+  final quote = range == null
+      ? null
+      : anchorQuote(r.text, range.start, range.end);
+  return range == null || quote == null
+      ? null
+      : (href: r.href, range: range, quote: quote);
 }
 
 class _Word extends StatefulWidget {

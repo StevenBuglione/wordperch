@@ -20,6 +20,7 @@ Future<void> focusMenu(
   String? initial,
   List<PlayerAction>? actions,
   Future<List<PlayerAction>>? extensions,
+  List<PlayerAction> extras = const [],
 }) {
   final duration = motion(context, 160);
   return showGlassPopover<VoidCallback>(
@@ -40,6 +41,7 @@ Future<void> focusMenu(
       tv,
       actions,
       extensions,
+      extras,
       initial: initial,
     ),
   ).then((picked) {
@@ -54,12 +56,14 @@ class _Menu extends StatefulWidget {
     this.duration,
     this.tv,
     this.actions,
-    this.extensions, {
+    this.extensions,
+    this.extras, {
     this.initial,
   });
   final String? initial;
   final List<PlayerAction>? actions;
   final Future<List<PlayerAction>>? extensions;
+  final List<PlayerAction> extras;
   final bool tv;
   final ReadingSession reader;
   final bool more;
@@ -102,6 +106,8 @@ class _MenuState extends State<_Menu> {
                   first: entry.key == (last ?? rows.keys.first),
                   value: entry.value.value,
                 ),
+              for (final (title, run) in widget.extras)
+                _Line(title, () => Navigator.pop(c, run), tv: widget.tv),
               if (widget.actions case final actions?)
                 for (final (index, action) in actions.indexed)
                   _Line(

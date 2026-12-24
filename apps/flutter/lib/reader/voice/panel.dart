@@ -15,14 +15,12 @@ class TalkPanel extends StatefulWidget {
     this.conversation,
     this.heading, {
     this.jacket,
-    this.excerpt,
     this.options,
     super.key,
   });
   final VoidCallback? options;
   final Conversation conversation;
   final String heading;
-  final String? excerpt;
   final Widget? jacket;
   @override
   State<TalkPanel> createState() => _Panel();
@@ -86,7 +84,6 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
           finish: finish,
           send: send,
           jacket: cover,
-          excerpt: widget.excerpt,
           options: options,
         );
       }

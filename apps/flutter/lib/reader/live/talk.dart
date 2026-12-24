@@ -33,6 +33,7 @@ typedef ReadAt =
       String? href,
       ReaderCitation? citation,
     ]);
+typedef TalkPage = ({ReaderPlace place, VoiceDeeds deeds});
 typedef _Face = ({
   LivePhase phase,
   LiveProblem? problem,
@@ -48,7 +49,7 @@ typedef _Face = ({
 });
 
 class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
-  LiveTalk(this.desk, {this.listening, this.read}) {
+  LiveTalk(this.desk, {this.listening, this.read, this.page, this.ended}) {
     desk.chat.addListener(_look);
     buttonShown.addListener(_offered);
     unawaited(findVoices());
@@ -56,6 +57,8 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   final ChatDesk desk;
   final ListeningDock? listening;
   final ReadAt? read;
+  final TalkPage? Function()? page;
+  final ValueChanged<VoiceDeeds?>? ended;
   final motion = LiveMotion();
 
   @override
@@ -80,7 +83,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
   CatalogBook? book;
   OverlayEntry? _entry;
   Conversation Function(VoiceAgentInfo, VoiceDeeds?)? _create;
-  VoiceDeeds? deeds;
+  VoiceDeeds? deeds, _done;
   SaveTalk? _save;
   CallSound? sound;
   VoiceChoice? choice;
@@ -106,7 +109,11 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
           (subject != null || desk.chat.thread?['book'] is! String);
   CatalogBook? get subject {
     if (desk.chat.thread?['book'] case final String id) {
-      return desk.chat.book?.id == id ? desk.chat.book : _known[id];
+      return [
+        desk.chat.book,
+        desk.within,
+        _known[id],
+      ].nonNulls.where((book) => book.id == id).firstOrNull;
     }
     return desk.book ?? desk.chat.book;
   }
@@ -225,18 +232,28 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     try {
       final about = book;
-      final place = about == null ? null : await talkPlace(desk, about.id);
+      final here = about == null ? null : page?.call();
+      final place = about == null
+          ? null
+          : here == null
+          ? await talkPlace(desk, about.id)
+          : (
+              bookId: about.id,
+              href: here.place.href,
+              offset: here.place.offset,
+            );
       if (mine != _opening || leaving || !on.value) return;
       deeds = place == null
           ? null
-          : VoiceDeeds(
-              CallHands((
-                href: place.href,
-                offset: place.offset,
-              ), () => desk.session.pageOf(place.bookId)),
-              VoiceReceipts(desk.session.api),
-              able: const ['bookmark', 'note', 'undo'],
-            );
+          : here?.deeds ??
+                VoiceDeeds(
+                  CallHands((
+                    href: place.href,
+                    offset: place.offset,
+                  ), () => desk.session.pageOf(place.bookId)),
+                  VoiceReceipts(desk.session.api),
+                  able: const ['bookmark', 'note', 'undo'],
+                );
       deeds?.addListener(notifyListeners);
       final now = talk = _create!(agent, deeds)..watchesWork = true;
       now
@@ -263,6 +280,7 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
     now.dispose();
     talk = null;
     deeds?.removeListener(notifyListeners);
+    _done = deeds ?? _done;
     deeds = null;
   }
 
@@ -516,6 +534,13 @@ class LiveTalk extends ChangeNotifier with WidgetsBindingObserver {
       );
     }
     _resume = false;
+    final done = _done;
+    _done = null;
+    unawaited(
+      _goodbye.then((_) {
+        if (!_closed) ended?.call(done);
+      }),
+    );
     notifyListeners();
   }
 
