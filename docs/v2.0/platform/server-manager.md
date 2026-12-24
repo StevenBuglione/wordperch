@@ -57,7 +57,22 @@ After an update of nixpkgs, compare the named library's licence with its text in
 
 `SOURCES.txt` promises `wordperch-<version>-sources.tar` wherever a bundle is offered. `nix build .#wordperch-bundle-sources` gathers what goes in it. A release has to publish that archive beside its bundles.
 
-Sizes on December 23, 2026: the x86-64 bundle is 86 MB and the ARM one 82 MB. Unpacked, the x86-64 one is about 276 MB: 94 MB of server, 78 MB of web reader, 62 MB of pdfium and its libraries (more than half of it Unicode data), 31 MB of agent programs and small files. The private pdfium closure is the price of using the exact pdfium the PDF tests were recorded with. The programs need nothing newer than `GLIBC_2.28`.
+Sizes on December 24, 2026: the x86-64 bundle is 124 MB, and about 352 MB unpacked. The day before it was 86 MB. Three parts explain the difference: the letters of scripts Inter and Newsreader don't have ([#351](https://github.com/StevenBuglione/wordperch/issues/351)), the program that makes the secure address, and a larger server.
+
+| Part | In the bundle | Unpacked |
+|---|---|---|
+| Server | 34 MB | 118 MB |
+| Letters of other scripts, 20 MB of them Chinese, Japanese and Korean | 24 MB | 24 MB |
+| pdfium and its libraries, half of it Unicode data | 22 MB | 62 MB |
+| Web reader's drawing engines | 22 MB | 48 MB |
+| Web reader's own code | 13 MB | 28 MB |
+| Agent programs | 11 MB | 31 MB |
+| Manager, outside the archive so that it can start | 10 MB | 10 MB |
+| Secure address program | 7 MB | 21 MB |
+
+The parts were packed one by one to measure them, so they add up to a little more than the whole.
+
+The web reader holds each large file twice, plain and as `.gz`. The `.gz` copies take 18 MB of the bundle, the largest saving left that costs no feature. `tools/release/bundle` leaves out the engine's debug tables and the engine the reader never picks. The server is built with the quick household settings, without link-time optimization. What a slower build for bundles would save hasn't been measured. The private pdfium closure is the price of using the exact pdfium the PDF tests were recorded with. The programs need nothing newer than `GLIBC_2.28`.
 
 ### Signatures
 

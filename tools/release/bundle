@@ -44,6 +44,8 @@ trap 'chmod -R u+w "$work" && rm -rf -- "$work"' EXIT
 cp -r "$tree" "$work/tree"
 chmod -R u+w "$work/tree"
 cp -rL "$web" "$work/tree/web"
+# The engine's debug tables, and an engine Flutter offers but the reader never picks: 14 MB unpacked.
+find "$work/tree/web" -type f \( -name '*.symbols' -o -name 'wimp.*' -o -name '*.js.map' \) -delete
 # Nothing leaves without its licence notices, the web reader included (#347).
 python3 tools/licences/licences.py check "$work/tree"
 mkdir -p "$output"
