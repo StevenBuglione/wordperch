@@ -86,7 +86,11 @@ pub fn progress(db: &Connection) -> Result<Progress> {
         db,
         "SELECT count(*) FROM library_connection c JOIN library_active_source a ON a.connection_id=c.id WHERE a.singleton=1",
     )? > 0;
-    let library = kavita || count(db, "SELECT count(*) FROM library_member")? > 0;
+    let library = kavita
+        || count(
+            db,
+            "SELECT count(*) FROM library_member WHERE provider<>'added-private'",
+        )? > 0;
     let connected = count(
         db,
         "SELECT count(*) FROM reader_credential WHERE kind='intelligence' AND state='linked'",

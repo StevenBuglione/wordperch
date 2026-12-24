@@ -133,6 +133,10 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         &["checkpoint_recovery", "library_replacement_review"],
     ),
     (
+        "files no book needs any more, waiting to be deleted",
+        &["added_leftover"],
+    ),
+    (
         "the server's queue of work, which a restore empties; what it made is kept where each job wrote it",
         &["server_job"],
     ),

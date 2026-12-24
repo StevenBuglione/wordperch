@@ -10,6 +10,11 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
+    fn forget_text(db: &Connection, book: &str) -> Result<()> {
+        super::forget_text(db, book)
+    }
+
+    #[inline]
     fn delete_profile(db: &Connection, principal: &str) -> Result<()> {
         super::delete_profile(db, principal)
     }

@@ -19,5 +19,6 @@ contract = []
 [dependencies]
 wordperch-library-provider-api = { path = "../library-provider-api" }
 serde.workspace = true
+serde_json.workspace = true
 wordperch-core = { path = "../core" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

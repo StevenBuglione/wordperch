@@ -5,7 +5,6 @@
   try {
     if (release) navigator.serviceWorker?.controller?.postMessage({ shell: release });
   } catch (_) { /* The reader can start even when site data is blocked. */ }
-  const opening = document.getElementById('opening');
   const recovery = document.getElementById('recovery');
   const lifecycle = new AbortController();
   const signal = lifecycle.signal;
@@ -66,7 +65,8 @@
       lifecycle.abort();
       if (failed) return;
       recovery.close();
-      opening.remove();
+      // The app ends the opening once its first page is ready. This is for one that never says so.
+      setTimeout(() => wordperchOpening.finish(), wordperchOpening.held ? 3000 : 0);
     }));
   }, { once: true });
 

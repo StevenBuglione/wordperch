@@ -62,7 +62,7 @@ class PerchPageState extends State<PerchPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final still = MediaQuery.disableAnimationsOf(context);
+    final still = director.plain || MediaQuery.disableAnimationsOf(context);
     director.enter(still: still);
     if (director.still != still) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

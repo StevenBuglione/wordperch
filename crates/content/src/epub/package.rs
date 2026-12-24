@@ -321,13 +321,18 @@ pub(crate) fn catalog(book: &mut Book) -> Result<super::CatalogFields, Failure> 
     let opf = rootfile(book)?;
     read_xml(book, &opf, |doc| {
         let mut series = None;
+        let mut number = None;
         let mut legacy = None;
         for node in doc.elements_by_tag_name_ns(OPF_NS, "meta").take(128) {
             match doc.attribute(node, "name").as_str() {
                 "calibre:series" => series = Some(doc.attribute(node, "content")),
+                "calibre:series_index" => number = Some(doc.attribute(node, "content")),
                 "cover" => legacy = Some(doc.attribute(node, "content")),
                 _ if doc.attribute(node, "property") == "belongs-to-collection" => {
                     series = Some(doc.text_content(node));
+                }
+                _ if doc.attribute(node, "property") == "group-position" => {
+                    number = Some(doc.text_content(node));
                 }
                 _ => {}
             }
@@ -362,12 +367,111 @@ pub(crate) fn catalog(book: &mut Book) -> Result<super::CatalogFields, Failure> 
                 break;
             }
         }
+        let series = series
+            .map(|s| collapse_whitespace(&s))
+            .filter(|s| !s.is_empty() && s.len() <= 256 && !s.chars().any(char::is_control));
+        let first = |name: &str, limit: usize| {
+            doc.elements_by_tag_name_ns(DC_NS, name)
+                .take(16)
+                .map(|node| doc.text_content(node).trim().to_owned())
+                .find(|text| !text.is_empty() && text.len() <= limit)
+        };
         super::CatalogFields {
             cover,
             isbn,
-            series: series
-                .map(|s| collapse_whitespace(&s))
-                .filter(|s| !s.is_empty() && s.len() <= 256 && !s.chars().any(char::is_control)),
+            number: number.filter(|_| series.is_some()).as_deref().and_then(position),
+            description: first("description", 32_768),
+            date: first("date", 64),
+            identifiers: doc
+                .elements_by_tag_name_ns(DC_NS, "identifier")
+                .take(16)
+                .filter_map(|node| identifier(&doc.attribute_ns(node, OPF_NS, "scheme"), &doc.text_content(node)))
+                .collect(),
+            series,
         }
     })
+}
+
+pub(super) fn position(text: &str) -> Option<f64> {
+    text.trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|number| number.is_finite() && (0.0..=100_000.0).contains(number))
+}
+
+fn identifier(scheme: &str, text: &str) -> Option<(String, String)> {
+    let text = text.trim();
+    let bare = text.get(..4).filter(|head| head.eq_ignore_ascii_case("urn:"));
+    let text = bare.and_then(|_| text.get(4..)).unwrap_or(text);
+    let lower = text.to_ascii_lowercase();
+    let digits = text.replace(['-', ' '], "");
+    let kind = scheme.trim().to_ascii_lowercase();
+    let (kind, value) = if lower.starts_with("http://") || lower.starts_with("https://") {
+        ("url".to_owned(), text)
+    } else if let Some((prefix, value)) = text.split_once(':').filter(|(prefix, _)| named_kind(prefix)) {
+        (prefix.to_ascii_lowercase(), value)
+    } else if !kind.is_empty() {
+        (kind, text)
+    } else if matches!(digits.len(), 10 | 13) && digits.bytes().all(|b| b.is_ascii_digit() || b == b'X') {
+        ("isbn".to_owned(), text)
+    } else {
+        return None;
+    };
+    let value = if kind == "isbn" {
+        value.replace(['-', ' '], "").to_uppercase()
+    } else {
+        value.trim().to_owned()
+    };
+    let known = named_kind(&kind) && !matches!(kind.as_str(), "calibre" | "uuid" | "uri");
+    (known && !value.is_empty() && value.len() <= 512 && !value.chars().any(char::is_control)).then_some((kind, value))
+}
+
+fn named_kind(kind: &str) -> bool {
+    (2..=32).contains(&kind.len())
+        && kind.starts_with(|c: char| c.is_ascii_alphabetic())
+        && kind
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identifiers_are_a_kind_and_a_value() {
+        let found = |scheme: &str, text: &str| identifier(scheme, text).map(|(kind, value)| format!("{kind}={value}"));
+        assert_eq!(
+            found("", "urn:isbn:978-0-306-40615-7").as_deref(),
+            Some("isbn=9780306406157")
+        );
+        assert_eq!(found("ISBN", "0 8044 2957 x").as_deref(), Some("isbn=080442957X"));
+        assert_eq!(found("", "9780306406157").as_deref(), Some("isbn=9780306406157"));
+        assert_eq!(
+            found("", "doi:10.5555/river-gate").as_deref(),
+            Some("doi=10.5555/river-gate")
+        );
+        assert_eq!(
+            found("DOI", "10.5555/river-gate").as_deref(),
+            Some("doi=10.5555/river-gate")
+        );
+        assert_eq!(found("Comic-Shelf", "77-b").as_deref(), Some("comic-shelf=77-b"));
+        assert_eq!(
+            found("", "https://books.example/7").as_deref(),
+            Some("url=https://books.example/7")
+        );
+        assert_eq!(found("", "urn:uuid:1b4e28ba-2fa1-11d2-883f-0016d3cca427"), None);
+        assert_eq!(found("calibre", "12"), None);
+        assert_eq!(found("", "some words"), None);
+        assert_eq!(found("ISBN", " "), None);
+    }
+
+    #[test]
+    fn a_place_in_a_series_is_a_number() {
+        assert_eq!(position(" 1.5 "), Some(1.5));
+        assert_eq!(position("3"), Some(3.0));
+        for wrong in ["", "three", "NaN", "inf", "-1", "1e9"] {
+            assert_eq!(position(wrong), None, "{wrong}");
+        }
+    }
 }

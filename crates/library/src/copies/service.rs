@@ -17,6 +17,21 @@ impl wordperch_library_api::copies::Copies<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn listed(db: &Connection, connection: &str, chapter: &str) -> rusqlite::Result<Option<(String, String)>> {
+        super::listed(db, connection, chapter)
+    }
+
+    #[inline]
+    fn open_to_all(db: &Connection, book: &str) -> rusqlite::Result<Option<String>> {
+        super::open_to_all(db, book)
+    }
+
+    #[inline]
+    fn alone(db: &Connection, connection: &str, chapter: &str) -> rusqlite::Result<bool> {
+        super::alone(db, connection, chapter)
+    }
+
+    #[inline]
     fn first_of(db: &Connection, connection: &str, series: &str) -> rusqlite::Result<Option<Copy>> {
         super::first_of(db, connection, series)
     }

@@ -6,6 +6,7 @@
 mod access;
 mod account;
 mod account_changes;
+mod adding;
 mod admin_access;
 mod agents;
 mod ai;
@@ -180,6 +181,7 @@ pub struct Api<S: Services> {
     exports: export::Tickets,
     library_setup: tokio::sync::Mutex<()>,
     folders: catalog::native::Cache<S::FolderProvider>,
+    adding: adding::Checking,
     format_checked: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
     access_written: std::sync::Mutex<std::collections::HashMap<String, i64>>,
     live_writers: std::sync::Mutex<std::collections::HashMap<String, (i64, Option<String>)>>,
@@ -240,6 +242,7 @@ impl<S: Services> Api<S> {
             exports: export::Tickets::default(),
             library_setup: tokio::sync::Mutex::new(()),
             folders: catalog::native::Cache::default(),
+            adding: adding::Checking::default(),
             format_checked: Arc::default(),
             access_written: std::sync::Mutex::default(),
             live_writers: std::sync::Mutex::default(),
@@ -305,6 +308,7 @@ impl<S: Services> Api<S> {
         marketplace::start(self);
         home::spawn(self);
         catalog::native::start(self);
+        adding::start(self);
     }
 
     pub(crate) fn owns(&self, request: &Request) -> bool {
