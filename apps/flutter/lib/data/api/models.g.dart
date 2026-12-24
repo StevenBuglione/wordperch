@@ -19797,6 +19797,8 @@ final class VoiceAgentInfo {
     required this.typed,
     required this.interrupts,
     required this.actions,
+    required this.purposes,
+    required this.speaksFirst,
   });
 
   factory VoiceAgentInfo.fromJson(Json json) => VoiceAgentInfo(
@@ -19820,6 +19822,8 @@ final class VoiceAgentInfo {
     typed: switch (json['typed']) { final v? => v as bool, _ => throw const FormatException('typed') },
     interrupts: switch (json['interrupts']) { final v? => v as bool, _ => throw const FormatException('interrupts') },
     actions: switch (json['actions']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('actions') },
+    purposes: switch (json['purposes']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('purposes') },
+    speaksFirst: switch (json['speaksFirst']) { final v? => v as bool, _ => throw const FormatException('speaksFirst') },
   );
 
   final String id;
@@ -19842,6 +19846,8 @@ final class VoiceAgentInfo {
   final bool typed;
   final bool interrupts;
   final List<String> actions;
+  final List<String> purposes;
+  final bool speaksFirst;
 
   Json toJson() => {
     'id': id,
@@ -19864,6 +19870,8 @@ final class VoiceAgentInfo {
     'typed': typed,
     'interrupts': interrupts,
     'actions': actions,
+    'purposes': purposes,
+    'speaksFirst': speaksFirst,
   };
 }
 
@@ -19999,6 +20007,8 @@ final class VoiceAvailability {
     required this.account,
     this.reason,
     this.code,
+    this.purposes,
+    this.speaksFirst,
   });
 
   factory VoiceAvailability.fromJson(Json json) => VoiceAvailability(
@@ -20006,18 +20016,24 @@ final class VoiceAvailability {
     account: switch (json['account']) { final v? => v as String, _ => throw const FormatException('account') },
     reason: switch (json['reason']) { null => null, final v => v as String },
     code: switch (json['code']) { null => null, final v => VoiceAvailabilityCode.fromJson(v) },
+    purposes: switch (json['purposes']) { null => null, final v => [for (final e in v as List) e as String] },
+    speaksFirst: switch (json['speaksFirst']) { null => null, final v => v as bool },
   );
 
   final bool available;
   final String account;
   final String? reason;
   final VoiceAvailabilityCode? code;
+  final List<String>? purposes;
+  final bool? speaksFirst;
 
   Json toJson() => {
     'available': available,
     'account': account,
     if (reason != null) 'reason': reason!,
     if (code != null) 'code': code!.toJson(),
+    if (purposes != null) 'purposes': purposes!,
+    if (speaksFirst != null) 'speaksFirst': speaksFirst!,
   };
 }
 
@@ -20113,6 +20129,8 @@ final class VoiceConnected extends VoiceServerMessage {
     this.thinks,
     this.saves,
     this.pages,
+    this.purpose,
+    this.speaksFirst,
   });
 
   factory VoiceConnected.fromJson(Json json) => json['type'] != 'connected'
@@ -20125,6 +20143,8 @@ final class VoiceConnected extends VoiceServerMessage {
     thinks: switch (json['thinks']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
     pages: switch (json['pages']) { null => null, final v => v as bool },
+    purpose: switch (json['purpose']) { null => null, final v => v as String },
+    speaksFirst: switch (json['speaksFirst']) { null => null, final v => v as bool },
   );
 
   final bool? numbered;
@@ -20134,6 +20154,8 @@ final class VoiceConnected extends VoiceServerMessage {
   final bool? thinks;
   final bool? saves;
   final bool? pages;
+  final String? purpose;
+  final bool? speaksFirst;
 
   @override
   Json toJson() => {
@@ -20145,6 +20167,8 @@ final class VoiceConnected extends VoiceServerMessage {
     if (thinks != null) 'thinks': thinks!,
     if (saves != null) 'saves': saves!,
     if (pages != null) 'pages': pages!,
+    if (purpose != null) 'purpose': purpose!,
+    if (speaksFirst != null) 'speaksFirst': speaksFirst!,
   };
 }
 
@@ -20216,6 +20240,7 @@ final class VoiceEnded extends VoiceServerMessage {
     required this.reason,
     required this.seconds,
     this.turns,
+    this.place,
   });
 
   factory VoiceEnded.fromJson(Json json) => json['type'] != 'ended'
@@ -20224,11 +20249,13 @@ final class VoiceEnded extends VoiceServerMessage {
     reason: switch (json['reason']) { final v? => v as String, _ => throw const FormatException('reason') },
     seconds: switch (json['seconds']) { final v? => (v as num).toInt(), _ => throw const FormatException('seconds') },
     turns: switch (json['turns']) { null => null, final v => (v as num).toInt() },
+    place: switch (json['place']) { null => null, final v => VoicePlace.fromJson(v as Json) },
   );
 
   final String reason;
   final int seconds;
   final int? turns;
+  final VoicePlace? place;
 
   @override
   Json toJson() => {
@@ -20236,6 +20263,7 @@ final class VoiceEnded extends VoiceServerMessage {
     'reason': reason,
     'seconds': seconds,
     if (turns != null) 'turns': turns!,
+    if (place != null) 'place': place!.toJson(),
   };
 }
 
@@ -20396,6 +20424,7 @@ final class VoiceOpen extends VoiceClientMessage {
     this.saves,
     this.thread,
     this.pages,
+    this.purpose,
     this.page,
     this.block,
   });
@@ -20419,6 +20448,7 @@ final class VoiceOpen extends VoiceClientMessage {
     saves: switch (json['saves']) { null => null, final v => v as bool },
     thread: switch (json['thread']) { null => null, final v => v as String },
     pages: switch (json['pages']) { null => null, final v => v as bool },
+    purpose: switch (json['purpose']) { null => null, final v => VoicePurpose.fromJson(v) },
     page: switch (json['page']) { null => null, final v => v as String },
     block: switch (json['block']) { null => null, final v => v as String },
   );
@@ -20439,6 +20469,7 @@ final class VoiceOpen extends VoiceClientMessage {
   final bool? saves;
   final String? thread;
   final bool? pages;
+  final VoicePurpose? purpose;
   final String? page;
   final String? block;
 
@@ -20461,6 +20492,7 @@ final class VoiceOpen extends VoiceClientMessage {
     if (saves != null) 'saves': saves!,
     if (thread != null) 'thread': thread!,
     if (pages != null) 'pages': pages!,
+    if (purpose != null) 'purpose': purpose!.toJson(),
     if (page != null) 'page': page!,
     if (block != null) 'block': block!,
   };
@@ -20665,6 +20697,21 @@ enum VoiceProblem {
   static VoiceProblem fromJson(Object? value) => values.firstWhere(
     (v) => v.wire == value,
     orElse: () => throw FormatException('Unknown VoiceProblem: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+enum VoicePurpose {
+  catchUp('catchUp'),
+  remember('remember');
+
+  const VoicePurpose(this.wire);
+  final String wire;
+
+  static VoicePurpose fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown VoicePurpose: $value'),
   );
 
   String toJson() => wire;

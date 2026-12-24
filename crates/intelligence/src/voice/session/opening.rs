@@ -14,6 +14,7 @@ use crate::harness::why;
 use crate::tasks::model::{Sent, Status, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start};
 use crate::voice::board::Board;
+use crate::voice::purpose::{self, Manner, Way};
 use crate::voice::stage::{self, Book, Draws};
 use crate::voice::{Doing, asks as asks_for, context, instructions, work};
 
@@ -36,7 +37,8 @@ fn functions() -> Vec<VoiceFunction> {
 pub(super) fn board(talk: &Talk) -> Arc<Board> {
     let read = talk.read.clone().filter(|_| talk.shows);
     let book = read.and_then(|read| Book::new(read, &talk.title, talk.ahead.clone()));
-    Arc::new(Board::new(book, talk.shows, talk.pages.clone()))
+    let board = Board::new(book, talk.shows, talk.pages.clone());
+    Arc::new(board.purposeful(talk.purpose.is_some()))
 }
 
 pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Conversation {
@@ -54,7 +56,12 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
             draws,
             pages: talk.pages.follows,
         };
-        work(doing, &talk.language, talk.known.as_deref(), talk.brief.as_deref())
+        let work = work(doing, &talk.language, talk.known.as_deref(), talk.brief.as_deref());
+        if talk.purpose.is_some() {
+            purpose::behind(&work)
+        } else {
+            work
+        }
     };
     let mut said = if asks {
         asks_for(&offered, &talk.language)
@@ -66,6 +73,24 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
     let calls = able.functions && shows && !asks;
     if let Some(how) = draws.how().filter(|_| calls) {
         said = format!("{said} {how}");
+    }
+    if let Some(recap) = &talk.purpose {
+        let way = match (able.hands_off, able.tools) {
+            (true, _) => Way::Agent,
+            (false, true) => Way::Tool,
+            _ if offered.iter().any(|action| action == "continue") => Way::Action,
+            _ if asks => Way::Helper,
+            _ => Way::None,
+        };
+        let manner = Manner {
+            way,
+            first: able.opens,
+            interrupts: able.interrupts,
+        };
+        said = purpose::told(&said, recap.purpose, manner);
+        if able.tools {
+            said = format!("{said}\n\n{}", purpose::context(&talk.title, recap));
+        }
     }
     Conversation {
         functions: if asks {
@@ -79,7 +104,10 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
         earlier: talk.earlier.clone(),
         tools: Tools::default(),
         instructions: said,
-        context: context(&talk.title, &talk.passage),
+        context: talk.purpose.as_ref().map_or_else(
+            || context(&talk.title, &talk.passage),
+            |recap| purpose::context(&talk.title, recap),
+        ),
         language: talk.language.clone(),
         model: talk.model.clone(),
         voice: talk

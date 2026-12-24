@@ -40,6 +40,7 @@ pub struct Limits {
     pub idle: i64,
     pub listen: i64,
     pub recheck: i64,
+    pub quiet: i64,
 }
 
 impl Default for Limits {
@@ -49,6 +50,7 @@ impl Default for Limits {
             idle: 3 * 60,
             listen: 30,
             recheck: 10,
+            quiet: 10,
         }
     }
 }
@@ -151,6 +153,7 @@ pub struct Talk<D: Db, I: Hosts<D>> {
     pub reading: Reading,
     pub live: bool,
     pub pages: super::Pages,
+    pub purpose: Option<super::purpose::Recap>,
     pub limits: Limits,
 }
 

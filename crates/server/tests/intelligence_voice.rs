@@ -256,6 +256,7 @@ async fn a_window_closes_unheard_and_a_quiet_session_ends() {
         idle: 3,
         listen: 1,
         recheck: 10,
+        quiet: 10,
     };
     let mut device = world.talk("ann", limits).await;
     assert_eq!(device.json().await, json!({"type": "connected"}));

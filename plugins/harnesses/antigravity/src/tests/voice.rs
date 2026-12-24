@@ -61,6 +61,7 @@ mod live_voice {
         Rehearsed {
             actions: Vec::new(),
             typed: false,
+            opens: spec().opens,
             thinks: false,
             open: |_| Rehearsal::new(ready(), Booth::default()),
         }

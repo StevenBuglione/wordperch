@@ -1424,6 +1424,15 @@
       "get": {
         "operationId": "getVoiceAvailability",
         "description": "Whether this reader may talk with a live voice now, and if not, why. It describes the agent Talk would use; /api/v2/me/voice/agents lists them all. The session itself is the WebSocket at /api/v2/me/voice/live, from a trusted origin: the device opens with the book and its place, the server takes the passage from its own copy within what the reader has read, and speech is passed on only in a listening window the reader opened. Speech both ways is binary frames of 24 kHz 16-bit mono PCM. The server's text frames are connected, heard and answer (pieces as they come, then final with the whole line), action, dropped or denied with a code and reason, and ended. Nothing is recorded; the reader's history keeps one receipt with its start and end.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "query",
+            "required": false,
+            "description": "The book a conversation with a purpose would be about. The answer then lists `purposes`.",
+            "schema": {"type": "string", "minLength": 1, "maxLength": 128}
+          }
+        ],
         "responses": {
           "200": {
             "description": "Availability",
@@ -19015,7 +19024,19 @@
       "VoiceAgentInfo": {
         "type": "object",
         "description": "One live voice and what it can do. An app offers only what is listed here.",
-        "required": ["id", "name", "destination", "paidBy", "languages", "voices", "typed", "interrupts", "actions"],
+        "required": [
+          "id",
+          "name",
+          "destination",
+          "paidBy",
+          "languages",
+          "voices",
+          "typed",
+          "interrupts",
+          "actions",
+          "purposes",
+          "speaksFirst"
+        ],
         "properties": {
           "id": {"type": "string"},
           "name": {"type": "string"},
@@ -19074,6 +19095,15 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "What the reader can ask it to do. WordPerch checks and carries out each one."
+          },
+          "purposes": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The purposes a conversation with it can start with, for `purpose` in `open`."
+          },
+          "speaksFirst": {
+            "type": "boolean",
+            "description": "Whether it speaks first in a conversation with a purpose. When it can't, the call still starts, and the reader begins it: show them what to say, such as “Catch me up”."
           }
         }
       },
@@ -19148,6 +19178,15 @@
               "voice_off",
               null
             ]
+          },
+          "purposes": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The purposes this reader can start a conversation about `book` with, such as `catchUp`. Empty without a book, and when there is no voice, the book is private from AI, its text isn't ready or nothing of it has been read. Show a button for one only when it is listed. Ignore one you don't know. It doesn't say whether the reader still has to agree to the voice: that is in `code`."
+          },
+          "speaksFirst": {
+            "type": "boolean",
+            "description": "Present with `purposes`: whether the voice speaks first. When false, the reader begins: show them what to say, such as “Catch me up”."
           }
         }
       },
@@ -19245,6 +19284,11 @@
           "pages": {
             "type": "boolean",
             "description": "The agent can write in the notebook in this session, and the app is told of it with `wrote`."
+          },
+          "purpose": {"type": "string", "description": "Why this conversation was started, as asked in `open`."},
+          "speaksFirst": {
+            "type": "boolean",
+            "description": "Present with `purpose`. True: an `answer` comes without a question before it. False: the voice waits for the reader, so show them what to say, such as “Catch me up”."
           }
         }
       },
@@ -19276,7 +19320,7 @@
       },
       "VoiceEnded": {
         "type": "object",
-        "description": "The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle`, `time_limit` or `turn_limit` (the agent behind the voice worked too often), after so many seconds. The socket closes after it.",
+        "description": "The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle`, `time_limit`, `turn_limit` (the agent behind the voice worked too often) `reading` (the reader agreed to go on: read aloud from `place`) or `finished` (a conversation that opened with a purpose is over and nothing plays), after so many seconds. The socket closes after it.",
         "required": ["type", "reason", "seconds"],
         "properties": {
           "type": {"type": "string", "const": "ended"},
@@ -19285,6 +19329,10 @@
           "turns": {
             "type": "integer",
             "description": "How many times the agent behind the voice worked. Sent to an app that asked for `shows`."
+          },
+          "place": {
+            "$ref": "#/components/schemas/VoicePlace",
+            "description": "With `reading`: where to read aloud from, the saved place unless the reader moved in this conversation. Silence what is left of the voice first."
           }
         }
       },
@@ -19424,6 +19472,10 @@
             "type": "boolean",
             "description": "Says the app can follow writing in the notebook: it gets `wrote`, answers each with `painted` and sends `page` as the reader opens and leaves pages. Needs `live`. A server that writes in this session says `pages` in `connected`."
           },
+          "purpose": {
+            "oneOf": [{"$ref": "#/components/schemas/VoicePurpose"}, {"type": "null"}],
+            "description": "Why the reader starts this conversation. `speaksFirst` in `connected` says who begins: the voice, without `listen` and without being asked, or the reader, because not every voice can. Needs `live` and a book, with `href` and `offset` at the saved place, not at the first line in view. Left out or null, the voice waits for the reader. A server that opens it this way repeats it in `connected`; one that doesn't know the purpose answers `denied` with `voice_purpose_unknown`, and an older one leaves it out of `connected`."
+          },
           "page": {
             "type": "string",
             "description": "The notebook page the reader has open. Used with `pages`.",
@@ -19520,6 +19572,11 @@
         "type": "string",
         "description": "Why an agent can't be used now.",
         "enum": ["off", "not_for_you", "signed_out", "unavailable"]
+      },
+      "VoicePurpose": {
+        "type": "string",
+        "description": "Why a conversation starts: `catchUp`, a short spoken recap up to the reader's place and an offer to go on, or `remember`, where the voice asks what the reader remembers and fills in the rest.",
+        "enum": ["catchUp", "remember"]
       },
       "VoiceQuestion": {
         "type": "object",

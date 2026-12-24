@@ -66,7 +66,7 @@ fn a_harness_section_has_the_fields_the_sdk_reads() {
     let harness = &schema["properties"]["harness"];
     let sample = include_str!("../../../samples/hello-agent/plugin.json");
     let mut manifest: Value = serde_json::from_str(sample).expect("the sample");
-    manifest["apiMinor"] = json!(6);
+    manifest["apiMinor"] = json!(7);
     let given = &mut manifest["harness"];
     given["conversation"] = given["task"].clone();
     let mut told = given["task"].clone();

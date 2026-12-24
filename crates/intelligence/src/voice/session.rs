@@ -14,6 +14,7 @@ use catching::Catching;
 use helper::{Helper, Told};
 use microphone::Microphone;
 use opening::{NOT_ALLOWED, board, conversation, end_task, offered, receipt, refused, settle, start_task, unguarded};
+use opens::Opens;
 use order::Order;
 use saver::Saver;
 use thinking::Thinking;
@@ -41,6 +42,7 @@ mod helper;
 mod kept;
 mod microphone;
 mod opening;
+mod opens;
 mod order;
 mod saver;
 mod thinking;
@@ -124,11 +126,13 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         cuts: able.speaks_last,
         limits: talk.limits,
         timings: Timings::ready(started),
+        opens: Opens::new(&talk),
         saver: Saver::new(&talk, handle.id(), Arc::clone(&board)),
         lost: None,
         recheck_at: now() + talk.limits.recheck,
     };
     socket.text(&live.connected()).await;
+    live.begin(talking.as_mut()).await;
     handle.step(StepKind::Listening, "Listening", None);
     let ending = live.run::<C>(talking.as_mut(), socket, &mut calls).await;
     live.timings.tell(ending, talking.waited(), &board.tools);
@@ -170,6 +174,7 @@ struct Live<'a> {
     cuts: bool,
     limits: Limits,
     timings: Timings,
+    opens: Option<Opens>,
     saver: Saver<'a>,
     lost: Option<Lost>,
     recheck_at: i64,
@@ -224,6 +229,10 @@ impl Live<'_> {
             self.board.tell_refused(talking).await;
             self.save::<C>(socket).await;
             let ending = match ending {
+                None => self.leaves::<C>(talking, socket).await,
+                ended => ended,
+            };
+            let ending = match ending {
                 None => self.caught(socket).await,
                 ended => ended,
             };
@@ -248,6 +257,7 @@ impl Live<'_> {
                 None
             }
             Next::Frame(Some(Incoming::Text(text))) => self.message::<C>(talking, socket, &text, idle_until).await,
+            Next::Told(Some(output)) if self.echoed(&output) => None,
             Next::Told(Some(output)) => {
                 *idle_until = self.patience(&output, *idle_until);
                 self.catching.told(&output, Instant::now());
@@ -301,7 +311,8 @@ impl Live<'_> {
         let wait = until.min(self.microphone.closes_at()) - now();
         let wait = Duration::from_secs(wait.max(1).unsigned_abs());
         let now = Instant::now();
-        let due = self.saver.wakes(now).into_iter().chain(self.catching.wakes(now)).min();
+        let due = self.saver.wakes(now).into_iter().chain(self.catching.wakes(now));
+        let due = due.chain(self.quiet_for(now)).min();
         due.map_or(wait, |due| due.min(wait))
     }
 
@@ -329,6 +340,7 @@ impl Live<'_> {
         let message = parse(text)?;
         match string(&message, "type").as_deref() {
             Some("listen") => {
+                self.noted();
                 self.microphone.open(now() + self.limits.listen);
                 if !self.microphone.live() {
                     self.answers.ask();
@@ -347,6 +359,7 @@ impl Live<'_> {
             }
             Some("touch") if self.shows => {
                 *idle_until = now() + self.limits.idle;
+                self.noted();
                 self.touched(talking, &message).await;
             }
             Some("mute") if self.microphone.live() => {
@@ -364,6 +377,7 @@ impl Live<'_> {
                 self.saver.cut(answer, Instant::now());
                 self.saver.works(WorkState::Stopped);
                 self.board.stopped();
+                self.noted();
                 self.catching.silenced();
                 self.actions.gate.stopped();
                 if self.numbered {
@@ -374,7 +388,10 @@ impl Live<'_> {
             Some("played") => {
                 let number = |name| whole(&message, name).and_then(|n| u32::try_from(n).ok());
                 if let (Some(answer), Some(at)) = (number("answer"), number("at")) {
-                    self.saver.played(answer, usize::try_from(at).unwrap_or(usize::MAX));
+                    let at = usize::try_from(at).unwrap_or(usize::MAX);
+                    self.saver.played(answer, at);
+                    self.noted();
+                    self.heard_to(talking, answer, at).await;
                 }
             }
             Some("page") => {
@@ -408,6 +425,9 @@ impl Live<'_> {
         self.moved_on();
         self.board.moved_on();
         self.board.typed(&words);
+        if let Some(opens) = &mut self.opens {
+            opens.wrote();
+        }
         self.actions.wrote(&words);
         self.thinking.said(&words);
         self.saver.wrote(&words, Instant::now());
@@ -442,6 +462,7 @@ impl Live<'_> {
                     self.sounded(socket, answer, pcm).await;
                 }
             }
+            Output::Proposed { ref action, turn } if self.holds(action, turn) => {}
             Output::Proposed { action, turn } => {
                 return send_all(socket, self.actions.proposed::<C>(&action, turn)).await;
             }
@@ -496,6 +517,9 @@ impl Live<'_> {
         self.tell(socket, frame, answer).await;
         self.saver.answered(answer, text, last, self.spoken);
         self.board.answered(answer, text, last);
+        if let Some(opens) = &mut self.opens {
+            opens.answered(answer, text, last, Instant::now());
+        }
         self.show(socket).await;
     }
 
@@ -509,6 +533,9 @@ impl Live<'_> {
         }
         self.saver.sounded(answer, pcm.len(), Instant::now());
         self.board.sounded(answer, pcm.len());
+        if let Some(opens) = &mut self.opens {
+            opens.sounded(pcm.len(), Instant::now());
+        }
         socket.send(Outgoing::Binary(pcm)).await;
         self.show(socket).await;
     }

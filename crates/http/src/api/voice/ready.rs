@@ -80,7 +80,11 @@ pub(super) mod tests {
             sign_in: None,
             codes: Codes::default(),
         };
-        let voice = Arc::new(Voice(about, Abilities::default(), Mutex::default()));
+        let abilities = Abilities {
+            opens: id.starts_with("opens"),
+            ..Abilities::default()
+        };
+        let voice = Arc::new(Voice(about, abilities, Mutex::default()));
         let found = Found {
             agent: Arc::<Voice>::clone(&voice),
             refusal,

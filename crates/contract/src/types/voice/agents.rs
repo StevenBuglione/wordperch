@@ -113,6 +113,12 @@ pub struct VoiceAgentInfo {
     pub interrupts: bool,
     #[wire(description = "What the reader can ask it to do. WordPerch checks and carries out each one.")]
     pub actions: Vec<String>,
+    #[wire(description = "The purposes a conversation with it can start with, for `purpose` in `open`.")]
+    pub purposes: Vec<String>,
+    #[wire(
+        description = "Whether it speaks first in a conversation with a purpose. When it can't, the call still starts, and the reader begins it: show them what to say, such as “Catch me up”."
+    )]
+    pub speaks_first: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

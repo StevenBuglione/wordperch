@@ -31,6 +31,10 @@ impl Answers {
         answer > self.stopped
     }
 
+    pub(super) const fn cut(&self, answer: u32) -> bool {
+        answer <= self.stopped
+    }
+
     pub(super) const fn begins(&mut self, answer: u32) -> bool {
         let begins = self.sounding != answer;
         self.sounding = answer;

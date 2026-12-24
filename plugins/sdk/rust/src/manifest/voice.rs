@@ -68,6 +68,8 @@ pub struct VoiceSpec {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub typed: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub opens: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub interrupts: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub functions: bool,
@@ -137,6 +139,9 @@ impl VoiceSpec {
         if !matches!(self.protocol, Protocol::Lines { .. }) {
             out.push("voice.protocol must list the messages the agent sends".into());
         }
+        if self.opens && !self.typed {
+            out.push("voice.opens needs voice.typed: WordPerch asks for the opening with a typed line".into());
+        }
         if self.model_query.as_deref().is_some_and(|name| !word(name, 40)) {
             out.push("voice.modelQuery must be a short name, such as model".into());
         }
@@ -181,6 +186,7 @@ mod tests {
             languages: vec!["en".into(), "pt-BR".into()],
             voices: Vec::new(),
             typed: true,
+            opens: true,
             interrupts: true,
             functions: false,
             actions: vec!["bookmark".into()],
@@ -245,6 +251,7 @@ mod tests {
     fn mistakes_in_a_voice_section_are_explained() {
         assert_eq!(spec().problems(), Vec::<String>::new());
         let wrong = VoiceSpec {
+            typed: false,
             model_query: Some("a=b".into()),
             languages: vec!["en glish".into()],
             voices: vec![VoiceName {
@@ -261,6 +268,7 @@ mod tests {
             wrong.problems(),
             [
                 "voice.protocol must list the messages the agent sends",
+                "voice.opens needs voice.typed: WordPerch asks for the opening with a typed line",
                 "voice.modelQuery must be a short name, such as model",
                 "voice.languages must be language tags, such as en or pt-BR",
                 "voice.voices may list 200 voices, each with its own id, a name, and if known a language tag and a \

@@ -407,6 +407,7 @@ impl World {
             shows: false,
             thinks: false,
             pages: Pages::default(),
+            purpose: None,
             spoken: true,
             language: "en".into(),
             voice: None,
