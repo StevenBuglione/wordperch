@@ -219,8 +219,14 @@ class Driver {
 
   Future<void> _tap(String label) async {
     if (const {'Display', 'X-Ray', 'Talk'}.contains(label)) {
-      final shown = controls;
-      if (!shown.containsKey(label) && shown.containsKey('More')) {
+      final hidden = !controls.containsKey(label);
+      if (hidden &&
+          preset(display()).mobile &&
+          controls.containsKey('@page') &&
+          !controls.containsKey('More')) {
+        await perform('@center', 'More');
+      }
+      if (hidden && controls.containsKey('More')) {
         await _tap('More');
         await _wait(label);
         await Future<void>.delayed(const Duration(milliseconds: 360));
