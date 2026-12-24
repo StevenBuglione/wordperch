@@ -38,6 +38,8 @@ class ResumeStrip extends ShelfPlayer {
   final double collapse;
 
   @override
+  String get restingBook => spot.book.id;
+  @override
   Widget atCollapse(double fraction) => ResumeStrip(
     session,
     spot,

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/cover_title.dart';
 import '../../kit.dart';
+import '../../ui/cover_lift.dart';
 import '../artwork.dart';
 import '../library_session.dart';
 import 'cover_faces.dart';
@@ -82,33 +83,35 @@ class _Seat extends StatelessWidget {
     final radius = BorderRadius.circular(
       (size.shortestSide * .035).clamp(2, 8),
     );
-    return ExcludeSemantics(
-      child: Container(
-        width: size.width,
-        height: size.height,
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          boxShadow: [
-            BoxShadow(
-              color: Color(paper ? 0x33000000 : 0x73000000),
-              offset: Offset(0, height * .035),
-              blurRadius: height * .085,
-            ),
-            BoxShadow(
-              color: Color(paper ? 0x24000000 : 0x40000000),
-              offset: const Offset(0, 1),
-              blurRadius: 2,
-            ),
-          ],
-        ),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: radius,
-          border: Border.all(
-            width: .5,
-            color: Color(paper ? 0x26000000 : 0x2effffff),
+    return CoverLift(
+      ExcludeSemantics(
+        child: Container(
+          width: size.width,
+          height: size.height,
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: [
+              BoxShadow(
+                color: Color(paper ? 0x33000000 : 0x73000000),
+                offset: Offset(0, height * .035),
+                blurRadius: height * .085,
+              ),
+              BoxShadow(
+                color: Color(paper ? 0x24000000 : 0x40000000),
+                offset: const Offset(0, 1),
+                blurRadius: 2,
+              ),
+            ],
           ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(
+              width: .5,
+              color: Color(paper ? 0x26000000 : 0x2effffff),
+            ),
+          ),
+          child: ClipRRect(borderRadius: radius, child: child),
         ),
-        child: ClipRRect(borderRadius: radius, child: child),
       ),
     );
   }

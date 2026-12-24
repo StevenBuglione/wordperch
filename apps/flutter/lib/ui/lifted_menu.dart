@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'adaptive.dart';
 import 'glass_menu.dart';
 import 'growing_menu.dart';
+import 'held_shade.dart';
 import 'menu_look.dart';
 import 'motion.dart';
-import 'page_blur.dart';
 import 'tokens.dart';
 import 'tones.dart';
 
@@ -84,32 +84,11 @@ class _Lifted<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = Tones.of(context);
     final rest = _rest(context);
     return Stack(
       fit: StackFit.expand,
       children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onTap: () {
-            if (ModalRoute.isCurrentOf(context) == true) Navigator.pop(context);
-          },
-          child: AnimatedBuilder(
-            animation: animation,
-            builder: (_, _) {
-              final t = Curves.easeOut.transform(animation.value);
-              return PageBlur(
-                9 * t,
-                child: ColoredBox(
-                  color: Colors.black.withValues(
-                    alpha: t * (tone == Tones.paper ? .15 : .5),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
+        HeldShade(animation),
         AnimatedBuilder(
           animation: animation,
           child: IgnorePointer(
