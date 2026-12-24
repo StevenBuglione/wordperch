@@ -18,14 +18,6 @@ import 'i18n/language.dart';
 import 'navigation.dart';
 import 'portrait_dock.dart';
 
-typedef HeldLift = ({
-  Rect frame,
-  Rect jacket,
-  double corner,
-  double carried,
-  double finished,
-});
-
 class HeldBar extends StatefulWidget {
   const HeldBar(
     this.facts, {
@@ -39,7 +31,8 @@ class HeldBar extends StatefulWidget {
     super.key,
   }) : grows = HeldGrowth.up,
        margin = EdgeInsets.zero,
-       shown = null;
+       shown = null,
+       folding = null;
 
   const HeldBar.below(
     this.facts, {
@@ -49,6 +42,7 @@ class HeldBar extends StatefulWidget {
     required this.choose,
     this.margin = EdgeInsets.zero,
     this.shown,
+    this.folding,
     super.key,
   }) : grows = HeldGrowth.down,
        inset = 0,
@@ -66,6 +60,7 @@ class HeldBar extends StatefulWidget {
   final HeldGrowth grows;
   final EdgeInsets margin;
   final ValueChanged<VoidCallback?>? shown;
+  final ValueChanged<Rect>? folding;
 
   @override
   State<HeldBar> createState() => HeldBarState();
@@ -180,6 +175,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     if (_still) {
       gone = _open.animateTo(0, duration: crossfade);
     } else {
+      _open.addListener(_folds);
       gone = _open.animateWith(
         SpringSimulation(
           UiSpring.lower,
@@ -195,7 +191,14 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     }).ignore();
   }
 
+  void _folds() {
+    final sheet = _place(_sheet);
+    if (sheet == null) return;
+    widget.folding?.call(_shape(sheet.size).outerRect.shift(sheet.topLeft));
+  }
+
   void _gone() {
+    _open.removeListener(_folds);
     _covered?.cover(null);
     _covered = null;
     _portal.hide();

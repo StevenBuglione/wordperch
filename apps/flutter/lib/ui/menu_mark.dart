@@ -11,12 +11,14 @@ class MenuMark extends StatelessWidget {
     required this.size,
     required this.color,
     this.symbol,
+    this.strong = false,
     super.key,
   });
   final IconData? icon;
   final WpSymbol? symbol;
   final double size;
   final Color color;
+  final bool strong;
 
   static final _middles = <WpSymbol, Offset>{};
 
@@ -37,7 +39,7 @@ class MenuMark extends StatelessWidget {
       painter: _MarkPainter(
         symbol,
         color,
-        MediaQuery.boldTextOf(context)
+        strong || MediaQuery.boldTextOf(context)
             ? SymbolWeight.semibold
             : SymbolWeight.regular,
         mirrored:

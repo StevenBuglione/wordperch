@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:material_ui/material_ui.dart';
 
@@ -24,7 +26,16 @@ class MenuHoldState extends State<MenuHold> with TickerProviderStateMixin {
   MenuChoiceState? _held;
   int? _finger;
   Offset? _down;
-  bool _drags = false;
+  bool _drags = false, _passed = false;
+  Timer? _rests;
+
+  static final _open = <MenuHoldState>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _open.add(this);
+  }
 
   bool get _scrolls {
     final all = Scrollable.maybeOf(context)?.position;
@@ -35,7 +46,7 @@ class MenuHoldState extends State<MenuHold> with TickerProviderStateMixin {
     if (_finger != null) return;
     _finger = event.pointer;
     _down = event.position;
-    _drags = false;
+    _drags = _passed = false;
   }
 
   void _moved(PointerMoveEvent event) {
@@ -44,19 +55,36 @@ class MenuHoldState extends State<MenuHold> with TickerProviderStateMixin {
       if ((event.position - _down!).distance <= kTouchSlop || _scrolls) return;
       _drags = true;
     }
-    final row = _rowAt(event.position);
-    if (row != null && row != _held) Haptics.selection();
-    hold(row);
+    final all = _over, row = _rowUnder(event.position);
+    if (row == all._held) return;
+    if (row != null) Haptics.selection();
+    all.hold(row);
+    _rests?.cancel();
+    if (row?.widget.rests case final rests?) {
+      _rests = Timer(MenuChoice.rest, () {
+        all.hold(null);
+        _passed = true;
+        rests();
+      });
+    }
+  }
+
+  MenuHoldState get _over => _passed ? _open.last : this;
+
+  MenuChoiceState? _rowUnder(Offset finger) {
+    final row = _over._rowAt(finger);
+    return _passed && !(row?.widget.slides ?? false) ? null : row;
   }
 
   void _lifted(PointerEvent event) {
     if (event.pointer != _finger) return;
+    _rests?.cancel();
     final row = _drags && event is PointerUpEvent
-        ? _rowAt(event.position)
+        ? _rowUnder(event.position)
         : null;
     _finger = null;
-    if (_drags) hold(null);
-    _drags = false;
+    if (_drags) _over.hold(null);
+    _drags = _passed = false;
     row?.widget.run();
   }
 
@@ -99,6 +127,8 @@ class MenuHoldState extends State<MenuHold> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _open.remove(this);
+    _rests?.cancel();
     _fill.dispose();
     super.dispose();
   }
@@ -191,7 +221,17 @@ class _FillPainter extends CustomPainter {
 }
 
 class MenuChoice extends StatefulWidget {
-  const MenuChoice(this.name, this.run, {required this.child, super.key});
+  const MenuChoice(
+    this.name,
+    this.run, {
+    required this.child,
+    this.slides = true,
+    this.rests,
+    super.key,
+  });
+  static const rest = Duration(milliseconds: 600);
+  final bool slides;
+  final VoidCallback? rests;
   final String name;
   final VoidCallback run;
   final Widget child;
@@ -241,9 +281,9 @@ class MenuChoiceState extends State<MenuChoice> {
       widget.name,
       widget.run,
       SlideRow(
-        run: widget.run,
+        run: widget.slides ? widget.run : () {},
         builder: (_, {required under}) =>
-            _Under(this, under: under, child: widget.child),
+            _Under(this, under: under && widget.slides, child: widget.child),
       ),
       pointerFeedback: false,
       radius: MenuLook.round,
@@ -262,11 +302,23 @@ class _Under extends StatefulWidget {
 }
 
 class _UnderState extends State<_Under> {
+  Timer? _rests;
+
+  @override
+  void dispose() {
+    _rests?.cancel();
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(_Under old) {
     super.didUpdateWidget(old);
     if (old.under == widget.under) return;
+    _rests?.cancel();
     if (widget.under) {
+      if (widget.row.widget.rests case final rests?) {
+        _rests = Timer(MenuChoice.rest, rests);
+      }
       widget.row._all?.hold(widget.row);
     } else {
       widget.row._all?.letGo(widget.row);

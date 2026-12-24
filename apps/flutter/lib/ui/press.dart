@@ -5,6 +5,7 @@ import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'haptics.dart';
 import 'hold_menu.dart';
+import 'menu_source.dart';
 import 'motion.dart';
 import 'tokens.dart';
 import 'tones.dart';
@@ -140,7 +141,9 @@ class _PressState extends State<Press> {
                         )
                       : null,
                 ),
-                child: widget.child,
+                child: widget.menu
+                    ? MenuLabel(child: widget.child)
+                    : widget.child,
               ),
             ),
           ),

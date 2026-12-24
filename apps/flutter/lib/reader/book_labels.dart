@@ -15,7 +15,7 @@ import 'i18n/language.dart';
     ),
     ReadingWay.focus => (
       resumeBook ? words.libraryResumeFocus : words.libraryStartFocus,
-      Icons.center_focus_strong,
+      Icons.center_focus_strong_outlined,
     ),
     ReadingWay.page => (
       resumeBook ? words.libraryContinueReading : words.libraryStartReading,
