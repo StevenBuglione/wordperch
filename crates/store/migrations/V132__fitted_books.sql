@@ -37,6 +37,21 @@ CREATE VIEW added_copy AS
     ON c.connection_id = 'native-folders' AND c.upstream_chapter = b.entry_id
     WHERE b.state = 'added';
 
+-- The texts somebody can still open. A copy names the texts that were read from its own file, so the text and the file
+-- of a removed book go even when the book itself is still there from another library with another file.
+CREATE VIEW edition_in_use AS
+    SELECT e.id, e.source_sha256 FROM reading_edition e
+    WHERE EXISTS (
+        SELECT 1 FROM library_copy_edition l JOIN library_copy c ON c.id = l.copy_id
+        WHERE l.edition_id = e.id AND CASE c.connection_id WHEN 'native-folders'
+            THEN EXISTS (SELECT 1 FROM folder_entry f WHERE f.id = c.upstream_chapter AND f.missing_since IS NULL)
+            ELSE c.missing_since IS NULL END
+    ) OR (
+        NOT EXISTS (SELECT 1 FROM library_copy_edition l WHERE l.edition_id = e.id)
+        AND EXISTS (SELECT 1 FROM catalog_book b
+            WHERE b.book_id = COALESCE((SELECT a.work_id FROM work_alias a WHERE a.alias = e.series_id), e.series_id))
+    );
+
 -- What a person said a copy does not belong to.
 CREATE TABLE copy_apart (
     copy_id TEXT NOT NULL REFERENCES library_copy(id) ON DELETE CASCADE,

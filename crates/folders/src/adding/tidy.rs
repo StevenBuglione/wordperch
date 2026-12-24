@@ -167,9 +167,7 @@ fn let_go(db: &Connection, places: &Places, digest: &str, now: i64, clear: &Clea
              SELECT EXISTS(SELECT 1 FROM folder_entry JOIN added_library USING(connection_id)
                         WHERE digest=?1 AND missing_since IS NULL),
                     EXISTS(SELECT 1 FROM catalog_book b JOIN removed r ON r.id=b.copy_id),
-                    EXISTS(SELECT 1 FROM reading_edition e LEFT JOIN work_alias w ON w.alias=e.series_id
-                        JOIN catalog_book b ON b.book_id=COALESCE(w.work_id,e.series_id)
-                        WHERE e.source_sha256=?1 AND b.book_id NOT IN (SELECT work_id FROM removed))"
+                    EXISTS(SELECT 1 FROM edition_in_use WHERE source_sha256=?1)"
         ),
         [digest],
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),

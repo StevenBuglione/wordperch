@@ -185,6 +185,15 @@ async fn the_place_and_the_text_come_back_with_the_same_file() {
             [&home.id("bea"), edition],
         )
         .unwrap();
+    let book = text(&item["book"], "id").to_owned();
+    home.house
+        .db
+        .execute(
+            "INSERT INTO reader_note(id,principal_id,book_id,edition_id,href,start_offset,end_offset,quote,body,
+                created_at,updated_at) VALUES('n1',?1,?2,?3,'one.xhtml',1,9,'the first note','mine',1,1)",
+            [&home.id("bea"), &book, edition],
+        )
+        .unwrap();
     home.remove(&home.bea, &item).await;
     assert_eq!((home.originals(), home.words("lamp")), (0, 0));
     assert_eq!(home.house.count(measure), length, "places keep their measure");
@@ -198,6 +207,96 @@ async fn the_place_and_the_text_come_back_with_the_same_file() {
         1
     );
     assert!(home.house.count("SELECT count(*) FROM reading_block") > 0);
+    let notes = home.get(&home.bea, &format!("books/{book}/notes")).await;
+    assert_eq!(notes["notes"][0]["quote"], "the first note", "{notes}");
+}
+
+impl Home {
+    fn also_in_a_library(&self, item: &Value, digest: &str, joined: bool) {
+        let mut rows = vec![
+            "INSERT INTO library_connection(id,base_url) VALUES('member-north','http://north.test')".to_owned(),
+            "INSERT INTO library_series(id) VALUES('theirs')".to_owned(),
+            "INSERT INTO library_copy(id,work_id,connection_id,upstream_series,upstream_chapter,link,linked_at)
+             VALUES('theirs','theirs','member-north','10','0','origin',1)"
+                .to_owned(),
+            format!("INSERT INTO reading_edition VALUES('their-text','theirs','{digest}','wp-epub-text-1')"),
+            "INSERT INTO reading_resource VALUES('their-text','one.xhtml','Their own lamp','x')".to_owned(),
+            "INSERT INTO library_copy_edition VALUES('theirs','their-text')".to_owned(),
+            format!("INSERT INTO offline_original VALUES('{digest}',5,1,NULL)"),
+        ];
+        if joined {
+            let own = text(&item["book"], "id");
+            rows.push(format!("INSERT INTO work_alias VALUES('{own}','theirs')"));
+        }
+        for row in rows {
+            self.house
+                .db
+                .execute(&row, [])
+                .unwrap_or_else(|why| panic!("{why}: {row}"));
+        }
+        let file = self.house.server.places().originals.join(format!("{digest}.epub"));
+        std::fs::write(file, "theirs").unwrap();
+    }
+
+    fn has_original(&self, digest: &str) -> bool {
+        let folder = self.house.server.places().originals;
+        folder.join(format!("{digest}.epub")).exists()
+    }
+}
+
+#[tokio::test]
+async fn a_removed_file_of_a_book_a_library_also_has_goes_and_theirs_stays() {
+    let home = Home::new().await;
+    let item = home.add(&home.bea, "road.epub", &lantern()).await;
+    home.open(&home.bea, &item).await;
+    let theirs = digest(b"another file of the same book");
+    home.also_in_a_library(&item, &theirs, true);
+    assert_eq!(home.words("lamp"), 2);
+    home.remove(&home.bea, &item).await;
+    assert!(!home.has_original(&digest(&lantern())), "hers is gone");
+    assert!(home.has_original(&theirs), "theirs stays");
+    assert_eq!((home.words("lamp"), home.words("Their own lamp")), (1, 1));
+    let evicted = "SELECT count(*) FROM offline_original WHERE evicted_at IS NOT NULL";
+    assert_eq!(home.house.count(evicted), 1);
+    assert_eq!(home.house.count("SELECT count(*) FROM added_leftover"), 0);
+}
+
+#[tokio::test]
+async fn the_very_file_a_library_also_has_stays_with_its_text() {
+    for joined in [true, false] {
+        let home = Home::new().await;
+        let item = home.add(&home.bea, "road.epub", &lantern()).await;
+        home.also_in_a_library(&item, &digest(&lantern()), joined);
+        home.remove(&home.bea, &item).await;
+        assert!(home.has_original(&digest(&lantern())), "joined: {joined}");
+        assert_eq!(home.words("Their own lamp"), 1, "joined: {joined}");
+        assert_eq!(home.titles(&home.bea).await, Vec::<String>::new());
+    }
+}
+
+#[tokio::test]
+async fn nobody_without_the_book_opens_its_xray() {
+    let home = Home::new().await;
+    let item = home.add(&home.bea, "road.epub", &lantern()).await;
+    home.open(&home.bea, &item).await;
+    let path = format!("books/{}/xray?scope=book", text(&item["book"], "id"));
+    let xray = |who: &str| {
+        let who = who.to_owned();
+        let (home, path) = (&home, &path);
+        async move { home.ask(&who, "GET", path, Value::Null).await.status }
+    };
+    assert_eq!((xray(&home.bea).await, xray(&home.carl).await), (200, 404));
+    home.remove(&home.bea, &item).await;
+    assert_eq!((xray(&home.bea).await, xray(&home.carl).await), (404, 404));
+    home.permit("bea", true, true, None);
+    let again = home.add(&home.bea, "road.epub", &lantern()).await;
+    home.show(&home.bea, &again, "everyone").await;
+    home.titles(&home.carl).await;
+    assert_eq!(xray(&home.carl).await, 200);
+    home.remove(&home.bea, &again).await;
+    for who in [&home.bea, &home.carl, &home.ada] {
+        assert_eq!(xray(who).await, 404);
+    }
 }
 
 #[tokio::test]

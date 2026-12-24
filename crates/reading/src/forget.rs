@@ -311,9 +311,7 @@ pub fn let_text_go(db: &Connection, digest: &str) -> Result<()> {
     let sections = db
         .prepare_cached(
             "SELECT r.rowid,r.edition_id,r.text FROM reading_resource r JOIN reading_edition e ON e.id=r.edition_id
-             LEFT JOIN work_alias w ON w.alias=e.series_id
-             WHERE e.source_sha256=? AND r.sha256<>''
-             AND NOT EXISTS (SELECT 1 FROM catalog_book b WHERE b.book_id=COALESCE(w.work_id,e.series_id))",
+             WHERE e.source_sha256=? AND r.sha256<>'' AND e.id NOT IN (SELECT id FROM edition_in_use WHERE source_sha256=e.source_sha256)",
         )?
         .query_map([digest], |r| {
             Ok((
