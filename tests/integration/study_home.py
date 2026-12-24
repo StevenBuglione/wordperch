@@ -158,6 +158,10 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
             # A saved item opens in the Notebook, so each one starts from Home.
             if page.url != wp.origin + "/reader/#/":
                 page.goto(wp.origin + "/reader/#/")
+                if upright_phone(*sizes[-1]):
+                    # The Notebook tab keeps its open page, so start over.
+                    page.reload()
+                    accessible(page)
             steps = [button(label)]
             if upright_phone(*sizes[-1]):
                 steps = [button("Notebook").first, button(re.compile("^All highlights and notes")).first,

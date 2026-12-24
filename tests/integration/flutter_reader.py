@@ -11,6 +11,8 @@ from kavita_contract import PASSPHRASE
 
 # An upright phone adds the mode in use to the button's name. Other layouts don't.
 READING_MODE = re.compile("^Reading mode( (Page|Focus|Listen))?$")
+# A note in a list: its own first words, then its chapter and book.
+NOTE_ROW = re.compile(r"^(.* )?Chapter 1\s+(·\s+)?The Lantern$", re.S)
 
 
 def button(page, name):
@@ -22,6 +24,8 @@ def button(page, name):
     if name == "The Lantern":
         # A phone's shelves say the author and how much is read after the title.
         return page.get_by_role("button", name=re.compile(r"^The Lantern(, .*)?$")).first
+    if name == "Chapter 1 The Lantern":
+        return page.get_by_role("button", name=NOTE_ROW).first
     return page.get_by_role("button", name=name, exact=True).first
 
 
@@ -56,11 +60,17 @@ def click(page, name):
         target.wait_for()
         if not page.get_by_role("button", name=name, exact=True).count():
             return
-    if name in ("Display", "X-Ray", "Talk") and not target.count() and button(page, "More").count():
+    if name in ("Display", "X-Ray", "Talk", "Contents", "Ask") and not target.count() and button(page, "More").count():
         button(page, "More").click()
         page.wait_for_timeout(350)
     target.click()
     page.wait_for_timeout(350)
+
+
+def playing(page, name):
+    """The control that says Play or Pause. An upright phone has no button for it in Focus: the word itself starts
+    and stops, and also carries the speed, so browsers announce it as a slider."""
+    return button(page, name).or_(page.get_by_role("slider", name=re.compile(f"^{name} "))).first
 
 
 def older_notes(page):
@@ -226,16 +236,14 @@ def verify():
         reading_modes(first)
         expect(button(first, "Focus")).to_be_visible()
         click(first, "Focus")
-        expect(button(first, "Play")).to_be_visible()
-        control = speed(first, 350)
-        box = control.bounding_box()
-        first.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        expect(playing(first, "Play")).to_be_visible()
+        click(first, "Playback speed, 350 wpm")
         for wpm in range(360, 401, 10):
             click(first, "Faster")
             speed(first, wpm)
         first.keyboard.press("Escape")
-        speed(first, 400)
-        click(first, "Play")
+        expect(button(first, "Playback speed, 400 wpm")).to_be_visible()
+        playing(first, "Play").click()
         expect(button(first, "Close book")).to_have_count(0)
         first.mouse.click(200, 380)
         click(first, "Close book")
@@ -261,8 +269,11 @@ def verify():
                 expect(button(page, "Reading mode")).to_be_visible()
                 click(page, "Reading mode")
                 click(page, "Focus")
-            expect(button(page, "Play")).to_be_visible()
-            speed(page, 400 if page == first else 350)
+            expect(playing(page, "Play")).to_be_visible()
+            if page == first:
+                expect(button(page, "Playback speed, 400 wpm")).to_be_visible()
+            else:
+                speed(page, 350)
             click(page, "Close book")
             # A reload now restores the detail page underneath the reader.
             expect(button(page, "Book actions")).to_be_visible()
