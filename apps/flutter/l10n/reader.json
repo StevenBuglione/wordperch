@@ -3527,6 +3527,10 @@
     "en": "Installed",
     "es": "Instalados"
   },
+  "marketMissing": {
+    "en": "On before, not on this server now",
+    "es": "Estaban activos y ya no están en este servidor"
+  },
   "marketGet": {
     "en": "Get",
     "es": "Obtener"

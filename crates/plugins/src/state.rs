@@ -152,6 +152,14 @@ pub(crate) fn turned_on(store: &Store) -> Result<Vec<String>, StoreError> {
     })
 }
 
+pub(crate) fn turn_off(store: &Store, id: &str) -> Result<(), StoreError> {
+    store.write(|db| {
+        db.execute("UPDATE plugin_installation SET enabled = 0 WHERE id = ?", [id])
+            .map_err(from_sql)?;
+        Ok(())
+    })
+}
+
 pub(crate) fn forget(store: &Store, id: &str) -> Result<(), StoreError> {
     store.write(|db| {
         db.execute("DELETE FROM plugin_installation WHERE id = ?", [id])

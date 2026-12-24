@@ -11,7 +11,9 @@ import '../admin/decision.dart';
 import '../admin/plugin_folders.dart';
 import '../admin/plugins.dart';
 import '../i18n/language.dart';
+import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
+import 'custom_plugins_page.dart';
 import 'live.dart';
 import 'parts.dart';
 import 'progress.dart';
@@ -122,6 +124,11 @@ class _PluginItemPageState extends State<PluginItemPage> {
     setState(() => _signIn = null);
   }
 
+  Future<void> _addItsFile(LiveState<MarketplaceItem> live) async {
+    await openPreference<void>(context, CustomPluginsPage(shop.api));
+    await live.reload();
+  }
+
   Future<void> _switch(
     MarketplaceItem item,
     LiveState<MarketplaceItem> live,
@@ -165,7 +172,8 @@ class _PluginItemPageState extends State<PluginItemPage> {
               _Folders(shop.api, item.id),
             _Settings(shop.api, item.id, key: ValueKey(item.version)),
             if (!item.isUpdating) _manage(context, item, live),
-          ],
+          ] else if (item.isMissing)
+            PhoneGroup([_removal(context, item, live)]),
         ],
       ),
     ),
@@ -217,6 +225,12 @@ class _PluginItemPageState extends State<PluginItemPage> {
         const SizedBox(height: 12),
         _Terms(item),
       ],
+      if (item.needsItsFile && shop.powers.install)
+        MarketButton(
+          w.marketCustom,
+          () => unawaited(_addItsFile(live)),
+          quiet: true,
+        ),
       if (item.isAi && item.isInstalled) ..._signedIn(context, item),
     ];
   }
@@ -294,14 +308,20 @@ class _PluginItemPageState extends State<PluginItemPage> {
           disclosure: false,
           onTap: live.changing ? null : () => unawaited(_switch(item, live)),
         ),
-      PhoneRow(
-        w.commonRemove,
-        tint: stateColor(context, MarketplaceState.failed),
-        disclosure: false,
-        onTap: live.changing ? null : () => unawaited(_remove(item, live)),
-      ),
+      _removal(context, item, live),
     ]);
   }
+
+  Widget _removal(
+    BuildContext context,
+    MarketplaceItem item,
+    LiveState<MarketplaceItem> live,
+  ) => PhoneRow(
+    context.words.commonRemove,
+    tint: stateColor(context, MarketplaceState.failed),
+    disclosure: false,
+    onTap: live.changing ? null : () => unawaited(_remove(item, live)),
+  );
 }
 
 class _Heading extends StatelessWidget {
@@ -326,8 +346,10 @@ class _Heading extends StatelessWidget {
             height: 1.12,
           ),
         ),
-        const SizedBox(height: 5),
-        text(makers(w, item), PhoneType.detail, color: muted, height: 1.25),
+        if (item.maker.isNotEmpty) ...[
+          const SizedBox(height: 5),
+          text(makers(w, item), PhoneType.detail, color: muted, height: 1.25),
+        ],
       ],
     );
     return Padding(

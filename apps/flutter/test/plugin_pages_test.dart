@@ -16,6 +16,54 @@ const _looks = [
   (name: 'large', appearance: 'DARK', scale: 2.0),
 ];
 
+Map<String, Object?> _gone(
+  String id,
+  String name,
+  String icon,
+  String state,
+  String problem,
+) => {
+  'id': id,
+  'name': name,
+  'icon': icon,
+  'category': id == 'home.lab' ? 'OTHER' : 'LIBRARIES',
+  'summary': '',
+  'maker': id == 'home.lab' ? '' : 'WordPerch',
+  'version': id == 'home.lab' ? '' : '1.0.0',
+  'size': 0,
+  'gets': <String>[],
+  'know': <String>[],
+  'sees': <String>[],
+  'keeps': true,
+  'missing': true,
+  'permissions': <String>[],
+  'reviewed': true,
+  'state': state,
+  'problem': problem,
+  'asks': <String>[],
+};
+
+final _restored = {
+  'items': [
+    _gone(
+      'wordperch-kavita',
+      'Kavita',
+      'kavita',
+      'GET',
+      'Install it to use it again. Its settings are still here.',
+    ),
+    _gone(
+      'home.lab',
+      'Home Lab',
+      'plugin',
+      'UNAVAILABLE',
+      'This copy of WordPerch doesn’t include it. Add its file under Custom '
+          'plugins. Its settings are still here.',
+    ),
+  ],
+  'unread': <Object>[],
+};
+
 typedef _Photograph = Future<void> Function(String moment);
 
 void _choicesStayInReach(WidgetTester tester) {
@@ -53,8 +101,9 @@ void main() {
 
   void visit(
     String name,
-    Future<void> Function(PhoneTour tour, _Photograph photograph) body,
-  ) {
+    Future<void> Function(PhoneTour tour, _Photograph photograph) body, {
+    Map<String, Object> Function()? replies,
+  }) {
     for (final look in _looks) {
       testWidgets('$name, ${look.name}', (tester) async {
         await PhoneTour.run(
@@ -67,6 +116,7 @@ void main() {
           screen: const Size(402, 874),
           appearance: look.appearance,
           textScale: look.scale,
+          replies: replies?.call() ?? const {},
         );
       });
     }
@@ -143,4 +193,32 @@ void main() {
     expect(find.text('Turn on'), findsNothing);
     await photograph('14-library-back');
   });
+
+  visit('a restored server says which plugins it needs and how to get them', (
+    tour,
+    photograph,
+  ) async {
+    await tour.visit(['admin', 'plugins']);
+    expect(find.text('On before, not on this server now'), findsOneWidget);
+    expect(find.textContaining('Install it to use it again'), findsOneWidget);
+    expect(find.textContaining('Add its file under Custom'), findsOneWidget);
+    await photograph('15-missing');
+    await tour.tap('Kavita');
+    await _show(tour, 'Install');
+    expect(find.text('Custom plugins'), findsNothing);
+    await photograph('16-missing-kavita');
+
+    await tour.visit(['admin', 'plugins']);
+    await _show(tour, 'Home Lab');
+    await tour.tap('Home Lab');
+    await _show(tour, 'Custom plugins');
+    expect(find.text('Install'), findsNothing);
+    expect(find.textContaining('Plugin by'), findsNothing);
+    await photograph('17-missing-own-file');
+    await _show(tour, 'Remove');
+    await tour.tap('Remove');
+    expect(find.text('Remove and keep its data'), findsOneWidget);
+    expect(find.text('Remove and delete its data'), findsOneWidget);
+    await photograph('18-missing-remove');
+  }, replies: () => {'GET admin/marketplace': _restored});
 }

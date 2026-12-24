@@ -417,6 +417,11 @@ impl wordperch_plugins_api::market::Market<Sqlite> for Market {
     }
 
     #[inline]
+    fn forget_missing(&self, plugin: &str, keep: bool) -> Result<(), Refused> {
+        Self::forget_missing(self, plugin, keep).map_err(Into::into)
+    }
+
+    #[inline]
     async fn refresh_blocks(&self) -> Result<(), Refused> {
         Self::refresh_blocks(self).await.map_err(Into::into)
     }

@@ -2524,6 +2524,7 @@ class ReaderStrings {
   String get marketManageAi => _language == 'es' ? "Añadir o quitar una IA" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ öŕ ŕéɱöʋé åñ ÅÎ ŏñé ţŵ⟧" : "Add or remove an AI";
   String get marketManageAiHelp => _language == 'es' ? "ChatGPT, Claude y otras, en Complementos" : kDebugMode && _language == 'en-XA' ? "⟦ÇĥåţĜÞŢ, Çļåûđé åñđ öţĥéŕš, ûñđéŕ Þļûĝîñš ŏñé ţŵŏ ţĥŕé⟧" : "ChatGPT, Claude and others, under Plugins";
   String get marketMayDo => _language == 'es' ? "Qué puede hacer" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îţ ɱåý đö ŏñé⟧" : "What it may do";
+  String get marketMissing => _language == 'es' ? "Estaban activos y ya no están en este servidor" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ƀéƒöŕé, ñöţ öñ ţĥîš šéŕʋéŕ ñöŵ ŏñé ţŵŏ ţĥ⟧" : "On before, not on this server now";
   String get marketNeedsSetup => _language == 'es' ? "Falta configurarlo" : kDebugMode && _language == 'en-XA' ? "⟦Ñééđš šéţţîñĝ ûþ ŏñé ţ⟧" : "Needs setting up";
   String get marketNeedsYou => _language == 'es' ? "Necesita tu permiso" : kDebugMode && _language == 'en-XA' ? "⟦Ñééđš ýöûŕ ÖĶ ŏñé⟧" : "Needs your OK";
   String get marketNone => _language == 'es' ? "No hay complementos instalados." : kDebugMode && _language == 'en-XA' ? "⟦Ñö þļûĝîñš åŕé îñšţåļļéđ. ŏñé ţŵŏ⟧" : "No plugins are installed.";

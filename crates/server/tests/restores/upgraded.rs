@@ -5,6 +5,8 @@ use wordperch_testkit::voice::{KEY, VoiceServer};
 use super::elsewhere::{Bucket, joined};
 use super::*;
 
+mod fresh;
+
 pub(super) const PARTS: [&str; 3] = ["s3-storage", "wordperch-kavita", "wordperch-realtime"];
 
 pub(super) struct Lived {
@@ -13,7 +15,7 @@ pub(super) struct Lived {
     kavita: FakeKavita,
     voice: Option<VoiceServer>,
     runtime: tokio::runtime::Runtime,
-    reader: String,
+    pub(super) reader: String,
     recovery: String,
 }
 

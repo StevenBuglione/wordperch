@@ -1,4 +1,5 @@
 mod items;
+pub mod missing;
 mod setups;
 
 use std::collections::BTreeSet;
@@ -8,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use wordperch_contract::types::{
     MarketplaceGet, PluginChange, PluginChangeHow, PluginInfo, PluginStatus, PluginUpdateKind,
 };
+use wordperch_plugins_api::host::S3_STORAGE;
 use wordperch_plugins_api::market::{Changed, Connector, Decision, ShelfSource};
 use wordperch_plugins_api::registry::Failure;
 use wordperch_plugins_api::registry::wire::InstallRequest;
@@ -349,7 +351,10 @@ impl Market {
 
     async fn moved_in(&self, id: &str, shelved: Option<&Shelved>) -> bool {
         let Some(shelved) = shelved else {
-            tracing::warn!(id, "a part of the server isn't on the shelf; trying again next start");
+            tracing::warn!(
+                id,
+                "a plugin that was in use isn't on this server; install it under Plugins to use it again"
+            );
             return false;
         };
         let moved = self.move_in(shelved).await;
@@ -388,9 +393,13 @@ impl Market {
             return Ok(());
         }
         for id in state::turned_on(&self.store)? {
-            if self.shelf.entry(&id).is_some() && self.host.info(&id).map_err(failure)?.is_none() {
+            if self.host.info(&id).map_err(failure)?.is_none() {
                 versions::wait(&self.store, &id)?;
             }
+        }
+        let fetched_with = self.host.info(S3_STORAGE).map_err(failure)?;
+        if fetched_with.is_some_and(|info| info.status == PluginStatus::AwaitingApproval) {
+            versions::wait(&self.store, S3_STORAGE)?;
         }
         Ok(versions::settle_restore(&self.store)?)
     }

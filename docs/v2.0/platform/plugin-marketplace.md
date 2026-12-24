@@ -53,7 +53,17 @@ Kavita, S3 storage and the voice service connector used to be compiled in, where
 - Nothing moves. The library's address and keys, each reader's account, the storage's details, its recovery key and the voice service's address and key stay where they were, sealed as before.
 - It needs no internet, because the packages come from the shelf beside the server. If the shelf is missing, nothing changes and the next start tries again.
 - Each one is settled once, as `plugins.adopt.<id>` in `server_setting`. A plugin the admin removes later stays removed, and one that wasn't in use is only offered. Music files use the same record, written by their [migration](extension-points.md#moving-a-part-of-the-server-into-a-plugin).
-- After a restore, plugins that were on in the backup but whose packages aren't on this server come back from the shelf, once.
+
+## After a restore
+
+A backup holds which plugins were on, what they were allowed and their settings, but not their packages. Restoring one, from a page or with `wordperch backup restore`, works the same way:
+
+- At the next start, every plugin that was on comes back from the shelf with the permissions it needs. A backup from before Kavita and the voice service were plugins has no record of them, so the server looks at what it uses, as after an [upgrade](#what-was-part-of-the-server-before).
+- **A plugin this server doesn't have never stops the restore.** All data and settings are kept. The restore names the plugins to install, and the Plugins page lists them first with `missing: true` and what to do: install it from the shelf or a registry, or add its file under Custom plugins. One that is on the shelf at a later start comes back by itself. **Remove** takes it off the list and asks whether to keep its settings.
+- **Restoring from S3 on an empty server** needs the S3 plugin first. `storagePlugin` says so, and **Copy backups to storage** offers to install it. It stays installed after the restore, even if the backup is older than the plugin.
+- No backup holds the address and keys of the storage itself, so that two servers never write to the same copies. Set copying up again after moving to a new server.
+
+A server without its shelf can't put anything back, so one can't be released: the Nix build runs `wordperch plugins shelf`, which fails unless every plugin that build knows is there and reviewed, and the household and Preview tools check the shelf again.
 
 ## Offered where it's needed
 

@@ -7,6 +7,7 @@ mod commands;
 mod listening;
 mod password;
 mod relay;
+mod restored;
 
 use std::ffi::OsString;
 use std::fmt::Write as _;
@@ -58,6 +59,7 @@ enum Plugins {
         #[arg(long, value_delimiter = ',')]
         grant: Vec<String>,
     },
+    Shelf,
 }
 
 const KEY_FILE: &str = "library.tink";
@@ -190,6 +192,7 @@ fn main() -> anyhow::Result<ExitCode> {
         Some(Command::Plugins {
             action: Plugins::Install { file, grant },
         }) => install_plugin(&file, &grant),
+        Some(Command::Plugins { action: Plugins::Shelf }) => check_shelf(),
         None => run(),
     }
 }
@@ -266,11 +269,7 @@ fn tell_restore(outcome: Outcome, state: &std::path::Path) {
         Outcome::Nothing => {}
         Outcome::Restored => {
             tracing::info!("the server now runs with the restored backup");
-            let noted = wordperch_store::Store::open(state.join(wordperch_store::DATABASE_FILE))
-                .and_then(|store| wordperch_plugins::versions::note_restore(&store));
-            if let Err(error) = noted {
-                tracing::warn!(%error, "plugins the backup used may need installing again under Plugins");
-            }
+            restored::note_in_the_log(state);
             let effects = replace::status(state).and_then(|found| found.effects);
             if effects.is_some_and(|effects| !effects.access_kept) {
                 tracing::warn!("what was revoked since that backup could not be read, so some access may be back");
@@ -303,6 +302,14 @@ fn open_store(folders: &wordperch_store::Folders) -> Result<wordperch_store::Mig
         .read(|db| wordperch_accounts::owner::name(db).map(drop))
         .map_err(|error| said(&error))?;
     Ok(migrated)
+}
+
+fn check_shelf() -> anyhow::Result<ExitCode> {
+    let count = restored::shelf()
+        .complete()
+        .map_err(|why| anyhow::anyhow!("the plugins that ship with WordPerch aren't all here: {why}"))?;
+    writeln!(std::io::stdout(), "{count} plugins")?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<ExitCode> {

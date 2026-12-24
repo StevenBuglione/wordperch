@@ -1,6 +1,8 @@
 #![expect(clippy::unwrap_used, reason = "tests fail by panicking")]
 
 mod common;
+#[path = "market/missing.rs"]
+mod missing;
 #[path = "market/moving.rs"]
 mod moving;
 

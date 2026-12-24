@@ -98,6 +98,7 @@ impl Host {
         self.reconcile_locked().await?;
         self.forget_previous(id)?;
         let store = &self.0.services.store;
+        crate::versions::no_longer_waits(store, id)?;
         if !keep_data {
             state::delete(store, id)?;
         } else if let Some(record) = state::record(store, id)? {

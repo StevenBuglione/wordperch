@@ -43,6 +43,10 @@ extension MarketplaceItemFacts on MarketplaceItem {
       (isUpdating || !isInstalling) &&
       state != MarketplaceState.stopped;
 
+  bool get isMissing => missing == true && !isInstalled && !isInstalling;
+
+  bool get needsItsFile => isMissing && state == MarketplaceState.unavailable;
+
   bool get runs => switch (state) {
     MarketplaceState.installed ||
     MarketplaceState.update ||
@@ -106,19 +110,26 @@ class MarketplaceShelves {
          for (final item in found.items)
            if (item.isInstalled) item,
        ],
+       missing = [
+         for (final item in found.items)
+           if (item.isMissing) item,
+       ],
        categories = {
          if (powers.browse)
            for (final category in MarketplaceCategory.values)
              if (found.items
                      .where(
-                       (item) => item.category == category && !item.isInstalled,
+                       (item) =>
+                           item.category == category &&
+                           !item.isInstalled &&
+                           !item.isMissing,
                      )
                      .toList()
                  case final items when items.isNotEmpty)
                category: items,
        },
        busy = found.items.any((item) => item.isInstalling);
-  final List<MarketplaceItem> installed;
+  final List<MarketplaceItem> installed, missing;
   final Map<MarketplaceCategory, List<MarketplaceItem>> categories;
   final bool busy;
 }

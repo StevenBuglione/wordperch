@@ -9886,6 +9886,7 @@ final class MarketplaceItem {
     required this.sees,
     this.stops,
     this.keeps,
+    this.missing,
     this.data,
     required this.permissions,
     required this.reviewed,
@@ -9912,6 +9913,7 @@ final class MarketplaceItem {
     sees: switch (json['sees']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('sees') },
     stops: switch (json['stops']) { null => null, final v => v as String },
     keeps: switch (json['keeps']) { null => null, final v => v as bool },
+    missing: switch (json['missing']) { null => null, final v => v as bool },
     data: switch (json['data']) { null => null, final v => PluginData.fromJson(v as Json) },
     permissions: switch (json['permissions']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('permissions') },
     reviewed: switch (json['reviewed']) { final v? => v as bool, _ => throw const FormatException('reviewed') },
@@ -9937,6 +9939,7 @@ final class MarketplaceItem {
   final List<String> sees;
   final String? stops;
   final bool? keeps;
+  final bool? missing;
   final PluginData? data;
   final List<String> permissions;
   final bool reviewed;
@@ -9962,6 +9965,7 @@ final class MarketplaceItem {
     'sees': sees,
     if (stops != null) 'stops': stops!,
     if (keeps != null) 'keeps': keeps!,
+    if (missing != null) 'missing': missing!,
     if (data != null) 'data': data!.toJson(),
     'permissions': permissions,
     'reviewed': reviewed,

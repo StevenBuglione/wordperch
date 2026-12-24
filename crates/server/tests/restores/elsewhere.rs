@@ -143,7 +143,12 @@ fn a_copy_brings_everything_back_on_a_new_empty_server() {
 }
 
 fn chosen_by_the_owner(mut facts: Facts) -> Facts {
-    for (name, columns) in [("plugins", 4), ("the folders the owner lets a plugin read", 4)] {
+    let seen_while_running = [
+        ("plugins", 4),
+        ("the folders the owner lets a plugin read", 4),
+        ("folder libraries", 5),
+    ];
+    for (name, columns) in seen_while_running {
         for row in facts.get_mut(name).unwrap() {
             row.truncate(columns);
         }

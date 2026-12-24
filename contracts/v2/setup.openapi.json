@@ -14671,6 +14671,10 @@
             "type": "boolean",
             "description": "True when it has settings, keys or data of its own, so removing it can delete them too"
           },
+          "missing": {
+            "type": "boolean",
+            "description": "True when it was on before and isn't on this server now, as after a restore. Its settings are kept, and problem says what to do."
+          },
           "data": {
             "$ref": "#/components/schemas/PluginData",
             "description": "What leaves the server, who receives it and who pays"

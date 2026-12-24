@@ -13,7 +13,7 @@ use crate::host::registry::failure;
 use crate::kinds;
 use crate::manifest::{AGENT_HARNESS, LIBRARY, Manifest, VOICE_AGENT};
 use crate::registry::{Error, Offered, compare_versions};
-use crate::shelf::Shelved;
+use crate::shelf::{Shelved, known};
 use crate::state;
 
 pub(super) const ICON: &str = "plugin";
@@ -92,6 +92,7 @@ fn shelf_item(shelved: &Shelved) -> MarketplaceItem {
         sees: entry.sees.clone(),
         stops: Some(kinds::stops(manifest)),
         keeps: None,
+        missing: None,
         data: data(manifest),
         permissions: manifest.permissions.clone(),
         reviewed: true,
@@ -121,6 +122,7 @@ fn installed_item(info: &PluginInfo, manifest: &Manifest) -> MarketplaceItem {
         sees: Vec::new(),
         stops: Some(kinds::stops(manifest)),
         keeps: None,
+        missing: None,
         data: data(manifest),
         permissions: manifest.permissions.clone(),
         reviewed: info.reviewed == Some(true),
@@ -150,6 +152,7 @@ fn listed(offered: &Offered) -> MarketplaceItem {
         sees: Vec::new(),
         stops: None,
         keeps: None,
+        missing: None,
         data: None,
         permissions: entry.permissions.clone(),
         reviewed: offered.reviewed,
@@ -169,8 +172,8 @@ impl Market {
 
     pub fn need(&self, id: &str) -> Result<Option<PluginNeed>, Error> {
         let info = self.host.info(id).map_err(failure)?;
-        let (state, problem) = info.as_ref().map_or((MarketplaceState::Get, None), standing);
-        let name = self.shelf.entry(id).map(|entry| entry.name);
+        let (state, problem) = info.as_ref().map_or_else(|| self.absent(id), standing);
+        let name = self.shelf.entry(id).or_else(|| known(id)).map(|entry| entry.name);
         Ok((state != MarketplaceState::Installed).then(|| PluginNeed {
             id: id.to_owned(),
             name: name.or(info.map(|info| info.name)).unwrap_or_else(|| id.to_owned()),
@@ -267,6 +270,7 @@ impl Market {
         for Offer { item, .. } in offers.iter_mut().filter(|offer| offer.item.installed.is_some()) {
             item.keeps = state::keeps(&self.store, &item.id)?.then_some(true);
         }
+        self.add_missing(&mut offers)?;
         Ok(Offers {
             offers,
             unread: all.unread,

@@ -44,6 +44,7 @@ mod local;
 pub(crate) use fallback::{Respelled, decoded as decoded_segment};
 mod lists;
 mod marketplace;
+pub use marketplace::parts_in_a_backup;
 mod mcp;
 mod metadata;
 mod music;

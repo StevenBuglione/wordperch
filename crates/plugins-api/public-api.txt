@@ -99,6 +99,7 @@ market::trait Market< D : Db >::fn automatic (& self) -> Result < bool , Error <
 market::trait Market< D : Db >::fn connectors (& self) -> Result < Vec < Connector > , Error < D :: Failure > >
 market::trait Market< D : Db >::fn decide (& self , kind : PluginUpdateKind , id : & str , version : & str , decision : Option < Decision > ,) -> Result < () , Error < D :: Failure > >
 market::trait Market< D : Db >::fn decision (& self , kind : PluginUpdateKind , id : & str , version : & str) -> Result < Option < Decision > , Error < D :: Failure > >
+market::trait Market< D : Db >::fn forget_missing (& self , plugin : & str , keep : bool) -> Result < () , Error < D :: Failure > >
 market::trait Market< D : Db >::fn forget_setup (& self , plugin : & str) -> Result < () , Error < D :: Failure > >
 market::trait Market< D : Db >::fn get (& self , id : & str , request : & MarketplaceGet , how : PluginChangeHow ,) -> impl Future < Output = Result < PluginInfo , Error < D :: Failure > > > + Send
 market::trait Market< D : Db >::fn go_back (& self , id : & str) -> impl Future < Output = Result < PluginInfo , Error < D :: Failure > > > + Send

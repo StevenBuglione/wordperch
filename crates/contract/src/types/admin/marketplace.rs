@@ -58,6 +58,12 @@ pub struct MarketplaceItem {
     )]
     pub keeps: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "True when it was on before and isn't on this server now, as after a restore. Its settings are kept, and problem says what to do."
+    )]
+    pub missing: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, description = "What leaves the server, who receives it and who pays")]
     pub data: Option<PluginData>,
     #[wire(description = "Sent back with Get, as what the owner saw and allows")]

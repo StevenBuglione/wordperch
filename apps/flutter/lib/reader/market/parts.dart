@@ -185,7 +185,7 @@ class MarketRow extends StatelessWidget {
     };
     final status = stateName(w, item);
     final about = [
-      if (summary) item.summary,
+      if (summary) (item.isMissing ? item.problem : null) ?? item.summary,
       if (large || !summary && label == null) status,
     ];
     return PhoneRow(

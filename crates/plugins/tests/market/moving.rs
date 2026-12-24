@@ -2,7 +2,7 @@ use super::common::fixture;
 
 use super::*;
 
-async fn shown(market: &Market, id: &str) -> MarketplaceGet {
+pub(super) async fn shown(market: &Market, id: &str) -> MarketplaceGet {
     let item = item(market, id).await;
     let permissions: Vec<&str> = item.permissions.iter().map(String::as_str).collect();
     asked(&item.version, &permissions)

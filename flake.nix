@@ -346,6 +346,8 @@
               ./plugins/wit
               ./plugins/fixtures/SHA256SUMS
               ./plugins/shelf/blocked.json
+              # What each plugin on the shelf is called, for a server whose shelf is missing.
+              ./plugins/shelf/shelf.json
               # The host and the SDK read one definition of what a plugin declares.
               ./plugins/sdk/rust/src/manifest/backup.rs
               ./plugins/sdk/rust/src/manifest/declared.rs
@@ -387,6 +389,8 @@
             mkdir -p $out/share/wordperch
             ln -s ${pluginShelf pkgs} $out/share/wordperch/shelf
             wrapProgram $out/bin/wordperch --set TZDIR ${zoneinfo pkgs}
+            # A server without its whole plugin shelf can't put plugins back after an upgrade or a restore (#349).
+            $out/bin/wordperch plugins shelf
           '';
           meta.mainProgram = "wordperch";
         });

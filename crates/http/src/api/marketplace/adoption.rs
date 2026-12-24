@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use rusqlite::Connection;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::vault::Vault as _;
 use wordperch_agents::host::AgentHost;
@@ -59,16 +60,37 @@ async fn parts_in_use<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result
     let bound = api.config.kavita_url.is_some();
     api.db(move |store| {
         store.read(|db| {
-            let members = S::LibraryMembers::libraries(db, true)?.libraries;
-            let kavita = bound || members.iter().any(|library| library.first || library.kind == "kavita");
+            let [kavita, storage, voice] = parts_used::<S>(db);
             Ok([
-                (KAVITA, kavita),
-                (S3_STORAGE, S::BackupStorage::status(db)?.is_some()),
-                (VOICE_SERVICE, S::VoiceChoices::service(db)?.is_some()),
+                (KAVITA, bound || kavita?),
+                (S3_STORAGE, storage?),
+                (VOICE_SERVICE, voice?),
             ])
         })
     })
     .await
+}
+
+fn parts_used<S: Services>(db: &Connection) -> [wordperch_store::Result<bool>; 3] {
+    [
+        S::LibraryMembers::libraries(db, true)
+            .map(|found| {
+                let mut libraries = found.libraries.iter();
+                libraries.any(|library| library.first || library.kind == "kavita")
+            })
+            .map_err(Into::into),
+        S::BackupStorage::status(db).map(|set| set.is_some()),
+        S::VoiceChoices::service(db).map(|set| set.is_some()),
+    ]
+}
+
+pub fn parts_in_a_backup<S: Services>(db: &Connection) -> Vec<&'static str> {
+    let used = parts_used::<S>(db).map(|found| found.unwrap_or(false));
+    [KAVITA, S3_STORAGE, VOICE_SERVICE]
+        .into_iter()
+        .zip(used)
+        .filter_map(|(id, used)| used.then_some(id))
+        .collect()
 }
 
 pub(in crate::api) async fn need<S: Services>(api: &Arc<Api<S>>, id: &str) -> Option<PluginNeed> {

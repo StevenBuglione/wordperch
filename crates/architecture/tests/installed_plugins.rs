@@ -54,7 +54,13 @@ fn embedded(path: &str, source: &str, component: &impl Fn(&Path) -> bool) -> Vec
 }
 
 fn from_the_repository(path: &str, source: &str) -> Vec<String> {
-    let kept = ["wit", "sdk/", "fixtures/SHA256SUMS", "shelf/blocked.json"];
+    let kept = [
+        "wit",
+        "sdk/",
+        "fixtures/SHA256SUMS",
+        "shelf/blocked.json",
+        "shelf/shelf.json",
+    ];
     source
         .split('"')
         .filter_map(|text| text.split_once("../plugins"))
