@@ -39,6 +39,7 @@ pub struct Position {
     pub minutes: i32,
     pub words_left: i32,
     pub words: i32,
+    pub chapter_words_left: Option<i32>,
 }
 
 pub type OrderedStates = (HashMap<String, BookState>, Vec<String>);
@@ -50,6 +51,7 @@ pub trait States<D: Db> {
     fn position(db: &D::Conn, edition: &str, href: Option<&str>, offset: i32) -> Result<Position, D::Error>;
     fn summaries(db: &D::Conn, principal: &str, books: &[String]) -> Result<HashMap<String, Summary>, D::Error>;
     fn reading_states(db: &D::Conn, principal: &str, connection: &str) -> Result<HashMap<String, BookState>, D::Error>;
+    fn opened(db: &D::Conn, principal: &str) -> Result<Vec<(String, i64)>, D::Error>;
     fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>, order: &[String]) -> Vec<String>;
     fn reading_states_ordered(db: &D::Conn, principal: &str, connection: &str) -> Result<OrderedStates, D::Error>;
 }

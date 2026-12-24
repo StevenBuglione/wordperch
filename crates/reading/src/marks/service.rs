@@ -1,9 +1,16 @@
-use super::{Change, Connection, Marks, Result};
+use std::collections::HashMap;
+
+use super::{Change, Connection, Marks, Result, Verdict};
 use wordperch_store::Sqlite;
 
 impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::marks::MarksCalls<Sqlite>
     for crate::Reading<L>
 {
+    #[inline]
+    fn verdicts(db: &Connection, principal: &str, books: &[&str]) -> rusqlite::Result<HashMap<String, Verdict>> {
+        super::verdicts(db, principal, books)
+    }
+
     #[inline]
     fn finished_at(db: &Connection, principal: &str, book: &str) -> Result<Option<i64>> {
         super::finished_at(db, principal, book)

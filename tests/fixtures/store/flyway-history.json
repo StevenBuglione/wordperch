@@ -112,6 +112,7 @@
     {"installed_rank": 110, "version": "126", "description": "roles", "type": "SQL", "script": "V126__roles.sql", "checksum": 1872554040, "success": true},
     {"installed_rank": 111, "version": "127", "description": "person details", "type": "SQL", "script": "V127__person_details.sql", "checksum": 1088928996, "success": true},
     {"installed_rank": 112, "version": "128", "description": "added books", "type": "SQL", "script": "V128__added_books.sql", "checksum": 1515663746, "success": true},
-    {"installed_rank": 113, "version": "129", "description": "outside sources", "type": "SQL", "script": "V129__outside_sources.sql", "checksum": 1470001339, "success": true}
+    {"installed_rank": 113, "version": "129", "description": "outside sources", "type": "SQL", "script": "V129__outside_sources.sql", "checksum": 1470001339, "success": true},
+    {"installed_rank": 114, "version": "130", "description": "front pages", "type": "SQL", "script": "V130__front_pages.sql", "checksum": -1150519068, "success": true}
   ]
 }

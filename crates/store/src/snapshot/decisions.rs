@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 167] = [
+const AS_IN_THE_BACKUP: [&str; 171] = [
     "added_book",
     "added_leftover",
     "added_library",
@@ -72,6 +72,7 @@ const AS_IN_THE_BACKUP: [&str; 167] = [
     "catalog_writer",
     "checkpoint_recovery",
     "confirmed_reading_range",
+    "cover_check",
     "credential_audit",
     "dictation_intake",
     "edition_metadata",
@@ -81,6 +82,7 @@ const AS_IN_THE_BACKUP: [&str; 167] = [
     "folder_entry",
     "folder_pending",
     "folder_source",
+    "highlight_day",
     "home_book_tags",
     "home_date",
     "home_edition",
@@ -173,6 +175,7 @@ const AS_IN_THE_BACKUP: [&str; 167] = [
     "reader_note_revision",
     "reader_oidc_identity",
     "reader_open_edition",
+    "reader_original_cover",
     "reader_preference",
     "reader_reading_goal",
     "reader_reading_time",
@@ -201,6 +204,7 @@ const AS_IN_THE_BACKUP: [&str; 167] = [
     "voice_choice",
     "voice_consent",
     "work_alias",
+    "work_first_published",
     "work_link_decision",
 ];
 
