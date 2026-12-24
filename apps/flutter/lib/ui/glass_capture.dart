@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -104,6 +105,9 @@ class CapturedGlassLayer extends Layer {
   final ui.FragmentProgram program;
   late final _shader = program.fragmentShader();
   ui.Picture? _picture;
+  ui.Image? _behind;
+  Rect _area = Rect.zero;
+  List<Object> _seen = const [];
   static bool _capturing = false;
 
   late GlassLook look;
@@ -152,11 +156,7 @@ class CapturedGlassLayer extends Layer {
     final read = _whole(toCanvas, around.inflate(look.softness + 2));
     if (drawn.isEmpty || read.isEmpty) return;
 
-    CaptureGlass.spent.start();
-    final image = _capture(chain, read);
-    CaptureGlass.spent.stop();
-    CaptureGlass.captures++;
-    CaptureGlass.capturedPixels += image.width * image.height;
+    final image = _current(chain, read);
 
     _describe(toCanvas, scale, read);
     _shader.setImageSampler(0, image, filterQuality: ui.FilterQuality.low);
@@ -175,7 +175,58 @@ class CapturedGlassLayer extends Layer {
           ..isAntiAlias = false,
       );
     _picture = recorder.endRecording();
-    image.dispose();
+  }
+
+  ui.Image _current(List<ContainerLayer> chain, Rect area) {
+    final seen = _sources(chain);
+    final kept = _behind;
+    if (kept != null && area == _area && listEquals(seen, _seen)) return kept;
+    CaptureGlass.spent.start();
+    final image = _capture(chain, area);
+    CaptureGlass.spent.stop();
+    CaptureGlass.captures++;
+    CaptureGlass.capturedPixels += image.width * image.height;
+    kept?.dispose();
+    _behind = image;
+    _area = area;
+    _seen = seen;
+    return image;
+  }
+
+  List<Object> _sources(List<ContainerLayer> chain) {
+    final found = <Object>[];
+    void add(Layer layer) {
+      if (layer is PictureLayer) {
+        found.add(layer.picture ?? layer);
+      } else if (layer is CapturedGlassLayer) {
+        found.add(layer._picture ?? layer);
+      } else if (layer is! ContainerLayer) {
+        found.add(Object());
+      } else if (layer.engineLayer case final kept?) {
+        found.add(kept);
+      } else {
+        for (var at = layer.firstChild; at != null; at = at.nextSibling) {
+          add(at);
+        }
+      }
+    }
+
+    for (var i = 0; i < chain.length; i++) {
+      final container = chain[i];
+      final next = i + 1 < chain.length ? chain[i + 1] : this;
+      final step = Matrix4.identity();
+      container.applyTransform(next, step);
+      found.add(step);
+      if (container is ClipRectLayer) found.add(container.clipRect!);
+      for (
+        var child = container.firstChild;
+        child != null && child != next;
+        child = child.nextSibling
+      ) {
+        add(child);
+      }
+    }
+    return found;
   }
 
   Rect _whole(Matrix4 toCanvas, Rect area) {
@@ -282,6 +333,7 @@ class CapturedGlassLayer extends Layer {
   @override
   void dispose() {
     _picture?.dispose();
+    _behind?.dispose();
     _shader.dispose();
     super.dispose();
   }
