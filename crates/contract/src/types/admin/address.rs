@@ -1,3 +1,4 @@
+use super::updates::ServerFault;
 use crate::wire::Wire;
 use serde::{Deserialize, Serialize};
 
@@ -35,17 +36,6 @@ pub enum AddressPhase {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AddressProblem {
-    #[wire(description = "Its name in the list of problems, such as tailscale_sign_in_ended")]
-    pub code: String,
-    #[wire(description = "What is wrong and what fixes it, in a sentence or two")]
-    pub cause: String,
-    #[wire(description = "Whether only a person can fix it")]
-    pub needs_person: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ServerAddress {
     #[wire(description = "Whether this installation can make itself a secure address")]
     pub available: bool,
@@ -75,7 +65,7 @@ pub struct ServerAddress {
     pub origin: Option<String>,
     #[serde(default)]
     #[wire(optional, nullable)]
-    pub problem: Option<AddressProblem>,
+    pub problem: Option<ServerFault>,
     #[wire(description = "When Tailscale asks for a new sign-in, in Unix seconds. Absent if it never does.")]
     #[serde(default)]
     #[wire(optional, nullable)]

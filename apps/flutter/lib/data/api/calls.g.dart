@@ -1796,11 +1796,6 @@ final class ApiCalls {
     return _decode(() => ServerAlerts.fromJson(_json(reply) as Json));
   }
 
-  Future<ServerUpdate> serverUpdate({String? reader}) async {
-    final reply = await api.call(Operation.serverUpdate, reader: reader);
-    return _decode(() => ServerUpdate.fromJson(_json(reply) as Json));
-  }
-
   Future<ServerAddress> serverAddress({String? reader}) async {
     final reply = await api.call(Operation.serverAddress, reader: reader);
     return _decode(() => ServerAddress.fromJson(_json(reply) as Json));
@@ -1809,6 +1804,26 @@ final class ApiCalls {
   Future<ServerAddress> chooseServerAddress({required AddressChoice body, String? reader}) async {
     final reply = await api.call(Operation.chooseServerAddress, body: body.toJson(), reader: reader);
     return _decode(() => ServerAddress.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerUpdate> serverUpdate({String? reader}) async {
+    final reply = await api.call(Operation.serverUpdate, reader: reader);
+    return _decode(() => ServerUpdate.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerUpdate> startServerUpdate({required ServerVersionChoice body, String? reader}) async {
+    final reply = await api.call(Operation.startServerUpdate, body: body.toJson(), reader: reader);
+    return _decode(() => ServerUpdate.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerUpdate> goBackServer({required ServerVersionChoice body, String? reader}) async {
+    final reply = await api.call(Operation.goBackServer, body: body.toJson(), reader: reader);
+    return _decode(() => ServerUpdate.fromJson(_json(reply) as Json));
+  }
+
+  Future<ServerUpdate> chooseAutomaticUpdates({required AutomaticUpdates body, String? reader}) async {
+    final reply = await api.call(Operation.chooseAutomaticUpdates, body: body.toJson(), reader: reader);
+    return _decode(() => ServerUpdate.fromJson(_json(reply) as Json));
   }
 
   Future<BackupStorageSaved> setBackupStorage({required BackupStorageChange body, String? reader}) async {
@@ -2913,9 +2928,12 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.restoreServerBackup, 202) => ServerBackups.fromJson(json as Json),
     (Operation.serverAlerts, 200) => ServerAlerts.fromJson(json as Json),
     (Operation.snoozeServerAlert, 200) => ServerAlerts.fromJson(json as Json),
-    (Operation.serverUpdate, 200) => ServerUpdate.fromJson(json as Json),
     (Operation.serverAddress, 200) => ServerAddress.fromJson(json as Json),
     (Operation.chooseServerAddress, 200) => ServerAddress.fromJson(json as Json),
+    (Operation.serverUpdate, 200) => ServerUpdate.fromJson(json as Json),
+    (Operation.startServerUpdate, 202) => ServerUpdate.fromJson(json as Json),
+    (Operation.goBackServer, 202) => ServerUpdate.fromJson(json as Json),
+    (Operation.chooseAutomaticUpdates, 200) => ServerUpdate.fromJson(json as Json),
     (Operation.setBackupStorage, 200) => BackupStorageSaved.fromJson(json as Json),
     (Operation.deleteBackupStorage, 200) => ServerBackups.fromJson(json as Json),
     (Operation.renewRecoveryKey, 200) => BackupStorageSaved.fromJson(json as Json),

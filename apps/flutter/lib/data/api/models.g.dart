@@ -179,30 +179,6 @@ final class AddressChoice {
   };
 }
 
-final class AddressProblem {
-  const AddressProblem({
-    required this.code,
-    required this.cause,
-    required this.needsPerson,
-  });
-
-  factory AddressProblem.fromJson(Json json) => AddressProblem(
-    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
-    cause: switch (json['cause']) { final v? => v as String, _ => throw const FormatException('cause') },
-    needsPerson: switch (json['needsPerson']) { final v? => v as bool, _ => throw const FormatException('needsPerson') },
-  );
-
-  final String code;
-  final String cause;
-  final bool needsPerson;
-
-  Json toJson() => {
-    'code': code,
-    'cause': cause,
-    'needsPerson': needsPerson,
-  };
-}
-
 final class AdminAccess {
   const AdminAccess({
     required this.linked,
@@ -4745,6 +4721,22 @@ final class Authors {
 
   Json toJson() => {
     'authors': [for (final e in authors) e.toJson()],
+  };
+}
+
+final class AutomaticUpdates {
+  const AutomaticUpdates({
+    required this.on,
+  });
+
+  factory AutomaticUpdates.fromJson(Json json) => AutomaticUpdates(
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+  );
+
+  final bool on;
+
+  Json toJson() => {
+    'on': on,
   };
 }
 
@@ -16876,7 +16868,7 @@ final class ServerAddress {
     percent: switch (json['percent']) { final v? => (v as num).toInt(), _ => throw const FormatException('percent') },
     link: switch (json['link']) { null => null, final v => v as String },
     origin: switch (json['origin']) { null => null, final v => v as String },
-    problem: switch (json['problem']) { null => null, final v => AddressProblem.fromJson(v as Json) },
+    problem: switch (json['problem']) { null => null, final v => ServerFault.fromJson(v as Json) },
     signedInUntil: switch (json['signedInUntil']) { null => null, final v => (v as num).toInt() },
     endsSoon: switch (json['endsSoon']) { final v? => v as bool, _ => throw const FormatException('endsSoon') },
   );
@@ -16888,7 +16880,7 @@ final class ServerAddress {
   final int percent;
   final String? link;
   final String? origin;
-  final AddressProblem? problem;
+  final ServerFault? problem;
   final int? signedInUntil;
   final bool endsSoon;
 
@@ -16958,6 +16950,30 @@ final class ServerAlerts {
   };
 }
 
+final class ServerBack {
+  const ServerBack({
+    required this.version,
+    required this.since,
+    required this.keepsWriting,
+  });
+
+  factory ServerBack.fromJson(Json json) => ServerBack(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    since: switch (json['since']) { final v? => (v as num).toInt(), _ => throw const FormatException('since') },
+    keepsWriting: switch (json['keepsWriting']) { final v? => v as bool, _ => throw const FormatException('keepsWriting') },
+  );
+
+  final String version;
+  final int since;
+  final bool keepsWriting;
+
+  Json toJson() => {
+    'version': version,
+    'since': since,
+    'keepsWriting': keepsWriting,
+  };
+}
+
 final class ServerBackups {
   const ServerBackups({
     required this.backups,
@@ -17006,6 +17022,83 @@ final class ServerBackups {
   };
 }
 
+enum ServerChangeKind {
+  update('update'),
+  back('back');
+
+  const ServerChangeKind(this.wire);
+  final String wire;
+
+  static ServerChangeKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown ServerChangeKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+enum ServerChangeState {
+  asked('asked'),
+  preparing('preparing'),
+  trying('trying'),
+  backingUp('backingUp'),
+  restarting('restarting'),
+  checking('checking'),
+  done('done'),
+  wentBack('wentBack'),
+  refused('refused');
+
+  const ServerChangeState(this.wire);
+  final String wire;
+
+  static ServerChangeState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown ServerChangeState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class ServerChange {
+  const ServerChange({
+    required this.kind,
+    required this.version,
+    required this.state,
+    required this.percent,
+    required this.automatic,
+    required this.at,
+    this.problem,
+  });
+
+  factory ServerChange.fromJson(Json json) => ServerChange(
+    kind: switch (json['kind']) { final v? => ServerChangeKind.fromJson(v), _ => throw const FormatException('kind') },
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    state: switch (json['state']) { final v? => ServerChangeState.fromJson(v), _ => throw const FormatException('state') },
+    percent: switch (json['percent']) { final v? => (v as num).toInt(), _ => throw const FormatException('percent') },
+    automatic: switch (json['automatic']) { final v? => v as bool, _ => throw const FormatException('automatic') },
+    at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
+    problem: switch (json['problem']) { null => null, final v => ServerFault.fromJson(v as Json) },
+  );
+
+  final ServerChangeKind kind;
+  final String version;
+  final ServerChangeState state;
+  final int percent;
+  final bool automatic;
+  final int at;
+  final ServerFault? problem;
+
+  Json toJson() => {
+    'kind': kind.toJson(),
+    'version': version,
+    'state': state.toJson(),
+    'percent': percent,
+    'automatic': automatic,
+    'at': at,
+    if (problem != null) 'problem': problem!.toJson(),
+  };
+}
+
 final class ServerDiagnostics {
   const ServerDiagnostics({
     required this.problems,
@@ -17043,6 +17136,30 @@ final class ServerDiagnostics {
     'paused': paused,
     'developmentReaders': developmentReaders,
     if (collector != null) 'collector': collector!.toJson(),
+  };
+}
+
+final class ServerFault {
+  const ServerFault({
+    required this.code,
+    required this.cause,
+    required this.needsPerson,
+  });
+
+  factory ServerFault.fromJson(Json json) => ServerFault(
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+    cause: switch (json['cause']) { final v? => v as String, _ => throw const FormatException('cause') },
+    needsPerson: switch (json['needsPerson']) { final v? => v as bool, _ => throw const FormatException('needsPerson') },
+  );
+
+  final String code;
+  final String cause;
+  final bool needsPerson;
+
+  Json toJson() => {
+    'code': code,
+    'cause': cause,
+    'needsPerson': needsPerson,
   };
 }
 
@@ -17438,6 +17555,7 @@ final class ServerTiming {
 enum ServerUpdateInstall {
   container('container'),
   nix('nix'),
+  managed('managed'),
   other('other');
 
   const ServerUpdateInstall(this.wire);
@@ -17460,6 +17578,10 @@ final class ServerUpdate {
     required this.checks,
     this.checkedAt,
     required this.install,
+    required this.whatsNew,
+    this.automatic,
+    this.back,
+    this.change,
   });
 
   factory ServerUpdate.fromJson(Json json) => ServerUpdate(
@@ -17470,6 +17592,10 @@ final class ServerUpdate {
     checks: switch (json['checks']) { final v? => v as bool, _ => throw const FormatException('checks') },
     checkedAt: switch (json['checkedAt']) { null => null, final v => (v as num).toInt() },
     install: switch (json['install']) { final v? => ServerUpdateInstall.fromJson(v), _ => throw const FormatException('install') },
+    whatsNew: switch (json['whatsNew']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('whatsNew') },
+    automatic: switch (json['automatic']) { null => null, final v => v as bool },
+    back: switch (json['back']) { null => null, final v => ServerBack.fromJson(v as Json) },
+    change: switch (json['change']) { null => null, final v => ServerChange.fromJson(v as Json) },
   );
 
   final String current;
@@ -17479,6 +17605,10 @@ final class ServerUpdate {
   final bool checks;
   final int? checkedAt;
   final ServerUpdateInstall install;
+  final List<String> whatsNew;
+  final bool? automatic;
+  final ServerBack? back;
+  final ServerChange? change;
 
   Json toJson() => {
     'current': current,
@@ -17488,6 +17618,26 @@ final class ServerUpdate {
     'checks': checks,
     if (checkedAt != null) 'checkedAt': checkedAt!,
     'install': install.toJson(),
+    'whatsNew': whatsNew,
+    if (automatic != null) 'automatic': automatic!,
+    if (back != null) 'back': back!.toJson(),
+    if (change != null) 'change': change!.toJson(),
+  };
+}
+
+final class ServerVersionChoice {
+  const ServerVersionChoice({
+    required this.version,
+  });
+
+  factory ServerVersionChoice.fromJson(Json json) => ServerVersionChoice(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+  );
+
+  final String version;
+
+  Json toJson() => {
+    'version': version,
   };
 }
 

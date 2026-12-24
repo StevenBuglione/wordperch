@@ -195,32 +195,4 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             display: Display::No,
         }],
     },
-    PathItem {
-        path: "/api/v2/admin/server-update",
-        parameters: &[],
-        operations: &[Operation {
-            method: Method::Get,
-            id: "serverUpdate",
-            summary: None,
-            description: Some(
-                "The version this server runs and the newest one published, as the server last found out.",
-            ),
-            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
-            parameters: &[],
-            body: None,
-            responses: &[
-                reply(
-                    "200",
-                    "The versions",
-                    &[Media {
-                        media_type: "application/json",
-                        schema: Schema::of::<t::ServerUpdate>(),
-                    }],
-                ),
-                error("401"),
-                error("403"),
-            ],
-            display: Display::No,
-        }],
-    },
 ];

@@ -177,39 +177,3 @@ pub struct ServerAlerts {
     #[wire(description = "Problems that still stand but were put off, oldest first")]
     pub set_aside: Vec<ServerAlert>,
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
-#[wire(inline)]
-pub enum ServerInstall {
-    #[serde(rename = "container")]
-    Container,
-    #[serde(rename = "nix")]
-    Nix,
-    #[serde(rename = "other")]
-    Other,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ServerUpdate {
-    #[wire(description = "The version this server runs")]
-    pub current: String,
-    #[wire(description = "The newest published version, once one is known")]
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub latest: Option<String>,
-    #[wire(description = "Whether the newest version is newer than this server's")]
-    pub newer: bool,
-    #[wire(description = "Where to read what changed")]
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub notes: Option<String>,
-    #[wire(description = "Whether the server looks for new versions once a day")]
-    pub checks: bool,
-    #[wire(description = "When it last got an answer, in Unix seconds")]
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub checked_at: Option<i64>,
-    #[wire(description = "How the server was installed, which decides how it is updated")]
-    pub install: ServerInstall,
-}

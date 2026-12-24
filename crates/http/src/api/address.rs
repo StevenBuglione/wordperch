@@ -98,7 +98,7 @@ fn shown(status: Status, now: i64) -> t::ServerAddress {
         origin: status.origin,
         problem: status.trouble.map(|trouble| {
             let code = Code::from(trouble);
-            t::AddressProblem {
+            t::ServerFault {
                 code: code.name(),
                 cause: code.cause().to_owned(),
                 needs_person: code.needs_person(),

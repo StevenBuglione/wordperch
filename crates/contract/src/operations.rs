@@ -92,6 +92,7 @@ const PATHS: &[&[PathItem]] = &[
     admin::setup::PATHS,
     admin::upkeep::PATHS,
     admin::address::PATHS,
+    admin::updates::PATHS,
     admin::copies::PATHS,
     admin::overview::PATHS,
     admin::recipes::PATHS,

@@ -51,6 +51,10 @@ fn shown(upkeep: &Upkeep, known: Option<KnownRelease>) -> t::ServerUpdate {
         notes: known.as_ref().and_then(|known| known.notes.clone()),
         latest: known.and_then(|known| known.version),
         install: upkeep.install,
+        whats_new: Vec::new(),
+        automatic: None,
+        back: None,
+        change: None,
     }
 }
 
