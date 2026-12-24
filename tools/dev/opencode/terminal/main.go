@@ -4,7 +4,8 @@
 //
 // The container has no sound hardware. A terminal program finds a microphone and a speaker by starting the standard
 // PulseAudio tools, parec and paplay, so this command stands on the program's PATH under those names. It also answers
-// to sh, which such a program uses to run one status command; it runs nothing else.
+// to sh, which such a program uses to run its status command and its hooks; it runs nothing else. The hooks, in guard.go,
+// say which tools the program may use.
 //
 // Everything about one program is in the description WordPerch passes, which comes from a plugin's manifest: the keys
 // that may be typed, the words to look for and the status command. Nothing else is ever typed. Usage:
@@ -21,6 +22,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -28,6 +30,9 @@ const (
 	// Where the program finds its tools, and where they find this command. /tmp is the container's own memory.
 	home       = "/tmp/wordperch-terminal"
 	statusTool = "sh"
+
+	startKey, stopKey = "start", "stop"
+	escape            = "\x1b"
 )
 
 // Description is what a plugin's manifest says about a terminal program.
@@ -43,6 +48,26 @@ type Description struct {
 	// that asks for it. Without an answer that page is left alone.
 	Pages  []Page `json:"pages"`
 	Answer *bool  `json:"answer"`
+	// Guard is there when the program's settings hold the hooks of guard.go, which must then run.
+	Guard *Guarded `json:"guard"`
+	// Transcripts is there when the program's status names another folder than the one it writes to.
+	Transcripts *Folders `json:"transcripts"`
+}
+
+// Folders are a part of the path the status tells and what stands there instead. Antigravity CLI 1.5.29 tells the
+// folder of another of Google's programs.
+type Folders struct {
+	Told    string `json:"told"`
+	Written string `json:"written"`
+}
+
+// Guarded says how to tell that the hooks are in use: Calls is where a line of the transcript lists the tools the model
+// called.
+type Guarded struct {
+	Calls string `json:"calls"`
+	// Log is the program's own log, below its home folder, and Loaded what it writes there once it has read the hooks.
+	Log    string `json:"log"`
+	Loaded string `json:"loaded"`
 }
 
 // Status is the command the program runs whenever its state changes, with that state as JSON on standard input, and
@@ -87,7 +112,18 @@ func describe(text string) (Description, error) {
 			return d, fmt.Errorf("%q can't be a sound tool", tool)
 		}
 	}
+	d.approvesNothing()
 	return d, nil
+}
+
+// approvesNothing makes sure that no key but the start can hold Enter, which takes the first line of a prompt: yes.
+func (d Description) approvesNothing() {
+	for name, text := range d.Keys {
+		if name != startKey && strings.ContainsAny(text, "\r\n") {
+			delete(d.Keys, name)
+		}
+	}
+	d.Keys[stopKey] = escape
 }
 
 func (d Description) tools() []string { return slices.Concat(d.Record, d.Play, []string{statusTool}) }

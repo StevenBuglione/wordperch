@@ -37,7 +37,7 @@
       "type": "integer",
       "minimum": 0,
       "default": 0,
-      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 4."
+      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 5."
     },
     "description": {
       "type": "string",

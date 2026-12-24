@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"time"
 )
 
 // Answer is what a tool is told before its sound starts.
@@ -20,6 +21,10 @@ type Answer struct {
 // tool is this command under the name of parec, paplay or sh. It holds nothing itself: it hands its arguments and its
 // streams to the first process and ends when that side does.
 func tool(socket, name string, arguments []string) int {
+	if g, asks := guarded(name, arguments); asks {
+		fmt.Println(ask(socket, name, arguments, g))
+		return 0
+	}
 	connection, err := net.Dial("unix", socket)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, name+": connection refused")
@@ -61,6 +66,32 @@ func tool(socket, name string, arguments []string) int {
 		return 1
 	}
 	return 0
+}
+
+// ask passes a hook on. Whatever goes wrong on the way, the answer is no.
+func ask(socket, name string, arguments []string, g Guard) string {
+	connection, err := net.DialTimeout("unix", socket, mostGuarding)
+	if err != nil {
+		return g.refusal()
+	}
+	defer connection.Close()
+	connection.SetDeadline(time.Now().Add(mostGuarding))
+	line, _ := json.Marshal(Greeting{Tool: name, Arguments: arguments})
+	connection.Write(append(line, '\n'))
+	in := bufio.NewReader(connection)
+	var accepted Answer
+	if text, err := in.ReadBytes('\n'); err != nil || json.Unmarshal(text, &accepted) != nil || !accepted.Accepted {
+		return g.refusal()
+	}
+	go func() {
+		io.Copy(connection, os.Stdin)
+		connection.(*net.UnixConn).CloseWrite()
+	}()
+	answer, err := in.ReadString('\n')
+	if err != nil {
+		return g.refusal()
+	}
+	return strings.TrimSpace(answer)
 }
 
 // lastFile is the sound file paplay was asked to play, if it wasn't standard input.

@@ -288,6 +288,20 @@ async fn silence_with_an_open_microphone_ends_the_conversation() {
 }
 
 #[tokio::test]
+async fn words_the_voice_never_took_as_a_turn_are_said_to_be_missed() {
+    let world = world().await;
+    let server = VoiceServer::realtime().await.unwrap();
+    let mut device = begin(&world, &server).await;
+    device.say(json!({"type": "listen"})).await;
+    let hum: Vec<u8> = 4_000_i16.to_le_bytes().repeat(24_000);
+    device.to.send(Incoming::Binary(hum)).await.unwrap();
+    assert_eq!(until(&mut device, "missed").await, [json!({"type": "missed"})]);
+    say(&device, WORDS).await;
+    let frames = until(&mut device, "answer").await;
+    assert!(of(&frames, "missed").is_empty(), "{frames:?}");
+}
+
+#[tokio::test]
 async fn a_connection_lost_in_the_middle_of_an_answer_is_named() {
     let world = world().await;
     let server = VoiceServer::realtime().await.unwrap();

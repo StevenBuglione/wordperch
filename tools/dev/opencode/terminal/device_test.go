@@ -223,6 +223,26 @@ func TestTheReadersSentenceReachesTheProgramWholeHoweverUnevenlyItArrives(t *tes
 	}
 }
 
+// A browser sends 1024 samples at a time. A hole in a word can make the program believe the reader has finished.
+func TestTheBrowsersPiecesLeaveNoHolesWhenTheyComeLate(t *testing.T) {
+	const size = 1024
+	sentence := tone(440, 3*time.Second)
+	for most := range 3 {
+		synctest.Test(t, func(t *testing.T) {
+			r := enter(t, ours)
+			time.Sleep(333 * time.Millisecond)
+			began := time.Now()
+			for i := 0; (i+1)*size <= len(sentence); i++ {
+				at := time.Duration(i+1)*size*time.Second/ourRate + time.Duration(i*7%(most+1))*20*time.Millisecond
+				time.Sleep(time.Until(began.Add(at)))
+				r.device.hear(sentence[i*size : (i+1)*size])
+			}
+			time.Sleep(200 * time.Millisecond)
+			whole(t, r.got(), ourRate, 440, time.Duration(len(sentence)/size*size)*time.Second/ourRate)
+		})
+	}
+}
+
 func TestAProgramThatFallsBehindMissesOldWordsNotNewOnes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := enter(t, ours)

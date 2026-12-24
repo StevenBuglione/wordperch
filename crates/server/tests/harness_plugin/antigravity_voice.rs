@@ -476,7 +476,8 @@ async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_co
     assert_eq!(server["headers"]["Authorization"], format!("Bearer {TOKEN}"));
     let settings: Value = serde_json::from_str(&text(talking, SETTINGS)).unwrap();
     assert_eq!(settings["permissions"]["allow"], json!(["mcp(wordperch/*)"]));
-    assert_eq!(settings["toolPermission"], "strict");
+    assert_eq!(settings["toolPermission"], "request-review");
+    assert!(text(talking, ".gemini/config/hooks.json").contains("wordperch-allow /toolCall/name mcp_wordperch_"));
     let rules = text(talking, ".gemini/GEMINI.md");
     assert!(rules.contains("read_passage") && !rules.contains(PASSAGE));
     assert!(
