@@ -1,9 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'perch/look.dart';
 import 'phone_sign_in.dart';
+
+bool get iosSavesOnePassword =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 class LoginFields extends StatelessWidget {
   const LoginFields({required this.proven, required this.child, super.key});
@@ -52,9 +56,11 @@ class _PasswordFieldState extends State<PasswordField> {
       autocorrect: false,
       enableSuggestions: false,
       enableIMEPersonalizedLearning: false,
-      autofillHints: [
-        widget.known ? AutofillHints.password : AutofillHints.newPassword,
-      ],
+      autofillHints: switch (widget.known) {
+        false => const [AutofillHints.newPassword],
+        true when iosSavesOnePassword => null,
+        true => const [AutofillHints.password],
+      },
       textInputAction: widget.onSubmitted == null
           ? TextInputAction.next
           : TextInputAction.go,

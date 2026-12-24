@@ -5,13 +5,14 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401
 
+import re
 import subprocess
 
 from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, focus_field, settings, sign_out, signed_out
 from flutter_setup import printed_link
-from intelligence_demo import fixture_server, stop, wait_for_server
+from intelligence_demo import fixture_server, sample_publication, stop, wait_for_server
 
 FIRST = "Six blue lanterns by the sea."
 SECOND = "Three umbrellas in the park."
@@ -39,15 +40,29 @@ def middle(box):
     return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
 
 
-def by_touch(browser, origin, places):
+def places(browser, origin):
+    """Where a newly opened sign-in page draws its two fields."""
+    page = browser.new_page(viewport={"width": 402, "height": 874})
+    page.goto(origin + "/reader/")
+    accessible(page)
+    signed_out(page)
+    page.wait_for_timeout(4000)
+    found = [middle(page.get_by_role("textbox", name=name, exact=True).bounding_box())
+             for name in ("Username", "Password")]
+    page.close()
+    return found
+
+
+def by_touch(browser, origin):
     """The same page as a reader without assistive technology has it, where Flutter draws every field itself."""
+    username_at, password_at = places(browser, origin)
     page = browser.new_page(viewport={"width": 402, "height": 874})
     page.add_init_script(WATCH)
     page.goto(origin + "/reader/")
     page.wait_for_timeout(6500)
 
     def fill(password):
-        for place, value in ((places["Username"], "Alex"), (places["Password"], password)):
+        for place, value in ((username_at, "Alex"), (password_at, password)):
             page.mouse.click(*place)
             page.wait_for_timeout(400)
             page.keyboard.press("ControlOrMeta+a")
@@ -95,8 +110,18 @@ def verify(browser):
             page.get_by_role("heading", name="Save your password and code", exact=True).wait_for()
             assert offers(page) == [[["username", "Alex"], ["new-password", FIRST]]]
             click(page, "I’ve saved them")
-            click(page, "Finish later")
-            button(page, "Continue setup").wait_for()
+            with page.expect_file_chooser() as chooser:
+                page.get_by_role("button", name=re.compile("^Add from this device")).click()
+            chooser.value.set_files([{"name": "Harbour.epub", "mimeType": "application/epub+zip",
+                                      "buffer": sample_publication()}])
+            page.get_by_role("heading", name="1 book found", exact=True).wait_for()
+            for _ in ("books", "AI", "people"):
+                click(page, "Continue")
+            page.get_by_role("heading", name="Your server is ready", exact=True).wait_for()
+            click(page, "Start reading")
+            page.wait_for_timeout(2500)
+            if button(page, "Start reading").count():
+                click(page, "Start reading")
 
             settings(page)
             page.get_by_role("button", name="Alex").first.click()
@@ -114,9 +139,6 @@ def verify(browser):
             click(page, "Back")
             sign_out(page)
             signed_out(page)
-            places = {name: middle(page.get_by_role("textbox", name=name, exact=True).bounding_box())
-                      for name in ("Username", "Password")}
-
             enter(page, "Username", "Alex")
             enter(page, "Password", FIRST)
             click(page, "Sign in")
@@ -124,10 +146,10 @@ def verify(browser):
             assert offers(page) == [], "a refused password was offered for saving"
             enter(page, "Password", SECOND)
             click(page, "Sign in")
-            expect(button(page, "Continue setup")).to_be_visible()
+            expect(button(page, "Account")).to_be_visible()
             assert offers(page) == [[["username", "Alex"], ["current-password", SECOND]]]
             page.close()
-            by_touch(browser, wp.origin, places)
+            by_touch(browser, wp.origin)
             print(browser.browser_type.name, "saves an accepted password with its username, and no other", flush=True)
         finally:
             stop(process)

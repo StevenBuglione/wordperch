@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/setup.dart';
@@ -110,7 +111,12 @@ void main() {
     );
   });
 
+  const platforms = TargetPlatformVariant({
+    TargetPlatform.iOS,
+    TargetPlatform.android,
+  });
   testWidgets('a new password is saved for the right username', (tester) async {
+    final iPhone = defaultTargetPlatform == TargetPlatform.iOS;
     await tour(
       tester,
       (tour) => ChoosePasswordPage(tour.session.access, 'avery'),
@@ -120,7 +126,11 @@ void main() {
         await tour.settle();
         final offered = _offered(tester);
         expect(offered[AutofillHints.username], 'avery');
-        expect(offered, contains(AutofillHints.newPassword));
+        expect(offered.keys, [
+          AutofillHints.username,
+          if (!iPhone) AutofillHints.password,
+          AutofillHints.newPassword,
+        ], reason: 'iOS saves nothing when it is given two passwords');
         tester.testTextInput.log.clear();
         await tester.testTextInput.receiveAction(TextInputAction.go);
         await tour.settle();
@@ -128,7 +138,7 @@ void main() {
         expect(_saves(tester), [true]);
       },
     );
-  });
+  }, variant: platforms);
 
   testWidgets('an invitation code never reaches the password manager', (
     tester,

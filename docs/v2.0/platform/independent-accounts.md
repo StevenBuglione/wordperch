@@ -67,6 +67,7 @@ What a password manager is given is still kept right, in the app and in the brow
 - The username goes with every password: on the sign-in page, when an account is made, and when a new password is chosen, where the username is shown but can't be edited.
 - Saving is offered once, after the server has accepted the password. A refused password, or leaving the page, offers nothing.
 - An invitation, setup or recovery code is never part of it.
+- In the iPhone app, the current password is left out when a new one is chosen. iOS asks nothing when it is given two passwords. Browsers get both.
 
 `flutter_saved_passwords.py` checks the browser's side in Chromium and WebKit, and `saved_passwords_test.dart` the app's. Whether iOS or another password manager then shows its question can only be seen on a real iPhone.
 
