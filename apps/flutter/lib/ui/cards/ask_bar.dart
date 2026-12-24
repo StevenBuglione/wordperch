@@ -4,6 +4,7 @@ import '../glass_surface.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../typography.dart';
+import '../wp_glyph.dart';
 import 'shell.dart';
 
 class AskBar extends StatefulWidget {
@@ -113,7 +114,7 @@ class _AskBarState extends State<AskBar> {
                             ? const Color(0x26ffffff)
                             : Colors.white,
                       ),
-                      child: Icon(
+                      child: WpGlyph(
                         Icons.arrow_upward_rounded,
                         size: 21,
                         color: words.text.trim().isEmpty

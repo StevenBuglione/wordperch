@@ -192,7 +192,7 @@ class _AccountDetailState extends State<AccountDetail> {
                 PanelRow(
                   ListTile(
                     title: Text(context.words.optionsAiScanTitle),
-                    leading: const Icon(Icons.qr_code),
+                    leading: const WpGlyph(Icons.qr_code),
                     onTap: busy ? null : () => change(a, qr: true),
                   ),
                 ),
