@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../display_options.dart';
+import '../focus/palette.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import 'controls.dart';
@@ -201,6 +203,7 @@ class _Swatches extends StatelessWidget {
     final accent = edit.look.theme
         .colors(light: Tones.of(context) == Tones.paper)
         .accent;
+    final paper = PageTone.from(edit.look).background;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -225,7 +228,10 @@ class _Swatches extends StatelessWidget {
                     child: _dot(
                       color == GuideColor.none
                           ? null
-                          : Color(0xff000000 | (color.value ?? accent)),
+                          : readableInk(
+                              Color(0xff000000 | (color.value ?? accent)),
+                              paper,
+                            ),
                       ink,
                       selected: edit.guide == color,
                     ),

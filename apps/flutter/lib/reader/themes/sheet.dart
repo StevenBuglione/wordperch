@@ -6,7 +6,7 @@ import '../../kit.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/reading_tray.dart' show readingResize;
-import '../../ui/wp_glyph.dart';
+import '../../ui/symbol_view.dart';
 import '../device_style.dart';
 import '../display_options.dart';
 import '../focus/palette.dart';
@@ -19,7 +19,6 @@ import 'controls.dart';
 import 'customize.dart';
 import 'dress.dart';
 import 'editor.dart';
-import 'marks.dart';
 import 'tiles.dart';
 
 Future<void> showThemes(
@@ -274,7 +273,12 @@ class _ThemesSheetState extends State<ThemesSheet> {
     return RoundChoice(
       w.readerTurnTitle,
       name(now),
-      WpGlyph(Icons.menu_book_outlined, size: 22, color: Tones.of(context).ink),
+      SymbolView(switch (now) {
+        PageTurn.slide => WpSymbol.turnSlide,
+        PageTurn.curl => WpSymbol.turnCurl,
+        PageTurn.fade => WpSymbol.turnFade,
+        PageTurn.scroll => WpSymbol.turnScroll,
+      }, color: Tones.of(context).ink),
       (button) async {
         final next = await showGlassMenu<PageTurn>(
           button,
@@ -297,7 +301,11 @@ class _ThemesSheetState extends State<ThemesSheet> {
     return RoundChoice(
       w.readerShade,
       shadeName(w, now),
-      ShadeMark(now, 22, Tones.of(context).ink),
+      SymbolView(switch (now) {
+        PageShade.light => WpSymbol.light,
+        PageShade.dark => WpSymbol.dark,
+        PageShade.match => WpSymbol.match,
+      }, color: Tones.of(context).ink),
       (button) async {
         final next = await showGlassMenu<PageShade>(
           button,

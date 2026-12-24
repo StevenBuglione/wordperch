@@ -37,7 +37,7 @@ class LanguagePicker extends StatelessWidget {
       );
     }
     return ListTile(
-      leading: const Icon(Icons.language),
+      leading: const WpGlyph(Icons.language),
       title: Text(words.languageTitle),
       subtitle: Text(choices[current] ?? words.languageDevice),
       trailing: const WpGlyph(Icons.chevron_right),

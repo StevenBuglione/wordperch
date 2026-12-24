@@ -4,10 +4,10 @@ import '../../domain/page_theme.dart';
 import '../../kit.dart';
 import '../../ui/reader_slider.dart';
 import '../../ui/reading_tray.dart';
+import '../../ui/symbol_view.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'editor.dart';
-import 'marks.dart';
 
 Color themeFill(BuildContext context) =>
     Tones.of(context).ink.withValues(alpha: .1);
@@ -220,7 +220,7 @@ class BrightnessRow extends StatelessWidget {
       child: Row(
         spacing: 12,
         children: [
-          SunMark(18, soft, full: false),
+          SymbolView(WpSymbol.brightness, size: 20, color: soft),
           Expanded(
             child: ThemeSlider(
               label: context.words.readerBrightness,
@@ -232,7 +232,7 @@ class BrightnessRow extends StatelessWidget {
               change: (v) => edit.light(v.round()),
             ),
           ),
-          SunMark(24, soft),
+          SymbolView(WpSymbol.light, size: 26, color: soft),
         ],
       ),
     );
