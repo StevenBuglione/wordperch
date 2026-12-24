@@ -658,9 +658,9 @@ class Driver {
           await _write(followUpDraft);
         }
       case '@keepModel' when !_asking:
-        await _tap('text:Reading companion');
+        await _tap('text:Verse');
       case '@resumeDraft':
-        await _tap(_asking ? 'Close' : 'Write a question');
+        await _tap(_asking ? 'Close' : 'text:New chat');
       case '@followUp' when !tv:
         final composer = await _wait('@questionComposer');
         _recording?.begin();
