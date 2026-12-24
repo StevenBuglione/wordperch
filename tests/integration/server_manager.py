@@ -179,6 +179,10 @@ class Machine:
         subprocess.run([*self.ssh("root"), "tar -C / -xf -"], stdin=packed.stdout, check=True, timeout=600)
         assert packed.wait() == 0
         # Cloud images have no newuidmap. Without extra user IDs Podman uses the person's own and doesn't ask for it.
+        # Ubuntu lets only programs with an AppArmor profile make user namespaces. Its own Podman package has this one.
+        profile = f"abi <abi/4.0>,\ninclude <tunables/global>\nprofile podman-test {folder}/bin/*podman* flags=(unconfined) {{\n  userns,\n}}\n"
+        self.run("if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then cat > /etc/apparmor.d/podman-test && "
+                 "apparmor_parser -r /etc/apparmor.d/podman-test; fi", user="root", stdin=profile)
         self.run(f"ln -s {folder}/bin/podman /usr/local/bin/podman && sed -i /^ada:/d /etc/subuid /etc/subgid && sync",
                  user="root")
 
@@ -234,7 +238,7 @@ class Wordperch:
         return shown.strip() == "200"
 
     def volume_key(self):
-        return self.machine.run(f"cat {FOLDER}/data/state/agent-volume.key 2>/dev/null | sha256sum")
+        return self.machine.run(f"sha256sum {FOLDER}/data/state/agent-volume.key") if self.has_podman else None
 
     def healthy(self, build, place):
         status = self.status()
@@ -347,6 +351,10 @@ def signs_in(machine, wp, podman):
     if podman:
         machine.add_podman(podman)
         wp.has_podman = True
+        # The server makes the key of the AI sign-ins' volumes the first time it starts with Podman there.
+        wp.ask("stop")
+        wp.ask("start")
+        machine.run(f"for i in $(seq 60); do [ -s {FOLDER}/data/state/agent-volume.key ] && exit 0; sleep 1; done; exit 1")
     code = machine.run("~/.local/bin/wordperch admin claim").strip().splitlines()[-1]
     machine.run("umask 077; curl -sf -c cookies -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8785' "
                 "-d @- http://127.0.0.1:8785/api/v2/setup/claim", stdin=json.dumps({"code": code, "name": "Ada"}))
