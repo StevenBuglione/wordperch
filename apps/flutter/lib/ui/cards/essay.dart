@@ -81,7 +81,7 @@ class EssaySheet extends StatelessWidget {
                 button: true,
                 child: GestureDetector(
                   onTap: () {
-                    Haptics.press();
+                    Haptics.set();
                     answer(i);
                   },
                   child: Container(

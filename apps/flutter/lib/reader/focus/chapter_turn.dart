@@ -56,7 +56,7 @@ class _ChapterTurnState extends State<ChapterTurn>
   );
   FocusTurn? turn;
   BookLine? line;
-  bool held = false, leaving = false, landed = false;
+  bool held = false, leaving = false;
   double pull = 0;
 
   TurnStage get stage => widget.r.turns;
@@ -67,7 +67,6 @@ class _ChapterTurnState extends State<ChapterTurn>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     stage.addListener(changed);
-    arrive.addListener(land);
     sweep.addStatusListener((status) {
       if (status == AnimationStatus.completed && !held) unawaited(go());
     });
@@ -112,9 +111,8 @@ class _ChapterTurnState extends State<ChapterTurn>
       line = next == null ? null : BookLine(next.lengths);
       held = false;
       leaving = false;
-      landed = false;
     });
-    stage.go = next == null ? null : () => unawaited(go());
+    stage.go = next == null ? null : proceed;
     sweep.value = 0;
     hold.value = 0;
     depart.value = 0;
@@ -144,10 +142,9 @@ class _ChapterTurnState extends State<ChapterTurn>
     }
   }
 
-  void land() {
-    if (landed || arrive.value < .56 || turn == null) return;
-    landed = true;
-    Haptics.select();
+  void proceed() {
+    Haptics.set();
+    unawaited(go());
   }
 
   void wait({bool quiet = false}) {
@@ -166,7 +163,6 @@ class _ChapterTurnState extends State<ChapterTurn>
     if (now == null || acts == null || leaving) return;
     if (now.ending) return choose(TurnChoice.proceed);
     setState(() => leaving = true);
-    Haptics.commit();
     sweep.stop();
     unawaited(sweep.animateTo(1, duration: motion(context, 160), curve: curve));
     stage.darken(dark: true);
@@ -260,7 +256,7 @@ class _ChapterTurnState extends State<ChapterTurn>
             onVerticalDragUpdate: (e) => pull += e.delta.dy,
             onVerticalDragEnd: (_) {
               if (pull < -48) {
-                unawaited(go());
+                proceed();
               } else if (pull > 48) {
                 held ? choose(TurnChoice.stay) : wait();
               }
@@ -457,7 +453,7 @@ class _ChapterTurnState extends State<ChapterTurn>
               turn.ending ? w.focusTurnFinish : w.readerChapterContinue,
               sweep: sweep,
               glyph: !turn.ending,
-              run: () => unawaited(go()),
+              run: proceed,
             ),
           ),
           if (open < 1 && !asked)

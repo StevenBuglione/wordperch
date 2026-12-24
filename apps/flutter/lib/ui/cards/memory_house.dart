@@ -47,7 +47,7 @@ class _MemoryHouseState extends State<MemoryHouse> {
 
   void lift(int i) {
     if (!covered(i)) return;
-    Haptics.commit();
+    Haptics.open();
     setState(() => recalled.add(i));
   }
 
@@ -122,7 +122,7 @@ class _MemoryHouseState extends State<MemoryHouse> {
                           label: widget.rooms[i].text('room'),
                           child: GestureDetector(
                             onTap: () {
-                              Haptics.press();
+                              Haptics.selection();
                               widget.move(i);
                             },
                             child: _room(i, 6, small: true),
@@ -146,7 +146,7 @@ class _MemoryHouseState extends State<MemoryHouse> {
                   onHorizontalDragEnd: (d) {
                     final v = d.velocity.pixelsPerSecond.dx;
                     if (v.abs() < 120) return;
-                    Haptics.press();
+                    Haptics.selection();
                     widget.move((room + (v < 0 ? 1 : -1)) % count);
                   },
                   child: AnimatedSwitcher(

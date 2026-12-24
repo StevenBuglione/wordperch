@@ -68,7 +68,7 @@ Future<T?> openMenu<T>(
   MenuSource? source,
   Listenable? leaving,
 }) {
-  if (displayOf(context).mobile) Haptics.press();
+  if (displayOf(context).mobile) Haptics.open();
   final route = menuRoute<T>(
     context,
     page: page,

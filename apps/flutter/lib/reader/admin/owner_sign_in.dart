@@ -87,7 +87,7 @@ class _OwnerSignInState extends State<OwnerSignIn> {
     if (!mounted) return;
     if (failure == null) {
       code.clear();
-      Haptics.commit();
+      Haptics.success();
       widget.entered();
       return;
     }
@@ -207,7 +207,7 @@ class _Command extends StatelessWidget {
   Future<void> copy(BuildContext context) async {
     try {
       await Clipboard.setData(ClipboardData(text: command));
-      Haptics.select();
+      Haptics.set();
       if (context.mounted) toast(context, context.words.setupCopied);
     } on Object catch (_) {
       if (context.mounted) {

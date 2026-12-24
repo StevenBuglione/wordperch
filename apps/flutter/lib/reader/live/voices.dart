@@ -121,7 +121,7 @@ class LiveVoicesState extends State<LiveVoices> {
   }
 
   void _arrived(int next) {
-    Haptics.select();
+    Haptics.selection();
     setState(() => page = next);
     _try();
     _want();
@@ -147,7 +147,7 @@ class LiveVoicesState extends State<LiveVoices> {
     }
     if (next.connectable) return unawaited(widget.talk.signIn());
     if (next.id == agent?.id || next.problem != null) return;
-    Haptics.select();
+    Haptics.set();
     settling?.cancel();
     listening?.cancel();
     sampler.stop();

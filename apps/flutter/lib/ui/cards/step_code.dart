@@ -71,7 +71,7 @@ class _StepCodeState extends State<StepCode> {
   void step(int by) {
     final next = (at + by).clamp(0, film.length - 1);
     if (next == at) return;
-    Haptics.select();
+    Haptics.selection();
     setState(() => at = next);
   }
 
@@ -143,7 +143,7 @@ class _StepCodeState extends State<StepCode> {
                       final next = (x / box.maxWidth * (film.length - 1))
                           .round()
                           .clamp(0, film.length - 1);
-                      if (next != at) Haptics.select();
+                      if (next != at) Haptics.selection();
                       setState(() => at = next);
                     }
 

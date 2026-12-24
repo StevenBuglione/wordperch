@@ -69,7 +69,7 @@ class _DayRouteState extends State<DayRoute> {
         final k = (v * (n - 1)).round();
         if (k != near) {
           near = k;
-          Haptics.select();
+          Haptics.selection();
         }
         widget.move(v.clamp(0.0, 1.0));
       }

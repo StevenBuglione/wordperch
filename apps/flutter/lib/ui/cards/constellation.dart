@@ -257,7 +257,7 @@ class _ConstellationState extends State<Constellation>
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () {
-            Haptics.select();
+            Haptics.selection();
             widget.choose(centre ? null : p.id);
           },
           child: AnimatedOpacity(

@@ -118,7 +118,7 @@ class _TiesPictureState extends State<TiesPicture>
   }
 
   void _touch(TieNode node, StageScope scope) {
-    Haptics.select();
+    Haptics.press();
     if (node.line.isNotEmpty) {
       open = open == node.id ? null : node.id;
       setState(_turn);

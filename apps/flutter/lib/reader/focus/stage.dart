@@ -8,6 +8,7 @@ import '../../domain/focus_line.dart';
 import '../../domain/focus_pace.dart';
 import '../../kit.dart';
 import '../../ui/faded_glass.dart';
+import '../../ui/haptics.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -15,7 +16,6 @@ import '../live/clear.dart';
 import '../player_pull.dart';
 import '../reading_session.dart';
 import 'mobile_word.dart';
-import 'pace_ruler.dart';
 import 'palette.dart';
 import 'profile.dart';
 import 'word.dart';
@@ -99,7 +99,7 @@ class _FocusStageState extends State<FocusStage> {
       final r = widget.r;
       final next = FocusPace(r.look.phoneTop).drag(initial!, drag);
       if (next == (previewSpeed ?? initial)) return;
-      paceFeedback();
+      Haptics.step(next, low: FocusPace.minimum, high: r.look.phoneTop);
       previewSpeed = next;
       if (r.playing) r.playback.previewPace = next;
     } else {
