@@ -120,6 +120,7 @@ class GlassLook {
       ? dayLens
       : nightLens;
 
+  double get ground => pale ? GlassForm.dayGround : GlassForm.nightGround;
   bool get bends => phone != null && fill == null;
   bool get lens => phone == PhoneGlass.nightLens || phone == PhoneGlass.dayLens;
   double get bendShare => lens ? .27 : GlassForm.bend;
@@ -180,22 +181,23 @@ class GlassLook {
     );
   }
 
-  static ui.ImageFilter frosted(GlassTone tone) {
-    final (:body, :gain, :color) = tone.plain;
-    final mixed = gain - color;
+  static ui.ImageFilter frosted(GlassTone tone, double ground) {
+    final plain = tone.plainOn(ground), share = 1 - plain.page;
+    final color = plain.color / share;
+    final mixed = plain.gain / share - color;
     final r = .2126 * mixed, g = .7152 * mixed, b = .0722 * mixed;
-    final floor = 255 * body;
+    final floor = 255 * plain.body / share;
     return ui.ImageFilter.compose(
       inner: ui.ImageFilter.blur(
-        sigmaX: tone.blur / 2,
-        sigmaY: tone.blur / 2,
+        sigmaX: tone.blur,
+        sigmaY: tone.blur,
         tileMode: TileMode.clamp,
       ),
       outer: ColorFilter.matrix([
         ...[color + r, g, b, 0, floor],
         ...[r, color + g, b, 0, floor],
         ...[r, g, color + b, 0, floor],
-        ...[0, 0, 0, 1, 0],
+        ...[0, 0, 0, share, 0],
       ]),
     );
   }

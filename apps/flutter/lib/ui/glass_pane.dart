@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -512,12 +513,19 @@ class _GlassPainter {
           Paint()..color = fill.withValues(alpha: fill.a * shape.presence),
         );
       } else if (shape.presence > .5) {
-        _clipped(context, offset, shape, i, GlassLook.frosted(tone), backdrop);
+        _clipped(
+          context,
+          offset,
+          shape,
+          i,
+          GlassLook.frosted(tone, look.ground),
+          backdrop,
+        );
       }
       final canvas = context.canvas;
       if (touch != null) {
-        canvas.drawRSuperellipse(
-          edge,
+        canvas.drawPath(
+          Path()..addRSuperellipse(edge),
           Paint()
             ..shader = ui.Gradient.radial(touch.place + offset, 82, [
               Color.fromRGBO(255, 255, 255, touch.strength),
@@ -525,28 +533,78 @@ class _GlassPainter {
             ]),
         );
       }
-      final box = edge.outerRect;
-      final middle = tone.over(look.pale ? .945 : .083);
-      final lit = (GlassForm.lit(middle, 1) - middle) / (1 - middle);
-      Color shine(double share) => Color.fromRGBO(
-        255,
-        255,
-        255,
-        (lit * share).clamp(0.0, 1.0) * shape.presence,
-      );
-      canvas.drawRSuperellipse(
-        shape.outline(offset, by: .5),
+      _rim(canvas, shape, offset, look, tone);
+    }
+  }
+
+  static const _steps = [0.0, .1, .2, .35, .5, .7, 1.0];
+
+  void _rim(
+    Canvas canvas,
+    GlassShape shape,
+    Offset offset,
+    GlassLook look,
+    GlassTone tone,
+  ) {
+    final box = shape.box.shift(offset);
+    final middle = tone.over(.5);
+    final light = GlassForm.rim + GlassForm.shine * middle;
+    final round = math.max(1.0, shape.radius);
+    ui.Shader around(
+      Color color,
+      double Function(double across) strength, {
+      required bool upright,
+    }) {
+      final long = upright ? box.height : box.width;
+      final reach = math.min(.5, round / long);
+      final ends = [
+        for (final step in _steps)
+          color.withValues(
+            alpha: (strength((1 - step) * (1 - step)) * shape.presence).clamp(
+              0,
+              1,
+            ),
+          ),
+      ];
+      return LinearGradient(
+        begin: upright ? Alignment.topCenter : Alignment.centerLeft,
+        end: upright ? Alignment.bottomCenter : Alignment.centerRight,
+        colors: [...ends, ...ends.reversed],
+        stops: [
+          for (final step in _steps) step * reach,
+          for (final step in _steps.reversed) 1 - step * reach,
+        ],
+      ).createShader(box);
+    }
+
+    final over = look.pale ? GlassForm.dayLineOver * .75 : 0.0;
+    for (var inside = .5; inside < 3; inside++) {
+      final glow = GlassForm.glowAt(inside) * light;
+      canvas.drawPath(
+        Path()..addRSuperellipse(shape.outline(offset, by: inside)),
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [shine(.72), shine(.1), shine(.1), shine(.72)],
-            stops: const [0, .3, .7, 1],
-          ).createShader(box),
+          ..blendMode = BlendMode.plus
+          ..shader = around(
+            const Color(0xffffffff),
+            (across) => glow * GlassForm.lightAt(across),
+            upright: true,
+          ),
       );
     }
+    canvas.drawPath(
+      Path()
+        ..addRSuperellipse(shape.outline(offset, by: -GlassForm.lineWidth / 4)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = GlassForm.lineWidth / 2
+        ..shader = around(
+          const Color(0xff000000),
+          (across) => over + (GlassForm.line * .75 - over) * across,
+          upright: false,
+        ),
+    );
   }
 
   void _face(
@@ -559,8 +617,8 @@ class _GlassPainter {
     final edge = shape.outline(offset);
     final box = edge.outerRect;
     if (look.tint case final colors?) {
-      canvas.drawRSuperellipse(
-        edge,
+      canvas.drawPath(
+        Path()..addRSuperellipse(edge),
         Paint()
           ..shader = LinearGradient(
             begin: Alignment.topLeft,
@@ -570,8 +628,8 @@ class _GlassPainter {
       );
     }
     if (touch != null) {
-      canvas.drawRSuperellipse(
-        edge,
+      canvas.drawPath(
+        Path()..addRSuperellipse(edge),
         Paint()
           ..shader = ui.Gradient.radial(touch.place + offset, 82, [
             Color.fromRGBO(255, 255, 255, touch.strength),
@@ -579,8 +637,8 @@ class _GlassPainter {
           ]),
       );
     }
-    canvas.drawRSuperellipse(
-      shape.outline(offset, by: .5),
+    canvas.drawPath(
+      Path()..addRSuperellipse(shape.outline(offset, by: .5)),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = look.fill == null ? .85 : 1.2

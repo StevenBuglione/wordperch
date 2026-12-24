@@ -139,7 +139,7 @@ class _Shadow extends CustomPainter {
     if (parts.contains('t')) {
       final tone =
           (GlassTone.largeness(box.shortestSide) > .5 ? look.large : look.small)
-              .plain;
+              .plainOn(look.ground);
       final cover = (1 - tone.gain).clamp(.02, 1.0);
       final grey = (tone.body / cover).clamp(0.0, 1.0);
       canvas.drawRSuperellipse(

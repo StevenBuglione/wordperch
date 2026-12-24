@@ -33,7 +33,7 @@ CSSStyleDeclaration.prototype.setProperty = function(name, value, ...rest) {
   return put.call(this, name, String(value).includes('safe-area-inset-top') ? '62px' : value, ...rest);
 };
 </script>"""
-PAGE = """<!doctype html><meta charset=utf-8><title>Web glass</title><body style="margin:0;background:#333"><script>
+PAGE = """<!doctype html><meta charset=utf-8><title>Web glass</title><meta name=viewport content='width=device-width,initial-scale=1'><body style="margin:0;background:#333"><script>
 const asked = %s, wait = ms => new Promise(r => setTimeout(r, ms));
 const send = data => fetch('/report', {method: 'POST', body: JSON.stringify(data)});
 const card = () => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return 'none';

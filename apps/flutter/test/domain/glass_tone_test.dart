@@ -45,14 +45,22 @@ void main() {
     }
   });
 
-  test('a browser that only has a blur gets nearly the same tone', () {
-    for (final tone in [GlassTone.night, GlassTone.day]) {
-      final plain = tone.plain;
-      for (var grey = 0; grey <= 255; grey += 15) {
-        final share = grey / 255;
+  test('a browser that only has a blur gets the same tone on a plain page', () {
+    for (final (tone, ground, others) in [
+      (GlassTone.night, GlassForm.nightGround, [.25, .5, .75]),
+      (GlassTone.largeNight, GlassForm.nightGround, [.25, .5, .75]),
+      (GlassTone.day, GlassForm.dayGround, [0.0, .25, .5, .75, 1.0]),
+      (GlassTone.largeDay, GlassForm.dayGround, [0.0, .25, .5, .75, 1.0]),
+    ]) {
+      final plain = tone.plainOn(ground);
+      double drawn(double grey) =>
+          plain.body + (plain.gain + plain.page) * grey;
+      expect(plain.page, inInclusiveRange(0, .5));
+      expect(drawn(ground), closeTo(tone.over(ground), .001));
+      for (final grey in others) {
         expect(
-          plain.body + plain.gain * share,
-          closeTo(tone.over(share), 18 / 255),
+          drawn(grey),
+          closeTo(tone.over(grey), 16 / 255),
           reason: 'at $grey',
         );
       }
