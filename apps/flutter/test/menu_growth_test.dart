@@ -141,6 +141,22 @@ void main() {
     });
   });
 
+  testWidgets('one frame longer than the opening still brings the words', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.allBooks();
+      await tester.tap(
+        find.bySemanticsLabel(RegExp('^More filters')).hitTestable().first,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+      expect(find.text('Author').hitTestable(), findsOneWidget);
+      await tour.settle();
+    });
+  });
+
   testWidgets('the choices are built after a light frame', (tester) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
       await tour.allBooks();

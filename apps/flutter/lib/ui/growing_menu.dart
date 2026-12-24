@@ -283,8 +283,11 @@ class _GrowingMenuState extends State<GrowingMenu>
       _moves && _frame >= _fills && (_motion?.writes ?? true);
 
   void _turned(AnimationStatus status) {
-    if (status == AnimationStatus.completed && !_spoken) {
-      setState(() => _spoken = true);
+    if (status == AnimationStatus.completed && (!_spoken || _frame < _fills)) {
+      setState(() {
+        _frame = _fills;
+        _spoken = true;
+      });
     }
     _icon?.dispose();
     _icon = null;
