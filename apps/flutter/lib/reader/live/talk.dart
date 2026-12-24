@@ -44,6 +44,7 @@ typedef _Face = ({
   LivePhase phase,
   LiveProblem? problem,
   bool muted,
+  bool missed,
   LiveCaption? reader,
   LiveCaption? answer,
   int lines,
@@ -222,6 +223,8 @@ class LiveTalk extends ChangeNotifier
     return now!.status(w);
   }
 
+  String? stopped(ReaderStrings w) => lost ? talk?.stopped(w) : null;
+
   Future<void> findVoices() async {
     final found = await voiceDesk(desk.session);
     if (_closed || found == null) return;
@@ -365,6 +368,7 @@ class LiveTalk extends ChangeNotifier
       phase: shown.phase,
       problem: shown.problem,
       muted: shown.muted,
+      missed: shown.missed,
       reader: shown.reader,
       answer: shown.answer,
       lines: now.lines.length,
