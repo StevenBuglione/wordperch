@@ -36,14 +36,17 @@ SheetNote pageSheet(
 }) {
   final points = <SheetPoint>[];
   String? heading;
+  int? told;
   for (final block in blocks ?? page.blocks) {
     if (block.kind == LineKind.heading) {
       heading = block.text.trim();
       continue;
     }
     if (!_written(block)) continue;
-    final asked = block.kind == LineKind.prompt;
-    final chapter = block.chapter;
+    final question = block.kind == LineKind.prompt
+        ? block.text.trim()
+        : _field(block, 'cue');
+    final chapter = question == null ? block.chapter : null;
     points.add(
       SheetPoint(
         block.id,
@@ -52,12 +55,13 @@ SheetNote pageSheet(
           LineKind.passage => '“${block.text.trim()}”',
           _ => block.text.trim(),
         },
-        question: asked ? block.text.trim() : _field(block, 'cue'),
+        question: question,
         heading: _field(block, 'name') ?? (heading == '' ? null : heading),
-        place: chapter == null ? null : place?.call(chapter),
+        place: chapter == null || chapter == told ? null : place?.call(chapter),
       ),
     );
     heading = null;
+    told = chapter;
   }
   return SheetNote(id: page.id, title: page.title, points: points);
 }

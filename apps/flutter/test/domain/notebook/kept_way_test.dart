@@ -52,6 +52,25 @@ void main() {
     expect(besideSheet(read), [3], reason: 'the open question stays');
   });
 
+  test('neighbors from one chapter name it once', () {
+    Json from(String id, int chapter, {String? cue}) =>
+        block(id, id, fields: {'chapter': chapter, 'cue': ?cue});
+    final read = NotePage.fromJson(
+      page([
+        from('a', 1),
+        from('b', 1),
+        from('c', 2),
+        from('d', 2, cue: 'Why?'),
+        from('e', 2),
+      ]),
+    );
+    final sheet = pageSheet(read, place: (chapter) => '$chapter');
+    expect(
+      [for (final point in sheet.points) point.beside],
+      ['1', null, '2', 'Why?', '2'],
+    );
+  });
+
   test('a page is drawn the chosen way unless it has its own or no notes', () {
     SheetLayout? drawn(Json json) => drawnAs(NotePage.fromJson(json));
     expect(drawn(page(notes)), isNull);
