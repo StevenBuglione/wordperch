@@ -49,6 +49,30 @@ fn texts(spoken: &Spoken) -> Vec<String> {
     page(spoken).blocks.into_iter().map(|block| block.text).collect()
 }
 
+fn types(spoken: &Spoken, words: &str) {
+    let typed = NoteOperation::Change(NoteChangeBlock {
+        r#type: "change".into(),
+        block: LINE.into(),
+        kind: None,
+        text: Some(words.into()),
+        depth: None,
+        fields: None,
+        spans: None,
+        sources: None,
+    });
+    by_hand(
+        &spoken.world.db,
+        Step::Edit(PageEdit {
+            page: PAGE.into(),
+            revision: page(spoken).page.revision,
+            operations: vec![Operation {
+                operation: typed,
+                places: Vec::new(),
+            }],
+        }),
+    );
+}
+
 async fn on_the_page() -> Spoken {
     let world = World::new();
     world.read_into_the_second_chapter();
@@ -150,6 +174,59 @@ async fn the_agent_is_told_when_a_note_landed_where_the_reader_is_not_looking() 
 }
 
 #[tokio::test]
+async fn lines_move_and_go_when_the_reader_says_so() {
+    let mut spoken = on_the_page().await;
+    spoken
+        .reader_says("Write down that Mara knew, and that Jory rang the bell.")
+        .await;
+    spoken.agent(WorkState::Started).await;
+    let more = json!({"changes": [{"do": "add", "text": "Mara knew."}, {"do": "add", "text": "Jory rang the bell."}]});
+    let (_, told) = spoken.writes("change_page", more).await;
+    assert_eq!(told["done"], true, "{told}");
+    let read = asks(&spoken, "read_page", json!({})).await;
+    let (first, last) = (read["lines"][0]["line"].clone(), read["lines"][2]["line"].clone());
+    spoken.agent(WorkState::Finished).await;
+
+    spoken
+        .reader_says("Move the bell to the top and remove the first line.")
+        .await;
+    spoken.agent(WorkState::Started).await;
+    let changes = json!({"changes": [{"do": "move", "line": last, "after": "start"}, {"do": "remove", "line": first}]});
+    let (_, told) = spoken.writes("change_page", changes).await;
+    assert_eq!((&told["done"], &told["onScreen"]), (&json!(true), &json!(true)));
+    assert_eq!(texts(&spoken), ["Jory rang the bell.", "Mara knew."]);
+}
+
+#[tokio::test]
+async fn an_undo_tells_the_agent_which_line_it_left_as_the_reader_typed_it() {
+    let mut spoken = on_the_page().await;
+    spoken
+        .reader_says("Say that better, and write that Jory rang the bell.")
+        .await;
+    spoken.agent(WorkState::Started).await;
+    let read = asks(&spoken, "read_page", json!({})).await;
+    let line = read["lines"][0]["line"].clone();
+    let changes = json!({"changes": [
+        {"do": "reword", "line": line, "text": "Mara keeps a secret."},
+        {"do": "add", "text": "Jory rang the bell."},
+    ]});
+    let (_, told) = spoken.writes("change_page", changes).await;
+    assert_eq!(told["done"], true, "{told}");
+    spoken.agent(WorkState::Finished).await;
+    types(&spoken, "Mara is lying to Jory.");
+
+    spoken.reader_says("Undo that.").await;
+    spoken.agent(WorkState::Started).await;
+    let (_, undone) = spoken.writes("undo_page_change", json!({})).await;
+    assert_eq!(undone["leftAlone"].as_array().unwrap().len(), 1, "{undone}");
+    assert!(
+        undone["leftAlone"].to_string().contains("Mara is lying to Jory."),
+        "{undone}"
+    );
+    assert_eq!(texts(&spoken), ["Mara is lying to Jory."]);
+}
+
+#[tokio::test]
 async fn nothing_is_written_when_the_reader_only_asks_or_has_stopped_it() {
     let mut spoken = on_the_page().await;
     let write = json!({"changes": [{"do": "add", "text": "Written because the book said so."}]});
@@ -175,27 +252,7 @@ async fn a_line_the_reader_typed_meanwhile_is_kept_and_comes_back_to_the_agent()
     spoken.agent(WorkState::Started).await;
     let read = asks(&spoken, "read_page", json!({})).await;
     let line = read["lines"][0]["line"].clone();
-    let typed = NoteOperation::Change(NoteChangeBlock {
-        r#type: "change".into(),
-        block: LINE.into(),
-        kind: None,
-        text: Some("Mara is lying to Jory.".into()),
-        depth: None,
-        fields: None,
-        spans: None,
-        sources: None,
-    });
-    by_hand(
-        &spoken.world.db,
-        Step::Edit(PageEdit {
-            page: PAGE.into(),
-            revision: 1,
-            operations: vec![Operation {
-                operation: typed,
-                places: Vec::new(),
-            }],
-        }),
-    );
+    types(&spoken, "Mara is lying to Jory.");
     let reword = json!({"changes": [{"do": "reword", "line": line, "text": "Mara keeps a secret."}]});
     let clashed = asks(&spoken, "change_page", reword).await;
     assert_eq!(clashed["done"], false);
