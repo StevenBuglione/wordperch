@@ -60,6 +60,7 @@ class ReaderApplication extends StatefulWidget {
     this.style,
     this.signInCode,
     this.setupCode,
+    this.setupBegun = false,
     this.changeServer,
     this.perch,
     this.browser = kIsWeb,
@@ -73,7 +74,7 @@ class ReaderApplication extends StatefulWidget {
   final BrowserHistory? history;
   final DeviceStyle? style;
   final ValueChanged<Uri>? navigate;
-  final bool browser;
+  final bool browser, setupBegun;
   final VoidCallback? changeServer;
   @override
   State<ReaderApplication> createState() => _ReaderApplication();
@@ -341,10 +342,12 @@ class _ReaderApplication extends State<ReaderApplication> {
                         s.reader == null &&
                         s.entrance?.admin != true)) {
                   routes.root(ReaderLocation.setup);
+                  perch.step = null;
                   return SetupPage(
                     access,
                     reading: s.reader != null,
                     code: generation == 0 ? widget.setupCode : null,
+                    begun: generation == 0 && widget.setupBegun,
                     changeServer: widget.changeServer,
                     later: postponeSetup,
                     done: reset,

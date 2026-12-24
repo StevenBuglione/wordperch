@@ -28,12 +28,14 @@ class PhoneSetup extends StatefulWidget {
     required this.openAdmin,
     this.later,
     this.changeServer,
+    this.begun = false,
     super.key,
   });
   final SetupSession session;
   final ValueChanged<ReaderIdentity?> done;
   final VoidCallback openAdmin;
   final VoidCallback? later, changeServer;
+  final bool begun;
   @override
   State<PhoneSetup> createState() => _PhoneSetupState();
 }
@@ -45,7 +47,7 @@ class _PhoneSetupState extends State<PhoneSetup> {
   @override
   void initState() {
     super.initState();
-    if (session.code != null) view = _View.owner;
+    if (widget.begun || session.code != null) view = _View.owner;
   }
 
   void show(_View next) {

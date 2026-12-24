@@ -42,6 +42,7 @@ import UIKit
   private var playback: PlaybackBridge?
   private var music: MusicBridge?
   private var shelf: LibraryShelf?
+  private var scanner: CodeScanner?
 
   override func application(
     _ application: UIApplication,
@@ -83,6 +84,7 @@ import UIKit
     playback = PlaybackBridge(engineBridge.applicationRegistrar.messenger())
     music = MusicBridge(engineBridge.applicationRegistrar.messenger())
     shelf = LibraryShelf(engineBridge.applicationRegistrar.messenger())
+    scanner = CodeScanner(engineBridge.applicationRegistrar)
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let channel = FlutterMethodChannel(
       name: "wordperch/installation",

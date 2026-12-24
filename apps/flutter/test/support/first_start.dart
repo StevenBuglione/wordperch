@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
 import 'package:wordperch_playground/data/native_session.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
+import 'package:wordperch_playground/native/code_scanner.dart';
 import 'package:wordperch_playground/native/installation.dart';
 import 'package:wordperch_playground/native_main.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
@@ -32,11 +33,43 @@ class SampleVault implements CookieVault {
   }
 }
 
+class SampleScanner implements CodeScanner {
+  bool present = true;
+  CameraAccess access = CameraAccess.ready;
+  ValueChanged<SeenCode>? _seen;
+  int started = 0, stopped = 0, settings = 0;
+  bool get running => _seen != null;
+
+  @override
+  Future<bool> available() async => present;
+  @override
+  Future<CameraAccess> start(ValueChanged<SeenCode> seen) async {
+    started++;
+    if (access == CameraAccess.ready) _seen = seen;
+    return access;
+  }
+
+  @override
+  Future<void> stop() async {
+    stopped++;
+    _seen = null;
+  }
+
+  @override
+  Future<void> openSettings() async => settings++;
+  @override
+  Widget picture() => const ColoredBox(color: Color(0xff4a3a2c));
+
+  void show(String text) =>
+      _seen!(SeenCode(text, const Rect.fromLTWH(.25, .35, .5, .23)));
+}
+
 class FirstStart {
-  FirstStart._(this.tester, this.vault, this.storage);
+  FirstStart._(this.tester, this.vault, this.storage, this.scanner);
   final WidgetTester tester;
   final SampleVault vault;
   final DeviceStorage storage;
+  final SampleScanner scanner;
   final asked = <Uri>[];
   final library = StudioLibrary('owner', signedOut: true);
   Map<String, Object> replies = {
@@ -53,6 +86,7 @@ class FirstStart {
     Uri? remembered,
     bool still = false,
     bool locked = false,
+    SampleScanner? scanner,
     Size screen = const Size(393, 852),
   }) async {
     const insets = FakeViewPadding(top: 59, bottom: 34);
@@ -89,12 +123,18 @@ class FirstStart {
       ...settings,
     });
     await storage.isolate(() async {
-      final start = FirstStart._(tester, vault, storage);
+      final start = FirstStart._(
+        tester,
+        vault,
+        storage,
+        scanner ?? SampleScanner(),
+      );
       await tester.pumpWidget(
         NativeReader(
           style: DeviceStyle(await ReadingSettings.open(null)),
           installations: Installations(vault, channel: channel),
           transport: () => MockClient(start._answer),
+          scanner: start.scanner,
         ),
       );
       await start.frames(3);

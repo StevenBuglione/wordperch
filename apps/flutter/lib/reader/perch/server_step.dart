@@ -21,6 +21,8 @@ class PerchServerStep extends StatelessWidget {
     required this.connect,
     required this.retry,
     this.edited,
+    this.scan,
+    this.focus,
     this.problem,
     super.key,
   });
@@ -29,7 +31,8 @@ class PerchServerStep extends StatelessWidget {
   final bool busy, locked;
   final String? problem;
   final VoidCallback connect, retry;
-  final VoidCallback? edited;
+  final VoidCallback? edited, scan;
+  final FocusNode? focus;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +49,7 @@ class PerchServerStep extends StatelessWidget {
             PerchField(
               director: director,
               controller: server,
+              focusNode: focus,
               label: w.settingsServerAddress,
               enabled: !busy && !locked,
               keyboard: TextInputType.url,
@@ -67,6 +71,18 @@ class PerchServerStep extends StatelessWidget {
                 ? retry
                 : connect,
           ),
+          if (scan case final open? when !locked) ...[
+            gap(10),
+            PerchButton(
+              w.perchScan,
+              busy ? null : open,
+              main: false,
+              icon: CustomPaint(
+                size: const Size.square(22),
+                painter: PerchScanMark(perchPalette(context).ink),
+              ),
+            ),
+          ],
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
             child: PerchMessage(
@@ -79,6 +95,55 @@ class PerchServerStep extends StatelessWidget {
       foot: PerchFoot([PerchLink(w.perchWhere, () => _explain(context))]),
     );
   }
+}
+
+class PerchScanMark extends CustomPainter {
+  const PerchScanMark(this.ink);
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 24);
+    const round = Radius.circular(2.5);
+    final frame = Path()
+      ..moveTo(3, 8)
+      ..lineTo(3, 5.5)
+      ..arcToPoint(const Offset(5.5, 3), radius: round)
+      ..lineTo(8, 3)
+      ..moveTo(16, 3)
+      ..lineTo(18.5, 3)
+      ..arcToPoint(const Offset(21, 5.5), radius: round)
+      ..lineTo(21, 8)
+      ..moveTo(21, 16)
+      ..lineTo(21, 18.5)
+      ..arcToPoint(const Offset(18.5, 21), radius: round)
+      ..lineTo(16, 21)
+      ..moveTo(8, 21)
+      ..lineTo(5.5, 21)
+      ..arcToPoint(const Offset(3, 18.5), radius: round)
+      ..lineTo(3, 16);
+    final brush = Paint()..color = ink;
+    canvas.drawPath(
+      frame,
+      Paint()
+        ..color = ink
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    for (final (x, y, side) in const [
+      (8.0, 8.0, 3.0),
+      (13.5, 8.0, 2.5),
+      (8.0, 13.5, 2.5),
+      (14.0, 14.0, 2.0),
+    ]) {
+      canvas.drawRect(Rect.fromLTWH(x, y, side, side), brush);
+    }
+  }
+
+  @override
+  bool shouldRepaint(PerchScanMark oldDelegate) => oldDelegate.ink != ink;
 }
 
 Future<void> _explain(BuildContext context) => showReaderSheet<void>(

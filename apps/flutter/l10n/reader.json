@@ -5511,21 +5511,93 @@
     "en": "Runs on %1$s’s program, version %2$s",
     "es": "Funciona con el programa de %1$s, versión %2$s"
   },
-  "perchPicture": {
-    "en": "A white bird standing on an open golden book",
-    "es": "Un pájaro blanco posado sobre un libro dorado abierto"
-  },
-  "perchServerButton": {
-    "en": "%1$s, your server",
-    "es": "%1$s, tu servidor"
+  "perchConnect": {
+    "en": "Connect",
+    "es": "Conectar"
   },
   "perchDifferentServer": {
     "en": "Use a different server",
     "es": "Usar otro servidor"
   },
-  "perchConnect": {
-    "en": "Connect",
-    "es": "Conectar"
+  "perchFreshBegin": {
+    "en": "Set up this server",
+    "es": "Configurar este servidor"
+  },
+  "perchFreshBooks": {
+    "en": "Add your books",
+    "es": "Añade tus libros"
+  },
+  "perchFreshPeople": {
+    "en": "Invite people",
+    "es": "Invita a otras personas"
+  },
+  "perchFreshTitle": {
+    "en": "This server is new. Let’s set it up.",
+    "es": "Este servidor es nuevo. Vamos a configurarlo."
+  },
+  "perchFreshWait": {
+    "en": "Can wait",
+    "es": "Puede esperar"
+  },
+  "perchPicture": {
+    "en": "A white bird standing on an open golden book",
+    "es": "Un pájaro blanco posado sobre un libro dorado abierto"
+  },
+  "perchScan": {
+    "en": "Scan QR code",
+    "es": "Escanear código QR"
+  },
+  "perchScanAim": {
+    "en": "Point your camera at the code your WordPerch server shows.",
+    "es": "Apunta la cámara al código que muestra tu servidor de WordPerch."
+  },
+  "perchScanChecking": {
+    "en": "Checking the code…",
+    "es": "Comprobando el código…"
+  },
+  "perchScanFound": {
+    "en": "Found %1$s",
+    "es": "Encontramos %1$s"
+  },
+  "perchScanFoundInvitation": {
+    "en": "Found your invitation",
+    "es": "Encontramos tu invitación"
+  },
+  "perchScanFoundNew": {
+    "en": "Found a new server",
+    "es": "Encontramos un servidor nuevo"
+  },
+  "perchScanFoundServer": {
+    "en": "Found your server",
+    "es": "Encontramos tu servidor"
+  },
+  "perchScanMissing": {
+    "en": "The camera isn’t available right now. Try again, or enter the address instead.",
+    "es": "La cámara no está disponible en este momento. Inténtalo de nuevo o escribe la dirección."
+  },
+  "perchScanPlain": {
+    "en": "This code’s address isn’t secure. WordPerch needs one that starts with https://.",
+    "es": "La dirección de este código no es segura. WordPerch necesita una que empiece por https://."
+  },
+  "perchScanRefused": {
+    "en": "WordPerch can’t use the camera. Allow it in Settings, or enter the address instead.",
+    "es": "WordPerch no puede usar la cámara. Permítelo en Ajustes o escribe la dirección."
+  },
+  "perchScanSettings": {
+    "en": "Open Settings",
+    "es": "Abrir Ajustes"
+  },
+  "perchScanTyped": {
+    "en": "Enter the address instead",
+    "es": "Escribir la dirección"
+  },
+  "perchScanWrong": {
+    "en": "This code can’t add a server. Look for the one WordPerch shows.",
+    "es": "Este código no sirve para añadir un servidor. Busca el que muestra WordPerch."
+  },
+  "perchServerButton": {
+    "en": "%1$s, your server",
+    "es": "%1$s, tu servidor"
   },
   "perchServerHint": {
     "en": "The address you use to open WordPerch in a browser. An invitation link works too.",

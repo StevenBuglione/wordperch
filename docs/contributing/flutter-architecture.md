@@ -74,6 +74,8 @@ On a phone, connecting to a server and signing in are one page in `lib/reader/pe
 - `OpeningOrder` in `lib/domain` decides which opening is next. The first on a device is always the first in the list. The rest are shuffled and none repeats until all have been seen. The device keeps only that order, under `signIn.openings`. A new saved key must also be added to the allow lists in `MainActivity.java` and `AppDelegate.swift`, or the apps can't read any of their settings.
 - Drawing stops in the background and behind another page, and drops to about 30 frames a second once the opening is over. Reduce Motion shows the finished page and doesn't use up an opening.
 - Signing in never waits for the picture. `PerchFarewell` draws the letters over Home without taking touches.
+- **Scan QR code** reads the links WordPerch already makes: the reader's address, `/reader/#/setup?code=…` and `/reader/#/join?invite=…`. `scannedCode` in `lib/native/installation.dart` accepts those and nothing else, over https only. The app then asks that server for its state, so a code never carries it. A new server gets its own step before anything is remembered or created.
+- The iPhone camera is `CodeScanner.swift`, which uses AVFoundation and looks for QR codes only. It runs from the tap on the button until a code is found, the page closes or the app leaves the screen. Other devices report no scanner and hide the button. The iPhone simulator has no camera: start the app with `WORDPERCH_SCAN` set to a link, and the scanner finds that link after two seconds. Device builds leave this out.
 
 ## Screen readers behind a sheet
 

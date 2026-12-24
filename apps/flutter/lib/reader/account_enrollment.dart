@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +8,8 @@ import '../data/access.dart';
 import '../data/api.dart';
 import '../data/wordperch_accounts.dart';
 import '../domain/account_rules.dart';
+import '../ui/tones.dart';
+import '../ui/typography.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'password_field.dart';
@@ -196,6 +199,15 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
             ),
           ], footer: w.setupPhonePasswordRule),
         ),
+        if (widget.kind == EnrollmentKind.invitation && !kIsWeb)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(
+              serverPlace(widget.access.api.server),
+              textAlign: TextAlign.center,
+              style: type(13, color: Tones.of(context).secondary),
+            ),
+          ),
       ],
     );
   }

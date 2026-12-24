@@ -30,12 +30,13 @@ class SetupPage extends StatefulWidget {
     this.later,
     this.changeServer,
     this.code,
+    this.begun = false,
     super.key,
   });
   final VoidCallback? later, changeServer;
   final String? code;
   final Access access;
-  final bool reading;
+  final bool reading, begun;
   final ValueChanged<ReaderIdentity?> done;
   final VoidCallback openAdmin;
   final VoidCallback? onCancelRecovery;
@@ -76,6 +77,7 @@ class _SetupPageState extends State<SetupPage> {
             listenable: state,
             builder: (_, _) => PhoneSetup(
               state,
+              begun: widget.begun,
               done: widget.done,
               later: widget.later,
               openAdmin: widget.openAdmin,

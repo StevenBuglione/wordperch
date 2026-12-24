@@ -29,6 +29,8 @@
 		C7A3210120A3CE154C8A11CF /* BiometricsBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A3210120A3CE154C8A11CE /* BiometricsBridge.swift */; };
 		C7A3210120A3CE154C8A12CF /* DiagnosticsBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A3210120A3CE154C8A12CE /* DiagnosticsBridge.swift */; };
 		C7A3210220A3CE154C8A11CF /* LockBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A3210220A3CE154C8A11CE /* LockBridge.swift */; };
+		C7A3210520A3CE154C8A11CF /* CodeScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A3210520A3CE154C8A11CE /* CodeScanner.swift */; };
+		C7A3210620A3CE154C8A11CF /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = C7A3210620A3CE154C8A11CE /* InfoPlist.strings */; };
 		DBBA3ED220A3CE154C8A11CF /* AlertBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBBA3ED220A3CE154C8A11CE /* AlertBridge.swift */; };
 		E92535C120A3CE154C8A11CF /* VoiceBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E92535C120A3CE154C8A11CE /* VoiceBridge.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
@@ -87,6 +89,9 @@
 		C7A3210120A3CE154C8A11CE /* BiometricsBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BiometricsBridge.swift; sourceTree = "<group>"; };
 		C7A3210120A3CE154C8A12CE /* DiagnosticsBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DiagnosticsBridge.swift; sourceTree = "<group>"; };
 		C7A3210220A3CE154C8A11CE /* LockBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LockBridge.swift; sourceTree = "<group>"; };
+		C7A3210520A3CE154C8A11CE /* CodeScanner.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CodeScanner.swift; sourceTree = "<group>"; };
+		C7A3210620A3CE154C8A12CE /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		C7A3210620A3CE154C8A13CE /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		DBBA3ED220A3CE154C8A11CE /* AlertBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AlertBridge.swift; sourceTree = "<group>"; };
 		E92535C120A3CE154C8A11CE /* VoiceBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VoiceBridge.swift; sourceTree = "<group>"; };
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
@@ -180,6 +185,8 @@
 				C7A3210120A3CE154C8A11CE /* BiometricsBridge.swift */,
 				C7A3210120A3CE154C8A12CE /* DiagnosticsBridge.swift */,
 				C7A3210220A3CE154C8A11CE /* LockBridge.swift */,
+				C7A3210520A3CE154C8A11CE /* CodeScanner.swift */,
+				C7A3210620A3CE154C8A11CE /* InfoPlist.strings */,
 				DBBA3ED220A3CE154C8A11CE /* AlertBridge.swift */,
 				E92535C120A3CE154C8A11CE /* VoiceBridge.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
@@ -258,6 +265,7 @@
 			knownRegions = (
 				en,
 				Base,
+				es,
 			);
 			mainGroup = 97C146E51CF9000F007C117D;
 			packageReferences = (
@@ -286,6 +294,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */,
+				C7A3210620A3CE154C8A11CF /* InfoPlist.strings in Resources */,
 				5E1D7A2B90C44F6A8B3D0103 /* PrivacyInfo.xcprivacy in Resources */,
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
@@ -360,6 +369,7 @@
 				C7A3210120A3CE154C8A11CF /* BiometricsBridge.swift in Sources */,
 				C7A3210120A3CE154C8A12CF /* DiagnosticsBridge.swift in Sources */,
 				C7A3210220A3CE154C8A11CF /* LockBridge.swift in Sources */,
+				C7A3210520A3CE154C8A11CF /* CodeScanner.swift in Sources */,
 				DBBA3ED220A3CE154C8A11CF /* AlertBridge.swift in Sources */,
 				E92535C120A3CE154C8A11CF /* VoiceBridge.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
@@ -392,6 +402,15 @@
 				97C147001CF9000F007C117D /* Base */,
 			);
 			name = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+		C7A3210620A3CE154C8A11CE /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				C7A3210620A3CE154C8A12CE /* en */,
+				C7A3210620A3CE154C8A13CE /* es */,
+			);
+			name = InfoPlist.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */

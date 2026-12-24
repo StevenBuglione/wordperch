@@ -140,23 +140,27 @@ class PerchDirector extends ChangeNotifier {
     notifyListeners();
   }
 
-  void typed([String? letter]) {
-    if (still) return;
-    final known = letter?.toLowerCase();
+  void typed([String? letter]) => flurry([letter]);
+
+  void flurry(Iterable<String?> letters, {double every = 0}) {
+    if (still || !onStage) return;
     sparks = [
       ...sparks,
-      Spark(
-        known != null && Glyphs.knows(known)
-            ? known
-            : Glyphs.at(_random.nextInt(perchText.length)),
-        clock,
-        (_random.nextDouble() - .5) * 210,
-        _random.nextDouble() * 6,
-        (_random.nextDouble() - .5) * 2,
-      ),
+      for (final (i, letter) in letters.indexed)
+        _spark(letter?.toLowerCase(), clock + i * every),
     ];
     notifyListeners();
   }
+
+  Spark _spark(String? letter, double born) => Spark(
+    letter != null && Glyphs.knows(letter)
+        ? letter
+        : Glyphs.at(_random.nextInt(perchText.length)),
+    born,
+    (_random.nextDouble() - .5) * 210,
+    _random.nextDouble() * 6,
+    (_random.nextDouble() - .5) * 2,
+  );
 
   void refuse() {
     finish();

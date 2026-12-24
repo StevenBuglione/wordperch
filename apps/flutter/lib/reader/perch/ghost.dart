@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/setup_plan.dart';
 import '../../ui/surfaces.dart';
 import '../../ui/typography.dart';
 import '../i18n/language.dart';
 import 'director.dart';
+import 'fresh_step.dart';
 import 'page.dart';
 import 'pieces.dart';
 
@@ -29,7 +31,11 @@ class PerchGhost extends StatelessWidget {
             child: PerchMessage(w.perchServerHint),
           ),
         ],
-        PerchStep.fresh => const [],
+        PerchStep.fresh => [
+          const PerchParts(SetupPlan.fresh),
+          gap(14),
+          PerchButton(w.perchFreshBegin, null),
+        ],
         PerchStep.account => [
           PerchGroup([
             PerchFieldFace(w.settingsUsername, director.reader),
@@ -54,9 +60,11 @@ class PerchWaiting extends StatelessWidget {
       director,
       step: step,
       title: context.words.setupConnecting,
-      subtitle: PerchSubtitle(
-        step == PerchStep.server ? context.words.setupConnectTitle : '',
-      ),
+      subtitle: PerchSubtitle(switch (step) {
+        PerchStep.server => context.words.setupConnectTitle,
+        PerchStep.fresh => context.words.perchFreshTitle,
+        PerchStep.account => '',
+      }),
       form: ExcludeFocus(
         child: IgnorePointer(child: PerchGhost(step, director)),
       ),

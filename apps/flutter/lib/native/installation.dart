@@ -84,6 +84,58 @@ Destination enteredDestination(
   );
 }
 
+typedef ScannedCode = ({Destination? destination, bool insecure});
+
+const _longestCode = 2048;
+
+ScannedCode scannedCode(String text, {required Installations installations}) {
+  const refused = (destination: null, insecure: false);
+  final input = text.trim();
+  if (input.isEmpty ||
+      input.length > _longestCode ||
+      RegExp(r'[^\x21-\x7e]|[@%\\]').hasMatch(input)) {
+    return refused;
+  }
+  final uri = Uri.tryParse(input);
+  if (uri == null ||
+      uri.host.isEmpty ||
+      uri.hasQuery ||
+      !const {'http', 'https'}.contains(uri.scheme) ||
+      !RegExp(r'/reader/?$').hasMatch(uri.path)) {
+    return refused;
+  }
+  if (uri.scheme == 'http') return (destination: null, insecure: true);
+  final route = Uri.tryParse(uri.fragment);
+  if (route == null ||
+      route.hasScheme ||
+      route.hasAuthority ||
+      route.hasFragment ||
+      uri.fragment.isNotEmpty && !uri.fragment.startsWith('/')) {
+    return refused;
+  }
+  final asked = route.queryParametersAll;
+  if (route.hasQuery) {
+    final expected = switch (route.path) {
+      '/setup' => 'code',
+      '/join' => 'invite',
+      _ => null,
+    };
+    if (asked.length != 1 || asked[expected]?.length != 1) return refused;
+  }
+  try {
+    return (
+      destination: enteredDestination(
+        route.hasQuery ? input : uri.removeFragment().toString(),
+        tv: false,
+        installations: installations,
+      ),
+      insecure: false,
+    );
+  } on FormatException {
+    return refused;
+  }
+}
+
 Uri enteredServer(
   String input, {
   bool allowLoopback = false,
@@ -144,21 +196,23 @@ Future<String?> serverNamed(Uri address, http.Client transport) async {
   }
 }
 
-Future<String?> setupLink(Uri address, http.Client transport) async {
+enum ServerState { fresh, unfinished, ready }
+
+Future<ServerState> serverState(Uri address, http.Client transport) async {
   final probe = Api(address, client: transport);
   try {
     final state = (await probe.get(Operation.setupStatus))['state'];
-    if (state != 'owner_exists' && state != 'claim_required') {
+    if (state == 'claim_required') return ServerState.fresh;
+    if (state != 'owner_exists') {
       throw const ApiFailure(502, 'invalid_response');
     }
-    if (state == 'owner_exists') {
-      final caps = await probe.get(Operation.capabilities);
-      if (caps['apiMajor'] != 2 || caps['libraryConfigured'] is! bool) {
-        throw const ApiFailure(502, 'invalid_response');
-      }
-      if (caps['libraryConfigured'] == true) return null;
+    final caps = await probe.get(Operation.capabilities);
+    if (caps['apiMajor'] != 2 || caps['libraryConfigured'] is! bool) {
+      throw const ApiFailure(502, 'invalid_response');
     }
-    return readerLink(probe, fragment: '/setup').toString();
+    return caps['libraryConfigured'] == true
+        ? ServerState.ready
+        : ServerState.unfinished;
   } finally {
     probe.close();
   }
