@@ -33,7 +33,8 @@ fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
             .push(r.get(3)?);
     }
     let mut query = db.prepare_cached(
-        "SELECT c.work_id, b.title, b.isbn, b.connection_id, b.upstream_series,b.upstream_chapter FROM catalog_book b JOIN library_copy c ON c.id=b.copy_id ORDER BY b.rowid",
+        "SELECT c.work_id, b.title, b.isbn, b.connection_id, b.upstream_series,b.upstream_chapter FROM catalog_book b JOIN library_copy c ON c.id=b.copy_id
+         WHERE NOT EXISTS (SELECT 1 FROM private_copy p WHERE p.id=c.id) ORDER BY b.rowid",
     )?;
     let rows = query.query_map([], |r| {
         let key: (String, String, String) = (r.get(3)?, r.get(4)?, r.get(5)?);
@@ -129,7 +130,8 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
 fn same_files(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
     let mut query = db.prepare_cached(
         "SELECT DISTINCT a.series_id, b.series_id FROM reading_edition a JOIN reading_edition b
-         ON b.source_sha256=a.source_sha256 AND b.text_version=a.text_version AND b.series_id>a.series_id",
+         ON b.source_sha256=a.source_sha256 AND b.text_version=a.text_version AND b.series_id>a.series_id
+         WHERE NOT EXISTS (SELECT 1 FROM private_copy p WHERE p.work_id IN (a.series_id,b.series_id))",
     )?;
     query
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
@@ -138,7 +140,8 @@ fn same_files(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
 
 fn decided(db: &Connection, book: &dyn Fn(&str) -> MatchBook) -> rusqlite::Result<Vec<Decision>> {
     let mut query = db.prepare_cached(
-        "SELECT work_a, work_b, decision, decided_by, decided_at FROM work_link_decision ORDER BY decided_at DESC",
+        "SELECT work_a, work_b, decision, decided_by, decided_at FROM work_link_decision
+         WHERE NOT EXISTS (SELECT 1 FROM private_copy p WHERE p.work_id IN (work_a,work_b)) ORDER BY decided_at DESC",
     )?;
     let rows = query.query_map([], |r| {
         let (a, b): (String, String) = (r.get(0)?, r.get(1)?);
@@ -160,7 +163,8 @@ fn auto_links(
 ) -> rusqlite::Result<Vec<AutoLink>> {
     let mut query = db.prepare_cached(
         "SELECT b.book_id, c.id, c.connection_id, c.link, c.linked_at, b.title FROM library_copy c
-         JOIN catalog_book b ON b.copy_id=c.id WHERE c.link IN ('identifier', 'hash') ORDER BY c.linked_at DESC",
+         JOIN catalog_book b ON b.copy_id=c.id WHERE c.link IN ('identifier', 'hash')
+         AND NOT EXISTS (SELECT 1 FROM private_copy p WHERE p.id=c.id) ORDER BY c.linked_at DESC",
     )?;
     let rows = query.query_map([], |r| {
         let (work, connection): (String, String) = (r.get(0)?, r.get(2)?);

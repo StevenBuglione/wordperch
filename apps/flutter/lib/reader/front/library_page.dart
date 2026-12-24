@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/api.dart';
+import '../../data/arrival.dart';
 import '../../data/browse.dart';
+import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../../ui/eased_text.dart';
 import '../../ui/glass_menu.dart';
@@ -15,7 +18,9 @@ import '../collections/shelf_index.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_grid.dart';
+import '../library_notice.dart';
 import '../library_session.dart';
+import '../looks_again.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../search_groups.dart';
@@ -46,7 +51,7 @@ class FrontLibrary extends StatefulWidget {
 }
 
 class _FrontLibraryState extends State<FrontLibrary> {
-  String sort = 'added';
+  String sort = 'added', shown = 'added';
   bool listed = false;
   LibraryShelf? shelf;
   Object? problem;
@@ -66,19 +71,63 @@ class _FrontLibraryState extends State<FrontLibrary> {
   }
 
   Future<void> _load() async {
-    final current = ++request;
+    final current = ++request, order = sort;
     try {
-      final found = await LibraryShelf.load(widget.session, sort);
+      final found = await LibraryShelf.load(
+        widget.session,
+        order,
+        early: (found) {
+          if (!mounted || current != request || shelf != null) return;
+          setState(() => _show(found, order));
+        },
+      );
       if (!mounted || current != request) return;
-      setState(() {
-        shelf = found;
-        problem = null;
-      });
+      setState(() => _show(found, order));
     } on Object catch (error) {
       if (!mounted || current != request) return;
       setState(() => problem = error);
     }
   }
+
+  void _show(LibraryShelf found, String order) {
+    problem = null;
+    final known = shelf;
+    final shrinks =
+        known != null &&
+        known.away == null &&
+        !known.partial &&
+        order == shown &&
+        found.arriving != null &&
+        found.total < known.total;
+    shelf = shrinks ? known.waitingFor(found.arriving) : found;
+    shown = order;
+  }
+
+  Future<void> _look() async {
+    final known = shelf;
+    if (known == null || known.away != null) return _load();
+    final ShelfPage page;
+    try {
+      page = await widget.session.catalog.page(sort: sort);
+    } on Object catch (_) {
+      return;
+    }
+    if (!mounted || shelf != known) return;
+    if (page.arriving == null || LibraryShelf.count(page) > known.total) {
+      return _load();
+    }
+    setState(() => shelf = known.waitingFor(page.arriving));
+  }
+
+  Arrival? get _arriving => switch (shelf) {
+    LibraryShelf(:final arriving?) => arriving,
+    LibraryShelf(:final away?) => _silence(away),
+    null => _silence(problem),
+    _ => null,
+  };
+
+  static Arrival? _silence(Object? problem) =>
+      problem is ApiFailure && problem.libraryAway ? Arrival.slow : null;
 
   void _arrange(String choice) {
     switch (choice) {
@@ -148,8 +197,13 @@ class _FrontLibraryState extends State<FrontLibrary> {
       ),
   ];
 
-  List<Widget> _away(LibraryShelf shelf, Object problem) => [
+  List<Widget> get _above => [
     gap(10),
+    if (widget.above case final card?) ...[card, gap(12)],
+  ];
+
+  List<Widget> _away(LibraryShelf shelf, Object problem) => [
+    ..._above,
     Notice(humanError(problem), retry: _load),
     gap(28),
     FrontHeading(context.words.libraryOnThisPhone),
@@ -158,14 +212,26 @@ class _FrontLibraryState extends State<FrontLibrary> {
 
   List<Widget> _sections(LibraryShelf shelf) {
     final words = context.words;
-    if (shelf.total == 0) return [EmptyShelf(widget.session, add: widget.add)];
+    if (shelf.total == 0) {
+      return [
+        if (widget.above == null)
+          EmptyShelf(widget.session, add: widget.add, arriving: shelf.arriving)
+        else
+          ..._above,
+        if (widget.above != null)
+          if (shelf.arriving case final late?) LateLine(late),
+      ];
+    }
     if (shelf.away case final problem?) return _away(shelf, problem);
     final count = grouped(context, shelf.total);
     return [
-      gap(10),
-      if (widget.above case final card?) ...[card, gap(12)],
+      ..._above,
+      if (shelf.arriving case final late?) LateLine(late),
       if (!shelf.isSmall) ...[
-        ShelfTiles(widget.session, shelf.tiles, _browse),
+        if (shelf.partial)
+          const _Waiting()
+        else
+          ShelfTiles(widget.session, shelf.tiles, _browse),
         if (shelf.series.isNotEmpty) ...[
           gap(42),
           SeriesPiles(
@@ -225,23 +291,49 @@ class _FrontLibraryState extends State<FrontLibrary> {
     final whole = found != null && found.total > 0 && found.away == null;
     final body = switch (found) {
       final shelf? => _sections(shelf),
+      null when _arriving != null => [
+        EmptyShelf(widget.session, arriving: _arriving),
+      ],
       null when problem != null => [
         Padding(
           padding: const EdgeInsets.only(top: 140),
           child: Notice(humanError(problem!), retry: _load),
         ),
       ],
-      null => const [SizedBox(height: 10), _Waiting()],
+      null => [
+        gap(10),
+        const _Waiting(),
+        gap(28),
+        LateWords(
+          Center(
+            child: text(
+              context.words.libraryLoadingBooks,
+              PhoneText.second.size,
+              color: quiet(context),
+              tracking: -.2,
+            ),
+          ),
+        ),
+      ],
     };
+    return LooksAgain(
+      arriving: widget.session.offline ? null : _arriving,
+      shown: found?.total,
+      look: _look,
+      child: _page(body, found, whole: whole),
+    );
+  }
+
+  Widget _page(List<Widget> body, LibraryShelf? found, {required bool whole}) {
     return ReachTop(
       heading: _LibraryTop(
-        add: whole ? widget.add : null,
+        add: whole || widget.above != null ? widget.add : null,
         sort: whole
             ? _Arrange(
                 sort,
                 _arrange,
                 listed: listed,
-                collections: found.collections.isEmpty,
+                collections: found!.collections.isEmpty,
               )
             : null,
       ),

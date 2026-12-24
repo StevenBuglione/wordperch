@@ -1,0 +1,775 @@
+#!/usr/bin/env python3
+"""WordPerch's phone screens on an Android emulator of your own, on whichever machine has room.
+
+    tools/dev/look build                 # this worktree's app, on a builder
+    tools/dev/look start                 # a phone with the iPhone's size and safe areas
+    tools/dev/look open                  # installs the app, signs in on a sample library, opens Home
+    tools/dev/look shot home.png
+    tools/dev/look stop
+
+Machines come from the private inventory that tools/dev/remote reads. See docs/contributing/phone-screens.md for every
+command, for setting up a machine, and for what an Android picture can and can't tell you about an iPhone.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import contextlib
+import fcntl
+import functools
+import importlib.machinery
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shlex
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+import tomllib
+from xml.etree import ElementTree
+
+TOOLS = Path(__file__).resolve().parent
+INVENTORY = Path(os.environ.get("WORDPERCH_MACHINES", Path.home() / ".config/wordperch/machines.toml"))
+APP, ACTIVITY = "com.wordperch.app.preview", "com.wordperch.app.MainActivity"
+SCALE, IDLE = 3, 20 * 60
+PHONE_GB = 4
+# Above this load for each processor, a machine is taken only when no calmer one has a place.
+CALM = 1.2
+
+
+def say(*words):
+    print(*words, file=sys.stderr, flush=True)
+
+
+def worktree():
+    found = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if found.returncode:
+        sys.exit("look: run this inside a WordPerch worktree, or give --name.")
+    return Path(found.stdout.strip())
+
+
+def here_or_nothing():
+    found = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    return found.stdout.strip()
+
+
+def inventory():
+    if not INVENTORY.is_file():
+        sys.exit(f"look: no inventory at {INVENTORY}. See tools/dev/machines.example.toml.")
+    return tomllib.loads(INVENTORY.read_text()).get("machines", {})
+
+
+@functools.cache
+def home():
+    """The folder with the phones, apps, sample library and state. It stays outside Git, on a disk with room."""
+    if chosen := os.environ.get("WORDPERCH_PHONES"):
+        return Path(chosen).expanduser().resolve()
+    for machine in inventory().values():
+        if machine.get("local") and machine.get("dir"):
+            return Path(machine["dir"]).expanduser() / "look"
+    sys.exit("look: set WORDPERCH_PHONES to the folder with the phones, or list this computer in the inventory (local = true).")
+
+
+@functools.cache
+def machines():
+    """The machines that run phones, best first: phones.toml in the phones folder, with names from the inventory."""
+    file = home() / "phones.toml"
+    if not file.is_file():
+        sys.exit(f"look: no {file}. docs/contributing/phone-screens.md says what goes in it.")
+    known, found = inventory(), []
+    for name, own in tomllib.loads(file.read_text()).items():
+        listed = known.get(name) or sys.exit(f"look: {file} names {name}, which isn't in {INVENTORY}.")
+        if "no-dev" in listed.get("roles", []):
+            sys.exit(f"look: {name} is marked no-dev. Phones never run there.")
+        local = bool(listed.get("local"))
+        found.append(dict(name=name, phones=own.get("phones", 1), leave=own.get("leave_gb", 8), port=own["port"],
+                          folder=str(home() / "device") if local else own["folder"], ssh=None if local else listed["ssh"]))
+    return found
+
+
+def machine_named(name):
+    names = [m["name"] for m in machines()]
+    return next((m for m in machines() if m["name"] == name), None) or sys.exit(f"look: {name} runs no phones. These do: {', '.join(names)}.")
+
+
+def state():
+    return home() / "state"
+
+
+def adb_program():
+    return str(home() / "device/sdk/platform-tools/adb")
+
+
+def adb_settings():
+    """An adb server of our own, so nobody's other phones are touched."""
+    return {**os.environ, "ANDROID_ADB_SERVER_PORT": "5941", "ADB_VENDOR_KEYS": str(home() / "keys"),
+            "ANDROID_USER_HOME": str(home() / "device/home"), "ADB_LOCAL_TRANSPORT_MAX_PORT": "5553"}
+
+
+def ssh(machine, *options):
+    return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ControlMaster=no", "-o", "ControlPath=none",
+            "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3", *options, machine["ssh"]]
+
+
+def room(machine):
+    """Free memory in GB and load per core there, or None if it doesn't answer."""
+    ask = "awk '/MemAvailable/{print $2/1048576}' /proc/meminfo; cut -d' ' -f1 /proc/loadavg; nproc"
+    command = ["sh", "-c", ask] if machine["ssh"] is None else [*ssh(machine), ask]
+    try:
+        free, load, cores = subprocess.run(command, capture_output=True, text=True, timeout=15, check=True).stdout.split()
+        return float(free), float(load) / int(cores)
+    except (subprocess.SubprocessError, ValueError):
+        return None
+
+
+class Phone:
+    def __init__(self, name):
+        self.name = name
+        self.folder = state() / re.sub(r"[^A-Za-z0-9._-]", "-", name)
+        self.file = self.folder / "phone.json"
+
+    @property
+    def info(self):
+        try:
+            found = json.loads(self.file.read_text())
+            os.kill(found["keeper"], 0)
+            return found
+        except (OSError, ValueError):
+            return None
+
+    def need(self):
+        info = self.info or sys.exit(f"look: no phone runs for {self.name}. Run `look start` first.")
+        (self.folder / "used").touch()
+        return info
+
+    def adb(self, *args, timeout=60, check=True, text=True):
+        serial = f"127.0.0.1:{self.need()['port'] + 1}"
+        done = subprocess.run([adb_program(), "-s", serial, *map(str, args)], env=adb_settings(), timeout=timeout,
+                              capture_output=True, text=text)
+        if check and done.returncode:
+            sys.exit(f"look: adb {args[0]} failed: {(done.stderr or done.stdout)[-600:]}")
+        return done.stdout
+
+    def shell(self, command, **more):
+        return self.adb("shell", command, **more)
+
+
+def start(phone):
+    if info := phone.info:
+        return say(f"{phone.name} already has a phone on {info['machine']}.")
+    phone.folder.mkdir(parents=True, exist_ok=True)
+    phone.file.unlink(missing_ok=True)
+    (phone.folder / "used").touch()
+    begun = time.monotonic()
+    log = open(phone.folder / "keeper.log", "w")
+    keeper = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--name", phone.name, "_keep"], stdin=subprocess.DEVNULL,
+                              env={**os.environ, "LOOK_ROOT": here_or_nothing(), "LOOK_CALLER": str(os.getpid())},
+                              stdout=log, stderr=log, start_new_session=True)
+    told = ""
+    while keeper.poll() is None:
+        if phone.info:
+            return say(f"{phone.name}: phone ready on {phone.info['machine']} in {time.monotonic() - begun:.0f} s.")
+        lines = (phone.folder / "keeper.log").read_text().strip().splitlines()
+        if lines and lines[-1] != told:
+            told = lines[-1]
+            say(told)
+        time.sleep(.3)
+    sys.exit("look: the phone didn't start.\n" + (phone.folder / "keeper.log").read_text()[-1500:])
+
+
+def clock(moment):
+    return time.strftime("%H:%M", time.localtime(moment))
+
+
+def reserved(machine):
+    """Who measures on that machine right now, or None. A reservation ends by itself."""
+    try:
+        held = json.loads((state() / "reserved" / f"{machine}.json").read_text())
+        return held if held["until"] > time.time() else None
+    except (OSError, ValueError):
+        return None
+
+
+def phones():
+    for file in sorted(state().glob("*/phone.json")):
+        if info := Phone(file.parent.name).info:
+            yield file.parent.name, info
+
+
+def reserve(machine, minutes, who, why):
+    if (held := reserved(machine)) and held["who"] != who:
+        sys.exit(f"look: {machine} is already reserved for {held['who']} until {clock(held['until'])}.")
+    file = state() / "reserved" / f"{machine}.json"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps(dict(who=who, why=why, until=time.time() + minutes * 60)))
+    say(f"{machine} takes no new phones until {clock(time.time() + minutes * 60)}.")
+    if there := [name for name, info in phones() if info["machine"] == machine]:
+        say(f"Still running there: {', '.join(there)}. They stay until their owners stop them.")
+
+
+def leave_if_alone():
+    """Whoever asked for this phone gave up before it was ready."""
+    if os.getppid() != int(os.environ["LOOK_CALLER"]):
+        sys.exit("The caller is gone.")
+
+
+def order(choices, rooms):
+    """The machines a phone may start on, best first. `rooms` has each one's free memory in GB and load per processor.
+
+    Calm machines come first, in the order of phones.toml. When every machine is busy, the least loaded one leads.
+    """
+    fit = [m for m in choices if rooms.get(m["name"]) and rooms[m["name"]][0] >= PHONE_GB + m["leave"]]
+    calm = [m for m in fit if rooms[m["name"]][1] < CALM]
+    return calm + sorted((m for m in fit if m not in calm), key=lambda m: rooms[m["name"]][1])
+
+
+def free_slot(machine):
+    """Holds one of the machine's places. Returns its number and the lock, or None when all are taken."""
+    slots = state() / "slots"
+    slots.mkdir(parents=True, exist_ok=True)
+    for index in range(machine["phones"]):
+        lock = open(slots / f"{machine['name']}-{index}", "a+")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return index, lock
+        except BlockingIOError:
+            lock.close()
+    return None
+
+
+def unreserved(told):
+    """The machines nobody measures on, saying once why another one is left out. LOOK_ON names the only one to use."""
+    only, choices = os.environ.get("LOOK_ON"), []
+    for machine in [machine_named(only)] if only else machines():
+        held = reserved(machine["name"])
+        if not held:
+            choices.append(machine)
+        elif machine["name"] not in told:
+            told.add(machine["name"])
+            say(f"Not {machine['name']}: reserved for {held['who']} until {clock(held['until'])} ({held['why']}).")
+    return choices
+
+
+def place():
+    """Holds a free place on the best machine with room, waiting for one. Returns the machine, its port and the lock."""
+    waiting, told = False, set()
+    while True:
+        leave_if_alone()
+        choices = unreserved(told)
+        with ThreadPoolExecutor() as asking:
+            rooms = dict(zip([m["name"] for m in choices], asking.map(room, choices)))
+        for machine in order(choices, rooms):
+            if slot := free_slot(machine):
+                return machine, machine["port"] + 2 * slot[0], slot[1]
+        if not waiting:
+            say("Every phone place is taken or short of memory. Waiting for one.")
+            waiting = True
+        time.sleep(5)
+
+
+def keep(phone):
+    """Owns one phone, its tunnel and its sample server, and ends them all together."""
+    machine, port, lock = place()
+    say(f"Starting on {machine['name']}.")
+    remote = machine["ssh"] is not None
+    runner = f"{machine['folder']}/runner.sh"
+    if remote:
+        forward = [x for p in (port, port + 1) for x in ("-L", f"127.0.0.1:{p}:127.0.0.1:{p}")]
+        command = [*ssh(machine, "-o", "ExitOnForwardFailure=yes", *forward), f"bash {shlex.quote(runner)} {port}"]
+    else:
+        command = ["bash", runner, str(port)]
+    emulator = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=open(phone.folder / "emulator.log", "w"),
+                                stderr=subprocess.STDOUT, start_new_session=True)
+    server = None
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    adb, serial = adb_program(), f"127.0.0.1:{port + 1}"
+
+    def ask(*args, timeout=8):
+        try:
+            return subprocess.run([adb, *args], env=adb_settings(), capture_output=True, text=True, timeout=timeout).stdout.strip()
+        except subprocess.TimeoutExpired:
+            return ""
+
+    try:
+        ask("disconnect", serial)
+        until = time.monotonic() + 180
+        while ask("-s", serial, "shell", "getprop sys.boot_completed") != "1":
+            leave_if_alone()
+            emulator.stdin.write(b"\n")
+            emulator.stdin.flush()
+            if emulator.poll() is not None or time.monotonic() > until:
+                sys.exit("The emulator stopped or took too long:\n" + (phone.folder / "emulator.log").read_text()[-1200:])
+            if "connected" not in ask("connect", serial):
+                time.sleep(.3)
+        ask("-s", serial, "shell", f"cmd alarm set-timezone {os.path.realpath('/etc/localtime').split('zoneinfo/')[-1]}; "
+            "settings put global sysui_demo_allowed 1; for c in 'enter' 'clock -e hhmm 0941' "
+            "'battery -e level 100 -e plugged false' 'network -e wifi show -e level 4 -e fully true' 'network -e mobile hide' "
+            "'notifications -e visible false'; do am broadcast -a com.android.systemui.demo -e command $c; done")
+        part = phone.file.with_suffix(".part")
+        part.write_text(json.dumps(dict(machine=machine["name"], port=port, keeper=os.getpid(), since=time.time(), root=os.environ.get("LOOK_ROOT", ""))))
+        part.rename(phone.file)
+        found = phone.folder / "server.json"
+        beat = 0
+        while emulator.poll() is None:
+            if time.monotonic() - beat > 5:
+                beat = time.monotonic()
+                emulator.stdin.write(b"\n")
+                emulator.stdin.flush()
+            if time.time() - (phone.folder / "used").stat().st_mtime > float(os.environ.get("LOOK_IDLE", IDLE)):
+                return say("Stopped: nobody used it for a while.")
+            if (phone.folder / "want-server").exists() and (server is None or server.poll() is not None):
+                (phone.folder / "want-server").unlink()
+                found.unlink(missing_ok=True)
+                server = subprocess.Popen([sys.executable, "-I", TOOLS / "phone/sample_server.py", home(), found],
+                                          stdin=subprocess.PIPE, stdout=open(phone.folder / "server.log", "w"),
+                                          stderr=subprocess.STDOUT, start_new_session=True)
+            time.sleep(.3)
+    finally:
+        phone.file.unlink(missing_ok=True)
+        for name in ("server.json", "want-server", "signed-in"):
+            (phone.folder / name).unlink(missing_ok=True)
+        if server and server.poll() is None:
+            server.terminate()
+        ask("disconnect", serial)
+        try:
+            emulator.stdin.close()
+        except OSError:
+            pass
+        try:
+            emulator.wait(12)
+        except subprocess.TimeoutExpired:
+            emulator.kill()
+        if server:
+            server.wait(20)
+        lock.close()
+
+
+def stop(phone, on_purpose):
+    info = phone.info
+    if not info:
+        return say(f"No phone runs for {phone.name}.")
+    if not on_purpose and info.get("root") and info["root"] != str(worktree()):
+        sys.exit(f"look: {phone.name} was started from {info['root']}. To stop it anyway: look stop {phone.name}")
+    os.kill(info["keeper"], signal.SIGTERM)
+    while Path(f"/proc/{info['keeper']}").exists():
+        time.sleep(.2)
+    say(f"{phone.name}: stopped.")
+
+
+def lock_module():
+    loader = importlib.machinery.SourceFileLoader("lock", str(TOOLS / "lock"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+def has_place(name, machine):
+    """Whether a builder has a job place free, by the locks that tools/dev/remote takes."""
+    folder = lock_module().LOCKS
+    folder.mkdir(parents=True, exist_ok=True)
+    for index in range(machine.get("slots", 1)):
+        with open(folder / (f"machine-{name}-{index}.lock" if index else f"machine-{name}.lock"), "a+") as file:
+            with contextlib.suppress(BlockingIOError):
+                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return True
+    return False
+
+
+def builders(known):
+    """The machines that can build the Android app: builders with the Android SDK, and this computer."""
+    return {name: m for name, m in known.items() if "build" in m.get("roles", []) and "no-dev" not in m["roles"]
+            and ("android" in m["roles"] or m.get("local"))}
+
+
+def build(mode, on):
+    root = worktree()
+    known = builders(inventory())
+    if on and on not in known:
+        sys.exit(f"look: {on} can't build the Android app. These can: {', '.join(known)}.")
+    target = "emulator-profile" if mode == "profile" else "emulator"
+    out = f"apps/flutter/build/native/{target}"
+    (root / out).mkdir(parents=True, exist_ok=True)
+    begun, waiting = time.monotonic(), False
+    while True:
+        free = {n: dict(ssh=None if m.get("local") else m["ssh"]) for n, m in known.items() if on in (None, n) and has_place(n, m)}
+        with ThreadPoolExecutor() as asking:
+            loads = {n: found[1] for n, found in zip(free, asking.map(room, free.values())) if found}
+        for name in sorted(loads, key=loads.get):
+            say(f"Building on {name}.")
+            code = subprocess.run([root / "tools/dev/remote", "run", name, "--no-wait", "--back", out, "--",
+                                   "nice", "-n", "10", "tools/dev/flutter-native", target], cwd=root).returncode
+            if code != lock_module().TAKEN:
+                break
+        else:
+            if not waiting:
+                say("Every builder is full. Waiting for a place.")
+                waiting = True
+            time.sleep(5)
+            continue
+        break
+    if code:
+        sys.exit(code)
+    app = app_of(root, mode)
+    app.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(root / out / "reader.apk", app.with_suffix(".part"))
+    app.with_suffix(".part").replace(app)
+    say(f"Built {app} in {time.monotonic() - begun:.0f} s.")
+
+
+def app_of(root, mode):
+    return home() / "apps" / root.name / f"{mode}.apk"
+
+
+def screen(phone):
+    """What is on screen, from Android's accessibility tree. The app keeps that tree on until it restarts."""
+    out = phone.shell("uiautomator dump /data/local/tmp/look.xml >/dev/null 2>&1; cat /data/local/tmp/look.xml", check=False)
+    try:
+        nodes = ElementTree.fromstring(out).iter("node")
+    except ElementTree.ParseError:
+        return []
+    found = []
+    for node in nodes:
+        box = [int(n) for n in re.findall(r"-?\d+", node.get("bounds"))]
+        for word in (node.get("text"), node.get("content-desc"), node.get("hint")):
+            if word:
+                found.append((word, [n / SCALE for n in box]))
+    return found
+
+
+def press(phone, *labels, seconds=40):
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        for word, (left, top, right, bottom) in screen(phone):
+            if word in labels:
+                tap(phone, (left + right) / 2, (top + bottom) / 2)
+                return word
+        time.sleep(.3)
+    sys.exit(f"look: {' or '.join(labels)} didn't appear. On screen: {[w for w, _ in screen(phone)][:20]}")
+
+
+def launch(phone):
+    # The tap ends Android's key mode, in which it lays a light layer over the app in older builds.
+    for _ in range(3):
+        phone.shell(f"input tap 603 60; am force-stop {APP}; am start -W -n {APP}/{ACTIVITY} --es impeller-backend vulkan")
+        time.sleep(1)
+        if APP in phone.shell("dumpsys window | grep mCurrentFocus", check=False):
+            return
+    sys.exit("look: the app doesn't stay open. " + phone.shell("logcat -d -b crash | tail -5", check=False))
+
+
+def sample(phone):
+    found = phone.folder / "server.json"
+    if not found.exists():
+        (phone.folder / "want-server").touch()
+        until = time.monotonic() + 60
+        while not found.exists():
+            if time.monotonic() > until:
+                sys.exit("look: the sample server didn't start:\n" + (phone.folder / "server.log").read_text()[-1500:])
+            time.sleep(.2)
+    return json.loads(found.read_text())
+
+
+def open_app(phone, mode, apk):
+    phone.need()
+    apk = Path(apk).resolve() if apk else app_of(worktree(), mode)
+    if not apk.is_file():
+        sys.exit(f"look: no app at {apk}. Run `look build` first.")
+    begun = time.monotonic()
+    (phone.folder / "want-server").touch()
+    install = lambda: phone.adb("install", "-r", "--no-streaming", apk, timeout=300, check=False)
+    if "Success" not in install():
+        # Each builder signs with a key of its own, and Android keeps an app to one key.
+        phone.adb("uninstall", APP, check=False)
+        (phone.folder / "signed-in").unlink(missing_ok=True)
+        if "Success" not in (said := install()):
+            sys.exit(f"look: Android refused the app. {said[-300:]}")
+    installed = time.monotonic()
+    server = sample(phone)
+    phone.adb("reverse", f"tcp:{server['port']}", f"tcp:{server['port']}")
+    signed = phone.folder / "signed-in"
+    if not signed.exists() or signed.read_text() != server["origin"]:
+        sign_in(phone, server)
+        signed.write_text(server["origin"])
+    launch(phone)
+    if not settle(phone, 20):
+        say("Something on the page is still moving. Look at it before you count frames.")
+    say(f"{phone.name}: installed in {installed - begun:.0f} s, on Home after {time.monotonic() - begun:.0f} s.")
+
+
+def sign_in(phone, server):
+    prefs = f"/data/data/{APP}/shared_prefs"
+    phone.shell(f"am force-stop {APP}; pm clear {APP} >/dev/null")
+    phone.shell("su 0 sh -c " + shlex.quote(
+        f"mkdir -p {prefs}; echo '<map><string name=\"welcomed\">1</string></map>' > {prefs}/wordperch.xml; "
+        f"chown -R $(stat -c %u:%g /data/data/{APP}) {prefs}; chmod 771 {prefs}; chmod 660 {prefs}/wordperch.xml; "
+        f"restorecon -R {prefs}"))
+    launch(phone)
+    press(phone, "Server address")
+    write(phone, server["origin"])
+    phone.shell("input keyevent ENTER")
+    press(phone, "Username")
+    write(phone, server["username"])
+    press(phone, "Password")
+    write(phone, server["password"])
+    phone.shell("input keyevent ENTER")
+    until = time.monotonic() + 40
+    while time.monotonic() < until:
+        words = [w for w, _ in screen(phone)]
+        if "Start reading" in words:
+            press(phone, "Start reading")
+        if "Library" in words:
+            return
+        time.sleep(.3)
+    sys.exit(f"look: signing in didn't reach Home. On screen: {words[:20]}")
+
+
+def theme(phone, light):
+    """Changes the app's own Appearance setting, as Settings does, and opens the app again."""
+    prefs = f"/data/data/{APP}/shared_prefs/wordperch.xml"
+    line = '<string name="mode">PAPER</string>' if light else ""
+    phone.shell(f"cmd uimode night {'no' if light else 'yes'}; am force-stop {APP}")
+    edit = f"""sed -i -e 's#<string name="mode">[^<]*</string>##' -e 's#</map>#{line}</map>#' {prefs}"""
+    phone.shell("su 0 sh -c " + shlex.quote(edit))
+    launch(phone)
+    settle(phone, 20)
+
+
+def tap(phone, x, y):
+    phone.shell(f"input tap {x * SCALE:.0f} {y * SCALE:.0f}")
+
+
+def drag(phone, x, y, to_x, to_y, ms):
+    phone.shell(f"input swipe {x * SCALE:.0f} {y * SCALE:.0f} {to_x * SCALE:.0f} {to_y * SCALE:.0f} {ms}")
+
+
+def write(phone, text):
+    time.sleep(.4)
+    phone.shell("input text " + shlex.quote(text.replace(" ", "%s")))
+
+
+def settle(phone, seconds=8):
+    """Waits until the screen stands still. Loading pages shimmer, so a still one has loaded."""
+    until, last, still = time.monotonic() + seconds, None, 0
+    while time.monotonic() < until:
+        now = phone.adb("exec-out", "screencap | md5sum", text=False)
+        still = still + 1 if now == last else 0
+        if still == 2:
+            return True
+        last = now
+        time.sleep(.25)
+    return False
+
+
+def shot(phone, file):
+    picture = phone.adb("exec-out", "screencap", "-p", text=False)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_bytes(picture)
+
+
+class Watch:
+    """The app's own frame reports, from Flutter's service on the phone, through a small WebSocket reader."""
+
+    def __init__(self, phone):
+        log = phone.shell("logcat -d -s flutter | grep -oE 'http://127.0.0.1:[0-9]+/[^ ]*' | tail -1").strip()
+        found = re.match(r"http://127\.0\.0\.1:(\d+)(/.*)", log) or sys.exit("look: no frame reports. Run `look open` first.")
+        port = int(phone.adb("forward", "tcp:0", f"tcp:{found[1]}").strip())
+        self.phone, self.port, self.frames = phone, port, []
+        self.line = socket.create_connection(("127.0.0.1", port), timeout=20)
+        self.line.sendall(f"GET {found[2].rstrip('/')}/ws HTTP/1.1\r\nHost: 127.0.0.1:{found[1]}\r\nUpgrade: websocket\r\n"
+                          "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: "
+                          "d29yZHBlcmNoLWxvb2shIQ==\r\n\r\n".encode())
+        self.data = self.line.makefile("rb")
+        if b"101" not in self.data.readline():
+            sys.exit("look: the app didn't let the frame reader in.")
+        while self.data.readline().strip():
+            pass
+        self.send("streamListen", streamId="Extension")
+        while "id" not in self.read():
+            pass
+        self.line.settimeout(None)
+        threading.Thread(target=self.listen, daemon=True).start()
+
+    def send(self, method, **params):
+        body = json.dumps(dict(jsonrpc="2.0", id=1, method=method, params=params)).encode()
+        mask = secrets.token_bytes(4)
+        self.line.sendall(bytes([0x81, 0x80 | len(body)]) + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(body)))
+
+    def read(self):
+        whole = b""
+        while True:
+            first, size = self.data.read(2)
+            if size == 126:
+                size = struct.unpack(">H", self.data.read(2))[0]
+            elif size == 127:
+                size = struct.unpack(">Q", self.data.read(8))[0]
+            part = self.data.read(size)
+            if first & 15 in (0, 1, 2):
+                whole += part
+                if first & 128:
+                    return json.loads(whole)
+
+    def listen(self):
+        try:
+            while True:
+                event = self.read().get("params", {}).get("event", {})
+                if event.get("extensionKind") == "Flutter.Frame":
+                    self.frames.append(event["extensionData"])
+        except (OSError, ValueError):
+            pass
+
+    def report(self):
+        time.sleep(.6)
+        self.line.shutdown(socket.SHUT_RDWR)
+        self.phone.adb("forward", "--remove", f"tcp:{self.port}", check=False)
+        frames = self.frames
+        if not frames:
+            return "No frames: nothing moved."
+        limit = 1000 / 60
+        late = [f for f in frames if max(f["build"], f["raster"]) > limit * 1000]
+        worst = max(frames, key=lambda f: max(f["build"], f["raster"]))
+        middle = lambda key: sorted(f[key] for f in frames)[len(frames) // 2] / 1000
+        return (f"{len(frames)} frames, {len(late)} late (over {limit:.1f} ms). Slowest: {worst['build'] / 1000:.1f} ms layout, "
+                f"{worst['raster'] / 1000:.1f} ms drawing. Typical: {middle('build'):.1f} and {middle('raster'):.1f} ms.")
+
+
+def act(phone, steps):
+    """Steps such as "drag 200 700 200 300 250" or "wait 0.5"."""
+    for step in steps:
+        word, *rest = shlex.split(step)
+        numbers = [float(n) for n in rest] if word in ("tap", "hold", "drag", "wait") else rest
+        match word:
+            case "wait": time.sleep(numbers[0])
+            case "tap": tap(phone, *numbers)
+            case "hold": drag(phone, *numbers[:2], *numbers[:2], int((numbers[2:] or [700])[0]))
+            case "drag": drag(phone, *numbers[:4], int((numbers[4:] or [300])[0]))
+            case "type": write(phone, " ".join(rest))
+            case "key": phone.shell("input keyevent " + " ".join(k.upper() for k in rest))
+            case _: sys.exit(f"look: {word} can't be a step. Use tap, hold, drag, type, key or wait.")
+
+
+def frames(phone, seconds, steps):
+    watch, begun = Watch(phone), time.monotonic()
+    act(phone, steps)
+    time.sleep(max(0, seconds - (time.monotonic() - begun)))
+    print(watch.report())
+
+
+def on_machine(phone, command, **more):
+    """Runs a command in the phone's folder on the machine it runs on."""
+    machine = machine_named(phone.need()["machine"])
+    command = f"cd {shlex.quote(machine['folder'])} && {command}"
+    whole = ["bash", "-c", command] if machine["ssh"] is None else [*ssh(machine), command]
+    return subprocess.run(whole, stdin=subprocess.DEVNULL, capture_output=True, timeout=120, **more)
+
+
+def film(phone, file, seconds, steps):
+    """Films the full screen from outside the phone, and gives the app's own frame times for the same moment."""
+    port = phone.need()["port"]
+    there, console = f"tmp/{port}/film.webm", f"python3 -I console.py {port}"
+    try:
+        watch = Watch(phone)
+    except (SystemExit, OSError):
+        watch = None
+    begun = on_machine(phone, f"rm -f {there}; {console} \"screenrecord start --fps 60 --bit-rate 25M --time-limit "
+                              f"{round(seconds) + 30} $PWD/{there}\"")
+    if b"OK" not in begun.stdout or b"KO" in begun.stdout:
+        sys.exit(f"look: filming failed: {(begun.stdout + begun.stderr).decode()[-400:]}")
+    since = time.monotonic()
+    act(phone, steps)
+    time.sleep(max(0, seconds - (time.monotonic() - since)))
+    taken = on_machine(phone, f"{console} 'screenrecord stop' >/dev/null; sleep .5; cat {there}; rm -f {there}").stdout
+    file.parent.mkdir(parents=True, exist_ok=True)
+    if file.suffix == ".webm":
+        file.write_bytes(taken)
+    else:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "-", "-an", "-fps_mode", "passthrough", "-c:v", "libx264", "-preset",
+                        "veryfast", "-crf", "12", "-pix_fmt", "yuv420p", file], input=taken, check=True)
+    print(watch.report() if watch else "Filmed, without frame times: the app isn't open.")
+
+
+def reading():
+    parser = argparse.ArgumentParser(prog="look", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--name", default=os.environ.get("LOOK_NAME"), help="whose phone; default: this worktree's name")
+    does = parser.add_subparsers(dest="do", required=True)
+    building = does.add_parser("build")
+    building.add_argument("--profile", action="store_true", help="a build whose frame times mean something")
+    building.add_argument("--on", help="the builder to use; default: the least busy one")
+    does.add_parser("start").add_argument("who", nargs="?")
+    does.add_parser("stop").add_argument("who", nargs="?")
+    opening = does.add_parser("open")
+    opening.add_argument("--profile", action="store_true")
+    opening.add_argument("--apk")
+    does.add_parser("shot").add_argument("file", type=Path)
+    for name, words in (("tap", "x y"), ("hold", "x y"), ("drag", "x y to_x to_y")):
+        some = does.add_parser(name)
+        for word in words.split():
+            some.add_argument(word, type=float)
+        if name != "tap":
+            some.add_argument("ms", type=int, nargs="?", default=700 if name == "hold" else 300)
+    does.add_parser("type").add_argument("text")
+    does.add_parser("key").add_argument("keys", nargs="+")
+    does.add_parser("textsize").add_argument("size", type=float)
+    filming = does.add_parser("film")
+    filming.add_argument("file", type=Path)
+    for some in (filming, does.add_parser("frames")):
+        some.add_argument("seconds", type=float)
+        some.add_argument("steps", nargs="*", help='what to do meanwhile, such as "drag 200 700 200 300 250" "wait 1"')
+    does.add_parser("settle").add_argument("seconds", type=float, nargs="?", default=8)
+    holding = does.add_parser("reserve")
+    holding.add_argument("machine")
+    holding.add_argument("minutes", type=float)
+    holding.add_argument("why", help="what is being measured")
+    holding.add_argument("--for", dest="who_for", help="who measures; default: your worktree")
+    does.add_parser("release").add_argument("machine")
+    for name in ("dark", "light", "screen", "list", "_keep"):
+        does.add_parser(name)
+    return parser
+
+
+def main():
+    arg = reading().parse_args()
+    if arg.do == "build":
+        return build("profile" if arg.profile else "debug", arg.on)
+    if arg.do == "list":
+        for name, info in phones():
+            print(f"{name}: {info['machine']}, {(time.time() - info['since']) / 60:.0f} min")
+        for machine in machines():
+            if held := reserved(machine["name"]):
+                print(f"{machine['name']}: reserved for {held['who']} until "
+                      f"{clock(held['until'])} ({held['why']})")
+        return None
+    if arg.do == "reserve":
+        return reserve(machine_named(arg.machine)["name"], arg.minutes, arg.who_for or arg.name or worktree().name, arg.why)
+    if arg.do == "release":
+        (state() / "reserved" / f"{machine_named(arg.machine)['name']}.json").unlink(missing_ok=True)
+        return say(f"{arg.machine} takes phones again.")
+    phone = Phone(getattr(arg, "who", None) or arg.name or worktree().name)
+    match arg.do:
+        case "start": start(phone)
+        case "_keep": keep(phone)
+        case "stop": stop(phone, bool(arg.who or arg.name))
+        case "settle": sys.exit(0 if settle(phone, arg.seconds) else "look: something is still moving.")
+        case "open": open_app(phone, "profile" if arg.profile else "debug", arg.apk)
+        case "shot": shot(phone, arg.file)
+        case "film": film(phone, arg.file, arg.seconds, arg.steps)
+        case "frames": frames(phone, arg.seconds, arg.steps)
+        case "tap": tap(phone, arg.x, arg.y)
+        case "hold": drag(phone, arg.x, arg.y, arg.x, arg.y, arg.ms)
+        case "drag": drag(phone, arg.x, arg.y, arg.to_x, arg.to_y, arg.ms)
+        case "type": write(phone, arg.text)
+        case "key": phone.shell("input keyevent " + " ".join(k.upper() for k in arg.keys))
+        case "dark": theme(phone, False)
+        case "light": theme(phone, True)
+        case "textsize": phone.shell(f"settings put system font_scale {arg.size}")
+        case "screen": print("\n".join(f"{w!r} {' '.join(f'{n:.0f}' for n in box)}" for w, box in screen(phone)))
+    return None
+
+
+if __name__ == "__main__":
+    main()

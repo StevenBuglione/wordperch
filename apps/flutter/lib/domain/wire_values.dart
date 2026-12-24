@@ -7,6 +7,8 @@ class ApiFailure implements Exception {
   bool get libraryRejected =>
       code == 'upstream_key_rejected' ||
       code == 'upstream_credentials_rejected';
+  bool get libraryAway =>
+      code == 'upstream_unavailable' || code == 'upstream_dns_error';
   bool get signedOut => status == 401 && !libraryRejected;
   bool get unavailable => status == 0 || status >= 500;
   @override

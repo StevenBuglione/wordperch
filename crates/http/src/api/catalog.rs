@@ -1,8 +1,10 @@
 use wordperch_library_api::offline::Offline as _;
+mod arriving;
 mod components;
 pub(super) mod native;
 mod refresh;
 mod sources;
+pub(super) use arriving::{FirstSync, Reach, Silent, arriving, out_of_reach, unanswered};
 pub(super) use components::{connection, endpoint, plugin_of, present};
 use refresh::refresh;
 pub(super) use sources::{available, borrowed_books, combined};
@@ -202,6 +204,7 @@ pub(super) use scheduled::{for_agent, on_behalf, scheduled};
 pub(super) struct Upstream<K> {
     pub(super) source: Reader,
     pub(super) others: Vec<query::Scope>,
+    pub(super) missed: Vec<(String, Reach)>,
     pub(super) kavita: K,
     pub(super) key: Zeroizing<String>,
     pub(super) libraries: Vec<(String, String)>,
@@ -250,12 +253,13 @@ where
     let (reached, extra) = tokio::join!(reach(api, &kavita, reader, &key), also(kavita.clone(), key.clone()));
     match reached {
         Ok((libraries, can_download, age)) => {
-            if !libraries.is_empty() {
+            if !libraries.is_empty() && !api.silent.resting(&reader.connection, now()) {
                 refresh(api, &reader.connection, &reader.grant.id, age).await?;
             }
             let upstream = Upstream {
                 source: reader.clone(),
                 others: Vec::new(),
+                missed: Vec::new(),
                 kavita,
                 key,
                 libraries,

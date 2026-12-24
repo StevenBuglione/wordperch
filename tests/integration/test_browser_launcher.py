@@ -19,13 +19,26 @@ HERE = Path(__file__).resolve().parent
 
 class Page:
     def __init__(self, engine):
-        self.engine = engine
+        self.engine, self.context = engine, Opened()
 
     def evaluate(self, _):
         return self.engine
 
     def close(self):
         pass
+
+
+class Opened:
+    def __init__(self):
+        self.scripts = []
+
+    def add_init_script(self, script):
+        self.scripts.append(script)
+
+
+class AsyncOpened(Opened):
+    async def add_init_script(self, script):
+        super().add_init_script(script)
 
 
 class Program:
@@ -43,11 +56,17 @@ class Program:
     def new_page(self):
         return Page(self.engine)
 
+    def new_context(self, **_):
+        return Opened()
+
     def close(self):
         self.closed = True
 
 
 class AsyncPage(Page):
+    def __init__(self, engine):
+        self.engine, self.context = engine, AsyncOpened()
+
     async def evaluate(self, script):
         return super().evaluate(script)
 
@@ -61,6 +80,9 @@ class AsyncProgram(Program):
 
     async def new_page(self):
         return AsyncPage(self.engine)
+
+    async def new_context(self, **_):
+        return AsyncOpened()
 
     async def close(self):
         super().close()
@@ -96,6 +118,14 @@ class BrowserLauncherTest(unittest.TestCase):
         with mock.patch.dict("os.environ", {"CHROME_BIN": "/chromium"}):
             self.launch(program)
             self.assertIsNone(program.options["executable_path"])
+
+    def test_webkit_shows_the_frame_just_drawn(self):
+        program = Program("webkit")
+        self.launch(program)
+        self.assertEqual(program.new_context().scripts, [browser.NEWEST])
+        program = AsyncProgram("webkit")
+        self.launch(program, browser._AsyncEngine)
+        self.assertEqual(asyncio.run(program.new_context()).scripts, [browser.NEWEST])
 
     def test_every_check_starts_its_browsers_here(self):
         direct = [path.name for path in sorted(HERE.glob("*.py"))

@@ -19,16 +19,7 @@ const withoutScreen = {
   'cancelAdminAiTask': _automatic,
   'getAdminCuratorGrants': _curators,
   'putAdminCuratorGrantsId': _curators,
-  'adminAuthor': _authorPage,
-  'adminAuthorBiographyReplace': _authorPage,
-  'adminAuthorBiographyRemove': _authorPage,
-  'adminAuthorBiographyFound': _authorPage,
-  'adminAuthorPortraitReplace': _authorPage,
-  'adminAuthorPortraitRemove': _authorPage,
-  'adminAuthorPortraitFound': _authorPage,
 };
-const _authorPage =
-    'arrives with the new author page (#376), the first page that shows a portrait';
 const _passkey =
     'no app asks for it: phones open Your server with Face ID or a fingerprint, browsers with the password';
 const _oldBuilds =

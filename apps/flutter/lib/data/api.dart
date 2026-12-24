@@ -181,11 +181,16 @@ class Api {
       abortTrigger: abort.future,
     )..followRedirects = false;
     final headers = request.headers;
-    if (archive != null && op == Operation.folderUpload) {
+    final most = switch (op) {
+      Operation.folderUpload => 128 * 1024 * 1024,
+      Operation.sendBookPart => 8 * 1024 * 1024,
+      _ => 0,
+    };
+    if (archive != null && most > 0) {
       if (body != null ||
           fontFile != null ||
           archive.isEmpty ||
-          archive.length > 128 * 1024 * 1024) {
+          archive.length > most) {
         throw ArgumentError('Invalid book upload');
       }
       headers['content-type'] = 'application/octet-stream';
@@ -195,6 +200,15 @@ class Api {
           fontFile != null ||
           archive.length > 32 * 1024 * 1024) {
         throw ArgumentError('Invalid reader archive');
+      }
+      headers['content-type'] = 'application/octet-stream';
+      request.bodyBytes = archive;
+    } else if (archive != null && op == Operation.adminAuthorPortraitReplace) {
+      if (body != null ||
+          fontFile != null ||
+          archive.isEmpty ||
+          archive.length > 10 * 1024 * 1024) {
+        throw ArgumentError('Invalid portrait upload');
       }
       headers['content-type'] = 'application/octet-stream';
       request.bodyBytes = archive;

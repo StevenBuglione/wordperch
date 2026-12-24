@@ -1060,6 +1060,203 @@
         }
       }
     },
+    "/api/v2/me/added-books": {
+      "get": {
+        "operationId": "addedBooks",
+        "description": "The books this person added themselves (#374), newest first, with the files that are still on their way. Nobody else can list them.",
+        "responses": {
+          "200": {
+            "description": "What this person is adding or has added",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBooks"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "announceBook",
+        "description": "Announces a file to add. No library or folder is asked for. The same key answers with the same item, so a lost answer never adds a book twice.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The file as the server keeps it",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBook"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"},
+          "507": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/added-books/{id}": {
+      "get": {
+        "operationId": "addedBook",
+        "description": "How far one file is. After a break, sending goes on at received.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The file and how far it is",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBook"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "removeAddedBook",
+        "description": "Stops an unfinished file, or removes a book this person added. Their progress and notes stay, and the same file added again brings them back.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "204": {"description": "Removed"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/added-books/{id}/file": {
+      "put": {
+        "operationId": "sendBookPart",
+        "description": "Sends the next part of a file. An unfinished file is kept for seven days, also when the app or the server restarts.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "description": "Where this part starts: the item's received.",
+            "schema": {"type": "integer", "minimum": 0}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The file and how far it is",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBook"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"},
+          "507": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/added-books/{id}/audience": {
+      "put": {
+        "operationId": "shareAddedBook",
+        "description": "Shows an added book to everyone, or only to the person who added it. It keeps its id, progress and notes.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookAudienceInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The book and who sees it",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBook"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/added-books/{id}/details": {
+      "get": {
+        "operationId": "addedBookDetails",
+        "description": "What is known about an added book, and which source each detail came from.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The details and where each came from",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookDetails"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/added-books/{id}/details/{field}": {
+      "put": {
+        "operationId": "editAddedBookDetail",
+        "description": "Changes one detail. A person's change stays on top of every source.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "description": "title, authors, series, number, description, date, language or publisher.",
+            "schema": {"type": "string"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookDetailInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The details",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookDetails"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "restoreAddedBookDetail",
+        "description": "Takes a change back, so that the best other source shows again.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "description": "title, authors, series, number, description, date, language or publisher.",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The details",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookDetails"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/fonts": {
       "get": {
         "operationId": "readerFonts",
@@ -10503,6 +10700,12 @@
             "in": "header",
             "description": "Reject a queued change if the signed-in reader changed.",
             "schema": {"type": "string"}
+          },
+          {
+            "name": "expectedRevision",
+            "in": "query",
+            "description": "Refuse with note_changed when the note has another revision.",
+            "schema": {"type": "integer", "minimum": 1}
           }
         ],
         "responses": {
@@ -10511,6 +10714,7 @@
           "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -11436,6 +11640,174 @@
             "description": "Save this code once to recover the reader account",
             "pattern": "^[A-Za-z0-9_-]{43}$"
           }
+        }
+      },
+      "AddedBook": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "key", "name", "bytes", "received", "state", "audience", "mayShare", "addedAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "key": {"type": "string"},
+          "name": {"type": "string"},
+          "bytes": {"type": "integer"},
+          "received": {"type": "integer", "description": "How much of the file has arrived. The next part starts here."},
+          "state": {"$ref": "#/components/schemas/AddedBookState"},
+          "reason": {
+            "$ref": "#/components/schemas/AddedBookReason",
+            "description": "Why the file was not added. Only with the state failed."
+          },
+          "retry": {
+            "type": "boolean",
+            "description": "Whether sending the same file again can help. Only with the state failed."
+          },
+          "audience": {"$ref": "#/components/schemas/AddedBookAudience"},
+          "mayShare": {"type": "boolean", "description": "Whether this person may change who sees the book."},
+          "addedAt": {"type": "integer"},
+          "book": {
+            "$ref": "#/components/schemas/AddedBookFound",
+            "description": "The book, once it can be opened: the new one, or the one that was already there."
+          }
+        }
+      },
+      "AddedBookAudience": {"type": "string", "enum": ["everyone", "private"]},
+      "AddedBookAudienceInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["audience"],
+        "properties": {"audience": {"$ref": "#/components/schemas/AddedBookAudience"}}
+      },
+      "AddedBookDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "value", "source", "editable"],
+        "properties": {
+          "field": {"type": "string"},
+          "value": {
+            "description": "A text, a number, a list of them, or null when a person said the book has none.",
+            "anyOf": [{"type": ["string", "number", "array"], "items": {}}, {"type": "null"}]
+          },
+          "source": {"$ref": "#/components/schemas/AddedBookDetailSource"},
+          "editable": {"type": "boolean"}
+        }
+      },
+      "AddedBookDetailInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["value"],
+        "properties": {
+          "value": {
+            "description": "A text, a number, a list of texts for the authors, or null for none.",
+            "anyOf": [{"type": ["string", "number", "array"], "items": {}}, {"type": "null"}]
+          }
+        }
+      },
+      "AddedBookDetailSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind"],
+        "properties": {
+          "kind": {"$ref": "#/components/schemas/AddedBookDetailSourceKind"},
+          "you": {
+            "type": "boolean",
+            "description": "True when the person is the one asking. Only with the kind person."
+          },
+          "id": {"type": "string", "description": "The plugin that found it. Only with the kind source."}
+        }
+      },
+      "AddedBookDetailSourceKind": {"type": "string", "enum": ["file", "person", "source"]},
+      "AddedBookDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["identifiers", "fields"],
+        "properties": {
+          "identifiers": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBookIdentifier"}},
+          "fields": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBookDetail"}}
+        }
+      },
+      "AddedBookFound": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "authors", "format", "cover"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The ordinary book id: opening, covers and everything else work as for any book."
+          },
+          "title": {"type": "string"},
+          "authors": {"type": "array", "items": {"type": "string"}},
+          "series": {"$ref": "#/components/schemas/AddedBookSeries"},
+          "format": {"type": "string"},
+          "language": {"type": "string"},
+          "cover": {"type": "boolean", "description": "Whether the file has a cover of its own."}
+        }
+      },
+      "AddedBookIdentifier": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "value", "source"],
+        "properties": {
+          "kind": {"type": "string", "description": "What names it, such as isbn or doi. Any other name is possible."},
+          "value": {"type": "string"},
+          "source": {"$ref": "#/components/schemas/AddedBookDetailSource"}
+        }
+      },
+      "AddedBookInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "name", "bytes"],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The app's own name for the file: 8 to 64 letters, digits or hyphens. The same key is the same file."
+          },
+          "name": {"type": "string"},
+          "bytes": {"type": "integer"},
+          "sha256": {"type": "string", "description": "With it, a file that is already there is not sent at all."},
+          "audience": {"$ref": "#/components/schemas/AddedBookAudience"}
+        }
+      },
+      "AddedBookLimits": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["bytes", "part", "open", "formats"],
+        "properties": {
+          "bytes": {"type": "integer"},
+          "part": {"type": "integer", "description": "The most bytes one part may have."},
+          "open": {"type": "integer", "description": "How many files may be unfinished at once."},
+          "formats": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "AddedBookReason": {
+        "type": "string",
+        "enum": ["unsupported", "protected", "damaged", "empty", "changed", "no_space", "server"]
+      },
+      "AddedBookSeries": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The series to open. Left out while this is the only book of the series."
+          },
+          "name": {"type": "string"},
+          "number": {"type": "number"}
+        }
+      },
+      "AddedBookState": {"type": "string", "enum": ["uploading", "checking", "added", "already_there", "failed"]},
+      "AddedBooks": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["limits", "mayAdd", "startsAs", "items"],
+        "properties": {
+          "limits": {"$ref": "#/components/schemas/AddedBookLimits"},
+          "mayAdd": {
+            "type": "boolean",
+            "description": "Whether this person may add books. Without it they still see and remove what they added."
+          },
+          "startsAs": {"$ref": "#/components/schemas/AddedBookAudience"},
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBook"}}
         }
       },
       "AdminAccess": {
@@ -13028,6 +13400,11 @@
         "type": "object",
         "required": ["permissions"],
         "properties": {"permissions": {"type": "array", "items": {"type": "string"}}}
+      },
+      "Arriving": {
+        "type": "string",
+        "description": "Why some of the reader's books may be missing for now.",
+        "enum": ["loading", "slow", "failed"]
       },
       "AskAnswer": {
         "type": "object",
@@ -14887,6 +15264,12 @@
         "required": ["name", "stamp"],
         "properties": {"name": {"type": "string"}, "stamp": {"type": "string"}}
       },
+      "FolderIdentifier": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "value"],
+        "properties": {"kind": {"type": "string"}, "value": {"type": "string"}}
+      },
       "FolderMetadata": {
         "type": "object",
         "additionalProperties": false,
@@ -14899,7 +15282,11 @@
           "publisher": {"type": ["string", "null"]},
           "isbn": {"type": ["string", "null"]},
           "cover": {"type": ["string", "null"]},
-          "words": {"type": "integer"}
+          "words": {"type": "integer"},
+          "number": {"type": "number"},
+          "description": {"type": "string"},
+          "date": {"type": "string"},
+          "identifiers": {"type": "array", "items": {"$ref": "#/components/schemas/FolderIdentifier"}}
         }
       },
       "FolderPatch": {
@@ -15112,6 +15499,15 @@
           "libraryOffline": {
             "type": "boolean",
             "description": "The server can't reach the library: only books the reader may still read offline are listed (#93)."
+          },
+          "arriving": {
+            "$ref": "#/components/schemas/Arriving",
+            "description": "Set while a library of the reader's hasn't sent all its books yet or isn't answering, so an empty Home isn't an empty library."
+          },
+          "arrivingFrom": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The libraries `arriving` is about, by name. Left out when the reader has only one library."
           },
           "featured": {"oneOf": [{"$ref": "#/components/schemas/HomeBook"}, {"type": "null"}]},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
@@ -18871,7 +19267,16 @@
             "oneOf": [{"$ref": "#/components/schemas/ShelfCounts"}, {"type": "null"}],
             "description": "How many books are in each reading state, on a list's first page."
           },
-          "syncing": {"oneOf": [{"$ref": "#/components/schemas/CatalogProgress"}, {"type": "null"}]}
+          "syncing": {"oneOf": [{"$ref": "#/components/schemas/CatalogProgress"}, {"type": "null"}]},
+          "arriving": {
+            "$ref": "#/components/schemas/Arriving",
+            "description": "Set while a library of the reader's hasn't sent all its books yet or isn't answering, so an empty list isn't an empty library."
+          },
+          "arrivingFrom": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The libraries `arriving` is about, by name. Left out when the reader has only one library."
+          }
         }
       },
       "ShelfBook": {

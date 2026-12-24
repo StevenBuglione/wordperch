@@ -136,6 +136,8 @@ The last line is the first readable sentence of the last answer, without citatio
   | Another script than the book's | ends | shown, because the reader may speak another language than the book's, unless a new word has a capital inside a sentence |
   | It can't tell: no text, or a script with spaces but no capital letters, such as Arabic or Hebrew | ends | refused, unless the reader has met every word |
   | It can't tell: a script without spaces, such as Chinese, Japanese or Thai, where nothing above was found | ends | shown |
+  | [A known name in a new form](#a-known-name-in-a-new-form), such as "Mrs. Collins" while the reader knows only Mr. Collins, that the unread text uses | ends | refused |
+  | The same, but the unread text doesn't use that form either | the sentence is left out, also in a heading | refused |
   | A capital inside a sentence, on a word the reader hasn't met. It may be a name from a sequel. Not judged in a language that capitalises every noun | the sentence is left out, unless it is a heading in title case | refused |
 
 - **Ending is for the whole answer.** What was shown stays, the rest is dropped, and the steps and the answer go on. The sentences after a spoiler usually go on about the same thing. A sentence that is only left out doesn't end it, but the sentences after it that open with a pronoun and name nobody go too: "It sounds like Saruman. He is her father." loses both.
@@ -146,6 +148,26 @@ The last line is the first readable sentence of the last answer, without citatio
 - **Later models never get it.** It isn't in the chat so far, in `read_conversation`, in what a book's chats share, or in search.
 
 **Limits.** A spoiler in the model's own words, with no unread name, isn't caught. Neither is one in another language with the book's script. A name from another book passes when it opens a sentence, and anywhere in a German book. A name that is also an everyday word, such as Hope, isn't caught once the reader has read the word. In German, a noun that so far appears only in the unread text is refused like a name. An ordinary word with a capital that the reader hasn't met, such as Gothic, costs its sentence. After a sentence is left out, one that opens with a pronoun but has a known name ("He is Mara's father") is still shown. Chapter numbers in words are known in English, Spanish and German. The answer itself has the first limit too.
+
+### A known name in a new form
+
+"Mrs. Collins" gives away a marriage, and every word in it may be known already. So [`forms.rs`](../../../crates/intelligence-api/src/rules/forms.rs) looks at how names stand together, not only at single words:
+
+- **A title and a name** ("Mrs." and "Collins", "Lady" and "Lucas") must stand together somewhere the reader has read, or in their own words. "Miss Jane Bennet" passes when they have met "Miss Bennet" or "Miss Jane".
+- **Two names in a row** ("Charlotte Collins") must have stood together too.
+- **"Mr. and Mrs. Bennet"** counts as both forms, read or told.
+- "Mrs." and the other short titles don't end a sentence. A thought is judged a sentence at a time, so without this "Collins is glad." would be judged alone, and pass.
+
+The titles are a fixed list in English, German and Spanish, with a few French ones. When there is nothing left to read, no form is held back.
+
+What it doesn't catch:
+
+- **A marriage, a death or a parent told without a new name:** "Charlotte is his wife." Every word there may be known.
+- **A name that is also an everyday word** the reader has met in small letters, such as Hope or Will, beside another name. With a title before it, it is checked.
+- **Two names in a row in a language that capitalises every noun,** such as German. Only a title and a name are checked there.
+- **A title that isn't in the list,** and scripts without capital letters.
+
+It can also hold back something harmless: a form the reader could have made themself, such as "Elizabeth Bennet" before the book has said it in full. That costs a sentence or a picture, and the model is told to use the name as the book has it.
 
 ### Scripts without spaces
 

@@ -10,6 +10,8 @@ import '../domain/owner_place.dart';
 import '../kit.dart';
 import '../ui/top_row.dart';
 import '../ui/wp_glyph.dart';
+import 'adding/above.dart';
+import 'adding/desk.dart';
 import 'components.dart';
 import 'connections/credentials.dart';
 import 'finish_account.dart';
@@ -37,6 +39,27 @@ class EmptyLibrary extends StatefulWidget {
 
 class _EmptyLibraryState extends State<EmptyLibrary> {
   late final session = LibrarySession(widget.access, widget.reader);
+  bool _entering = false;
+
+  @override
+  void initState() {
+    super.initState();
+    session
+      ..addListener(_changed)
+      ..openAddedBooks();
+    session.adding?.addListener(_changed);
+  }
+
+  void _changed() {
+    final added = session.adding?.arrivals ?? const [];
+    final sending = widget.access.browser && added.any((one) => one.unfinished);
+    if (_entering || sending || !added.any((one) => one.readable)) return;
+    _entering = true;
+    scheduleMicrotask(() {
+      if (mounted) SessionHost.finish(context);
+    });
+  }
+
   late final access = (
     session.account.libraries(),
     ReaderVault(widget.access.api, widget.reader.id).list(),
@@ -80,6 +103,8 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
 
   @override
   void dispose() {
+    session.adding?.removeListener(_changed);
+    session.removeListener(_changed);
     session.dispose();
     super.dispose();
   }
@@ -101,165 +126,195 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
           constraints: const BoxConstraints(maxWidth: 430),
           child: FutureBuilder<bool>(
             future: session.admin,
-            builder: (context, snapshot) {
-              final owner = snapshot.data == true;
-              final phone = phoneSetup(context, widget.access);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  WpGlyph(
-                    Icons.auto_stories_rounded,
-                    color: tone.accent,
-                    size: 48,
-                  ),
-                  gap(20),
-                  text(
-                    'Welcome, ${widget.reader.name}',
-                    29,
-                    bold: true,
-                    tracking: -.6,
-                    align: TextAlign.center,
-                    phone: PhoneText.page,
-                  ),
-                  gap(12),
-                  FutureBuilder(
-                    future: access,
-                    builder: (context, snapshot) {
-                      final words = context.words;
-                      final (members, primary) = snapshot.data ?? (null, null);
-                      final hasMembers = members?.isNotEmpty == true;
-                      final expired =
-                          members?.any((row) => row.state == 'needs_relink') ==
-                          true;
-                      final kavita = primary?.acceptsKavita == true;
-                      final stale = kavita && primary?.kavita != null;
-                      final detail = switch (snapshot.connectionState) {
-                        ConnectionState.done when snapshot.hasError =>
-                          words.accessLibraryError,
-                        ConnectionState.done when expired || stale =>
-                          words.accessLibraryExpired,
-                        ConnectionState.done when owner && phone =>
-                          words.setupPhoneContinueAbout,
-                        ConnectionState.done when owner =>
-                          words.accessReadyAddBooks,
-                        ConnectionState.done when hasMembers || kavita =>
-                          words.accessLibraryReady,
-                        ConnectionState.done => words.accessLibraryMissing,
-                        _ => '',
-                      };
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          text(
-                            detail,
-                            17,
-                            color: tone.secondary,
-                            align: TextAlign.center,
+            builder: (context, snapshot) => ListenableBuilder(
+              listenable: session.adding ?? session,
+              builder: (context, _) {
+                final adding = session.adding;
+                final mayAdd = adding?.mayAdd ?? false;
+                void enter(Object _) => reset();
+                final desk = switch (adding) {
+                  final queue? => AddingDesk(session, queue, enter, enter),
+                  null => null,
+                };
+                final owner = snapshot.data == true;
+                final phone = phoneSetup(context, widget.access);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    WpGlyph(
+                      Icons.auto_stories_rounded,
+                      color: tone.accent,
+                      size: 48,
+                    ),
+                    gap(20),
+                    text(
+                      'Welcome, ${widget.reader.name}',
+                      29,
+                      bold: true,
+                      tracking: -.6,
+                      align: TextAlign.center,
+                      phone: PhoneText.page,
+                    ),
+                    gap(12),
+                    FutureBuilder(
+                      future: access,
+                      builder: (context, snapshot) {
+                        final words = context.words;
+                        final (members, primary) =
+                            snapshot.data ?? (null, null);
+                        final hasMembers = members?.isNotEmpty == true;
+                        final expired =
+                            members?.any(
+                              (row) => row.state == 'needs_relink',
+                            ) ==
+                            true;
+                        final kavita = primary?.acceptsKavita == true;
+                        final stale = kavita && primary?.kavita != null;
+                        final detail = switch (snapshot.connectionState) {
+                          ConnectionState.done when snapshot.hasError =>
+                            words.accessLibraryError,
+                          ConnectionState.done when expired || stale =>
+                            words.accessLibraryExpired,
+                          ConnectionState.done when owner && phone =>
+                            words.setupPhoneContinueAbout,
+                          ConnectionState.done when owner =>
+                            words.accessReadyAddBooks,
+                          ConnectionState.done when hasMembers || kavita =>
+                            words.accessLibraryReady,
+                          ConnectionState.done when mayAdd =>
+                            words.accessReadyAddBooks,
+                          ConnectionState.done => words.accessLibraryMissing,
+                          _ => '',
+                        };
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            text(
+                              detail,
+                              17,
+                              color: tone.secondary,
+                              align: TextAlign.center,
+                            ),
+                            gap(30),
+                            if (hasMembers) ...[
+                              action(
+                                expired
+                                    ? words.accessLibraryReconnect
+                                    : words.accessLibraryConnect,
+                                Icons.library_books_outlined,
+                                choose,
+                                primary: !owner,
+                              ),
+                              gap(12),
+                            ],
+                            if (kavita) ...[
+                              action(
+                                stale
+                                    ? words.kavitaReconnect
+                                    : words.kavitaConnect,
+                                Icons.link,
+                                connect,
+                              ),
+                              gap(12),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
+                    if (desk != null && adding!.cards.isNotEmpty) ...[
+                      ArrivalsAbove(desk, adding.cards),
+                      gap(20),
+                    ],
+                    if (desk != null && mayAdd) ...[
+                      action(
+                        context.words.libraryAddBooks,
+                        Icons.add,
+                        () => desk.add(context),
+                        primary: !(owner && phone),
+                      ),
+                      gap(12),
+                    ],
+                    if (widget.reader.finishAccount) ...[
+                      action(
+                        context.words.finishAccountTitle,
+                        Icons.person_add_alt_1_outlined,
+                        () => unawaited(finish()),
+                        primary: true,
+                      ),
+                      gap(12),
+                    ],
+                    if (owner && phone) ...[
+                      action(
+                        context.words.setupContinueSetup,
+                        Icons.arrow_forward_rounded,
+                        continueSetup,
+                        primary: true,
+                      ),
+                      gap(12),
+                    ],
+                    if (owner) ...[
+                      action(
+                        mayAdd
+                            ? context.words.setupConnectLibraryTitle
+                            : context.words.libraryAddBooks,
+                        mayAdd ? Icons.library_books_outlined : Icons.add,
+                        () => showPage<void>(
+                          context,
+                          OwnerPage(
+                            widget.access,
+                            reader: true,
+                            initial: OwnerPlace.libraries.path,
                           ),
-                          gap(30),
-                          if (hasMembers) ...[
-                            action(
-                              expired
-                                  ? words.accessLibraryReconnect
-                                  : words.accessLibraryConnect,
-                              Icons.library_books_outlined,
-                              choose,
-                              primary: !owner,
-                            ),
-                            gap(12),
-                          ],
-                          if (kavita) ...[
-                            action(
-                              stale
-                                  ? words.kavitaReconnect
-                                  : words.kavitaConnect,
-                              Icons.link,
-                              connect,
-                            ),
-                            gap(12),
-                          ],
-                        ],
-                      );
-                    },
-                  ),
-                  if (widget.reader.finishAccount) ...[
+                          location: ReaderLocation.admin,
+                        ),
+                        primary: !phone && !mayAdd,
+                      ),
+                      gap(12),
+                    ],
                     action(
-                      context.words.finishAccountTitle,
-                      Icons.person_add_alt_1_outlined,
-                      () => unawaited(finish()),
-                      primary: true,
-                    ),
-                    gap(12),
-                  ],
-                  if (owner && phone) ...[
-                    action(
-                      context.words.setupContinueSetup,
-                      Icons.arrow_forward_rounded,
-                      continueSetup,
-                      primary: true,
-                    ),
-                    gap(12),
-                  ],
-                  if (owner) ...[
-                    action(
-                      context.words.libraryAddBooks,
-                      Icons.add,
+                      'Open Notebook',
+                      Icons.edit_note_rounded,
                       () => showPage<void>(
                         context,
-                        OwnerPage(
-                          widget.access,
-                          reader: true,
-                          initial: OwnerPlace.libraries.path,
-                        ),
-                        location: ReaderLocation.admin,
+                        phone
+                            ? _OwnNotebook(session)
+                            : Scaffold(
+                                appBar: AppBar(title: const Text('Notebook')),
+                                body: SafeArea(child: NotebookPage(session)),
+                              ),
                       ),
-                      primary: !phone,
+                      primary: !owner && !mayAdd,
                     ),
                     gap(12),
-                  ],
-                  action(
-                    'Open Notebook',
-                    Icons.edit_note_rounded,
-                    () => showPage<void>(
-                      context,
-                      phone
-                          ? _OwnNotebook(session)
-                          : Scaffold(
-                              appBar: AppBar(title: const Text('Notebook')),
-                              body: SafeArea(child: NotebookPage(session)),
-                            ),
-                    ),
-                    primary: !owner,
-                  ),
-                  gap(12),
-                  TextButton(
-                    onPressed: reset,
-                    child: const Text('Check library access'),
-                  ),
-                  if (widget.access.browser) ProviderSignIn(widget.access),
-                  if (WordPerchAccounts(widget.access.api).passkeys)
                     TextButton(
-                      onPressed: () =>
-                          PasskeySettings.open(context, widget.access.api),
-                      child: const Text('Passkeys'),
+                      onPressed: reset,
+                      child: const Text('Check library access'),
                     ),
-                  const Divider(),
-                  TextButton(
-                    onPressed: () => signOutReader(context, session, reset),
-                    child: Text(context.words.settingsSignOut),
-                  ),
-                  TextButton(
-                    onPressed: () => signOutReader(
-                      context,
-                      session,
-                      reset,
-                      everywhere: true,
+                    if (widget.access.browser) ProviderSignIn(widget.access),
+                    if (WordPerchAccounts(widget.access.api).passkeys)
+                      TextButton(
+                        onPressed: () =>
+                            PasskeySettings.open(context, widget.access.api),
+                        child: const Text('Passkeys'),
+                      ),
+                    const Divider(),
+                    TextButton(
+                      onPressed: () => signOutReader(context, session, reset),
+                      child: Text(context.words.settingsSignOut),
                     ),
-                    child: const Text('Sign out everywhere'),
-                  ),
-                ],
-              );
-            },
+                    TextButton(
+                      onPressed: () => signOutReader(
+                        context,
+                        session,
+                        reset,
+                        everywhere: true,
+                      ),
+                      child: const Text('Sign out everywhere'),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),

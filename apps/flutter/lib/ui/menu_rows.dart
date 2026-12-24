@@ -5,6 +5,7 @@ import 'menu_item.dart';
 import 'menu_look.dart';
 import 'menu_mark.dart';
 import 'typography.dart';
+import 'whole_words.dart';
 import 'wp_symbol.dart';
 
 class MenuRows<T> extends StatelessWidget {
@@ -173,13 +174,18 @@ class _Line extends StatelessWidget {
     final ink = red ? look.danger(context) : look.ink;
     final quiet = look.quiet;
     final side = look.marks;
-    final words = text(
-      label,
-      MenuLook.words,
-      tracking: -.25,
-      bold: bold,
-      color: ink,
-    );
+    final words = look.large
+        ? LayoutBuilder(
+            builder: (_, box) => WholeWords(
+              label,
+              MenuLook.words,
+              room: box.maxWidth,
+              weight: bold ? FontWeight.w600 : null,
+              tracking: -.25,
+              color: ink,
+            ),
+          )
+        : text(label, MenuLook.words, tracking: -.25, bold: bold, color: ink);
     final value = switch (detail) {
       final shown? => text(shown, MenuLook.value, color: quiet),
       null => null,

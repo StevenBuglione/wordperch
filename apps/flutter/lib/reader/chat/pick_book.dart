@@ -9,6 +9,7 @@ import '../../ui/wp_glyph.dart';
 import '../ask_controller.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../library_notice.dart';
 import '../library_session.dart';
 import '../search/result_tiles.dart';
 import 'phone_sheet.dart';
@@ -92,7 +93,9 @@ class _ChatBookPicker extends State<ChatBookPicker> {
     return Pending(
       choices,
       (books) => books.isEmpty
-          ? Notice(w.notesNoBooks)
+          ? query.isEmpty
+                ? NoBooks(widget.session)
+                : Notice(w.notesNoBooks)
           : ListView.separated(
               controller: scroll,
               padding: EdgeInsets.only(

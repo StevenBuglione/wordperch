@@ -9,6 +9,7 @@ import '../data/offline/storage.dart';
 import '../data/reader_exports.dart';
 import '../domain/import_report.dart';
 import 'account_controls.dart';
+import 'adding/profile_words.dart';
 import 'components.dart';
 import 'export_page.dart';
 import 'i18n/language.dart';
@@ -67,11 +68,15 @@ class _ArchiveActions extends State<ArchiveActions> {
   Future<void> remove() async {
     if (busy ||
         !await reviewOnExit(context, widget.session, Departure.delete) ||
-        !mounted ||
+        !mounted) {
+      return;
+    }
+    final body = await deleteProfileWords(context, widget.session);
+    if (!mounted ||
         !await confirmChange(
           context,
           context.words.settingsDeleteProfileTitle,
-          context.words.settingsDeleteProfileBody,
+          body,
           context.words.settingsDelete,
         ) ||
         !mounted) {

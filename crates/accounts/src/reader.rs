@@ -157,9 +157,17 @@ pub(crate) fn native_access(db: &Connection, principal: &str) -> Result<bool> {
     if !crate::local::enrolled(db, principal)? {
         return Ok(false);
     }
+    let own: bool = db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM added_library WHERE owner_id=?)",
+        [principal],
+        |r| r.get(0),
+    )?;
+    if own {
+        return Ok(true);
+    }
     let sections = db
         .prepare_cached(
-            "SELECT connection_id FROM library_member WHERE enabled=1 AND provider IN ('managed','folder')",
+            "SELECT connection_id FROM library_member WHERE enabled=1 AND provider IN ('managed','folder','added')",
         )?
         .query_map([], |r| r.get(0))?
         .collect::<rusqlite::Result<Vec<String>>>()?;

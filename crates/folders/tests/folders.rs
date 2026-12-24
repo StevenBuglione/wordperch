@@ -7,10 +7,17 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::time::Instant;
 use wordperch_folders::Folders;
-use wordperch_folders_api::{Correction, Folders as _, Job};
+use wordperch_folders_api::{Correction, Files, Folders as _};
 use wordperch_store::{Connection, Store, migrations};
 
 const BOOK: &[u8] = include_bytes!("../../../tests/fixtures/ebooks/orchard.epub");
+
+fn files(root: &std::path::Path) -> Files {
+    Files {
+        root: root.to_owned(),
+        originals: root.join("originals"),
+    }
+}
 
 fn fixture(writable: bool) -> (tempfile::TempDir, Store) {
     let dir = tempfile::tempdir().unwrap();
@@ -27,17 +34,7 @@ fn fixture(writable: bool) -> (tempfile::TempDir, Store) {
     drop(db);
     let store = Store::open(path).unwrap();
     store
-        .write(|db| {
-            Folders::connect(
-                db,
-                Job {
-                    root,
-                    connection: "source",
-                },
-                "Books",
-                writable,
-            )
-        })
+        .write(|db| Folders::connect(db, files(root).job("source"), "Books", writable))
         .unwrap();
     (dir, store)
 }
@@ -46,10 +43,8 @@ fn fixture(writable: bool) -> (tempfile::TempDir, Store) {
 fn import_is_reviewed_and_read_only_mounts_stay_untouched() {
     let (dir, store) = fixture(false);
     let root = dir.path();
-    let job = Job {
-        root,
-        connection: "source",
-    };
+    let files = files(root);
+    let job = files.job("source");
     for name in ["../file.epub", "a/file.epub", ".partial.epub", "a.zip", "/etc/passwd"] {
         assert!(Folders::upload(root, name, BOOK).is_err());
     }
@@ -71,10 +66,8 @@ fn import_is_reviewed_and_read_only_mounts_stay_untouched() {
 fn import_move_correction_and_missing_mount_preserve_the_original_entry() {
     let (dir, store) = fixture(true);
     let root = dir.path();
-    let job = Job {
-        root,
-        connection: "source",
-    };
+    let files = files(root);
+    let job = files.job("source");
     Folders::upload(root, "first.epub", BOOK).unwrap();
     let item = Folders::inbox(root).unwrap().pop().unwrap();
     assert!(store.read(|db| Folders::accept(db, job, &item.name, "wrong")).is_err());
@@ -119,10 +112,8 @@ fn import_move_correction_and_missing_mount_preserve_the_original_entry() {
 fn resume_after_restart_skips_unchanged_files_and_excludes_links() {
     let (dir, store) = fixture(false);
     let root = dir.path();
-    let job = Job {
-        root,
-        connection: "source",
-    };
+    let files = files(root);
+    let job = files.job("source");
     let books = root.join("Books");
     symlink(root.join("inbox"), books.join("alias")).unwrap();
     symlink(root.join("db"), books.join("outside.epub")).unwrap();

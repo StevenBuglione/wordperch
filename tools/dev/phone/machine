@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Sets up a machine for tools/dev/look.
+
+    tools/dev/phone/machine install NAME    # copies the emulator there as plain files; needs patchelf and rsync
+    tools/dev/phone/machine prepare NAME    # makes the base phone there and saves its snapshot, in one to four minutes
+    tools/dev/phone/machine sample SERVER READER    # the server and web reader that every phone signs in to
+
+`sample` takes a server binary and a web reader built from this checkout's last commit, and keeps that commit's fixtures and
+plugins with them: a server can only run plugins of its own time. `prepare` replaces the base phone, so it refuses while a phone runs on that machine. See docs/contributing/phone-screens.md.
+"""
+import argparse
+import io
+import importlib.machinery
+import importlib.util
+from pathlib import Path
+import shlex
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+
+HERE = Path(__file__).resolve().parent
+START = """cd {folder} && {{ [ ! -f local.env ] || . ./local.env; }}
+export ANDROID_HOME=$PWD/sdk ANDROID_SDK_ROOT=$PWD/sdk ANDROID_AVD_HOME=$PWD/avd ANDROID_EMULATOR_HOME=$PWD/home ANDROID_USER_HOME=$PWD/home
+unset DISPLAY WAYLAND_DISPLAY
+exec 3<&0
+sdk/emulator/emulator @Look -ports {port},{adb} -no-window -no-audio -no-boot-anim -no-metrics -no-snapshot-load \\
+  -no-snapshot-save -gpu host -feature "GuestAngle,VulkanSnapshots${{LOOK_FEATURES:-}}" -cores 4 -memory 3072 2>&1 3<&- &
+phone=$!
+( cat <&3 >/dev/null; kill -9 $phone ) &
+wait $phone"""
+# The iPhone's safe areas in pixels: 62 points at the top and 34 at the bottom of a screen of 402 x 874 points at 3x.
+SHAPE = ("type=displayCutout frame=[0,0][1206,186]", "type=displayCutout frame=[0,2520][1206,2622]")
+
+
+def look_module():
+    loader = importlib.machinery.SourceFileLoader("look", str(HERE.parent / "look"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+look = look_module()
+
+
+def there(machine, command, *options):
+    return ["bash", "-c", command] if machine["ssh"] is None else [*look.ssh(machine, *options), f"bash -c {shlex.quote(command)}"]
+
+
+def programs(folder):
+    """The programs in the folder that name a loader. On another machine they need the loader that is copied with them."""
+    for file in (folder / "sdk").rglob("*"):
+        if file.is_file() and file.stat().st_mode & 0o100 and file.open("rb").read(4) == b"\x7fELF":
+            if subprocess.run(["patchelf", "--print-interpreter", file], capture_output=True).returncode == 0:
+                yield file
+
+
+def install(machine):
+    if machine["ssh"] is None:
+        sys.exit(f"This computer uses {machine['folder']} as it is. See docs/contributing/phone-screens.md.")
+    bundle = look.home() / "bundle"
+    if not bundle.is_dir():
+        sys.exit(f"There is no {bundle}. docs/contributing/phone-screens.md says what goes in it.")
+    if not shutil.which("patchelf"):
+        sys.exit("patchelf is missing. Run this in `nix shell nixpkgs#patchelf`.")
+    made = f"mkdir -p {shlex.quote(machine['folder'])} && cd {shlex.quote(machine['folder'])} && pwd"
+    folder = subprocess.run(there(machine, made), capture_output=True, text=True, check=True).stdout.strip()
+    with tempfile.TemporaryDirectory(dir=look.home(), prefix="install-") as made:
+        stage = Path(made) / "bundle"
+        # Hard links cost no space. The files changed below become copies first.
+        subprocess.run(["cp", "-al", bundle, stage], check=True)
+        for file in list(programs(stage)):
+            own = file.with_name(file.name + ".own")
+            shutil.copy2(file, own)
+            own.chmod(0o755)
+            own.replace(file)
+            subprocess.run(["patchelf", "--set-interpreter", f"{folder}/lib/ld-linux-x86-64.so.2", file], check=True)
+        for name in ("runner.sh", "console.py"):
+            (stage / name).unlink(missing_ok=True)
+            shutil.copy2(HERE / name, stage / name)
+        phone = stage / "avd/Look.ini"
+        phone.unlink(missing_ok=True)
+        phone.write_text(f"avd.ini.encoding=UTF-8\npath={folder}/avd/Look.avd\ntarget=android-36\n")
+        subprocess.run(["rsync", "-a", "--delete", "--exclude", "/local.env", "--exclude", "/driver", "--exclude", "/tmp",
+                        "--exclude", "/avd/Look.avd/snapshots", "-e", "ssh -o BatchMode=yes", f"{stage}/",
+                        f"{machine['ssh']}:{folder}/"], check=True)
+    print(f"{machine['name']}: installed. Now run tools/dev/phone/machine prepare {machine['name']}.")
+
+
+def prepare(machine):
+    places = [look.free_slot(machine) for _ in range(machine["phones"])]
+    if None in places:
+        sys.exit(f"A phone runs on {machine['name']}. Nothing was touched. Try again when it has stopped.")
+    port, serial = machine["port"], f"127.0.0.1:{machine['port'] + 1}"
+
+    def adb(*words, timeout=60):
+        try:
+            return subprocess.run([look.adb_program(), *words], env=look.adb_settings(), capture_output=True, text=True,
+                                  timeout=timeout).stdout.strip()
+        except subprocess.TimeoutExpired:
+            return ""
+
+    def shell(command, timeout=60):
+        return adb("-s", serial, "shell", command, timeout=timeout)
+
+    def console(words, timeout=120):
+        command = f"python3 -I {shlex.quote(machine['folder'])}/console.py {port} {words}"
+        return subprocess.run(there(machine, command), capture_output=True, text=True, timeout=timeout).stdout.strip()
+
+    old = f"cd {shlex.quote(machine['folder'])}/avd/Look.avd && find . -mindepth 1 -maxdepth 1 ! -name config.ini -exec rm -rf {{}} +"
+    subprocess.run(there(machine, old), check=True)
+    log = look.home() / f"prepare-{machine['name']}.log"
+    forward = [x for p in (port, port + 1) for x in ("-L", f"127.0.0.1:{p}:127.0.0.1:{p}")]
+    begun = time.monotonic()
+    with log.open("w") as out:
+        phone = subprocess.Popen(there(machine, START.format(folder=shlex.quote(machine["folder"]), port=port, adb=port + 1),
+                                       "-o", "ExitOnForwardFailure=yes", *forward), stdin=subprocess.PIPE, stdout=out, stderr=out)
+
+    def until(answer, command, action):
+        while shell(command, timeout=8) != answer:
+            if phone.poll() is not None or time.monotonic() - begun > 300:
+                sys.exit(f"The phone didn't start. Nothing saved.\n{log.read_text()[-1500:]}")
+            action()
+            time.sleep(1)
+
+    def again():
+        adb("disconnect", serial)
+        adb("connect", serial)
+
+    try:
+        until("1", "getprop sys.boot_completed", lambda: adb("connect", serial))
+        time.sleep(15)
+        adb("-s", serial, "root")
+        until("0", "id -u", again)
+        adb("-s", serial, "push", str(HERE / "shape.sh"), "/data/local/tmp/shape.sh")
+        shell("sh /data/local/tmp/shape.sh")
+        time.sleep(3)
+        shell("pkill -f com.android.systemui")
+        time.sleep(15)
+        shell("am kill-all; input keyevent HOME; sync")
+        areas = shell("dumpsys window")
+        if any(area not in areas for area in SHAPE):
+            sys.exit("The phone doesn't have the iPhone's safe areas. Nothing saved. Try again.")
+        time.sleep(3)
+        if "OK" not in (said := console("avd snapshot save ready").splitlines()):
+            sys.exit(f"The phone couldn't save its snapshot: {said}")
+        console("kill", 20)
+        time.sleep(4)
+    finally:
+        phone.stdin.close()
+        phone.wait(30)
+        adb("disconnect", serial)
+    print(f"{machine['name']}: ready after {time.monotonic() - begun:.0f} s.")
+
+
+def sample(server, reader):
+    server, reader = server.resolve(), reader.resolve()
+    helper = server.with_name("wordperch-content-helper")
+    if missing := [str(p) for p in (server, helper, reader / "main.dart.js") if not p.is_file()]:
+        sys.exit(f"Missing: {', '.join(missing)}. Build both first.")
+    root = look.worktree()
+    folder = look.home() / "sample"
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder, prefix="new-") as made:
+        made = Path(made)
+        kept = subprocess.run(["git", "archive", "HEAD", "tests/integration", "tests/fixtures", "plugins"], cwd=root,
+                              capture_output=True, check=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(kept)) as files:
+            files.extractall(made / "checkout", filter="tar")
+        shutil.copytree(reader, made / "checkout/apps/flutter/build/reader")
+        (made / "server").mkdir()
+        for program in (server, helper):
+            shutil.copy2(program, made / "server" / program.name)
+        for name in ("checkout", "server"):
+            if (folder / name).exists():
+                (folder / name).rename(made / f"old-{name}")
+            (made / name).rename(folder / name)
+    if not (folder / "library/full.json").is_file():
+        sys.exit(f"Now put the sample library in {folder / 'library'}. See docs/contributing/phone-screens.md.")
+    print("Every phone that starts now signs in to this server.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    does = parser.add_subparsers(dest="do", required=True)
+    for name in ("install", "prepare"):
+        does.add_parser(name).add_argument("name", help="a machine in phones.toml")
+    making = does.add_parser("sample")
+    making.add_argument("server", type=Path, help="the wordperch binary, with wordperch-content-helper beside it")
+    making.add_argument("reader", type=Path, help="the folder that tools/dev/flutter-reader built")
+    arg = parser.parse_args()
+    if arg.do == "sample":
+        return sample(arg.server, arg.reader)
+    return {"install": install, "prepare": prepare}[arg.do](look.machine_named(arg.name))
+
+
+if __name__ == "__main__":
+    main()
