@@ -162,12 +162,15 @@ class HighlightFilters extends StatelessWidget {
               ),
             ),
           pill(
-            index.period.label,
+            _since(context, index.period),
             index.period != HighlightWhen.any,
             (anchor) => options(
               anchor,
               context.words.notesHighlightsWhen,
-              {for (final time in HighlightWhen.values) time.name: time.label},
+              {
+                for (final time in HighlightWhen.values)
+                  time.name: _since(context, time),
+              },
               index.period.name,
               (s) => index.period = HighlightWhen.values.byName(s!),
             ),
@@ -183,3 +186,10 @@ class HighlightFilters extends StatelessWidget {
     );
   }
 }
+
+String _since(BuildContext context, HighlightWhen time) => switch (time) {
+  HighlightWhen.any => context.words.notesHighlightsAnyTime,
+  HighlightWhen.week => context.words.notesHighlightsPastWeek,
+  HighlightWhen.month => context.words.notesHighlightsPastMonth,
+  HighlightWhen.year => context.words.notesHighlightsPastYear,
+};

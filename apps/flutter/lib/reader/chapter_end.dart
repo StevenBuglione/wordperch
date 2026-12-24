@@ -199,19 +199,22 @@ class _ChapterEnd extends State<ChapterEnd> {
   }
 }
 
-Future<(String, int)?> showReview(
+typedef ReviewEnd = ({(String, int)? passage});
+
+Future<ReviewEnd?> showReview(
   BuildContext context,
   LibrarySession session,
   CatalogBook book,
   int number,
-) => showPage<(String, int)>(
+) => showPage<ReviewEnd>(
   context,
   Builder(
     builder: (c) => Debrief(
       session,
       book,
       number,
-      (href, offset) => Navigator.pop(c, (href, offset)),
+      (href, offset) => Navigator.pop(c, (passage: (href, offset))),
+      keep: () => Navigator.pop(c, (passage: null)),
     ),
   ),
   location: ReaderLocation(['debrief', book.id, '$number'], 'Chapter $number'),
@@ -230,7 +233,8 @@ Future<void> lookBack(
   ReadingSession r,
   int number,
 ) async {
-  final target = await showReview(context, session, book, number);
+  final end = await showReview(context, session, book, number);
+  final target = end?.passage;
   if (!context.mounted || target == null) return;
   try {
     final index = r.edition.chapters.indexOf(target.$1);

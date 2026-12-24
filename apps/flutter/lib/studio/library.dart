@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -806,18 +807,25 @@ class StudioLibrary {
         );
       }
       if (path.endsWith('/debrief')) {
-        const start = 'The crossing\n\n';
+        final chapter = int.parse(r.url.queryParameters['chapter'] ?? '1');
+        final title = titles[chapter - 1], words = _text(title, i);
+        final parts = words.split('\n\n');
+        final part = parts[math.min(chapter, parts.length - 1)];
+        final quote = chapter == 1 && words.contains(b.line)
+            ? b.line
+            : RegExp(r'^.+?[.?!”](?=\s|$)').stringMatch(part) ?? part;
+        final start = words.indexOf(quote);
         final names = i == 0 ? ['Mara', 'Jory'] : <String>[];
         return jsonReply({
           'met': names,
           'moments': [
             {
-              'title': 'The crossing',
+              'title': title,
               'kind': 'passage',
-              'quote': b.line,
-              'href': 'a',
-              'start': start.length,
-              'end': start.length + b.line.length,
+              'quote': quote,
+              'href': _refs[chapter - 1],
+              'start': start,
+              'end': start + quote.length,
               'names': names,
             },
           ],
