@@ -10010,7 +10010,8 @@
           "200": {
             "description": "The version and household build this server runs; build 0 is a development build. Its release notes are at /release-notes.",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerRelease"}}}
-          }
+          },
+          "403": {"$ref": "#/components/responses/Error"}
         },
         "x-wordperch-display": "same"
       }
