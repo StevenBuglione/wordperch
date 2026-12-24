@@ -354,7 +354,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "The page is made by the reader's chosen model as a task they can follow and stop. A book they haven't finished, a private book, a book they kept nothing from and a server that doesn't write pages are each refused.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::UseAi),
             parameters: &[BOOK],
             body: body!(t::OnePageRequest),
             responses: &[
