@@ -373,9 +373,9 @@ class _AnnotationEditor extends State<AnnotationEditor> {
           fieldTitle(promptName),
           gap(8),
           Semantics(
+            key: ValueKey(format),
             label: promptName,
             child: TextField(
-              key: ValueKey(format),
               controller: prompt,
               undoController: promptHistory,
               focusNode: promptFocus,
@@ -535,9 +535,9 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                                   children: [
                                     header(quote),
                                     Semantics(
+                                      key: ValueKey(format),
                                       label: format.fieldName(context.words),
                                       child: TextField(
-                                        key: ValueKey(format),
                                         undoController: history,
                                         controller: field,
                                         focusNode: fieldFocus,
