@@ -254,29 +254,39 @@ fn link() -> Result<Option<String>, String> {
     Ok(Some(answer.to_string()))
 }
 
-pub(crate) fn greet_first_owner(reader: &str, managed: bool) {
+#[derive(Debug, PartialEq, Eq)]
+enum Greeting {
+    Nothing,
+    NoOwner,
+    CodeWaiting,
+    Printed(String),
+}
+
+fn greeting(store: &Store, reader: &str, managed: bool, now: i64) -> Result<Greeting, wordperch_accounts::Error> {
     if managed {
-        let owned = store().and_then(|(store, _)| {
-            store
-                .read(|db| owner::name(db).map(|name| name.is_some()))
-                .map_err(|e: wordperch_accounts::Error| e.to_string())
-        });
-        if owned == Ok(false) {
+        let owner = store.read(owner::name)?;
+        return Ok(owner.map_or(Greeting::NoOwner, |_| Greeting::Nothing));
+    }
+    Ok(match store.write(|tx| owner::first_start(tx, now))? {
+        FirstStart::Owned => Greeting::Nothing,
+        FirstStart::CodeWaiting => Greeting::CodeWaiting,
+        FirstStart::Issued(code) => Greeting::Printed(welcome(reader, &code)),
+    })
+}
+
+pub(crate) fn greet_first_owner(reader: &str, managed: bool) {
+    let greeting = store().and_then(|(store, _)| {
+        greeting(&store, reader, managed, wordperch_store::now()).map_err(|error| error.to_string())
+    });
+    match greeting {
+        Ok(Greeting::Nothing) => {}
+        Ok(Greeting::NoOwner) => {
             tracing::info!("this server has no owner yet; run `wordperch connect` on this computer to set it up");
         }
-        return;
-    }
-    let offered = store().and_then(|(store, _)| {
-        store
-            .write(|tx| owner::first_start(tx, wordperch_store::now()))
-            .map_err(|e| e.to_string())
-    });
-    match offered {
-        Ok(FirstStart::Owned) => {}
-        Ok(FirstStart::CodeWaiting) => tracing::info!(
+        Ok(Greeting::CodeWaiting) => tracing::info!(
             "this server has no owner yet; the setup code you already have still works, or run `wordperch admin claim` for another"
         ),
-        Ok(FirstStart::Issued(code)) => drop(writeln!(io::stderr(), "{}", welcome(reader, &code))),
+        Ok(Greeting::Printed(said)) => drop(writeln!(io::stderr(), "{said}")),
         Err(problem) => tracing::warn!(problem, "could not make a setup code; run `wordperch admin claim`"),
     }
 }
@@ -431,6 +441,34 @@ mod tests {
             !local.contains("into the WordPerch app"),
             "the app only opens secure addresses"
         );
+    }
+
+    #[test]
+    fn a_managed_server_never_prints_or_makes_a_code_and_any_other_still_does() {
+        let folder = tempfile::tempdir().unwrap();
+        wordperch_store::migrate(folder.path(), folder.path()).unwrap();
+        let store = Store::open(folder.path().join(DATABASE_FILE)).unwrap();
+        let codes = || -> i64 {
+            store
+                .read(|db| {
+                    Ok::<_, wordperch_store::Error>(db.query_row(
+                        "SELECT count(*) FROM bootstrap_challenge",
+                        [],
+                        |row| row.get(0),
+                    )?)
+                })
+                .unwrap()
+        };
+        let greet = |managed| greeting(&store, "https://books.example.com/reader/", managed, 5).unwrap();
+        assert_eq!(greet(true), Greeting::NoOwner);
+        assert_eq!(codes(), 0);
+        assert!(matches!(greet(false), Greeting::Printed(said) if said.contains("#/setup?code=")));
+        assert_eq!(codes(), 1);
+        assert_eq!(greet(false), Greeting::CodeWaiting);
+        store
+            .write(|tx| Ok::<_, wordperch_store::Error>(tx.execute("UPDATE installation SET owner='Ada'", [])?))
+            .unwrap();
+        assert_eq!((greet(true), greet(false)), (Greeting::Nothing, Greeting::Nothing));
     }
 
     #[test]
