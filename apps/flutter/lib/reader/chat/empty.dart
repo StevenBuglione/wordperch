@@ -44,7 +44,13 @@ class EmptyChat extends StatelessWidget {
               Press(
                 context.words.notesChooseBook,
                 choose!,
-                BookCover(session, selected, tv ? 232 : 180, lifted: true),
+                BookCover(
+                  session,
+                  selected,
+                  tv ? 232 : 180,
+                  lifted: true,
+                  cut: CoverCut.whole,
+                ),
                 radius: 10,
               ),
               gap(tv ? 24 : 18),
@@ -53,7 +59,7 @@ class EmptyChat extends StatelessWidget {
               title,
               tv ? 52 : 38,
               phone: PhoneText.page,
-              book: true,
+              label: true,
               align: TextAlign.center,
               height: 1.12,
               lines: 3,

@@ -152,7 +152,7 @@ class DiscoveryView extends StatelessWidget {
                 child: text(
                   context.words.clientYourLibrary,
                   d.couch ? 54 : 34,
-                  book: true,
+                  label: true,
                   phone: PhoneText.page,
                 ),
               ),

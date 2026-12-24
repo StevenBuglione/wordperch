@@ -11,6 +11,7 @@ use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
 use super::super::Api;
+use super::opened::Opened;
 use crate::Services;
 
 const ASKED_AGAIN: Duration = Duration::from_hours(1);
@@ -24,6 +25,7 @@ pub(in crate::api) struct State {
     pub(super) filling: tokio::sync::Mutex<()>,
     pub(super) arranging: tokio::sync::Mutex<()>,
     pub(super) agreed: Arc<tokio::sync::Notify>,
+    pub(in crate::api) opened: Opened,
 }
 
 impl State {

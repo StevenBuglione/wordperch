@@ -199,6 +199,13 @@ pub struct CoverBook {
     pub cover_state: Option<CoverState>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CoverChoice {
+    #[wire(description = "Whether this reader sees the library's own cover although the check would replace it")]
+    pub original: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
 #[wire(inline)]
 pub enum CoverState {
@@ -464,4 +471,9 @@ pub struct SuggestionFields {
 #[serde(rename_all = "camelCase")]
 pub struct Suggestions {
     pub suggestions: Vec<Suggestion>,
+}
+
+pub(super) fn register_words(registry: &mut crate::wire::Registry) {
+    words::register(registry);
+    xray::register(registry);
 }

@@ -163,13 +163,14 @@ openrouter::const API: & str
 openrouter::const MODELS: & str
 openrouter::fn api_refusal (var : & impl Fn (& str) -> Option < String >) -> Option < & 'static str >
 openrouter::impl Addresses::fn read (var : & impl Fn (& str) -> Option < String >) -> Result < Self , String >
-preferences::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Preferences { # [serde (default = "auto")] pub default_model : String , # [serde (default)] pub tasks : Map < String , Value > , # [serde (default)] pub favorites : Vec < String > , # [serde (default = "yes")] pub local_only : bool , # [serde (default)] pub rank_favorites : bool , # [serde (default = "yes")] pub open_router_free_only : bool , # [serde (default)] pub open_router_free_model : Option < String > , # [serde (default)] pub open_router_free_accepted_at : Option < i64 > , # [serde (default)] pub chat_favorites : Vec < ModelChoice > , }
+preferences::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Preferences { # [serde (default = "auto")] pub default_model : String , # [serde (default)] pub tasks : Map < String , Value > , # [serde (default)] pub favorites : Vec < String > , # [serde (default = "yes")] pub local_only : bool , # [serde (default)] pub rank_favorites : bool , # [serde (default = "yes")] pub open_router_free_only : bool , # [serde (default)] pub open_router_free_model : Option < String > , # [serde (default)] pub open_router_free_accepted_at : Option < i64 > , # [serde (default)] pub chat_favorites : Vec < ModelChoice > , # [serde (default)] pub keep_notes : Option < bool > , }
 preferences::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Stored { pub revision : i64 , pub settings : Preferences , }
 preferences::const fn yes () -> bool
 preferences::fn auto () -> String
 preferences::impl Preferences : Default
 preferences::impl Preferences::fn default () -> Self
 preferences::impl Preferences::fn encode (& self) -> String
+preferences::impl Preferences::fn keeps_notes (& self) -> bool
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >::fn read (db : & D :: Conn , reader : & str) -> Result < Stored , D :: Failure >
 returning::# [derive (Debug , Clone , Copy)] pub struct Whose < 'a > { pub reader : & 'a str , pub book : & 'a str , pub edition : & 'a str , }
@@ -185,8 +186,9 @@ returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn keep < C : Confi
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn later (db : & D :: Conn , edition : & str , limit : & Scope) -> Result < Ahead , D :: Failure >
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn seen < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ >) -> Result < Seen , D :: Failure >
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn sentence < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ >) -> Result < Option < String > , D :: Failure >
+returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn whole < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ >) -> Result < bool , D :: Failure >
 rules::ahead::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Writing { # [default] Unreadable , Nothing , Latin , Other , WithoutCapitals , Chinese , Japanese , WithoutSpaces , }
-rules::ahead::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Word < 'a > { pub at : usize , pub said : & 'a str , pub opens : bool , }
+rules::ahead::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Word < 'a > { pub at : usize , pub byte : usize , pub said : & 'a str , pub opens : bool , }
 rules::ahead::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ahead { pub names : HashSet < String > , pub capital_nouns : bool , pub runs : Arc < HashSet < u64 > > , pub writing : Writing , forms : Arc < Forms > , }
 rules::ahead::# [derive (Debug , Clone , Default)] pub struct Met { words : HashSet < String > , aside : HashSet < String > , runs : HashSet < u64 > , forms : Arc < Forms > , up_to : i32 , }
 rules::ahead::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Past { Chapter (i32) , Words , Name (String) , Script (Option < String >) , Unsure (Option < String >) , Form (String) , Stranger (String) , }
@@ -264,6 +266,9 @@ rules::names::impl NameIndex::fn kind (& self , name : & str) -> & 'static str
 rules::names::impl NameIndex::fn new (passages : & [Passage]) -> Self
 rules::page_talk::fn answers_about_writing (asked : & str , question : & str , said : & str) -> bool
 rules::page_talk::fn asks_to_write (said : & str) -> bool
+rules::page_talk::fn says_how_notes_are_kept (said : & str) -> bool
+rules::page_talk::fn says_yes (question : & str , said : & str) -> bool
+rules::page_talk::fn settles_how_notes_are_kept (asked : & str , question : & str , said : & str) -> bool
 rules::page_talk::fn writes_on_a_page (said : & str) -> bool
 rules::pages::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct ChapterSize { pub number : i32 , pub from : usize , pub size : usize , }
 rules::pages::# [derive (Debug , Clone , Default)] pub struct Pages { starts : Vec < usize > , chapters : BTreeMap < i32 , ChapterSize > , whole : usize , }
@@ -581,6 +586,8 @@ tasks::model::impl AdminTasks::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl ModelChoice : Wire
 tasks::model::impl ModelChoice::fn account (account : impl Into < String >) -> Self
 tasks::model::impl ModelChoice::fn wire (& self , mode : Mode) -> Value
+tasks::model::impl Plan : Wire
+tasks::model::impl Plan::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl Queue : Wire
 tasks::model::impl Queue::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl Refusal : Wire
@@ -613,7 +620,7 @@ tasks::model::message::impl ToolCall : Wire
 tasks::model::message::impl ToolCall::fn wire (& self , mode : Mode) -> Value
 tasks::model::pub use message :: { Action , Message , Part } ;
 tasks::model::pub use thread :: { Context , Event , Scope , SendResult , Thread , ThreadPage , Threads } ;
-tasks::model::pub use wordperch_providers_api :: gate :: TaskProvider ;
+tasks::model::pub use wordperch_providers_api :: gate :: { Plan , TaskProvider } ;
 tasks::model::pub use wordperch_providers_api :: turns :: { ToolCall , ToolState } ;
 tasks::model::thread::# [derive (Debug , Clone , Default , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Scope { # [serde (default)] pub up_to_chapter : Option < i32 > , }
 tasks::model::thread::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Threads { pub threads : Vec < Thread > , }
@@ -640,9 +647,11 @@ tasks::problems::const BUDGET: & str
 tasks::problems::const BUSY: [& str ; 2]
 tasks::problems::const EMPTY: & str
 tasks::problems::const NOTES_CHANGED: & str
+tasks::problems::const NOTES_DAILY: & str
 tasks::problems::const NOTES_FULL: & str
 tasks::problems::const NOTES_MOVED_BACK: & str
 tasks::problems::const NOTES_UNUSABLE: & str
+tasks::problems::const NOTES_WAITED: & str
 tasks::problems::const RETRYABLE: [& str ; 15]
 tasks::problems::const STOPPED: & str
 tasks::problems::const UNUSABLE: & str
@@ -740,6 +749,7 @@ trait Hosts< D : wordperch_core :: db :: Db >::type type Subscription : tasks ::
 trait Hosts< D : wordperch_core :: db :: Db >::type type Tasks : tasks :: store :: Tasks < D , Self > ;
 trait Hosts< D : wordperch_core :: db :: Db >::type type Threads : threads :: Threads < D , Self > ;
 trait Hosts< D : wordperch_core :: db :: Db >::type type Ticket : study :: operations :: Ticket < D , Self > ;
+usage::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Resting { Daily , Plan , }
 usage::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Resolution { pub not_charged : bool , }
 usage::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct Privacy { pub revision : i64 , pub private : bool , }
 usage::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Receipt { pub id : String , pub task : String , pub model : String , pub destination : String , pub state : String , pub time : i64 , pub provider : Option < String > , pub charge : String , pub input_tokens : Option < i64 > , pub output_tokens : Option < i64 > , pub cost : Option < i64 > , pub currency : Option < String > , pub requested_model : Option < String > , pub resolution : Option < String > , pub compares : Option < String > , }
@@ -747,11 +757,16 @@ usage::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Cost {
 usage::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Limits { pub daily : Option < i64 > , pub monthly : Option < i64 > , }
 usage::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Summary { pub day : i64 , pub month : i64 , pub limits : Limits , pub uncertain : i64 , pub costs : Vec < Cost > , pub unpriced : i64 , pub spend : Vec < consents :: Spend > , }
 usage::# [derive (Debug , Clone , Serialize)] pub struct ReaderUsage { pub reader : String , pub name : String , pub usage : Summary , }
+usage::const NOTES_A_DAY: i64
 usage::trait UsageCalls< D : Db , I : Hosts < D > >
+usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn answering (db : & D :: Conn , reader : & str) -> Result < bool , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn find (db : & D :: Conn , reader : & str , id : & str) -> Result < Option < Receipt > , D :: Failure >
+usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn postponed (problem : & str) -> bool
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn readers < C : Config < D > > (db : & D :: Conn , now : i64) -> Result < Vec < ReaderUsage > , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn reconcilable (db : & D :: Conn , reader : & str , id : & str) -> Result < Option < (String , String) > , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn resolve (db : & D :: Conn , reader : & str , id : & str , not_charged : bool) -> Result < Receipt , D :: Failure >
+usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn resting < C : Config < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < Option < Resting > , D :: Failure >
+usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn set_aside (db : & D :: Conn , reader : & str , book : & str , heading : & str) -> Result < Option < i64 > , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn set_privacy (db : & D :: Conn , reader : & str , book : & str , change : & Privacy) -> Result < Privacy , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn summary < C : Config < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < Summary , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn usage (db : & D :: Conn , reader : & str , now : i64) -> Result < Vec < Receipt > , D :: Failure >

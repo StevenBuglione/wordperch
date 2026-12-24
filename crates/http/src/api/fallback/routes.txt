@@ -407,6 +407,8 @@ health
               (method:PUT) *
         books
           {id}
+            cover
+              (method:PUT) *
             intelligence
               (method:PUT) *
             marks
@@ -630,6 +632,21 @@ health
           books
             {book}
               (method:GET) *
+              one-page
+                (method:POST) *
+          way
+            (method:GET) *
+            (method:PUT) *
+            rules
+              (method:POST) *
+              {rule}
+                (method:PUT) *
+                (method:DELETE) *
+            trial
+              (method:POST) *
+              (method:DELETE) *
+              keep
+                (method:POST) *
         automations
           (method:GET) *
           (method:POST) *
@@ -704,6 +721,8 @@ health
             portrait
               (method:GET) *
             (method:GET) *
+          (method:GET) *
+        genres
           (method:GET) *
         search
           (method:GET) *
@@ -1015,6 +1034,8 @@ health
           portrait
             (method:GET) *
           (method:GET) *
+        (method:GET) *
+      genres
         (method:GET) *
       search
         (method:GET) *

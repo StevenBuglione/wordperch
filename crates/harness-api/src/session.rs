@@ -127,6 +127,12 @@ pub enum Input {
     Stop,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Allowance {
+    pub used: u8,
+    pub resets_at: Option<i64>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Usage {
     pub model: Option<String>,
@@ -309,6 +315,9 @@ pub type Opened = (Box<dyn Session>, Vec<Output>);
 pub trait Session: Send + Debug {
     fn handle(&mut self, input: Input) -> Pending<'_, Vec<Output>>;
     fn is_open(&self) -> bool;
+    fn allowance(&self) -> Option<Allowance> {
+        None
+    }
 }
 
 pub trait Harness: Send + Sync + Debug {

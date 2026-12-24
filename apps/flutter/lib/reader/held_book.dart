@@ -5,6 +5,7 @@ import '../data/reading_settings.dart';
 import '../domain/reading_pace.dart';
 import 'book_labels.dart';
 import 'chapter_name.dart';
+import 'front/cover_faces.dart';
 import 'held_catch_up.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -43,6 +44,8 @@ class HeldBook {
     this.catchUp,
   }) : detail = null,
        moves = const {HeldMove.about, HeldMove.contents};
+
+  double? get shape => CoverFaces.shapeOf(session, book);
 
   factory HeldBook.spot(
     LibrarySession session,

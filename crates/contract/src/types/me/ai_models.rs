@@ -202,6 +202,12 @@ pub struct IntelligencePreferences {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, max_items = 24)]
     pub chat_favorites: Option<Vec<AiModelChoice>>,
+    #[wire(
+        description = "Turn what the reader marks, writes and asks into notes once they stop reading (#330). A save without it keeps the reader's choice."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, default = "true")]
+    pub keep_notes: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

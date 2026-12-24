@@ -6,6 +6,7 @@ import '../../../domain/notebook_visuals/book_map.dart';
 import '../../../domain/notebook_visuals/note_source.dart';
 import '../../../domain/notebook_visuals/told.dart';
 import '../../press.dart';
+import '../../tokens.dart';
 import 'copy.dart';
 import 'look.dart';
 import 'source_line.dart';
@@ -31,7 +32,7 @@ class ThingCard extends StatelessWidget {
 
   static const _most = 4;
 
-  TextStyle get _words => look.spoken(21);
+  TextStyle get _words => look.spoken(20);
 
   double _room(BuildContext context, double width) {
     final scaler = MediaQuery.textScalerOf(context);
@@ -59,16 +60,14 @@ class ThingCard extends StatelessWidget {
     return tallest;
   }
 
-  String? _from(ThingMoment? moment) => switch (moment?.sources) {
-    [final one] => copy.source(one),
-    [_, _, ...] => copy.sources(moment!.sources.length),
-    _ => null,
-  };
+  String? _from(List<NoteSource> sources) =>
+      sources.isEmpty ? null : NoteSourceLine.told(sources, copy);
 
   @override
   Widget build(BuildContext context) {
     final moment = thing.at(chapter);
-    final from = _from(moment);
+    final sources = map.sourcesOf(thing.id, chapter);
+    final from = _from(sources);
     final still = MediaQuery.disableAnimationsOf(context);
     final more = [
       for (final tie in map.ties)
@@ -155,7 +154,6 @@ class ThingCard extends StatelessWidget {
         ],
       ),
     );
-    final sources = moment?.sources ?? const <NoteSource>[];
     final spoken = told([thing.name, words, ...more]);
     if (open == null || sources.isEmpty) {
       return Semantics(
@@ -170,7 +168,7 @@ class ThingCard extends StatelessWidget {
       '$spoken ${copy.openSource(from!)}',
       () => open!(sources),
       body,
-      radius: 22,
+      radius: UiCorner.card,
       grow: false,
     );
   }

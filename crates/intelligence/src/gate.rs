@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use wordperch_intelligence_api::assistant::models::TIDY;
+use wordperch_providers_api::gate::TaskProvider;
 use wordperch_providers_api::turns::{TURN_SECONDS, Used};
 use wordperch_signals::turn::Asked;
 use wordperch_store::{Error, Result, Sqlite};
@@ -15,11 +16,13 @@ use crate::tasks::store::{Handle, Start, Tasks};
 use wordperch_providers_api::task::Draft;
 use wordperch_providers_api::task::{TaskRequest, TaskResult};
 
+mod kept;
 mod ledger;
 pub mod scripted;
 mod streamed;
 mod thinking;
 
+pub(crate) use kept::Kept;
 use streamed::Streamed;
 pub(crate) use thinking::Guard;
 
@@ -154,6 +157,15 @@ impl<C: crate::Config> Receipt<Sqlite> for Gate<'_, C> {
     fn settle(&self, outcome: Outcome) {
         let (reader, id) = (self.call.reader.as_str(), self.operation.as_str());
         let now = wordperch_store::now();
+        if let Outcome::Finished(usage) = &outcome
+            && let Some(plan) = usage.plan
+            && let Some(provider) = self.handle.task().provider
+        {
+            self.handle.provider(TaskProvider {
+                plan: Some(plan),
+                ..provider
+            });
+        }
         drop(self.tasks.store().write(|tx| match &outcome {
             Outcome::Finished(usage) => report(tx, reader, id, None, usage),
             Outcome::Rejected(usage) | Outcome::Reconciled(usage) => {
@@ -258,7 +270,7 @@ pub async fn run_task<C: crate::Config>(
     };
     let guard = stream.then(|| {
         let said = said_so_far(&request, about.as_deref());
-        let guard = Guard::new::<C>(gated.tasks.store(), &call.reader, call.book.as_deref(), said);
+        let guard = Guard::new::<C>(gated.tasks, &call.reader, call.book.as_deref(), said);
         Arc::new(guard.answered_by(Some(&call.choice.model)))
     });
     let tasked = Tasked {

@@ -52,7 +52,7 @@ class BookHeading extends StatelessWidget {
 
     Widget cover(double h) => linkedJacket(
       context,
-      BookCover(session, book, h, lifted: true),
+      BookCover(session, book, h, lifted: true, cut: CoverCut.whole),
       key: jacketKey,
     );
     if (d.mobile && tab != 0) {

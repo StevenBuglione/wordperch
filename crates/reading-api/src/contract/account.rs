@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::fmt::Debug;
 
@@ -7,7 +8,7 @@ use wordperch_core::java;
 use super::{BOOK, DAY, EDITION, FIRST, NOW, OTHER, READER, SECOND_BOOK, held, place, refused, some};
 use crate::account::Account;
 use crate::inbox::{InboxCalls, Item};
-use crate::marks::{Change, MarksCalls};
+use crate::marks::{Change, MarksCalls, Verdict};
 use crate::position::Position;
 use crate::stats::{GoalsChange, StatsCalls};
 
@@ -125,6 +126,41 @@ where
         held("place after starting over", R::checkpoint(db, READER, EDITION))?,
         None
     );
+    Ok(())
+}
+
+pub fn verdicts_are_the_readers_own_and_carry_the_last_finish<D: Db, R: MarksCalls<D>>(
+    db: &D::Conn,
+) -> Result<(), String>
+where
+    D::Failure: Debug,
+    D::Error: Debug,
+{
+    let finish = |on: bool, rating: Option<&str>| Change {
+        finished: Some(on),
+        rating: rating.map(str::to_owned),
+        ..Change::default()
+    };
+    held("finish", R::mark(db, READER, BOOK, &finish(true, Some("loved")), NOW))?;
+    held("unmark", R::mark(db, READER, BOOK, &finish(false, None), NOW + DAY))?;
+    held(
+        "finish again",
+        R::mark(db, READER, BOOK, &finish(true, None), NOW + 2 * DAY),
+    )?;
+    held(
+        "another reader's",
+        R::mark(db, OTHER, SECOND_BOOK, &finish(true, Some("not")), NOW + 3 * DAY),
+    )?;
+    let asked = [BOOK, SECOND_BOOK, "elsewhere"];
+    let own = held("own verdicts", R::verdicts(db, READER, &asked))?;
+    let loved = Verdict {
+        rating: Some("loved".to_owned()),
+        finished_at: Some(NOW + 2 * DAY),
+    };
+    assert_eq!(own, HashMap::from([(BOOK.to_owned(), loved)]));
+    let theirs = held("another reader's verdicts", R::verdicts(db, OTHER, &asked))?;
+    assert_eq!(theirs.keys().collect::<Vec<_>>(), [SECOND_BOOK]);
+    assert!(held("nothing asked", R::verdicts(db, READER, &[]))?.is_empty());
     Ok(())
 }
 

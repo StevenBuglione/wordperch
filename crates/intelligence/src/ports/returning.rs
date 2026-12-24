@@ -15,6 +15,10 @@ impl ReturningCalls<Sqlite, crate::Intelligence> for crate::Intelligence {
         returning::seen::<C>(db, whose)
     }
     #[inline]
+    fn whole<C: Config<Sqlite>>(db: &Connection, whose: Whose<'_>) -> Result<bool> {
+        returning::whole::<C>(db, whose)
+    }
+    #[inline]
     fn sentence<C: Config<Sqlite>>(db: &Connection, whose: Whose<'_>) -> Result<Option<String>> {
         returning::sentence::<C>(db, whose)
     }

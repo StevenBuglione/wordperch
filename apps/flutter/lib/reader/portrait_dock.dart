@@ -3,12 +3,14 @@ import 'dart:ui';
 
 import 'package:flutter/animation.dart';
 
+import '../domain/cover_shape.dart';
 import '../ui/tokens.dart';
 
 abstract final class PortraitDock {
   static const tabs = UiSize.bar;
   static const gap = UiSize.barGap;
   static const height = UiSize.foldedBar;
+  static const seat = Size(35 * CoverShape.seat, 35);
   static const limit = 440.0;
   static const lift = tabs + gap;
   static const expanded = lift + height;
@@ -44,6 +46,9 @@ abstract final class PortraitDock {
   static double shrink(double fold) => _through(_shrink, fold);
   static double narrow(double fold) => _ahead(fold, _narrow);
   static double gather(double fold) => _ahead(fold, _gather);
+
+  static double opened(double narrowed) =>
+      1 - math.pow(1 - narrowed.clamp(0, 1), _gather / _narrow).toDouble();
 
   static double _ahead(double fold, double by) =>
       fold <= 0 || fold >= 1 ? fold : 1 - math.pow(1 - fold, by).toDouble();

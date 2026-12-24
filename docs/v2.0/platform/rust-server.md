@@ -37,7 +37,7 @@ Commands read only what they need: the state and assets folders (`WORDPERCH_STAT
 
 ### Settings
 
-The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the folder the owner shares with [plugins that read files](background-music.md#folders-for-any-plugin) (`WORDPERCH_SHARED_DIR`, or `WORDPERCH_MUSIC_DIR` as before #337), the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), `WORDPERCH_DEVELOPMENT_MODE` ([development mode](diagnostics.md#development-mode) for the owner's own accounts, on a development install), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON`, `WORDPERCH_NOTEBOOK_TIDYING`, which is off unless it is `on`, and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
+The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the folder the owner shares with [plugins that read files](background-music.md#folders-for-any-plugin) (`WORDPERCH_SHARED_DIR`, or `WORDPERCH_MUSIC_DIR` as before #337), the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), `WORDPERCH_DEVELOPMENT_MODE` ([development mode](diagnostics.md#development-mode) for the owner's own accounts, on a development install), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON`, and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
 
 ### Start-up
 
@@ -271,13 +271,31 @@ Prefetching the next book and evicting originals within the owner's cap run afte
 
   If one of these ever needs to change what a book reads as, `wp-comic-2` would make the new reading a new edition, as `wp-pdf-text-2` did.
 
+## Covers that aren't covers
+
+The `cover_check` job looks at every cover once and says in `coverState` when the app should draw one instead. Nothing is ever written to a book or to the library, and the cover route keeps serving the library's own picture.
+
+- **What it finds.** `none`: the library has no cover for the book. `replaced`: the picture is a page of printed text, an empty sheet, or one stock picture that at least three authors' books share. A field left out means the cover is fine or not checked yet.
+- **It prefers to miss a bad cover.** An empty sheet has to be paper from edge to edge with nothing drawn on it, so a white cover with a pale title stays. Volumes of one series, editions by one author and covers made from a template may look alike. The rules are in `crates/content/src/cover.rs`, and `tests/fixtures/covers` holds pictures they must get right.
+- **Where it runs.** The content helper decodes each picture and reads it at 192 × 288. A picture that can't be decoded counts as fine. A failed request is never taken for a missing cover: only the library saying the cover isn't there counts, and only once the same run has read another cover. A book without a cover is asked about again after a week.
+- **The reader has the last word.** `PUT /me/books/{id}/cover` with `{"original": true}` keeps the library's cover for that reader on all their devices (`original`), and `false` undoes it. It is kept in `reader_original_cover`, which a backup and a rollback carry.
+- **When a file changes.** Serving a cover compares it with the one checked. A different picture is checked again on the spot.
+
+## Facts for the front pages
+
+- **Filing.** `wordperch_core::names` splits a name of several people, folds accents and finds the surname with its particle. Authors, series and book matching all use it, so "Ruth K. Le Marsh" is filed the same way everywhere. Authors and series arrive in filing order and carry their `letter`, with `#` last.
+- **Covers.** `covers=1` to `covers=3` on authors, series, search, collections and genres adds the book being read, the next one after it and then the rest in order. Without the parameter nothing extra is read.
+- **Last opened.** `sort=opened` takes the newest of the place kept here, the edition last opened and the library's own progress. Books never opened follow, newest in the library first.
+- **First published.** `work_first_published` has a row for each place that gives a year. The owner's wins, then the library's, then a source's. It never falls back to the edition's year. A series shows its years once every book the reader may open has one.
+- **An older highlight.** Home picks one a day and keeps the choice in `highlight_day`, so every device shows the same one. It takes only passages the reader has reached, in a book that isn't hidden. When a series is being read again, books after that place are left out.
+
 ## Background services
 
 ### The job queue
 
 `crates/jobs` holds the queue's statements (`claim`, `report`, `finish`, `release`, `recover`, `submit`, `submit_unless_finished`), the owner's and readers' views (`GET /admin/jobs`, `GET /jobs`, a TV's `GET /display/jobs`) and the controls (`pause`, `resume`, `cancel`, `up`, `down`).
 
-- **Kinds** (`kinds::Registered`): `backup` (one lane), `pdf_pages` (one lane), `notebook_tidy` (one lane) and `catalog_sync` (eight lanes) while a library is served. A new kind goes in that table with its lanes, whether it pauses, and its advice.
+- **Kinds** (`kinds::Registered`): `backup` (one lane), `pdf_pages` (one lane), `cover_check` (one lane), `notebook_tidy` (one lane) and `catalog_sync` (eight lanes) while a library is served. A new kind goes in that table with its lanes, whether it pauses, and its advice.
 - **A control changes only the row.** Pausing or cancelling a running job clears its run token; the run sees that at its next report and stops.
 - **At start**, interrupted runs are put back up to their attempt limit. Finished jobs are deleted after a week and failures after a month, at start and hourly.
 - **The minute sweep**: expired study jobs deleted, stopped runs failed or blocked, AI receipts still open after 15 minutes ended `unknown`, and ended receipts older than 30 days deleted.

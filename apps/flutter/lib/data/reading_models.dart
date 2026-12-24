@@ -23,7 +23,10 @@ class ReadingModels {
       throw const ApiFailure(400, 'invalid_free_model');
     }
     final next = reset
-        ? const IntelligencePreferences(defaultModel: 'auto')
+        ? IntelligencePreferences(
+            defaultModel: 'auto',
+            keepNotes: current.settings.keepNotes,
+          )
         : IntelligencePreferences.fromJson({
             ...current.settings.toJson(),
             ...changes,

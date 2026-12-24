@@ -173,6 +173,9 @@ async def turn_page(page, display, state):
     for forward in (True, False):
         if display == "tv":
             await page.keyboard.press("ArrowRight" if forward else "ArrowLeft")
+        elif display in ("phone", "small"):
+            # Beside the text a tap turns the page. In the middle it hides or shows the controls.
+            await page.touchscreen.tap(page.viewport_size["width"] - 24 if forward else 24, 420)
         else:
             size = page.viewport_size
             await page.mouse.move(size["width"] / 2, size["height"] / 2)

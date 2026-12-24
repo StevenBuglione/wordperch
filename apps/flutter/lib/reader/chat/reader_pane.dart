@@ -30,7 +30,10 @@ Future<void> askFromReading(
 ]) async {
   assert(!newChatOn(context), 'Phones open the new chat and live voice');
   if (!session.reader.canAsk || session.offline) return;
-  final host = context.findAncestorStateOfType<ReaderAskHostState>();
+  final host = switch (context) {
+    StatefulElement(state: final ReaderAskHostState own) => own,
+    _ => context.findAncestorStateOfType<ReaderAskHostState>(),
+  };
   if (!session.api.isDisplay && !displayOf(context).couch && host != null) {
     host.open(ReadingQuestion(prompt: prompt, chapter: chapter));
     return;

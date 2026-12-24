@@ -40,6 +40,7 @@ pub struct Made {
 
 pub trait ReturningCalls<D: Db, I: Hosts<D>> {
     fn seen<C: Config<D>>(db: &D::Conn, whose: Whose<'_>) -> Result<Seen, D::Failure>;
+    fn whole<C: Config<D>>(db: &D::Conn, whose: Whose<'_>) -> Result<bool, D::Failure>;
     fn sentence<C: Config<D>>(db: &D::Conn, whose: Whose<'_>) -> Result<Option<String>, D::Failure>;
     fn aloud<C: Config<D>>(db: &D::Conn, whose: Whose<'_>, place: &Place) -> Result<Option<String>, D::Failure>;
     fn later(db: &D::Conn, edition: &str, limit: &Scope) -> Result<Ahead, D::Failure>;

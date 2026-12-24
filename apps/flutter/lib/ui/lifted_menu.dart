@@ -33,7 +33,7 @@ Future<T?> showLiftedMenu<T>(
   return openMenu<T>(
     context,
     dismiss: dismiss,
-    grows: true,
+    held: true,
     barrier: Colors.transparent,
     page: (context, animation, _) => ToneScope(
       tones,

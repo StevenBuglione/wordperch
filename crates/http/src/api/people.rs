@@ -2,6 +2,7 @@ pub(super) mod admin;
 pub(super) mod agreeing;
 mod filling;
 mod looking;
+mod opened;
 pub(super) mod order;
 mod portrait;
 mod said;
@@ -29,6 +30,8 @@ pub(super) struct Known {
     portrait: Option<AuthorPortrait>,
     #[serde(skip_serializing_if = "Option::is_none")]
     years: Option<AuthorYears>,
+    #[serde(rename = "sortName", skip_serializing_if = "Option::is_none")]
+    sort_name: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     facts: Vec<AuthorFacts>,
 }
@@ -96,6 +99,7 @@ pub(super) fn known<S: Services>(db: &Connection, connection: &str, id: &str) ->
             died: y.died,
             source: source(y.origin),
         }),
+        sort_name: found.sort_name,
         facts: Vec::new(),
     })
 }

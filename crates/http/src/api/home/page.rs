@@ -1,5 +1,7 @@
 use wordperch_accounts_api::display::Display as _;
 mod excerpt;
+mod facts;
+mod highlight;
 mod progress;
 mod rows;
 mod when_offline;
@@ -26,7 +28,7 @@ use wordperch_library_api::{
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_reading_api::marks::MarksCalls as _;
 use wordperch_reading_api::stats::StatsCalls as _;
-use wordperch_store::{Error, now};
+use wordperch_store::{Error, Store, now};
 
 use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
@@ -36,6 +38,7 @@ use super::super::chapter_names;
 use super::super::support::{error, query as param};
 use super::{State, live};
 use crate::{Ports, Services};
+use facts::with_facts;
 use progress::in_progress;
 pub(super) use progress::{Listed, last_read};
 use rows::{catch_up, shelves};
@@ -166,19 +169,26 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     if snapshot {
         (ask.day, ask.edition) = edition(api, &ask.reader, offset).await?;
     }
-    let api2 = Arc::clone(api);
-    let mut home = api
-        .db(move |store| {
-            if ask.source.ready() {
-                ask.shown = store.read(|db| Ok::<_, Error>(S::LibraryCatalogQuery::view_shown(&ask.view, db)?))?;
-                store.read(|db| assemble::<S>(db, &api2.home, &ask))
-            } else {
-                store.write(|tx| assemble::<S>(tx, &api2.home, &ask))
-            }
-        })
-        .await?;
+    let state = Arc::clone(api);
+    let mut home = api.db(move |store| filled::<S>(store, &state.home, ask)).await?;
     chapter_names::home(api, &mut home).await;
     Ok(ok(&home))
+}
+
+fn filled<S: Services>(store: &Store, state: &State, mut ask: Ask) -> wordperch_store::Result<Home> {
+    let with_own = |db: &Connection, ask: &Ask| {
+        let home = assemble::<S>(db, state, ask)?;
+        with_facts::<S>(db, &ask.reader.grant.id, Some(&ask.view), home)
+    };
+    if !ask.source.ready() {
+        return store.write(|tx| with_own(tx, &ask));
+    }
+    ask.shown = store.read(|db| Ok::<_, Error>(S::LibraryCatalogQuery::view_shown(&ask.view, db)?))?;
+    let mut home = store.read(|db| with_own(db, &ask))?;
+    if ask.source == Source::Catalogue {
+        home.highlight = highlight::brought_back::<S>(store, &ask)?;
+    }
+    Ok(home)
 }
 
 async fn still_arriving<S: Services>(
@@ -388,6 +398,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         catch_up,
         passage,
         shelves: rows,
+        highlight: None,
         library_offline: false,
         no_library: ask.libraries.is_empty(),
         arriving: ask.first.arriving,
@@ -405,7 +416,8 @@ fn returning<S: Services>(tx: &Connection, principal: &str, book: Book, now: i64
         book: &book.id,
         edition,
     };
-    let sentence = if visits.finished {
+    let again = visits.finished || S::AiReturning::whole::<Ports<S>>(tx, whose)?;
+    let sentence = if again {
         None
     } else {
         S::AiReturning::sentence::<Ports<S>>(tx, whose)?
@@ -413,7 +425,7 @@ fn returning<S: Services>(tx: &Connection, principal: &str, book: Book, now: i64
     let returning = Returning {
         last_read_at: visits.last,
         minutes_read: visits.minutes,
-        again: visits.finished,
+        again,
         stopped: Some(Stopped {
             href: href.clone(),
             offset: book.offset,

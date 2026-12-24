@@ -25,6 +25,14 @@ fn known_carrier<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Option<Str
     Ok(via.filter(|via| via != "OpenCode"))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Plan {
+    pub used: u8,
+    #[serde(default)]
+    pub resets_at: Option<i64>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskProvider {
@@ -40,6 +48,8 @@ pub struct TaskProvider {
     pub via: Option<String>,
     #[serde(default)]
     pub free: bool,
+    #[serde(default)]
+    pub plan: Option<Plan>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -51,6 +61,7 @@ pub struct Usage {
     pub estimated: bool,
     pub reference: Option<String>,
     pub model: Option<String>,
+    pub plan: Option<Plan>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

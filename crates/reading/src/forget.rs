@@ -1,6 +1,7 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
+use wordperch_core::utf16;
 use wordperch_store::CachedReads as _;
 use wordperch_store::Result;
 
@@ -97,7 +98,7 @@ const BY_EDITION_AFTER: [&str; 4] = [
     "reader_chapter_completion",
 ];
 
-const BY_BOOK: [&str; 11] = [
+const BY_BOOK: [&str; 13] = [
     "voice_bookmark_turn",
     "voice_action",
     "reader_bookmark",
@@ -108,16 +109,19 @@ const BY_BOOK: [&str; 11] = [
     "ask_history",
     "ai_message",
     "ai_thread",
+    "notebook_trial",
+    "notebook_rule",
     "notebook_page",
 ];
 
-const BY_BOOK_AFTER: [&str; 13] = [
+const BY_BOOK_AFTER: [&str; 14] = [
     "reader_open_edition",
     "reader_book_mark",
     "reading_app_download",
     "agent_activity",
     "offline_access",
     "reader_book_rating",
+    "reader_original_cover",
     "reader_finish_event",
     "reader_reading_time",
     "reader_inbox_item",
@@ -182,7 +186,7 @@ pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::S
     Ok(())
 }
 
-const PERSONAL: [&str; 90] = [
+const PERSONAL: [&str; 95] = [
     "development_mode",
     "admin_account",
     "ai_forgotten",
@@ -198,6 +202,7 @@ const PERSONAL: [&str; 90] = [
     "reader_note",
     "reader_open_edition",
     "reader_bookmark",
+    "highlight_day",
     "note_search_fts",
     "saved_study_note",
     "study_prompt_job",
@@ -235,6 +240,7 @@ const PERSONAL: [&str; 90] = [
     "reader_preference",
     "reader_book_mark",
     "reader_book_rating",
+    "reader_original_cover",
     "push_device",
     "reader_inbox_item",
     "reader_finish_event",
@@ -271,6 +277,9 @@ const PERSONAL: [&str; 90] = [
     "reader_music_book",
     "music_access",
     "music_destination",
+    "notebook_trial",
+    "notebook_rule",
+    "notebook_way",
     "notebook_page",
     "notebook_change",
 ];
@@ -301,6 +310,33 @@ pub fn forget_text(db: &Connection, book: &str) -> Result<()> {
                 }
             }
         }
+    }
+    Ok(())
+}
+
+pub fn let_text_go(db: &Connection, digest: &str) -> Result<()> {
+    let sections = db
+        .prepare_cached(
+            "SELECT r.rowid,r.edition_id,r.text FROM reading_resource r JOIN reading_edition e ON e.id=r.edition_id
+             LEFT JOIN work_alias w ON w.alias=e.series_id
+             WHERE e.source_sha256=? AND r.sha256<>''
+             AND NOT EXISTS (SELECT 1 FROM catalog_book b WHERE b.book_id=COALESCE(w.work_id,e.series_id))",
+        )?
+        .query_map([digest], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                utf16::utf16_len(&r.get::<_, String>(2)?),
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for (section, edition, length) in sections {
+        db.execute("DELETE FROM reading_block WHERE edition_id=?", [&edition])?;
+        db.execute("DELETE FROM edition_metadata WHERE edition_id=?", [&edition])?;
+        db.execute(
+            "UPDATE reading_resource SET text=?,sha256='' WHERE rowid=?",
+            rusqlite::params![" ".repeat(length), section],
+        )?;
     }
     Ok(())
 }

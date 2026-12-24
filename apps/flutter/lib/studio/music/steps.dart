@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../reader/book_sections.dart';
 import '../../reader/music/picker.dart';
-import '../../reader/phone_book_panel.dart';
 
 const musicScenes = {'music', 'musicBook', 'musicFolders'};
 
@@ -95,9 +95,9 @@ Future<void> showMusic(Element root, String scene, String? step) async {
     return;
   }
   if (scene == 'musicBook') {
-    final found = await _wait(root, (widget) => widget is PhoneBookTools);
+    await _wait(root, (widget) => widget is BookTabs);
     await Future<void>.delayed(const Duration(milliseconds: 700));
-    (found.widget as PhoneBookTools).info();
+    await _press(root, 'Details');
     return;
   }
   for (final name in _paths[step ?? 'card'] ?? const <String>[]) {

@@ -26,8 +26,10 @@ class BookActions extends StatefulWidget {
     this.book, {
     this.compact = false,
     this.preview = false,
+    this.asked,
     super.key,
   });
+  final Future<Json>? asked;
   final bool compact, preview;
   final LibrarySession session;
   final CatalogBook book;
@@ -36,7 +38,8 @@ class BookActions extends StatefulWidget {
 }
 
 class _BookActions extends State<BookActions> {
-  late Future<Json> request = fetch();
+  static const _unanswered = <String, dynamic>{};
+  late Future<Json> request = widget.asked ?? fetch();
   bool busy = false;
   late final remote = RemoteControl(widget.session.api);
   late final devices = remote.live().catchError((Object _) => <RemoteNow>[]);
@@ -90,6 +93,15 @@ class _BookActions extends State<BookActions> {
     await widget.session.browse.change(widget.book.id, field, value);
   });
 
+  void readNext(Json marks) => change(() async {
+    final now = identical(marks, _unanswered) ? await request : marks;
+    await widget.session.browse.change(
+      widget.book.id,
+      'next',
+      now['next'] != true,
+    );
+  });
+
   void report() => openPreference<void>(
     context,
     FeedbackPage(widget.session.account, book: widget.book.id),
@@ -141,7 +153,7 @@ class _BookActions extends State<BookActions> {
                   Icons.info_outline,
                 ),
               GlassMenuItem(
-                () => save('next', !next),
+                () => readNext(marks),
                 w.clientReadNext,
                 Icons.playlist_add,
                 checked: next ? true : null,
@@ -360,6 +372,7 @@ class _BookActions extends State<BookActions> {
         ],
       );
     },
+    initial: widget.preview ? _unanswered : null,
     retry: () => setState(() {
       request = fetch();
     }),

@@ -9,7 +9,7 @@ use super::hosting::Hosting;
 use super::task::{TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::harness::{self, Listening};
-use wordperch_providers_api::gate::Usage;
+use wordperch_providers_api::gate::{Plan, Usage};
 
 mod image;
 mod models;
@@ -322,6 +322,10 @@ impl Inner {
                 input_units: units(answer.usage.input_units),
                 output_units: units(answer.usage.output_units),
                 model: answer.usage.model,
+                plan: answer.allowance.map(|plan| Plan {
+                    used: plan.used,
+                    resets_at: plan.resets_at,
+                }),
                 ..Usage::default()
             },
         })

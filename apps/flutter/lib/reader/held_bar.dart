@@ -516,19 +516,20 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
       Offset(0, widget.grows.rise(card, _height, HeldCardSize.head)) * by;
 
   double get _across =>
-      (HeldCardSize.words - (widget.inset + 35 * .675 + 10)) *
+      (HeldCardSize.words - (widget.inset + PortraitDock.seat.width + 10)) *
       (Directionality.of(context) == TextDirection.rtl ? -1 : 1);
 
-  Rect _jacket(Size size, {required bool rtl}) => HeldShape.jacket(
+  Rect _jacket(Size size, TextDirection way) => HeldShape.jacket(
     _localDock(size),
     Offset.zero & size,
     _still ? 1 : _open.value,
     widget.inset,
-    rtl: rtl,
+    rtl: way == TextDirection.rtl,
+    shape: widget.facts.shape,
   );
 
   Widget _cover(BuildContext context) {
-    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final way = Directionality.of(context);
     final facts = widget.facts;
     return Positioned.fill(
       child: IgnorePointer(
@@ -537,14 +538,19 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
             Listenable.merge([_motion, _scroll]),
             (size) => _jacket(
               size,
-              rtl: rtl,
+              way,
             ).translate(0, _scroll.hasClients ? -_scroll.offset : 0),
           ),
           child: AnimatedBuilder(
             animation: _pull,
             child: FittedBox(
               fit: BoxFit.fill,
-              child: BookCover(facts.session, facts.book, 56),
+              child: BookCover(
+                facts.session,
+                facts.book,
+                56,
+                cut: CoverCut.whole,
+              ),
             ),
             builder: (_, cover) => Visibility.maintain(
               visible: !widget.carriesCover || _pull.value <= 0,
@@ -562,7 +568,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     if (card == null || lifted == null || _pull.value <= 0) {
       return const SizedBox.shrink();
     }
-    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final jacket = _jacket(card.size, Directionality.of(context));
     final lift = HeldShape.lifted(card, screen, _pull.value);
     return Stack(
       children: [
@@ -570,10 +576,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
           rect: lift.frame,
           child: lifted((
             frame: lift.frame,
-            jacket: _jacket(
-              card.size,
-              rtl: rtl,
-            ).shift(card.topLeft - lift.frame.topLeft),
+            jacket: jacket.shift(card.topLeft - lift.frame.topLeft),
             corner: lift.corner,
             carried: HeldShape.carried(_pull.value),
             finished: HeldShape.finished(_pull.value),

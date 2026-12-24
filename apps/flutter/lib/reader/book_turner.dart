@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui/haptics.dart';
 import 'components.dart';
+import 'diagnostics/turn_frames.dart';
 import 'display_options.dart';
 import 'i18n/language.dart';
 import 'kept_place.dart';
@@ -44,6 +45,7 @@ class BookTurner extends StatefulWidget {
 
 class BookTurnerState extends State<BookTurner> {
   final _turner = GlobalKey<PageTurnerState>();
+  late final _frames = TurnFrames(r.editions.api);
   ReadingSession get r => widget.r;
 
   int _steps = 0;
@@ -277,6 +279,7 @@ class BookTurnerState extends State<BookTurner> {
               enabled: widget.enabled,
               mirrored: mirrored,
               started: widget.started,
+              moved: _frames.moved,
             ),
           ),
           if (widget.enabled)

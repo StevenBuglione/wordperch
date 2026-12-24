@@ -265,6 +265,7 @@ impl OpenRouter {
             estimated: false,
             reference: Some(id.to_owned()),
             model: Some(self.route.model.clone()),
+            plan: None,
         })
     }
 

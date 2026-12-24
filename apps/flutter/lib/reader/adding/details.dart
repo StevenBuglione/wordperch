@@ -236,7 +236,7 @@ class _AddedDetailsPageState extends State<AddedDetailsPage> {
               ),
             ),
           ),
-          radius: 10,
+          radius: UiCorner.cell,
           grow: false,
         ),
       ]),
@@ -333,7 +333,7 @@ class _FactRow extends StatelessWidget {
         [label, shown, from].join(', '),
         run,
         face,
-        radius: 10,
+        radius: UiCorner.cell,
         grow: false,
       ),
       null => MergeSemantics(child: face),
@@ -374,7 +374,7 @@ class _AddRow extends StatelessWidget {
           ],
         ),
       ),
-      radius: 10,
+      radius: UiCorner.cell,
       grow: false,
     );
   }
@@ -411,7 +411,7 @@ class _ActionRow extends StatelessWidget {
         ],
       ),
     ),
-    radius: 10,
+    radius: UiCorner.cell,
     grow: false,
   );
 }

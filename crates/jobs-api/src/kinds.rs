@@ -65,6 +65,22 @@ pub const PDF_PAGES: Kind = Kind {
     )],
 };
 
+pub const COVER_CHECK: Kind = Kind {
+    id: "cover_check",
+    lanes: 1,
+    pausable: true,
+    reasons: &[
+        (
+            "reader_signed_out",
+            "The reader whose library this was isn't signed in any more. The covers left over are checked after the next library sync.",
+        ),
+        (
+            "library_unreachable",
+            "The library didn't answer. The covers left over are checked after the next library sync. Until then they are shown as they are.",
+        ),
+    ],
+};
+
 pub const BACKUP: Kind = Kind {
     id: "backup",
     lanes: 1,
@@ -92,7 +108,21 @@ pub const NOTEBOOK_TIDY: Kind = Kind {
     reasons: &[],
 };
 
-pub const KINDS: [&Kind; 4] = [&CATALOG_SYNC, &PDF_PAGES, &BACKUP, &NOTEBOOK_TIDY];
+pub const NOTEBOOK_WHOLE: Kind = Kind {
+    id: "notebook_whole",
+    lanes: 1,
+    pausable: false,
+    reasons: &[],
+};
+
+pub const KINDS: [&Kind; 6] = [
+    &CATALOG_SYNC,
+    &PDF_PAGES,
+    &COVER_CHECK,
+    &BACKUP,
+    &NOTEBOOK_TIDY,
+    &NOTEBOOK_WHOLE,
+];
 
 #[derive(Debug, Clone, Copy)]
 pub struct Registered {
@@ -105,7 +135,9 @@ impl Registered {
         match id {
             "backup" => Some(&BACKUP),
             "notebook_tidy" => Some(&NOTEBOOK_TIDY),
+            "notebook_whole" => Some(&NOTEBOOK_WHOLE),
             "pdf_pages" if self.library => Some(&PDF_PAGES),
+            "cover_check" if self.library => Some(&COVER_CHECK),
             "catalog_sync" if self.library && self.catalog_syncs => Some(&CATALOG_SYNC),
             _ => None,
         }

@@ -223,7 +223,18 @@ fn lists(cx: &Context<'_>) -> anyhow::Result<()> {
             .filter_map(|a| a.at("name").as_str())
             .collect();
         ensure!(
-            names.len() == 9 && names.first() == Some(&"Ana Ruiz") && names.contains(&"zoë quill"),
+            names
+                == [
+                    "Lena Berg",
+                    "Élodie Marchand",
+                    "Dara Novak",
+                    "Ben Okafor",
+                    "Ivo Petrov",
+                    "zoë quill",
+                    "Ana Ruiz",
+                    "Marta Silva",
+                    "chen wei"
+                ],
             "Kavita's writers: {names:?}"
         );
         let series = cx.client.get(who, &format!("{prefix}/series"))?.expect(200)?;

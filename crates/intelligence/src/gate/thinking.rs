@@ -9,6 +9,9 @@ use wordperch_library_api::catalog::Catalog as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_store::{Result, Store};
 
+use super::Kept;
+use crate::tasks::store::Tasks;
+
 const CONVERSING: [&str; 18] = [
     "WordPerch",
     "Anthropic",
@@ -30,7 +33,7 @@ const CONVERSING: [&str; 18] = [
     "Qwen",
 ];
 
-type Load = fn(&Connection, &str, &str, (&[String], Option<&str>)) -> Result<Unread>;
+type Load = fn(&Connection, &Arc<Kept>, &str, &str, (&[String], Option<&str>)) -> Result<Unread>;
 
 #[derive(Default)]
 struct State {
@@ -41,6 +44,7 @@ struct State {
 
 pub(crate) struct Guard {
     store: Arc<Store>,
+    kept: Arc<Kept>,
     reader: String,
     book: Option<String>,
     said: Vec<String>,
@@ -52,6 +56,7 @@ pub(crate) struct Guard {
 
 fn load<C: crate::Config>(
     db: &Connection,
+    kept: &Arc<Kept>,
     reader: &str,
     book: &str,
     (said, model): (&[String], Option<&str>),
@@ -60,7 +65,9 @@ fn load<C: crate::Config>(
         return Ok(Unread::unknown());
     };
     let scope = crate::assistant::read_scope::<C>(db, reader, &edition, book)?;
-    let ahead = crate::voice::ahead::<C>(db, reader, &edition)?;
+    let (sections, place) = crate::voice::whole::<C>(db, reader, &edition)?;
+    let place = place.as_ref().map(|(href, offset)| (href.as_str(), *offset));
+    let ahead = kept.ahead(&sections, place, || crate::voice::later(&sections, place));
     let read: Vec<String> = scope.passages.iter().map(|p| utf16::from_units(&p.text)).collect();
     let read: Vec<&str> = read.iter().map(String::as_str).collect();
     let said: Vec<&str> = said.iter().map(String::as_str).collect();
@@ -72,14 +79,10 @@ fn load<C: crate::Config>(
 }
 
 impl Guard {
-    pub(crate) fn new<C: crate::Config>(
-        store: &Arc<Store>,
-        reader: &str,
-        book: Option<&str>,
-        said: Vec<String>,
-    ) -> Self {
+    pub(crate) fn new<C: crate::Config>(tasks: &Tasks, reader: &str, book: Option<&str>, said: Vec<String>) -> Self {
         Self {
-            store: Arc::clone(store),
+            store: Arc::clone(tasks.store()),
+            kept: Arc::clone(tasks.unread()),
             reader: reader.to_owned(),
             book: book.map(str::to_owned),
             said,
@@ -142,7 +145,7 @@ impl Guard {
         };
         let loaded = self
             .store
-            .read(|db| (self.load)(db, &self.reader, book, (&self.said, self.model.as_deref())));
+            .read(|db| (self.load)(db, &self.kept, &self.reader, book, (&self.said, self.model.as_deref())));
         loaded.unwrap_or_else(|_| Unread::unknown())
     }
 

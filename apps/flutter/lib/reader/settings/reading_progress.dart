@@ -64,7 +64,7 @@ class ReadingProgress extends StatelessWidget {
                 text(
                   label,
                   26,
-                  book: true,
+                  label: true,
                   bold: true,
                   align: TextAlign.center,
                   phone: PhoneText.heading,
@@ -76,7 +76,7 @@ class ReadingProgress extends StatelessWidget {
                   text(
                     '${stats.minutes} min',
                     short ? 39 : 46,
-                    book: true,
+                    label: true,
                     height: 1.12,
                     align: TextAlign.center,
                   ),
@@ -173,7 +173,7 @@ class _MinuteMeasure extends StatelessWidget {
     final number = text(
       '$value',
       short ? 57 : 65,
-      book: true,
+      label: true,
       tracking: -1.1,
       height: 1,
       align: TextAlign.center,

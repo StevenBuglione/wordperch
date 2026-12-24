@@ -61,10 +61,12 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     name: "sort",
                     location: Location::Query,
                     required: None,
-                    description: Some("\"shelf\", with shelf, is the shelf's own order, and the default then."),
+                    description: Some(
+                        "\"shelf\", with shelf, is the shelf's own order, and the default then. \"opened\" puts the last opened first, \"length\" the shortest first and books without a length last.",
+                    ),
                     deprecated: false,
                     schema: Schema::Json(
-                        r#"{"type": "string", "enum": ["added", "title", "author", "shelf"], "default": "added"}"#,
+                        r#"{"type": "string", "enum": ["added", "title", "author", "shelf", "opened", "length"], "default": "added"}"#,
                     ),
                 },
                 Parameter {
@@ -81,9 +83,41 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     name: "wpm",
                     location: Location::Query,
                     required: None,
-                    description: Some("The device's reading speed, for a smart shelf's length rules."),
+                    description: Some(
+                        "The device's reading speed, for minMinutes, maxMinutes and a smart shelf's length rules.",
+                    ),
                     deprecated: false,
                     schema: Schema::Json(r#"{"type": "integer", "minimum": 60, "maximum": 2400}"#),
+                },
+                Parameter {
+                    name: "genre",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "Only books of this genre, named as /genres does. Upper and lower case don't matter.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 100}"#),
+                },
+                Parameter {
+                    name: "minMinutes",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "Only books that take at least this long to read at wpm, or at 250 words a minute without it. A book without a word count never matches.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 600000}"#),
+                },
+                Parameter {
+                    name: "maxMinutes",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "Only books that take at most this long to read at wpm, or at 250 words a minute without it. A book without a word count never matches.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 600000}"#),
                 },
             ],
             body: None,

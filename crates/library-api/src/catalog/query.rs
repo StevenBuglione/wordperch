@@ -88,6 +88,9 @@ pub struct Query {
     pub collection: Option<String>,
     pub after: Option<Vec<Key>>,
     pub counted: bool,
+    pub genres: Option<Vec<String>>,
+    pub least_words: Option<i64>,
+    pub most_words: Option<i64>,
 }
 
 impl Default for Query {
@@ -105,6 +108,9 @@ impl Default for Query {
             collection: None,
             after: None,
             counted: false,
+            genres: None,
+            least_words: None,
+            most_words: None,
         }
     }
 }
@@ -125,12 +131,15 @@ pub struct Series {
     pub first_year: Option<i32>,
     pub last_year: Option<i32>,
     pub first_book: Option<String>,
+    pub letter: char,
 }
 
 #[derive(Debug, Clone)]
 pub struct Author {
     pub id: String,
     pub name: String,
+    pub letter: char,
+    pub sort_name: Option<String>,
     pub books: i64,
     pub series: i64,
     pub cover: Option<String>,
@@ -144,6 +153,40 @@ pub struct SeriesTotal {
     pub total: Option<i32>,
     pub summary: Option<String>,
     pub fresh: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Grouping {
+    Author,
+    Series,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Placed {
+    pub id: String,
+    pub number: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Group {
+    pub id: String,
+    pub books: Vec<Placed>,
+    pub expected: Option<i32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Genre {
+    pub name: String,
+    pub books: Vec<String>,
+}
+
+pub type Writers = HashMap<String, Vec<(String, String)>>;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Brief {
+    pub series: String,
+    pub title: String,
+    pub author: Option<String>,
 }
 
 pub fn scoped(connection: &str, id: &str) -> String {
@@ -193,6 +236,12 @@ pub trait QueryCalls<D: Db> {
     fn view_counts(this: &View, db: &D::Conn, query: &Query, groups: &[&[String]]) -> Result<Vec<i64>, D::Error>;
     fn view_series(this: &View, db: &D::Conn, matched: Option<&str>) -> Result<Vec<Series>, D::Error>;
     fn view_authors(this: &View, db: &D::Conn) -> Result<Vec<Author>, D::Error>;
+    fn view_groups(this: &View, db: &D::Conn, by: Grouping, only: Option<&[String]>) -> Result<Vec<Group>, D::Error>;
+    fn view_genres(this: &View, db: &D::Conn) -> Result<Vec<Genre>, D::Error>;
+    fn genre_spellings(db: &D::Conn, name: &str) -> Result<Vec<String>, D::Error>;
+    fn view_ids(this: &View, db: &D::Conn, query: &Query) -> Result<Vec<String>, D::Error>;
+    fn view_writers(this: &View, db: &D::Conn, books: &[&str]) -> Result<Writers, D::Error>;
+    fn view_briefs(this: &View, db: &D::Conn, books: &[&str]) -> Result<HashMap<String, Brief>, D::Error>;
     fn view_permits(this: &View, book: &Book) -> bool;
     fn view_allows(this: &View, db: &D::Conn, book: &Book) -> Result<bool, D::Error>;
     fn view_shown(this: &View, db: &D::Conn) -> Result<Shown, D::Error>;

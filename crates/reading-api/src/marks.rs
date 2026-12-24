@@ -1,5 +1,6 @@
 use serde::Deserialize;
 use serde::Serialize;
+use std::collections::HashMap;
 use wordperch_core::db::Db;
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -39,7 +40,14 @@ pub struct Change {
     pub rating: Option<String>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Verdict {
+    pub rating: Option<String>,
+    pub finished_at: Option<i64>,
+}
+
 pub trait MarksCalls<D: Db> {
+    fn verdicts(db: &D::Conn, principal: &str, books: &[&str]) -> Result<HashMap<String, Verdict>, D::Error>;
     fn finished_at(db: &D::Conn, principal: &str, book: &str) -> Result<Option<i64>, D::Failure>;
     fn finish_order(db: &D::Conn, principal: &str) -> Result<Vec<String>, D::Failure>;
     fn marks(db: &D::Conn, principal: &str, book: &str) -> Result<Marks, D::Error>;

@@ -125,6 +125,27 @@ fn acceptance_takes_the_servers_time(
 }
 
 #[test]
+fn notes_are_kept_until_the_reader_says_no_and_an_older_app_does_not_undo_it() {
+    let (_dir, store) = store();
+    let keeps = |tx: &Connection| -> Result<Value, Error> {
+        let state = settings::state::<Domains>(tx, "ann", false, None, &[], 50)?;
+        Ok(at(&state, "/settings/keepNotes").clone())
+    };
+    store
+        .write(|tx| {
+            assert_eq!(keeps(tx)?, true, "on unless the reader says otherwise");
+            settings::update(tx, "ann", &change(0, &json!({"keepNotes": false})), &[], 50)?;
+            assert_eq!(keeps(tx)?, false);
+            settings::update(tx, "ann", &change(1, &json!({"defaultModel": "source"})), &[], 50)?;
+            assert_eq!(keeps(tx)?, false, "an app that doesn't know the choice leaves it alone");
+            settings::update(tx, "ann", &change(2, &json!({"keepNotes": true})), &[], 50)?;
+            assert_eq!(keeps(tx)?, true);
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
+#[test]
 fn settings_offer_the_passages_the_servers_choice_and_qualified_accounts() {
     let (_dir, store) = store();
     let none: &[ModelOption] = &[];

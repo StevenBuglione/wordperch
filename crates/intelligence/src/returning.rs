@@ -115,9 +115,17 @@ fn fitting(db: &Connection, whose: Whose<'_>, place: &Place) -> Result<(Option<T
     Ok((fits.then_some(kept.told), moved.is_none_or(|moved| moved < 0)))
 }
 
+pub fn whole<C: crate::Config>(db: &Connection, whose: Whose<'_>) -> Result<bool> {
+    Ok(C::Evidence::confirmed_reach(db, whose.reader, whose.edition)?.done())
+}
+
 pub fn seen<C: crate::Config>(db: &Connection, whose: Whose<'_>) -> Result<Seen> {
+    let finished = whole::<C>(db, whose)?;
     let Some(Here { place, limit }) = here::<C>(db, whose)? else {
-        return Ok(Seen::default());
+        return Ok(Seen {
+            whole: finished,
+            ..Seen::default()
+        });
     };
     let last = limit.passages.last().map(|last| last.href.as_str());
     let marked = limit.notes.iter().map(|note| note.href.as_str());
@@ -125,7 +133,6 @@ pub fn seen<C: crate::Config>(db: &Connection, whose: Whose<'_>) -> Result<Seen>
     let mut newest = C::Notes::for_book(db, whose.reader, whose.book)?;
     newest.sort_by_key(|note| std::cmp::Reverse(note.created_at));
     let newest: Vec<String> = newest.into_iter().map(|note| note.id).collect();
-    let finished = C::Evidence::confirmed_reach(db, whose.reader, whose.edition)?.done();
     let asks = !limit.passages.is_empty() && asks::<C>(db, whose)?;
     let (told, outdated) = fitting(db, whose, &place)?;
     let told = match told.filter(|told| asks && told.within(&limit)) {
