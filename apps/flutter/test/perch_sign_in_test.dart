@@ -152,6 +152,13 @@ void main() {
       final director = start.director, clock = director.clock;
       expect(director.shaking, isTrue);
       expect(find.textContaining('Check your username'), findsOneWidget);
+      TextField password() => tester.widget(field('Password'));
+      expect(password().controller!.text, 'not this one');
+      expect(password().obscureText, isTrue);
+      await tester.tap(find.byTooltip('Show password'));
+      await start.frames(2);
+      expect(password().controller!.text, 'not this one');
+      expect(password().obscureText, isFalse);
       await start.frames(40);
       expect(director.clock, greaterThan(clock));
       expect(director.opening.id, 'words');

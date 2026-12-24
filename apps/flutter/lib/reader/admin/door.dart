@@ -123,11 +123,12 @@ class _AdminEntrance extends State<AdminEntrance> {
   Future<String?> _withPassword() async {
     if (!mounted) return null;
     final w = context.words;
-    final password = await adminPassword(context);
-    if (password == null) return null;
-    final result = await door.openWithPassword(password);
-    if (result == DoorResult.opened) enter();
-    return doorProblem(w, result);
+    final opened = await adminPassword(
+      context,
+      (password) async => doorProblem(w, await door.openWithPassword(password)),
+    );
+    if (opened) enter();
+    return null;
   }
 
   void enter() {

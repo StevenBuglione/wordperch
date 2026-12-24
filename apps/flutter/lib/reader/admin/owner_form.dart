@@ -6,6 +6,7 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/reader_sheet.dart';
 import '../i18n/language.dart';
+import '../password_field.dart';
 import '../settings/phone_rows.dart';
 import 'fixed_sheet.dart';
 
@@ -39,6 +40,7 @@ Future<Map<String, String>?> ownerForm(
   final save = ok ?? context.words.commonSave;
   final cancel = context.words.commonCancel;
   final phone = displayOf(context).readerChrome;
+  final shown = <String>{};
   String? expanded, problem;
   var busy = false;
   void assign(OwnerField field, DateTime date) {
@@ -114,7 +116,7 @@ Future<Map<String, String>?> ownerForm(
                 key: ValueKey(f.key),
                 initialValue: f.value,
                 enabled: !busy,
-                obscureText: f.secret,
+                obscureText: f.secret && !shown.contains(f.key),
                 autocorrect: false,
                 enableSuggestions: !f.secret,
                 minLines: f.wraps ? 1 : null,
@@ -143,6 +145,14 @@ Future<Map<String, String>?> ownerForm(
                   border: phone ? InputBorder.none : null,
                   filled: phone ? false : null,
                   contentPadding: phone ? EdgeInsets.zero : null,
+                  suffixIcon: f.secret
+                      ? PasswordEye(
+                          shown: shown.contains(f.key),
+                          onTap: () => rebuild(
+                            () => shown.remove(f.key) || shown.add(f.key),
+                          ),
+                        )
+                      : null,
                 ),
                 onChanged: (v) =>
                     rebuild(() => values[f.key] = f.exact ? v : v.trim()),

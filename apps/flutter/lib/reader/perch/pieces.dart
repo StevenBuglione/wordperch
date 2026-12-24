@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../ui/press.dart';
 import '../../ui/tones.dart';
 import '../../ui/typography.dart';
+import '../password_field.dart';
 import 'director.dart';
 import 'look.dart';
 
@@ -98,6 +99,7 @@ class PerchField extends StatefulWidget {
 class _PerchFieldState extends State<PerchField> {
   late final own = widget.focusNode == null ? FocusNode() : null;
   int length = 0;
+  bool shown = false;
   FocusNode get node => widget.focusNode ?? own!;
 
   @override
@@ -136,7 +138,7 @@ class _PerchFieldState extends State<PerchField> {
         controller: widget.controller,
         focusNode: node,
         enabled: widget.enabled,
-        obscureText: widget.secret,
+        obscureText: widget.secret && !shown,
         autocorrect: false,
         enableSuggestions: false,
         enableIMEPersonalizedLearning: false,
@@ -153,7 +155,14 @@ class _PerchFieldState extends State<PerchField> {
         onChanged: _typed,
         onSubmitted: widget.submit == null ? null : (_) => widget.submit!(),
         style: type(17, tracking: -.2, height: 1.3, color: palette.ink),
-        decoration: perchFace(widget.label, perchQuiet(context)),
+        decoration: perchFace(widget.label, perchQuiet(context)).copyWith(
+          suffixIcon: widget.secret
+              ? PasswordEye(
+                  shown: shown,
+                  onTap: () => setState(() => shown = !shown),
+                )
+              : null,
+        ),
       ),
     );
   }
