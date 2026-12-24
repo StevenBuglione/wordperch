@@ -89,20 +89,33 @@ class _ThemesSheetState extends State<ThemesSheet> {
             onPopInvokedWithResult: (popped, _) {
               if (!popped) _show(customize: false);
             },
-            child: Align(
-              alignment: AlignmentDirectional.bottomEnd,
-              heightFactor: 1,
-              child: Container(
-                width: displayOf(context).short ? 376 : null,
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                child: _surface(),
-              ),
-            ),
+            child: _placed(context),
           ),
         ),
       );
     },
   );
+
+  Widget _placed(BuildContext context) {
+    const edges = EdgeInsets.fromLTRB(8, 4, 8, 8);
+    if (!displayOf(context).short) {
+      return Padding(padding: edges, child: _surface());
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: () => Navigator.pop(context),
+      child: Align(
+        alignment: AlignmentDirectional.bottomEnd,
+        heightFactor: 1,
+        child: GestureDetector(
+          excludeFromSemantics: true,
+          onTap: () {},
+          child: Container(width: 376, padding: edges, child: _surface()),
+        ),
+      ),
+    );
+  }
 
   ({Color paper, Color ink}) _page(BuildContext context) {
     final look = widget.r.look, page = PageTone.from(look);
