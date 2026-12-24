@@ -1,5 +1,4 @@
-use wordperch_intelligence_api::voice::VoiceCalls as _;
-use wordperch_intelligence_api::voice::{Open, Opening, opening};
+use wordperch_intelligence_api::voice::{Open, Opening, VoiceCalls as _, opening};
 
 use super::*;
 use wordperch_voice_api::{Abilities, About as Agent, Behind, Codes, Opened, Payer, Pending, Refusal, VoiceAgent};
@@ -183,6 +182,28 @@ async fn the_agent_behind_a_voice_is_told_where_the_reader_is_and_nothing_later(
     for later in ["The Fire", "Corvane", "Secret", "Gate 40"] {
         assert!(!told.contains(later), "{later} is still ahead:\n{told}");
     }
+}
+
+#[test]
+fn the_page_a_voice_is_given_ends_where_the_reader_is() {
+    let world = World::new();
+    world.read_into_the_second_chapter();
+    let page = |href: &str, offset| {
+        <Tested as Services>::AiVoice::passage::<crate::Ports<Tested>>(&world.db, "r1", LANTERN, href, offset).unwrap()
+    };
+    let read = chapters()[1].1.get(..500).unwrap().to_owned();
+    for (href, offset) in [("two", 400), ("two", 2_000), ("three", 100)] {
+        let given = page(href, offset);
+        for gate in 1..=60 {
+            let gate = format!("Gate {gate}:");
+            assert!(
+                !given.contains(&gate) || read.contains(&gate),
+                "{gate} is still ahead:\n{given}"
+            );
+        }
+        assert!(!given.contains("Secret") && !given.contains("Corvane"), "{given}");
+    }
+    assert!(page("two", 400).contains("Gate 1:"), "the page itself is given");
 }
 
 #[tokio::test]

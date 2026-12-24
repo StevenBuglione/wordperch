@@ -86,6 +86,40 @@ fn nothing_past_the_readers_place_is_in_it() {
 }
 
 #[test]
+fn from_every_place_in_a_book_the_voice_is_given_nothing_later() {
+    let told = [
+        ["Charlotte Lucas sat by Elizabeth.", "Mr. Collins bowed to Elizabeth."],
+        [
+            "Mr. Collins walked with Charlotte Lucas.",
+            "Charlotte Lucas is to marry him.",
+        ],
+        ["Mrs. Collins met Elizabeth at the door.", "Mr. and Mrs. Collins bowed."],
+    ];
+    let mark = |chapter: usize, at: usize| format!("Stone{}", ["Ash", "Bay", "Elm"][chapter].repeat(at + 1));
+    let sections: Vec<(String, String)> = (0..3)
+        .map(|chapter| {
+            let lines: Vec<String> = (0..2)
+                .map(|at| format!("{} {} {}", mark(chapter, at), told[chapter][at], FILLER.repeat(6)))
+                .collect();
+            let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+            section(chapter + 1, "A Visit", &lines)
+        })
+        .collect();
+    let places: Vec<(usize, usize)> = (0..3).flat_map(|chapter| (0..2).map(move |at| (chapter, at))).collect();
+    for (read, &(chapter, at)) in places.iter().enumerate().skip(1) {
+        let (href, text) = &sections[chapter];
+        let offset = utf16::utf16_len(text.split(&format!("{} ", mark(chapter, at))).next().unwrap());
+        let place = Some((href.as_str(), i32::try_from(offset).unwrap()));
+        let given = whole(&ask_scope(&sections, &HashMap::new(), place, &[]).unwrap());
+        for (later, &(chapter, at)) in places.iter().enumerate() {
+            let held = given.contains(&format!("{} ", mark(chapter, at)));
+            assert!(later < read || !held, "{} is still ahead:\n{given}", mark(chapter, at));
+        }
+        assert_eq!(given.contains("Mrs. Collins"), read > 4, "at place {read}:\n{given}");
+    }
+}
+
+#[test]
 fn a_reader_who_went_back_is_told_from_where_they_are() {
     let scope = read_to(2, "A stranger");
     let told = brief(&scope, near(1), "The Lantern").unwrap();
