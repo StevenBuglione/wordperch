@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
 import '../data/discovery.dart';
+import '../domain/chapter_list.dart';
 import '../kit.dart';
 
 import '../ui/wp_glyph.dart';
@@ -182,6 +183,97 @@ class _PhoneChapterHeading extends StatelessWidget {
   }
 }
 
+class PhoneChapters extends StatelessWidget {
+  const PhoneChapters(
+    this.detail,
+    this.open, {
+    required this.heading,
+    required this.preparing,
+    required this.whole,
+    required this.showWhole,
+    super.key,
+  });
+  final Details detail;
+  final ValueChanged<String> open;
+  final Widget heading;
+  final bool preparing, whole;
+  final VoidCallback showWhole;
+
+  @override
+  Widget build(BuildContext context) {
+    final window = ChapterWindow(detail);
+    final chapters = window.visible;
+    final fraction = window.fraction;
+    final tucked = whole ? 0 : window.tucked;
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      sliver: SliverMainAxisGroup(
+        slivers: [
+          SliverToBoxAdapter(child: heading),
+          if (chapters.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                child: preparing
+                    ? const Center(child: CircularProgressIndicator.adaptive())
+                    : text(
+                        context.words.libraryBookNoChapters,
+                        16,
+                        height: 1.36,
+                        color: Tones.of(context).coverCaption,
+                      ),
+              ),
+            ),
+          if (tucked > 0)
+            SliverToBoxAdapter(child: _EarlierChapters(tucked, showWhole)),
+          SliverList.builder(
+            itemCount: chapters.length - tucked,
+            itemBuilder: (_, i) =>
+                _Chapter(detail, chapters[tucked + i], fraction, open),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EarlierChapters extends StatelessWidget {
+  const _EarlierChapters(this.count, this.show);
+  final int count;
+  final VoidCallback show;
+
+  @override
+  Widget build(BuildContext context) {
+    final tones = Tones.of(context);
+    final label = context.words.libraryBookEarlierChapters(count, count);
+    return Press(
+      label,
+      show,
+      Container(
+        constraints: const BoxConstraints(minHeight: 54),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: tones.ink.withValues(alpha: .18),
+              width: .8,
+            ),
+          ),
+        ),
+        child: Row(
+          spacing: 10,
+          children: [
+            Expanded(child: text(label, 17, color: tones.coverCaption)),
+            WpGlyph(Icons.expand_more, size: 20, color: tones.secondary),
+          ],
+        ),
+      ),
+      radius: 12,
+      grow: false,
+    );
+  }
+}
+
 class ChapterWindow {
   ChapterWindow(this.detail);
   final Details detail;
@@ -189,6 +281,12 @@ class ChapterWindow {
   int get initial => math.max(
     0,
     visible.indexWhere((s) => s['chapter'] == detail.book.chapter),
+  );
+
+  int get tucked => chaptersTuckedAway(
+    current: visible.indexWhere((s) => s['chapter'] == detail.book.chapter),
+    count: visible.length,
+    finished: detail.book.percent >= 100,
   );
 
   double get fraction {
@@ -356,18 +454,27 @@ class _Chapter extends StatelessWidget {
           WpGlyph(Icons.edit_note, size: tv ? 24 : 16, color: muted),
           text('$notes', tv ? 22 : 13, color: muted),
         ],
-        if (duration != null) text(duration, tv ? 24 : 14, color: muted),
-        if (done || selected && !phone)
+        if (phone && done)
+          WpGlyph(
+            Icons.check_circle_outline,
+            size: 18,
+            color: Tones.of(context).secondary,
+          ),
+        if (duration != null)
+          text(
+            duration,
+            tv
+                ? 24
+                : phone
+                ? 15
+                : 14,
+            color: phone ? Tones.of(context).secondary : muted,
+          ),
+        if (!phone && (done || selected))
           WpGlyph(
             done ? Icons.check_circle_outline : Icons.bookmark_outline,
             size: tv ? 26 : 18,
             color: tint,
-          ),
-        if (phone && !done && detail.canRead && section['href'] != null)
-          WpGlyph(
-            Icons.chevron_right,
-            size: 17,
-            color: Tones.of(context).secondary,
           ),
       ],
     );

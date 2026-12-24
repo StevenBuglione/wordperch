@@ -4,6 +4,7 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../domain/home_rows.dart';
+import '../domain/home_shape.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
@@ -21,6 +22,7 @@ import 'library_notice.dart';
 import 'library_session.dart';
 import 'on_tv.dart';
 import 'page_top.dart';
+import 'phone_chrome.dart';
 import 'plugins/views.dart';
 import 'shelf_navigation.dart';
 
@@ -55,9 +57,28 @@ class DiscoveryView extends StatelessWidget {
       session.home,
       (home) {
         final d = displayOf(context), book = home.featured;
+        final portrait = d.mobile && !d.short;
         final rows =
-            StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null);
-        if (!home.hasBooks) return HomeStatus(session, home: home);
+            (StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null))
+                .arranged(phone: portrait);
+        if (!home.hasBooks) {
+          StyleScope.of(context)?.settings.rememberHome(
+            const HomeShape(book: false, catchUp: false, shelves: 0),
+          );
+          return HomeStatus(session, home: home);
+        }
+        final style = StyleScope.of(context);
+        if (portrait && style != null) {
+          style.settings.rememberHome(
+            HomeShape(
+              book: book != null,
+              catchUp: rows.layout.contains('catchup'),
+              shelves: [
+                for (final group in rows.layout) ...?home.groups[group],
+              ].length,
+            ),
+          );
+        }
         return ReachTop(
           (context, status) => RefreshIndicator(
             edgeOffset: status,
@@ -70,7 +91,7 @@ class DiscoveryView extends StatelessWidget {
             child: ListView(
               key: const PageStorageKey('discovery'),
               controller: scroll,
-              clipBehavior: d.mobile && !d.short ? Clip.none : Clip.hardEdge,
+              clipBehavior: portrait ? Clip.none : Clip.hardEdge,
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 if (status > 0) SizedBox(height: status),
@@ -166,7 +187,13 @@ class DiscoveryView extends StatelessWidget {
                       ),
                 if (d.couch && !session.offline)
                   PluginSurface(PluginViews(session.api, PluginSlot.home)),
-                gap(d.mobile ? 148 : 108),
+                gap(
+                  portrait
+                      ? PhoneChrome.clearanceOf(context) + 20
+                      : d.mobile
+                      ? 148
+                      : 108,
+                ),
               ],
             ),
           ),

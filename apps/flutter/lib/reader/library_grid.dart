@@ -8,32 +8,44 @@ import '../data/catalog.dart';
 import '../data/offline/saved_copy.dart';
 import '../domain/loaded_pages.dart';
 import '../kit.dart';
-import '../ui/navigation_mark.dart';
+import '../presets.dart';
 import '../ui/wp_glyph.dart';
 import 'collection_chrome.dart';
 import 'collections/shelf_index.dart';
 import 'components.dart';
 import 'cover_grid.dart';
+import 'cover_stage.dart';
+import 'directory_row.dart';
 import 'download_controls.dart';
 import 'i18n/language.dart';
 import 'library_controls.dart';
 import 'library_notice.dart';
 import 'library_session.dart';
 import 'page_top.dart';
+import 'phone_chrome.dart';
 import 'search_groups.dart';
+import 'settings/heading.dart';
 import 'shelves.dart';
 
 class LibraryGrid extends StatefulWidget {
-  const LibraryGrid(this.session, this.open, {super.key, this.read});
+  const LibraryGrid(this.session, this.open, {super.key, this.read})
+    : only = null;
+  const LibraryGrid.only(
+    this.session,
+    this.open,
+    String this.only, {
+    super.key,
+    this.read,
+  });
   final LibrarySession session;
   final BookAction open;
   final BookAction? read;
+  final String? only;
   @override
   State<LibraryGrid> createState() => _LibraryGrid();
 }
 
 class _LibraryGrid extends State<LibraryGrid> {
-  bool allBooks = false;
   int facetsVersion = 0;
   int? shelfCount, listCount, savedCount;
   Map<String, int> counts = {};
@@ -71,7 +83,8 @@ class _LibraryGrid extends State<LibraryGrid> {
   }
 
   final scroll = ScrollController();
-  String status = 'all', sort = 'added';
+  late String status = widget.only ?? 'all';
+  String sort = 'added';
   final pages = LoadedPages<CatalogBook>((book) => book.id);
   List<CatalogBook> get books => pages.items;
   Json? index;
@@ -261,15 +274,126 @@ class _LibraryGrid extends State<LibraryGrid> {
     ], t == GroupType.author ? 'Authors' : 'Series'),
   );
 
+  void browse(String filter) => showPage<void>(
+    context,
+    CollectionDock.browse(
+      context,
+      LibraryGrid.only(widget.session, widget.open, filter, read: widget.read),
+    ),
+    location: ReaderLocation([
+      'library',
+      filter,
+    ], filter == 'all' ? 'Books' : filter),
+  );
+
+  void choose(String id) {
+    if (status == id) return;
+    status = id;
+    reset();
+  }
+
+  void arrange(String value) {
+    if (value == sort) return;
+    sort = value;
+    reset();
+  }
+
+  Map<String, int?> tally(Display d) => {
+    'all': counts['all'] ?? total,
+    for (final id in ['reading', 'unread', 'finished']) id: counts[id],
+    if (!d.couch &&
+        widget.read != null &&
+        ((savedCount ?? 0) > 0 || status == 'saved'))
+      'saved': savedCount,
+    if ((listCount ?? 0) > 0 || status == 'lists') 'lists': listCount,
+    if (!d.couch || (shelfCount ?? 0) > 0 || status == 'shelves')
+      'shelves': shelfCount == 0 ? null : shelfCount,
+  };
+
+  Widget results(Display d) => grouping && index != null
+      ? ShelfIndex(
+          widget.session,
+          widget.open,
+          index!,
+          lists: status == 'lists',
+        )
+      : status == 'saved'
+      ? SliverPadding(
+          padding: EdgeInsets.symmetric(
+            horizontal: d.mobile ? d.discoveryEdge - 16 : d.inset,
+          ),
+          sliver: SliverList.builder(
+            itemCount: saved.length,
+            itemBuilder: (c, i) {
+              final entry = saved[i];
+              return ListTile(
+                title: Text(entry.book.title),
+                subtitle: Text(entryLabel(entry)),
+                trailing: const WpGlyph(Icons.chevron_right),
+                onTap: () => widget.read!(entry.book),
+              );
+            },
+          ),
+        )
+      : CoverGrid(widget.session, books, widget.open);
+
+  Widget footing(double below, {bool more = true}) => SliverToBoxAdapter(
+    child: Center(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(24, 24, 24, below),
+        child: loading
+            ? const CircularProgressIndicator.adaptive()
+            : problem != null
+            ? Notice(humanError(problem!), retry: load)
+            : grouping
+            ? const SizedBox.shrink()
+            : status == 'saved'
+            ? saved.isEmpty
+                  ? Notice(context.words.clientNoSavedBooksTurnOnKeepOn)
+                  : const SizedBox.shrink()
+            : books.isEmpty
+            ? Notice(context.words.notesNoBooks)
+            : more && cursor != null
+            ? action(context.words.libraryShowMore, Icons.expand_more, load)
+            : const SizedBox.shrink(),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final inset = libraryInset(context);
-    final directory =
-        d.mobile && status == 'all' && sort == 'added' && !allBooks;
-    final shelf = directory && books.length > 3;
-    void showBooks() => setState(() => allBooks = true);
     final w = context.words;
+    if (widget.only != null) {
+      return Subpage.flowing(
+        status == 'all' ? w.libraryBooks : libraryFilters(w)[status]!,
+        (context) => LibraryGround(
+          CustomScrollView(
+            controller: scroll,
+            slivers: [
+              const SliverToBoxAdapter(child: HeadingRoom()),
+              SliverToBoxAdapter(child: gap(12)),
+              results(d),
+              footing(24),
+              const SliverToBoxAdapter(child: CollectionClearance()),
+            ],
+          ),
+        ),
+        actions: [
+          LibraryArranger(
+            counts: tally(d),
+            selected: status,
+            sort: sort,
+            select: choose,
+            order: arrange,
+          ),
+        ],
+      );
+    }
+    final directory = d.mobile && status == 'all' && sort == 'added';
+    final shelf = directory && books.length > 3;
+    void showBooks() => browse('all');
     final rows = <(String, IconData, VoidCallback)>[
       if (directory) ...[
         if (books.isNotEmpty)
@@ -287,24 +411,8 @@ class _LibraryGrid extends State<LibraryGrid> {
           ),
         ],
         if (widget.read != null && (savedCount ?? 0) > 0)
-          (
-            w.libraryFilterSaved,
-            Icons.bookmark_outline,
-            () {
-              status = 'saved';
-              reset();
-            },
-          ),
-      ] else if (allBooks &&
-          d.mobile &&
-          !d.short &&
-          status == 'all' &&
-          sort == 'added')
-        (
-          w.libraryLibrary,
-          Icons.arrow_back_ios_new,
-          () => setState(() => allBooks = false),
-        ),
+          (w.libraryFilterSaved, Icons.bookmark_outline, () => browse('saved')),
+      ],
     ];
     final portrait = d.mobile && !d.short;
     return ReachTop(
@@ -339,39 +447,18 @@ class _LibraryGrid extends State<LibraryGrid> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   LibraryControls(
-                    counts: {
-                      'all': counts['all'] ?? total,
-                      for (final id in ['reading', 'unread', 'finished'])
-                        id: counts[id],
-                      if (!d.couch &&
-                          widget.read != null &&
-                          ((savedCount ?? 0) > 0 || status == 'saved'))
-                        'saved': savedCount,
-                      if ((listCount ?? 0) > 0 || status == 'lists')
-                        'lists': listCount,
-                      if (!d.couch ||
-                          (shelfCount ?? 0) > 0 ||
-                          status == 'shelves')
-                        'shelves': shelfCount == 0 ? null : shelfCount,
-                    },
+                    counts: tally(d),
                     selected: status,
                     sort: sort,
-                    select: (id) {
-                      if (status == id) return;
-                      status = id;
-                      reset();
-                    },
-                    order: (value) {
-                      if (value == sort) return;
-                      sort = value;
-                      reset();
-                    },
+                    opens: directory,
+                    select: directory ? browse : choose,
+                    order: arrange,
                     group: group,
                   ),
                   if (rows.isNotEmpty) ...[
                     gap(d.short ? 4 : 19),
                     for (final (i, (title, icon, open)) in rows.indexed)
-                      _DirectoryRow(title, icon, open, i < rows.length - 1),
+                      DirectoryRow(title, icon, open, i < rows.length - 1),
                   ],
                   if (directory && books.isNotEmpty) ...[
                     gap(d.short ? 12 : 19),
@@ -399,30 +486,7 @@ class _LibraryGrid extends State<LibraryGrid> {
               ),
             ),
           ),
-          if (grouping && index != null)
-            ShelfIndex(
-              widget.session,
-              widget.open,
-              index!,
-              lists: status == 'lists',
-            )
-          else if (status == 'saved')
-            SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: d.inset),
-              sliver: SliverList.builder(
-                itemCount: saved.length,
-                itemBuilder: (c, i) {
-                  final entry = saved[i];
-                  return ListTile(
-                    title: Text(entry.book.title),
-                    subtitle: Text(entryLabel(entry)),
-                    trailing: const WpGlyph(Icons.chevron_right),
-                    onTap: () => widget.read!(entry.book),
-                  );
-                },
-              ),
-            )
-          else if (shelf)
+          if (shelf)
             SliverToBoxAdapter(
               child: BookShelf(
                 widget.session,
@@ -439,7 +503,7 @@ class _LibraryGrid extends State<LibraryGrid> {
               ),
             )
           else
-            CoverGrid(widget.session, books, widget.open),
+            results(d),
           if (books.isEmpty &&
               !loading &&
               problem == null &&
@@ -462,95 +526,16 @@ class _LibraryGrid extends State<LibraryGrid> {
               ),
             )
           else
-            SliverToBoxAdapter(
-              child: Center(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    24,
-                    24,
-                    24,
-                    d.mobile ? 152 : 118,
-                  ),
-                  child: loading
-                      ? const CircularProgressIndicator.adaptive()
-                      : problem != null
-                      ? Notice(humanError(problem!), retry: load)
-                      : grouping
-                      ? const SizedBox.shrink()
-                      : status == 'saved'
-                      ? saved.isEmpty
-                            ? Notice(
-                                context.words.clientNoSavedBooksTurnOnKeepOn,
-                              )
-                            : const SizedBox.shrink()
-                      : books.isEmpty
-                      ? Notice(context.words.notesNoBooks)
-                      : !shelf && cursor != null
-                      ? action(
-                          context.words.libraryShowMore,
-                          Icons.expand_more,
-                          load,
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ),
+            footing(
+              portrait
+                  ? PhoneChrome.clearanceOf(context) + 20
+                  : d.mobile
+                  ? 152
+                  : 118,
+              more: !shelf,
             ),
         ],
       ),
-    );
-  }
-}
-
-class _DirectoryRow extends StatelessWidget {
-  const _DirectoryRow(this.title, this.icon, this.open, this.divider);
-  final String title;
-  final IconData icon;
-  final VoidCallback open;
-  final bool divider;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = Tones.of(context);
-    return Press(
-      title,
-      open,
-      Row(
-        children: [
-          NavigationMark(icon, tone.ink, 26),
-          gap(16),
-          Expanded(
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 58),
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: divider
-                  ? BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          color: tone.ink.withValues(alpha: .18),
-                          width: 1 / MediaQuery.devicePixelRatioOf(context),
-                        ),
-                      ),
-                    )
-                  : null,
-              child: Row(
-                children: [
-                  Expanded(child: text(title, 20, tracking: -.4)),
-                  gap(6),
-                  WpGlyph(
-                    Icons.chevron_right,
-                    size: 21,
-                    color: tone == Tones.contrast
-                        ? tone.ink
-                        : tone.ink.withValues(alpha: .48),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-      radius: 10,
-      grow: false,
     );
   }
 }

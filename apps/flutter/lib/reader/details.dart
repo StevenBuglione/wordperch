@@ -64,6 +64,7 @@ class BookDetails extends StatefulWidget {
 
 class _BookDetails extends State<BookDetails> {
   int menuRevision = 0, tab = 0;
+  bool wholeSynopsis = false, wholeChapters = false;
   final scroll = ScrollController();
   final jacketKey = GlobalKey();
   static const _chapterWaits = [3, 5, 10, 20, 40, 60];
@@ -203,7 +204,7 @@ class _BookDetails extends State<BookDetails> {
 
   Future<void> select(int value) async {
     final d = displayOf(context);
-    if (d.mobile && !d.short && value != 0 && tab == 0) {
+    if (d.mobile && !d.short && value != 0) {
       await showBookPanel<void>(
         context,
         CollectionChrome.carry(
@@ -222,6 +223,8 @@ class _BookDetails extends State<BookDetails> {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final phone = d.mobile;
+    final portrait = phone && !d.short;
+    final status = portrait ? MediaQuery.paddingOf(context).top : 0.0;
     final topNavigation = !phone && widget.navigation != null;
     final phoneBar =
         phone &&
@@ -247,8 +250,9 @@ class _BookDetails extends State<BookDetails> {
         widget.book,
         dim: .08,
         navigation: phoneBar,
-        detailsScroll: phone && !d.short ? scroll : null,
+        detailsScroll: portrait ? scroll : null,
         SafeArea(
+          top: !portrait,
           bottom: !phoneBar,
           child: DockScroll(
             child: Stack(
@@ -267,7 +271,9 @@ class _BookDetails extends State<BookDetails> {
                     _BookArrival(
                       child: Pending(
                         view,
-                        (v) => content(v, clearance),
+                        (v) => portrait
+                            ? onePage(v, status, clearance)
+                            : content(v, clearance),
                         waiting:
                             phone &&
                                 (!d.short ||
@@ -275,6 +281,7 @@ class _BookDetails extends State<BookDetails> {
                                         null)
                             ? SingleChildScrollView(
                                 physics: const NeverScrollableScrollPhysics(),
+                                padding: EdgeInsets.only(top: status),
                                 child: CoverStage(
                                   detail: true,
                                   art: linkedJacket(
@@ -308,9 +315,9 @@ class _BookDetails extends State<BookDetails> {
                     ),
                   ),
                 ),
-                if (phone && !d.short)
+                if (portrait)
                   Positioned(
-                    top: 0,
+                    top: status,
                     left: 16,
                     right: 16,
                     height: kToolbarHeight,
@@ -329,13 +336,10 @@ class _BookDetails extends State<BookDetails> {
                             ),
                           ),
                         ),
-                        if (tab == 0)
-                          BookRoute.tools(
-                            context,
-                            PhoneBookTools(menu, () => select(2)),
-                          )
-                        else
-                          moreButton(),
+                        BookRoute.tools(
+                          context,
+                          PhoneBookTools(menu, () => select(2)),
+                        ),
                       ],
                     ),
                   ),
@@ -471,6 +475,92 @@ class _BookDetails extends State<BookDetails> {
     ),
   );
 
+  VoidCallback? showSeries(Details v) => switch (v.series['id']) {
+    null => null,
+    final id => () => showGroup(
+      context,
+      widget.session,
+      widget.open,
+      GroupType.series,
+      providerId(id),
+    ),
+  };
+
+  Widget onePage(Details v, double status, double clearance) {
+    final session = widget.session;
+    final series = booksIn(v.series, 'books');
+    final openSeries = session.offline ? null : showSeries(v);
+    return CustomScrollView(
+      controller: scroll,
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.only(top: status),
+            child: BookHeading(
+              session,
+              v,
+              tab: 0,
+              jacketKey: jacketKey,
+              docked: clearance > 0 && widget.dock?.listeningBook == v.book.id,
+              read: () => widget.read(v.book, null),
+              listen: () => widget.listen(v.book),
+              more: menu,
+              showChapters: () => select(0),
+              writer: session.offline ? null : author,
+              series: openSeries,
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: BookSynopsis(
+            v,
+            whole: wholeSynopsis,
+            showWhole: () => setState(() => wholeSynopsis = true),
+          ),
+        ),
+        PhoneChapters(
+          v,
+          (href) => widget.read(v.book, href),
+          preparing: preparing(v),
+          heading: BookTabs(v, 0, select, 0),
+          whole: wholeChapters,
+          showWhole: () => setState(() => wholeChapters = true),
+        ),
+        if (series.isNotEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 28),
+              child: BookShelf(
+                session,
+                (
+                  title:
+                      v.seriesLine(context.words, short: true) ??
+                      v.series['name'] as String? ??
+                      context.words.librarySeries,
+                  builtIn: null,
+                  books: series,
+                  reason: null,
+                ),
+                widget.open,
+                seeAll: openSeries,
+                seriesBook: v.book.id,
+              ),
+            ),
+          ),
+        if (!session.offline)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: PluginSurface(
+                PluginViews(session.api, PluginSlot.details, book: v.book.id),
+              ),
+            ),
+          ),
+        SliverToBoxAdapter(child: gap(24 + clearance)),
+      ],
+    );
+  }
+
   Widget content(Details v, double clearance) {
     final d = displayOf(context);
     final double inset = d.mobile
@@ -481,19 +571,8 @@ class _BookDetails extends State<BookDetails> {
         ? d.discoveryEdge
         : 40;
     final session = widget.session;
-    final stackedDock =
-        d.mobile && !d.short && clearance > 0 && widget.dock != null;
     final series = booksIn(v.series, 'books');
-    final id = v.series['id'];
-    final showSeries = id == null
-        ? null
-        : () => showGroup(
-            context,
-            session,
-            widget.open,
-            GroupType.series,
-            providerId(id),
-          );
+    final openSeries = session.offline ? null : showSeries(v);
     final selected = d.couch && tab == 2 && v.enrichments.isEmpty ? 0 : tab;
     Widget column(Widget child) => Padding(
       padding: EdgeInsets.symmetric(horizontal: inset),
@@ -507,7 +586,6 @@ class _BookDetails extends State<BookDetails> {
     );
     return SingleChildScrollView(
       controller: scroll,
-      clipBehavior: d.mobile && !d.short ? Clip.none : Clip.hardEdge,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -524,11 +602,9 @@ class _BookDetails extends State<BookDetails> {
             more: menu,
             showChapters: () => select(0),
             writer: session.offline ? null : author,
-            series: session.offline ? null : showSeries,
+            series: openSeries,
           ),
-          if (d.mobile && !d.short && selected == 0)
-            BookSynopsis(v, () => select(2), compact: stackedDock),
-          if (!stackedDock) gap(d.mobile && !d.short ? 8 : 6),
+          gap(6),
           if (selected != 0) ...[BookTabs(v, selected, select, inset), gap(16)],
           if (selected == 0)
             BookChapters(
@@ -545,21 +621,17 @@ class _BookDetails extends State<BookDetails> {
             BookShelf(
               session,
               (
-                title: d.mobile && !d.short
-                    ? (v.seriesLine(context.words, short: true) ??
-                          v.series['name'] as String? ??
-                          context.words.librarySeries)
-                    : context.words.libraryBookSeriesBooks(
-                        series.length,
-                        v.series['name'],
-                        series.length,
-                      ),
+                title: context.words.libraryBookSeriesBooks(
+                  series.length,
+                  v.series['name'],
+                  series.length,
+                ),
                 builtIn: null,
                 books: series,
                 reason: null,
               ),
               widget.open,
-              seeAll: session.offline ? null : showSeries,
+              seeAll: openSeries,
               seriesBook: v.book.id,
             ),
           ],

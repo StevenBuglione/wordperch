@@ -12,12 +12,14 @@ import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../cover_grid.dart';
+import '../cover_stage.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook_index.dart';
 import '../phone_chrome.dart';
 import '../shelves.dart';
 import 'phone_header.dart';
+import 'phone_start.dart';
 import 'result_list.dart';
 import 'results_model.dart';
 import 'tv_keyboard.dart';
@@ -168,9 +170,7 @@ class _LibrarySearch extends State<LibrarySearch> {
         ? libraryInset(context)
         : d.short
         ? 16.0
-        : d.w < 400
-        ? 16.0
-        : 20.0;
+        : d.discoveryEdge;
     Widget padded(Widget sliver) => profile == null
         ? sliver
         : SliverPadding(
@@ -248,6 +248,18 @@ class _LibrarySearch extends State<LibrarySearch> {
           );
         }
         final past = model.recent?.items ?? [];
+        if (profile != null && !d.short) {
+          return padded(
+            PhoneSearchStart(
+              session,
+              recent: past,
+              book: book,
+              search: (term) => changed(term, now: true),
+              clear: model.clear,
+              ask: (book) => widget.ask(book, null),
+            ),
+          );
+        }
         return SliverMainAxisGroup(
           slivers: [
             if (past.isEmpty) SliverToBoxAdapter(child: suggestions()),

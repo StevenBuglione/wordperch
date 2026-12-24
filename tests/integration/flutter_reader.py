@@ -8,8 +8,12 @@ from browser import expect, sync_playwright
 from flutter_contract import reading_server
 
 
+# An upright phone adds the mode in use to the button's name. Other layouts don't.
+READING_MODE = re.compile("^Reading mode( (Page|Focus|Listen))?$")
+
+
 def button(page, name):
-    return page.get_by_role("button", name=name, exact=True).first
+    return page.get_by_role("button", name=READING_MODE if name == "Reading mode" else name, exact=True).first
 
 
 def speed(page, wpm):
@@ -31,9 +35,8 @@ def expect_no_composer(page):
 
 
 def reading_modes(page):
-    """Open the choice of Page, Focus and Listen. With the controls showing, the button also names the mode in use."""
-    page.get_by_role("button", name=re.compile("^Reading mode( |$)")).first.click()
-    page.wait_for_timeout(350)
+    """Open the choice of Page, Focus and Listen."""
+    click(page, "Reading mode")
 
 
 def choose_tab(page, name):
