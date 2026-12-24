@@ -3681,7 +3681,6 @@ class ReaderStrings {
   String get readerGesturesShowProgress => _language == 'es' ? "Mostrar progreso" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ þŕöĝŕéšš ŏñé⟧" : "Show progress";
   String get readerGesturesSlideToCancel => _language == 'es' ? "Desliza hacia arriba para cancelar" : kDebugMode && _language == 'en-XA' ? "⟦Šļîđé ûþ ţö çåñçéļ ŏñé ţ⟧" : "Slide up to cancel";
   String get readerGuideColor => _language == 'es' ? "Color de la letra" : kDebugMode && _language == 'en-XA' ? "⟦Ļéţţéŕ çöļöŕ ŏñé⟧" : "Letter color";
-  String get readerGuideColorNote => _language == 'es' ? "Marca una letra en cada palabra para que la vista no se mueva." : kDebugMode && _language == 'en-XA' ? "⟦Ṁåŕķš öñé ļéţţéŕ îñ éåçĥ ŵöŕđ, šö ýöûŕ éýéš šţåý šţîļļ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Marks one letter in each word, so your eyes stay still.";
   String get readerGuideLines => _language == 'es' ? "Líneas junto a la palabra" : kDebugMode && _language == 'en-XA' ? "⟦Ļîñéš åŕöûñđ ţĥé ŵöŕđ ŏñé ţŵ⟧" : "Lines around the word";
   String get readerGuideNone => _language == 'es' ? "Ninguno" : kDebugMode && _language == 'en-XA' ? "⟦Ñöñé ŏ⟧" : "None";
   String get readerGuideTheme => _language == 'es' ? "Color del tema" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéɱé çöļöŕ ŏñé⟧" : "Theme color";
@@ -3765,7 +3764,6 @@ class ReaderStrings {
   String get readerNotebook => _language == 'es' ? "Cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţéƀööķ ŏñ⟧" : "Notebook";
   String readerNumberedChapter(Object? v1) => _language == 'es' ? "Capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1 ŏñ⟧" : "Chapter $v1";
   String get readerOne => _language == 'es' ? "Una" : kDebugMode && _language == 'en-XA' ? "⟦Öñé ŏ⟧" : "One";
-  String get readerOneWord => _language == 'es' ? "Una palabra cada vez" : kDebugMode && _language == 'en-XA' ? "⟦Öñé ŵöŕđ åţ å ţîɱé ŏñé ţ⟧" : "One word at a time";
   String readerOpenNote(Object? v1) => _language == 'es' ? "Abrir nota $v1" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ñöţé $v1 ŏñé⟧" : "Open note $v1";
   String get readerOrientation => _language == 'es' ? "Orientación" : kDebugMode && _language == 'en-XA' ? "⟦Öŕîéñţåţîöñ ŏñé⟧" : "Orientation";
   String readerOriginalBookmarkSaveFailed(Object? v1) => _language == 'es' ? "No se pudo guardar el marcador. $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ'ţ šåʋé ţĥé ƀööķɱåŕķ. $v1 ŏñé ţŵŏ⟧" : "Couldn't save the bookmark. $v1";

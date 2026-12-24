@@ -5723,10 +5723,6 @@
     "en": "Letter color",
     "es": "Color de la letra"
   },
-  "readerGuideColorNote": {
-    "en": "Marks one letter in each word, so your eyes stay still.",
-    "es": "Marca una letra en cada palabra para que la vista no se mueva."
-  },
   "readerGuideNone": {
     "en": "None",
     "es": "Ninguno"
@@ -5738,10 +5734,6 @@
   "readerGuideLines": {
     "en": "Lines around the word",
     "es": "Líneas junto a la palabra"
-  },
-  "readerOneWord": {
-    "en": "One word at a time",
-    "es": "Una palabra cada vez"
   },
   "readerSizeStep": {
     "en": "Size %1$d of %2$d",

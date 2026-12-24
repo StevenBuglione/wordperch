@@ -150,6 +150,7 @@ class RoundChoice extends StatelessWidget {
           ),
           child: mark,
         ),
+        onLongPress: () => open(button),
         radius: UiCorner.group,
         grow: false,
       ),
@@ -275,7 +276,7 @@ class SpacingRow extends StatelessWidget {
       change: change,
     );
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 18, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 1, 18, 1),
       child: large
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -292,7 +293,11 @@ class SpacingRow extends StatelessWidget {
               height: 44,
               child: Row(
                 children: [
-                  SizedBox(width: 82, child: name),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 82),
+                    child: name,
+                  ),
+                  gap(12),
                   Expanded(child: slider),
                   SizedBox(width: 56, child: amount),
                 ],

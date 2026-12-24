@@ -24,15 +24,19 @@ class ThemeCustomize extends StatelessWidget {
         gap(14),
         _group(context, [
           PhoneToggle(w.readerBold, edit.bold, (on) => edit.embolden(on: on)),
-          if (!focus)
+          if (focus)
+            ..._spacing(context)
+          else
             PhoneToggle(
               w.readerJustify,
               look.justify,
               (on) => edit.justify(on: on),
             ),
         ]),
-        _group(context, title: w.readerSpacingTitle, _spacing(context)),
-        if (focus) _FocusGroup(edit),
+        if (focus)
+          _FocusGroup(edit)
+        else
+          _group(context, title: w.readerSpacingTitle, _spacing(context)),
         if (edit.customized)
           _group(context, [
             PhoneRow(
@@ -47,7 +51,7 @@ class ThemeCustomize extends StatelessWidget {
   }
 
   List<Widget> _spacing(BuildContext context) {
-    final w = context.words, look = edit.look;
+    final w = context.words, look = edit.look, focus = edit.r.focus;
     final widest =
         (MediaQuery.sizeOf(context).width * .22 / 4).floorToDouble() * 4;
     String percent(double v) => '${(v * 100).round()}%';
@@ -70,13 +74,13 @@ class ThemeCustomize extends StatelessWidget {
     );
     final letters = row(
       'letters',
-      w.readerSpacingLetters,
+      focus ? w.readerLayoutLetterSpacing : w.readerSpacingLetters,
       look.letters,
       low: -.03,
       high: .12,
       step: .01,
     );
-    if (edit.r.focus) return [letters];
+    if (focus) return [letters];
     return [
       row(
         'spacing',
@@ -164,7 +168,6 @@ class _FocusGroup extends StatelessWidget {
           children: [
             text(w.readerGuideColor, 17, tracking: -.12),
             _Swatches(edit),
-            text(w.readerGuideColorNote, 13, color: muted, height: 1.25),
           ],
         ),
       ),
@@ -173,13 +176,17 @@ class _FocusGroup extends StatelessWidget {
         edit.lines,
         (on) => edit.drawLines(on: on),
       ),
+      if (!edit.r.playback.sentences)
+        PhoneToggle(
+          w.readerReadAloud,
+          edit.look.focusVoice,
+          (on) => edit.speak(on: on),
+        ),
       PhoneToggle(
         w.readerPausePunctuation,
         edit.look.linger,
         (on) => edit.linger(on: on),
       ),
-      if (edit.look.words > 1)
-        PhoneToggle(w.readerOneWord, false, (_) => edit.oneWord()),
     ]);
   }
 }

@@ -159,7 +159,7 @@ class _ThemesSheetState extends State<ThemesSheet> {
     final height = MediaQuery.sizeOf(context).height;
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: height * (customizing && !_largeText(context) ? .54 : .62),
+        maxHeight: height * (customizing && !_largeText(context) ? .57 : .62),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

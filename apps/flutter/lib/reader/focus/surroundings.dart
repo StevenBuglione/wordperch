@@ -54,12 +54,7 @@ class WordSurroundings extends StatelessWidget {
         textAlign: TextAlign.center,
         maxLines: most,
         overflow: TextOverflow.clip,
-        style: type(
-          _size,
-          book: true,
-          height: _leading,
-          color: ink.withValues(alpha: .56),
-        ),
+        style: _face(context),
       );
       return IgnorePointer(
         child: ExcludeSemantics(

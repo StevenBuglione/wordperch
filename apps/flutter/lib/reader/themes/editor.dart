@@ -149,11 +149,22 @@ class ThemeEditor {
     r.restyle((look) => look.choose('justify', on ? 'on' : 'off'));
   }
 
-  bool get customized => look.adjustments(look.theme).isNotEmpty;
+  bool get customized =>
+      look.adjustments(look.theme).isNotEmpty ||
+      r.focus && (guide != GuideColor.none || lines || look.words > 1);
 
   void reset() {
     Haptics.set();
     r.restyle((look) => look.resetTheme());
+    if (!r.focus) return;
+    r.adjust('focusWords', '1');
+    if (_own) focus.change((c) => c.followTheme());
+    focus.update(
+      focus.design
+          .guide(on: false)
+          .toggle(FocusMark.highlight, false)
+          .tint(FocusInk.accent, null),
+    );
   }
 
   GuideColor? get guide => GuideColor.of(_collection.current);
@@ -177,8 +188,8 @@ class ThemeEditor {
     r.adjust('focusPause', on ? 'on' : 'off');
   }
 
-  void oneWord() {
+  void speak({required bool on}) {
     Haptics.set();
-    r.adjust('focusWords', '1');
+    r.adjust('focusVoice', on ? 'on' : 'off');
   }
 }
