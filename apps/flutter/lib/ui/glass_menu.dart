@@ -15,6 +15,7 @@ import 'menu_rows.dart';
 import 'menu_source.dart';
 import 'motion.dart';
 import 'press.dart';
+import 'submenu.dart';
 import 'tokens.dart';
 import 'tones.dart';
 import 'typography.dart';
@@ -59,7 +60,10 @@ class GlassMenuChoices<T> extends StatefulWidget {
   State<GlassMenuChoices<T>> createState() => _ChoicesState<T>();
 }
 
-class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
+class _ChoicesState<T> extends State<GlassMenuChoices<T>>
+    with
+        TickerProviderStateMixin,
+        OpensSubmenu<GlassMenuChoices<T>, GlassMenuItem<T>> {
   final parents = <GlassMenuItem<T>>[];
   void back() {
     parents.last.onExit?.call();
@@ -79,18 +83,58 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>> {
 
   @override
   Widget build(BuildContext context) {
+    if (displayOf(context).mobile) return phone(context);
     final current = parents.lastOrNull;
-    final content = displayOf(context).mobile
-        ? MenuRows(
-            current?.submenu ?? widget.items,
-            top: widget.top,
-            heading: widget.heading,
+    return moving(context, wide(context, current), current);
+  }
+
+  void goBack() {
+    inside?.onExit?.call();
+    leave();
+  }
+
+  void goOut() {
+    if (ModalRoute.isCurrentOf(context) != true) return;
+    inside?.onExit?.call();
+    Navigator.pop(context);
+  }
+
+  Widget phone(BuildContext context) {
+    final rows = MenuRows(
+      widget.items,
+      top: widget.top,
+      heading: widget.heading,
+      choose: pick,
+      enter: (item, row) {
+        item.onEnter?.call();
+        enter(item, row);
+      },
+    );
+    if (!widget.items.any((item) => item?.submenu != null)) return rows;
+    return PopScope<Object?>(
+      canPop: !within,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && mounted && within) goBack();
+      },
+      child: withSubmenu(
+        rows,
+        back: goBack,
+        out: goOut,
+        rows: (_) {
+          final current = widget.items.nonNulls.firstWhere(
+            (item) => item.label == inside?.label,
+            orElse: () => inside!,
+          );
+          return MenuRows(
+            current.submenu!,
             inside: current,
-            back: back,
+            turned: step,
+            back: goBack,
             choose: pick,
-          )
-        : wide(context, current);
-    return moving(context, content, current);
+          );
+        },
+      ),
+    );
   }
 
   Widget wide(BuildContext context, GlassMenuItem<T>? current) {

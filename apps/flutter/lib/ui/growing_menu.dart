@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/menu_drop.dart';
+import '../domain/submenu_step.dart';
 import 'access_scope.dart';
 import 'adaptive.dart';
 import 'glass_hold.dart';
@@ -114,6 +115,16 @@ Future<T?> openMenu<T>(
   return chosen;
 }
 
+abstract interface class MenuStage {
+  ProxyAnimation get behind;
+  double? get leaves;
+  Rect placeIn(RenderBox overlay);
+  Rect buttonIn(RenderBox overlay);
+
+  static MenuStage? of(BuildContext context) =>
+      context.findAncestorStateOfType<_GrowingMenuState>();
+}
+
 class GrowingMenu extends StatefulWidget {
   const GrowingMenu(
     this.animation,
@@ -132,7 +143,8 @@ class GrowingMenu extends StatefulWidget {
 }
 
 class _GrowingMenuState extends State<GrowingMenu>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin
+    implements MenuStage {
   final _sheet = SnapshotController();
   late DropInkPainter _ink = _inkFor(widget.animation);
   ui.Image? _icon;
@@ -150,7 +162,25 @@ class _GrowingMenuState extends State<GrowingMenu>
       (at) => at.hasContentDimensions && at.maxScrollExtent > 0,
     ),
     still: () => _still,
+    behind: behind,
   );
+
+  @override
+  final behind = ProxyAnimation(kAlwaysDismissedAnimation);
+
+  @override
+  double? get leaves => _motion?.leaves;
+
+  @override
+  Rect placeIn(RenderBox overlay) => switch (_box()) {
+    final box? => box.localToGlobal(Offset.zero, ancestor: overlay) & box.size,
+    null => Rect.zero,
+  };
+
+  @override
+  Rect buttonIn(RenderBox overlay) =>
+      widget.start.button.shift(placeIn(overlay).topLeft);
+
   late Listenable _moving = _movingWith(widget.animation);
 
   Listenable _movingWith(Animation<double> animation) =>
@@ -334,7 +364,12 @@ class _GrowingMenuState extends State<GrowingMenu>
                 child: _frame >= _fills
                     ? ExcludeSemantics(
                         excluding: !_spoken,
-                        child: OnGlass(child: widget.child),
+                        child: FadeTransition(
+                          opacity: behind.drive(
+                            Tween(begin: 1, end: 1 - SubmenuStep.dims),
+                          ),
+                          child: OnGlass(child: widget.child),
+                        ),
                       )
                     : const SizedBox(height: _room),
               ),

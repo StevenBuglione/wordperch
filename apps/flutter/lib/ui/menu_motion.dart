@@ -40,6 +40,12 @@ class MenuMotion {
 
   bool get closing => _to == 0 && !left && (shown?.isAnimating ?? false);
 
+  double? get leaves => _to == 1
+      ? null
+      : left
+      ? _run.lasts
+      : _ms;
+
   DropPose pose(DropPlace place) {
     final at = (_run, _ms, left);
     if (_drawn case final drawn? when at == _at && place == this.place) {

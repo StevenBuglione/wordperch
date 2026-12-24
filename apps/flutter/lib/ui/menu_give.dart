@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/menu_lean.dart';
+import '../domain/submenu_step.dart';
 import 'glass_hold.dart';
 import 'motion.dart';
 
@@ -12,6 +13,7 @@ class MenuGive extends GlassGive {
     required this.held,
     required this.scrolls,
     required this.still,
+    this.behind = kAlwaysDismissedAnimation,
   }) : _across = AnimationController.unbounded(vsync: ticker),
        _down = AnimationController.unbounded(vsync: ticker),
        _tall = AnimationController.unbounded(vsync: ticker) {
@@ -21,6 +23,7 @@ class MenuGive extends GlassGive {
   final RenderBox? Function() menu;
   final Offset Function() held;
   final ValueGetter<bool> scrolls, still;
+  final Animation<double> behind;
   final AnimationController _across, _down, _tall;
   final _others = <int>{};
   int? _finger;
@@ -29,18 +32,29 @@ class MenuGive extends GlassGive {
   Offset? _from;
 
   @override
-  late final Listenable motion = Listenable.merge([_across, _down, _tall]);
+  late final Listenable motion = Listenable.merge([
+    _across,
+    _down,
+    _tall,
+    behind,
+  ]);
 
   @override
-  bool get rests => _across.value == 0 && _down.value == 0 && _tall.value == 0;
+  bool get rests => _calm && (behind.value == 0 || still());
+
+  bool get _calm => _across.value == 0 && _down.value == 0 && _tall.value == 0;
 
   @override
-  Rect place(Rect rest) => rests
-      ? rest
-      : MenuLean(
-          Offset(_across.value, _down.value),
-          _tall.value,
-        ).place(rest, held());
+  Rect place(Rect rest) {
+    if (rests) return rest;
+    final leant = _calm
+        ? rest
+        : MenuLean(
+            Offset(_across.value, _down.value),
+            _tall.value,
+          ).place(rest, held());
+    return still() ? leant : SubmenuStep.back(leant, behind.value, held());
+  }
 
   void _touched(PointerEvent event) {
     switch (event) {
@@ -58,7 +72,9 @@ class MenuGive extends GlassGive {
           _others.add(event.pointer);
         }
       case PointerMoveEvent():
-        if (_others.contains(event.pointer) || still()) return;
+        if (_others.contains(event.pointer) || still() || behind.value > 0) {
+          return;
+        }
         _finger ??= event.pointer;
         if (_finger == event.pointer) _follow(event.position);
       case PointerUpEvent() || PointerCancelEvent():
