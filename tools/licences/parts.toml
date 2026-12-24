@@ -194,11 +194,19 @@ files = ["web/assets/fonts/*"]
 by = ["share/wordperch/licences/web-fonts.txt"]
 
 [[notices]]
-files = ["web/assets/assets/inter.ttf*"]
+files = ["web/assets/assets/inter.ttf*", "web/assets/assets/inter-italic.ttf*"]
 by = ["web/assets/assets/Inter-OFL.txt"]
 
 [[notices]]
-files = ["web/assets/assets/newsreader.ttf*", "web/assets/assets/reader-fonts/harbor-display.ttf*"]
+files = ["web/assets/assets/jetbrains-mono.ttf*"]
+by = ["web/assets/assets/JetBrainsMono-OFL.txt"]
+
+[[notices]]
+files = [
+  "web/assets/assets/newsreader.ttf*",
+  "web/assets/assets/newsreader-italic.ttf*",
+  "web/assets/assets/reader-fonts/harbor-display.ttf*",
+]
 by = ["web/assets/assets/Newsreader-OFL.txt", "web/assets/assets/reader-fonts/Newsreader-OFL.txt"]
 
 [[notices]]
