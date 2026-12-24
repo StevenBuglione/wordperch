@@ -11,7 +11,9 @@ class FrontServer {
     this.people = const {},
     this.own = false,
     this.series = const ['The Quiet Coast', 'The Harbour'],
+    this.saga = const {},
   });
+  final Map<String, Object?> saga;
   final bool own;
   final List<String> series;
   final Map<String, Map<String, Object?>> people;
@@ -115,6 +117,15 @@ class FrontServer {
       }),
       'me/shelves' => _json({'mine': <Object>[], 'shared': <Object>[]}),
       'me/lists' => _json({'lists': <Object>[]}),
+      _ when path.startsWith('series/') => _json({
+        'id': Uri.decodeComponent(path.substring(7)),
+        'name': Uri.decodeComponent(path.substring(7)),
+        'author': 'Mae Linden',
+        'authorId': 'Mae Linden',
+        'books': books,
+        'read': of('finished'),
+        ...saga,
+      }),
       _ when path.startsWith('authors/') && !path.endsWith('/portrait') =>
         _author(Uri.decodeComponent(path.substring(8))),
       _ when path.endsWith('/cover') || path.endsWith('/portrait') =>

@@ -69,6 +69,13 @@ class SeriesOrder {
         : null;
   }
 
+  bool reached(String bookId) {
+    final at = volumes.indexWhere((v) => v.book?.id == bookId);
+    if (at < 0) return false;
+    final target = next;
+    return target == null || at <= volumes.indexOf(target);
+  }
+
   List<CatalogBook> get front {
     final at = next == null ? 0 : books.indexOf(next!.book!);
     return [...books.skip(at), ...books.take(at).toList().reversed];

@@ -11,6 +11,7 @@ import 'author_page.dart';
 import 'group_parts.dart';
 import 'parts.dart';
 import 'pushed_page.dart';
+import 'series_page.dart';
 
 class FrontGroup extends StatefulWidget {
   const FrontGroup(this.session, this.open, this.type, this.id, {super.key});
@@ -58,6 +59,11 @@ class _FrontGroupState extends State<FrontGroup> {
 
   @override
   Widget build(BuildContext context) => PushedPage(switch (group) {
+    final found? when widget.type == GroupType.series => SeriesFace(
+      widget.session,
+      found,
+      widget.open,
+    ),
     final found? => AuthorFace(widget.session, found, widget.open),
     null => ReachTop(
       heading: const GroupTop(''),
