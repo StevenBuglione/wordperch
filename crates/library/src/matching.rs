@@ -3,8 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 use unicode_general_category::{GeneralCategory as G, get_general_category};
-use unicode_normalization::UnicodeNormalization as _;
-use wordperch_core::utf16;
+use wordperch_core::{names, utf16};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Confidence {
@@ -112,20 +111,6 @@ fn letter(c: char) -> bool {
     )
 }
 
-fn number(c: char) -> bool {
-    matches!(
-        get_general_category(c),
-        G::DecimalNumber | G::LetterNumber | G::OtherNumber
-    )
-}
-
-fn mark(c: char) -> bool {
-    matches!(
-        get_general_category(c),
-        G::NonspacingMark | G::SpacingMark | G::EnclosingMark
-    )
-}
-
 fn word(c: char) -> bool {
     c == '_' || letter(c) || get_general_category(c) == G::DecimalNumber
 }
@@ -154,51 +139,19 @@ fn without_and(text: &str) -> String {
 }
 
 pub fn title_key(title: &str) -> String {
-    let plain: String = title.nfkc().collect::<String>().nfd().filter(|&c| !mark(c)).collect();
-    let plain = plain.to_lowercase();
+    let plain = names::plain(title);
     let plain = FORMAT.replace_all(&plain, " ").replace('&', " ");
-    let plain: String = without_and(&plain)
-        .chars()
-        .filter(|c| !matches!(c, '\'' | '\u{2019}' | '`'))
-        .collect();
-    let mut spaced = String::with_capacity(plain.len());
-    let mut gap = false;
-    for c in plain.chars() {
-        if letter(c) || number(c) {
-            spaced.push(c);
-            gap = false;
-        } else if !gap {
-            spaced.push(' ');
-            gap = true;
-        }
-    }
-    let plain = utf16::trim(&spaced);
+    let plain = names::spaced(&without_and(&plain));
+    let plain = plain.as_str();
     let plain = ["the ", "a ", "an "]
         .iter()
         .find_map(|article| plain.strip_prefix(article))
         .unwrap_or(plain);
-    collapse_spaces(plain)
+    plain.to_owned()
 }
 
 const fn java_space(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r')
-}
-
-fn collapse_spaces(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut space = false;
-    for c in text.chars() {
-        if java_space(c) {
-            if !space {
-                out.push(' ');
-            }
-            space = true;
-        } else {
-            out.push(c);
-            space = false;
-        }
-    }
-    out
 }
 
 pub fn family_names(writers: &[String]) -> HashSet<String> {
