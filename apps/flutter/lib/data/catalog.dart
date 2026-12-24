@@ -34,6 +34,8 @@ class Accounts {
   Future<void> signOut() => api.signOut();
 }
 
+bool _drawn(String? state) => state == 'none' || state == 'replaced';
+
 class CoverRef {
   const CoverRef({
     required this.id,
@@ -42,9 +44,11 @@ class CoverRef {
     this.status = 'unread',
     this.percent = 0,
     this.named = true,
+    this.drawn = false,
   });
   CoverRef.wire(wire.CoverBook book)
     : named = true,
+      drawn = _drawn(book.coverState?.wire),
       id = book.id,
       title = book.title,
       author = book.author,
@@ -52,6 +56,7 @@ class CoverRef {
       percent = book.progressPercent ?? 0;
   CoverRef.of(CatalogBook book)
     : named = true,
+      drawn = book.drawn,
       id = book.id,
       title = book.title,
       author = book.author,
@@ -60,7 +65,7 @@ class CoverRef {
   final String id, title, status;
   final String? author;
   final int percent;
-  final bool named;
+  final bool named, drawn;
 }
 
 class BookWriter {
@@ -94,6 +99,7 @@ class CatalogBook {
       number = book['number'] as num?,
       year = book['year'] as int?,
       status = book['status'] as String? ?? 'unread',
+      coverState = book['coverState'] as String?,
       rating = book['rating'] as String?,
       finishedAt = book['finishedAt'] as int?,
       firstPublished = book['firstPublished'] as int?,
@@ -115,6 +121,7 @@ class CatalogBook {
       minutesLeft = null,
       words = book.words,
       wordsLeft = null,
+      coverState = book.coverState?.wire,
       rating = book.rating?.wire,
       finishedAt = book.finishedAt,
       firstPublished = book.firstPublished,
@@ -139,6 +146,7 @@ class CatalogBook {
       minutesLeft = book.minutesLeft,
       words = book.words,
       wordsLeft = book.wordsLeft,
+      coverState = book.coverState?.wire,
       rating = book.rating?.wire,
       finishedAt = book.finishedAt,
       firstPublished = book.firstPublished,
@@ -160,7 +168,8 @@ class CatalogBook {
       number?.toString().replaceFirst(RegExp(r'\.0$'), '');
   final int? year, chapter, chapters, minutes, minutesLeft, words, wordsLeft;
   final int? finishedAt, firstPublished, chapterWordsLeft;
-  final String? rating;
+  final String? rating, coverState;
+  bool get drawn => _drawn(coverState);
   final List<BookWriter> writers;
   final int percent;
 }

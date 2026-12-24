@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../../ui/book_cloth.dart';
 import '../../ui/cover_colors.dart';
@@ -43,7 +44,13 @@ class CoverFaces {
   final LibrarySession _session;
   final _known = <String, ValueNotifier<CoverFace?>>{};
 
-  ValueListenable<CoverFace?> watch(String id) {
+  static final _plain = ValueNotifier<CoverFace?>(
+    const CoverFace(missing: true),
+  );
+
+  ValueListenable<CoverFace?> watch(CoverRef book) {
+    if (book.drawn) return _plain;
+    final id = book.id;
     final found = _known[id];
     if (found != null) return found;
     if (_known.length >= _most) _known.remove(_known.keys.first);
@@ -85,27 +92,20 @@ class CoverFaces {
 }
 
 class CoverTinted extends StatelessWidget {
-  const CoverTinted(
-    this.session,
-    this.book,
-    this.title,
-    this.builder, {
-    super.key,
-  });
+  const CoverTinted(this.session, this.book, this.builder, {super.key});
   final LibrarySession session;
-  final String? book;
-  final String title;
+  final CoverRef? book;
   final Widget Function(BuildContext context, Color tint) builder;
 
   @override
   Widget build(BuildContext context) {
-    final id = book;
+    final source = book;
     final plain = tabFill(Tones.of(context));
-    if (id == null) return builder(context, plain);
+    if (source == null) return builder(context, plain);
     return ValueListenableBuilder(
-      valueListenable: CoverFaces.of(session).watch(id),
+      valueListenable: CoverFaces.of(session).watch(source),
       builder: (context, face, _) => TweenAnimationBuilder<Color?>(
-        tween: ColorTween(end: face?.tint(context, title) ?? plain),
+        tween: ColorTween(end: face?.tint(context, source.title) ?? plain),
         duration: motion(context, 280),
         builder: (context, tint, _) => builder(context, tint ?? plain),
       ),

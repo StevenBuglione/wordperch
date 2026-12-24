@@ -30,24 +30,27 @@ class SeatedCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: CoverFaces.of(session).watch(book.id),
+    valueListenable: CoverFaces.of(session).watch(book),
     builder: (context, face, _) {
       final size = measure(face, height, widest);
+      final plain = PlainCover(
+        coverTitle(book.title),
+        size.width,
+        author: book.author,
+      );
       return _Seat(
         size,
         height,
-        child: CoverImage(
-          session,
-          book.id,
-          width: size.width,
-          height: size.height,
-          reveal: true,
-          fallback: PlainCover(
-            coverTitle(book.title),
-            size.width,
-            author: book.author,
-          ),
-        ),
+        child: book.drawn
+            ? plain
+            : CoverImage(
+                session,
+                book.id,
+                width: size.width,
+                height: size.height,
+                reveal: true,
+                fallback: plain,
+              ),
       );
     },
   );
@@ -114,7 +117,7 @@ class CoverPile extends StatelessWidget {
     final shown = books.take(3).toList();
     if (shown.isEmpty) return SizedBox(height: height);
     return ValueListenableBuilder(
-      valueListenable: CoverFaces.of(session).watch(shown.first.id),
+      valueListenable: CoverFaces.of(session).watch(shown.first),
       builder: (context, face, _) => SizedBox(
         width:
             SeatedCover.measure(face, height, null).width +

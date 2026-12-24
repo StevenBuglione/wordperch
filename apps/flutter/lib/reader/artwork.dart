@@ -320,14 +320,16 @@ class BookCover extends StatelessWidget {
                   borderRadius: radius,
                 )
               : null,
-          child: CoverImage(
-            session,
-            book.id,
-            width: width,
-            height: height,
-            fallback: fallback,
-            reveal: portrait,
-          ),
+          child: book.drawn && portrait
+              ? fallback
+              : CoverImage(
+                  session,
+                  book.id,
+                  width: width,
+                  height: height,
+                  fallback: fallback,
+                  reveal: portrait,
+                ),
         ),
       ),
     );

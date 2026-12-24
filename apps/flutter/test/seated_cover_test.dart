@@ -16,8 +16,14 @@ class _Session extends Fake implements LibrarySession {
   _Session(this.pictures);
   final Map<String, MemoryImage> pictures;
 
+  final asked = <String>[];
+
   @override
-  Future<MemoryImage?> cover(String id) async => pictures[id];
+  Future<MemoryImage?> cover(String id) async {
+    asked.add(id);
+    return pictures[id];
+  }
+
   @override
   ResizeImage? lastCover(String id) => null;
   @override
@@ -76,6 +82,21 @@ void main() {
     await _load(tester);
     expect(find.byType(PlainCover), findsOneWidget);
     expect(tester.getSize(find.byType(CoverImage)), const Size(100, 150));
+  });
+
+  testWidgets('a cover the server replaces is never asked for', (tester) async {
+    final session = _Session({});
+    await _show(
+      tester,
+      SeatedCover(
+        session,
+        const CoverRef(id: 'a', title: 'The River Gate', drawn: true),
+        150,
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(PlainCover), findsOneWidget);
+    expect(session.asked, isEmpty);
   });
 
   testWidgets('a stack keeps its width when there is one book', (tester) async {
