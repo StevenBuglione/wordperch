@@ -3655,6 +3655,18 @@
     "en": "What it may do",
     "es": "Qué puede hacer"
   },
+  "marketReview": {
+    "en": "Review",
+    "es": "Revisar"
+  },
+  "marketAsks": {
+    "en": "It asks to",
+    "es": "Pide permiso para"
+  },
+  "marketNeedsNote": {
+    "en": "This plugin is off until you allow what it asks for.",
+    "es": "Este complemento está desactivado hasta que le des permiso."
+  },
   "marketAsksNew": {
     "en": "New in this version",
     "es": "Novedades de esta versión"

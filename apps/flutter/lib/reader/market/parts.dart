@@ -181,12 +181,16 @@ class MarketRow extends StatelessWidget {
     final label = switch (action) {
       MarketplaceAction.get => w.marketGet,
       MarketplaceAction.update => w.marketUpdate,
+      MarketplaceAction.approve => w.marketReview,
       _ => null,
     };
     final status = stateName(w, item);
     final about = [
       if (summary) (item.isMissing ? item.problem : null) ?? item.summary,
-      if (large || !summary && label == null) status,
+      if (large ||
+          action == MarketplaceAction.approve ||
+          !summary && label == null)
+        status,
     ];
     return PhoneRow(
       item.name_,

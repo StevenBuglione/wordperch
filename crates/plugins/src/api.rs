@@ -131,6 +131,9 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
     #[inline]
     async fn inspect(&self, bytes: Arc<[u8]>) -> Result<Inspected, InvalidPlugin> {
         Self::inspect(self, bytes).await.map(|package| Inspected {
+            name: package.manifest.name.clone(),
+            version: package.manifest.version.clone(),
+            permissions: package.manifest.permissions.clone(),
             id: package.manifest.id,
             sha256: package.sha256,
         })

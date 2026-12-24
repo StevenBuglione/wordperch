@@ -38,6 +38,9 @@ pub enum HostError<F> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inspected {
     pub id: String,
+    pub name: String,
+    pub version: String,
+    pub permissions: Vec<String>,
     pub sha256: String,
 }
 

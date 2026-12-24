@@ -1,4 +1,5 @@
 mod brought;
+mod by_command;
 mod joined;
 mod without_a_program;
 

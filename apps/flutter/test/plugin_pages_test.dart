@@ -64,6 +64,30 @@ final _restored = {
   'unread': <Object>[],
 };
 
+final _waiting = {
+  'items': [
+    {
+      'id': 'openlibrary',
+      'name': 'Open Library',
+      'icon': 'plugin',
+      'category': 'BOOK_DETAILS',
+      'summary': 'Finds publication years, subjects and page counts',
+      'maker': 'WordPerch',
+      'version': '2.0.1',
+      'installed': '2.0.1',
+      'size': 180000,
+      'gets': ['Years, subjects and page counts for your books'],
+      'know': <String>[],
+      'sees': ['The titles and authors of your books'],
+      'permissions': ['library:read', 'network:openlibrary.org', 'storage'],
+      'reviewed': true,
+      'state': 'NEEDS_APPROVAL',
+      'asks': ['Keep its own data on your server'],
+    },
+  ],
+  'unread': <Object>[],
+};
+
 typedef _Photograph = Future<void> Function(String moment);
 
 void _choicesStayInReach(WidgetTester tester) {
@@ -221,4 +245,22 @@ void main() {
     expect(find.text('Remove and delete its data'), findsOneWidget);
     await photograph('18-missing-remove');
   }, replies: () => {'GET admin/marketplace': _restored});
+
+  visit(
+    'a plugin that waits for approval is reviewed and allowed in one place',
+    (tour, photograph) async {
+      await tour.visit(['admin', 'plugins']);
+      expect(find.textContaining('Needs your OK'), findsOneWidget);
+      await photograph('19-waiting');
+      await tour.tap('Open Library');
+      expect(find.textContaining('off until you allow'), findsOneWidget);
+      expect(find.text('It asks to'), findsOneWidget);
+      expect(find.text('Keep its own data on your server'), findsOneWidget);
+      await _show(tour, 'Allow');
+      expect(find.text('Allow'), findsOneWidget);
+    expect(find.text('Turn off'), findsNothing);
+      await photograph('20-waiting-review');
+    },
+    replies: () => {'GET admin/marketplace': _waiting},
+  );
 }

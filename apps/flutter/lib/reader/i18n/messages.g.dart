@@ -2488,6 +2488,7 @@ class ReaderStrings {
   String get marketAi => _language == 'es' ? "IA" : kDebugMode && _language == 'en-XA' ? "⟦ÅÎ ŏ⟧" : "AI";
   String get marketAllow => _language == 'es' ? "Permitir" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ŏñ⟧" : "Allow";
   String get marketAskAdmin => _language == 'es' ? "Este servidor aún no tiene ninguna IA. Pide a quien lo administra que añada una." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ÅÎ îš šéţ ûþ öñ ţĥîš šéŕʋéŕ ýéţ. Åšķ ţĥé þéŕšöñ ŵĥö ŕûñš îţ ţö åđđ öñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "No AI is set up on this server yet. Ask the person who runs it to add one.";
+  String get marketAsks => _language == 'es' ? "Pide permiso para" : kDebugMode && _language == 'en-XA' ? "⟦Îţ åšķš ţö ŏñé⟧" : "It asks to";
   String get marketAsksNew => _language == 'es' ? "Novedades de esta versión" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ îñ ţĥîš ʋéŕšîöñ ŏñé ţŵ⟧" : "New in this version";
   String get marketAuto => _language == 'es' ? "Actualizar automáticamente" : kDebugMode && _language == 'en-XA' ? "⟦Ûþđåţé åûţöɱåţîçåļļý ŏñé ţŵ⟧" : "Update automatically";
   String get marketAutoHelp => _language == 'es' ? "Por la noche, cuando nadie lee ni conversa. Solo lo que WordPerch ha revisado, y nunca algo que pida más permisos." : kDebugMode && _language == 'en-XA' ? "⟦Åţ ñîĝĥţ, ŵĥéñ ñöƀöđý îš ŕéåđîñĝ öŕ çĥåţţîñĝ. Öñļý ŵĥåţ ŴöŕđÞéŕçĥ ĥåš ŕéʋîéŵéđ, åñđ ñéʋéŕ šöɱéţĥîñĝ ţĥåţ åšķš ƒöŕ ɱöŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éî⟧" : "At night, when nobody is reading or chatting. Only what WordPerch has reviewed, and never something that asks for more.";
@@ -2528,6 +2529,7 @@ class ReaderStrings {
   String get marketManageAiHelp => _language == 'es' ? "ChatGPT, Claude y otras, en Complementos" : kDebugMode && _language == 'en-XA' ? "⟦ÇĥåţĜÞŢ, Çļåûđé åñđ öţĥéŕš, ûñđéŕ Þļûĝîñš ŏñé ţŵŏ ţĥŕé⟧" : "ChatGPT, Claude and others, under Plugins";
   String get marketMayDo => _language == 'es' ? "Qué puede hacer" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îţ ɱåý đö ŏñé⟧" : "What it may do";
   String get marketMissing => _language == 'es' ? "Estaban activos y ya no están en este servidor" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ƀéƒöŕé, ñöţ öñ ţĥîš šéŕʋéŕ ñöŵ ŏñé ţŵŏ ţĥ⟧" : "On before, not on this server now";
+  String get marketNeedsNote => _language == 'es' ? "Este complemento está desactivado hasta que le des permiso." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš þļûĝîñ îš öƒƒ ûñţîļ ýöû åļļöŵ ŵĥåţ îţ åšķš ƒöŕ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "This plugin is off until you allow what it asks for.";
   String get marketNeedsSetup => _language == 'es' ? "Falta configurarlo" : kDebugMode && _language == 'en-XA' ? "⟦Ñééđš šéţţîñĝ ûþ ŏñé ţ⟧" : "Needs setting up";
   String get marketNeedsYou => _language == 'es' ? "Necesita tu permiso" : kDebugMode && _language == 'en-XA' ? "⟦Ñééđš ýöûŕ ÖĶ ŏñé⟧" : "Needs your OK";
   String get marketNone => _language == 'es' ? "No hay complementos instalados." : kDebugMode && _language == 'en-XA' ? "⟦Ñö þļûĝîñš åŕé îñšţåļļéđ. ŏñé ţŵŏ⟧" : "No plugins are installed.";
@@ -2555,6 +2557,7 @@ class ReaderStrings {
   String marketRemoveTitle(Object? v1) => _language == 'es' ? "¿Quitar $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé $v1? ŏñ⟧" : "Remove $v1?";
   String marketRemoved(Object? v1) => _language == 'es' ? "$v1 se ha quitado" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ŵåš ŕéɱöʋéđ ŏñé⟧" : "$v1 was removed";
   String get marketRetry => _language == 'es' ? "Reintentar" : kDebugMode && _language == 'en-XA' ? "⟦Ţŕý åĝåîñ ŏñé⟧" : "Try again";
+  String get marketReview => _language == 'es' ? "Revisar" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéʋîéŵ ŏñ⟧" : "Review";
   String marketRunsOn(Object? v1, Object? v2) => _language == 'es' ? "Funciona con el programa de $v1, versión $v2" : kDebugMode && _language == 'en-XA' ? "⟦Ŕûñš öñ $v1’š þŕöĝŕåɱ, ʋéŕšîöñ $v2 ŏñé ţŵŏ⟧" : "Runs on $v1’s program, version $v2";
   String get marketSees => _language == 'es' ? "Qué puede ver" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îţ çåñ šéé ŏñé⟧" : "What it can see";
   String get marketSignIn => _language == 'es' ? "Iniciar sesión" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ îñ ŏñ⟧" : "Sign in";

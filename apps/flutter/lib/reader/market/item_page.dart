@@ -201,9 +201,16 @@ class _PluginItemPageState extends State<PluginItemPage> {
         InstallProgress(item, progress),
         const SizedBox(height: 14),
       ],
-      if (item.asks.isNotEmpty && action.installs) ...[
-        MarketPoints(w.marketAsksNew, item.asks),
-      ],
+      if (item.state == MarketplaceState.needsApproval && item.problem == null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: _Problem(w.marketNeedsNote, item.state),
+        ),
+      if (item.asks.isNotEmpty && action.installs)
+        MarketPoints(
+          action == MarketplaceAction.approve ? w.marketAsks : w.marketAsksNew,
+          item.asks,
+        ),
       if (action == MarketplaceAction.follow) ...[
         if (progress != null && item.isAi && !item.isUpdating)
           Padding(
@@ -301,7 +308,8 @@ class _PluginItemPageState extends State<PluginItemPage> {
             null => null,
           },
         ),
-      if (item.state != MarketplaceState.blocked)
+      if (item.state != MarketplaceState.blocked &&
+          item.state != MarketplaceState.needsApproval)
         PhoneRow(
           off ? w.marketTurnOn : w.marketTurnOff,
           tint: Tones.of(context).accent,

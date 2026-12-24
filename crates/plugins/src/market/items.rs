@@ -269,6 +269,12 @@ impl Market {
         }
         for Offer { item, .. } in offers.iter_mut().filter(|offer| offer.item.installed.is_some()) {
             item.keeps = state::keeps(&self.store, &item.id)?.then_some(true);
+            if item.state == MarketplaceState::NeedsApproval
+                && item.asks.is_empty()
+                && let Some(manifest) = self.host.manifest_of(&item.id)
+            {
+                item.asks = self.host.asked(&manifest).map_err(failure)?;
+            }
         }
         self.add_missing(&mut offers)?;
         Ok(Offers {

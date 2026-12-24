@@ -796,7 +796,8 @@ def placed(package, folder):
 def trial_plugins(build, env, work):
     """Installs the build's plugins on the trial copy as the switch will on the live data (install_plugins). A plugin
     the new server won't install doesn't stop the update: the switch reports it for the owner to install from Admin →
-    Plugins, as it would an upgrade of a plugin the owner approved, which needs their approval again."""
+    Plugins. An upgrade that asks for nothing new keeps the owner's approval. One that asks for more isn't installed:
+    the version before keeps working and Plugins offers the update for review."""
     for package in plugin_packages(build):
         if placed(package, Path(env["WORDPERCH_PLUGINS_DIR"])):
             continue
