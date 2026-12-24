@@ -104,7 +104,7 @@ pub(in crate::api) fn brief<S: Services>(
     S::AiSpaces::brief(db, &space, fence.as_ref(), &mut open(ledger), now_ms())
 }
 
-fn ai_on<S: Services>(db: &Connection, reader: &str, book: &str) -> wordperch_store::Result<bool> {
+pub(in crate::api) fn ai_on<S: Services>(db: &Connection, reader: &str, book: &str) -> wordperch_store::Result<bool> {
     match private_to_ai::<S>(db, reader, &[book]) {
         Err(Error::Failure("permission_denied")) => Ok(false),
         private => private.map(|private| private == [false]),

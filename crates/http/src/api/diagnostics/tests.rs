@@ -447,10 +447,12 @@ async fn a_slow_or_failed_request_is_kept_under_the_apps_trace() {
 fn no_ai_tool_offers_what_was_recorded() {
     use wordperch_mcp_api::tools::{Offers, Tools};
     let every = Offers {
+        nothing: false,
         book: true,
         acts: true,
         chats: true,
         passage: true,
+        pages: true,
     };
     let names = <crate::Tested as crate::Services>::McpTools::turn_names(every);
     assert!(names.len() > 5);

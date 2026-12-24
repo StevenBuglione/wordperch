@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_notebook_api::Notebook as _;
 use wordperch_reading_api::export::Export as _;
 
 use axum::body::Body;
@@ -14,7 +15,7 @@ use wordperch_store::Error;
 use super::Api;
 use super::account::{Call, Private, Stop, act, library, ok, token, trusted, untrusted};
 use super::support::private;
-use crate::Services;
+use crate::{Ports, Services};
 
 const LIFETIME: i64 = 300;
 
@@ -80,7 +81,7 @@ async fn export_file<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<
     } else {
         let token = token(api, &call.parts, false).await?;
         act(api, token, false, false, |db, grant, now| {
-            S::ReadingExport::export(db, &grant.id, &grant.name, now, &Options::default())
+            exported::<S>(db, &grant.id, &grant.name, now, &Options::default())
         })
         .await?
     };
@@ -99,6 +100,31 @@ async fn export_file<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<
     Ok(reply.into_response())
 }
 
+pub(super) fn exported<S: Services>(
+    db: &rusqlite::Connection,
+    reader: &str,
+    name: &str,
+    now: i64,
+    options: &Options,
+) -> wordperch_store::Result<export::File> {
+    let book = options.book.as_deref();
+    let archived = S::Notebook::export::<Ports<S>>(db, reader, book)?;
+    let empty = archived
+        .get("pages")
+        .and_then(|pages| pages.as_array())
+        .is_none_or(Vec::is_empty);
+    let pages = if empty || !options.notes || options.format == "json" {
+        Vec::new()
+    } else {
+        S::Notebook::exported_markdown::<Ports<S>>(db, reader, book)?
+    };
+    let notebook = export::Notebook {
+        archived: (!empty).then_some(archived),
+        pages: pages.into_iter().map(|page| (page.file, page.text)).collect(),
+    };
+    S::ReadingExport::export(db, reader, name, now, options, notebook)
+}
+
 async fn by_ticket<S: Services>(api: &Arc<Api<S>>, ticket: &str) -> Result<export::File, Stop> {
     library(api).await?;
     let (reader, expires, options) = api
@@ -114,7 +140,7 @@ async fn by_ticket<S: Services>(api: &Arc<Api<S>>, ticket: &str) -> Result<expor
             store.read(|db| {
                 let name = S::AccountsReader::active_name(db, &reader)?;
                 let name = name.ok_or(Error::Failure("sign_in_required"))?;
-                S::ReadingExport::export(db, &reader, &name, now, &options)
+                exported::<S>(db, &reader, &name, now, &options)
             })
         })
         .await?)

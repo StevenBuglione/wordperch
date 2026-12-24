@@ -2,7 +2,9 @@ use std::sync::Mutex;
 
 use serde_json::{Value, json};
 use wordperch_mcp_api::tools::Tool;
-use wordperch_mcp_api::turn::{Live, ToolEvent, TurnBudget, TurnFor, Unmet};
+use wordperch_mcp_api::turn::{
+    Live, LivePages, OpenPage, Said, Sight, Soon, ToolEvent, TurnBudget, TurnFor, Unmet, Wrote,
+};
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::READER;
 
@@ -245,7 +247,7 @@ async fn only_a_live_turns_token_speaks_mcp() {
         let tools = body["result"]["tools"].as_array().unwrap();
         tools.iter().map(|t| t["name"].as_str().unwrap().to_owned()).collect()
     };
-    assert_eq!(names(&world.rpc(&token, &list).await.1).len(), 8);
+    assert_eq!(names(&world.rpc(&token, &list).await.1).len(), 14);
     let open = world.mint(None, None, "b", PLENTY);
     assert_eq!(
         names(&world.rpc(&open, &list).await.1),
@@ -417,6 +419,26 @@ async fn a_conversation_reads_the_passage_it_began_on() {
     assert_eq!(world.refused(&talk, "read_passage", json!({})).await, "book_not_found");
 }
 
+struct NoPages;
+
+impl LivePages for NoPages {
+    fn open(&self) -> Option<OpenPage> {
+        None
+    }
+
+    fn said(&self) -> Soon<Said> {
+        Box::pin(std::future::ready(Said::default()))
+    }
+
+    fn wrote(&self, _: Wrote) -> Soon<Sight> {
+        Box::pin(std::future::ready(Sight::Unknown))
+    }
+
+    fn picture(&self, _: &str) -> Option<String> {
+        None
+    }
+}
+
 #[tokio::test]
 async fn a_tool_of_the_talk_itself_never_says_that_a_book_is_private() {
     let world = World::new();
@@ -438,6 +460,7 @@ async fn a_tool_of_the_talk_itself_never_says_that_a_book_is_private() {
             })
         }),
         question: Arc::new(|| Box::pin(std::future::ready(None))),
+        pages: Arc::new(NoPages),
     };
     let asked = TurnFor {
         reader: "r1".into(),

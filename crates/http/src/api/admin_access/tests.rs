@@ -130,7 +130,9 @@ async fn owns(house: &House, name: &str, cookies: &str) -> bool {
         .header(header::COOKIE, cookies)
         .body(Body::empty())
         .unwrap();
-    let admitted = access::admit(&house.server, sent, access::Manner::Request).await.unwrap();
+    let admitted = access::admit(&house.server, sent, access::Manner::Request)
+        .await
+        .unwrap();
     let (parts, _) = admitted.into_parts();
     let reader: String = house
         .db

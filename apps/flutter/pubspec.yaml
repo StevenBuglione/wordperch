@@ -43,6 +43,7 @@ flutter:
   shaders:
     - shaders/glass.frag
     - shaders/orb.frag
+    - shaders/silk.frag
     - shaders/veil.frag
   assets:
     - assets/

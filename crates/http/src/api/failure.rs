@@ -9,6 +9,7 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
         .or_else(|| provider_conflicts(code))
         .or_else(|| refused_input(code))
         .or_else(|| music(code))
+        .or_else(|| notebook(code))
         .or_else(|| unreadable_books(code))
         .or_else(|| refused_requests(code))
         .or_else(|| unavailable(code))
@@ -25,6 +26,18 @@ fn a_providers_own(code: &str) -> Option<u16> {
         "sign_in_failed" | "sign_in_code_format" => 422,
         "busy" | "sign_in_busy" | "quota" => 429,
         "unavailable" | "failed" | "not_allowed" => 503,
+        _ => return None,
+    })
+}
+
+fn notebook(code: &str) -> Option<u16> {
+    Some(match code {
+        "notebook_written_by_reader" => 403,
+        "notebook_page_not_found" | "notebook_change_not_found" => 404,
+        "notebook_changed" | "notebook_full" | "notebook_page_full" => 409,
+        "invalid_notebook" | "invalid_notebook_block" | "notebook_too_many_operations" | "notebook_place_required" => {
+            422
+        }
         _ => return None,
     })
 }
@@ -138,6 +151,7 @@ fn conflicts(code: &str) -> Option<u16> {
         | "enrichment_conflict"
         | "schedule_changed"
         | "metadata_job_not_retryable"
+        | "ai_task_not_retryable"
         | "metadata_job_fenced"
         | "screen_revision_changed"
         | "clarification_expired"

@@ -11,7 +11,7 @@ import shutil
 
 from playwright.sync_api import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, reading_modes, reading_server
+from flutter_reader import accessible, button, click, older_notes, reading_modes, reading_server
 
 SIZES = {
     "phone": (402, 874), "small": (360, 800), "landscape": (874, 402),
@@ -122,6 +122,8 @@ def inspect(browser, folder, *, phone, details, library, reader, search, noteboo
                     location = "reader/" + quote(book, safe="")
                 page.goto(wp.origin + "/reader/#/" + location)
                 accessible(page)
+                if notebook and phone:
+                    older_notes(page)
             if notebook:
                 expect(button(page, "New note")).to_be_in_viewport(timeout=15000)
                 expect(button(page, "Chapter 1 The Lantern")).to_be_in_viewport()

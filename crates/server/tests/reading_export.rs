@@ -118,7 +118,16 @@ fn a_zip_reads_back_in_order() {
 fn an_empty_account_exports_every_file() {
     let (_dir, store) = store();
     let file = store
-        .read(|db| export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &Options::default()))
+        .read(|db| {
+            export::export::<wordperch_library::Library>(
+                db,
+                "ann",
+                "Ann",
+                NOW,
+                &Options::default(),
+                export::Notebook::default(),
+            )
+        })
         .unwrap();
     assert_eq!((file.name.as_str(), file.zip), ("wordperch-data.zip", true));
     let unzipped = entries(&file.bytes);
@@ -182,7 +191,16 @@ fn notes_export_as_markdown_and_json() {
         })
         .unwrap();
     let file = store
-        .read(|db| export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &Options::default()))
+        .read(|db| {
+            export::export::<wordperch_library::Library>(
+                db,
+                "ann",
+                "Ann",
+                NOW,
+                &Options::default(),
+                export::Notebook::default(),
+            )
+        })
         .unwrap();
     let unzipped = entries(&file.bytes);
     assert_eq!(
@@ -204,7 +222,9 @@ fn notes_export_as_markdown_and_json() {
 
     let markdown = options(json!({"format": "markdown", "folder": "Vault"}));
     let file = store
-        .read(|db| export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &markdown))
+        .read(|db| {
+            export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &markdown, export::Notebook::default())
+        })
         .unwrap();
     assert_eq!(file.name, "wordperch-data-markdown.zip");
     let unzipped = entries(&file.bytes);
@@ -225,7 +245,9 @@ fn notes_export_as_markdown_and_json() {
 
     let one = options(json!({"format": "json", "book": "b1"}));
     let file = store
-        .read(|db| export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &one))
+        .read(|db| {
+            export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &one, export::Notebook::default())
+        })
         .unwrap();
     assert_eq!(
         (file.name.as_str(), file.zip),
@@ -238,7 +260,9 @@ fn markdown_without_notes_says_so() {
     let (_dir, store) = store();
     let markdown = options(json!({"format": "markdown"}));
     let file = store
-        .read(|db| export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &markdown))
+        .read(|db| {
+            export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &markdown, export::Notebook::default())
+        })
         .unwrap();
     assert_eq!(
         entries(&file.bytes),

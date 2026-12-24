@@ -33,6 +33,7 @@ pub async fn written<C: crate::Config>(
         | Draft::Answer { .. }
         | Draft::Entity { .. }
         | Draft::Definition { .. }
+        | Draft::Data(_)
         | Draft::Prose { .. } => Err(Error::Failure(UNAVAILABLE)),
     }
 }

@@ -413,6 +413,8 @@ health
               (method:GET) *
               cancel
                 (method:POST) *
+              retry
+                (method:POST) *
           threads
             (method:GET) *
             (method:POST) *
@@ -573,6 +575,26 @@ health
           (method:POST) *
           {id}
             (method:DELETE) *
+        notebook
+          (method:GET) *
+          pages
+            (method:GET) *
+            (method:POST) *
+            {page}
+              (method:GET) *
+              (method:DELETE) *
+              changes
+                (method:GET) *
+                (method:POST) *
+              markdown
+                (method:GET) *
+          changes
+            {change}
+              undo
+                (method:POST) *
+          books
+            {book}
+              (method:GET) *
         automations
           (method:GET) *
           (method:POST) *

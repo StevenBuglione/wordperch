@@ -172,6 +172,12 @@ impl Stage {
         self.surfaces.iter().find(|one| one.id == id)
     }
 
+    pub(super) fn kept(&self, name: &str) -> Option<Value> {
+        let id = named(name).ok()?;
+        let surface = self.surface(&id).or_else(|| self.surface(name))?;
+        Some(surface.picture.event(&id, self.cue((0, 0)), None))
+    }
+
     const fn cue(&self, (at, sound): (usize, usize)) -> Cue {
         Cue {
             answer: self.answer.number,

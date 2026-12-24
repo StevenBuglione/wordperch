@@ -17,6 +17,7 @@ mod me;
 mod metadata;
 mod music;
 mod note_drafts;
+mod note_pages;
 mod notebook;
 mod notes;
 mod pairings;
@@ -159,6 +160,13 @@ pub use music::{
     MusicPlaying, MusicReaders, MusicRepeat, MusicSource, MusicSources,
 };
 pub use note_drafts::NoteDrafts;
+pub use note_pages::{
+    BookJournal, NoteAuthor, NoteBlock, NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteMoveBlock, NoteOperation,
+    NotePage, NotePageCard, NotePageChange, NotePageChangeOrigin, NotePageChanged, NotePageConflict, NotePageEdit,
+    NotePageHistory, NotePageInput, NotePageKept, NotePageLink, NotePageTouched, NotePageUndone, NotePages,
+    NoteQuestion, NoteRemoveBlock, NoteScrap, NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NotebookBook,
+    NotebookHome, NotebookInsight,
+};
 pub use notebook::{CardGrade, CardReview, DisplayCinemaNote, NotebookPage};
 pub use notes::{
     AcceptSuggestions, NotePlace, NoteRestore, NoteRevision, NoteRevisions, NoteSearchHit, NoteSuggestion,
@@ -188,9 +196,9 @@ pub use voice::agents::{
 pub use voice::{
     VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConfirm,
     VoiceConnected, VoiceDenied, VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceLooking, VoiceOpen,
-    VoiceOutcome, VoicePerformed, VoicePlace, VoicePlayed, VoiceQuestion, VoiceReceipt, VoiceReplies, VoiceSaved,
-    VoiceServerMessage, VoiceShow, VoiceSpan, VoiceSpeaking, VoiceStep, VoiceStopped, VoiceText, VoiceThinking,
-    VoiceTouch, VoiceUnclear, VoiceWorking,
+    VoiceOutOfSight, VoiceOutcome, VoicePage, VoicePainted, VoicePerformed, VoicePlace, VoicePlayed, VoiceQuestion,
+    VoiceReceipt, VoiceReplies, VoiceSaved, VoiceServerMessage, VoiceShow, VoiceSpan, VoiceSpeaking, VoiceStep,
+    VoiceStopped, VoiceText, VoiceThinking, VoiceTouch, VoiceUnclear, VoiceWorking, VoiceWrote,
 };
 
 pub fn register_all(registry: &mut crate::wire::Registry) {
@@ -201,6 +209,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_re_to_sa(registry);
     register_se_to_sp(registry);
     editions::register(registry);
+    note_pages::register(registry);
     notebook::register(registry);
     speech::register(registry);
     music::register(registry);

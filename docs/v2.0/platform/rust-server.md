@@ -36,7 +36,7 @@ Commands read only what they need: the state and assets folders (`WORDPERCH_STAT
 
 ### Settings
 
-The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the folder the owner shares with [plugins that read files](background-music.md#folders-for-any-plugin) (`WORDPERCH_SHARED_DIR`, or `WORDPERCH_MUSIC_DIR` as before #337), the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), `WORDPERCH_DEVELOPMENT_MODE` ([development mode](diagnostics.md#development-mode) for the owner's own accounts, on a development install), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON` and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
+The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the folder the owner shares with [plugins that read files](background-music.md#folders-for-any-plugin) (`WORDPERCH_SHARED_DIR`, or `WORDPERCH_MUSIC_DIR` as before #337), the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), `WORDPERCH_DEVELOPMENT_MODE` ([development mode](diagnostics.md#development-mode) for the owner's own accounts, on a development install), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON`, `WORDPERCH_NOTEBOOK_TIDYING`, which is off unless it is `on`, and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
 
 ### Start-up
 
@@ -45,7 +45,7 @@ The server reads `WORDPERCH_*` environment variables: the bind address and port,
 3. When a library can be served (a first library or `WORDPERCH_KAVITA_URL`, an address that parses, the installation key and a usable CA bundle), move readers' Kavita keys into their vaults and fill in missing ISBN-13s (`api/library_start.rs`). Each runs in its own transaction; a failure is logged and leaves that step's rows as they were.
 4. Mark AI tasks the last run left queued or running as failed (`server_restarted`), and remove agent containers the last run left.
 5. Check the web folder holds the Flutter reader with its assets (`wordperch_http::require_reader_client`).
-6. Listen, and start the loops: the job queue, push, automations, the hourly Home edition, the minute sweep, image updates and plugins.
+6. Listen, and start the loops: the job queue, push, automations, the hourly Home edition, the minute sweep, [tidying notes](../intelligence/notebook.md#tidying) if it is turned on, image updates and plugins.
 
 On `SIGTERM` the server stops accepting connections, drains them for up to ten seconds and closes the plugin host.
 
@@ -275,7 +275,7 @@ Prefetching the next book and evicting originals within the owner's cap run afte
 
 `crates/jobs` holds the queue's statements (`claim`, `report`, `finish`, `release`, `recover`, `submit`, `submit_unless_finished`), the owner's and readers' views (`GET /admin/jobs`, `GET /jobs`, a TV's `GET /display/jobs`) and the controls (`pause`, `resume`, `cancel`, `up`, `down`).
 
-- **Kinds** (`kinds::Registered`): `backup` (one lane), `pdf_pages` (one lane) and `catalog_sync` (eight lanes) while a library is served. A new kind goes in that table with its lanes, whether it pauses, and its advice.
+- **Kinds** (`kinds::Registered`): `backup` (one lane), `pdf_pages` (one lane), `notebook_tidy` (one lane) and `catalog_sync` (eight lanes) while a library is served. A new kind goes in that table with its lanes, whether it pauses, and its advice.
 - **A control changes only the row.** Pausing or cancelling a running job clears its run token; the run sees that at its next report and stops.
 - **At start**, interrupted runs are put back up to their attempt limit. Finished jobs are deleted after a week and failures after a month, at start and hourly.
 - **The minute sweep**: expired study jobs deleted, stopped runs failed or blocked, AI receipts still open after 15 minutes ended `unknown`, and ended receipts older than 30 days deleted.

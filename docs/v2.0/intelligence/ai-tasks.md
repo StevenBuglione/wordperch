@@ -9,6 +9,7 @@ A task is one run that sends a reader's text, a book's text or audio to a model.
 | Task kind | Where it registers | Stop |
 |---|---|---|
 | `ask`, `explain`, `recap`, `quiz`, `compare`, `word`, `describe`, `study_prompt` | `Library.runLocal`, the one path every reader-facing model call takes. Ask, Word and Describe are titled with the question, the word or the person. | It cancels the model call on the server. Ask, Word and Describe then answer `409 ai_task_stopped` instead of dropping the request. The study stream ends with "Stopped". The receipt is settled `cancelled`. |
+| `tidy` | [Tidying notes](notebook.md#tidying) after a reader stops reading, titled "Tidy notes on" and the book. | It cancels the model call. Nothing is saved, and the receipt is settled `cancelled`. |
 | `prepare_books` | One background task per book in a metadata job. Each chapter is a step. | The owner stops it in Admin. The job ends partial or failed with `ai_task_stopped`. |
 | `home_edition` | Each Home rows or Home tags call, as a background task. | Stopping it falls back to the rules, as any model failure does. |
 | `talk` | One task per live voice session, with a listening or answering step. | It ends the session, as End does. |
@@ -29,7 +30,7 @@ A task is one run that sends a reader's text, a book's text or audio to a model.
   - A run on a model this server runs itself names no provider: AI in the apps means the reader's own Claude, ChatGPT or OpenRouter account, so the apps never offer or mention another (#211).
 - **What was sent:** every model run records `sent` when its request leaves the server: how many passages and notes, and the destination by name ("Anthropic", "OpenAI", "OpenRouter", "your server"). A SENDING step says "Sent 6 passages to <model>" before "Writing". When the run ends, `summary` gives the collapsed line, such as "Read 6 passages".
 - **Queue:** a queued task carries `queue`, its place in line and the reason (`model_busy` or `after_task`).
-- **Retry:** `retryable` is set when the failure was the provider's, the network's or a restart's, or when a busy free model refused it.
+- **Retry:** `retryable` is set when the failure was the provider's, the network's or a restart's, or when a busy free model refused it. Activity offers **Try again** only for [tidying](notebook.md#when-it-fails), which has no chat to ask in.
 - **Mode:** the thread preset the run belongs to: ask, explain, words, xray, recap, study or talk.
 
 ## Storage
@@ -48,6 +49,7 @@ The paired TV uses the same routes under `/api/v2/display/me/ai/tasks`. The type
 | `GET /api/v2/me/ai/tasks/events` | NDJSON. A `snapshot` of what is running comes first. Then a `task` frame (the whole task) on each start and status change, a `step` per step, `text` deltas while an answer streams, and a `ping` every 25 s. |
 | `GET /api/v2/me/ai/tasks/{id}` | One task. Another reader's task is `404`. |
 | `POST /api/v2/me/ai/tasks/{id}/cancel` | Stops the task on the server and returns it. A task that already ended comes back unchanged. |
+| `POST /api/v2/me/ai/tasks/{id}/retry` | Tries a failed tidying again as a new task and returns that. Asked twice, it returns the same one. Any other task is `409 ai_task_not_retryable`. The TV doesn't have it. |
 | `GET /api/v2/admin/ai/tasks` | `AdminAiTasks`: background work in full, plus a count of readers' running tasks. It never includes a reader's question or book. |
 | `POST /api/v2/admin/ai/tasks/{id}/cancel` | Stops a background task. |
 

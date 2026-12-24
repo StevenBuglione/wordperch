@@ -105,6 +105,7 @@ impl VoiceAgent for Mouth {
             live: Some(behind.tools),
             passage: self.abilities.tools.then(|| talk.context.clone()),
             spoken: true,
+            bare: false,
         };
         let desk = super::super::super::ai_turns::Desk(Arc::downgrade(&self.api));
         let used = sharing(&turn);
@@ -244,6 +245,7 @@ impl<W: Stage> Spoken<W> {
         let (saves, earlier, model) = past.map_or_default(|past| (past.saves, past.earlier, past.model));
         let thinks = asked.as_ref().is_none_or(|asked| asked.thinks);
         let remembers = book.is_some() && asked.as_ref().is_some_and(|asked| asked.saves);
+        let pages = asked.as_ref().map_or_default(|asked| asked.pages.clone());
         let thread = asked.and_then(|asked| asked.thread);
         let mut talk = Talk::<Tested> {
             id: wordperch_store::uuid().unwrap(),
@@ -272,6 +274,7 @@ impl<W: Stage> Spoken<W> {
             numbered: true,
             reading: reading(world.api(), book.is_some()),
             live: true,
+            pages,
             limits: asked_again_every_second(),
         };
         let (to, incoming) = mpsc::channel(16);
@@ -402,7 +405,7 @@ async fn a_reader_asks_aloud_for_a_chapter_and_hears_it_is_done_only_after_the_a
     ] {
         assert!(names.contains(&tool), "{tool} is missing from {names:?}");
     }
-    assert_eq!(names.len(), 21);
+    assert_eq!(names.len(), 27);
     assert_eq!(spoken.talk.actions, Vec::<String>::new(), "the voice itself can't act");
 
     spoken.reader_says("Could you take me to chapter one?").await;
@@ -530,7 +533,19 @@ async fn a_conversation_about_no_book_has_no_book_no_pictures_and_no_actions() {
     let (_, listed) = spoken.world.rpc(&spoken.token, &list).await;
     let tools = listed["result"]["tools"].as_array().unwrap();
     let names: Vec<&str> = tools.iter().filter_map(|tool| tool["name"].as_str()).collect();
-    assert_eq!(names, ["search_library", "read_conversation"]);
+    assert_eq!(
+        names,
+        [
+            "search_library",
+            "read_conversation",
+            "list_pages",
+            "read_page",
+            "write_page",
+            "change_page",
+            "link_pages",
+            "undo_page_change"
+        ]
+    );
     assert_eq!(spoken.talk.context, "The reader has no book open here.");
     spoken.reader_says("Hello.").await;
     spoken.answers("Hello.", true);
@@ -539,6 +554,7 @@ async fn a_conversation_about_no_book_has_no_book_no_pictures_and_no_actions() {
 
 mod alone;
 mod ended;
+mod pages;
 mod private_books;
 mod recorded;
 mod remembering;

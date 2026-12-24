@@ -162,6 +162,7 @@ fn turn(reader: &str, talk: &Conversation, behind: Option<Behind>) -> Result<Tur
             live: None,
             passage,
             spoken: true,
+            bare: false,
         });
     };
     Ok(Turn {
@@ -172,6 +173,7 @@ fn turn(reader: &str, talk: &Conversation, behind: Option<Behind>) -> Result<Tur
         live: Some(behind.tools),
         passage,
         spoken: true,
+        bare: false,
     })
 }
 

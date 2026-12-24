@@ -326,7 +326,8 @@ class _LiveStageState extends State<LiveStage>
   Rect _seat() {
     final view = MediaQuery.of(context);
     final rest = _lastHome ?? _resting(view.size, view.padding);
-    final side = math.min(rest.shortestSide, corner);
+    final round = _lastHome != null && (rest.width - rest.height).abs() < 1;
+    final side = math.min(rest.shortestSide, round ? pageOrb : corner);
     return Rect.fromCenter(center: rest.center, width: side, height: side);
   }
 
