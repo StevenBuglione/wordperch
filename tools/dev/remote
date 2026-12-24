@@ -30,6 +30,7 @@ See docs/contributing/parallel-work.md.
 """
 import argparse
 import contextlib
+import fcntl
 import importlib.machinery
 import importlib.util
 import os
@@ -307,27 +308,57 @@ def forget(target, where, files):
 CHECKOUT = ".wordperch-remote-checkout"
 
 
-def claim(target, where):
-    """Stops when another checkout already uses this folder, which is named only after the checkout's own folder.
+def building(target, where):
+    """Whether a process on that machine still works in the folder, also one whose connection here is gone."""
+    folder = shlex.quote(where)
+    look = (f"mkdir -p {folder} && (cd {folder} && pwd -P) && if [ -d /proc/self ]; then readlink /proc/[0-9]*/cwd; "
+            "else lsof -a -u \"$(id -u)\" -d cwd -Fn | sed -n 's/^n//p'; fi 2>/dev/null; true")
+    root, *cwds = subprocess.run([*at(target), look], text=True, capture_output=True, check=True).stdout.splitlines() or [""]
+    # The shell that looks is always in the answer itself, so an empty one means the machine couldn't tell.
+    return not root or not cwds or any(cwd == root or cwd.startswith(root + "/") for cwd in cwds)
 
-    Two checkouts with the same name would mix their files there, and each would test part of the other's work. The
-    folder keeps the name of the checkout it belongs to. A checkout deleted from this computer gives its folder up,
-    with the builds in it.
+
+@contextlib.contextmanager
+def claimed(name, target, where):
+    """Keep the folder for this checkout while a job of it is sent, waits or runs. Stops when it is another's.
+
+    The folder is named only after the checkout's own folder. Two checkouts with the same name would mix their files
+    there, and each would test part of the other's work, so the folder keeps the name of the checkout it belongs to.
+    A checkout deleted from this computer gives its folder up, with the builds in it, once nothing of it runs.
     """
     here = socket.gethostname()
     mine = f"{here}:{REPO.resolve()}"
     mark = f"{shlex.quote(where)}/{CHECKOUT}"
-    # With noclobber, only one of two jobs that start together can write the name.
-    ask = f"mkdir -p {shlex.quote(where)} && {{ [ -e {mark} ] || (set -C; cat > {mark}) 2>/dev/null; cat {mark}; }}"
-    owner = subprocess.run([*at(target), ask], input=mine, text=True, capture_output=True, check=True).stdout.strip()
-    if owner == mine:
-        return
-    machine, _, path = owner.partition(":")
-    if machine == here and not Path(path, ".git").exists():
-        subprocess.run([*at(target), f"cat > {mark}"], input=mine, text=True, check=True)
-        return
-    sys.exit(f"The builder folder {where} belongs to another checkout, {path} on {machine}, so nothing was sent. "
-             "Rename this checkout's folder and try again.")
+
+    def owner():
+        return subprocess.run([*at(target), f"cat {mark} 2>/dev/null; true"], text=True, capture_output=True, check=True).stdout.strip()
+
+    LOCK.LOCKS.mkdir(parents=True, exist_ok=True)
+    with open(LOCK.LOCKS / f"folder-{name}-{REPO.name}.lock", "a+") as use:
+        # Jobs of one checkout share the lock. Only a folder nobody here uses can change hands.
+        try:
+            fcntl.flock(use, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            alone = True
+        except BlockingIOError:
+            fcntl.flock(use, fcntl.LOCK_SH)
+            alone = False
+        theirs = owner()
+        if theirs != mine:
+            machine, _, path = theirs.partition(":")
+            deleted = machine == here and not Path(path, ".git").exists()
+            if theirs and not deleted:
+                sys.exit(f"The builder folder {where} belongs to another checkout, {path} on {machine}, so nothing was sent. "
+                         "Rename this checkout's folder and try again.")
+            if not alone or building(target, where):
+                sys.exit(f"A job of {path or 'an unknown checkout'} still uses the builder folder {where}, so nothing was sent. "
+                         "Try again when it has ended, or rename this checkout's folder.")
+            # With noclobber, only one of two computers that start together can write its name in a new folder.
+            write = f"cat > {mark}" if theirs else f"(set -C; cat > {mark}) 2>/dev/null; true"
+            subprocess.run([*at(target), write], input=mine, text=True, check=True)
+            if owner() != mine:
+                sys.exit(f"Another computer just took the builder folder {where}, so nothing was sent.")
+        fcntl.flock(use, fcntl.LOCK_SH)
+        yield
 
 
 def run(arg):
@@ -352,7 +383,13 @@ def run(arg):
                            capture_output=True, check=True).stdout
     # Git still lists a file deleted here but not committed yet, and rsync stops on a file it can't find.
     files = b"".join(p + b"\0" for p in files.split(b"\0") if p and os.path.lexists(REPO / os.fsdecode(p)))
-    claim(target, where)
+    with claimed(arg.machine, target, where):
+        send(arg, m, target, where, far, over, files)
+
+
+def send(arg, m, target, where, far, over, files):
+    """Copy the files there, run the command and bring back what was asked for."""
+    command = arg.command
     subprocess.run(["rsync", "-a", "--from0", "--files-from=-", *over, "./", f"{far}{where}/"],
                    cwd=REPO, input=files, check=True)
     forget(target, where, files)

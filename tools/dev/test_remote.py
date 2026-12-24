@@ -133,31 +133,74 @@ class Refusals(unittest.TestCase):
                         "xcodebuild -scheme Runner", "bash reader.sh 8973", "tools/dev/flutter-native ios"):
             self.assertFalse(remote["NOT_IOS"].search(command), command)
 
-    def test_two_checkouts_with_one_name_never_share_a_folder(self):
+    @contextlib.contextmanager
+    def two_checkouts(self):
+        """Two checkouts called repo, the builder folder they would share, and how each asks for it."""
         with tempfile.TemporaryDirectory() as tmp:
             where = Path(tmp, "big disk/repo")
             first, second = Path(tmp, "one/repo"), Path(tmp, "two/repo")
             for checkout in (first, second):
                 (checkout / ".git").mkdir(parents=True)
 
-            def claim(checkout, computer="here"):
-                with mock.patch.dict(remote["claim"].__globals__, {"REPO": checkout}), \
+            @contextlib.contextmanager
+            def claimed(checkout, computer="here"):
+                with mock.patch.dict(remote["claimed"].__wrapped__.__globals__, {"REPO": checkout}), \
+                        mock.patch.object(remote["LOCK"], "LOCKS", Path(tmp, "locks")), \
                         mock.patch("socket.gethostname", return_value=computer):
-                    remote["claim"](None, str(where))
+                    with remote["claimed"]("builder", None, str(where)):
+                        yield
 
-            claim(first)
-            (where / "target").write_text("built")
-            claim(first)
-            for checkout, computer in ((second, "here"), (first, "elsewhere")):
-                with self.assertRaises(SystemExit) as refused:
-                    claim(checkout, computer)
-                self.assertIn(f"belongs to another checkout, {first} on here, so nothing was sent", refused.exception.code)
+            yield first, second, where, claimed
+
+    def refused(self, claim, words):
+        with self.assertRaises(SystemExit) as stopped, claim:
+            self.fail("the folder was given away")
+        self.assertIn(words, stopped.exception.code)
+
+    def test_two_checkouts_with_one_name_never_share_a_folder(self):
+        with self.two_checkouts() as (first, second, where, claimed):
+            with claimed(first), claimed(first):
+                (where / "target").write_text("built")
+            self.refused(claimed(second), f"belongs to another checkout, {first} on here, so nothing was sent")
+            self.refused(claimed(first, "elsewhere"), f"belongs to another checkout, {first} on here, so nothing was sent")
             (first / ".git").rmdir()
-            claim(second)
-            self.assertEqual((where / "target").read_text(), "built")
+            with claimed(second):
+                self.assertEqual((where / "target").read_text(), "built")
             (first / ".git").mkdir()
-            with self.assertRaises(SystemExit):
-                claim(first)
+            self.refused(claimed(first), f"belongs to another checkout, {second} on here")
+
+    def test_a_deleted_checkouts_job_keeps_its_folder_until_it_ends(self):
+        with self.two_checkouts() as (first, second, where, claimed):
+            with claimed(first):
+                (first / ".git").rmdir()
+                self.refused(claimed(second), f"A job of {first} still uses the builder folder")
+            (where / "target").mkdir()
+            # Its connection is gone, and with it the lock, but the build goes on.
+            build = subprocess.Popen(["sleep", "60"], cwd=where / "target")
+            try:
+                self.refused(claimed(second), f"A job of {first} still uses the builder folder")
+            finally:
+                build.kill()
+                build.wait()
+            with claimed(second):
+                pass
+
+    def test_a_folder_without_a_name_is_not_taken_while_a_build_runs_there(self):
+        with self.two_checkouts() as (first, _, where, claimed):
+            where.mkdir(parents=True)
+            build = subprocess.Popen(["sleep", "60"], cwd=where)
+            try:
+                self.refused(claimed(first), "A job of an unknown checkout still uses the builder folder")
+            finally:
+                build.kill()
+                build.wait()
+            with claimed(first):
+                self.assertTrue((where / remote["CHECKOUT"]).exists())
+
+    def test_a_machine_that_cannot_say_what_runs_gives_nothing_away(self):
+        nothing = subprocess.CompletedProcess([], 0, stdout="/work/repo\n")
+        with mock.patch("subprocess.run", return_value=nothing):
+            self.assertTrue(remote["building"](None, "/work/repo"))
 
     def test_nothing_is_sent_to_a_folder_of_another_checkout(self):
         with tempfile.TemporaryDirectory() as tmp:
