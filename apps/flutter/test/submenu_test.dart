@@ -246,6 +246,46 @@ void main() {
     expect(happened, ['enter', 'picked newest']);
   });
 
+  testWidgets('a finger that slides through an open menu rests its way in', (
+    tester,
+  ) async {
+    await menu(tester);
+    happened.clear();
+    final finger = await tester.startGesture(
+      tester.getCenter(find.text('Title')),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await finger.moveTo(tester.getCenter(find.text('Sort by')));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Newest'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(find.text('Newest'), findsOneWidget);
+    await finger.moveTo(tester.getCenter(find.text('Newest')));
+    await tester.pump();
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(happened, ['enter', 'picked newest']);
+  });
+
+  testWidgets('a finger that only passes the row opens nothing', (
+    tester,
+  ) async {
+    await menu(tester);
+    happened.clear();
+    final finger = await tester.startGesture(
+      tester.getCenter(find.text('Title')),
+    );
+    await finger.moveTo(tester.getCenter(find.text('Sort by')));
+    await tester.pump(const Duration(milliseconds: 400));
+    await finger.moveTo(_outside);
+    await tester.pump(const Duration(seconds: 1));
+    await finger.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Newest'), findsNothing);
+    expect(happened, isEmpty);
+  });
+
   testWidgets('a screen reader meets only the open submenu', (tester) async {
     final spoken = tester.ensureSemantics();
     await menu(tester);
