@@ -138,6 +138,30 @@ fn a_damaged_backup_never_replaces_the_database() {
 }
 
 #[test]
+fn going_back_keeps_where_encrypted_copies_go() {
+    let install = Install::new();
+    install.upgrade();
+    let storage =
+        "INSERT INTO backup_storage(singleton, address, bucket, region, key_id, secret, set_id, set_key, number)
+        VALUES(1, 'https://storage.invalid', 'books', 'here', 'id', x'01', 'set', x'02', ";
+    install.db().execute_batch(&format!("{storage}4)")).unwrap();
+    let backup = install.back_up();
+    install
+        .db()
+        .execute_batch("UPDATE backup_storage SET number=9")
+        .unwrap();
+    prepare_return(&install.state(), &install.at("assets"), &backup, &install.at("ready")).unwrap();
+    let number = |file: PathBuf| -> Option<i64> {
+        Connection::open(file)
+            .unwrap()
+            .query_row("SELECT max(number) FROM backup_storage", [], |row| row.get(0))
+            .unwrap()
+    };
+    assert_eq!(number(backup.join(DATABASE_FILE)), None, "a backup never holds it");
+    assert_eq!(number(install.at("ready").join(DATABASE_FILE)), Some(9));
+}
+
+#[test]
 fn no_database_has_no_version() {
     let empty = tempfile::tempdir().unwrap();
     assert!(applied(empty.path()).unwrap().is_none());

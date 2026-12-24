@@ -109,7 +109,7 @@ If the same change fails five times, for example because the disk is full, the u
 If the older release can open the database, only the program changes and everything written stays. If the update changed the database, the older release refuses it, so the data returns to the backup:
 
 1. The newer server's `backup export-since` writes what readers did since the backup to `kept/<time>/writes.json`: positions, bookmarks, notes and highlights. The answer says how many there were.
-2. The newer server's `backup return-to` copies the backup's database and brings over what must not go back in time: who is signed in, which devices are connected, and access withdrawn since. It keeps what the older version has a place for.
+2. The newer server's `backup return-to` copies the backup's database and brings over what must not go back in time: who is signed in, which devices are connected, where encrypted copies of backups go, and access withdrawn since. It keeps what the older version has a place for.
 3. The whole newer database moves to `kept/<time>/` too, because the writes file doesn't cover everything, such as chats.
 4. The older database takes its place in one rename.
 
