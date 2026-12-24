@@ -7,6 +7,7 @@ import '../data/wordperch_accounts.dart';
 import '../domain/owner_place.dart';
 import '../kit.dart';
 import '../ui/top_row.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'connections/credentials.dart';
 import 'i18n/language.dart';
@@ -98,7 +99,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
+                  WpGlyph(
                     Icons.auto_stories_rounded,
                     color: tone.accent,
                     size: 48,

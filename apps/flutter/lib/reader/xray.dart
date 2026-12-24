@@ -5,6 +5,7 @@ import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../data/reader_lookup.dart';
 import '../kit.dart';
+import '../ui/expand_mark.dart';
 import '../ui/wp_glyph.dart';
 import 'book_search.dart';
 import 'components.dart';
@@ -494,6 +495,7 @@ class _SavedGuideState extends State<_SavedGuide> {
       children: [
         for (final fact in Details.fromJson(json).enrichments)
           ExpansionTile(
+            trailing: const ExpandMark(),
             title: Text(fact['title'] as String),
             children: [
               ListTile(

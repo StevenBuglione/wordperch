@@ -25,13 +25,15 @@ class BookPages extends ChangeNotifier {
 
   final _jump = JumpBack();
   final _counts = <int, int>{};
+  final _starts = <int, List<int>>{};
+  final _wanted = <int>{};
   PageLayout? _layout;
   PageNumbers? _numbers;
   BookPage? _place;
   String? _format;
   double _letters = 700;
   int _section = -1, _turn = 0;
-  Timer? _timer;
+  final _timers = <Timer>{};
   bool _closed = false, _announced = false;
 
   PageNumbers? get numbers => _numbers;
@@ -52,6 +54,7 @@ class BookPages extends ChangeNotifier {
     final format = _formatOf(layout);
     if (format != _format) {
       _format = format;
+      _starts.clear();
       _counts
         ..clear()
         ..addAll(_remembered(format));
@@ -108,8 +111,12 @@ class BookPages extends ChangeNotifier {
 
   Future<void> _wait(Duration time) {
     final done = Completer<void>();
-    _timer?.cancel();
-    _timer = Timer(time, done.complete);
+    late final Timer timer;
+    timer = Timer(time, () {
+      _timers.remove(timer);
+      done.complete();
+    });
+    _timers.add(timer);
     return done.future;
   }
 
@@ -149,6 +156,7 @@ class BookPages extends ChangeNotifier {
         if (other == null || !current()) return;
         if (!await _finish(other, current)) return;
         _counts[i] = other.count;
+        _starts[i] = other.starts;
       }
     } on Object {
       return;
@@ -157,6 +165,39 @@ class BookPages extends ChangeNotifier {
     _estimate();
     _announce();
     _remember();
+  }
+
+  int? pageOf(int section, [int offset = 0]) {
+    final numbers = _numbers;
+    if (numbers == null || !numbers.exact) return null;
+    if (offset <= 0) return numbers.firstOf(section);
+    final layout = _layout;
+    if (section == _section && layout != null) {
+      return numbers.firstOf(section) + layout.indexOf(offset);
+    }
+    final starts = _starts[section];
+    if (starts != null) {
+      final after = starts.indexWhere((start) => start > offset);
+      return numbers.firstOf(section) + (after < 0 ? starts.length : after) - 1;
+    }
+    if (_wanted.add(section)) unawaited(_learn(section));
+    return null;
+  }
+
+  Future<void> _learn(int section) async {
+    final format = _format;
+    bool current() => !_closed && format == _format;
+    try {
+      final layout = await layoutOf(section);
+      if (layout == null || !await _finish(layout, current)) return;
+      if (!current()) return;
+      _starts[section] = layout.starts;
+      _announce();
+    } on Object {
+      return;
+    } finally {
+      _wanted.remove(section);
+    }
   }
 
   Future<PageLayout?> layoutOf(int section) async {
@@ -241,7 +282,9 @@ class BookPages extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
-    _timer?.cancel();
+    for (final timer in _timers) {
+      timer.cancel();
+    }
     r.removeListener(_moved);
     asked.dispose();
     super.dispose();
