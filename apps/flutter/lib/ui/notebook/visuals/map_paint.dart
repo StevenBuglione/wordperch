@@ -110,6 +110,8 @@ class ThingPainter extends CustomPainter {
       old.radius != radius;
 }
 
+const _arrowLength = 8.0;
+
 class TieMotion {
   TieMotion(this.placed, SpringClock clock)
     : line = clock.add(0, pace: 9),
@@ -124,6 +126,16 @@ class TieMotion {
   String words = '', was = '';
 
   late final Path whole = Path()..addPolygon(points, false);
+
+  late final Path arrow = () {
+    if (points.length < 2) return Path();
+    final tip = points.last;
+    final before = points[math.max(0, points.length - 4)];
+    final along = (tip - before).direction;
+    Offset back(double turn) =>
+        tip - Offset.fromDirection(along + turn, _arrowLength);
+    return Path()..addPolygon([back(.55), tip, back(-.55)], false);
+  }();
 
   Path get drawn {
     final grown = line.value.clamp(0.0, 1.0);
@@ -157,6 +169,10 @@ class TiesPainter extends CustomPainter {
           alpha: seen * ((look.paper ? .30 : .24) + .52 * focus),
         );
       canvas.drawPath(tie.drawn, brush);
+      final named = tie.label.value.clamp(0.0, 1.0);
+      if (named < .01 || tie.words.isEmpty) continue;
+      brush.color = brush.color.withValues(alpha: brush.color.a * named);
+      canvas.drawPath(tie.arrow, brush);
     }
   }
 

@@ -72,10 +72,11 @@ def verify(browser, screens=None):
         errors = []
         with reading_server(settings={"WORDPERCH_NOTEBOOK_TIDYING": "on"}) as (wp, book):
             page = open_reader(browser, wp.origin, 402, 874, errors)
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.sign_in()
             page.set_default_timeout(12000)
 
             def shot(step):
+                page.mouse.move(1, 500)
                 page.wait_for_timeout(1100)
                 if screens:
                     page.screenshot(path=screens / f"{name}-{step}.png")
