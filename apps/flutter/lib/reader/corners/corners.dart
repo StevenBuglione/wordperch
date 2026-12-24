@@ -128,11 +128,7 @@ class _ReadingCornersState extends State<ReadingCorners>
           room.topMiddle,
           PhoneQuestionSlot.of(context) ?? widget.top,
         ),
-        FadedGlass.towards(
-          _menuOpen ? 0 : 1,
-          duration: motion(context, 160),
-          child: _middle(room, room.bottomMiddle, widget.bottom),
-        ),
+        _middle(room, room.bottomMiddle, widget.bottom, away: _menuOpen),
         _corner(
           room.close,
           Press(
@@ -192,11 +188,23 @@ class _ReadingCornersState extends State<ReadingCorners>
     child: KeepClear(child: GlassSurface(child: child)),
   );
 
-  Widget _middle(CornerRoom room, double middle, Widget? child) => Positioned(
+  Widget _middle(
+    CornerRoom room,
+    double middle,
+    Widget? child, {
+    bool away = false,
+  }) => Positioned(
     left: (room.screen.width - room.middleWidth) / 2,
     width: room.middleWidth,
     top: middle - 40,
     height: 80,
-    child: Center(child: child == null ? null : KeepClear(child: child)),
+    child: IgnorePointer(
+      ignoring: away,
+      child: FadedGlass.towards(
+        away ? 0 : 1,
+        duration: motion(context, 160),
+        child: Center(child: child == null ? null : KeepClear(child: child)),
+      ),
+    ),
   );
 }
