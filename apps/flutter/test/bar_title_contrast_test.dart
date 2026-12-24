@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/domain/glass_tone.dart';
 import 'package:wordperch_playground/domain/top_veil.dart';
 import 'package:wordperch_playground/ui/tones.dart';
 
@@ -36,6 +37,26 @@ void main() {
       final least = _contrast(ink, _behind(veil, worst, tones.canvas));
       printOnFailure('$least');
       expect(least, closeTo(tones == Tones.paper ? 5 : 4.8, .15));
+    });
+  }
+
+  for (final (name, glass) in [
+    ('small', GlassTone.day),
+    ('large', GlassTone.largeDay),
+  ]) {
+    test('quiet words can be read on $name light glass over anything', () {
+      Color on(double page) {
+        final seen = glass.over(page);
+        return Color.from(alpha: 1, red: seen, green: seen, blue: seen);
+      }
+
+      for (var grey = 0; grey < 256; grey++) {
+        final behind = on(grey / 255);
+        final ink = Color.alphaBlend(quietOnPaper, behind);
+        expect(_contrast(ink, behind), greaterThan(4.5), reason: 'over $grey');
+      }
+      final onWhite = Color.alphaBlend(quietOnPaper, on(1));
+      expect(onWhite.r * 255, closeTo(56, 2));
     });
   }
 }

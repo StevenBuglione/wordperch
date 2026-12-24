@@ -161,6 +161,7 @@ files = [
   "apps/flutter/ios/RunnerTests/RunnerTests.swift",
   "apps/flutter/ios/VoiceTests/CallChecks.swift",
   "tests/integration/flutter_android_editor.py",
+  "tests/integration/flutter_android_focus.py",
   "tests/integration/flutter_android_startup.py",
   "tests/integration/flutter_apple.py",
   "tests/integration/flutter_bravia.py",
