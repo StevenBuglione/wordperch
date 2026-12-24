@@ -38,6 +38,14 @@ The program checks the address before it says `ready`: the certificate has to be
 
 The server's own address on the home network keeps working in every case. An address the owner set up themselves is never replaced: the server answers `address_exists` and the program isn't started.
 
+## When the server is renamed or moved
+
+- **Renaming the device in Tailscale** gives it another address. The program reports it, the server saves it and restarts with it. Phones have to be connected again.
+- **Passkeys belong to the address they were made at.** After any change of address people sign in with their password and add a new passkey. This also goes for a server that moves from its own address to this one.
+- **A restored backup** on another computer has no Tailscale sign-in, because `address/` isn't in backups. It starts without a secure address and makes a new name when someone turns it on.
+- **Turning it off and on again** keeps the name but asks for a new sign-in.
+- **Copying the whole WordPerch folder** to a second computer isn't supported while the first one runs. Both would claim the same Tailscale device.
+
 ## In the app
 
 **Your server → Secure address**, on the phone. It asks one question, "Who will use this server?", with "Just my devices" chosen. "Family too" first says that anyone on the internet can then reach the sign-in page. One progress bar follows the steps, and **Open Tailscale** opens the link of the step that needs a person. The page keeps looking while the server restarts.
