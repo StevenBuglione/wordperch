@@ -32,13 +32,24 @@ Color preferenceSurface(BuildContext context, {bool elevated = false}) {
   return tone.raised;
 }
 
-Widget settingsBounds(Widget page) => Padding(
-  padding: const EdgeInsets.only(top: 10),
-  child: ClipRRect(
-    borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+Widget settingsBounds(Widget page) => FullSheet(
+  child: ClipRSuperellipse(
+    borderRadius: const BorderRadius.vertical(
+      top: Radius.circular(UiCorner.fullSheet),
+    ),
     child: page,
   ),
 );
+
+class FullSheet extends InheritedWidget {
+  const FullSheet({required super.child, super.key});
+
+  static bool holds(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<FullSheet>() != null;
+
+  @override
+  bool updateShouldNotify(FullSheet old) => false;
+}
 
 class SettingsDetail<T> extends PageRoute<T>
     with CupertinoRouteTransitionMixin<T> {

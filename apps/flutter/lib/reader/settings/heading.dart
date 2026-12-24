@@ -229,7 +229,7 @@ class PhoneSettingsPage extends StatelessWidget {
                 short
                     ? 10
                     : sheet
-                    ? 36
+                    ? 30
                     : 18,
                 edge,
                 12 + MediaQuery.paddingOf(context).bottom,
@@ -309,7 +309,11 @@ class SettingsHeading extends StatelessWidget {
   }
 
   static double height(BuildContext context) {
-    final regular = displayOf(context).short ? 52.0 : 68.0;
+    final regular = displayOf(context).short
+        ? 52.0
+        : FullSheet.holds(context)
+        ? 76.0
+        : 68.0;
     return MediaQuery.textScalerOf(context).scale(20) > 26
         ? regular + 16
         : regular;

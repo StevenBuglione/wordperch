@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/domain/menu_drop.dart';
 import 'package:wordperch_playground/ui/motion.dart';
 import 'package:wordperch_playground/ui/tokens.dart';
 import 'package:wordperch_playground/ui/tones.dart';
@@ -21,6 +22,8 @@ final _corners = {
   UiCorner.group,
   UiCorner.menu,
   UiCorner.sheet,
+  UiCorner.fullSheet,
+  MenuDrop.corner,
   UiCorner.floating,
 };
 

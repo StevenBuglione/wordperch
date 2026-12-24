@@ -50,6 +50,7 @@ abstract final class UiCorner {
   static const group = 24.0;
   static const menu = 26.0;
   static const sheet = 32.0;
+  static const fullSheet = 37.0;
   static const lifted = 20.0;
   static const floating = 40.0;
 }
