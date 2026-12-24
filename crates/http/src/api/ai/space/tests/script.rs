@@ -3,15 +3,15 @@ use std::sync::{Arc, Mutex, Weak};
 
 use serde_json::{Value, json};
 use tokio::sync::Notify;
-use wordperch_intelligence::providers::accounts::Entry;
-use wordperch_intelligence::providers::readers::ReaderProviders;
 use wordperch_intelligence_api::gate::Usage;
-use wordperch_intelligence_api::providers::task::{Citation, Draft, TaskRequest, TaskResult};
-use wordperch_intelligence_api::providers::turns::{ToolFn, Turns as _, Used};
-use wordperch_intelligence_api::providers::{
+use wordperch_intelligence_api::tasks::model::ToolState;
+use wordperch_providers::accounts::Entry;
+use wordperch_providers::readers::ReaderProviders;
+use wordperch_providers_api::task::{Citation, Draft, TaskRequest, TaskResult};
+use wordperch_providers_api::turns::{ToolFn, Turns as _, Used};
+use wordperch_providers_api::{
     AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, Problem, SignIn,
 };
-use wordperch_intelligence_api::tasks::model::ToolState;
 
 use super::super::super::super::Api;
 use super::super::super::super::ai_turns::Desk;

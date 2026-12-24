@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use wordperch_intelligence_api::providers::BoxFuture;
 use wordperch_intelligence_api::voice::acts::{Answer, Call, Chapter, Command, Hands, Kept, Seat, Source};
+use wordperch_providers_api::BoxFuture;
 
 use super::*;
 

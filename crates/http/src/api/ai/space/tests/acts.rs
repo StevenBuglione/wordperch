@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use serde_json::json;
-use wordperch_intelligence_api::providers::BoxFuture;
 use wordperch_intelligence_api::voice::acts::{Answer, Call, Hands, Source, Typed};
+use wordperch_providers_api::BoxFuture;
 
 use super::script::{Step, say};
 use super::world::{ANN, BOOK, World};

@@ -5,12 +5,10 @@ use serde_json::{Value, json};
 use wordperch_agents::sha256;
 use wordperch_harness_api::{Conversation, Input, Outcome, Output, Problem, Tools};
 use wordperch_intelligence::gate::{self, Receipt};
-use wordperch_intelligence::providers::accounts::{Accounts, Wiring};
-use wordperch_intelligence::providers::plugged::voice::{OFF, OWNER_ONLY};
-use wordperch_intelligence::providers::questions::Asked;
-use wordperch_intelligence::providers::{AccountProvider as _, Disconnection};
-use wordperch_intelligence::tasks::model::TaskKind;
-use wordperch_intelligence::tasks::store::{Handle, Start, Tasks};
+use wordperch_providers::accounts::{Accounts, Wiring};
+use wordperch_providers::plugged::voice::{OFF, OWNER_ONLY};
+use wordperch_providers::questions::Asked;
+use wordperch_providers::{AccountProvider as _, Disconnection};
 use wordperch_store::{Error, Store};
 use wordperch_testkit::engine::{Program, Reaction, Transcript};
 use wordperch_testkit::turns::{ADDRESS, OneTurn, TOKEN};
@@ -20,9 +18,9 @@ use super::antigravity::{Antigravity, First, antigravity};
 use super::common::{ANN, BOB};
 use super::{PASSAGE, command, question};
 
-struct Plain(Arc<Handle>);
+struct Plain;
 
-impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for Plain {
+impl Receipt<wordperch_store::Sqlite> for Plain {
     fn sending(&self) -> std::pin::Pin<Box<dyn Future<Output = wordperch_store::Result<()>> + Send + '_>> {
         Box::pin(async { Ok(()) })
     }
@@ -31,9 +29,6 @@ impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for 
     }
     fn reference(&self, _id: &str) {}
     fn settle(&self, _outcome: gate::Outcome) {}
-    fn task(&self) -> &Arc<Handle> {
-        &self.0
-    }
 }
 
 pub(super) const BOOK: &str = "b1";
@@ -179,7 +174,8 @@ pub(super) async fn booth() -> Booth {
         hosting,
         openrouter_api: String::new(),
         relay: Arc::new(|| Box::pin(async { Err(wordperch_agents::Error::refused("no relay")) })),
-        keys: wordperch_intelligence::providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+        keys: wordperch_providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+        settings: wordperch_providers::settings::Settings::of::<wordperch_intelligence::Intelligence>(),
     };
     let id = agy.world.supplied().id.clone();
     Booth {
@@ -431,13 +427,10 @@ async fn a_chat_waits_its_turn_and_signing_out_ends_the_conversation() {
     let booth = booth().await;
     let voice = booth.on().await;
     let connections = Arc::clone(&booth.accounts.get(&booth.id).unwrap().connections);
-    let tasks = Tasks::new(Arc::clone(&booth.store));
-    let start = Start::new(Some(ANN.into()), "task", TaskKind::Ask, "Chat");
-    let plain = Plain(tasks.start(start).unwrap());
     let asked = || {
         let mut asked = question();
         asked.reader = ANN.into();
-        connections.run(ANN, asked, &plain)
+        connections.run(ANN, asked, &Plain)
     };
     asked().await.unwrap();
     let mut live = voice.open(ANN, talk(), Some(behind())).await.unwrap();

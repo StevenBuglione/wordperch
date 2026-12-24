@@ -15,9 +15,9 @@ use wordperch_agents::recipes::programs::{Program, program, provider_of};
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
-use wordperch_intelligence::providers::hosting::Hosting;
-use wordperch_intelligence_api::providers::task::{Draft, TaskRequest};
-use wordperch_intelligence_api::providers::{AccountProvider, AccountStatus};
+use wordperch_providers::hosting::Hosting;
+use wordperch_providers_api::task::{Draft, TaskRequest};
+use wordperch_providers_api::{AccountProvider, AccountStatus};
 use wordperch_testkit::registry::{Artifact, Registry, Serving, Signing};
 
 use super::programs::{self, Connected, NEW_READER, READER};
@@ -147,7 +147,7 @@ fn hosting(bench: &Bench, facts: ImageFacts) -> Hosting {
     let runtime = bench.runtime.clone();
     let limited = runtime.limited(Arc::new(move |asked| limits.filter(|_| asked == image)));
     Hosting {
-        desk: wordperch_intelligence::providers::desk::Desk::at(
+        desk: wordperch_providers::desk::Desk::at(
             wordperch_testkit::turns::ADDRESS,
             wordperch_testkit::turns::OneTurn::shared(),
         ),

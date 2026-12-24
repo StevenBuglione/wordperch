@@ -1,15 +1,15 @@
 use std::sync::Arc;
-use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
-use wordperch_intelligence_api::providers::routes::AccountRoute as _;
 use wordperch_intelligence_api::study::settings::SettingsCalls as _;
+use wordperch_providers_api::readers::ReaderProviders as _;
+use wordperch_providers_api::routes::AccountRoute as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use serde_json::Value;
 use wordperch_intelligence_api::catalog::ModelOption;
-use wordperch_intelligence_api::providers::AccountStatus;
 use wordperch_intelligence_api::study::settings::Change;
+use wordperch_providers_api::AccountStatus;
 
 use wordperch_store::Error;
 

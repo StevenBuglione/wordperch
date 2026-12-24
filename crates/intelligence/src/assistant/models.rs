@@ -5,16 +5,16 @@ use crate::rules::ask::{
 };
 use crate::rules::words::WordDraft;
 use rusqlite::Connection;
-use wordperch_store::{Error, Result};
+use wordperch_providers_api::Hosts;
+use wordperch_providers_api::routes::{ACCOUNT_PREFIX, AccountRoute as _};
+use wordperch_store::{Error, Result, Sqlite};
 
 use crate::gate::{self, Gated};
 use crate::preferences;
-use crate::providers::routes::AccountRoute;
 use wordperch_intelligence_api::assistant::models::Chat;
 
-use crate::providers::task::{AnswerForm, Draft, TaskRequest, TaskResult, Turn};
 use crate::tasks::model::TaskProvider;
-use crate::threads::ACCOUNT_PREFIX;
+use wordperch_providers_api::task::{AnswerForm, Draft, TaskRequest, TaskResult, Turn};
 
 pub const UNAVAILABLE: &str = "local_provider_unavailable";
 
@@ -30,14 +30,33 @@ const TASKS: [&str; 9] = [
     "conversation",
 ];
 
-#[derive(Debug, Clone)]
-pub struct Choice {
-    pub route: Arc<AccountRoute>,
+pub struct Choice<P: Hosts<Sqlite>> {
+    pub route: Arc<P::AccountRoute>,
     pub gate: gate::Choice,
     pub requested: Option<String>,
 }
 
-impl Choice {
+impl<P: Hosts<Sqlite>> Clone for Choice<P> {
+    fn clone(&self) -> Self {
+        Self {
+            route: Arc::clone(&self.route),
+            gate: self.gate.clone(),
+            requested: self.requested.clone(),
+        }
+    }
+}
+
+impl<P: Hosts<Sqlite>> std::fmt::Debug for Choice<P> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Choice")
+            .field("route", &self.route)
+            .field("gate", &self.gate)
+            .field("requested", &self.requested)
+            .finish()
+    }
+}
+
+impl<P: Hosts<Sqlite>> Choice<P> {
     pub fn model(&self) -> &str {
         &self.gate.model
     }
@@ -46,8 +65,8 @@ impl Choice {
     pub fn picking(self, reader: &str, picked: Option<&str>) -> Self {
         let route = &self.route;
         let Some(picked) = picked.filter(|p| {
-            route.chooses_model
-                && *p != route.model
+            route.chooses_model()
+                && *p != route.model()
                 && wordperch_core::utf16::utf16_len(p) <= 200
                 && route.accepts(reader, p)
         }) else {
@@ -80,14 +99,14 @@ impl Choice {
     }
 }
 
-pub fn resolve(
+pub fn resolve<P: Hosts<Sqlite>>(
     db: &Connection,
     reader: &str,
     book: Option<&str>,
     task: &str,
     requested: Option<&str>,
-    routes: &[Arc<AccountRoute>],
-) -> Result<Option<Choice>> {
+    routes: &[Arc<P::AccountRoute>],
+) -> Result<Option<Choice<P>>> {
     let stored = preferences::read(db, reader)?;
     let selection = stored.settings.tasks.get(task).and_then(|v| v.as_str());
     let id = requested.or(selection).unwrap_or(&stored.settings.default_model);
@@ -111,8 +130,8 @@ pub fn resolve(
         }
         return Ok(Some(Choice {
             gate: gate::Choice {
-                route: route.gate(reader, &route.model),
-                model: route.model.clone(),
+                route: route.gate(reader, route.model()),
+                model: route.model().to_owned(),
                 preferences: stored.revision,
                 book: revision,
                 task: task.to_owned(),
@@ -127,7 +146,12 @@ pub fn resolve(
     Ok(None)
 }
 
-pub fn recheck(db: &Connection, reader: &str, book: Option<&str>, choice: Option<&Choice>) -> Result<()> {
+pub fn recheck<P: Hosts<Sqlite>>(
+    db: &Connection,
+    reader: &str,
+    book: Option<&str>,
+    choice: Option<&Choice<P>>,
+) -> Result<()> {
     match choice {
         Some(choice) => gate::check(db, reader, book, &choice.gate),
         None => Ok(()),
@@ -141,17 +165,16 @@ pub struct Runner<'a> {
     pub book: Option<&'a str>,
 }
 
-#[derive(Clone, Copy)]
-struct Job<'a> {
-    choice: &'a Choice,
+struct Job<'a, P: Hosts<Sqlite>> {
+    choice: &'a Choice<P>,
     task: &'a str,
     operation: Option<&'a str>,
 }
 
 impl Runner<'_> {
-    async fn run<C: crate::Config>(
+    async fn run<C: crate::Config, P: Hosts<Sqlite>>(
         &self,
-        job: Job<'_>,
+        job: Job<'_, P>,
         title: String,
         mut request: TaskRequest,
         stream: bool,
@@ -175,9 +198,9 @@ impl Runner<'_> {
         gate::run_task::<C>(&self.gated, choice.route.as_ref(), call, request, stream).await
     }
 
-    pub async fn answer<C: crate::Config>(
+    pub async fn answer<C: crate::Config, P: Hosts<Sqlite>>(
         &self,
-        choice: &Choice,
+        choice: &Choice<P>,
         task: &str,
         brief: &Brief,
         subject: Option<&str>,
@@ -202,7 +225,7 @@ impl Runner<'_> {
         };
         let title = subject.unwrap_or(&brief.question).to_owned();
         let result = self
-            .run::<C>(
+            .run::<C, P>(
                 Job {
                     choice,
                     task,
@@ -257,7 +280,12 @@ impl Runner<'_> {
         }
     }
 
-    pub async fn chat<C: crate::Config>(&self, choice: &Choice, chat: Chat, operation: Option<&str>) -> Result<Prose> {
+    pub async fn chat<C: crate::Config, P: Hosts<Sqlite>>(
+        &self,
+        choice: &Choice<P>,
+        chat: Chat,
+        operation: Option<&str>,
+    ) -> Result<Prose> {
         let request = TaskRequest {
             question: Some(chat.question),
             earlier: chat.history.turns,
@@ -268,12 +296,12 @@ impl Runner<'_> {
             aloud: chat.aloud,
             ..TaskRequest::new(self.reader, "ask", chat.passages)
         };
-        self.written::<C>(choice, chat.title, request, operation).await
+        self.written::<C, P>(choice, chat.title, request, operation).await
     }
 
-    async fn written<C: crate::Config>(
+    async fn written<C: crate::Config, P: Hosts<Sqlite>>(
         &self,
-        choice: &Choice,
+        choice: &Choice<P>,
         title: String,
         request: TaskRequest,
         operation: Option<&str>,
@@ -283,7 +311,7 @@ impl Runner<'_> {
             task: "ask",
             operation,
         };
-        match self.run::<C>(job, title, request, true).await {
+        match self.run::<C, P>(job, title, request, true).await {
             Ok(TaskResult {
                 draft: Draft::Prose { text, reasoning },
                 ..
@@ -293,9 +321,9 @@ impl Runner<'_> {
         }
     }
 
-    pub async fn word<C: crate::Config>(
+    pub async fn word<C: crate::Config, P: Hosts<Sqlite>>(
         &self,
-        choice: &Choice,
+        choice: &Choice<P>,
         word: &str,
         sentence: &str,
         language: Option<&str>,
@@ -312,7 +340,7 @@ impl Runner<'_> {
             format!("Define “{word}”")
         };
         let result = self
-            .run::<C>(
+            .run::<C, P>(
                 Job {
                     choice,
                     task: "word",
@@ -346,7 +374,7 @@ impl Runner<'_> {
     }
 }
 
-fn moments(citations: Vec<crate::providers::task::Citation>) -> Vec<DraftMoment> {
+fn moments(citations: Vec<wordperch_providers_api::task::Citation>) -> Vec<DraftMoment> {
     citations
         .into_iter()
         .filter_map(|c| {

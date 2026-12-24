@@ -262,10 +262,11 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type VoiceChoices: wordperch_voice_api::Choices<wordperch_store::Sqlite>;
     type VoiceConnect: wordperch_voice_api::Connect;
     type Ai: wordperch_intelligence_api::Hosts<wordperch_store::Sqlite>;
+    type AiProviders: wordperch_providers_api::Hosts<wordperch_store::Sqlite>;
     type AiAgentTokens: wordperch_intelligence_api::agent_tokens::AgentTokensCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiAsking: wordperch_intelligence_api::assistant::asking::AskingCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiHistory: wordperch_intelligence_api::assistant::history::HistoryCalls<wordperch_store::Sqlite, Self::Ai>;
-    type AiModels: wordperch_intelligence_api::assistant::models::ModelsCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiModels: wordperch_intelligence_api::assistant::models::ModelsCalls<wordperch_store::Sqlite, Self::Ai, Self::AiProviders>;
     type AiOffer: wordperch_intelligence_api::assistant::offer::OfferCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiScope: wordperch_intelligence_api::assistant::scope::ScopeCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiTurns: wordperch_intelligence_api::assistant::turns::TurnsCalls<wordperch_store::Sqlite, Self::Ai>;
@@ -288,7 +289,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
         host: Option<&Arc<wordperch_agents::host::AgentHost>>,
         harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
         openrouter_api: String,
-        turns: Arc<dyn wordperch_intelligence_api::providers::turns::Turns>,
+        turns: Arc<dyn wordperch_providers_api::turns::Turns>,
     ) -> hosts::Accounts<Self>;
     fn openrouter_models() -> hosts::OpenRouterList<Self>;
     fn harnesses(plugins: Option<Self::PluginHost>) -> Arc<dyn wordperch_harness_api::Harnesses>;
@@ -418,8 +419,9 @@ impl Services for Tested {
     type SpeechChoices = wordperch_speech::Speech;
     type SpeechConnect = wordperch_speech::Speech;
     type VoiceChoices = wordperch_intelligence::Intelligence;
-    type VoiceConnect = wordperch_intelligence::Intelligence;
+    type VoiceConnect = wordperch_providers::Providers;
     type Ai = wordperch_intelligence::Intelligence;
+    type AiProviders = wordperch_providers::Providers;
     type AiAgentTokens = wordperch_intelligence::Intelligence;
     type AiAsking = wordperch_intelligence::Intelligence;
     type AiHistory = wordperch_intelligence::Intelligence;
@@ -447,9 +449,9 @@ impl Services for Tested {
         host: Option<&Arc<wordperch_agents::host::AgentHost>>,
         harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
         openrouter_api: String,
-        turns: Arc<dyn wordperch_intelligence_api::providers::turns::Turns>,
-    ) -> wordperch_intelligence::providers::accounts::Accounts {
-        wordperch_intelligence::wiring::accounts::<<Self as Services>::AccountsVault>(
+        turns: Arc<dyn wordperch_providers_api::turns::Turns>,
+    ) -> wordperch_providers::accounts::Accounts {
+        wordperch_providers::wiring::accounts::<<Self as Services>::AccountsVault, <Self as Services>::Ai>(
             store,
             aead,
             host,
@@ -460,7 +462,7 @@ impl Services for Tested {
     }
 
     fn openrouter_models() -> wordperch_intelligence::catalog::OpenRouterList {
-        wordperch_intelligence::wiring::openrouter_list()
+        wordperch_intelligence::catalog::OpenRouterList::new(wordperch_providers::wiring::openrouter_models())
     }
 
     fn harnesses(plugins: Option<Self::PluginHost>) -> Arc<dyn wordperch_harness_api::Harnesses> {
@@ -468,12 +470,12 @@ impl Services for Tested {
     }
 
     fn agent_plans(harnesses: Arc<dyn wordperch_harness_api::Harnesses>) -> wordperch_agents::host::PlanSource {
-        wordperch_intelligence::providers::plans::source(harnesses)
+        wordperch_providers::plans::source(harnesses)
     }
 
     fn supplied_programs(
         harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
     ) -> wordperch_agents::recipes::supplied::SuppliedFn {
-        wordperch_intelligence::providers::plugged::supplied(harnesses)
+        wordperch_providers::plugged::supplied(harnesses)
     }
 }

@@ -5,7 +5,7 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_contract::types::{OwnerVoice, OwnerVoiceChange};
-use wordperch_intelligence_api::providers::accounts::Accounts as _;
+use wordperch_providers_api::accounts::Accounts as _;
 use wordperch_store::now;
 
 use super::{READER_COOKIE, owner};
