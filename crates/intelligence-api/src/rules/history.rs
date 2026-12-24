@@ -122,6 +122,7 @@ mod tests {
                 model: Some("Claude Sonnet 5.5".into()),
                 via: None,
                 free: false,
+                plan: None,
             }),
             sent: None,
             elapsed_ms: None,

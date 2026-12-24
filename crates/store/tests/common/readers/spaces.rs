@@ -61,4 +61,24 @@ pub(crate) const FACTS: &[Fact] = &[
         since: 125,
         sql: Sql::Same("SELECT * FROM notebook_change_page ORDER BY change_id, page_id"),
     },
+    Fact {
+        name: "how a reader lays out their notes",
+        since: 130,
+        sql: Sql::Same("SELECT * FROM notebook_way ORDER BY principal_id"),
+    },
+    Fact {
+        name: "a reader's rules for their notes",
+        since: 130,
+        sql: Sql::Same("SELECT * FROM notebook_rule ORDER BY id"),
+    },
+    Fact {
+        name: "rules that are set aside for a newer one",
+        since: 130,
+        sql: Sql::Same("SELECT * FROM notebook_rule_clash ORDER BY older_id, newer_id"),
+    },
+    Fact {
+        name: "what one page would look like with a rule",
+        since: 130,
+        sql: Sql::Same("SELECT * FROM notebook_trial ORDER BY principal_id"),
+    },
 ];

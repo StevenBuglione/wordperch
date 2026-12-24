@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 use wordperch_harness_api::{
-    AccountState, Failure, Input, Loaded, Model, Operation, Outcome, Output, Problem, Task, Usage,
+    AccountState, Allowance, Failure, Input, Loaded, Model, Operation, Outcome, Output, Problem, Task, Usage,
 };
 
 use super::pace::Pacing;
@@ -29,6 +29,7 @@ impl Listener for Quiet {}
 pub struct Answer {
     pub text: String,
     pub usage: Usage,
+    pub allowance: Option<Allowance>,
     pub reference: Option<String>,
     pub account: Option<AccountState>,
     pub models: Vec<Model>,
@@ -104,6 +105,7 @@ async fn heard(
                 }
                 Output::Ended(Outcome::Finished(text)) => {
                     answer.text = text;
+                    answer.allowance = running.allowance();
                     return Ok(answer);
                 }
                 Output::Ended(Outcome::Failed(failure)) => return Err(failure),

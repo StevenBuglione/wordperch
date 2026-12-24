@@ -9,7 +9,7 @@ use super::task::{Draft, TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::harness::Listening;
 use wordperch_harness_api::{AccountState, Model, OperationKind};
-use wordperch_providers_api::gate::Usage;
+use wordperch_providers_api::gate::{Plan, Usage};
 
 mod catalog;
 mod containers;
@@ -375,6 +375,10 @@ impl Inner {
                 input_units: units(answered.usage.input_units),
                 output_units: units(answered.usage.output_units),
                 model: answered.usage.model,
+                plan: answered.allowance.map(|plan| Plan {
+                    used: plan.used,
+                    resets_at: plan.resets_at,
+                }),
                 ..Usage::default()
             },
         })

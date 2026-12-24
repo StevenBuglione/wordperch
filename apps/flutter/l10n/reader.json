@@ -4184,8 +4184,8 @@
     "es": "Cuentas de IA"
   },
   "phoneModelNote": {
-    "en": "Used for recaps, quizzes, X-Ray and word help. A new chat starts with the model you last chose in a chat.",
-    "es": "Se usa en resúmenes, cuestionarios, X-Ray y ayuda con palabras. Un chat nuevo empieza con el modelo que elegiste por última vez en un chat."
+    "en": "Your model is used for notes, recaps, quizzes, X-Ray and word help. A new chat starts with the model you last chose in a chat.",
+    "es": "Tu modelo se usa en notas, resúmenes, cuestionarios, X-Ray y ayuda con palabras. Un chat nuevo empieza con el modelo que elegiste por última vez en un chat."
   },
   "phoneUsageCost": {
     "en": "Cost, last 30 days",
@@ -4206,6 +4206,14 @@
   "serverConnectionDetails": {
     "en": "Connection details",
     "es": "Detalles de la conexión"
+  },
+  "phoneKeepNotes": {
+    "en": "Keep my notes for me",
+    "es": "Llevar mis notas por mí"
+  },
+  "phoneKeepNotesNote": {
+    "en": "When you stop reading, your AI turns what you highlighted, wrote and asked into notes. You can change any of them.",
+    "es": "Cuando dejas de leer, tu IA convierte en notas lo que subrayaste, escribiste y preguntaste. Puedes cambiar cualquiera."
   },
   "phoneOneModel": {
     "en": "Use this model everywhere",
@@ -5983,6 +5991,18 @@
     "en": "%1$s highlights and notes",
     "es": "%1$s resaltados y notas"
   },
+  "pagesFirstWritten": {
+    "en": "WordPerch wrote this from what you highlighted, wrote and asked. Change anything you like, or turn it off in %1$s.",
+    "es": "WordPerch escribió esto a partir de lo que subrayaste, escribiste y preguntaste. Cambia lo que quieras o desactívalo en %1$s."
+  },
+  "pagesRestDaily": {
+    "en": "That’s enough new notes for today. The rest will be written tomorrow, and nothing is lost.",
+    "es": "Ya hay bastantes notas nuevas por hoy. El resto se escribirá mañana y no se pierde nada."
+  },
+  "pagesRestPlan": {
+    "en": "There’s little left of your AI plan, so new notes are waiting. Nothing is lost.",
+    "es": "Queda poco de tu plan de IA, así que las notas nuevas esperan. No se pierde nada."
+  },
   "pagesRecent": {
     "en": "Recent pages",
     "es": "Páginas recientes"
@@ -6054,6 +6074,42 @@
   "pagesMoreScraps": {
     "en": "%1$s more",
     "es": "%1$s más"
+  },
+  "pagesWhole": {
+    "en": "This book on one page",
+    "es": "Este libro en una página"
+  },
+  "pagesWholeAbout": {
+    "en": "What you made of it, who and what mattered, and what you wondered",
+    "es": "Qué te pareció, quién y qué importó, y lo que te preguntaste"
+  },
+  "pagesWholeMake": {
+    "en": "Put this book on one page",
+    "es": "Poner este libro en una página"
+  },
+  "pagesWholeMaking": {
+    "en": "Putting this book on one page…",
+    "es": "Poniendo este libro en una página…"
+  },
+  "pagesWholeAgain": {
+    "en": "Bring it up to date",
+    "es": "Ponerla al día"
+  },
+  "pagesWholeAgainAbout": {
+    "en": "What you changed by hand stays.",
+    "es": "Lo que cambiaste a mano se queda."
+  },
+  "pagesWholeFailed": {
+    "en": "The page couldn’t be made. Your notes are as they were.",
+    "es": "No se pudo hacer la página. Tus notas siguen como estaban."
+  },
+  "pagesWholeSources": {
+    "en": "Where this comes from",
+    "es": "De dónde viene"
+  },
+  "pagesWholeEdit": {
+    "en": "Edit",
+    "es": "Editar"
   },
   "pagesOlder": {
     "en": "Show older ones",
@@ -6546,5 +6602,165 @@
   "composerShorter": {
     "en": "Less room",
     "es": "Menos espacio"
+  },
+  "notebookLookWay": {
+    "en": "How your notes are kept",
+    "es": "Cómo se guardan tus notas"
+  },
+  "notebookLookWayAbout": {
+    "en": "WordPerch does this on its own. If another way suits you better, choose it or just say so.",
+    "es": "WordPerch lo hace por su cuenta. Si prefieres otra manera, elígela o simplemente dilo."
+  },
+  "notebookLookWayOwn": {
+    "en": "Shown on one of your own pages",
+    "es": "En una de tus páginas"
+  },
+  "notebookLookWaySample": {
+    "en": "Shown on an example, until you have a page of your own",
+    "es": "En un ejemplo, hasta que tengas una página"
+  },
+  "notebookLookWayNow": {
+    "en": "How it is now",
+    "es": "Como está ahora"
+  },
+  "notebookLookLayoutKeptAbout": {
+    "en": "The way WordPerch starts, with open questions below",
+    "es": "Como empieza WordPerch, con las preguntas abiertas debajo"
+  },
+  "notebookLookLayoutQuestionsAbout": {
+    "en": "Questions beside the notes, to test yourself",
+    "es": "Preguntas junto a las notas, para ponerte a prueba"
+  },
+  "notebookLookLayoutCardsAbout": {
+    "en": "One idea on each card",
+    "es": "Una idea en cada ficha"
+  },
+  "notebookLookWayKeep": {
+    "en": "Use this for my notes",
+    "es": "Usar esto en mis notas"
+  },
+  "notebookLookWayNotNow": {
+    "en": "Not now",
+    "es": "Ahora no"
+  },
+  "notebookLookWayChanged": {
+    "en": "Your notes look like this now. Nothing was removed.",
+    "es": "Tus notas se ven así ahora. No se ha quitado nada."
+  },
+  "notebookLookRuleFresh": {
+    "en": "New notes will follow this.",
+    "es": "Las notas nuevas seguirán esta regla."
+  },
+  "notebookLookRuleShow": {
+    "en": "Show me on a page",
+    "es": "Enséñamelo en una página"
+  },
+  "notebookLookRuleLooking": {
+    "en": "Trying it on your page",
+    "es": "Probándola en tu página"
+  },
+  "notebookLookRuleTrial": {
+    "en": "Your page with “%1$s”",
+    "es": "Tu página con «%1$s»"
+  },
+  "notebookLookRuleApply": {
+    "en": "Change this page",
+    "es": "Cambiar esta página"
+  },
+  "notebookLookRuleLeave": {
+    "en": "Only new notes",
+    "es": "Solo notas nuevas"
+  },
+  "notebookLookRuleNewer": {
+    "en": "Not followed now, because “%1$s” is newer.",
+    "es": "Ahora no se sigue, porque «%1$s» es más reciente."
+  },
+  "notebookLookRuleAll": {
+    "en": "For every book",
+    "es": "Para todos los libros"
+  },
+  "notebookLookRuleOnly": {
+    "en": "Only for %1$s",
+    "es": "Solo para %1$s"
+  },
+  "notebookLookWayTalk": {
+    "en": "Talk it through",
+    "es": "Háblalo"
+  },
+  "notebookLookWayTalkAbout": {
+    "en": "Not sure what you want? Say how you like to remember a book.",
+    "es": "¿No sabes qué quieres? Di cómo te gusta recordar un libro."
+  },
+  "notebookLookRuleNewerIn": {
+    "en": "In %1$s, “%2$s” is followed instead, because it’s newer.",
+    "es": "En %1$s se sigue «%2$s», porque es más reciente."
+  },
+  "notebookLookRuleHere": {
+    "en": "Only this page changes",
+    "es": "Solo cambia esta página"
+  },
+  "notebookLookRuleChanged": {
+    "en": "This page follows it now, and so will new notes.",
+    "es": "Esta página ya la sigue, y las notas nuevas también."
+  },
+  "notebookLookRuleAlready": {
+    "en": "This page already follows it, so nothing changes.",
+    "es": "Esta página ya la cumple, así que no cambia nada."
+  },
+  "notebookLookRuleLeftOut": {
+    "en": "Lines left out: %1$s",
+    "es": "Líneas quitadas: %1$s"
+  },
+  "notebookLookWayReady": {
+    "en": "Getting your page ready",
+    "es": "Preparando tu página"
+  },
+  "pagesWayDetail": {
+    "en": "How they look, and rules of your own",
+    "es": "Su aspecto y tus propias reglas"
+  },
+  "pagesWayAsk": {
+    "en": "Help me find a way of keeping notes that suits me.",
+    "es": "Ayúdame a encontrar una manera de guardar mis notas que me vaya bien."
+  },
+  "pagesWayFailed": {
+    "en": "Your page couldn’t be shown that way. Nothing has changed.",
+    "es": "No se pudo mostrar tu página así. No ha cambiado nada."
+  },
+  "pagesWayUnsaved": {
+    "en": "That couldn’t be saved. Check your connection and try again.",
+    "es": "No se pudo guardar. Comprueba tu conexión e inténtalo de nuevo."
+  },
+  "pagesWayFull": {
+    "en": "That’s as many rules as WordPerch can follow. Remove one to add another.",
+    "es": "WordPerch no puede seguir más reglas. Quita una para añadir otra."
+  },
+  "pagesWaySampleTitle": {
+    "en": "Why we remember some books",
+    "es": "Por qué recordamos algunos libros"
+  },
+  "pagesWaySampleOne": {
+    "en": "What you had to work out for yourself stays longest.",
+    "es": "Lo que tuviste que descubrir por tu cuenta dura más."
+  },
+  "pagesWaySampleOneAsk": {
+    "en": "What stays with you?",
+    "es": "¿Qué se te queda?"
+  },
+  "pagesWaySampleOneName": {
+    "en": "Effort leaves a mark",
+    "es": "El esfuerzo deja huella"
+  },
+  "pagesWaySampleTwo": {
+    "en": "Saying it in your own words shows what you missed.",
+    "es": "Decirlo con tus palabras te muestra lo que se te escapó."
+  },
+  "pagesWaySampleTwoAsk": {
+    "en": "Why write it down?",
+    "es": "¿Por qué anotarlo?"
+  },
+  "pagesWaySampleTwoName": {
+    "en": "Your own words",
+    "es": "Tus propias palabras"
   }
 }

@@ -32,6 +32,7 @@ fn provider() -> TaskProvider {
         model: Some("synthetic/lantern-small:free".into()),
         via: Some("OpenCode".into()),
         free: true,
+        plan: None,
     }
 }
 

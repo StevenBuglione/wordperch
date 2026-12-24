@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 use wordperch_contract::types::{
-    NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteOperation, NoteSource, NoteSpan,
+    NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteOperation, NoteRemoveBlock, NoteSource, NoteSpan,
 };
 use wordperch_core::utf16;
 use wordperch_notebook_api::{Draft, NewPage, Operation, PAGE_LINK, PageEdit, Place, Step};
@@ -11,6 +11,17 @@ use wordperch_notebook_api::{Draft, NewPage, Operation, PAGE_LINK, PageEdit, Pla
 pub(crate) struct Target {
     pub(crate) page: String,
     pub(crate) title: String,
+    pub(crate) called: Vec<String>,
+}
+
+impl Target {
+    pub(crate) const fn new(page: String, title: String) -> Self {
+        Self {
+            page,
+            title,
+            called: Vec::new(),
+        }
+    }
 }
 
 pub(crate) struct Words {
@@ -19,6 +30,7 @@ pub(crate) struct Words {
     pub(crate) fields: BTreeMap<String, Value>,
     pub(crate) spans: Vec<NoteSpan>,
     pub(crate) sources: Vec<NoteSource>,
+    pub(crate) places: Vec<Place>,
 }
 
 impl Words {
@@ -29,6 +41,7 @@ impl Words {
             fields: BTreeMap::new(),
             spans: Vec::new(),
             sources: Vec::new(),
+            places: Vec::new(),
         }
     }
 
@@ -75,7 +88,8 @@ impl Steps {
     }
 
     pub(crate) fn add(&mut self, page: &str, block: &str, words: Words, after: Option<&str>) {
-        let places = vec![self.place.clone()];
+        let mut places = words.places;
+        places.insert(0, self.place.clone());
         let input = NoteBlockInput {
             id: Some(block.to_owned()),
             kind: words.kind.to_owned(),
@@ -97,6 +111,18 @@ impl Steps {
                 places,
             }),
             Some(Step::Delete(_)) | None => {}
+        }
+    }
+
+    pub(crate) fn remove(&mut self, page: &str, block: &str) {
+        if let Some(Step::Edit(edit)) = self.steps.iter_mut().find(|step| id(step) == page) {
+            edit.operations.push(Operation {
+                operation: NoteOperation::Remove(NoteRemoveBlock {
+                    r#type: "remove".to_owned(),
+                    block: block.to_owned(),
+                }),
+                places: Vec::new(),
+            });
         }
     }
 
@@ -158,10 +184,15 @@ fn starts(text: &str, title: &str) -> Option<(usize, usize)> {
         })
 }
 
+fn named(text: &str, name: &str) -> Option<(usize, usize)> {
+    starts(text, name).filter(|(start, end)| text.get(*start..*end) == Some(name))
+}
+
 pub(crate) fn linked<'a>(text: &str, targets: &[&'a Target]) -> (Vec<NoteSpan>, Vec<&'a Target>) {
     let (mut found, mut left): (Vec<(usize, usize, &Target)>, Vec<&Target>) = (Vec::new(), Vec::new());
     for target in targets.iter().copied() {
-        let at = starts(text, &target.title).filter(|_| !target.title.is_empty());
+        let title = starts(text, &target.title).filter(|_| !target.title.is_empty());
+        let at = title.or_else(|| target.called.iter().find_map(|name| named(text, name)));
         match at.filter(|(start, end)| found.iter().all(|(from, to, _)| end <= from || start >= to)) {
             Some((start, end)) => found.push((start, end, target)),
             None => left.push(target),
@@ -195,10 +226,7 @@ mod tests {
     use super::*;
 
     fn target(page: &str, title: &str) -> Target {
-        Target {
-            page: page.to_owned(),
-            title: title.to_owned(),
-        }
+        Target::new(page.to_owned(), title.to_owned())
     }
 
     #[test]

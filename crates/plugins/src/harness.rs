@@ -4,9 +4,10 @@ use wasmtime::component::{Component, InstancePre, Linker};
 use wasmtime::{Engine, ResourceLimiter, Store, StoreLimits, StoreLimitsBuilder, Trap, UpdateDeadline};
 
 use wordperch_harness_api::{
-    Fault, Harness, Input, Model, Opened, Operation, Outcome, Output, Pending, Support, WorkState,
+    Allowance, Fault, Harness, Input, Model, Opened, Operation, Outcome, Output, Pending, Support, WorkState,
 };
 
+use self::told::HarnessPlan;
 use self::world::{HarnessPlugin, HarnessPluginPre};
 
 mod convert;
@@ -18,6 +19,14 @@ pub use shipped::{Installed, Shelved};
 mod world {
     wasmtime::component::bindgen!({
         world: "harness-plugin",
+        path: "../../plugins/wit",
+        exports: { default: async },
+    });
+}
+
+mod told {
+    wasmtime::component::bindgen!({
+        world: "harness-plan",
         path: "../../plugins/wit",
         exports: { default: async },
     });
@@ -84,6 +93,7 @@ impl ResourceLimiter for State {
 struct Live {
     store: Store<State>,
     plugin: HarnessPlugin,
+    plan: Option<HarnessPlan>,
 }
 
 pub struct Translator {
@@ -138,6 +148,7 @@ impl Translator {
             stopped: 0,
             muted: false,
             working: talks.then(Working::default),
+            allowance: None,
         };
         let outputs = session.accept(outputs.into_iter().map(convert::output).collect())?;
         Ok((session, outputs))
@@ -165,12 +176,11 @@ impl Translator {
             })
         });
         arm(&mut store, self.bounds)?;
-        let plugin = self
-            .pre
-            .instantiate_async(&mut store)
-            .await
-            .map_err(|error| fault(&error))?;
-        Ok(Live { store, plugin })
+        let instance = self.pre.instance_pre().instantiate_async(&mut store).await;
+        let instance = instance.map_err(|error| fault(&error))?;
+        let plugin = HarnessPlugin::new(&mut store, &instance).map_err(|error| fault(&error))?;
+        let plan = HarnessPlan::new(&mut store, &instance).ok();
+        Ok(Live { store, plugin, plan })
     }
 }
 
@@ -193,6 +203,7 @@ pub struct Session {
     stopped: u32,
     muted: bool,
     working: Option<Working>,
+    allowance: Option<Allowance>,
 }
 
 impl std::fmt::Debug for Session {
@@ -224,6 +235,9 @@ impl Session {
             .call_handle(&mut live.store, &convert::input(input))
             .await
             .map_err(|error| fault(&error))?;
+        if outputs.iter().any(convert::ends) {
+            self.allowance = said(&mut live).await;
+        }
         self.live = Some(live);
         self.accept(outputs.into_iter().map(convert::output).collect())
     }
@@ -295,6 +309,19 @@ impl wordperch_harness_api::Session for Session {
     fn is_open(&self) -> bool {
         self.live.is_some()
     }
+
+    fn allowance(&self) -> Option<Allowance> {
+        self.allowance
+    }
+}
+
+async fn said(live: &mut Live) -> Option<Allowance> {
+    let plan = live.plan.as_ref()?.wordperch_plugin_plan();
+    let told = plan.call_reported(&mut live.store).await.ok()??;
+    Some(Allowance {
+        used: told.used.min(100),
+        resets_at: told.resets_at,
+    })
 }
 
 fn size(output: &Output) -> usize {

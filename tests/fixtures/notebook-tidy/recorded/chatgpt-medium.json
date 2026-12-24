@@ -1,0 +1,115 @@
+{
+ "session": "the-salt-road-medium",
+ "left": [
+  "medium"
+ ],
+ "pages": {
+  "p1": {
+   "title": "Beans on the sea wall",
+   "kind": "idea"
+  },
+  "p2": {
+   "title": "Bringing news home",
+   "kind": "idea"
+  }
+ },
+ "questions": {},
+ "answer": {
+  "about": "fiction",
+  "notes": [
+   {
+    "page": "p1",
+    "title": "",
+    "kind": "idea",
+    "text": "You think the city asked the wrong question. It sent Ines to find out how long the wall would stand against the sea, but the sweet water at the ninth post tells her the danger comes from the hill behind it. The hill was missing from the drawing.",
+    "replaces": "",
+    "scraps": [
+     "s8",
+     "s11"
+    ],
+    "quote": "It was being drowned from behind.",
+    "links": []
+   },
+   {
+    "page": "",
+    "title": "Pell",
+    "kind": "person",
+    "text": "You spotted that Pell had made up the tide figures. He stopped measuring nine years ago because what he saw at the wet stones frightened him. You find his explanation the saddest line so far.",
+    "replaces": "",
+    "scraps": [
+     "s1",
+     "s9"
+    ],
+    "quote": "'If I'd written it down,' he said, 'it would have been so.'",
+    "links": [
+     "p1"
+    ]
+   },
+   {
+    "page": "p2",
+    "title": "",
+    "kind": "idea",
+    "text": "You think Ines lost the people in the net loft with her first word. She'd planned to explain the footings, but when she saw Hanne Reed, who had buried two sons from that loft, she began with 'leave'. Nobody heard the numbers after that.",
+    "replaces": "",
+    "scraps": [
+     "s4"
+    ],
+    "quote": "she began instead with the word 'leave'",
+    "links": []
+   },
+   {
+    "page": "p2",
+    "title": "",
+    "kind": "idea",
+    "text": "Tove says everyone who ever told Marrow to leave was right, and Marrow is still here. You marked the moment Ines hears the warmth in the laughter and realizes she used to belong to the people laughing.",
+    "replaces": "",
+    "scraps": [
+     "s5",
+     "s6"
+    ],
+    "quote": "it had closed over a place where she used to stand",
+    "links": []
+   },
+   {
+    "page": "p1",
+    "title": "",
+    "kind": "idea",
+    "text": "You marked what Pell gets right about walking the wall. Through her bare soles Ines feels it give and return like a sleeper's chest, something she never saw in a drawing.",
+    "replaces": "",
+    "scraps": [
+     "s2",
+     "s7"
+    ],
+    "quote": "No drawing had ever told her that it breathed.",
+    "links": [
+     "n2"
+    ]
+   },
+   {
+    "page": "",
+    "title": "Pell's idea of kindness",
+    "kind": "question",
+    "text": "When Pell says part of his job is \"Not frightening people\", do you see kindness or cowardice in that?",
+    "replaces": "",
+    "scraps": [
+     "s3"
+    ],
+    "quote": "Not frightening people",
+    "links": [
+     "n2"
+    ]
+   }
+  ],
+  "story": {
+   "title": "",
+   "text": "After eleven years away, Ines Calder returns to Marrow to warn the village that the sea wall won't last another winter. She sees beans growing along the top of the failing wall. Her brother Tove greets her coldly but offers her soup. That night in the kitchen, Ines can't bring herself to give him the warning she's rehearsed.\n\nInes spots that Pell, the wall's warden, wrote the last nine years of tide records in a single day. At the meeting in the net loft, she begins with 'leave' and nobody hears the numbers that follow. Tove says everyone who warned Marrow to leave was right and Marrow is still here, and Ines hears in the laughter that she's lost her place among them.\n\nWalking the wall barefoot, Ines feels it breathe and finds sweet water on the dry side at the ninth post. You see where the city went wrong in asking how long the wall would last against the sea when the danger comes from a hill missing from its drawing. Pell admits he's known about the wet stones for nine years, ever since the spring behind the kiln shifted the winter her father died, and that fear drove him to stop measuring and make up the figures."
+  },
+  "answers": [
+   {
+    "question": "s10",
+    "answer": "Yes. Pell had seen the wet stones nine years ago. What he saw frightened him so badly that he stopped measuring.",
+    "quote": "Pell had known about the wet stones for nine years."
+   }
+  ]
+ }
+}

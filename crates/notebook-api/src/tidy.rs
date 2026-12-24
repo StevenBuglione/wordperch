@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 use wordperch_contract::types::{NoteScrap, NoteSource};
 
-use crate::{Applied, Edits, Place};
+use crate::{Applied, Edits, KeptRule, Place};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Passage {
@@ -77,7 +77,8 @@ pub struct Packet {
     pub questions: Vec<OpenQuestion>,
     pub excerpts: Vec<Excerpt>,
     pub reading: Reading,
-    pub rules: Option<String>,
+    pub rules: Vec<KeptRule>,
+    pub layout: String,
     pub may_ask: bool,
 }
 
@@ -96,10 +97,13 @@ pub struct Tidying {
     pub considered: Vec<String>,
     pub about: String,
     pub asked: bool,
+    pub dropped: Vec<&'static str>,
+    pub clashes: Vec<(String, String)>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Tidied {
     Applied(Applied),
+    Shown,
     Refused(&'static str),
 }

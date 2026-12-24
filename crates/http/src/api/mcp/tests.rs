@@ -249,7 +249,7 @@ async fn only_a_live_turns_token_speaks_mcp() {
         let tools = body["result"]["tools"].as_array().unwrap();
         tools.iter().map(|t| t["name"].as_str().unwrap().to_owned()).collect()
     };
-    assert_eq!(names(&world.rpc(&token, &list).await.1).len(), 14);
+    assert_eq!(names(&world.rpc(&token, &list).await.1).len(), 18);
     let open = world.mint(None, None, "b", PLENTY);
     assert_eq!(
         names(&world.rpc(&open, &list).await.1),

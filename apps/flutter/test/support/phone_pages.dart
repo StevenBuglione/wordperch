@@ -417,6 +417,11 @@ final phonePages = <PhonePage>[
   _link('Notebook', ['notebook']),
   _link('All highlights and notes', ['notebook'], then: [_older]),
   _link('A journal', ['notebook'], then: ['The River Gate, journal']),
+  _link(
+    'A finished book on one page',
+    ['notebook'],
+    then: ['This book on one page'],
+  ),
   _link('Searching the notebook', ['notebook'], then: ['Search your notebook']),
   _link('A new page', ['notebook'], then: ['New page']),
   _page('A page'),
