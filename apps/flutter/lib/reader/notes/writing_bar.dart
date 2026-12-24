@@ -136,6 +136,7 @@ class WritingBar extends StatelessWidget implements PreferredSizeWidget {
                                   Icons.more_horiz,
                                   () => menu(anchor),
                                   flat: true,
+                                  menu: true,
                                 ),
                               ),
                             ),

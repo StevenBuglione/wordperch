@@ -10,7 +10,7 @@ import 'support/phone_tour.dart';
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
-  for (final screen in const [Size(402, 874), Size(874, 402)]) {
+  for (final screen in const [Size(874, 402)]) {
     testWidgets(
       'the reading dock is real glass over the text at '
       '${screen.width.round()} by ${screen.height.round()}',

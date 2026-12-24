@@ -111,7 +111,7 @@ class _LoomState extends State<Loom> with SingleTickerProviderStateMixin {
       ),
     );
     if (next != widget.at) {
-      Haptics.select();
+      Haptics.selection();
       widget.move(next);
     }
   }

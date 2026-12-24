@@ -16,6 +16,7 @@ const VOICE_IN_FILES_SINCE: i32 = 4;
 const FOLDERS_SINCE: i32 = 4;
 const ALLOWANCES_SINCE: i32 = 4;
 const TOOL_RESULTS_SINCE: i32 = 6;
+const OPENINGS_SINCE: i32 = 7;
 
 pub const LIBRARY: &str = "library";
 pub const AGENT_HARNESS: &str = "agent-harness";
@@ -209,6 +210,10 @@ impl Declared<'_> {
         let limits = self.harness.is_some_and(|harness| harness.tool_result_bytes.is_some());
         if self.api_minor < TOOL_RESULTS_SINCE && limits {
             out.push("harness.toolResultBytes needs \"apiMinor\": 6".into());
+        }
+        let opens = self.harness.is_some_and(|harness| harness.opens) || self.voice.is_some_and(|voice| voice.opens);
+        if self.api_minor < OPENINGS_SINCE && opens {
+            out.push("opens in harness and voice needs \"apiMinor\": 7".into());
         }
         self.provided(&mut out);
         let asks = self.permissions.iter().any(|permission| permission == SERVICE);

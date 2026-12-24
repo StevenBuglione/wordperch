@@ -114,7 +114,7 @@ class _MoodPagesState extends State<MoodPages> {
             child: Center(
               child: GestureDetector(
                 onTap: () {
-                  Haptics.press();
+                  Haptics.set();
                   widget.toggle(!widget.on);
                 },
                 child: Container(

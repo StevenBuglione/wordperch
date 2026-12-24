@@ -2,7 +2,7 @@ use std::future::Future;
 use std::path::Path;
 
 use wordperch_library_provider_api::{
-    BookListing, ContentSink, LibraryCollection, LibrarySection, LinkedAccount, Person, ProgressLocator,
+    BookListing, ContentSink, LibraryCollection, LibrarySection, LinkedAccount, Person, PersonDetail, ProgressLocator,
     SeriesMetadata, SeriesRef,
 };
 
@@ -23,6 +23,8 @@ pub trait Client: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
         filter: Option<Filter>,
     ) -> impl Future<Output = Result<SeriesPage, Failure>> + Send;
     fn writers(&self, key: &str) -> impl Future<Output = Result<Vec<Person>, Failure>> + Send;
+    fn people(&self, key: &str) -> impl Future<Output = Result<Vec<PersonDetail>, Failure>> + Send;
+    fn portrait(&self, key: &str, person: &str) -> impl Future<Output = Result<Cover, Failure>> + Send;
     fn collections(&self, key: &str) -> impl Future<Output = Result<Vec<LibraryCollection>, Failure>> + Send;
     fn search(&self, key: &str, query: &str) -> impl Future<Output = Result<Vec<SeriesRef>, Failure>> + Send;
     fn metadata(&self, key: &str, series: &str) -> impl Future<Output = Result<SeriesMetadata, Failure>> + Send;
@@ -50,7 +52,6 @@ pub trait Client: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
         list: &str,
         item: &str,
     ) -> impl Future<Output = Result<(), Failure>> + Send;
-    fn series_total(&self, key: &str, series: &str) -> impl Future<Output = Result<Option<i32>, Failure>> + Send;
     fn books(&self, key: &str, series: &str) -> impl Future<Output = Result<Vec<BookListing>, Failure>> + Send;
     fn reading_order(&self, key: &str, series: &str) -> impl Future<Output = Result<Vec<String>, Failure>> + Send;
     fn files(

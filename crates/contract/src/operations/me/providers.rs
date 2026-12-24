@@ -43,7 +43,16 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 "Whether this reader may talk with a live voice now, and if not, why. It describes the agent Talk would use; /api/v2/me/voice/agents lists them all. The session itself is the WebSocket at /api/v2/me/voice/live, from a trusted origin: the device opens with the book and its place, the server takes the passage from its own copy within what the reader has read, and speech is passed on only in a listening window the reader opened. Speech both ways is binary frames of 24 kHz 16-bit mono PCM. The server's text frames are connected, heard and answer (pieces as they come, then final with the whole line), action, dropped or denied with a code and reason, and ended. Nothing is recorded; the reader's history keeps one receipt with its start and end.",
             ),
             needs: Needs::Permission(Permission::ReadOwn),
-            parameters: &[],
+            parameters: &[Parameter {
+                name: "book",
+                location: Location::Query,
+                required: Some(false),
+                description: Some(
+                    "The book a conversation with a purpose would be about. The answer then lists `purposes`.",
+                ),
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 128}"#),
+            }],
             body: None,
             responses: &[
                 reply(

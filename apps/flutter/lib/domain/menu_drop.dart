@@ -15,6 +15,15 @@ class DropPose {
   final double melt, frost;
   final DropFace words, icon;
 
+  DropPose get emptied => DropPose(
+    body: body,
+    tip: null,
+    melt: 0,
+    frost: frost,
+    words: words.unseen,
+    icon: icon.unseen,
+  );
+
   Rect get reach => switch (tip) {
     final tip? => body.outerRect.expandToInclude(tip.outerRect),
     null => body.outerRect,
@@ -31,6 +40,9 @@ class DropFace {
   });
   final Offset middle;
   final double scale, strength, blur, bend;
+
+  DropFace get unseen =>
+      DropFace(middle, scale: scale, strength: 0, blur: blur, bend: bend);
 }
 
 typedef DropLay = ({
@@ -228,8 +240,9 @@ class MenuDrop {
   double _when(double shown) =>
       (towardMenu ? shown : 1 - shown).clamp(0.0, 1.0) * time.inMilliseconds;
 
-  bool writes(double shown) {
-    final now = _when(shown);
+  bool writes(double shown) => writesAt(_when(shown));
+
+  bool writesAt(double now) {
     return [
       now,
       now + ahead,
@@ -241,8 +254,14 @@ class MenuDrop {
     required Rect button,
     required Rect menu,
     required bool joined,
+  }) => pose(_when(shown), button: button, menu: menu, joined: joined);
+
+  DropPose pose(
+    double when, {
+    required Rect button,
+    required Rect menu,
+    required bool joined,
   }) {
-    final when = _when(shown);
     double lay(double Function(DropLay) read) => _of(lays, when, read);
     double tip(double Function(DropTip) read) => _of(tips, when, read);
     final bend = _of(bends, when, (step) => step);

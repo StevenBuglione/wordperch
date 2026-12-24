@@ -16,14 +16,26 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     "The reader's collections and smart shelves in their order, then the collections the household shares with them.",
                 ),
                 needs: Needs::Permission(Permission::ReadOwn),
-                parameters: &[Parameter {
-                    name: "book",
-                    location: Location::Query,
-                    required: None,
-                    description: Some("With a book, each of the reader's collections says whether it holds it."),
-                    deprecated: false,
-                    schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 200}"#),
-                }],
+                parameters: &[
+                    Parameter {
+                        name: "book",
+                        location: Location::Query,
+                        required: None,
+                        description: Some("With a book, each of the reader's collections says whether it holds it."),
+                        deprecated: false,
+                        schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 200}"#),
+                    },
+                    Parameter {
+                        name: "covers",
+                        location: Location::Query,
+                        required: None,
+                        description: Some(
+                            "How many books to send with each entry for its covers. Without it none are sent.",
+                        ),
+                        deprecated: false,
+                        schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 3}"#),
+                    },
+                ],
                 body: None,
                 responses: &[
                     reply(

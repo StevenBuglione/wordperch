@@ -17,8 +17,9 @@ class HighlightFilters extends StatelessWidget {
     String title,
     Map<String, String> items,
     String? selected,
-    ValueChanged<String?> select,
-  ) async {
+    ValueChanged<String?> select, {
+    Map<String, String> counts = const {},
+  }) async {
     final tv = displayOf(context).couch;
     final value = displayOf(context).readerChrome && items.length <= 10
         ? await showGlassMenu<String>(
@@ -33,6 +34,7 @@ class HighlightFilters extends StatelessWidget {
                   entry.value,
                   null,
                   checked: entry.key == (selected ?? ''),
+                  detail: counts[entry.key],
                 ),
             ],
           )
@@ -47,7 +49,7 @@ class HighlightFilters extends StatelessWidget {
                   ListTile(
                     autofocus: entry.key == (selected ?? ''),
                     title: Text(
-                      entry.value,
+                      [entry.value, ?counts[entry.key]].join('  ·  '),
                       style: TextStyle(
                         fontSize: tv ? 25 : onPhone(context, 17, 16),
                       ),
@@ -109,6 +111,7 @@ class HighlightFilters extends StatelessWidget {
                   label,
                   () => open(anchor),
                   chosen ? content : GlassSurface(child: content),
+                  menu: true,
                 ),
               );
             },
@@ -123,18 +126,22 @@ class HighlightFilters extends StatelessWidget {
         children: [
           if (index.books.length > 1 || index.book != null)
             pill(
-              title ?? 'All books',
+              title ?? context.words.notesAllBooks,
               index.book != null,
               (anchor) => options(
                 anchor,
-                'Book',
+                context.words.notesHighlightsBook,
                 {
-                  '': 'All books',
+                  '': context.words.notesAllBooks,
                   for (final b in index.books)
-                    b['id'] as String: '${b['title']}  ·  ${b['count']}',
+                    b['id'] as String: b['title'] as String,
                 },
                 index.book,
                 (s) => index.book = s,
+                counts: {
+                  for (final b in index.books)
+                    b['id'] as String: '${b['count']}',
+                },
               ),
             ),
           if (index.tags.isNotEmpty || index.tag != null)
@@ -145,19 +152,25 @@ class HighlightFilters extends StatelessWidget {
               index.tag != null,
               (anchor) => options(
                 anchor,
-                'Tag',
-                {'': 'All tags', for (final tag in index.tags) tag: '#$tag'},
+                context.words.notesHighlightsTag,
+                {
+                  '': context.words.notesHighlightsAllTags,
+                  for (final tag in index.tags) tag: '#$tag',
+                },
                 index.tag,
                 (s) => index.tag = s,
               ),
             ),
           pill(
-            index.period.label,
+            _since(context, index.period),
             index.period != HighlightWhen.any,
             (anchor) => options(
               anchor,
-              'When',
-              {for (final time in HighlightWhen.values) time.name: time.label},
+              context.words.notesHighlightsWhen,
+              {
+                for (final time in HighlightWhen.values)
+                  time.name: _since(context, time),
+              },
               index.period.name,
               (s) => index.period = HighlightWhen.values.byName(s!),
             ),
@@ -173,3 +186,10 @@ class HighlightFilters extends StatelessWidget {
     );
   }
 }
+
+String _since(BuildContext context, HighlightWhen time) => switch (time) {
+  HighlightWhen.any => context.words.notesHighlightsAnyTime,
+  HighlightWhen.week => context.words.notesHighlightsPastWeek,
+  HighlightWhen.month => context.words.notesHighlightsPastMonth,
+  HighlightWhen.year => context.words.notesHighlightsPastYear,
+};

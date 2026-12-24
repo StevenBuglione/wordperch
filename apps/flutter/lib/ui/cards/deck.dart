@@ -59,7 +59,7 @@ class _DeckState extends State<Deck> with TickerProviderStateMixin {
   Future<void> away(bool knew, [double speed = 0]) async {
     if (leaving || widget.index >= widget.cards.length) return;
     leaving = true;
-    Haptics.commit();
+    Haptics.set();
     await fly.animateTo(
       knew ? 520 : -520,
       duration: Duration(milliseconds: speed.abs() > 900 ? 210 : 320),

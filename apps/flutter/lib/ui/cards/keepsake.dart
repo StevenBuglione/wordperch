@@ -39,7 +39,6 @@ class _KeepsakeShelfState extends State<KeepsakeShelf> {
                 yaw += d.delta.dx * .012;
                 tilt = (tilt - d.delta.dy * .006).clamp(.12, 1.35);
               }),
-              onPanEnd: (_) => Haptics.select(),
               child: TweenAnimationBuilder<double>(
                 key: ValueKey(widget.at),
                 tween: Tween(begin: 0, end: 1),
@@ -128,7 +127,7 @@ class _KeepsakeShelfState extends State<KeepsakeShelf> {
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: () {
-                              Haptics.press();
+                              Haptics.selection();
                               widget.pick(i);
                             },
                             child: AnimatedOpacity(

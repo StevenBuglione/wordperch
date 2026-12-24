@@ -134,7 +134,7 @@ class AnswerFoot extends StatelessWidget {
   final OpenPlace? place;
 
   Future<void> _copy(BuildContext context) async {
-    Haptics.select();
+    Haptics.selection();
     await Clipboard.setData(
       ClipboardData(text: copiedAnswer(context.words, body, sources)),
     );

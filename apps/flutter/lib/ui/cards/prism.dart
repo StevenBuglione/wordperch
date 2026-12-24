@@ -81,7 +81,7 @@ class Prism extends StatelessWidget {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () {
-                        Haptics.select();
+                        Haptics.selection();
                         choose(i);
                       },
                       child: Align(

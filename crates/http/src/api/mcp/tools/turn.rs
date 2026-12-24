@@ -19,6 +19,7 @@ use wordperch_mcp_api::rpc::{Arguments, Bad, Call};
 use wordperch_mcp_api::tools::{CHAPTER_CHARS, MESSAGE_CHARS, PASSAGE_TOOL};
 use wordperch_mcp_api::turn::{Limit, ToolEvent, TurnGrant, Unmet};
 use wordperch_store::Error;
+use wordperch_voice_api::{FINISH, GO_ON};
 
 use super::super::super::Api;
 use super::super::super::access::private_to_ai;
@@ -178,6 +179,9 @@ async fn on_stage<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call
     let arguments = Json::Object(call.arguments.clone()).to_json();
     let arguments = arguments.map_err(|_| unmet("server_error"))?;
     if let Some(live) = &grant.live {
+        if matches!(call.tool.name, GO_ON | FINISH) {
+            live.pages.said().await;
+        }
         return (live.call)(call.tool.name, &arguments);
     }
     let drawing = grant.drawing.clone().ok_or_else(|| unmet("server_error"))?;

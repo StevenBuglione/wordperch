@@ -12,14 +12,24 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
         summary: None,
         description: None,
         needs: Needs::Scoped(Permission::ReadLibrary, Scope::LibraryRead),
-        parameters: &[Parameter {
-            name: "query",
-            location: Location::Query,
-            required: None,
-            description: None,
-            deprecated: false,
-            schema: Schema::Json(r#"{"type": "string", "maxLength": 100}"#),
-        }],
+        parameters: &[
+            Parameter {
+                name: "query",
+                location: Location::Query,
+                required: None,
+                description: None,
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string", "maxLength": 100}"#),
+            },
+            Parameter {
+                name: "covers",
+                location: Location::Query,
+                required: None,
+                description: Some("How many books to send with each entry for its covers. Without it none are sent."),
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 3}"#),
+            },
+        ],
         body: None,
         responses: &[
             reply(

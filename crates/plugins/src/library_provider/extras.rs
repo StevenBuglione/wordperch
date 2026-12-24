@@ -99,7 +99,8 @@ impl WasmLibraryProvider {
         let _permit = super::transport::CAPACITY.acquire().await.ok()?;
         let mut live = self.fresh().await.ok()?;
         if live
-            .plugin
+            .guests
+            .library
             .wordperch_plugin_library_provider()
             .call_contract_version(&mut live.store)
             .await
@@ -109,7 +110,8 @@ impl WasmLibraryProvider {
             return None;
         }
         let caps = live
-            .plugin
+            .guests
+            .library
             .wordperch_plugin_library_provider()
             .call_capabilities(&mut live.store)
             .await

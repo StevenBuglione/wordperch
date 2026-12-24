@@ -1,13 +1,17 @@
 use crate::Hosts;
 use crate::config::Config;
 use crate::rules::brief::Near;
+use crate::rules::catch_up::Since;
 use crate::rules::scope::Scope;
 use serde_json::{Map, Value};
 use wordperch_core::db::Db;
 use wordperch_core::utf16;
 pub mod acts;
 pub mod pictures;
+pub mod purpose;
 pub mod session;
+
+use purpose::Purpose;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
@@ -44,6 +48,7 @@ pub struct Open {
     pub saves: bool,
     pub thread: Option<String>,
     pub pages: Pages,
+    pub purpose: Option<Purpose>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -79,6 +84,9 @@ pub fn passage_words(code: &str) -> &'static str {
             "Talk couldn't find this page in the book. Close the book, open it again and try Talk."
         }
         "ai_thread_not_found" => "This chat can't be found. Start a new one, then try Talk again.",
+        purpose::NOTHING_READ => {
+            "There's nothing to look back on yet. Read a little of this book first, then try again."
+        }
         "book_not_prepared" => "This book isn't ready yet. Open it once, then try Talk again.",
         _ => "This passage can't be talked about here.",
     }
@@ -101,6 +109,17 @@ pub fn opening(frame: Option<&str>) -> Opening {
     if book.is_none() && !bookless {
         return Opening::Denied("invalid_question", "No book");
     }
+    let purpose = match open.get("purpose") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(code)) => match Purpose::known(code) {
+            Some(purpose) => Some(purpose),
+            None => return Opening::Denied("voice_purpose_unknown", purpose::UNKNOWN),
+        },
+        Some(_) => return Opening::Denied("voice_purpose_unknown", purpose::UNKNOWN),
+    };
+    if purpose.is_some() && (!live || book.is_none()) {
+        return Opening::Denied("invalid_question", purpose::NO_BOOK);
+    }
     let offset = match open.get("offset") {
         None => -1,
         Some(Value::Object(_) | Value::Array(_)) => return Opening::Dropped,
@@ -116,6 +135,7 @@ pub fn opening(frame: Option<&str>) -> Opening {
         language: short(string(&open, "language")).unwrap_or_default(),
         actions: listed(open.get("actions")),
         numbered,
+        purpose,
         tracked: open.get("tracked") == Some(&Value::Bool(true)),
         live,
         shows: live && open.get("shows") == Some(&Value::Bool(true)),
@@ -196,6 +216,14 @@ pub trait VoiceCalls<D: Db, I: Hosts<D>> {
         offset: i32,
         scope: &Scope,
     ) -> Result<Option<Near>, D::Failure>;
+    fn since<C: Config<D>>(
+        db: &D::Conn,
+        reader: &str,
+        edition: &str,
+        place: &Place,
+        scope: &Scope,
+    ) -> Result<Since, D::Failure>;
+    fn starts<C: Config<D>>(db: &D::Conn, reader: &str, book: &str) -> Result<bool, D::Failure>;
     fn ahead<C: Config<D>>(db: &D::Conn, reader: &str, edition: &str) -> Result<session::Ahead, D::Failure>;
     fn sketches(loads: pictures::Loads) -> std::sync::Arc<dyn pictures::Sketches>;
     fn receipt(db: &D::Conn, reader: &str, id: &str, now: i64) -> Result<Receipt, D::Failure>;

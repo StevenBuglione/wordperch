@@ -1,10 +1,12 @@
+use wordperch_intelligence_api::voice::VoiceCalls as _;
 use wordperch_intelligence_api::voice::{Open, Opening, opening};
 
 use super::*;
 use wordperch_voice_api::{Abilities, About as Agent, Behind, Codes, Opened, Payer, Pending, Refusal, VoiceAgent};
 
 use crate::Tested;
-use crate::api::voice::{about, briefed};
+use crate::api::voice::{about, briefed, recapped};
+use wordperch_intelligence_api::voice::purpose::Purpose;
 
 fn open(href: &str, offset: usize, shows: bool) -> Open {
     let asked = json!({"type": "open", "bookId": LANTERN, "href": href, "offset": offset, "numbered": true,
@@ -75,6 +77,97 @@ impl World {
         "The Lantern".clone_into(&mut found.title);
         Ok(briefed(&found, &Voice::new(hands_off)).await)
     }
+}
+
+impl World {
+    async fn recapped(&self, href: &str, offset: usize) -> wordperch_store::Result<String> {
+        let asked = Open {
+            purpose: Some(Purpose::CatchUp),
+            ..open(href, offset, false)
+        };
+        let mut found = about::<Tested>(&self.db, "r1", (LANTERN, Some("e1")), &asked)?;
+        "The Lantern".clone_into(&mut found.title);
+        let recap = recapped(&found, asked.purpose).await.unwrap();
+        assert_eq!(recap.purpose, Purpose::CatchUp);
+        Ok(recap.words)
+    }
+
+    fn reads(&self, href: &str, end: i64) {
+        let turn = "INSERT OR REPLACE INTO confirmed_reading_range VALUES('r1','e1',?,0,?)";
+        self.db.execute(turn, rusqlite::params![href, end]).unwrap();
+    }
+}
+
+fn refusal(told: wordperch_store::Result<String>) -> &'static str {
+    match told {
+        Err(wordperch_store::Error::Failure(code)) => code,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_recap_stops_at_the_readers_place() {
+    let world = World::new();
+    world.read_into_the_second_chapter();
+    let told = world.recapped("two", 400).await.unwrap();
+    assert!(told.contains("They are at chapter 2, of 3 chapters."), "{told}");
+    assert!(told.contains("Jory Vale rang the ferry bell"), "{told}");
+    assert!(!told.contains("weren't read"), "{told}");
+    for later in ["The Fire", "Corvane", "Secret", "Gate 40"] {
+        assert!(!told.contains(later), "{later} is still ahead:\n{told}");
+    }
+}
+
+#[tokio::test]
+async fn a_recap_past_a_skipped_chapter_tells_only_what_came_before_it() {
+    let world = World::new();
+    world.reads("one", at(chapters()[0].1.len()));
+    world.reads("three", 300);
+    let told = world.recapped("three", 200).await.unwrap();
+    assert!(told.contains("some pages before it weren't read"), "{told}");
+    assert!(told.contains("Mara walked past the stones"), "{told}");
+    for unread in ["Ferry", "Jory", "Corvane", "Secret"] {
+        assert!(!told.contains(unread), "{unread} isn't known to be read:\n{told}");
+    }
+}
+
+#[tokio::test]
+async fn a_name_that_returns_later_is_never_said_to_return() {
+    let world = World::new();
+    world.reads("one", at(chapters()[0].1.len()));
+    let told = world.recapped("one", 900).await.unwrap();
+    assert!(told.contains("Mara walked past the stones"), "{told}");
+    for later in ["Corvane", "The Fire", "Jory", "chapters 1 to"] {
+        assert!(!told.contains(later), "{later} is still ahead:\n{told}");
+    }
+}
+
+#[tokio::test]
+async fn the_button_is_there_exactly_when_a_recap_can_be_given() {
+    let world = World::new();
+    let starts = || <Tested as Services>::AiVoice::starts::<crate::Ports<Tested>>(&world.db, "r1", LANTERN).unwrap();
+    assert!(!starts(), "nothing was read");
+    world.read_into_the_second_chapter();
+    assert!(starts());
+    let private = "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('r1',?,1,1)";
+    world.db.execute(private, [LANTERN]).unwrap();
+    assert!(!starts(), "it is private");
+}
+
+#[tokio::test]
+async fn a_conversation_with_a_purpose_needs_a_book_that_was_read_and_is_open_to_ai() {
+    let world = World::new();
+    assert_eq!(refusal(world.recapped("one", 0).await), "nothing_read_yet");
+    world.read_into_the_second_chapter();
+    let asked = Open {
+        purpose: Some(Purpose::Remember),
+        ..open("two", 400, false)
+    };
+    let unprepared = about::<Tested>(&world.db, "r1", (LANTERN, None), &asked).map(|_| String::new());
+    assert_eq!(refusal(unprepared), "book_not_prepared");
+    let private = "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('r1',?,1,1)";
+    world.db.execute(private, [LANTERN]).unwrap();
+    assert_eq!(refusal(world.recapped("two", 400).await), "book_private");
 }
 
 #[tokio::test]

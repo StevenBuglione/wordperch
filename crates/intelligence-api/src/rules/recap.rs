@@ -96,16 +96,19 @@ pub fn chapter_title(scope: &Scope, chapter: i32) -> Option<String> {
     (!name.is_empty() && name.len() <= 60).then(|| string(name))
 }
 
+pub fn timed(scope: &Scope, completions: &[(String, i64)]) -> Vec<(i32, i64)> {
+    let chapter_of: HashMap<&str, i32> = scope.passages.iter().map(|p| (p.href.as_str(), p.chapter)).collect();
+    completions
+        .iter()
+        .filter_map(|(href, at)| chapter_of.get(href.as_str()).map(|&c| (c, *at)))
+        .collect()
+}
+
 pub fn recap_scopes(scope: &Scope, completions: &[(String, i64)]) -> RecapScopes {
     let Some(up_to) = scope.up_to else {
         return RecapScopes::default();
     };
-    let chapter_of: HashMap<&str, i32> = scope.passages.iter().map(|p| (p.href.as_str(), p.chapter)).collect();
-    let timed: Vec<(i32, i64)> = completions
-        .iter()
-        .filter_map(|(href, at)| chapter_of.get(href.as_str()).map(|&c| (c, *at)))
-        .collect();
-    let sitting = latest_sitting(&timed, up_to);
+    let sitting = latest_sitting(&timed(scope, completions), up_to);
     let index = NameIndex::new(&scope.passages);
     let mut people = tally(
         index

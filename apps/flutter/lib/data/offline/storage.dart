@@ -70,11 +70,19 @@ class StoredQueue {
       store.sendInTurn(key.split('.').first, send);
 }
 
+const searchKeys = ['search.recent', 'search.found'];
+
+void forgetSearches(Map<String, String?> bucket) {
+  for (final key in searchKeys) {
+    bucket[key] = null;
+  }
+}
+
 Future<void> rememberOwner(QueueStore store, String? owner) async {
   try {
-    await store.access(['search.recent', 'notes.lastReader'], (bucket) {
+    await store.access([...searchKeys, 'notes.lastReader'], (bucket) {
       if (owner == null || bucket['notes.lastReader'] != owner) {
-        bucket['search.recent'] = null;
+        forgetSearches(bucket);
       }
       bucket['notes.lastReader'] = owner;
     });

@@ -1,5 +1,7 @@
 use wordperch_core::utf16;
 
+use super::plain::plain_line;
+
 pub const UNTITLED: &str = "New conversation";
 pub const NO_ANSWER: &str = "No answer yet";
 pub const CARD: &str = "A picture card";
@@ -236,36 +238,6 @@ pub fn about_data(text: &str) -> String {
         .unwrap_or_else(|| CARD.to_owned())
 }
 
-fn without_sources(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut rest = line;
-    while let Some(open) = rest.find('[') {
-        let (before, from) = rest.split_at(open);
-        let cited = from.find(']').and_then(|end| from.get(1..end)).filter(|number| {
-            (1..=3).contains(&number.len())
-                && number
-                    .trim_start_matches(['c', 'k'])
-                    .bytes()
-                    .all(|b| b.is_ascii_digit())
-        });
-        if let Some(number) = cited {
-            out.push_str(before.trim_end());
-            rest = from.get(number.len() + 2..).unwrap_or_default();
-        } else {
-            out.push_str(before);
-            out.push('[');
-            rest = from.get(1..).unwrap_or_default();
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
-fn cells(row: &str) -> String {
-    let filled = row.split('|').map(str::trim).filter(|cell| cell.chars().any(said));
-    filled.collect::<Vec<_>>().join(", ")
-}
-
 pub fn preview(text: &str) -> Option<String> {
     if let Some(found) = as_data(text) {
         return Some(about_data(found));
@@ -280,13 +252,12 @@ pub fn preview(text: &str) -> Option<String> {
         if fenced || !line.chars().any(said) {
             continue;
         }
-        let line = without_sources(line);
+        let bare = plain_line(line);
         if line.starts_with('|') {
-            table.get_or_insert_with(|| cells(&line));
-            continue;
+            table.get_or_insert(bare);
+        } else if bare.chars().any(said) {
+            return Some(utf16::take(&bare, LONGEST_LINE).into_owned());
         }
-        let line = line.trim_start_matches(['#', '>', ' ']);
-        return Some(utf16::take(line, LONGEST_LINE).into_owned());
     }
     table.map(|row| utf16::take(&row, LONGEST_LINE).into_owned())
 }
@@ -405,7 +376,7 @@ mod tests {
                 Some("That’s everyone."),
             ),
             ("```chart\nMara: 3\n```\nMara leads.", Some("Mara leads.")),
-            ("[Mara](x) keeps [the] lamp", Some("[Mara](x) keeps [the] lamp")),
+            ("*[Mara](x)* keeps [the] lamp", Some("Mara keeps [the] lamp")),
             ("```chart\nMara: 3\n```", None),
             ("  \n", None),
         ] {

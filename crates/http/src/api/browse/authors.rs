@@ -4,6 +4,7 @@ use wordperch_library_api::catalog::states::States as _;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use axum::http::StatusCode;
 use axum::http::request::Parts;
 use rusqlite::Connection;
 use serde::Serialize;
@@ -14,6 +15,8 @@ use wordperch_store::Error;
 use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
 use super::super::catalog::{Reader, Upstream, reader};
+use super::super::people::{Known, known};
+use super::super::support::{error, query as param};
 use super::{ShelfBook, detail_reader, detail_view, provider_json, shelf_book, view};
 use crate::Services;
 
@@ -27,6 +30,8 @@ pub(in crate::api) struct AuthorRow {
     pub(in crate::api) cover: Option<String>,
     pub(in crate::api) read: i64,
     pub(in crate::api) status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) portrait: Option<String>,
 }
 
 pub(in crate::api) async fn authors<S: Services>(
@@ -104,6 +109,7 @@ fn author_row(a: Author, read: &HashMap<String, i64>, reading: &HashSet<String>)
         cover: a.cover,
         read: done,
         status: label,
+        portrait: a.portrait,
     }
 }
 
@@ -116,6 +122,8 @@ pub(in crate::api) struct AuthorDetail {
     pub(in crate::api) read: i64,
     pub(in crate::api) reading: i64,
     pub(in crate::api) series: i64,
+    #[serde(flatten)]
+    pub(in crate::api) known: Known,
 }
 
 pub(in crate::api) async fn author_detail<S: Services>(
@@ -126,6 +134,36 @@ pub(in crate::api) async fn author_detail<S: Services>(
 ) -> Result<axum::response::Response, Stop> {
     let (reader, upstream, view) = detail_reader(api, parts, display, &id, "author_not_found").await?;
     Ok(ok(&author_of(api, &reader, &upstream, view, id).await?))
+}
+
+pub(in crate::api) async fn author_portrait<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    id: String,
+) -> Result<axum::response::Response, Stop> {
+    let (_, _, view) = detail_reader(api, parts, display, &id, "author_not_found").await?;
+    if !["small", "large"].contains(&param(&parts.uri, "size").as_deref().unwrap_or("large")) {
+        return Err(Stop::Reply(error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid_portrait_size",
+        )));
+    }
+    api.db(move |store| {
+        store.read(|db| {
+            let query = Query {
+                author: Some(id),
+                limit: 1,
+                ..Query::default()
+            };
+            if S::LibraryCatalogQuery::view_books(&view, db, &query)?.rows.is_empty() {
+                return Err(Error::Failure("author_not_found"));
+            }
+            Err(Error::Failure("portrait_not_found"))
+        })
+    })
+    .await
+    .map_err(Stop::Fail)
 }
 
 pub(in crate::api) async fn app_author<S: Services>(
@@ -153,6 +191,7 @@ pub(super) async fn author_of<S: Services>(
         .db(move |store| {
             store.read(|db| {
                 let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
+                let known = known::<S>(db, &c, &id)?;
                 let query = Query {
                     author: Some(id.clone()),
                     sort: "title".into(),
@@ -195,6 +234,7 @@ pub(super) async fn author_of<S: Services>(
                     reading: count("reading"),
                     series: i64::try_from(distinct.len()).unwrap_or(0),
                     books,
+                    known,
                 })
             })
         })

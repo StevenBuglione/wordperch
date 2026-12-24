@@ -6,13 +6,12 @@ import '../../data/api.dart';
 import '../../data/highlights.dart';
 
 enum HighlightWhen {
-  any('Any time', null),
-  week('Past week', 7),
-  month('Past month', 30),
-  year('Past year', 365);
+  any(null),
+  week(7),
+  month(30),
+  year(365);
 
-  const HighlightWhen(this.label, this.days);
-  final String label;
+  const HighlightWhen(this.days);
   final int? days;
 }
 

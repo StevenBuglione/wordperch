@@ -165,7 +165,8 @@ READING_ITEMS = {7: [dict(id=71, order=2, seriesId=3, chapterId=1005), dict(id=7
 
 # What the live listing reads, before a reader's first sync: Kavita's writers (one listed twice, one an ISBN slip, one
 # padded and lower-case, one with no name), its collections (one with a blank title) and its search.
-LIVE_WRITERS = ([dict(id=i, name=n) for i, n in WRITERS] + [dict(id=12, name="Ben Okafor"), dict(id=19, name="9780306406157"),
+BIOGRAPHIES = {18: "<p>Marta Silva kept bees &amp; wrote at night.</p>"}
+LIVE_WRITERS = ([dict(id=i, name=n, description=BIOGRAPHIES.get(i)) for i, n in WRITERS] + [dict(id=12, name="Ben Okafor"), dict(id=19, name="9780306406157"),
                 dict(id=20, name="  zoë quill "), dict(id=21)])
 LIVE_COLLECTIONS = [dict(id=5, title="Sea Stories", itemCount=6), dict(id=6, title="  ", itemCount=1),
                     dict(id=7, title="awards shortlist", itemCount=2), dict(id=8, title="Ölberg and After", itemCount=1)]

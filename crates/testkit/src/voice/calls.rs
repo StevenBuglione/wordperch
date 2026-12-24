@@ -90,6 +90,10 @@ impl Agent for Calls {
         self.agent.abilities().actions.clone()
     }
 
+    fn opens(&self) -> bool {
+        self.agent.abilities().opens
+    }
+
     fn typed(&self) -> bool {
         self.agent.abilities().typed
     }

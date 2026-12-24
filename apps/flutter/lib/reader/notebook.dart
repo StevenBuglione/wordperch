@@ -24,6 +24,7 @@ import 'notes/create.dart';
 import 'notes/detail.dart';
 import 'notes/empty.dart';
 import 'notes/existing.dart';
+import 'notes/hold.dart';
 import 'notes/passage_review.dart';
 import 'notes/practice.dart';
 import 'notes/proposal/page.dart';
@@ -512,6 +513,7 @@ class NotebookPageState extends State<NotebookPage> {
           select(n);
           if (tv && n['href'] != null) unawaited(route(n));
         },
+        hold: _hold,
         peek: (n) {
           if (mounted && n['id'] != selected) {
             setState(() => selected = n['id'] as String);
@@ -583,16 +585,10 @@ class NotebookPageState extends State<NotebookPage> {
                       chosen: chosen,
                       session: widget.session,
                       recent: true,
+                      hold: _hold,
                       select:
                           d.readerChrome && !display && !tv && chosen == null
-                          ? (entry) {
-                              final note = index.catalog.byId[entry['id']];
-                              if (note == null || !selectable(note)) return;
-                              setState(() {
-                                chosen = {note.id};
-                                expanded = false;
-                              });
-                            }
+                          ? _startWith
                           : null,
                       leading: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -608,21 +604,26 @@ class NotebookPageState extends State<NotebookPage> {
     },
   );
 
-  Widget preview(Json item) {
-    final facts = index.catalog.byId[item['id']]!;
-    if (reading.id != facts.id) reading = (id: facts.id, tabs: GlobalKey());
+  void _startWith(Json entry) {
+    final note = index.catalog.byId[entry['id']];
+    if (note == null || !selectable(note)) return;
+    setState(() {
+      chosen = {note.id};
+      expanded = false;
+    });
+  }
+
+  ({VoidCallback? edit, VoidCallback? history, VoidCallback? read}) _deeds(
+    Json item,
+    NoteFacts facts,
+  ) {
     final editable =
         !display &&
         !displayOf(context).couch &&
         item['bookId'] != null &&
         item['revision'] != null;
     final saved = shortcutTarget?.id == facts.id ? shortcutTarget : null;
-    return NoteDetail(
-      widget.session,
-      index,
-      facts,
-      key: ValueKey(facts.id),
-      back: split ? null : back,
+    return (
       edit: editable ? () => open(item, expected: saved) : null,
       history: editable && !facts.unplaced
           ? () => open(item, expected: saved, history: true)
@@ -630,6 +631,35 @@ class NotebookPageState extends State<NotebookPage> {
       read: item['bookId'] != null && (!display || !facts.unplaced)
           ? () => route(item)
           : null,
+    );
+  }
+
+  NoteDeeds? _hold(Json item) {
+    final facts = index.catalog.byId[item['id']];
+    if (!displayOf(context).mobile || display || facts == null) return null;
+    final (:edit, :history, :read) = _deeds(item, facts);
+    return (
+      pin: () => unawaited(pinNote(context, index, facts.id)),
+      history: history,
+      edit: edit,
+      read: read,
+      select: selectable(facts) ? () => _startWith(item) : null,
+    );
+  }
+
+  Widget preview(Json item) {
+    final facts = index.catalog.byId[item['id']]!;
+    if (reading.id != facts.id) reading = (id: facts.id, tabs: GlobalKey());
+    final (:edit, :history, :read) = _deeds(item, facts);
+    return NoteDetail(
+      widget.session,
+      index,
+      facts,
+      key: ValueKey(facts.id),
+      back: split ? null : back,
+      edit: edit,
+      history: history,
+      read: read,
       ask:
           widget.session.reader.canAsk &&
               widget.ask != null &&

@@ -260,6 +260,38 @@ pub async fn series_list_newest_first_and_narrow_to_an_author_or_a_collection(
     Ok(())
 }
 
+pub async fn what_the_library_knows_about_its_writers_is_passed_on(
+    p: &dyn LibraryProvider,
+    ids: ContractIds,
+) -> anyhow::Result<()> {
+    let [mara, jory] = data::AUTHORS;
+    let people = match p.people(READER.secret).await {
+        Err(LibraryFailure::UNSUPPORTED) => {
+            return failure(LibraryFailure::UNSUPPORTED, p.portrait(READER.secret, &ids.of(mara.id))).await;
+        }
+        answer => answer.expected("the people")?,
+    };
+    let known = people
+        .iter()
+        .find(|one| one.id == ids.of(mara.id))
+        .expected("Mara Quill")?;
+    assert_eq!(known.biography.as_deref(), mara.biography);
+    assert!(known.has_portrait);
+    let silent = people
+        .iter()
+        .find(|one| one.id == ids.of(jory.id))
+        .expected("Jory Fenn, about whom the library knows nothing more")?;
+    assert!(silent.biography.is_none() && !silent.has_portrait);
+    let portrait = p
+        .portrait(READER.secret, &ids.of(mara.id))
+        .await
+        .expected("the portrait")?;
+    assert_eq!(portrait.content_type, "image/png");
+    assert_eq!(Some(portrait.bytes), mara.picture());
+    failure(LibraryFailure::NOT_FOUND, p.portrait(READER.secret, &ids.of(jory.id))).await?;
+    failure(LibraryFailure::KEY_REJECTED, p.people(UNKNOWN_SECRET)).await
+}
+
 pub async fn search_finds_a_series_by_title(p: &dyn LibraryProvider, ids: ContractIds) -> anyhow::Result<()> {
     let found = p.search(READER.secret, "Lantern").await.expected("a search")?;
     assert_eq!(found.into_iter().map(|r| r.id).collect::<Vec<_>>(), [ids.of(10)]);

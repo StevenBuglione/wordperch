@@ -45,6 +45,7 @@ impl Mouth {
             about: about(),
             abilities: Abilities {
                 typed: !alone,
+                opens: !alone,
                 interrupts: true,
                 hands_off: !alone,
                 tools: alone,
@@ -248,6 +249,8 @@ impl<W: Stage> Spoken<W> {
         let thinks = asked.as_ref().is_none_or(|asked| asked.thinks);
         let remembers = book.is_some() && asked.as_ref().is_some_and(|asked| asked.saves);
         let pages = asked.as_ref().map_or_default(|asked| asked.pages.clone());
+        let recap = catching_up::recap(world.db(), asked.as_ref()).await;
+        let begins = recap.as_ref().map(|_| !alone);
         let thread = asked.and_then(|asked| asked.thread);
         let mut talk = Talk::<Tested> {
             id: wordperch_store::uuid().unwrap(),
@@ -277,6 +280,7 @@ impl<W: Stage> Spoken<W> {
             reading: reading(world.api(), book.is_some()),
             live: true,
             pages,
+            purpose: recap,
             limits: asked_again_every_second(),
         };
         let (to, incoming) = mpsc::channel(16);
@@ -304,11 +308,7 @@ impl<W: Stage> Spoken<W> {
             from,
             turn: 0,
         };
-        let connected = spoken.frame().await;
-        assert_eq!(
-            (&connected["type"], &connected["shows"]),
-            (&json!("connected"), &json!(book.is_some()))
-        );
+        catching_up::connected(&spoken.frame().await, book.is_some(), begins);
         spoken.app(json!({"type": "listen"})).await;
         spoken
     }
@@ -555,6 +555,7 @@ async fn a_conversation_about_no_book_has_no_book_no_pictures_and_no_actions() {
 }
 
 mod alone;
+mod catching_up;
 mod ended;
 mod pages;
 mod private_books;

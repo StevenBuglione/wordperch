@@ -46,7 +46,7 @@ class _PosterWallState extends State<PosterWall> {
           clipBehavior: Clip.none,
           itemCount: widget.styles.length,
           onPageChanged: (i) {
-            Haptics.select();
+            Haptics.selection();
             setState(() {
               at = i;
               saved = false;
@@ -118,7 +118,7 @@ class _PosterWallState extends State<PosterWall> {
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 14),
         child: BigButton(saved ? 'Kept in your notebook' : 'Keep this one', () {
           if (saved) return;
-          Haptics.commit();
+          Haptics.set();
           setState(() => saved = true);
           widget.save();
         }, quiet: saved),

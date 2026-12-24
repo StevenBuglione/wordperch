@@ -39,7 +39,7 @@ class _StageDialState extends State<StageDial> {
       widget.min,
       widget.max,
     );
-    if (_snap(next) != _snap(value)) Haptics.select();
+    if (_snap(next) != _snap(value)) Haptics.selection();
     setState(() => own = next);
     widget.held(next);
   }

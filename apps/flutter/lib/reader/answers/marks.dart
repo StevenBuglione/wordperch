@@ -126,7 +126,7 @@ class SourceMark extends StatelessWidget {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () {
-              Haptics.select();
+              Haptics.selection();
               run();
             },
             child: Padding(

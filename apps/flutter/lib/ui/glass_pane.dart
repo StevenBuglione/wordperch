@@ -47,22 +47,26 @@ class GlassPane extends SingleChildRenderObjectWidget {
   void updateRenderObject(BuildContext context, RenderGlass renderObject) =>
       _fill(context, renderObject);
 
-  void _fill(BuildContext context, RenderGlass glass) => glass.update(
-    look: look ?? GlassLook.of(context),
-    cluster: apart ? null : GlassGroup._of(context),
-    backdrop: apart ? null : BackdropGroup.of(context)?.backdropKey,
-    shapes: shapes,
-    melt: melt,
-    presence: presence,
-    motion: motion,
-    touch: touch,
-    mark: mark,
-  );
+  void _fill(BuildContext context, RenderGlass glass) => glass
+    ..host = context
+    ..update(
+      look: look ?? GlassLook.of(context),
+      cluster: apart ? null : GlassGroup._of(context),
+      backdrop: apart ? null : BackdropGroup.of(context)?.backdropKey,
+      shapes: shapes,
+      melt: melt,
+      presence: presence,
+      motion: motion,
+      touch: touch,
+      mark: mark,
+    );
 }
 
 class GlassGroup extends StatefulWidget {
   const GlassGroup({required this.child, super.key});
   final Widget child;
+
+  static Widget leave({required Widget child}) => _Cluster(null, child: child);
 
   static GlassCluster? _of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_Cluster>()?.cluster;
@@ -86,7 +90,7 @@ class _GlassGroupState extends State<GlassGroup> {
 
 class _Cluster extends InheritedWidget {
   const _Cluster(this.cluster, {required super.child});
-  final GlassCluster cluster;
+  final GlassCluster? cluster;
 
   @override
   bool updateShouldNotify(_Cluster old) => old.cluster != cluster;
@@ -205,6 +209,9 @@ class _RenderGround extends RenderProxyBox {
 
 class RenderGlass extends RenderProxyBox {
   RenderGlass(this._look, this._cluster);
+  static final _standing = <RenderGlass>{};
+  static Iterable<RenderGlass> get standing => _standing;
+  late BuildContext host;
   GlassLook _look;
   late List<GlassShape> Function(Size) _shapes;
   double Function()? _melt, _presence;
@@ -285,11 +292,13 @@ class RenderGlass extends RenderProxyBox {
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
+    _standing.add(this);
     _listen(true);
   }
 
   @override
   void detach() {
+    _standing.remove(this);
     _listen(false);
     super.detach();
   }
@@ -360,9 +369,6 @@ class _GlassPainter {
     if (!look.bends || program == null) {
       return _paint(context, offset, shapes, look, touch, backdrop);
     }
-    final passes = look.lens
-        ? const [GlassPass.whole]
-        : const [GlassPass.wash, GlassPass.detail];
     var slot = 0;
     for (var first = 0; first < shapes.length; first += GlassBend.most) {
       final last = first + GlassBend.most;
@@ -371,7 +377,7 @@ class _GlassPainter {
         last > shapes.length ? shapes.length : last,
       );
       BentGlassLayer? before;
-      for (final pass in passes) {
+      for (final (pass, sizes) in BentGlassLayer.passes(look, part)) {
         if (_bent.length <= slot) _bent.add(LayerHandle());
         var layer = _bent[slot].layer;
         if (layer == null || layer.program != program || layer.pass != pass) {
@@ -379,6 +385,7 @@ class _GlassPainter {
         }
         layer
           ..look = look
+          ..sizes = sizes
           ..shapes = part
           ..beside = before
           ..origin = offset

@@ -82,7 +82,7 @@ class EndCall extends StatelessWidget {
   Widget build(BuildContext context) => Press(
     context.words.composerEndTalk,
     () {
-      Haptics.commit();
+      Haptics.set();
       unawaited(live.end());
     },
     SizedBox.square(

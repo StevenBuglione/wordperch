@@ -7,7 +7,7 @@ mod turns;
 use serde::{Deserialize, Serialize};
 
 pub use messages::{VoiceClientMessage, VoiceServerMessage};
-pub use open::VoiceOpen;
+pub use open::{VoiceOpen, VoicePurpose};
 pub use pages::{VoiceOutOfSight, VoicePage, VoicePainted, VoiceWrote};
 pub use turns::{VoiceAnswer, VoiceHeard, VoiceMissed, VoiceSpeaking, VoiceSpeech, VoiceStopped};
 
@@ -159,6 +159,16 @@ pub struct VoiceConnected {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub pages: Option<bool>,
+    #[wire(description = "Why this conversation was started, as asked in `open`.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub purpose: Option<String>,
+    #[wire(
+        description = "Present with `purpose`. True: an `answer` comes without a question before it. False: the voice waits for the reader, so show them what to say, such as “Catch me up”."
+    )]
+    #[serde(default, rename = "speaksFirst", skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub speaks_first: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -212,7 +222,7 @@ pub struct VoiceDenied {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[wire(
-    description = "The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle`, `time_limit` or `turn_limit` (the agent behind the voice worked too often), after so many seconds. The socket closes after it."
+    description = "The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle`, `time_limit`, `turn_limit` (the agent behind the voice worked too often) `reading` (the reader agreed to go on: read aloud from `place`) or `finished` (a conversation that opened with a purpose is over and nothing plays), after so many seconds. The socket closes after it."
 )]
 pub struct VoiceEnded {
     #[wire(constant = "ended")]
@@ -223,6 +233,12 @@ pub struct VoiceEnded {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub turns: Option<i64>,
+    #[wire(
+        description = "With `reading`: where to read aloud from, the saved place unless the reader moved in this conversation. Silence what is left of the voice first."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub place: Option<VoicePlace>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

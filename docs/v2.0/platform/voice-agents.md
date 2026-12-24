@@ -31,7 +31,7 @@ are kept. So the last two ways are the same code path, and another plugin is onl
 - **When the reader starts talking,** the agent sends a `heard` piece for a new turn before anything of its next answer.
   If it knows that before it has any words, the piece is empty and isn't the last. That is all a live conversation needs
   to be interrupted, and agents written before live conversations still fit: their first words begin the turn.
-- **Shared checks:** `voice_agent_checks!` runs twelve checks against any agent. A plugin runs them on its translator and
+- **Shared checks:** `voice_agent_checks!` runs thirteen checks against any agent. A plugin runs them on its translator and
   a pretend service with `voice_agent_contract!`, and `wordperch-plugin test` refuses a voice plugin that doesn't.
   [`crates/server/tests/intelligence_voice`](../../../crates/server/tests/intelligence_voice/agents.rs) runs them for
   Codex Talk, the owner's service and the sample plugin, each with a stand-in.
@@ -54,6 +54,7 @@ A `voice-agent` plugin's manifest has a `voice` part:
 | `interrupts` | Whether the reader can talk over an answer: the service listens while it speaks. Without it WordPerch keeps the microphone from the agent until each answer is over. |
 | `actions` | Actions it may propose, from the [fixed list](#spoken-actions). In `protocol`, `$action` stands for any of those names. |
 | `thinking` | What it shows of the work behind a spoken question: `FULL`, `SUMMARY` or `STEPS`. Without it, `STEPS`. Needs `"apiMinor": 3`. See [the work behind an answer](#the-work-behind-an-answer). |
+| `opens` | Whether it can speak first: a typed line sent before the reader has said anything is answered aloud. Needs `typed` and `"apiMinor": 7`. See [a conversation with a purpose](#a-conversation-with-a-purpose). |
 | `protocol` | The shape of every message it may write |
 
 The app shows only what the agent declares. Without `typed` there is no text field and pictures
@@ -266,6 +267,54 @@ keeps the one-question windows above.
 | `speech` | Server | The reader started turn `turn`. Every answer up to `answer` is over. |
 | `missed` | Server | The reader spoke, and for 8 seconds nothing came of it: no turn, answer or tool. The app asks them to say it again. |
 | `heard` | Server | Carries its `turn`, because the words of one turn can arrive after the next has started. An empty last one is a false start. `cut` marks a line that may be only the start of the question; see below. |
+
+### A conversation with a purpose
+
+A call can start for a reason ([#371](https://github.com/StevenBuglione/wordperch/issues/371)). The app names it in
+`purpose` in `open`, with `href` and `offset` at the reader's saved place:
+
+| `purpose` | What happens |
+| --- | --- |
+| `catchUp` | A spoken recap of 20 to 30 seconds: where they are, how they got there and what is still unresolved. Then one question, whether to go on reading. |
+| `remember` | The voice asks what the reader remembers and listens. It says what they had right and adds at most two things they left out or mixed up. |
+
+**Before the tap.** `GET /api/v2/me/voice?book=ID` lists the `purposes` that can start for that book. There are none when
+there is no usable voice, the book is private from AI, its text isn't ready or nothing of it was read. A reader who still
+has to agree to the voice gets the list, and the usual `voice_consent_required`. If something changes before the tap, the
+call is refused with `denied` before any agent is contacted: `voice_purpose_unknown`, `nothing_read_yet`,
+`book_not_prepared`, `book_private` or one of the refusals every call has.
+
+**Who begins.** `speaksFirst` says it, beside `purposes`, for each voice in the list, and always in `connected` when a
+purpose was asked for.
+
+- `true`: the voice declares `opens`. WordPerch sends it one typed line of its own, such as “The reader tapped
+  ‘Catch me up’”. The answer comes with no `heard` before it. The line is never a caption or a message in the chat, and no
+  model that goes on with the chat gets it. When a service writes the line down as the reader's words, the server drops
+  it. A test proves each of these (`catching_up.rs`).
+- `false`: the call starts the same way, and the reader has the first word. The app shows them what to say, such as
+  “Catch me up”. The voice has the recap ready. An installed plugin that knows nothing of `opens` works this way too.
+
+**What the recap is made from.** Only the reader's confirmed reading, up to the saved place: the last words they read, the
+start and the end of up to four chapters finished in the last sitting, and the names met so far. Confirmed reading stops
+at the first gap, so after a skipped chapter the recap covers only what came before it, and says so. The server writes
+this in memory before it opens the voice, and no other model is asked. The agent is told never to hint at anything later.
+
+**Interruptions.** The agent answers, then goes back to the story in a new sentence without starting over. When the app
+says with `played` that an answer was cut, the agent gets the last words that were heard, silently. ChatGPT's voice can't
+be told anything without answering it aloud, so there only the agent behind the voice gets them.
+
+**How it ends.** The agent has two more tools in such a call: `go_on_reading` and `end_conversation`. The first needs the
+reader's own yes, as [every action does](#one-implementation-two-ways-in). A voice that can only propose uses `continue`.
+
+| `ended.reason` | What the app does |
+| --- | --- |
+| `reading` | Closes the microphone, silences what is left of the voice, and reads aloud from `place` |
+| `finished` | Nothing plays, and the book is there |
+
+About 10 seconds of silence after the closing question end the call with `finished`. A voice that forgot to ask gets one
+line asking it to offer, and only once. With `remember`, the first question gets 20 seconds. A voice that takes no typed
+line can't be reminded, so without a closing question it gets 20 seconds too. Silence never starts the book, and nothing
+ends this way while the microphone is closed, the agent works or a question is on the screen.
 
 ### Ready before the call
 
@@ -604,6 +653,8 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
   proposes the right name, needs a live check. They work by voice, not in the text field.
 - **Nothing here has run against a real service.** Every test uses stand-ins and synthetic audio. The realtime
   translator accepts both common spellings of the events, but each service needs its own check.
+- **No real voice has opened a conversation yet.** Speaking first, picking up the story after a question and ending on a
+  yes are tested with scripted voices only.
 - **Text messages only.** A service that sends audio as binary WebSocket messages isn't supported.
 - **Codex's voice isn't told to stop.** Its protocol has no message for it, so after Stop it goes on generating an answer
   nobody hears. It hears the reader talk over it and stops by itself. The agent behind it is stopped, with

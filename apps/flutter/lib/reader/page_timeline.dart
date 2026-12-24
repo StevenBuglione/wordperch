@@ -61,7 +61,7 @@ class _PageTimeline extends State<PageTimeline> {
     final r = widget.reader, words = context.words;
     final quiet = widget.open != null;
     final d = displayOf(context);
-    final ink = quiet ? pageInk(r) : widget.foreground;
+    final ink = quiet ? pageInk(context, r) : widget.foreground;
     final fraction = preview ?? r.fraction;
     final percent = readPercent(fraction);
     final clock = r.focus && d.mobile;

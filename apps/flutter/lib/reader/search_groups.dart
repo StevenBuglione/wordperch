@@ -8,6 +8,7 @@ import 'collection_chrome.dart';
 import 'collection_page.dart';
 import 'components.dart';
 import 'cover_grid.dart';
+import 'front/groups_page.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'page_top.dart';
@@ -89,6 +90,15 @@ class _GroupIndex extends State<GroupIndex> {
   String query = '';
   @override
   Widget build(BuildContext context) {
+    final display = displayOf(context);
+    if (display.mobile && !display.short) {
+      return FrontGroups(
+        widget.session,
+        widget.open,
+        widget.type,
+        tab: widget.tab,
+      );
+    }
     final title = widget.type == GroupType.author
         ? context.words.appTabAuthors
         : context.words.appTabSeries;
