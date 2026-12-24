@@ -15,6 +15,7 @@ const NEUTRAL: &[&str] = &[
     "crates/intelligence/src/voice",
     "crates/providers/src/harness/socket.rs",
     "crates/providers/src/harness/talk.rs",
+    "crates/providers/src/remote.rs",
     "crates/testkit/src/voice.rs",
     "crates/testkit/src/voice",
     "plugins/sdk",

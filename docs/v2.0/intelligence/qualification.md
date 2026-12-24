@@ -46,7 +46,7 @@ Each row becomes an automated test or a documented manual check where real autho
 
 IQ-17 has one [verified browser playback](provider-lab.md#reply-playback-checks) with synthetic speech on Linux. Speaker output, microphone input, physical devices and billing remain open.
 
-Cover these cases in the server's crate tests (`crates/intelligence/tests`), the conformance suite (`crates/conformance`) and the Flutter tests. The contract checks (`cargo xtask contract`, `cargo xtask dart`) keep the server and the generated Dart client in step. Route coverage alone does not prove request compatibility.
+Cover these cases in the server's crate tests (`crates/intelligence/tests`, `crates/providers/tests`), the conformance suite (`crates/conformance`) and the Flutter tests. The contract checks (`cargo xtask contract`, `cargo xtask dart`) keep the server and the generated Dart client in step. Route coverage alone does not prove request compatibility.
 
 ## Model and UX quality
 

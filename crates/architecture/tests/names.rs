@@ -43,17 +43,17 @@ const ALLOWED: &[Allowed] = &[
         why: "the id of a saved model choice, shown as ChatGPT's choice",
     },
     Allowed {
-        file: "crates/intelligence-api/src/catalog.rs",
+        file: "crates/providers-api/src/catalog.rs",
         text: "\"Codex\" | \"Codex's choice\" => CHATGPT_CHOOSES,",
         why: "reads a saved choice under its new name",
     },
     Allowed {
-        file: "crates/intelligence-api/src/tasks/model.rs",
+        file: "crates/providers-api/src/gate.rs",
         text: "label == \"ChatGPT plan with Codex\"",
         why: "reads a saved answer under its new name",
     },
     Allowed {
-        file: "crates/intelligence-api/src/tasks/model.rs",
+        file: "crates/providers-api/src/gate.rs",
         text: "via != \"OpenCode\"",
         why: "reads a saved answer without the program that carried it",
     },
