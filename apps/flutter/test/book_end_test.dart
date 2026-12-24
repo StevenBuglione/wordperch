@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/domain/page_theme.dart';
 import 'package:wordperch_playground/reader/chapter_end.dart';
 import 'package:wordperch_playground/reader/corners/capsule.dart';
 import 'package:wordperch_playground/reader/finished_book.dart';
@@ -8,6 +10,7 @@ import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
+import 'package:wordperch_playground/ui/notebook/visuals/look.dart';
 
 import 'support/phone_tour.dart';
 
@@ -176,6 +179,46 @@ void main() {
       expect(find.text('The End').hitTestable(), findsOneWidget);
       expect(calls.asked, asked + 1);
       expect(find.byType(FinishedBook), findsNothing);
+    });
+  });
+
+  testWidgets('Finish the book wears each page theme, light and dark', (
+    tester,
+  ) async {
+    await read(tester, 'slide', (tour, r, calls) async {
+      await r.load(r.edition.chapters.length - 1, 0);
+      await tour.settle(60);
+      r.seek(r.pages.current!.page(r.text.length).start);
+      await tour.settle(60);
+      await tap(tour, ahead);
+      final name = find.text('Finish the book').hitTestable();
+      final fills = <Color>{};
+      for (final theme in PageTheme.values) {
+        for (final light in [true, false]) {
+          r.restyle((look) {
+            look
+              ..chooseTheme(theme)
+              ..chooseShade(light ? PageShade.light : PageShade.dark);
+          });
+          await tour.settle(60);
+          final colors = theme.colors(light: light);
+          final paper = Color(0xff000000 | colors.paper);
+          final ink = Color(0xff000000 | colors.ink);
+          final box = tester.widget<Container>(
+            find.ancestor(of: name, matching: find.byType(Container)).first,
+          );
+          final fill = (box.decoration! as BoxDecoration).color!;
+          final where = '${theme.name}, light: $light';
+          expect(
+            fill,
+            Color.alphaBlend(ink.withValues(alpha: .1), paper),
+            reason: where,
+          );
+          expect(contrastOf(ink, fill), greaterThan(4.5), reason: where);
+          fills.add(fill);
+        }
+      }
+      expect(fills, hasLength(12));
     });
   });
 }

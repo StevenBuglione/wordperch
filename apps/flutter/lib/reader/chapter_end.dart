@@ -110,15 +110,42 @@ class _ChapterEnd extends State<ChapterEnd> {
           ),
         ),
         gap(16),
-        action(
-          context.words.readerFinishBook,
-          null,
-          _finishBook,
-          primary: true,
-        ),
+        _finishButton(context),
       ],
     ),
   );
+
+  Widget _finishButton(BuildContext context) {
+    final name = context.words.readerFinishBook;
+    final (:background, :ink) = PageTone.of(widget.reader).palette(context);
+    final outlined = MediaQuery.highContrastOf(context);
+    return Press(
+      name,
+      _finishBook,
+      feel: true,
+      Container(
+        constraints: const BoxConstraints(minHeight: UiSize.action),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+        decoration: pane(
+          fill: Color.alphaBlend(ink.withValues(alpha: .1), background),
+          line: outlined ? ink : null,
+        ),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: text(
+            name,
+            16,
+            color: ink,
+            weight: FontWeight.w500,
+            phone: PhoneText.body,
+            align: TextAlign.center,
+            lines: 2,
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
