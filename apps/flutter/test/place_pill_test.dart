@@ -12,6 +12,7 @@ import 'package:wordperch_playground/reader/corners/room.dart';
 import 'package:wordperch_playground/reader/corners/view_button.dart';
 import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/held_card.dart';
+import 'package:wordperch_playground/reader/held_title.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
@@ -139,6 +140,50 @@ void main() {
       await tour.settle(20);
       expect(find.byType(HeldCard), findsNothing);
       expect(find.byType(ReadingPage).hitTestable(), findsOneWidget);
+    });
+  });
+
+  for (final (chapter, said) in [
+    (null, [r'^\d+% read · \d+ min left in chapter$', r'left in the book$']),
+    ('last', [r'^\d+% read$', r'left in the book$']),
+  ]) {
+    testWidgets('The card says each time once, in the ${chapter ?? 'first'} '
+        'chapter', (tester) async {
+      await _reading(tester, (tour) async {
+        final r = tester.widget<PlacePill>(_pill).r;
+        if (chapter != null) {
+          await tester.runAsync<void>(() => r.load(r.sections.length - 1, 0));
+          await tour.settle(40);
+        }
+        await tester.longPress(_pill);
+        await tour.settle(20);
+        final told = [
+          for (final line in tester.widgetList<Text>(
+            find.descendant(
+              of: find.byType(HeldTitle),
+              matching: find.byType(Text),
+            ),
+          ))
+            line.data ?? '',
+        ];
+        expect(told.sublist(told.length - 2), [
+          for (final line in said) matches(line),
+        ]);
+      });
+    });
+  }
+
+  testWidgets('At large text the share and the time have their own lines', (
+    tester,
+  ) async {
+    await _reading(tester, textScale: 1.7, (tour) async {
+      await tester.longPress(_pill);
+      await tour.settle(20);
+      expect(find.textContaining(RegExp(r'^\d+% read$')), findsOneWidget);
+      expect(
+        find.textContaining(RegExp(r'^\d+ min left in chapter$')),
+        findsOneWidget,
+      );
     });
   });
 
