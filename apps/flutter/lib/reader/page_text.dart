@@ -1,3 +1,5 @@
+import 'dart:ui' show BoxHeightStyle;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -157,6 +159,7 @@ class PageText extends StatelessWidget {
           : null,
       style: layout.style,
       strutStyle: PageLayout.drawnLines,
+      selectionHeightStyle: BoxHeightStyle.max,
       cursorWidth: 0,
       textAlign: layout.alignment,
       onTap: held?.tapped,
