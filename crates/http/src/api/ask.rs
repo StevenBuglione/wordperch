@@ -11,9 +11,9 @@ use wordperch_intelligence_api::assistant::models::{Chat, Choice as _, ModelsCal
 use wordperch_intelligence_api::assistant::offer::Offer;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
+use wordperch_intelligence_api::providers::routes::AccountRoute as _;
 use wordperch_intelligence_api::tasks::store::{Start, Tasks as _};
 use wordperch_intelligence_api::threads::Question;
-use wordperch_providers_api::routes::AccountRoute as _;
 
 use axum::extract::Request;
 use axum::http::Method;

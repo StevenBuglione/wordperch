@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::thread::{Context, Scope};
-use super::{ReasoningSource, ReasoningState, Role, Sent, TaskProvider, ToolCall, ToolState};
+use super::{ReasoningSource, ReasoningState, Role, Sent, TaskProvider, ToolState};
 use crate::tasks::wire::{Mode, Obj, Wire, strings};
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -40,22 +40,44 @@ impl Wire for Action {
     }
 }
 
-fn called(call: &ToolCall, object: Obj) -> Obj {
-    object
-        .put("callId", call.call_id.as_str())
-        .put("tool", call.tool.as_str())
-        .put("label", call.label.as_str())
-        .def("input", call.input.as_str(), call.input.is_empty())
-        .def("state", call.state, call.state == ToolState::Running)
-        .opt("result", call.result.as_deref())
-        .opt("count", call.count)
-        .opt("chars", call.chars)
-        .opt("seconds", call.seconds)
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolCall {
+    pub call_id: String,
+    pub tool: String,
+    pub label: String,
+    #[serde(default)]
+    pub input: String,
+    #[serde(default)]
+    pub state: ToolState,
+    #[serde(default)]
+    pub result: Option<String>,
+    #[serde(default)]
+    pub count: Option<i32>,
+    #[serde(default)]
+    pub chars: Option<i32>,
+    #[serde(default)]
+    pub seconds: Option<i32>,
+}
+
+impl ToolCall {
+    fn fields(&self, object: Obj) -> Obj {
+        object
+            .put("callId", self.call_id.as_str())
+            .put("tool", self.tool.as_str())
+            .put("label", self.label.as_str())
+            .def("input", self.input.as_str(), self.input.is_empty())
+            .def("state", self.state, self.state == ToolState::Running)
+            .opt("result", self.result.as_deref())
+            .opt("count", self.count)
+            .opt("chars", self.chars)
+            .opt("seconds", self.seconds)
+    }
 }
 
 impl Wire for ToolCall {
     fn wire(&self, mode: Mode) -> Value {
-        called(self, Obj::new(mode)).done()
+        self.fields(Obj::new(mode)).done()
     }
 }
 
@@ -202,7 +224,7 @@ impl Wire for Part {
                 .def("source", *source, *source == ReasoningSource::Raw)
                 .opt("startedAt", *started_at)
                 .done(),
-            Self::ToolCall(call) => called(call, Obj::typed(mode, "tool_call")).done(),
+            Self::ToolCall(call) => call.fields(Obj::typed(mode, "tool_call")).done(),
         }
     }
 }

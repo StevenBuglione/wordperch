@@ -1,3 +1,6 @@
+use std::future::Future;
+use std::pin::Pin;
+
 use serde_json::Value;
 use wordperch_core::utf16;
 
@@ -12,7 +15,8 @@ pub use wordperch_intelligence_api::catalog::open_router_account;
 pub use wordperch_intelligence_api::catalog::shown;
 pub use wordperch_intelligence_api::catalog::{Favorites, Model, ModelOption};
 pub use wordperch_intelligence_api::catalog::{Inputs, Models};
-pub use wordperch_providers_api::catalog::Fetch;
+
+pub type Fetch = Box<dyn Fn() -> Pin<Box<dyn Future<Output = Option<String>> + Send>> + Send + Sync>;
 
 pub struct OpenRouterList {
     fetch: Fetch,

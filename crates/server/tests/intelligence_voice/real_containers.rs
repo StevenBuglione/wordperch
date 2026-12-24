@@ -9,8 +9,8 @@ use wordperch_agents::runtime::{AgentRuntime, ImageBuild, Installation};
 use wordperch_agents::sandbox::{Network, Role, Run};
 use wordperch_agents::service::Engines;
 use wordperch_agents::tar::TarEntry;
+use wordperch_intelligence::providers::codex::{BINARY, CodexContainers, Home, PROVIDER};
 use wordperch_intelligence::voice::session::Limits;
-use wordperch_providers::codex::{BINARY, CodexContainers, Home, PROVIDER};
 use wordperch_testkit::engine::FakeEngine;
 use wordperch_voice_api::VoiceAgent as _;
 

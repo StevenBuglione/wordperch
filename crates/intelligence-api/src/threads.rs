@@ -90,7 +90,7 @@ pub struct Spoken {
     pub depends: Option<crate::spaces::Mark>,
 }
 
-pub use wordperch_providers_api::routes::ACCOUNT_PREFIX;
+pub const ACCOUNT_PREFIX: &str = "account:";
 
 pub const ANSWERED: [&str; 3] = ["ask", "explain", "words"];
 

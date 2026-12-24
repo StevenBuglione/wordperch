@@ -3,11 +3,11 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::vault::Vault as _;
+use wordperch_intelligence_api::providers::accounts::Accounts as _;
+use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
 use wordperch_plugins_api::host::Host as _;
 use wordperch_plugins_api::market::Market as _;
 use wordperch_plugins_api::registry::Registries as _;
-use wordperch_providers_api::accounts::Accounts as _;
-use wordperch_providers_api::readers::ReaderProviders as _;
 use wordperch_store::now;
 
 use super::items::Programs;

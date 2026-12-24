@@ -1,9 +1,9 @@
 use std::sync::atomic::AtomicBool;
 
 use wordperch_harness_api::{EarlierMessage, Speaker};
+use wordperch_intelligence_api::providers::task::Aloud;
 use wordperch_intelligence_api::tasks::model::ModelChoice;
 use wordperch_intelligence_api::voice::session::Question;
-use wordperch_providers_api::task::Aloud;
 use wordperch_voice_api::{Asked, LiveTool, LiveTools, Unmet};
 
 use super::*;

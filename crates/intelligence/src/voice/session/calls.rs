@@ -3,9 +3,9 @@ use std::time::Duration;
 
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
+use wordperch_intelligence_api::providers::BoxFuture;
 use wordperch_intelligence_api::voice::acts::{Answer, Call, Hands, Source};
 use wordperch_library_api::notes::Notes as _;
-use wordperch_providers_api::BoxFuture;
 use wordperch_store::Error;
 
 use super::acting::{Acting, Request, Wish};

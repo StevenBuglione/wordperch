@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use wordperch_store::{Error, Result};
 
-use super::{Held, Outcome, Provider, Reply, Request};
+use super::{Outcome, Provider, Receipt, Reply, Request};
 use crate::tasks::model::ToolCall;
 
 #[derive(Debug, Clone)]
@@ -53,7 +53,7 @@ impl Scripted {
     async fn play(
         &self,
         request: &Request,
-        receipt: &dyn Held<wordperch_store::Sqlite, crate::Intelligence>,
+        receipt: &dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
     ) -> Result<Reply> {
         self.asked
             .lock()
@@ -94,7 +94,7 @@ impl Provider for Scripted {
         &'a self,
         _reader: &'a str,
         request: &'a Request,
-        receipt: &'a dyn Held<wordperch_store::Sqlite, crate::Intelligence>,
+        receipt: &'a dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
     ) -> Pin<Box<dyn Future<Output = Result<Reply>> + Send + 'a>> {
         Box::pin(self.play(request, receipt))
     }

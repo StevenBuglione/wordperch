@@ -1,6 +1,6 @@
 use axum::http::Method;
 use serde_json::{Value, json};
-use wordperch_providers_api::turns::{Turn, Turns as _};
+use wordperch_intelligence_api::providers::turns::{Turn, Turns as _};
 
 use super::super::super::super::ai_turns::Desk;
 use super::script::{Step, keep, say};

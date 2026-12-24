@@ -3,17 +3,17 @@ use crate::config::Config;
 use crate::gate::Account;
 use crate::gate::Call;
 use crate::gate::Gated;
+use crate::providers::task;
+use crate::providers::task::Draft;
+use crate::providers::task::StudyItem;
+use crate::providers::task::StudySpec;
+use crate::providers::task::TaskRequest;
 use crate::rules::ask::StudySource;
 use crate::rules::study::StudyDraft;
 use crate::rules::study::StudyLine;
 use crate::rules::study::StudyRequest;
 use std::future::Future;
 use wordperch_core::db::Db;
-use wordperch_providers_api::task;
-use wordperch_providers_api::task::Draft;
-use wordperch_providers_api::task::StudyItem;
-use wordperch_providers_api::task::StudySpec;
-use wordperch_providers_api::task::TaskRequest;
 
 pub fn task_request(reader: &str, request: &StudyRequest, sources: &[StudySource], weak: &[String]) -> TaskRequest {
     let mut task = TaskRequest::new(reader, &request.mode, sources.iter().map(|s| s.quote.clone()).collect());
@@ -52,7 +52,7 @@ pub fn lines(items: Vec<StudyItem>) -> StudyDraft {
 pub trait ModelCalls<D: Db, I: Hosts<D>> {
     fn written<C: Config<D>>(
         gated: &Gated<'_, D, I>,
-        account: &dyn Account<D>,
+        account: &dyn Account<D, I>,
         call: Call,
         task: TaskRequest,
     ) -> impl Future<Output = Result<StudyDraft, D::Failure>> + Send;

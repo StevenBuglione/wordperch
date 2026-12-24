@@ -3,9 +3,9 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use wordperch_intelligence_api::assistant::asking::AskingCalls as _;
+use wordperch_intelligence_api::providers::accounts::Accounts as _;
+use wordperch_intelligence_api::providers::routes::AccountRoute as _;
 use wordperch_intelligence_api::threads::Threads as _;
-use wordperch_providers_api::accounts::Accounts as _;
-use wordperch_providers_api::routes::AccountRoute as _;
 
 use rusqlite::Connection;
 use wordperch_intelligence_api::rules::scope::Scope;

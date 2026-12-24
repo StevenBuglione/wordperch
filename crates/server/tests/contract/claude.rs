@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use wordperch_providers::claude::{self, ClaudeProvider, Times};
+use wordperch_intelligence::providers::claude::{self, ClaudeProvider, Times};
 use wordperch_testkit::engine::{Program, Reaction, Transcript};
 use wordperch_testkit::provider::adapter::Adapter;
 use wordperch_testkit::provider::{

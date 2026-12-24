@@ -1,8 +1,6 @@
 use wordperch_core::utf16;
 
-use super::{MAX_CALLS, MAX_REASONING, MAX_TRAILS};
-use wordperch_providers_api::turns::short;
-
+use super::{MAX_CALLS, MAX_REASONING, MAX_TRAILS, one_line};
 use crate::tasks::model::{Part, ReasoningSource, ReasoningState, ToolCall, ToolState};
 
 #[derive(Debug, Default)]
@@ -31,6 +29,15 @@ const UNFINISHED: &str = "Not finished";
 
 fn seconds(from: i64, to: i64) -> i32 {
     i32::try_from((to - from + 500) / 1000).unwrap_or(i32::MAX)
+}
+
+pub(crate) fn short(call: ToolCall) -> ToolCall {
+    ToolCall {
+        label: one_line(&call.label, 120),
+        input: one_line(&call.input, 160),
+        result: call.result.as_deref().map(|r| one_line(r, 160)),
+        ..call
+    }
 }
 
 impl Trail {

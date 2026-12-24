@@ -38,8 +38,8 @@ handle: func(input: input) -> list<output>;
 | --- | --- |
 | Types the server uses | [`crates/harness-api`](../../../crates/harness-api) |
 | Loading and limiting a translator | [`crates/plugins/src/harness.rs`](../../../crates/plugins/src/harness.rs) |
-| Running a session, and the checks on each line | [`crates/providers/src/harness.rs`](../../../crates/providers/src/harness.rs) |
-| Programs from any plugin | [`crates/providers/src/plugged.rs`](../../../crates/providers/src/plugged.rs) |
+| Running a session, and the checks on each line | [`crates/intelligence/src/harness.rs`](../../../crates/intelligence/src/harness.rs) |
+| Programs from any plugin | [`crates/intelligence/src/providers/plugged.rs`](../../../crates/intelligence/src/providers/plugged.rs) |
 | SDK, its contract tests and the shared Agent Client Protocol translator | [`plugins/sdk/harness`](../../../plugins/sdk/harness) |
 | WordPerch's own translators | [`plugins/harnesses`](../../../plugins/harnesses) |
 
@@ -271,7 +271,7 @@ OpenCode's sign-in is an OpenRouter key or OAuth, which WordPerch handles withou
 - **Claude's refreshed sign-in** is written back by a launcher WordPerch wraps around the program.
 - **Failure codes for the three existing providers**, such as `claude_signed_out`, stay in the public API because
   released apps know them. They are made in one place,
-  [`providers/codes.rs`](../../../crates/providers-api/src/codes.rs). Any other program gets a general code.
+  [`providers/codes.rs`](../../../crates/intelligence-api/src/providers/codes.rs). Any other program gets a general code.
 - **The switches for the three existing providers** keep their names in the settings API for the same reason.
 
 ### Limits

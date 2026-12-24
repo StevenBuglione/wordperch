@@ -49,9 +49,9 @@ mod world;
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use wordperch_intelligence::providers::codex;
 use wordperch_intelligence::voice::session::Limits;
 use wordperch_intelligence::voice::{self, Incoming, Outgoing};
-use wordperch_providers::codex;
 use wordperch_server::Domains;
 use wordperch_voice_api::checks;
 
@@ -281,11 +281,7 @@ async fn a_signed_out_or_other_account_is_refused_before_anything_is_sent() {
 #[tokio::test]
 async fn only_the_operator_with_the_voice_on_may_talk() {
     let world = world().await;
-    let settings = wordperch_providers::settings::Settings::of::<wordperch_intelligence::Intelligence>();
-    let refusal = |reader: &str| {
-        let read = |db: &rusqlite::Connection| codex::voice_refusal(settings, db, reader);
-        world.store.read(read).unwrap()
-    };
+    let refusal = |reader: &str| world.store.read(|db| codex::voice_refusal(db, reader)).unwrap();
     assert_eq!(refusal("ann"), None);
     assert_eq!(refusal("bob").map(|r| r.code), Some("codex_operator_only"));
     run(

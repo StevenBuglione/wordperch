@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+use wordperch_intelligence::providers::AccountProvider as _;
 use wordperch_intelligence::voice::session::Limits;
-use wordperch_providers::AccountProvider as _;
 use wordperch_testkit::engine::Transcript;
 use wordperch_voice_api::VoiceAgent;
 

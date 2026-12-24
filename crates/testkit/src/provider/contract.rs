@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use regex::Regex;
 use wordperch_core::utf16;
-use wordperch_providers_api::task::StudySpec;
+use wordperch_intelligence_api::providers::task::StudySpec;
 
 use super::{
     AccountStatus, BoxFuture, Failure, Outcome, Problem, SecretWatch, SignInMethod, Steer, Subject, TaskRequest,

@@ -2,8 +2,8 @@ use wordperch_core::utf16;
 
 use super::conversation::message_text;
 use super::scope::Scope;
+use crate::providers::task::Turn;
 use crate::tasks::model::{Message, Role};
-use wordperch_providers_api::task::Turn;
 
 pub const ROOM: usize = 64_000;
 pub const LONGEST: usize = 12_000;

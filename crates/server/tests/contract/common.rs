@@ -9,7 +9,7 @@ use wordperch_agents::images::ImageFacts;
 use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
-use wordperch_providers::hosting::Hosting;
+use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_testkit::engine::FakeEngine;
 use wordperch_testkit::provider::{Disclosure, HarnessRecipe, LaunchMode, SignInMethod, TaskCapability};
 
@@ -63,7 +63,7 @@ impl Bench {
             signed: None,
         };
         Hosting {
-            desk: wordperch_providers::desk::Desk::at(
+            desk: wordperch_intelligence::providers::desk::Desk::at(
                 wordperch_testkit::turns::ADDRESS,
                 wordperch_testkit::turns::OneTurn::shared(),
             ),

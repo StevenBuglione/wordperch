@@ -1,4 +1,5 @@
 use crate::assistant::models::Choice;
+use crate::providers::routes::AccountRoute;
 use crate::rules::ask::AskAnswer;
 use crate::rules::ask::Draft as AskDraft;
 use crate::rules::ask::Pending;
@@ -8,12 +9,11 @@ use crate::tasks::model::TaskProvider;
 use rusqlite::Connection;
 use std::sync::Arc;
 use wordperch_intelligence_api::assistant::models::{Chat, Runner};
-use wordperch_providers_api::Hosts;
-use wordperch_store::{Result, Sqlite};
+use wordperch_store::Result;
 
-impl<P: Hosts<Sqlite>> wordperch_intelligence_api::assistant::models::Choice<Sqlite, P> for Choice<P> {
+impl wordperch_intelligence_api::assistant::models::Choice<wordperch_store::Sqlite, crate::Intelligence> for Choice {
     #[inline]
-    fn route(&self) -> &Arc<P::AccountRoute> {
+    fn route(&self) -> &Arc<AccountRoute> {
         &self.route
     }
     #[inline]
@@ -42,14 +42,12 @@ impl<P: Hosts<Sqlite>> wordperch_intelligence_api::assistant::models::Choice<Sql
     }
 }
 
-impl<P: Hosts<Sqlite>> wordperch_intelligence_api::assistant::models::ModelsCalls<Sqlite, crate::Intelligence, P>
+impl wordperch_intelligence_api::assistant::models::ModelsCalls<wordperch_store::Sqlite, crate::Intelligence>
     for crate::Intelligence
 {
-    type Choice = Choice<P>;
-
-    fn run_answer<C: wordperch_intelligence_api::config::Config<Sqlite>>(
-        runner: &Runner<'_, Sqlite, crate::Intelligence>,
-        choice: &Choice<P>,
+    fn run_answer<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        runner: &Runner<'_, wordperch_store::Sqlite, crate::Intelligence>,
+        choice: &Choice,
         task: &str,
         brief: &crate::rules::ask::Brief,
         subject: Option<&str>,
@@ -60,11 +58,11 @@ impl<P: Hosts<Sqlite>> wordperch_intelligence_api::assistant::models::ModelsCall
             reader: runner.reader,
             book: runner.book,
         };
-        async move { local.answer::<C, P>(choice, task, brief, subject, operation).await }
+        async move { local.answer::<C>(choice, task, brief, subject, operation).await }
     }
-    fn run_chat<C: wordperch_intelligence_api::config::Config<Sqlite>>(
-        runner: &Runner<'_, Sqlite, crate::Intelligence>,
-        choice: &Choice<P>,
+    fn run_chat<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        runner: &Runner<'_, wordperch_store::Sqlite, crate::Intelligence>,
+        choice: &Choice,
         chat: Chat,
         operation: Option<&str>,
     ) -> impl Future<Output = Result<Prose>> + Send {
@@ -73,11 +71,11 @@ impl<P: Hosts<Sqlite>> wordperch_intelligence_api::assistant::models::ModelsCall
             reader: runner.reader,
             book: runner.book,
         };
-        async move { local.chat::<C, P>(choice, chat, operation).await }
+        async move { local.chat::<C>(choice, chat, operation).await }
     }
-    fn run_word<C: wordperch_intelligence_api::config::Config<Sqlite>>(
-        runner: &Runner<'_, Sqlite, crate::Intelligence>,
-        choice: &Choice<P>,
+    fn run_word<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        runner: &Runner<'_, wordperch_store::Sqlite, crate::Intelligence>,
+        choice: &Choice,
         word: &str,
         sentence: &str,
         language: Option<&str>,
@@ -88,7 +86,7 @@ impl<P: Hosts<Sqlite>> wordperch_intelligence_api::assistant::models::ModelsCall
             reader: runner.reader,
             book: runner.book,
         };
-        async move { local.word::<C, P>(choice, word, sentence, language, operation).await }
+        async move { local.word::<C>(choice, word, sentence, language, operation).await }
     }
     #[inline]
     fn finish(pending: Pending, drafted: Result<AskDraft>, strict: bool) -> Result<AskAnswer> {
@@ -106,7 +104,7 @@ impl<P: Hosts<Sqlite>> wordperch_intelligence_api::assistant::models::ModelsCall
         crate::assistant::models::prose(pending, written)
     }
     #[inline]
-    fn recheck(db: &Connection, reader: &str, book: Option<&str>, choice: Option<&Choice<P>>) -> Result<()> {
+    fn recheck(db: &Connection, reader: &str, book: Option<&str>, choice: Option<&Choice>) -> Result<()> {
         crate::assistant::models::recheck(db, reader, book, choice)
     }
     #[inline]
@@ -116,8 +114,8 @@ impl<P: Hosts<Sqlite>> wordperch_intelligence_api::assistant::models::ModelsCall
         book: Option<&str>,
         task: &str,
         requested: Option<&str>,
-        routes: &[Arc<P::AccountRoute>],
-    ) -> Result<Option<Choice<P>>> {
+        routes: &[Arc<AccountRoute>],
+    ) -> Result<Option<Choice>> {
         crate::assistant::models::resolve(db, reader, book, task, requested, routes)
     }
 }

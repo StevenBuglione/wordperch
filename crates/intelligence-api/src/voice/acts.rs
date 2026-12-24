@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
 
-use wordperch_providers_api::BoxFuture;
+use crate::providers::BoxFuture;
 
 pub const MOST_PASSAGES: u32 = 50;
 pub const MOST_WORDS: i32 = 4_000;

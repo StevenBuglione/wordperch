@@ -56,9 +56,9 @@ pub(crate) const OP: &str = "5eedd100-0000-4000-8000-0000000000a1";
 
 pub(crate) fn entry(
     id: &'static str,
-    connections: wordperch_providers::readers::ReaderProviders,
-) -> wordperch_providers::accounts::Entry {
-    wordperch_providers::accounts::Entry {
+    connections: wordperch_intelligence::providers::readers::ReaderProviders,
+) -> wordperch_intelligence::providers::accounts::Entry {
+    wordperch_intelligence::providers::accounts::Entry {
         id: id.into(),
         label: "Synthetic".into(),
         domain: "example.invalid".into(),
@@ -73,7 +73,7 @@ pub(crate) fn entry(
 }
 
 pub(crate) fn call(
-    route: &wordperch_providers::routes::AccountRoute,
+    route: &wordperch_intelligence::providers::routes::AccountRoute,
     task: &str,
     preferences: i64,
 ) -> wordperch_intelligence::gate::Call {
@@ -106,16 +106,20 @@ pub(crate) fn receipt(store: &Store) -> Option<String> {
         .unwrap()
 }
 
-pub(crate) fn study_explain(passages: &[&str]) -> wordperch_providers::TaskRequest {
-    wordperch_providers::TaskRequest {
-        study: Some(wordperch_providers::task::StudySpec {
+pub(crate) fn study_explain(passages: &[&str]) -> wordperch_intelligence::providers::TaskRequest {
+    wordperch_intelligence::providers::TaskRequest {
+        study: Some(wordperch_intelligence::providers::task::StudySpec {
             mode: "explain".into(),
             count: 1,
             lens: None,
             depth: None,
             focus: vec![],
         }),
-        ..wordperch_providers::TaskRequest::new("ann", "explain", passages.iter().map(|p| (*p).to_owned()).collect())
+        ..wordperch_intelligence::providers::TaskRequest::new(
+            "ann",
+            "explain",
+            passages.iter().map(|p| (*p).to_owned()).collect(),
+        )
     }
 }
 

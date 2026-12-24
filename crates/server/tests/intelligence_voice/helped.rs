@@ -4,8 +4,8 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot};
 use wordperch_harness_api::{Conversation, EarlierMessage, Input, Output, Speaker};
+use wordperch_intelligence_api::providers::BoxFuture;
 use wordperch_intelligence_api::voice::session::{Backing, Outgoing, Question};
-use wordperch_providers_api::BoxFuture;
 use wordperch_testkit::voice::{KEY, VoiceServer};
 use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
 

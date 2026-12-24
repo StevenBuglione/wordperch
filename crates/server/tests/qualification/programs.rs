@@ -6,12 +6,12 @@ use serde_json::{Value, json};
 use wordperch_agents::host::{Env, Hosting as ImageHosting, bundled_prepare_image};
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::updates::HarnessPlan;
-use wordperch_providers::claude::{self, ClaudeProvider};
-use wordperch_providers::codex::{self, CodexProvider};
-use wordperch_providers::hosting::Hosting;
-use wordperch_providers::opencode::{self, OpenCodeProvider};
-use wordperch_providers::router::{Decimal, OpenRouter, Reconciliation, Retention, RouterRoute};
-use wordperch_providers_api::AccountProvider;
+use wordperch_intelligence::providers::claude::{self, ClaudeProvider};
+use wordperch_intelligence::providers::codex::{self, CodexProvider};
+use wordperch_intelligence::providers::hosting::Hosting;
+use wordperch_intelligence::providers::opencode::{self, OpenCodeProvider};
+use wordperch_intelligence::providers::router::{Decimal, OpenRouter, Reconciliation, Retention, RouterRoute};
+use wordperch_intelligence_api::providers::AccountProvider;
 
 use super::vendor::Vendor;
 use crate::contract;

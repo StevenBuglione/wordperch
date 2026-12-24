@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use regex::Regex;
 use serde_json::{Value, json};
-use wordperch_providers::opencode::OpenCodeProvider;
-use wordperch_providers::router::{Decimal, OpenRouter, Reconciliation, Retention, RouterRoute};
+use wordperch_intelligence::providers::opencode::OpenCodeProvider;
+use wordperch_intelligence::providers::router::{Decimal, OpenRouter, Reconciliation, Retention, RouterRoute};
 use wordperch_testkit::engine::{Program, Reaction, Transcript};
 use wordperch_testkit::provider::adapter::Adapter;
 use wordperch_testkit::provider::{

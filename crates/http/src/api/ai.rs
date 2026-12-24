@@ -9,10 +9,10 @@ use std::time::Duration;
 use wordperch_accounts_api::household::Household as _;
 use wordperch_intelligence_api::catalog::{Favorites, OpenRouterList as _};
 use wordperch_intelligence_api::preferences::PreferencesCalls as _;
+use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
+use wordperch_intelligence_api::providers::routes::AccountRoute as _;
 use wordperch_intelligence_api::tasks::store::{StoreCalls as _, Subscription as _, Tasks as _};
 use wordperch_intelligence_api::threads::{ReaderAccounts as _, Threads as _, ThreadsCalls as _};
-use wordperch_providers_api::readers::ReaderProviders as _;
-use wordperch_providers_api::routes::AccountRoute as _;
 
 use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, id_in, token, trusted, untrusted};
@@ -27,9 +27,9 @@ use space::{correct_route, forget_all_route, forget_route, space_route};
 use threads::{change_route, create_route, delete_route, send_route, stop_route, thread_route, threads_route};
 use tokio::io::AsyncWriteExt as _;
 use wordperch_intelligence_api::catalog;
+use wordperch_intelligence_api::providers::AccountStatus;
 use wordperch_intelligence_api::tasks::model::Event;
 use wordperch_intelligence_api::tasks::wire::{self, Mode, Wire};
-use wordperch_providers_api::AccountStatus;
 use wordperch_store::Error;
 
 const PING: Duration = Duration::from_secs(25);

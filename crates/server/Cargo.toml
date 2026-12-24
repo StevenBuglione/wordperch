@@ -45,8 +45,6 @@ wordperch-music = { path = "../music" }
 wordperch-speech = { path = "../speech" }
 wordperch-store = { path = "../store" }
 zeroize = "1.9"
-wordperch-providers-api = { path = "../providers-api" }
-wordperch-providers = { path = "../providers" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
 wordperch-signals = { path = "../signals" }

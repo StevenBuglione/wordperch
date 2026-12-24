@@ -110,7 +110,7 @@ async fn agents(home: &Home, vendor: &Vendor, engine: &FakeEngine, plugins: Host
     let listed = Arc::clone(&harnesses);
     let supplying = move || {
         let recipe = |one: &Arc<Supplied>| {
-            let recipe = wordperch_providers::plugged::recipe(one, Addresses::LoopbackForTests);
+            let recipe = wordperch_intelligence::providers::plugged::recipe(one, Addresses::LoopbackForTests);
             Arc::new(recipe.unwrap())
         };
         listed.supplied().iter().map(recipe).collect()

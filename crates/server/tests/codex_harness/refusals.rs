@@ -1,6 +1,6 @@
 use wordperch_intelligence::gate::{self, Gated};
+use wordperch_intelligence::providers::routes;
 use wordperch_intelligence::tasks::store::Tasks;
-use wordperch_providers::routes;
 
 use super::super::support::why::{everyday_turn, why};
 use super::super::*;

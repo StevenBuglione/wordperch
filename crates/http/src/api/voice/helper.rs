@@ -4,15 +4,15 @@ use std::sync::{Arc, Weak};
 use rusqlite::Connection;
 use wordperch_harness_api::{EarlierMessage, Speaker};
 use wordperch_intelligence_api::assistant::models::Choice as _;
+use wordperch_intelligence_api::providers::BoxFuture;
+use wordperch_intelligence_api::providers::routes::AccountRoute as _;
+use wordperch_intelligence_api::providers::task::Turn;
 use wordperch_intelligence_api::rules::history::{History, recalled};
 use wordperch_intelligence_api::spaces::SpacesCalls as _;
 use wordperch_intelligence_api::tasks::model::ModelChoice;
 use wordperch_intelligence_api::tasks::store::Tasks as _;
 use wordperch_intelligence_api::threads::ThreadsCalls as _;
 use wordperch_intelligence_api::voice::session::{Backing, Question};
-use wordperch_providers_api::BoxFuture;
-use wordperch_providers_api::routes::AccountRoute as _;
-use wordperch_providers_api::task::Turn;
 use wordperch_store::Error;
 
 use crate::Services;

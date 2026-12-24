@@ -1,0 +1,80 @@
+use std::sync::{Arc, PoisonError};
+
+use wordperch_harness_api::Supplied;
+use wordperch_intelligence_api::providers::accounts::OwnerVoice;
+use wordperch_store::{Error, Result, now};
+use wordperch_voice_api::VoiceAgent;
+
+use super::Accounts;
+use crate::providers::agreements;
+use crate::providers::plugged::voice::{OWNER_ONLY, disclosure, holder, kept_as};
+use crate::settings;
+
+impl Accounts {
+    pub async fn voices(&self) -> Vec<Arc<dyn VoiceAgent>> {
+        let mut voices: Vec<Arc<dyn VoiceAgent>> = Vec::new();
+        if let Some(provider) = self.voice() {
+            voices.push(Arc::new(provider.voice().await));
+        }
+        drop(self.plugged());
+        let held = self.plugged.lock().unwrap_or_else(PoisonError::into_inner);
+        let store = &self.wiring.store;
+        let talking = held.iter().filter_map(|(_, (_, provider))| provider.voice(store));
+        voices.extend(talking.map(|voice| -> Arc<dyn VoiceAgent> { Arc::new(voice) }));
+        voices
+    }
+
+    fn owner_only(&self) -> Vec<Arc<Supplied>> {
+        let supplied = self.wiring.hosting.harnesses.supplied().into_iter();
+        supplied.filter(|one| disclosure(one).is_some()).collect()
+    }
+
+    pub fn owner_voices(&self) -> Result<Vec<OwnerVoice>> {
+        self.wiring.store.read(|db| {
+            let listed = self.owner_only().into_iter().filter_map(|supplied| {
+                let shown = disclosure(&supplied)?;
+                let reason = supplied.voice.as_ref()?.owner_only.as_ref()?.reason.clone();
+                let reader = holder(db, &supplied);
+                Some(reader.map(|reader| OwnerVoice {
+                    id: supplied.id.clone(),
+                    name: supplied.supply.name.clone(),
+                    vendor: supplied.supply.vendor.clone(),
+                    reason,
+                    points: shown.points,
+                    version: shown.version,
+                    reader,
+                }))
+            });
+            listed.collect()
+        })
+    }
+
+    pub fn allow_owner_voice(&self, id: &str, reader: &str, agreed: &str) -> Result<()> {
+        let supplied = self.owner_only().into_iter().find(|one| one.id == id);
+        let supplied = supplied.ok_or(Error::Failure("voice_agent_not_found"))?;
+        let shown = disclosure(&supplied).ok_or(Error::Failure("voice_agent_not_found"))?;
+        if shown.version != agreed {
+            return Err(Error::Failure("voice_agreement_changed"));
+        }
+        self.wiring.store.write(|tx| {
+            let owner = match settings::program_voice(tx, id)? {
+                Some(owner) => Some(owner),
+                None => settings::codex_operator(tx)?,
+            };
+            if owner.is_some_and(|owner| owner != reader) {
+                return Err(Error::Failure(OWNER_ONLY));
+            }
+            agreements::agree(tx, reader, &kept_as(id), &shown, false, now())?;
+            settings::set_program_voice(tx, id, Some(reader))
+        })
+    }
+
+    pub fn end_owner_voice(&self, id: &str) -> Result<()> {
+        self.wiring.store.write(|tx| {
+            if let Some(reader) = settings::program_voice(tx, id)? {
+                agreements::forget(tx, &reader, &kept_as(id))?;
+            }
+            settings::set_program_voice(tx, id, None)
+        })
+    }
+}

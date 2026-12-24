@@ -16,14 +16,12 @@ use crate::assistant::{decode, decode_some};
 pub use wordperch_intelligence_api::tasks::store::now_ms;
 pub use wordperch_intelligence_api::tasks::store::{Link, Start};
 
-pub use wordperch_providers_api::turns::one_line;
-
 mod handle;
 mod trail;
 
 pub use handle::Handle;
-pub(crate) use trail::Trail;
 use trail::Trails;
+pub(crate) use trail::{Trail, short};
 
 const MAX_STEPS: usize = 24;
 pub const MAX_TRAILS: usize = 64;
@@ -500,4 +498,29 @@ pub fn summary(sent: &Sent) -> Option<String> {
         .map(|(n, one)| count(n, one))
         .collect();
     (!parts.is_empty()).then(|| format!("Read {}", parts.join(" and ")))
+}
+
+pub fn one_line(text: &str, max: usize) -> String {
+    let mut joined = String::with_capacity(text.len());
+    let mut space = false;
+    for c in text.chars() {
+        if matches!(c, ' ' | '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r') {
+            if !space {
+                joined.push(' ');
+            }
+            space = true;
+        } else {
+            space = false;
+            joined.push(c);
+        }
+    }
+    let joined = utf16::trim(&joined);
+    if utf16::utf16_len(joined) <= max {
+        joined.to_owned()
+    } else {
+        format!(
+            "{}…",
+            utf16::take(joined, max - 1).trim_end_matches(utf16::is_whitespace)
+        )
+    }
 }

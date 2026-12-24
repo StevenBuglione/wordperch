@@ -2,7 +2,7 @@ use std::fmt::Debug;
 use std::sync::Arc;
 
 use wordperch_core::utf16;
-use wordperch_providers_api::task::Citation;
+use wordperch_intelligence_api::providers::task::Citation;
 
 use super::{Accounts, BoxFuture, Declaration, Failure, Modality, ModelInfo, Problem, SecretWatch, Usage};
 

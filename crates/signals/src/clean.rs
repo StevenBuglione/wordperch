@@ -232,7 +232,7 @@ mod tests {
             "the database is locked",
             "error code 503 after 1200 ms",
             "book 3f2504e0-4f89-41d3-9a0c-0305e82c3301",
-            "crates/providers/src/plugged/voice.rs:248",
+            "crates/intelligence/src/providers/plugged/voice.rs:248",
             "It was the best of times, it was the worst of times.",
             "reader_unavailable",
             "claude-opus-5",

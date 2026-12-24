@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
 use wordperch_intelligence_api::preferences::PreferencesCalls as _;
+use wordperch_intelligence_api::providers::AccountStatus;
+use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
+use wordperch_intelligence_api::providers::routes::AccountRoute as _;
 use wordperch_intelligence_api::tasks::model::ModelChoice;
-use wordperch_providers_api::AccountStatus;
-use wordperch_providers_api::readers::ReaderProviders as _;
-use wordperch_providers_api::routes::AccountRoute as _;
 
 use super::super::Api;
 use super::super::account::Stop;

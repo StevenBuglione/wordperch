@@ -28,13 +28,17 @@ use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
 use wordperch_harness_api::AccountState;
-use wordperch_providers::claude::BinaryRefusal::{Missing, NotAFile, Patched, SharedWrite, Unknown, Wrapper};
-use wordperch_providers::claude::{
+use wordperch_intelligence::providers::claude::BinaryRefusal::{
+    Missing, NotAFile, Patched, SharedWrite, Unknown, Wrapper,
+};
+use wordperch_intelligence::providers::claude::{
     self, ClaudeContainers, ClaudeModel, ClaudeProvider, CredentialsReport, Program, Step, Times,
 };
-use wordperch_providers::hosting::Hosting;
-use wordperch_providers::readers::ReaderProviders;
-use wordperch_providers::{AccountProvider, AccountStatus, Disconnection, Draft, Problem, Surface, TaskRequest};
+use wordperch_intelligence::providers::hosting::Hosting;
+use wordperch_intelligence::providers::readers::ReaderProviders;
+use wordperch_intelligence::providers::{
+    AccountProvider, AccountStatus, Disconnection, Draft, Problem, Surface, TaskRequest,
+};
 use wordperch_testkit::engine::{FakeEngine, Transcript};
 
 const PASSAGE: &str = "Elinor walked to the harbour at dawn because the letter asked her to come alone.";
@@ -104,7 +108,7 @@ async fn world() -> World {
     };
     let prepared = prepare.clone();
     let hosting = Hosting {
-        desk: wordperch_providers::desk::Desk::at(
+        desk: wordperch_intelligence::providers::desk::Desk::at(
             wordperch_testkit::turns::ADDRESS,
             wordperch_testkit::turns::OneTurn::shared(),
         ),
@@ -359,10 +363,10 @@ async fn without_an_engine_every_step_is_refused_and_recorded() {
 #[tokio::test]
 async fn a_study_explain_runs_through_the_gate_on_claudes_route() {
     use wordperch_intelligence::gate::{self, Gated};
+    use wordperch_intelligence::providers::routes;
+    use wordperch_intelligence::providers::task::StudyItem;
     use wordperch_intelligence::tasks::model::Status;
     use wordperch_intelligence::tasks::store::Tasks;
-    use wordperch_providers::routes;
-    use wordperch_providers::task::StudyItem;
 
     let world = world().await;
     world.volume("ann").await;

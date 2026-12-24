@@ -3,10 +3,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
+use wordperch_intelligence::Intelligence;
 use wordperch_plugins::Host;
 use wordperch_plugins_api::folders::Lent;
 use wordperch_plugins_api::host::Host as Hosted;
-use wordperch_providers::Providers;
 use wordperch_store::Store;
 use wordperch_testkit::engine::{Program, Reaction, Transcript};
 use wordperch_testkit::voice::{Calls, KEY, VoiceServer, run};
@@ -65,7 +65,7 @@ pub(crate) async fn endpoint(server: &VoiceServer, key: Option<&str>) -> Arc<dyn
         address: format!("ws://{}/v1", server.address()),
         ..Service::default()
     };
-    Providers::connect(&service, key, &format().await).unwrap()
+    Intelligence::connect(&service, key, &format().await).unwrap()
 }
 
 pub(crate) fn host(store: &Arc<Store>, folder: &Path) -> Host {
@@ -143,7 +143,7 @@ mod sample {
         install(&host, &server).await;
         let plugged = host.voices().pop().unwrap();
         Calls {
-            agent: Providers::plugged(plugged),
+            agent: Intelligence::plugged(plugged),
             reader: "ann",
             cut: Arc::new(move || {
                 let _ = (&world, &host);
