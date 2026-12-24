@@ -153,6 +153,7 @@ class _RenderGround extends RenderProxyBox {
             shape.radius * scale,
             presence: shape.presence,
             frost: shape.frost,
+            body: shape.body,
           ),
         );
       }
@@ -256,6 +257,7 @@ class RenderGlass extends RenderProxyBox {
             shape.radius.clamp(0, shape.box.shortestSide / 2),
             presence: shape.presence * presence,
             frost: shape.frost,
+            body: shape.body,
           ),
     ];
   }
@@ -496,9 +498,7 @@ class _GlassPainter {
     BackdropKey? backdrop,
   ) {
     for (final (i, shape) in shapes.indexed) {
-      final tone = GlassTone.largeness(shape.box.shortestSide) > .5
-          ? look.large
-          : look.small;
+      final tone = shape.largeness > .5 ? look.large : look.small;
       final edge = shape.outline(offset);
       GlassShadow.paint(
         context.canvas,
