@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/native/installation.dart';
 import 'package:wordperch_playground/reader/account_enrollment.dart';
+import 'package:wordperch_playground/reader/perch/server_step.dart';
 
 import 'support/first_start.dart';
 import 'support/phone_tour.dart';
@@ -131,8 +132,15 @@ void main() {
       final before = bird();
       await tester.enterText(find.byType(TextField), 'books.example.com');
       await tester.testTextInput.receiveAction(TextInputAction.go);
+      final hint = tester.getTopLeft(find.textContaining('An invitation link'));
       for (var i = 0; i < 60; i++) {
         await start.frames();
+        if (find.textContaining('An invitation link').evaluate().isNotEmpty) {
+          expect(
+            tester.getTopLeft(find.textContaining('An invitation link')).dy,
+            closeTo(hint.dy, 1),
+          );
+        }
         expect(bird(), before, reason: 'frame $i');
         expect(find.byType(CircularProgressIndicator), findsNothing);
       }
@@ -166,6 +174,26 @@ void main() {
       await start.frames(2);
       expect(find.textContaining('An invitation link works too'), findsOne);
     });
+  });
+
+  testWidgets('help says where the address is, at every text size', (
+    tester,
+  ) async {
+    for (final scale in [1.0, 2.0]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await FirstStart.run(tester, screen: const Size(375, 667), (start) async {
+        await tester.ensureVisible(find.text('Where do I find this?'));
+        await tester.tap(find.text('Where do I find this?'));
+        await start.frames(20);
+        expect(find.byType(PerchAddressHelp), findsOneWidget);
+        await tester.ensureVisible(find.textContaining('books.example.com'));
+        await tester.tap(find.bySemanticsLabel('Close').last);
+        await start.frames(20);
+        expect(find.byType(PerchAddressHelp), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   testWidgets('locked storage can be tried again', (tester) async {

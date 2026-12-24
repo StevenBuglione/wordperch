@@ -8,6 +8,7 @@ import 'director.dart';
 import 'fresh_step.dart';
 import 'page.dart';
 import 'pieces.dart';
+import 'server_step.dart';
 
 class PerchGhost extends StatelessWidget {
   const PerchGhost(this.step, this.director, {super.key});
@@ -26,6 +27,7 @@ class PerchGhost extends StatelessWidget {
           ]),
           gap(14),
           PerchButton(w.setupConnecting, null),
+          if (director.scans) ...[gap(10), const PerchScanButton(null)],
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
             child: PerchMessage(w.perchServerHint),

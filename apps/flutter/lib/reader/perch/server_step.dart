@@ -73,15 +73,7 @@ class PerchServerStep extends StatelessWidget {
           ),
           if (scan case final open? when !locked) ...[
             gap(10),
-            PerchButton(
-              w.perchScan,
-              busy ? null : open,
-              main: false,
-              icon: CustomPaint(
-                size: const Size.square(22),
-                painter: PerchScanMark(perchPalette(context).ink),
-              ),
-            ),
+            PerchScanButton(busy ? null : open),
           ],
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
@@ -95,6 +87,21 @@ class PerchServerStep extends StatelessWidget {
       foot: PerchFoot([PerchLink(w.perchWhere, () => _explain(context))]),
     );
   }
+}
+
+class PerchScanButton extends StatelessWidget {
+  const PerchScanButton(this.run, {super.key});
+  final VoidCallback? run;
+  @override
+  Widget build(BuildContext context) => PerchButton(
+    context.words.perchScan,
+    run,
+    main: false,
+    icon: CustomPaint(
+      size: const Size.square(22),
+      painter: PerchScanMark(perchPalette(context).ink),
+    ),
+  );
 }
 
 class PerchScanMark extends CustomPainter {
@@ -152,7 +159,13 @@ Future<void> _explain(BuildContext context) => showReaderSheet<void>(
   backgroundColor: preferenceBackground(context, sheet: true),
   rounded: true,
   timing: SheetMotion.form,
-  builder: (context) {
+  builder: (_) => const PerchAddressHelp(),
+);
+
+class PerchAddressHelp extends StatelessWidget {
+  const PerchAddressHelp({super.key});
+  @override
+  Widget build(BuildContext context) {
     final w = context.words;
     return SafeArea(
       top: false,
@@ -182,5 +195,5 @@ Future<void> _explain(BuildContext context) => showReaderSheet<void>(
         ],
       ),
     );
-  },
-);
+  }
+}

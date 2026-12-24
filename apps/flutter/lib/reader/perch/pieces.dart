@@ -147,7 +147,12 @@ class _PerchFieldState extends State<PerchField> {
         keyboardType: widget.keyboard,
         autofillHints: widget.hints,
         textInputAction: widget.action,
-        scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 140),
+        scrollPadding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          widget.secret ? 88 : 140,
+        ),
         onTap: widget.director.finish,
         onChanged: _typed,
         onSubmitted: widget.submit == null ? null : (_) => widget.submit!(),

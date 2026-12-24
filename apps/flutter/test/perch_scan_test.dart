@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/native/code_scanner.dart';
@@ -40,6 +43,25 @@ void main() {
       expect('${found.destination?.server}', server, reason: text);
       expect(found.destination?.setupCode, setup, reason: text);
       expect(found.destination?.invitation, invitation, reason: text);
+    }
+  });
+
+  test('the links a server prints are read the same way', () {
+    final links = jsonDecode(
+      File('../../tests/fixtures/server-links.json').readAsStringSync(),
+    );
+    for (final link in (links as List).cast<Map<String, Object?>>()) {
+      final text = link['link']! as String;
+      final scanned = scannedCode(text, installations: installations);
+      final typed = enteredDestination(
+        text,
+        tv: false,
+        installations: installations,
+      );
+      expect(scanned.destination, typed, reason: text);
+      expect('${typed.server}', link['server'], reason: text);
+      expect(typed.setupCode, link['setupCode'], reason: text);
+      expect(typed.invitation, link['invitation'], reason: text);
     }
   });
 
@@ -214,6 +236,20 @@ void main() {
       expect(start.onAccountStep, isTrue);
       expect(find.text('Rosewood Library'), findsOneWidget);
       expect(start.remembered, _server);
+    });
+  });
+
+  testWidgets('a set-up code for a finished server goes to the account', (
+    tester,
+  ) async {
+    await FirstStart.run(tester, (start) async {
+      await start.frames(50);
+      await aim(start);
+      await show(start, _setup);
+      expect(find.byType(PerchScanPage), findsNothing);
+      expect(start.onAccountStep, isTrue);
+      expect(find.byType(OwnerStep), findsNothing);
+      expect(tester.takeException(), isNull);
     });
   });
 

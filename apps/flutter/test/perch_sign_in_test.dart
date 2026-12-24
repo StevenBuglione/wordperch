@@ -69,6 +69,35 @@ void main() {
     });
   }
 
+  testWidgets('the bird stays in sight above the keyboard', (tester) async {
+    await signIn(tester, (start) async {
+      addTearDown(tester.view.resetViewInsets);
+      for (final (name, keyboard) in [
+        ('Username', 333.0),
+        ('Password', 333.0),
+      ]) {
+        await tester.tap(field(name));
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: keyboard * tester.view.devicePixelRatio,
+        );
+        await start.frames(40);
+        final page = tester.state<ScrollableState>(
+          find
+              .ancestor(
+                of: field('Password'),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect(page.position.pixels, 0, reason: name);
+        expect(
+          tester.getBottomLeft(find.text('Sign in')).dy,
+          lessThan(852 - keyboard),
+        );
+      }
+    });
+  });
+
   testWidgets('the password never appears in the letters', (tester) async {
     await signIn(tester, (start) async {
       await tester.tap(field('Password'));

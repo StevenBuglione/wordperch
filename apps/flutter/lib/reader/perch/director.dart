@@ -55,7 +55,7 @@ class PerchDirector extends ChangeNotifier {
   String address = '', reader = '';
   double clock = 0, lean = 0, turn = 0, wrongAt = -9;
   double _leanTo = 0, _turnTo = 0;
-  bool onStage = false, still = false;
+  bool onStage = false, still = false, scans = false;
   List<Spark> sparks = const [];
   final farewell = ValueNotifier<Farewell?>(null);
 

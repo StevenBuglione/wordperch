@@ -110,7 +110,7 @@ class _NativeReader extends State<NativeReader> {
   final server = TextEditingController();
   final typing = FocusNode();
   _Arrival? fresh;
-  bool perched = false, camera = false, begun = false;
+  bool perched = false, begun = false;
   late final perch = PerchDirector(() => style.settings);
   Api? api;
   String? waiting, invitation, setupCode;
@@ -155,7 +155,7 @@ class _NativeReader extends State<NativeReader> {
       if (!tv) {
         unawaited(
           widget.scanner.available().then((found) {
-            if (mounted && found) setState(() => camera = true);
+            if (mounted && found) setState(() => perch.scans = true);
           }),
         );
       }
@@ -396,7 +396,7 @@ class _NativeReader extends State<NativeReader> {
       return PerchServerStep(
         perch,
         focus: typing,
-        scan: camera ? () => unawaited(scan(context)) : null,
+        scan: perch.scans ? () => unawaited(scan(context)) : null,
         server: server,
         busy: busy,
         locked: locked,
