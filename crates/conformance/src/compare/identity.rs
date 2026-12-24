@@ -33,6 +33,8 @@ pub const RANDOM_QUERY: &[&str] = &[
 #[derive(Debug)]
 pub struct Ids {
     numbers: HashMap<String, usize>,
+    next: usize,
+    frozen: bool,
     shared: Arc<HashSet<String>>,
 }
 
@@ -40,16 +42,45 @@ impl Ids {
     pub fn new(shared: Arc<HashSet<String>>) -> Self {
         Self {
             numbers: HashMap::new(),
+            next: 1,
+            frozen: false,
             shared,
         }
+    }
+
+    #[must_use]
+    pub fn frozen(&self) -> Self {
+        Self {
+            numbers: self.numbers.clone(),
+            next: self.next,
+            frozen: true,
+            shared: Arc::clone(&self.shared),
+        }
+    }
+
+    pub const fn mark(&self) -> usize {
+        self.next
+    }
+
+    pub fn forget_since(&mut self, mark: usize) {
+        self.numbers.retain(|_, number| *number < mark);
+        self.next = mark;
     }
 
     pub(super) fn label(&mut self, value: &str) -> String {
         if self.shared.contains(value) {
             return value.to_owned();
         }
-        let next = self.numbers.len() + 1;
-        format!("<id{}>", self.numbers.entry(value.to_owned()).or_insert(next))
+        if let Some(number) = self.numbers.get(value) {
+            return format!("<id{number}>");
+        }
+        if self.frozen {
+            return "<new id>".to_owned();
+        }
+        let number = self.next;
+        self.next += 1;
+        self.numbers.insert(value.to_owned(), number);
+        format!("<id{number}>")
     }
 }
 

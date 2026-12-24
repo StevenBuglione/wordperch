@@ -5,7 +5,7 @@ mod normalize;
 mod tests;
 mod windows;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -94,55 +94,88 @@ fn scenario_exchanges(
     };
     let (a, b): (Vec<Exchange>, Vec<Exchange>) = (a.iter().map(masked).collect(), b.iter().map(masked).collect());
     for (x, y) in a.iter().zip(&b) {
-        let target_a = normalize_text(&mask_cursor(&x.target), ids_a);
-        let target_b = normalize_text(&mask_cursor(&y.target), ids_b);
-        let label = format!("{} {}", x.method, target_a);
-        if (x.method.as_str(), &target_a) != (y.method.as_str(), &target_b) {
-            note(format!("requests differ: {label} vs {} {target_b}", y.method));
+        let marks = (ids_a.mark(), ids_b.mark());
+        let compared = exchange([x, y], [&mut *ids_a, &mut *ids_b], windows);
+        if !compared.differences.is_empty() {
+            ids_a.forget_since(marks.0);
+            ids_b.forget_since(marks.1);
+        }
+        compared.differences.into_iter().for_each(&mut note);
+        if !compared.same_request {
             return;
-        }
-        if x.status != y.status {
-            note(format!("{label}: HTTP {} vs {}", x.status, y.status));
-            continue;
-        }
-        let (mut headers_a, mut headers_b) = (headers(x, ids_a), headers(y, ids_b));
-        match windows.agree(x, y) {
-            Some(true) => {
-                headers_a.retain(|(name, _)| name != REMAINING);
-                headers_b.retain(|(name, _)| name != REMAINING);
-            }
-            Some(false) => note(format!("{label}: the requests left don't follow from the last reply's")),
-            None => {}
-        }
-        if headers_a != headers_b {
-            header_differences(&label, &headers_a, &headers_b, &mut note);
-        }
-        if x.raw != y.raw {
-            note(format!(
-                "{label}: non-JSON bodies differ ({} vs {})",
-                x.raw
-                    .map_or_else(|| "none".to_owned(), |(n, h)| format!("{n} bytes {h:016x}")),
-                y.raw
-                    .map_or_else(|| "none".to_owned(), |(n, h)| format!("{n} bytes {h:016x}"))
-            ));
-        }
-        let body_a = x
-            .body
-            .as_ref()
-            .map(|v| normalize(&chosen_by_id(&x.target, v), None, ids_a));
-        let body_b = y
-            .body
-            .as_ref()
-            .map(|v| normalize(&chosen_by_id(&y.target, v), None, ids_b));
-        if body_a != body_b {
-            note(format!(
-                "{label}: replies differ at {}",
-                first_difference(body_a.as_ref(), body_b.as_ref(), String::new())
-            ));
         }
     }
     if a.len() != b.len() {
         note(format!("{} requests vs {}", a.len(), b.len()));
+    }
+}
+
+struct Compared {
+    same_request: bool,
+    differences: Vec<String>,
+}
+
+fn exchange([x, y]: [&Exchange; 2], [ids_a, ids_b]: [&mut Ids; 2], windows: &mut Windows) -> Compared {
+    let target_a = normalize_text(&mask_cursor(&x.target), ids_a);
+    let target_b = normalize_text(&mask_cursor(&y.target), ids_b);
+    let label = format!("{} {}", x.method, target_a);
+    if (x.method.as_str(), &target_a) != (y.method.as_str(), &target_b) {
+        return Compared {
+            same_request: false,
+            differences: vec![format!("requests differ: {label} vs {} {target_b}", y.method)],
+        };
+    }
+    let mut differences = Vec::new();
+    if x.status == y.status {
+        replies(&label, [x, y], [ids_a, ids_b], windows, &mut differences);
+    } else {
+        differences.push(format!("{label}: HTTP {} vs {}", x.status, y.status));
+    }
+    Compared {
+        same_request: true,
+        differences,
+    }
+}
+
+fn replies(
+    label: &str,
+    [x, y]: [&Exchange; 2],
+    [ids_a, ids_b]: [&mut Ids; 2],
+    windows: &mut Windows,
+    found: &mut Vec<String>,
+) {
+    let (mut headers_a, mut headers_b) = (headers(x, ids_a), headers(y, ids_b));
+    match windows.agree(x, y) {
+        Some(true) => {
+            headers_a.retain(|(name, _)| name != REMAINING);
+            headers_b.retain(|(name, _)| name != REMAINING);
+        }
+        Some(false) => found.push(format!("{label}: the requests left don't follow from the last reply's")),
+        None => {}
+    }
+    if headers_a != headers_b {
+        header_differences(label, &headers_a, &headers_b, &mut |what| found.push(what));
+    }
+    if x.raw != y.raw {
+        let shown =
+            |raw: Option<(usize, u64)>| raw.map_or_else(|| "none".to_owned(), |(n, h)| format!("{n} bytes {h:016x}"));
+        found.push(format!(
+            "{label}: non-JSON bodies differ ({} vs {})",
+            shown(x.raw),
+            shown(y.raw)
+        ));
+    }
+    let body = |e: &Exchange, ids: &mut Ids| {
+        e.body
+            .as_ref()
+            .map(|v| normalize(&chosen_by_id(&e.target, v), None, ids))
+    };
+    let (body_a, body_b) = (body(x, ids_a), body(y, ids_b));
+    if body_a != body_b {
+        found.push(format!(
+            "{label}: replies differ at {}",
+            first_difference(body_a.as_ref(), body_b.as_ref(), String::new())
+        ));
     }
 }
 
@@ -187,6 +220,13 @@ pub fn first_difference(a: Option<&Value>, b: Option<&Value>, at: String) -> Str
             }
             at
         }
+        (Some(Value::Array(x)), Some(Value::Array(y))) => format!(
+            "{} ({} items vs {}{})",
+            if at.is_empty() { "/" } else { &at },
+            x.len(),
+            y.len(),
+            one_sided(x, y)
+        ),
         (x, y) => format!(
             "{} ({} vs {})",
             if at.is_empty() { "/" } else { &at },
@@ -194,6 +234,43 @@ pub fn first_difference(a: Option<&Value>, b: Option<&Value>, at: String) -> Str
             short(y)
         ),
     }
+}
+
+fn one_sided(a: &[Value], b: &[Value]) -> String {
+    let forms = |items: &[Value]| items.iter().map(|v| unnumbered(&v.to_string())).collect::<Vec<_>>();
+    let (a, b) = (forms(a), forms(b));
+    [("first", unmatched(&a, &b), &a), ("second", unmatched(&b, &a), &b)]
+        .into_iter()
+        .filter_map(|(side, only, items)| {
+            let item = items.get(*only.first()?)?;
+            Some(format!("; only the {side} has {}", clip(item, 300)))
+        })
+        .collect()
+}
+
+fn unnumbered(text: &str) -> String {
+    let mut parts = text.split("<id");
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        out.push_str("<id");
+        out.push_str(part.trim_start_matches(|c: char| c.is_ascii_digit()));
+    }
+    out
+}
+
+pub(crate) fn unmatched(items: &[String], counterparts: &[String]) -> Vec<usize> {
+    let mut left: HashMap<&str, usize> = HashMap::new();
+    for text in counterparts {
+        *left.entry(text).or_default() += 1;
+    }
+    let mut only = Vec::new();
+    for (index, text) in items.iter().enumerate() {
+        match left.get_mut(text.as_str()) {
+            Some(count) if *count > 0 => *count -= 1,
+            _ => only.push(index),
+        }
+    }
+    only
 }
 
 fn short(value: Option<&Value>) -> String {

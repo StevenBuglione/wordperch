@@ -391,3 +391,89 @@ fn another_limit_is_found_in_any_window() {
     assert_eq!(found.len(), 2, "{found:?}");
     assert!(found.iter().all(|what| what.contains("x-ratelimit-limit")), "{found:?}");
 }
+
+fn listed(scenario: &str, target: &str, body: Value) -> Exchange {
+    Exchange {
+        scenario: scenario.to_owned(),
+        method: "GET".to_owned(),
+        target: target.to_owned(),
+        operation: None,
+        status: 200,
+        headers: Vec::new(),
+        body: Some(body),
+        raw: None,
+        problems: Vec::new(),
+    }
+}
+
+fn uuid(side: u32, n: u32) -> String {
+    format!("{side:08x}-0000-4000-8000-{n:012x}")
+}
+
+fn job(id: &str, title: &str) -> Value {
+    json!({"id": id, "kind": "catalog_sync", "title": title})
+}
+
+fn run_with_an_extra_job(side: u32, extra: bool) -> Recording {
+    let extra_job = extra.then(|| job(&uuid(side, 900), "An extra sync"));
+    let jobs: Vec<Value> = extra_job.into_iter().chain([job(&uuid(side, 1), "Sync")]).collect();
+    let mut exchanges = vec![listed("jobs", "/api/v2/admin/jobs", json!({"jobs": jobs}))];
+    for n in 2..200 {
+        let id = uuid(side, n);
+        exchanges.push(listed("keys", "/api/v2/admin/keys", json!({"id": id})));
+        exchanges.push(listed(
+            "keys",
+            &format!("/api/v2/admin/keys/{id}"),
+            json!({"sync": uuid(side, 1)}),
+        ));
+    }
+    let rows = |items: &[Value]| items.iter().filter_map(Value::as_object).cloned().collect::<Vec<_>>();
+    let unseen: Vec<Value> = (300..320).map(|n| json!({"id": uuid(side, n)})).collect();
+    Recording {
+        server: format!("rust-{side}"),
+        exchanges,
+        database: [
+            ("server_job".to_owned(), rows(&jobs)),
+            ("z_later".to_owned(), rows(&unseen)),
+        ]
+        .into(),
+    }
+}
+
+#[test]
+fn one_extra_job_is_said_where_it_is_and_nothing_follows_from_it() {
+    let (with, without) = (run_with_an_extra_job(1, true), run_with_an_extra_job(2, false));
+    let found: Vec<String> = recordings(&with, &without, 5).into_iter().map(|d| d.what).collect();
+    assert_eq!(found.len(), 2, "{found:#?}");
+    assert!(
+        found[0].contains("/jobs (2 items vs 1; only the first has") && found[0].contains("An extra sync"),
+        "{found:#?}"
+    );
+    assert!(
+        found[1].contains("server_job: only the first server has") && found[1].contains("An extra sync"),
+        "{found:#?}"
+    );
+    let same = recordings(&run_with_an_extra_job(1, false), &without, 5);
+    assert!(same.is_empty(), "{same:#?}");
+}
+
+#[test]
+fn an_id_that_points_elsewhere_is_still_found_after_a_difference() {
+    let run = |side: u32, extra: bool, wrong: bool| {
+        let mut run = run_with_an_extra_job(side, extra);
+        let last = uuid(side, if wrong { 150 } else { 151 });
+        run.exchanges
+            .push(listed("last", "/api/v2/me", json!({"current": last})));
+        run
+    };
+    let found: Vec<String> = exchanges(
+        &run(1, true, false).exchanges,
+        &run(2, false, true).exchanges,
+        &mut ids(),
+        &mut ids(),
+    )
+    .into_iter()
+    .map(|d| d.scenario)
+    .collect();
+    assert_eq!(found, ["jobs", "last"]);
+}
