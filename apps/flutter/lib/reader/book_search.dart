@@ -190,15 +190,20 @@ class _SearchState extends State<_Search> {
                       children: [
                         TextSpan(
                           text: t.match,
-                          style: const TextStyle(
-                            color: gold,
+                          style: TextStyle(
+                            color: Tones.paint(context, gold),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         TextSpan(text: t.after),
                       ],
                     ),
-                    style: type(17, book: true, height: 1.42),
+                    style: type(
+                      17,
+                      book: true,
+                      height: 1.42,
+                      color: Tones.paint(context, white),
+                    ),
                   ),
                   onTap: () => Navigator.pop(c, h),
                 );
