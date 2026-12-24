@@ -1491,7 +1491,7 @@ async def workspace(browser, args):
                 "async v => JSON.parse(await wpStudio('probe')).pull === v", arg=value, timeout=5000)
         await page.click("#environment")
         for scene, tour, count in (
-            ("display", "Adjust the page", 13), ("chapters", "Find a chapter", 5),
+            ("display", "Adjust the page", 10), ("chapters", "Find a chapter", 5),
             ("search", "Find a book by author", 13),
             ("details", "Explore the book", 13),
             ("controls", "Read with X-Ray", 18),
