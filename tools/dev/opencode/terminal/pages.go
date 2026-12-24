@@ -98,9 +98,48 @@ func (v *View) rest(p Page) string {
 	return strings.Join(lines, "\n")
 }
 
+// marked says whether the focus sign stands before a button's word, with or without its bracket between them.
 func (v *View) marked(b *Box, text string) bool {
 	row, col, found := v.find(text)
-	return found && strings.HasSuffix(strings.TrimSpace(v.line(row, 0, col)), b.Focus)
+	return found && strings.HasSuffix(strings.TrimRight(v.line(row, 0, col), " ["), b.Focus)
+}
+
+// unframed is a button's word without its brackets. Antigravity CLI shows [Done] as " Done " in reverse once it has the
+// focus, so only the word is there before and after.
+func unframed(button string) string {
+	inside, opened := strings.CutPrefix(button, "[")
+	inside, closed := strings.CutSuffix(inside, "]")
+	if word := strings.TrimSpace(inside); opened && closed && word != "" {
+		return word
+	}
+	return button
+}
+
+// looks names what is different about the box and the buttons since the first view. It never holds a word of the screen.
+func (v *View) looks(b *Box, first *View) string {
+	named := []string{}
+	see := func(name, text string, signed bool) {
+		now, there := v.style(text)
+		then, was := first.style(text)
+		switch {
+		case !there:
+			named = append(named, name+"-gone")
+		case !was || !slices.Equal(now, then):
+			named = append(named, name+"-changed")
+		}
+		if signed {
+			named = append(named, name+"-signed")
+		}
+	}
+	see("box", b.Text, v.onBox(b))
+	for _, other := range b.Others {
+		see("other", other, v.marked(b, other))
+	}
+	see("button", b.Button, v.marked(b, b.Button))
+	if len(named) == 0 {
+		return "nothing"
+	}
+	return strings.Join(named, " ")
 }
 
 func (v *View) onBox(b *Box) bool {
@@ -228,11 +267,17 @@ func (s *server) tick(p Page) (string, func(*View) bool) {
 		now, there := v.mark(b)
 		return there && now == final && v.shows(p.Shows) && v.onButton(b, &first)
 	}
+	looks := []string{}
 	for _, move := range b.Moves {
 		s.key(move)
 		if s.settles(mostSettling/4, ready) {
 			return "", ready
 		}
+		view := s.screen.View()
+		looks = append(looks, move+": "+view.looks(b, &first))
+	}
+	for _, look := range looks {
+		s.tell(Event{Event: "looked", Line: look})
 	}
 	return checkFocus, nil
 }

@@ -269,6 +269,7 @@ func main() {
 	fmt.Print("\x1b[?1049h\x1b[2J\x1b[c\x1b[6n")
 	t.show(1, "Talker "+version)
 	if pages, first := strings.CutPrefix(t.mode, "first-run"); first {
+		t.status("authenticating")
 		t.status("initializing")
 		t.firstRun(strings.TrimPrefix(pages, ":"))
 		fmt.Print("\x1b[2J")

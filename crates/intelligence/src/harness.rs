@@ -22,7 +22,7 @@ use crate::providers::lines::{Lines, Stop};
 pub use answer::{Answer, Listener, Quiet, account, answer, listed};
 pub use listening::Listening;
 use starting::Watch;
-pub use starting::with_known_refusals;
+pub use starting::as_the_helper_reads;
 pub use talk::Talk;
 pub use why::{form, supply, warn_of_the_image, why};
 
@@ -316,6 +316,9 @@ impl Running {
             return false;
         };
         if let Some(watch) = &mut self.watch {
+            if let Some(pause) = Watch::pause_before(&text) {
+                tokio::time::sleep(pause).await;
+            }
             watch.wrote(&text);
         }
         self.pipe.write(&text).await;
