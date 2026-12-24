@@ -30,6 +30,7 @@ mod series;
 mod setup;
 mod showcase;
 mod signed_in;
+mod sources;
 mod speech;
 mod voice;
 
@@ -75,8 +76,8 @@ pub use auth::{
     NewPasswordRequest, OidcMethod, PasskeyChallenge, PasskeyFinish, PasskeyPassword, SignInMethods,
 };
 pub use authors::{
-    AdminAuthor, Author, AuthorBiography, AuthorBiographyText, AuthorChoice, AuthorChoices, AuthorDetail,
-    AuthorPortrait, AuthorSource, AuthorSourceKind, AuthorYears, Authors,
+    AdminAuthor, Author, AuthorBiography, AuthorBiographyText, AuthorChoice, AuthorChoices, AuthorDetail, AuthorFact,
+    AuthorFactKind, AuthorFactValue, AuthorFacts, AuthorPortrait, AuthorSource, AuthorSourceKind, AuthorYears, Authors,
 };
 pub use books::{
     Arriving, AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab,
@@ -193,6 +194,7 @@ pub use signed_in::{
     DeviceName, HouseholdDevice, HouseholdDevices, SessionState, SessionStatus, SignOutOthers, SignedInDevice,
     SignedInDeviceKind, SignedInDevices,
 };
+pub use sources::{OutsideProgress, OutsideSource, OutsideSourceOrder, OutsideSourceSwitch, OutsideSources};
 pub use speech::{
     SpeechConsent, SpeechPassage, SpeechService, SpeechServiceChange, SpeechSpeaker, SpeechSpeakers, SpeechVoice,
     SpeechVoices,
@@ -219,6 +221,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_se_to_sp(registry);
     editions::register(registry);
     folders::register(registry);
+    metadata::register(registry);
     note_pages::register(registry);
     notebook::register(registry);
     speech::register(registry);
@@ -315,8 +318,6 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<ConsentTerms>();
     registry.include::<ContainerEngine>();
     registry.include::<CoverBook>();
-    registry.include::<CreateMetadataBatchRequest>();
-    registry.include::<CreateMetadataScheduleRequest>();
     registry.include::<CredentialInput>();
     registry.include::<CredentialList>();
     registry.include::<CredentialSlot>();
@@ -324,7 +325,6 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<CuratorGrant>();
     registry.include::<CuratorGrantUpdate>();
     registry.include::<DebriefMoment>();
-    registry.include::<DeletedScheduleView>();
 }
 
 fn register_di_to_lo(registry: &mut crate::wire::Registry) {
@@ -395,13 +395,6 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
 
 fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<MatchBook>();
-    registry.include::<MetadataBatchList>();
-    registry.include::<MetadataBatchStatus>();
-    registry.include::<MetadataExportRequest>();
-    registry.include::<MetadataImportSummary>();
-    registry.include::<MetadataJobSummary>();
-    registry.include::<MetadataScheduleView>();
-    registry.include::<MetadataSelectionItem>();
     registry.include::<ModelOption>();
     registry.include::<ModelReceipt>();
     registry.include::<ModelReview>();
@@ -575,7 +568,6 @@ fn register_sr_to_vo(registry: &mut crate::wire::Registry) {
     registry.include::<SuggestionsAccepted>();
     registry.include::<TrialChoice>();
     registry.include::<UpNextOrder>();
-    registry.include::<UpdateMetadataScheduleRequest>();
     registry.include::<UsageSpend>();
     registry.include::<UsageSummary>();
     registry.include::<ViewActionInput>();

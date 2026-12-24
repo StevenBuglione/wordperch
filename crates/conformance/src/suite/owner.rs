@@ -25,6 +25,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: authors,
         },
         Scenario {
+            name: "an admin sees the outside sources and orders them",
+            run: outside_sources,
+        },
+        Scenario {
             name: "the owner's works and decisions",
             run: works,
         },
@@ -440,5 +444,47 @@ fn authors(cx: &Context<'_>) -> anyhow::Result<()> {
             "author_not_found",
         )?;
     }
+    Ok(())
+}
+
+fn outside_sources(cx: &Context<'_>) -> anyhow::Result<()> {
+    const SOURCES: &str = "/api/v2/admin/sources";
+    const PEOPLE: &str = "/api/v2/admin/sources/people";
+    const NOBODY: &str = "/api/v2/admin/sources/plugins/nobody-here";
+    let owner = cx.owner_cookie();
+    let who = As::Cookie(&owner);
+    let sources = cx.client.get(who, SOURCES)?.expect(200)?.json()?.clone();
+    let ids: Vec<&Value> = sources
+        .at("people")
+        .as_array()
+        .context("people")?
+        .iter()
+        .map(|one| one.at("id"))
+        .collect();
+    for other in [As::Nobody, cx.reader()] {
+        refused(&cx.client.get(other, SOURCES)?, 403, "owner_required")?;
+    }
+    owner_body_refusals(cx, &Method::PUT, PEOPLE, 65_536, "invalid_source_order")?;
+    let same = send(cx, Method::PUT, who, PEOPLE, Some(&json!({"order": ids})))?.expect(200)?;
+    ensure!(same.json()?.at("people") == sources.at("people"), "{}", same.json()?);
+    refused(
+        &send(cx, Method::PUT, who, PEOPLE, Some(&json!({"order": ["nobody-here"]})))?,
+        422,
+        "invalid_source_order",
+    )?;
+    owner_body_refusals(cx, &Method::PUT, NOBODY, 65_536, "invalid_source_switch")?;
+    refused(
+        &send(cx, Method::PUT, who, NOBODY, Some(&json!({"on": true})))?,
+        404,
+        "source_not_found",
+    )?;
+    let films = send(
+        cx,
+        Method::PUT,
+        who,
+        "/api/v2/admin/sources/films",
+        Some(&json!({"order": []})),
+    )?;
+    refused(&films, 404, "source_not_found")?;
     Ok(())
 }

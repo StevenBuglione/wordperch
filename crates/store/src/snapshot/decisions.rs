@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 164] = [
+const AS_IN_THE_BACKUP: [&str; 168] = [
     "added_book",
     "added_leftover",
     "added_library",
@@ -141,6 +141,7 @@ const AS_IN_THE_BACKUP: [&str; 164] = [
     "oidc_pending",
     "person_detail",
     "person_portrait",
+    "person_record",
     "plugin_change",
     "plugin_folder",
     "plugin_installation",
@@ -191,6 +192,9 @@ const AS_IN_THE_BACKUP: [&str; 164] = [
     "saved_study_note",
     "server_secret",
     "server_setting",
+    "source_agreement",
+    "source_order",
+    "source_state",
     "speech_consent",
     "study_note_revision",
     "vault_sync_conflict",

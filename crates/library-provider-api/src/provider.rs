@@ -280,3 +280,6 @@ pub trait LibraryProvider: Send + Sync {
         unsupported()
     }
 }
+
+#[cfg(test)]
+mod tests;

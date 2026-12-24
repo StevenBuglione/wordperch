@@ -4147,7 +4147,12 @@ class ReaderStrings {
   String get readerDisplay => _language == 'es' ? "Visualización" : kDebugMode && _language == 'en-XA' ? "⟦Đîšþļåý ŏñ⟧" : "Display";
   String readerDrawerClose(Object? v1) => _language == 'es' ? "Cerrar $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çļöšé $v1 ŏñ⟧" : "Close $v1";
   String get readerExplain => _language == 'es' ? "Explicar" : kDebugMode && _language == 'en-XA' ? "⟦Éхþļåîñ ŏñ⟧" : "Explain";
+  String readerFindFirst(Object? v1) => _language == 'es' ? "Primeros $v1 resultados" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîŕšţ $v1 ɱåţçĥéš ŏñé⟧" : "First $v1 matches";
+  String get readerFindHint => _language == 'es' ? "Lo que viene después queda oculto." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ çöɱéš ļåţéŕ šţåýš ĥîđđéñ. ŏñé ţŵŏ ţ⟧" : "What comes later stays hidden.";
   String get readerFindInBook => _language == 'es' ? "Buscar en el libro" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ îñ ƀööķ ŏñé⟧" : "Search in book";
+  String readerFindNone(Object? v1) => _language == 'es' ? "«$v1» no aparece en lo que has leído." : kDebugMode && _language == 'en-XA' ? "⟦“$v1” îšñ’ţ îñ ŵĥåţ ýöû’ʋé ŕéåđ. ŏñé ţŵŏ ţ⟧" : "“$v1” isn’t in what you’ve read.";
+  String get readerFindRead => _language == 'es' ? "Busca en lo que has leído hasta ahora" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ ŵĥåţ ýöû’ʋé ŕéåđ šö ƒåŕ ŏñé ţŵŏ ţ⟧" : "Search what you’ve read so far";
+  String get readerFindSearching => _language == 'es' ? "Buscando…" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥîñĝ… ŏñé⟧" : "Searching…";
   String get readerFinishBook => _language == 'es' ? "Terminar el libro" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥ ţĥé ƀööķ ŏñé⟧" : "Finish the book";
   String get readerFirstLetter => _language == 'es' ? "Primera letra" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîŕšţ ļéţţéŕ ŏñé⟧" : "First letter";
   String get readerFirstLetterLarge => _language == 'es' ? "Grande" : kDebugMode && _language == 'en-XA' ? "⟦Ļåŕĝé ŏñ⟧" : "Large";

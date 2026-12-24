@@ -1,0 +1,31 @@
+{
+  "id": "wikipedia",
+  "name": "Wikipedia",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 8,
+  "description": "Shows an author's biography from Wikipedia, their years from Wikidata and a portrait from Wikimedia Commons when its licence allows it. It needs Open Library, which finds out who the author is.",
+  "author": "WordPerch",
+  "permissions": [
+    "network:www.wikidata.org",
+    "network:en.wikipedia.org",
+    "network:commons.wikimedia.org",
+    "network:upload.wikimedia.org",
+    "network:thumb.wikimedia.org"
+  ],
+  "provides": [{ "contract": "facts", "version": 1 }],
+  "facts": {
+    "people": {
+      "reads": ["wikidata", "openlibrary-author"],
+      "supplies": ["biography", "portrait", "years", "identifiers"]
+    },
+    "perMinute": 10
+  },
+  "data": {
+    "sends": "The public numbers of your books' authors in Wikidata and Open Library",
+    "to": "Wikipedia, Wikidata and Wikimedia Commons",
+    "kept": "The plugin keeps nothing. Your server keeps what it found",
+    "paidBy": "NOBODY",
+    "signIn": "NONE"
+  }
+}

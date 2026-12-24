@@ -309,6 +309,7 @@ impl<S: Services> Api<S> {
         plugins::start(self);
         marketplace::start(self);
         home::spawn(self);
+        people::spawn(self);
         catalog::native::start(self);
         adding::start(self);
     }

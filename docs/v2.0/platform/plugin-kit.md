@@ -17,15 +17,15 @@ WebAssembly component for plugin API 2 ([Plugins become WebAssembly components](
 |---|---|---|
 | Scaffold | `wordperch-plugin new <kind> <name> [--into …] [--label …] [--sdk …]` | Makes a plugin in a folder anywhere, as a crate of its own with the plugins' lints, format and release profile. It refuses an existing folder, an invalid id, a name Cargo or WordPerch's own crates use, and a label that would break the code. `tools/plugin-kit/new` runs it for a checkout: the plugin lands in `plugins/<name>` and joins the plugins' Cargo workspace. |
 | One command to test | `wordperch-plugin test` | Run in the plugin's folder. Checks `plugin.json`, runs the tests, builds the package and checks it. Each failure is a sentence that says what is wrong and one that says what to change. |
-| Contract tests | `reading_aloud_contract!`, `reading_assistant_contract!`, `library_contract!`, `agent_harness_contract!`, `voice_agent_contract!`, `background_music_contract!`, `backup_storage_contract!` in the SDK | The rules a plugin must keep, run on the answers its author recorded. `wordperch-plugin test` refuses a plugin that provides reading aloud, a library, background music, backup storage, an agent harness or a voice agent and doesn't run them. |
+| Contract tests | `reading_aloud_contract!`, `reading_assistant_contract!`, `library_contract!`, `agent_harness_contract!`, `voice_agent_contract!`, `background_music_contract!`, `backup_storage_contract!`, `facts_contract!` in the SDK | The rules a plugin must keep, run on the answers its author recorded. `wordperch-plugin test` refuses a plugin that provides reading aloud, a library, background music, backup storage, facts, an agent harness or a voice agent and doesn't run them. |
 | SDK | `plugins/sdk/rust` (`wordperch-plugin`), `plugins/sdk/library` (`wordperch-plugin-library`), `plugins/sdk/harness` (`wordperch-harness`) | Typed host calls, a test host that answers as the server does, and the contract tests. Library and agent harness plugins have crates of their own because their components export different worlds. |
 | Templates | `plugins/sdk/cli/templates` | One folder per kind, built into the command, and the parts they share. Each passes rustfmt, clippy, its tests and the package check as generated, under any valid name. |
 | Guides | `AGENTS.md` in each template, copied into each plugin | For coding agents, followed end to end. Each says what the kind can do today, how to test, build, pack and check, what is forbidden, the limits the server enforces, how to sign and install, and the checklist, naming each test. |
 | Build | `plugins/fixtures/build` (`nix build .#plugin-fixtures`) | Builds every package under `plugins/`, the scaffolded ones included, with pinned nixpkgs' rustc and LLD in the Nix sandbox, offline, from `plugins/Cargo.lock`, and packs each with `wordperch-plugin pack`. A scaffolded plugin's package lands at `<folder>/<plugin id>.wasm` with its digest in `plugins/fixtures/SHA256SUMS`. The development toolchain has no Wasm target, so this is the one way to build a package in this repository. |
 | Validator | `tools/plugin-kit/check <plugin folder, plugin.json or package>…` | Runs `wordperch-plugin check` (`plugins/sdk/cli`). On a manifest: the server's rules (`Manifest::problems`) plus the kit's, which refuse unknown fields and name a `main` class plainly. On a package: everything the host refuses before running it (not a component, no manifest section or two, imports outside `wordperch:plugin/*`, a missing export). It names each problem in plain words and exits 1 on any. Advice, such as a missing author or a wildcard host, is printed but doesn't fail. |
-| Schema | `tools/plugin-kit/plugin.schema.json` | JSON Schema (2020-12) for `plugin.json`, plugin API 2: `api` is 2, `apiMinor` is optional (today's is 7), and `main` is gone. `crates/plugins/tests/kit_schema.rs` keeps its patterns, permissions, event kinds, setting types, required fields and API version equal to the host's manifest rules; `plugins/sdk/cli/tests/schema.rs` keeps its fields equal to the SDK's. |
+| Schema | `tools/plugin-kit/plugin.schema.json` | JSON Schema (2020-12) for `plugin.json`, plugin API 2: `api` is 2, `apiMinor` is optional (today's is 8), and `main` is gone. `crates/plugins/tests/kit_schema.rs` keeps its patterns, permissions, event kinds, setting types, required fields and API version equal to the host's manifest rules; `plugins/sdk/cli/tests/schema.rs` keeps its fields equal to the SDK's. |
 | View schema | `tools/plugin-kit/view.schema.json` | JSON Schema for a plugin view's tree ([Plugin UI as data](plugin-ui.md)). `crates/plugins/tests/kit_schema.rs` keeps its parts, fields and limits equal to `ViewNode`'s, and the SDK writes and checks trees as the server does. |
-| Samples | `plugins/samples/hello-{library,provider,assistant,voice,agent,talk,music,remote,folder,storage}` | Samples on the SDK, with the test-only contract components `hello-library-contract` and `hello-provider-contract`. `hello-talk` is a [voice agent](voice-agents.md). `hello-music` streams [background music](background-music.md) and `hello-remote` controls a speaker. `hello-storage` keeps [backup copies](backup-storage.md) on a small file server. `hello-folder` plays audio files from a folder the owner chooses, and is where to start for [any plugin that works from files](background-music.md#folders-for-any-plugin). |
+| Samples | `plugins/samples/hello-{library,provider,assistant,voice,agent,talk,music,remote,folder,storage,facts}` | Samples on the SDK, with the test-only contract components `hello-library-contract` and `hello-provider-contract`. `hello-talk` is a [voice agent](voice-agents.md). `hello-music` streams [background music](background-music.md) and `hello-remote` controls a speaker. `hello-storage` keeps [backup copies](backup-storage.md) on a small file server. `hello-facts` is an [outside source](#sources-of-facts-about-people-and-books). `hello-folder` plays audio files from a folder the owner chooses, and is where to start for [any plugin that works from files](background-music.md#folders-for-any-plugin). |
 | Publishing | `wordperch-plugin catalog` | Writes a registry's catalog from its packages, after checking them. Standard tools (`wkg`, `oras`, `cosign`) publish and sign. See [Publishing a plugin](plugin-publishing.md). |
 
 ## Kinds and where they run today
@@ -48,6 +48,262 @@ A plugin WordPerch hasn't reviewed runs only once the owner turns on
 
 Each guide says this plainly, so an agent doesn't promise more than the server does. A package runs where the
 WebAssembly plugin host does: on the Rust server.
+
+## Sources of facts about people and books
+
+A plugin that provides `facts` connects an outside source, such as Open Library, a national library or a fan-made
+database. It can answer about people, books or both. The first use is author pages
+([#372](https://github.com/StevenBuglione/wordperch/issues/372)), and books use the same contract
+([#374](https://github.com/StevenBuglione/wordperch/issues/374)).
+
+**The plugin says what to ask and reads the answer. The server does everything else.** It sends every request, keeps to
+the source's limits, adds the owner's key, decides which record is the right one, checks licences, cleans text, keeps
+the answers and says where each came from. So a source is usually a few functions that build an address and read JSON.
+
+### plugin.json
+
+```json
+{
+  "id": "hello-facts",
+  "name": "Hello Facts",
+  "version": "1.0.0",
+  "api": 2,
+  "apiMinor": 8,
+  "description": "Looks up authors and books in a small example catalogue.",
+  "permissions": ["network:catalogue.example.org"],
+  "settings": [{ "key": "token", "label": "Key", "type": "SECRET", "required": true }],
+  "provides": [{ "contract": "facts", "version": 1 }],
+  "facts": {
+    "people": { "reads": ["hello-author"], "finds": true, "supplies": ["biography", "years", "identifiers"] },
+    "books": { "reads": ["isbn"], "supplies": ["title", "authors", "identifiers"] },
+    "perMinute": 60,
+    "perDay": 5000,
+    "key": { "setting": "token", "host": "catalogue.example.org", "header": "Authorization", "before": "Bearer " }
+  },
+  "data": {
+    "sends": "Names of authors, titles and identifiers of books",
+    "to": "The example catalogue",
+    "kept": "The plugin keeps nothing",
+    "paidBy": "NOBODY",
+    "signIn": "OWNER_KEY"
+  }
+}
+```
+
+| Field | What it means |
+|---|---|
+| `permissions` | One `network:` entry for each host. The server asks no other host, also when a source answers with a redirect or a picture's address. It uses https only and never asks an address on the home network. |
+| `reads` | The kinds of identifier the source can look up. There is no fixed list. Use a common name where one exists (`isbn`, `doi`, `wikidata`, `viaf`, `openlibrary-author`, `openlibrary-work`), otherwise one of your own. A kind is lower-case words joined by dashes. |
+| `finds` | The source can search by name or title. |
+| `supplies` | The fields it fills. For people: `biography`, `portrait`, `years`, `sortName`, `identifiers`, `facts`. For books: `title`, `subtitle`, `authors`, `series`, `description`, `published`, `firstPublished`, `language`, `publisher`, `pages`, `subjects`, `covers`, `identifiers`, `facts`. The admin sees this list, and the server drops a field that isn't on it. |
+| `perMinute`, `perDay` | The source's own limits. The server spreads requests evenly and stops for the day at `perDay`. |
+| `key` | Leave it out if the source needs none. The owner enters the key in the plugin's settings. The server puts it in the `header` (after `before`) or the `query` field, on requests to `host` only. The plugin never sees it: `settings::get` gives `None` for it. |
+
+The server asks a source nothing until an admin [turns it on in the app](outside-sources.md#who-turns-it-on). An update that
+lists another host or another field is asked nothing until an admin agrees again.
+
+Tests and the sample to copy are in [`plugins/samples/hello-facts`](../../../plugins/samples/hello-facts). Copy its
+`Cargo.toml` too: a source needs `wordperch-plugin`, and `serde` and `serde_json` to read JSON. `paidBy` is `NOBODY`,
+`OWNER` or `READER`. `signIn` is `NONE`, or `OWNER_KEY` with a key.
+
+### The code
+
+```rust
+use wordperch_plugin::facts::{Facts, Person, Question, Reply, Request, Step, encoded};
+use wordperch_plugin::{Contributions, Plugin};
+
+#[derive(serde::Deserialize)]
+struct Author {
+    id: String,
+    name: String,
+}
+
+#[derive(Default)]
+struct HelloFacts;
+
+impl Plugin for HelloFacts {
+    fn start(&self) -> Result<Contributions, String> {
+        Ok(Contributions::default())
+    }
+}
+
+impl Facts for HelloFacts {
+    fn begin(&self, question: &Question) -> Step {
+        match question {
+            Question::ReadPerson(author) => {
+                Request::get(format!("https://catalogue.example.org/authors/{}", encoded(&author.value))).note("author")
+            }
+            Question::FindPeople(_) | Question::ReadBook(_) | Question::FindBooks(_) => Step::Nothing,
+        }
+    }
+
+    fn next(&self, _question: &Question, note: &str, reply: &Reply) -> Step {
+        if let Some(step) = reply.refusal() {
+            return step;
+        }
+        match (note, serde_json::from_str::<Author>(&reply.body)) {
+            ("author", Ok(author)) => Step::People(vec![Person::new(author.id, author.name)]),
+            _ => Step::Failed("The catalogue's answer could not be read.".to_owned()),
+        }
+    }
+}
+
+wordperch_plugin::export!(HelloFacts, facts);
+```
+
+`begin` gets a question and gives the first step. Each `Step::Ask` holds one request and a `note`. The server sends the
+request and calls `next` with the same question, that note and the reply. **Keep what you need between steps in the
+note.** Nothing else is remembered. For several values, write JSON into it. A note is at most 64 KiB, and a question may
+take at most eight requests.
+
+| Question | Holds | Answer with |
+|---|---|---|
+| `ReadPerson`, `ReadBook` | One `Identifier { kind, value }`, of a kind in `reads` | The one record with that identifier |
+| `FindPeople(PersonQuery)` | `names`, the usual one first, and `works`: books by this person, each a `KnownWork` with `title` and `identifiers` | Up to ten candidates |
+| `FindBooks(BookQuery)` | `title`, `authors`, and `language`, `published` and `series` if known | Up to ten candidates |
+
+| Step | When |
+|---|---|
+| `request.note("…")` | Something else has to be asked first. `Request::get(address)`, `Request::post(address, body, content_type)` and `with_header(name, value)` build requests. Pass what you put in an address through `encoded`. |
+| `Step::People(…)`, `Step::Books(…)` | The records, in the source's own order. |
+| `Step::Nothing` | The source answered and has nothing. It isn't asked again for months. |
+| `Step::Busy(Some(seconds))` | The source wants fewer requests. The server waits. |
+| `Step::Failed("…")` | The source is down or the answer makes no sense. It is asked again another day. |
+
+`reply.refusal()` turns the usual status codes into the right step: 404 and 410 into `Nothing`, 429 and 503 into `Busy`
+with the seconds from `Retry-After`, and any other code outside 200 to 299 into `Failed`. A `Reply` has `status`, `body`
+(text) and `header(name)`. The server follows redirects itself.
+
+### Records
+
+Start with `Person::new(id, name)` or `Book::new(id, title)` and set what the source has. Everything else may stay empty.
+These two records have every field filled. The comments name the entry in `supplies` when it differs from the field.
+
+```rust
+use wordperch_plugin::facts::{
+    Book, BookIdentifier, Contributor, Credit, CreditedText, Fact, FactValue, Identifier, KnownWork, Level, Person,
+    Picture, SeriesPlace,
+};
+
+fn credit(page: &str, licence: &str) -> Credit {
+    Credit {
+        link: Some(page.to_owned()),              // the page people can open
+        licence: Some(licence.to_owned()),
+        licence_link: None,                       // the licence's own page
+        creator: Some("C. Andras".to_owned()),    // who made it, as plain text
+    }
+}
+
+fn person() -> Person {
+    let page = "https://catalogue.example.org/authors/7";
+    let mut person = Person::new("7", "Jane Austen");             // becomes the first of names
+    person.names.push("A Lady".to_owned());                       // always kept, not in supplies
+    person.works = vec![KnownWork {                               // always kept, not in supplies
+        title: "Emma".to_owned(),
+        identifiers: vec![Identifier::new("isbn", "9780141439587")],
+    }];
+    person.sort_name = Some("Austen, Jane".to_owned());           // sortName
+    person.link = Some(page.to_owned());                          // the record's page; always kept
+    person.identifiers = vec![Identifier::new("hello-author", "7"), Identifier::new("wikidata", "Q36322")];
+    person.born = Some("1775-12-16".to_owned());                  // years
+    person.died = Some("1817-07-18".to_owned());                  // years
+    person.biography = Some(CreditedText {
+        text: "English novelist.".to_owned(),
+        language: Some("en".to_owned()),                          // a BCP 47 code
+        credit: credit(page, "CC BY-SA 4.0"),
+    });
+    person.portrait = Some(Picture {
+        address: "https://catalogue.example.org/portraits/7.jpg".to_owned(),
+        width: Some(600),
+        height: Some(800),
+        credit: credit(page, "Public domain"),
+    });
+    person.facts = vec![Fact {
+        label: "Born in".to_owned(),
+        values: vec![FactValue::Text("Steventon".to_owned())],    // or Number(f64), Date(String), Link(String)
+    }];
+    person
+}
+
+fn book() -> Book {
+    let page = "https://catalogue.example.org/works/1";
+    let mut book = Book::new("1", "Emma");                        // title is an Option<String>
+    book.subtitle = Some("A Novel".to_owned());
+    book.link = Some(page.to_owned());
+    book.credit = credit(page, "CC0");                            // for everything without a credit of its own
+    book.identifiers = vec![
+        BookIdentifier::new("isbn", "9780141439587", Level::Edition),
+        BookIdentifier::new("wikidata", "Q223880", Level::Work),
+    ];
+    book.authors = vec![Contributor {
+        name: "Jane Austen".to_owned(),
+        role: None,                                               // None for the author, else such as "translator"
+        identifiers: vec![Identifier::new("hello-author", "7")],
+    }];
+    book.series = vec![SeriesPlace {
+        name: "The novels".to_owned(),
+        number: Some("4".to_owned()),                             // text, because 1.5 and "4a" exist
+        identifiers: Vec::new(),
+    }];
+    book.published = Some("2003-05-06".to_owned());               // this edition
+    book.first_published = Some(1815);                            // firstPublished: the work, a year
+    book.language = Some("en".to_owned());
+    book.publisher = Some("Penguin".to_owned());
+    book.pages = Some(474);
+    book.subjects = vec!["Fiction".to_owned()];
+    book                                                          // description is a CreditedText, covers are Pictures
+}
+```
+
+- `id` is the source's own id for the record. `identifiers` are every id it knows, also other sources'. The next source
+  goes on from them, so they are often the most useful part. Repeat the record's own id there under your own kind.
+- A book's identifier says whether it is the whole work's (`Level::Work`) or one edition's (`Level::Edition`, such as an
+  ISBN). The server doesn't take an edition's date or pages for the work's.
+- **Never choose between candidates.** Give all of them with their identifiers. The server compares names and books, and
+  shows nothing if two different people fit.
+- `names` holds every name, pen names too. `works` holds the person's books, with identifiers. Both help the server
+  tell two people of the same name apart.
+- Dates are text, as precise as the source has them: `1775-12-16`, `1775-12` or `1775`.
+- Text may contain markup. The server removes it, and links too, and shortens long text.
+- `Credit` says where a biography, description or picture is from and on what terms. Copy `licence` from the source's
+  data, such as `CC BY-SA 4.0`, and never guess it. **A picture without a licence that allows reuse isn't shown.**
+- A `Picture` is an address. The server fetches it, so its host needs a `network:` permission. If that is the
+  key's host, the key is sent along.
+- `facts` hold what the server has no field for: a `label` and values that are `Text`, `Number`, `Date` or `Link`. They
+  are kept as this source's own.
+- The same question and replies must give the same answer. Don't use the clock, storage or chance.
+
+### Tests
+
+The test host runs the steps as the server does, with replies you wrote down.
+
+```rust
+use wordperch_plugin::facts::{Identifier, Question};
+use wordperch_plugin::test_host::{Recorded, TestHost};
+
+fn host() -> TestHost<HelloFacts> {
+    TestHost::new(include_str!("../plugin.json")).with_answer(Recorded::get(
+        "https://catalogue.example.org/authors/7",
+        200,
+        r#"{"id":"7","name":"Jane Austen"}"#,
+    ))
+}
+
+fn question() -> Question {
+    Question::ReadPerson(Identifier::new("hello-author", "7"))
+}
+
+wordperch_plugin::facts_contract!(host, question);
+```
+
+`host().ask(&question())` gives the last step, for your own tests. `Recorded::get(address, status, body)` and
+`Recorded::post(…)` match the whole address, and a request with no recorded answer fails the test. Settings don't have to
+be filled in. A plugin is a `cdylib`, so its tests live in `src`.
+
+Give `facts_contract!` one question of each kind the plugin answers: `facts_contract!(host, author, book)`. It checks that
+the manifest lists what the plugin does, that the answer is about what was asked and complete enough to match, that the
+same question has the same answer, and that a refusal keeps its meaning.
+`wordperch-plugin test` refuses a facts plugin without it. Never send real requests from a test.
 
 ## Every plugin is on the Plugins page
 

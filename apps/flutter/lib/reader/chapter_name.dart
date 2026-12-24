@@ -2,11 +2,15 @@ import '../domain/book_outline.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
 
-({int? number, String name}) _chapter(ReadingSession r) {
+({int? number, String name}) _chapter(
+  ReadingSession r, [
+  (int section, int offset)? place,
+]) {
+  final (here, offset) = place ?? (r.section, r.offset);
   final chapters = r.edition.chapters;
   final rows = outlineOf(r.contents, chapters);
-  final at = outlineAt(rows, r.section, r.offset);
-  final section = at < 0 ? r.section : rows[at].section;
+  final at = outlineAt(rows, here, offset);
+  final section = at < 0 ? here : rows[at].section;
   final facts = r.sections
       .where((part) => part['href'] == chapters[section])
       .firstOrNull;
@@ -24,8 +28,12 @@ String? chapterShort(ReaderStrings words, ReadingSession r) =>
       (number: null, :final name) => name.isEmpty ? null : name,
     };
 
-String? chapterLine(ReaderStrings words, ReadingSession r) {
-  final (:number, :name) = _chapter(r);
+String? chapterLine(
+  ReaderStrings words,
+  ReadingSession r, [
+  (int section, int offset)? place,
+]) {
+  final (:number, :name) = _chapter(r, place);
   return namedChapter(words, number, name);
 }
 

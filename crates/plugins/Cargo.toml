@@ -51,6 +51,7 @@ wordperch-harness-api = { path = "../harness-api" }
 wordperch-notify-api = { path = "../notify-api" }
 wordperch-net = { path = "../net" }
 wordperch-music-api = { path = "../music-api" }
+wordperch-sources-api = { path = "../sources-api" }
 wordperch-speech-api = { path = "../speech-api" }
 wordperch-voice-api = { path = "../voice-api" }
 wordperch-plugins-api = { path = "../plugins-api" }

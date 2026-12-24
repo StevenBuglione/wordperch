@@ -103,16 +103,38 @@
       "category": "BOOK_DETAILS",
       "icon": "open_library",
       "name": "Open Library",
-      "summary": "Publication years, subjects and page counts",
+      "summary": "Publication years, subjects and page counts, and who wrote what",
       "gets": [
         "Suggested details for books that are missing them",
-        "First publication year, subjects and page count on a book's page"
+        "First publication year, subjects and page count on a book's page",
+        "Finds out which author wrote a book, so that other sources can say more about them"
       ],
       "know": [
         "It is free and needs no account."
       ],
       "sees": [
-        "The titles and authors of your books, which it sends to openlibrary.org"
+        "The titles, ISBNs and authors of your books, which it sends to openlibrary.org"
+      ]
+    },
+    {
+      "id": "wikipedia",
+      "file": "wikipedia.wasm",
+      "category": "BOOK_DETAILS",
+      "icon": "wikipedia",
+      "name": "Wikipedia",
+      "summary": "Biographies and portraits of your authors",
+      "gets": [
+        "A short biography on an author's page",
+        "A portrait when its licence allows it, with the name of who made it",
+        "The years an author was born and died"
+      ],
+      "know": [
+        "It is free and needs no account.",
+        "It needs Open Library, which finds out who your authors are.",
+        "A large library fills in over about a day."
+      ],
+      "sees": [
+        "The public numbers of your books' authors, which it sends to Wikipedia, Wikidata and Wikimedia Commons"
       ]
     },
     {

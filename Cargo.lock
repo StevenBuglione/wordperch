@@ -6607,6 +6607,7 @@ dependencies = [
  "encoding_rs",
  "flate2",
  "html5ever",
+ "regex",
  "roxmltree",
  "serde",
  "serde_json",
@@ -6789,6 +6790,8 @@ dependencies = [
  "wordperch-reading",
  "wordperch-reading-api",
  "wordperch-signals",
+ "wordperch-sources",
+ "wordperch-sources-api",
  "wordperch-speech",
  "wordperch-speech-api",
  "wordperch-store",
@@ -7153,6 +7156,7 @@ dependencies = [
  "wordperch-notify-api",
  "wordperch-plugins-api",
  "wordperch-signals",
+ "wordperch-sources-api",
  "wordperch-speech-api",
  "wordperch-store",
  "wordperch-testkit",
@@ -7173,6 +7177,7 @@ dependencies = [
  "wordperch-core",
  "wordperch-library-provider-api",
  "wordperch-music-api",
+ "wordperch-sources-api",
  "wordperch-speech-api",
  "wordperch-voice-api",
  "workspace-hack",
@@ -7313,6 +7318,7 @@ dependencies = [
  "wordperch-providers-api",
  "wordperch-reading",
  "wordperch-signals",
+ "wordperch-sources",
  "wordperch-speech",
  "wordperch-store",
  "wordperch-study",
@@ -7333,6 +7339,27 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-sources"
+version = "0.0.0"
+dependencies = [
+ "rusqlite",
+ "serde_json",
+ "wordperch-content",
+ "wordperch-sources-api",
+ "wordperch-store",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-sources-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "wordperch-core",
  "workspace-hack",
 ]
 

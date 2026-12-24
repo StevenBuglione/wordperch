@@ -43,7 +43,7 @@ impl Brought {
         assert_eq!(voice["on"], false);
         let agents = self.asks(&cookies, "me/voice/agents").await;
         assert_eq!(named(&agents["agents"], "id", &self.program)["problem"], "off");
-        let accounts = crate::api::ai_accounts::accounts(&self.world.server).await;
+        let accounts = Box::pin(crate::api::ai_accounts::accounts(&self.world.server)).await;
         let accounts = accounts.unwrap_or_else(|_| panic!("the accounts are ready"));
         let shown = voice["version"].as_str().unwrap();
         accounts.allow_owner_voice(&self.program, &ann, shown).unwrap();
