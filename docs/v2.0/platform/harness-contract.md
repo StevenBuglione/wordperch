@@ -142,6 +142,9 @@ while it is in it. The installed helper gives up after `patienceSeconds` of a st
 talk the state ends nothing by itself: the translator hears of it when voice ends. Any other unknown state is waited for
 in the same way as before, until the helper gives up. A plugin may list `authenticating` as signed out.
 
+**The pause before a key.** The server waits three seconds after the program is ready before it presses `start`. A program
+may learn only after its sign-in whether the account has live voice, and an earlier command could be refused.
+
 **What the log shows.** Every start writes its steps to the server's log with the seconds since the program started, as
 `a step of a terminal's voice`: each state, page, key press, voice on, microphone and speaker opened, the reader's first
 sound, the first words and the program's first sound. A failure is the last step. Only names are written, never the
