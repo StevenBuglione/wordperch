@@ -131,6 +131,21 @@ class CatchUp {
 
   bool get written => now.isNotEmpty;
 
+  CatchUp after(String away) => CatchUp(
+    chapter: chapter,
+    away: away,
+    lastLines: lastLines,
+    short: short,
+    now: now,
+    open: open,
+    present: present,
+    path: path,
+    marked: marked,
+    notes: notes,
+    chapters: chapters,
+    ideas: ideas,
+  );
+
   CatchUp get plain => CatchUp(
     chapter: chapter,
     away: away,

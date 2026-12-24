@@ -1,7 +1,15 @@
 class CatchUpWords {
   const CatchUpWords();
   String chapter(int n) => 'Chapter $n';
-  String away(int chapter, String away) => 'Chapter $chapter · $away ago';
+  String away(int chapter, String away) =>
+      away.isEmpty ? 'Chapter $chapter' : 'Chapter $chapter · $away ago';
+  String stopped(int chapter, String away) =>
+      'You stopped in Chapter $chapter, ${away.toLowerCase()} ago';
+  String get ask => 'Catch me up';
+  String get about => 'Where you are and what’s still open';
+  String aboutPlain({required bool marked}) => marked
+      ? 'The last lines you read and what you highlighted'
+      : 'The last lines you read';
   String get open => 'Still open';
   String get present => 'In this scene';
   String get ideas => 'Good to have in mind';

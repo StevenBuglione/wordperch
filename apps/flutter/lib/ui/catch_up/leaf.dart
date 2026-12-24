@@ -6,6 +6,7 @@ import '../story/bits.dart';
 import '../story/look.dart';
 import '../typography.dart';
 import 'rows.dart';
+import 'runs_on.dart';
 
 class CatchUpLeaf extends StatefulWidget {
   const CatchUpLeaf(
@@ -94,39 +95,41 @@ class _CatchUpLeafState extends State<CatchUpLeaf> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(22, 20, 22, 6),
-              child: Arrive(
-                child: Column(
-                  key: ValueKey(c.written),
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      widget.words.away(c.chapter, c.away),
-                      style: type(
-                        14,
-                        weight: FontWeight.w500,
-                        color: look.quiet,
-                        tracking: -.1,
-                      ),
-                    ),
-                    if (c.written) ...[
-                      const SizedBox(height: 8),
+            child: RunsOn(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 6),
+                child: Arrive(
+                  child: Column(
+                    key: ValueKey(c.written),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                       Text(
-                        c.now,
+                        widget.words.away(c.chapter, c.away),
                         style: type(
-                          22,
-                          weight: FontWeight.w600,
-                          color: look.ink,
-                          tracking: -.5,
-                          height: 1.24,
-                          optical: true,
+                          14,
+                          weight: FontWeight.w500,
+                          color: look.quiet,
+                          tracking: -.1,
                         ),
                       ),
-                      ..._written,
-                    ] else
-                      ..._plain,
-                  ],
+                      if (c.written) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          c.now,
+                          style: type(
+                            22,
+                            weight: FontWeight.w600,
+                            color: look.ink,
+                            tracking: -.5,
+                            height: 1.24,
+                            optical: true,
+                          ),
+                        ),
+                        ..._written,
+                      ] else
+                        ..._plain,
+                    ],
+                  ),
                 ),
               ),
             ),

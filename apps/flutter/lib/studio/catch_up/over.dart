@@ -13,7 +13,6 @@ import '../../reader/page_body.dart';
 import '../../reader/reading_session.dart';
 import '../../ui/catch_up/leaf.dart';
 import '../../ui/catch_up/read_on.dart';
-import '../../ui/catch_up/sentence.dart';
 import '../../ui/catch_up/turned.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/motion.dart';
@@ -83,11 +82,7 @@ class CatchUpOverState extends State<CatchUpOver> {
   }
 
   ({Widget? top, Widget? bottom}) _middles(ReadingSession r, bool leaf) => (
-    top: leaf
-        ? const SizedBox.shrink()
-        : _line && widget.size == CatchUpSize.line
-        ? CatchUpSentence(widget.catchUp.short)
-        : null,
+    top: leaf ? const SizedBox.shrink() : null,
     bottom: leaf
         ? ReadOnButton(const CatchUpWords().readOn, turn)
         : switch (widget.elsewhere) {

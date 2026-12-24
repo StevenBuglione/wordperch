@@ -22,6 +22,7 @@ class ReturnHome extends StatelessWidget {
     this.talk,
     this.resume,
     this.scroll,
+    this.told = false,
     super.key,
   });
   final CatchUpBook book;
@@ -29,6 +30,7 @@ class ReturnHome extends StatelessWidget {
   final StoryCover cover;
   final VoidCallback? talk, resume;
   final ScrollController? scroll;
+  final bool told;
 
   @override
   Widget build(BuildContext context) => ReachTop(
@@ -68,9 +70,11 @@ class ReturnHome extends StatelessWidget {
           ),
         ),
         gap(30),
-        if (size == CatchUpSize.leaf && book.story.written) ...[
+        if (size == CatchUpSize.leaf) ...[
           ReturnCard(
-            book.story.now,
+            told
+                ? book.story.now
+                : const CatchUpWords().stopped(book.chapter, book.story.away),
             fill: StoryLook(
               colors: cover.colors,
               tones: Tones.of(context),
