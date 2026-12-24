@@ -314,7 +314,7 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
                   ),
                 ),
               ),
-            if (i > 0 && still)
+            if (still && resting < 1)
               Positioned(
                 left: 0,
                 right: 0,

@@ -141,7 +141,9 @@ class _PhoneContent extends StatelessWidget {
           child: Opacity(
             opacity: .55 + .45 * progress,
             child: ColoredBox(
-              color: Tones.of(context).navigationCanvas,
+              color: progress < 1
+                  ? Tones.of(context).navigationCanvas
+                  : Colors.transparent,
               child: list,
             ),
           ),
