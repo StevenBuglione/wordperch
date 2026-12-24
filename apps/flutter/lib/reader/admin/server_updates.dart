@@ -194,17 +194,22 @@ class _ServerUpdatesState extends State<ServerUpdates>
     final w = context.words;
     final back = update.back;
     return [
-      PhoneGroup([
-        PhoneRow(
-          troubleTitle(w, change),
-          tint: ProgramTones(context).bad,
-          subtitle: troubleNote(w, change, update.current),
-        ),
-        if (!change.goingBack)
-          _action(w.updatesAgain, () => _start(change.version))
-        else if (back != null)
-          _action(w.updatesAgain, () => _goBack(back)),
-      ], footer: change.goingBack || change.state != ChangeState.wentBack ? null : w.updatesFailedNote),
+      PhoneGroup(
+        [
+          PhoneRow(
+            troubleTitle(w, change),
+            tint: ProgramTones(context).bad,
+            subtitle: troubleNote(w, change, update.current),
+          ),
+          if (!change.goingBack)
+            _action(w.updatesAgain, () => _start(change.version))
+          else if (back != null)
+            _action(w.updatesAgain, () => _goBack(back)),
+        ],
+        footer: change.goingBack || change.state != ChangeState.wentBack
+            ? null
+            : w.updatesFailedNote,
+      ),
     ];
   }
 

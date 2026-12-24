@@ -115,10 +115,15 @@ PhonePage _page(
   Object? reply, {
   List<String> steps = const [],
   String state = 'owner',
-}) => PhonePage(name, (tour) async {
-  await tour.visit(['admin', 'updates']);
-  await tour.steps(steps);
-}, state: state, replies: {_path: ?reply});
+}) => PhonePage(
+  name,
+  (tour) async {
+    await tour.visit(['admin', 'updates']);
+    await tour.steps(steps);
+  },
+  state: state,
+  replies: {_path: ?reply},
+);
 
 final updatePages = [
   _page('Updates, up to date', updateState()),
