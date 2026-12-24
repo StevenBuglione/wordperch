@@ -29,6 +29,38 @@ PROGRAMS = {"chromium": "CHROME_BIN", "webkit": "WEBKIT_BIN", "firefox": "FIREFO
 ENGINE = """() => typeof Intl.v8BreakIterator === 'function' ? 'chromium' : 'mozInnerScreenX' in window ? 'firefox'
     : navigator.vendor.startsWith('Apple') && !window.chrome ? 'webkit' : 'unknown'"""
 
+# WebKit 27.2 on Linux hands over the frame before the one just drawn, so the last frame of anything that comes to rest
+# is never shown. Safari on iOS 27.2 hands over the right one. A kept drawing buffer is always copied as it is now.
+# See "Pictures from WebKit on Linux are one frame old" in docs/contributing/flutter-client.md.
+NEWEST = """if (window.OffscreenCanvas) {
+    const open = OffscreenCanvas.prototype.getContext;
+    OffscreenCanvas.prototype.getContext = function (kind, options) {
+        return open.call(this, kind, kind.startsWith('webgl') ? {...options, preserveDrawingBuffer: true} : options);
+    };
+}"""
+
+
+def _newest(open_one):
+    def opened(**options):
+        made = open_one(**options)
+        getattr(made, "context", made).add_init_script(NEWEST)
+        return made
+    return opened
+
+
+def _async_newest(open_one):
+    async def opened(**options):
+        made = await open_one(**options)
+        await getattr(made, "context", made).add_init_script(NEWEST)
+        return made
+    return opened
+
+
+def _show_newest(browser, asked, prepared):
+    if asked == "webkit":
+        for name in ("new_context", "new_page"):
+            setattr(browser, name, prepared(getattr(browser, name)))
+
 
 def _options(name, options):
     program = os.environ.get(PROGRAMS[name])
@@ -64,6 +96,7 @@ class _SyncEngine(_Engine):
         except BaseException:
             browser.close()
             raise
+        _show_newest(browser, self._asked, _newest)
         return browser
 
 
@@ -78,6 +111,7 @@ class _AsyncEngine(_Engine):
         except BaseException:
             await browser.close()
             raise
+        _show_newest(browser, self._asked, _async_newest)
         return browser
 
 
