@@ -91,6 +91,26 @@ void main() {
     });
   });
 
+  testWidgets('the keyboard covers no match and moves nothing', (tester) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await _open(tour, 'the');
+      final sheet = _inside(find.byType(GlassSurface));
+      final before = tester.getRect(sheet);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tour.settle(20);
+      expect(tester.getRect(sheet), before);
+      final list = tester.state<ScrollableState>(
+        _inside(find.byType(Scrollable)).last,
+      );
+      for (var i = 0; i < 4; i++) {
+        list.position.jumpTo(list.position.maxScrollExtent);
+        await tour.settle(6);
+      }
+      final last = _inside(find.textContaining('Chapter 1')).last;
+      expect(tester.getRect(last).bottom, lessThan(874 - 336));
+    });
+  });
+
   testWidgets('Find speaks the reader’s language', (tester) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
       const spanish = ReaderStrings('es');

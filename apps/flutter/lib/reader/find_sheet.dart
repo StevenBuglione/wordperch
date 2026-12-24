@@ -58,28 +58,26 @@ class _FindSheetState extends State<FindSheet> {
   @override
   Widget build(BuildContext context) {
     final view = MediaQuery.sizeOf(context).height;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final top = math.max(
-      MediaQuery.viewPaddingOf(context).top + 12,
-      view * .16 - keyboard * .25,
-    );
-    return Padding(
-      padding: EdgeInsets.only(bottom: keyboard),
-      child: ReadingPanel(
-        r,
-        height: math.max(120, view - keyboard - (view < 500 ? 24 : top)),
-        child: ListenableBuilder(
-          listenable: Listenable.merge([search, r.numbered]),
-          builder: (context, _) => Column(
-            children: [
-              _heading(context),
-              Expanded(child: _found(context)),
-            ],
-          ),
+    final top = view < 500
+        ? 24.0
+        : math.max(MediaQuery.viewPaddingOf(context).top + 12, view * .1);
+    return ReadingPanel(
+      r,
+      height: view - top - 12,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([search, r.numbered]),
+        builder: (context, _) => Column(
+          children: [
+            _heading(context),
+            Expanded(child: _found(context)),
+          ],
         ),
       ),
     );
   }
+
+  double _covered(BuildContext context) =>
+      math.max(0, MediaQuery.viewInsetsOf(context).bottom - 8);
 
   Widget _heading(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(14, 14, 10, 8),
@@ -176,7 +174,8 @@ class _FindSheetState extends State<FindSheet> {
         10,
         0,
         10,
-        math.max(24, MediaQuery.viewPaddingOf(context).bottom),
+        _covered(context) +
+            math.max(24, MediaQuery.viewPaddingOf(context).bottom),
       ),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: hits.length + 1,
@@ -189,8 +188,11 @@ class _FindSheetState extends State<FindSheet> {
 
   Widget _nothing(Widget words) => LayoutBuilder(
     builder: (context, room) => SingleChildScrollView(
+      padding: EdgeInsets.only(bottom: _covered(context)),
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: room.maxHeight),
+        constraints: BoxConstraints(
+          minHeight: math.max(0, room.maxHeight - _covered(context)),
+        ),
         child: Semantics(liveRegion: true, child: words),
       ),
     ),
