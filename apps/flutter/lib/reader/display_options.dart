@@ -20,12 +20,10 @@ class PageTone {
   final bool light;
 
   static const night = PageTone(PageTheme.perch, light: false);
-  static const values = [
-    night,
-    PageTone(PageTheme.mist, light: false),
-    PageTone(PageTheme.parchment, light: true),
-    PageTone(PageTheme.perch, light: true),
-  ];
+  static const graphite = PageTone(PageTheme.mist, light: false);
+  static const sepia = PageTone(PageTheme.parchment, light: true);
+  static const paper = PageTone(PageTheme.perch, light: true);
+  static const values = [night, graphite, sepia, paper];
 
   static bool lit(PageShade shade, Brightness device) => switch (shade) {
     PageShade.light => true,
@@ -47,8 +45,9 @@ class PageTone {
   Color get background => this == night
       ? base
       : Color(0xff000000 | theme.colors(light: light).paper);
-  Color get ink =>
-      this == night ? white : Color(0xff000000 | theme.colors(light: light).ink);
+  Color get ink => this == night
+      ? white
+      : Color(0xff000000 | theme.colors(light: light).ink);
 
   ({Color background, Color ink}) palette(BuildContext context) {
     if (this == night) {

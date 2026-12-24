@@ -207,7 +207,7 @@ class ReadingSession extends ChangeNotifier {
     final turn = ++_fontEpoch;
     pageFamily = null;
     try {
-      final loaded = await fonts?.load(look.get('font') ?? 'newsreader');
+      final loaded = await fonts?.load(look.font);
       if (!_closed && turn == _fontEpoch && loaded != null) {
         pageFamily = loaded;
         notifyListeners();

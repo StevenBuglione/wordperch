@@ -298,8 +298,8 @@ class ReadingSettings {
   Map<String, SettingMap> get _kept {
     try {
       return {
-        if (jsonDecode(_values[_themes] ?? '{}') case final Map<String, Object?>
-            saved)
+        if (jsonDecode(_values[_themes] ?? '{}')
+            case final Map<String, Object?> saved)
           for (final MapEntry(:key, :value) in saved.entries)
             if (value is Map<String, Object?>)
               key: {

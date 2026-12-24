@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/focus_design.dart';
 import '../../kit.dart';
+import '../device_style.dart';
 import '../display_options.dart';
 import '../library_session.dart';
 import '../reading_session.dart';
@@ -22,7 +23,7 @@ class MobileFocusCanvas extends StatelessWidget {
   });
   final LibrarySession session;
   final CatalogBook book;
-  final ReadingSession r;
+  final ReadingSession? r;
   final bool playing, turning;
   final Widget child;
 
@@ -35,10 +36,11 @@ class MobileFocusCanvas extends StatelessWidget {
       builder: (context, contents) {
         if (!profile.loaded) return const ColoredBox(color: Colors.black);
         final c = profile.collection;
-        final page = PageTone.from(r.look);
+        final look = r?.look ?? StyleScope.of(context)?.settings;
+        final page = look == null ? PageTone.night : PageTone.from(look);
         final paint = FocusPaint(
-          c.dressed(focusDress(r.look, page)),
-          font: c.own ? profile.family : r.pageFamily,
+          look == null ? c.current : c.dressed(focusDress(look, page)),
+          font: c.own ? profile.family : r?.pageFamily,
           brightness: c.brightness,
           contrast:
               MediaQuery.highContrastOf(context) ||

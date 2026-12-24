@@ -5630,5 +5630,129 @@
   "adminVoicePlugin": {
     "en": "Live voice through your own service needs its plugin. The address and key are kept.",
     "es": "La voz en directo con tu propio servicio necesita su complemento. La dirección y la clave se conservan."
+  },
+  "readerThemesSettings": {
+    "en": "Themes & Settings",
+    "es": "Temas y ajustes"
+  },
+  "readerThemePerch": {
+    "en": "Perch",
+    "es": "Percha"
+  },
+  "readerThemeMist": {
+    "en": "Mist",
+    "es": "Bruma"
+  },
+  "readerThemeParchment": {
+    "en": "Parchment",
+    "es": "Pergamino"
+  },
+  "readerThemeMoss": {
+    "en": "Moss",
+    "es": "Musgo"
+  },
+  "readerThemeInk": {
+    "en": "Ink",
+    "es": "Tinta"
+  },
+  "readerThemeHarbor": {
+    "en": "Harbor",
+    "es": "Puerto"
+  },
+  "readerShade": {
+    "en": "Light or dark",
+    "es": "Claro u oscuro"
+  },
+  "readerShadeLight": {
+    "en": "Light",
+    "es": "Claro"
+  },
+  "readerShadeDark": {
+    "en": "Dark",
+    "es": "Oscuro"
+  },
+  "readerShadeMatch": {
+    "en": "Match device",
+    "es": "Igual que el dispositivo"
+  },
+  "readerTurnTitle": {
+    "en": "Page turn",
+    "es": "Paso de página"
+  },
+  "readerTurnSlide": {
+    "en": "Slide",
+    "es": "Deslizar"
+  },
+  "readerTurnCurl": {
+    "en": "Curl",
+    "es": "Curvar"
+  },
+  "readerTurnFade": {
+    "en": "Fade",
+    "es": "Fundido"
+  },
+  "readerTurnScroll": {
+    "en": "Scroll",
+    "es": "Desplazar"
+  },
+  "readerSpacingTitle": {
+    "en": "Spacing",
+    "es": "Espaciado"
+  },
+  "readerSpacingLines": {
+    "en": "Lines",
+    "es": "Líneas"
+  },
+  "readerSpacingLetters": {
+    "en": "Letters",
+    "es": "Letras"
+  },
+  "readerSpacingWords": {
+    "en": "Words",
+    "es": "Palabras"
+  },
+  "readerSpacingMargins": {
+    "en": "Margins",
+    "es": "Márgenes"
+  },
+  "readerThemeReset": {
+    "en": "Reset theme",
+    "es": "Restablecer tema"
+  },
+  "readerGuideColor": {
+    "en": "Letter color",
+    "es": "Color de la letra"
+  },
+  "readerGuideColorNote": {
+    "en": "Marks one letter in each word, so your eyes stay still.",
+    "es": "Marca una letra en cada palabra para que la vista no se mueva."
+  },
+  "readerGuideNone": {
+    "en": "None",
+    "es": "Ninguno"
+  },
+  "readerGuideTheme": {
+    "en": "Theme color",
+    "es": "Color del tema"
+  },
+  "readerGuideLines": {
+    "en": "Lines around the word",
+    "es": "Líneas junto a la palabra"
+  },
+  "readerOneWord": {
+    "en": "One word at a time",
+    "es": "Una palabra cada vez"
+  },
+  "readerSizeStep": {
+    "en": "Size %1$d of %2$d",
+    "es": "Tamaño %1$d de %2$d"
+  },
+  "readerBold": {
+    "en": "Bold",
+    "es": "Negrita"
+  },
+  "readerJustify": {
+    "en": "Justify",
+    "es": "Justificar"
   }
 }

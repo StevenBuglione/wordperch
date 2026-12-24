@@ -1,6 +1,18 @@
 import 'dart:convert';
 
-enum FocusPreset { pure, night, graphite, paper, sepia, midnight }
+import 'page_theme.dart';
+
+enum FocusPreset {
+  pure((PageTheme.perch, false)),
+  night((PageTheme.perch, false)),
+  graphite((PageTheme.mist, false)),
+  paper((PageTheme.perch, true)),
+  sepia((PageTheme.parchment, true)),
+  midnight((PageTheme.harbor, false));
+
+  const FocusPreset(this.nearest);
+  final (PageTheme, bool) nearest;
+}
 
 enum FocusInk { background, text, accent, guide, progress }
 
@@ -240,7 +252,8 @@ class FocusCollection {
       final data = jsonDecode(raw) as Object?;
       if (data is! Map<String, Object?> || data['v'] != 1) return collection;
       if (data['brightness'] case final int n) collection.brightness = n;
-      collection._everywhere = data['everywhere'] != false &&
+      collection._everywhere =
+          data['everywhere'] != false &&
           (data.containsKey('everywhere') || collection.brightness == 100);
       if (FocusDesign.parse(data['shared']) case final shared?) {
         collection._shared = shared;
