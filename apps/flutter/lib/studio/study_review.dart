@@ -6,10 +6,10 @@ const studyReview = [
     'evidence',
     'Check the passage',
     '@cited',
-    'text:Cited passage',
+    'text:Cited passage|text:Sources',
     'before:source',
   ),
-  ('return', 'Return to the recap', 'Close', '@cited', 'before:recapStory'),
+  ('return', 'Return to the recap', '@back', '@cited', 'before:recapStory'),
   (
     'quiz',
     'Test your recall',
