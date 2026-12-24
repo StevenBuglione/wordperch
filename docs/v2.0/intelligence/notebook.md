@@ -154,6 +154,10 @@ Any other fault costs only **the part it is in**, and the rest is kept:
 
 The server's log gives how many parts were left out and the code of each reason, never a word of them. If nothing at all can be used, the answer is refused with the first reason and the scraps wait.
 
+**The reader's questions keep their exact words.** A question made from a scrap is shown as the reader wrote or asked it, whatever the model returned. A sentence that only retells it, such as "You asked whether", is replaced by the question itself. A question that comes from no question of theirs is marked as WordPerch's. An answer that names a scrap goes to the one question that scrap belongs to: an open one on a page, or the one in the scrap itself. That one goes on the page of the only person or idea it names, or on its own page. With two to choose from, the answer is left out.
+
+**A quotation never shows a stray mark.** One that starts or stops inside somebody's words is widened to the missing mark when it is near, and otherwise shortened.
+
 The server also does what doesn't need a model. It links a person's name to their page, also when the note uses only the part of the name that is theirs alone. It names the story page for the kind of book: "The story so far" or "The argument so far". It breaks a long story into short paragraphs.
 
 What the checks can't do is tell if a note is fair to the book, or speaks to the reader as "you". That is what [judging](#what-it-costs) is for.
@@ -218,7 +222,7 @@ ChatGPT's program may make more calls inside one start than it shows. Its tokens
 | ChatGPT, chapters 4 and 5 | 26 | 8 | nothing |
 | Claude, chapters 4 and 5 | 11 | 8 | a link to a page that doesn't exist |
 
-Every new line was read against the book. None was invented and none came from later chapters. Three sessions are a small sample, and one novel. What is still weak: ChatGPT rewrote one of the reader's own questions and once cut a passage in the middle of its quotation marks, and neither program linked the two pairs of pages the fixtures ask for.
+Every new line was read against the book. None was invented and none came from later chapters. Three sessions are a small sample, and one novel. ChatGPT rewrote the reader's own questions, answered one by its scrap and cut a passage inside its quotation marks, and Claude retold two questions. The server now puts all of these right. The recorded answers are kept in `tests/fixtures/notebook-tidy/recorded`, and `replaying.rs` files them again from an empty notebook. What is still weak: neither program linked the two pairs of pages the fixtures ask for.
 
 ## API
 

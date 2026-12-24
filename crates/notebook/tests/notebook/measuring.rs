@@ -32,16 +32,16 @@ const PADDING: usize = 60;
 const DAY: i64 = 24 * 60 * 60 * 1_000;
 
 #[derive(Deserialize)]
-struct Book {
+pub(crate) struct Book {
     about: String,
     chapters: Vec<Vec<String>>,
-    sessions: Vec<Session>,
+    pub(crate) sessions: Vec<Session>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Session {
-    length: String,
+pub(crate) struct Session {
+    pub(crate) length: String,
     up_to: usize,
     scraps: Vec<Left>,
     answer: Value,
@@ -89,7 +89,7 @@ fn padding(chapter: &[String], number: usize) -> String {
     format!("{}.", picked.collect::<Vec<_>>().join(" "))
 }
 
-fn shelve(bench: &Bench, id: &str, book: &Book, whole_length: bool) {
+pub(crate) fn shelve(bench: &Bench, id: &str, book: &Book, whole_length: bool) {
     for (at, chapter) in book.chapters.iter().enumerate() {
         let more = if whole_length { PADDING } else { 0 };
         let padded = (0..more).map(|number| padding(chapter, number));
@@ -99,7 +99,7 @@ fn shelve(bench: &Bench, id: &str, book: &Book, whole_length: bool) {
     }
 }
 
-fn leave(bench: &Bench, id: &str, session: &Session) {
+pub(crate) fn leave(bench: &Bench, id: &str, session: &Session) {
     for (at, left) in session.scraps.iter().enumerate() {
         let (key, when) = (format!("{}-{at}", session.length), bench.now());
         if let Some(asked) = &left.asked {
@@ -158,7 +158,7 @@ fn stand_in(packet: &Packet, asking: &Asking, written: &Value) -> Value {
     answer
 }
 
-fn folder(name: &str) -> Option<PathBuf> {
+pub(crate) fn folder(name: &str) -> Option<PathBuf> {
     std::env::var_os(name).map(PathBuf::from)
 }
 
