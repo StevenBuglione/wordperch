@@ -35,6 +35,7 @@ class MenuLook {
     Tones.contrast => tone.secondary,
     _ => const Color(0xffd2d2d7),
   };
+  Color get awaited => pale ? const Color(0x4d3c3c43) : const Color(0x4debebf5);
   Color danger(BuildContext context) =>
       switch ((pale, MediaQuery.highContrastOf(context))) {
         (true, true) => const Color(0xff960b0b),
