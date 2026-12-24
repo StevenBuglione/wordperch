@@ -2,6 +2,7 @@ import 'dart:io';
 
 const pane = 'lib/ui/glass_';
 const recipes = <String, List<String>>{
+  'ShaderMaskLayer': ['lib/ui/clear_top.dart', 'lib/ui/glass_layer.dart'],
   'BackdropFilter': [pane, 'lib/ui/page_blur.dart'],
   'BackdropFilterLayer': [pane],
   'ImageFilter.shader': [pane],
@@ -50,11 +51,12 @@ void main() {
   }
   if (found.isNotEmpty) {
     stderr.writeln(
-      'The app has one glass. Use GlassSurface, or change lib/ui/glass_look.dart '
+      'The app has one glass and one fade behind the clock. Use GlassSurface '
+      'or ClearTop, or change lib/ui/glass_look.dart or lib/ui/clear_top.dart '
       'for every page at once.\n${found.join('\n')}',
     );
     exitCode = 1;
     return;
   }
-  stdout.writeln('One glass, used everywhere.');
+  stdout.writeln('One glass and one fade, used everywhere.');
 }

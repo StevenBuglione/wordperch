@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/clear_top.dart';
 import '../ui/ground.dart';
 import '../ui/phone_clock.dart';
 import 'chat/phone_passage.dart';
@@ -166,7 +167,10 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
         }
       },
       child: flowing
-          ? PageRoom.behindBars(context, child: widget.child)
+          ? TopBarShown(
+              _level,
+              child: PageRoom.behindBars(context, child: widget.child),
+            )
           : Padding(
               padding: EdgeInsets.only(
                 top: safe.top + pageHeadingHeight(context),

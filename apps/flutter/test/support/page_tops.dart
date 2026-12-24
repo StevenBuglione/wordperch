@@ -82,9 +82,26 @@ List<String> _cut(PageMeasure measure) {
   ];
 }
 
+List<String> _otherFades(PageMeasure measure) {
+  final scroll = measure.scroll;
+  if (scroll == null || !measure.wholePage) return const [];
+  final wrong = <String>[];
+  var fades = 0;
+  scroll.visitAncestorElements((element) {
+    final widget = element.widget;
+    if (widget is ClearTop) fades++;
+    if (widget is ShaderMask ||
+        widget is DecoratedBox &&
+            widget.position == DecorationPosition.foreground) {
+      wrong.add('${widget.runtimeType} fades the page. Only ClearTop may');
+    }
+    return true;
+  });
+  return [...wrong, if (fades > 1) 'the page fades $fades times'];
+}
+
 List<String> _throughTheClock(PageMeasure measure) {
   final scroll = measure.scroll;
-  if (ClearTop.fade == TopFade.none) return const [];
   if (scroll == null || !measure.wholePage) return const [];
   if (placeOf(scroll)!.top > _above - 1 && !measure.unclipped) return const [];
   var cleared = false;
@@ -158,6 +175,7 @@ void checkPageTops(
             if (page.flows) {
               found
                 ..addAll(measure.bands.map((b) => '$b is behind a bar'))
+                ..addAll(_otherFades(measure))
                 ..addAll(_throughTheClock(measure));
             }
             await photograph('scrolled');
