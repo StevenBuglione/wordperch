@@ -116,8 +116,8 @@
         return tall;
       };
       Object.defineProperty(root, 'clientHeight', { configurable: true, get: fill });
-      // iOS 27.2 blurs an app's page behind the clock itself; 26.5 doesn't. Versions between are untested, and two blurs
-      // look like one, while none leaves the clock unreadable.
+      // iOS 27.2 blurs an app's page behind the clock itself; 26.5 doesn't. Versions between are untested and count as
+      // not blurring, so the reader's own fade keeps the clock readable there.
       const [, major, minor] = /Version\/(\d+)\.(\d+)/.exec(navigator.userAgent) || [];
       const blurs = +major > 27 || (+major === 27 && +minor >= 2);
       window.wordperchBlurs = () => navigator.standalone === true && blurs;
