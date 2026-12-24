@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/ui/tokens.dart';
 
 import 'support/phone_tour.dart';
 
@@ -40,7 +41,7 @@ void main() {
   ) async {
     await PhoneTour.run(tester, (t) async {
       final since = look(tester, heading('Since you last read'));
-      expect((since.edge, since.size), (20, 25));
+      expect((since.edge, since.size), (UiEdge.page, PhoneText.heading.size));
       await Scrollable.ensureVisible(
         tester.element(find.text('Continue Reading')),
         alignment: .5,
