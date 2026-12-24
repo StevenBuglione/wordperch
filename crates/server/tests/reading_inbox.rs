@@ -327,3 +327,19 @@ fn at_most_sixty() {
         })
         .unwrap();
 }
+
+#[test]
+fn what_came_in_the_same_second_reads_newest_first() {
+    let (_dir, store) = store();
+    store
+        .write(|db| {
+            kept(db, "lent", "loan", None, None, NOW);
+            kept(db, "returned", "loan", None, None, NOW);
+            kept(db, "earlier", "loan", None, None, NOW - 1);
+            let inbox = read(db, &[]);
+            let ids: Vec<&str> = inbox.items.iter().map(|item| item.id.as_str()).collect();
+            assert_eq!(ids, ["kept-returned", "kept-lent", "kept-earlier"]);
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}

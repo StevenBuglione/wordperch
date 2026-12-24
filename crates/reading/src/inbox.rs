@@ -293,7 +293,7 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
         .db
         .prepare_cached(
             "SELECT id, kind, title, body, book_id, spoiler_chapter, created_at, source FROM reader_inbox_item
-             WHERE principal_id=? ORDER BY source GLOB 'account:*' DESC, created_at DESC LIMIT 100",
+             WHERE principal_id=? ORDER BY source GLOB 'account:*' DESC, created_at DESC, rowid DESC LIMIT 100",
         )?
         .query_map([news.principal], |r| {
             Ok(Kept {
