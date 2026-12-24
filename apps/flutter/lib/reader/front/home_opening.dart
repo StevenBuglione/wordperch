@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../data/reading_settings.dart';
 import '../../kit.dart';
+import '../../ui/text_ruler.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
 import '../device_style.dart';
@@ -50,7 +51,7 @@ class HomeOpening extends StatelessWidget {
     final chapter = saved?.chapter ?? book.chapter;
     final percent = saved?.percent ?? book.percent;
     if (percent <= 0 && saved == null) {
-      return [?book.author, ?readingLength(context, book)].join('  ·  ');
+      return _together(context, [?book.author, ?readingLength(context, book)]);
     }
     final moved =
         saved != null &&
@@ -63,10 +64,23 @@ class HomeOpening extends StatelessWidget {
       null when moved || (book.chapterWordsLeft ?? 0) <= 0 => null,
       null => StyleScope.pace(context).minutes(book.chapterWordsLeft, null),
     };
-    return [
+    return _together(context, [
       if (chapter != null) words.libraryChapter(chapter),
       _toGo(context, left) ?? words.libraryPercentRead(percent),
-    ].join('  ·  ');
+    ]);
+  }
+
+  static String _together(BuildContext context, List<String> parts) {
+    final line = parts.join('  ·  '), ruler = TextRuler(context);
+    double tall(String words) => ruler.height(
+      words,
+      PhoneText.body.size,
+      room: MediaQuery.sizeOf(context).width - 66,
+      tracking: -.35,
+    );
+    final fits = tall(line) <= tall('A');
+    ruler.dispose();
+    return fits ? line : parts.join('\n');
   }
 
   static BoxConstraints _underCover(BuildContext context, double cover) {

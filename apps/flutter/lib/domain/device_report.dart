@@ -111,6 +111,22 @@ class FrameTally {
   );
 }
 
+class FrameNames {
+  static const _most = 600;
+  final _names = <int, String>{};
+
+  void note(int frame, String name) {
+    if (_names.length >= _most) _names.remove(_names.keys.first);
+    _names[frame] = name;
+  }
+
+  String? take(int frame) {
+    final name = _names.remove(frame);
+    _names.removeWhere((noted, _) => noted < frame);
+    return name;
+  }
+}
+
 class Repeats {
   Repeats(this._now, {this.perMinute = 20});
   final DateTime Function() _now;

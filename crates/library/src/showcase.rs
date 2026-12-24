@@ -42,8 +42,33 @@ impl Showcase {
         self.write(&format!("{slot}.img"), bytes)?;
         self.write(&format!("{slot}.type"), content_type.as_bytes())?;
         index.push((hash, slot));
+        self.save(index)
+    }
+
+    fn save(&self, index: Index) -> std::io::Result<()> {
         let map: serde_json::Map<String, Value> = index.into_iter().map(|(h, s)| (h, Value::from(s))).collect();
         self.write("index.json", Value::Object(map).to_string().as_bytes())
+    }
+
+    pub fn forget(assets: &Path, book: &str) -> std::io::Result<()> {
+        let walls = match std::fs::read_dir(assets.join("showcase")) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            walls => walls?,
+        };
+        let hash = hash(book);
+        let _held = LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        for wall in walls {
+            let wall = Self { dir: wall?.path() };
+            let (gone, left): (Index, Index) = wall.load().into_iter().partition(|(h, _)| *h == hash);
+            for (_, slot) in &gone {
+                absent(&wall.dir.join(format!("{slot}.img")))?;
+                absent(&wall.dir.join(format!("{slot}.type")))?;
+            }
+            if !gone.is_empty() {
+                wall.save(left)?;
+            }
+        }
+        Ok(())
     }
 
     #[must_use]
@@ -104,6 +129,13 @@ impl Showcase {
     }
 }
 
+fn absent(file: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(file) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        Ok(()) | Err(_) => Ok(()),
+    }
+}
+
 fn read(path: &Path) -> Result<Vec<u8>, String> {
     use std::io::{ErrorKind, Read as _};
     let reason = |e: &std::io::Error| {
@@ -140,6 +172,11 @@ impl wordperch_library_api::showcase::Covers for Showcase {
     }
 
     #[inline]
+    fn forget(assets: &Path, book: &str) -> std::io::Result<()> {
+        Showcase::forget(assets, book)
+    }
+
+    #[inline]
     fn slots(&self) -> Vec<i32> {
         Showcase::slots(self)
     }
@@ -156,6 +193,25 @@ mod tests {
 
     fn png(n: u8) -> Vec<u8> {
         vec![0x89, 0x50, 0x4e, 0x47, n]
+    }
+
+    #[test]
+    fn a_forgotten_book_leaves_every_wall_and_frees_its_place() {
+        let dir = tempfile::tempdir().unwrap();
+        Showcase::forget(dir.path(), "book-1").unwrap();
+        let walls = ["a", "b"].map(|name| Showcase::new(dir.path(), name));
+        for wall in &walls {
+            wall.remember("book-1", "image/png", &png(1)).unwrap();
+            wall.remember("book-2", "image/png", &png(2)).unwrap();
+        }
+        Showcase::forget(dir.path(), "book-1").unwrap();
+        for wall in &walls {
+            assert_eq!(wall.slots(), vec![1]);
+            assert_eq!(wall.cover(0).unwrap(), None);
+            assert!(!wall.dir.join("0.img").exists());
+            wall.remember("book-3", "image/png", &png(3)).unwrap();
+            assert_eq!(wall.cover(0).unwrap(), Some(("image/png".to_owned(), png(3))));
+        }
     }
 
     #[test]

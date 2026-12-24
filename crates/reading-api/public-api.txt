@@ -99,6 +99,7 @@ forget::trait Forget< D : Db >
 forget::trait Forget< D : Db >::fn delete_profile (db : & D :: Conn , principal : & str) -> Result < () , D :: Failure >
 forget::trait Forget< D : Db >::fn forget_book (db : & D :: Conn , principal : & str , book : & str) -> Result < () , D :: Failure >
 forget::trait Forget< D : Db >::fn forget_text (db : & D :: Conn , book : & str) -> Result < () , D :: Failure >
+forget::trait Forget< D : Db >::fn let_text_go (db : & D :: Conn , digest : & str) -> Result < () , D :: Failure >
 inbox::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Item { pub id : String , pub kind : String , pub title : String , pub body : String , pub book_id : Option < String > , pub at : i64 , pub unread : bool , pub waits_for : Option < i32 > , pub device_id : Option < String > , }
 inbox::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Inbox { pub items : Vec < Item > , pub unread : usize , }
 inbox::pub type Visible < 'a , E > = dyn FnMut (& [String]) -> Result < HashSet < String > , E > + 'a ;
