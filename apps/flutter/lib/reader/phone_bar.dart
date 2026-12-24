@@ -14,6 +14,7 @@ import 'dock_scroll.dart';
 import 'i18n/language.dart';
 import 'landscape_dock.dart';
 import 'portrait_dock.dart';
+import 'step_aside.dart';
 
 class ScrollingPhoneBar extends StatefulWidget {
   const ScrollingPhoneBar({
@@ -25,8 +26,10 @@ class ScrollingPhoneBar extends StatefulWidget {
     required this.back,
     this.player,
     this.fold,
+    this.aside,
   });
 
+  final PlayerAside? aside;
   final ValueNotifier<double>? fold;
   final Widget nav;
   final Destination dest;
@@ -39,9 +42,29 @@ class ScrollingPhoneBar extends StatefulWidget {
 }
 
 class _ScrollingPhoneBar extends State<ScrollingPhoneBar> {
+  late Listenable? _asks = _listen();
+
+  bool _whole() => widget.aside?.now ?? false;
+
+  Listenable? _listen() => widget.aside?.asks?..addListener(_left);
+
+  void _left() {
+    if (!_whole() && !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      DockScroll.of(context).reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _asks?.removeListener(_left);
+    super.dispose();
+  }
+
   @override
   void didUpdateWidget(ScrollingPhoneBar old) {
     super.didUpdateWidget(old);
+    _asks?.removeListener(_left);
+    _asks = _listen();
     if (widget.dest != old.dest ||
         widget.searching != old.searching ||
         (widget.player == null) != (old.player == null)) {
@@ -51,14 +74,14 @@ class _ScrollingPhoneBar extends State<ScrollingPhoneBar> {
 
   @override
   Widget build(BuildContext context) {
-    final scroll = DockScroll.of(context);
-    return ValueListenableBuilder(
-      valueListenable: scroll.compact,
+    final scroll = DockScroll.of(context)..whole = _whole;
+    return ListenableBuilder(
+      listenable: Listenable.merge([scroll.compact, _asks]),
       child: widget.nav,
-      builder: (context, compact, nav) => PhoneBar(
+      builder: (context, nav) => PhoneBar(
         nav: nav!,
         dest: widget.dest,
-        compact: compact && !MediaQuery.accessibleNavigationOf(context),
+        compact: scroll.folded && !MediaQuery.accessibleNavigationOf(context),
         restore: scroll.reset,
         searching: widget.searching,
         search: widget.search,

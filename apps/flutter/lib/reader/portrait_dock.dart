@@ -47,6 +47,9 @@ abstract final class PortraitDock {
   static double narrow(double fold) => _ahead(fold, _narrow);
   static double gather(double fold) => _ahead(fold, _gather);
 
+  static double opened(double narrowed) =>
+      1 - math.pow(1 - narrowed.clamp(0, 1), _gather / _narrow).toDouble();
+
   static double _ahead(double fold, double by) =>
       fold <= 0 || fold >= 1 ? fold : 1 - math.pow(1 - fold, by).toDouble();
 
