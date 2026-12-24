@@ -511,8 +511,8 @@ async def mobile_focus_pace(page, display, args, steps, start):
         "unexpected": "Unexpectedly,",
     }
     speeds = {
-        "label": 360, "beginner": 250, "expert": 750, "maximum": 1200,
-        "intermediate": 360, "scroll": 400, "step": 390, "edge": 440,
+        "label": 370, "beginner": 250, "expert": 750, "maximum": 1200,
+        "intermediate": 370, "scroll": 400, "step": 390, "edge": 440,
     }
     speed, offset = start["wpm"], start["offset"]
     for step, _ in steps:

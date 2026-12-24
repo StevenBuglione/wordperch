@@ -334,13 +334,14 @@ class Driver {
     double delta, {
     bool settle = false,
     bool horizontal = false,
+    int moves = 14,
   }) async {
     _recording?.begin();
     final binding = WidgetsBinding.instance;
     var point = from;
     binding.handlePointerEvent(PointerDownEvent(pointer: 43, position: from));
-    for (var i = 1; i <= 14; i++) {
-      final t = i / 14;
+    for (var i = 1; i <= moves; i++) {
+      final t = i / moves;
       final next =
           from +
           (horizontal ? Offset(delta, 0) : Offset(0, delta)) *
@@ -619,7 +620,8 @@ class Driver {
         final box = (await _wait('@paused')).findRenderObject()! as RenderBox;
         await drag(
           box.localToGlobal(Offset(box.size.width - 25, box.size.height / 2)),
-          action == '@paceUp' ? -22 : 22,
+          action == '@paceUp' ? -32 : 32,
+          moves: 4,
         );
       case 'Ahead a sentence' when preset(display()).mobile:
         final box = (await _wait('@paused')).findRenderObject()! as RenderBox;
