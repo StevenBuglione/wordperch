@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import '../data/access.dart';
 import '../data/api.dart';
 import '../data/native_session.dart';
 import '../data/reader_link.dart';
@@ -13,11 +14,39 @@ import '../domain/setup_plan.dart';
 
 typedef Destination = ({Uri server, String? invitation, String? setupCode});
 
+String typedAddress(String input) {
+  final tidy = input
+      .replaceAll(RegExp('[\u200b-\u200d\u2060\ufeff]'), '')
+      .trim()
+      .replaceAllMapped(RegExp(r'\s*([.:/])\s*'), (part) => part[1]!);
+  if (tidy.isEmpty || tidy.startsWith('/')) return tidy;
+  final whole = tidy.contains('://') ? tidy : 'https://$tidy';
+  final uri = Uri.tryParse(whole);
+  if (uri == null) return whole;
+  final route = Uri.tryParse(uri.fragment);
+  final asked = route?.queryParameters.keys ?? const <String>[];
+  final special = asked.contains('invite') || asked.contains('code');
+  final parts = uri.pathSegments;
+  final reader = parts.indexOf('reader');
+  if (special || !uri.hasFragment && reader < 0) return whole;
+  return Uri(
+    scheme: uri.scheme,
+    userInfo: uri.userInfo,
+    host: uri.host,
+    port: uri.hasPort ? uri.port : null,
+    pathSegments: reader < 0 ? parts : [...parts.take(reader), 'reader', ''],
+  ).toString();
+}
+
 Destination enteredDestination(
-  String input, {
+  String entry, {
   required bool tv,
   required Installations installations,
 }) {
+  if (entry.contains(r'\')) {
+    throw const FormatException('Invalid server address');
+  }
+  final input = tv ? entry : typedAddress(entry);
   final uri = Uri.tryParse(input.trim());
   if (uri == null || !uri.hasFragment) {
     return (
@@ -102,6 +131,17 @@ Uri normalizeServer(
     throw error;
   }
   return server.replace(pathSegments: path);
+}
+
+Future<String?> serverNamed(Uri address, http.Client transport) async {
+  final probe = Api(address, client: transport);
+  try {
+    return await libraryName(probe);
+  } on Object catch (_) {
+    return null;
+  } finally {
+    probe.close();
+  }
 }
 
 Future<String?> setupLink(Uri address, http.Client transport) async {

@@ -29,6 +29,10 @@ import 'i18n/language.dart';
 import 'offline_home.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pair_screen.dart';
+import 'perch/director.dart';
+import 'perch/farewell.dart';
+import 'perch/ghost.dart';
+import 'perch/page.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
 import 'signed_in_check.dart';
@@ -57,8 +61,10 @@ class ReaderApplication extends StatefulWidget {
     this.signInCode,
     this.setupCode,
     this.changeServer,
+    this.perch,
     this.browser = kIsWeb,
   });
+  final PerchDirector? perch;
   final Api api;
   final String? invitation, signInCode, setupCode;
   final String? Function()? takePair;
@@ -86,6 +92,10 @@ class _ReaderApplication extends State<ReaderApplication> {
     navigate: widget.navigate,
     result: widget.signInCode,
   );
+  late final PerchDirector? _ownPerch = widget.perch == null
+      ? PerchDirector(() => widget.style?.settings)
+      : null;
+  PerchDirector get perch => widget.perch ?? _ownPerch!;
   late Future<_Start> start;
   int generation = 0;
   late ReaderNavigation routes = _navigation();
@@ -220,6 +230,7 @@ class _ReaderApplication extends State<ReaderApplication> {
     routes.close();
     widget.style?.removeListener(_restyle);
     widget.api.close();
+    _ownPerch?.dispose();
     super.dispose();
   }
 
@@ -228,7 +239,13 @@ class _ReaderApplication extends State<ReaderApplication> {
 
   void _restyle() => setState(() {});
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    textDirection: TextDirection.ltr,
+    children: [_application(context), PerchFarewell(perch)],
+  );
+
+  Widget _application(BuildContext context) => MaterialApp(
     key: ValueKey(generation),
     debugShowCheckedModeBanner: false,
     navigatorObservers: [routes],
@@ -348,6 +365,7 @@ class _ReaderApplication extends State<ReaderApplication> {
                 }
               }
               if (s.reader case final reader?) {
+                perch.leave();
                 if (!reader.libraryAvailable && !widget.api.isDisplay) {
                   entered = true;
                   _watch(reader);
@@ -397,6 +415,7 @@ class _ReaderApplication extends State<ReaderApplication> {
                 access,
                 s.entrance!,
                 reset,
+                perch: perch,
                 invitation: generation == 0 ? widget.invitation : null,
                 navigate: widget.navigate,
                 changeServer: widget.changeServer,
@@ -409,6 +428,9 @@ class _ReaderApplication extends State<ReaderApplication> {
               );
             },
           ),
+          waiting: perch.onStage && perchSignIn(context)
+              ? PerchWaiting(perch)
+              : null,
           retry: reset,
           alternative: widget.changeServer,
         ),

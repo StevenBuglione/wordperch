@@ -26,6 +26,9 @@ import 'reader/device_style.dart';
 import 'reader/diagnostics/start.dart';
 import 'reader/i18n/language.dart';
 import 'reader/lock/gate.dart';
+import 'reader/perch/director.dart';
+import 'reader/perch/page.dart';
+import 'reader/perch/server_step.dart';
 import 'reader/server_step.dart';
 import 'reader/television.dart';
 import 'ui/steady_semantics.dart';
@@ -62,7 +65,15 @@ void main() {
 }
 
 class NativeReader extends StatefulWidget {
-  const NativeReader({required this.style, this.reports, super.key});
+  const NativeReader({
+    required this.style,
+    this.reports,
+    this.installations,
+    this.transport = http.Client.new,
+    super.key,
+  });
+  final Installations? installations;
+  final http.Client Function() transport;
   final DeviceStyle style;
   final DeviceReports? reports;
   @override
@@ -70,15 +81,18 @@ class NativeReader extends StatefulWidget {
 }
 
 class _NativeReader extends State<NativeReader> {
-  final installations = Installations(
-    Vault(),
-    allowLoopback: kDebugMode,
-    householdTv:
-        kReleaseMode &&
-        defaultTargetPlatform == TargetPlatform.android &&
-        const bool.fromEnvironment('WORDPERCH_HOUSEHOLD_TV'),
-  );
+  late final installations =
+      widget.installations ??
+      Installations(
+        Vault(),
+        allowLoopback: kDebugMode,
+        householdTv:
+            kReleaseMode &&
+            defaultTargetPlatform == TargetPlatform.android &&
+            const bool.fromEnvironment('WORDPERCH_HOUSEHOLD_TV'),
+      );
   final server = TextEditingController();
+  late final perch = PerchDirector(() => style.settings);
   Api? api;
   String? waiting, invitation, setupCode;
   DeviceStyle get style => widget.style;
@@ -93,12 +107,13 @@ class _NativeReader extends State<NativeReader> {
   @override
   void dispose() {
     server.dispose();
+    perch.dispose();
     super.dispose();
   }
 
   Api buildApi(Uri address) => Api(
     address,
-    client: http.Client(),
+    client: widget.transport(),
     isDisplay: tv,
     personal: accountPreview(address, tv: tv),
     cookies: NativeSession(address.origin, installations.vault),
@@ -152,7 +167,9 @@ class _NativeReader extends State<NativeReader> {
         installations: installations,
       );
       address = destination.server;
-      final link = await setupLink(address, http.Client());
+      perch.address = server.text.trim();
+      final naming = tv ? null : serverNamed(address, widget.transport());
+      final link = await setupLink(address, widget.transport());
       if (!mounted) return;
       if (link != null && tv) {
         if (waiting != null) error = (w) => w.setupFinishWebNotYet;
@@ -163,6 +180,7 @@ class _NativeReader extends State<NativeReader> {
       await installations.remember(address);
       if (!mounted) return;
       waiting = null;
+      style.settings.nameServer(await naming);
       server.text = address.toString();
       invitation = destination.invitation;
       setupCode = destination.setupCode;
@@ -176,6 +194,7 @@ class _NativeReader extends State<NativeReader> {
     } on Object catch (_) {
       error = (w) => w.optionsStatusStorage;
     } finally {
+      if (error != null) perch.refuse();
       if (mounted) setState(() => busy = false);
     }
   }
@@ -200,6 +219,7 @@ class _NativeReader extends State<NativeReader> {
         invitation = null;
         setupCode = null;
         server.clear();
+        style.settings.nameServer(null);
       });
     }
   }
@@ -213,6 +233,7 @@ class _NativeReader extends State<NativeReader> {
         setupCode: setupCode,
         style: style,
         changeServer: change,
+        perch: perch,
       );
     }
     final tones = interfaceTones(context, style, tv: tv);
@@ -231,14 +252,30 @@ class _NativeReader extends State<NativeReader> {
           ToneScope(tones, child: tv ? Television(child: child!) : child!),
         ),
       ),
-      home: Scaffold(
-        body: SafeArea(child: Builder(builder: entry)),
-      ),
+      home: Scaffold(body: Builder(builder: entry)),
     );
   }
 
   Widget entry(BuildContext context) {
     final w = context.words;
+    if (restored && !tv && waiting == null && perchSignIn(context)) {
+      return PerchServerStep(
+        perch,
+        server: server,
+        busy: busy,
+        locked: locked,
+        problem: error?.call(w),
+        connect: connect,
+        retry: restore,
+        edited: () {
+          if (error != null) setState(() => error = null);
+        },
+      );
+    }
+    return SafeArea(child: plain(w));
+  }
+
+  Widget plain(ReaderStrings w) {
     if (!restored) {
       return Center(
         child: CircularProgressIndicator(semanticsLabel: w.appLoading),

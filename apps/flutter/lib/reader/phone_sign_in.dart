@@ -4,48 +4,6 @@ import '../kit.dart';
 import 'i18n/language.dart';
 import 'settings/form_sheet.dart';
 
-bool portraitSignIn(BuildContext context) {
-  final size = MediaQuery.sizeOf(context);
-  return size.width < 600 && size.height >= 540;
-}
-
-class PhoneSignIn extends StatelessWidget {
-  const PhoneSignIn({required this.heading, required this.fields, super.key});
-
-  final Widget heading, fields;
-
-  static double topInset(BuildContext context) {
-    final height = MediaQuery.sizeOf(context).height;
-    final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
-    return (height * .19 - (scale - 1) * 124).clamp(28.0, 180.0);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final edge = MediaQuery.paddingOf(context);
-    return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(
-        24,
-        topInset(context) + edge.top,
-        24,
-        24 + edge.bottom,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 410),
-          child: AutofillGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [heading, gap(24), fields],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 InputDecoration phoneCredential(BuildContext context, String label) {
   final tone = Tones.of(context);
   return InputDecoration(

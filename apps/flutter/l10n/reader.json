@@ -5506,5 +5506,45 @@
   "marketRunsOn": {
     "en": "Runs on %1$s’s program, version %2$s",
     "es": "Funciona con el programa de %1$s, versión %2$s"
+  },
+  "perchPicture": {
+    "en": "A white bird standing on an open golden book",
+    "es": "Un pájaro blanco posado sobre un libro dorado abierto"
+  },
+  "perchServerButton": {
+    "en": "%1$s, your server",
+    "es": "%1$s, tu servidor"
+  },
+  "perchDifferentServer": {
+    "en": "Use a different server",
+    "es": "Usar otro servidor"
+  },
+  "perchConnect": {
+    "en": "Connect",
+    "es": "Conectar"
+  },
+  "perchServerHint": {
+    "en": "The address you use to open WordPerch in a browser. An invitation link works too.",
+    "es": "La dirección que usas para abrir WordPerch en un navegador. También sirve un enlace de invitación."
+  },
+  "perchWhere": {
+    "en": "Where do I find this?",
+    "es": "¿Dónde la encuentro?"
+  },
+  "perchWhereInvited": {
+    "en": "Someone invited you",
+    "es": "Alguien te ha invitado"
+  },
+  "perchWhereInvitedNote": {
+    "en": "Ask them for an invitation link, then paste the whole link here.",
+    "es": "Pídele un enlace de invitación y pega aquí el enlace completo."
+  },
+  "perchWhereOwner": {
+    "en": "You run the server",
+    "es": "El servidor es tuyo"
+  },
+  "perchWhereOwnerNote": {
+    "en": "Open WordPerch in a browser and copy the address at the top. It looks like books.example.com.",
+    "es": "Abre WordPerch en un navegador y copia la dirección de arriba. Se parece a books.example.com."
   }
 }
