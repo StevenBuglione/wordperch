@@ -19,6 +19,7 @@ class ReaderStrings {
   String get accessPersonalAccount => _language == 'es' ? "Tu cuenta de WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ŴöŕđÞéŕçĥ åççöûñţ ŏñé ţŵŏ⟧" : "Your WordPerch account";
   String get accessRejected => _language == 'es' ? "Revisa tus datos e inténtalo de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķ ýöûŕ đéţåîļš åñđ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥ⟧" : "Check your details and try again.";
   String get accessRemoveInvite => _language == 'es' ? "Quitar invitación" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé îñʋîţåţîöñ ŏñé ţ⟧" : "Remove invitation";
+  String accountBadgeNew(Object? v1) => _language == 'es' ? "Novedades: $v1" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ñéŵ ŏ⟧" : "$v1 new";
   String get accountKind => _language == 'es' ? "Cuenta de WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ åççöûñţ ŏñé ţ⟧" : "WordPerch account";
   String accountSignsInAs(Object? v1) => _language == 'es' ? "Cuenta de WordPerch: $v1" : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ åççöûñţ: $v1 ŏñé ţŵ⟧" : "WordPerch account: $v1";
   String get adminAddALibrary => _language == 'es' ? "Añadir una biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ļîƀŕåŕý ŏñé⟧" : "Add a library";

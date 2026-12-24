@@ -5403,6 +5403,10 @@
     "en": "Free",
     "es": "Gratis"
   },
+  "accountBadgeNew": {
+    "en": "%1$s new",
+    "es": "Novedades: %1$s"
+  },
   "phoneAiActivity": {
     "en": "AI activity",
     "es": "Actividad de la IA"
