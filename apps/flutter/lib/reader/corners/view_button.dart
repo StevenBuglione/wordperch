@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -303,6 +304,14 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
     swell: drop.swell.value,
   );
 
+  GlassShape _within(GlassShape shape, Rect room) => GlassShape(
+    shape.box.shift(-room.topLeft),
+    shape.radius,
+    presence: shape.presence,
+    frost: shape.frost,
+    body: shape.body,
+  );
+
   double get _average => (_drops[0].out.value + _drops[1].out.value) / 2;
 
   double _body(double out) =>
@@ -342,6 +351,11 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
         way: _width(context, way.named(words)),
     };
     final shown = GlassFade.of(context);
+    final room = DropSplit.room(
+      widget.home,
+      widths.values.reduce(math.max),
+      toLeft: toLeft,
+    );
     return AnimatedBuilder(
       animation: _motion,
       builder: (context, _) {
@@ -356,14 +370,20 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
                 excludeFromSemantics: true,
                 onTap: close,
               ),
-            IgnorePointer(
-              child: GlassPane(
-                apart: busy,
-                motion: _motion,
-                melt: _melt,
-                presence: () => shown,
-                shapes: (_) => _shapes(widths, toLeft),
-                child: const SizedBox.expand(),
+            Positioned.fromRect(
+              rect: room,
+              child: IgnorePointer(
+                child: GlassPane(
+                  apart: busy,
+                  motion: _motion,
+                  melt: _melt,
+                  presence: () => shown,
+                  shapes: (_) => [
+                    for (final shape in _shapes(widths, toLeft))
+                      _within(shape, room),
+                  ],
+                  child: const SizedBox.expand(),
+                ),
               ),
             ),
             BesideGlass(_faces(context, words, widths, toLeft)),

@@ -44,6 +44,17 @@ abstract final class DropSplit {
     return Rect.fromLTWH(left, drop.center.dy - tag / 2, wide, tag);
   }
 
+  static Rect room(Offset home, double label, {bool toLeft = false}) {
+    const around = size / 2 + 34;
+    final far = size / 2 + beside + label + 34;
+    return Rect.fromLTRB(
+      home.dx - (toLeft ? far : around),
+      home.dy - pitch * 2 - around,
+      home.dx + (toLeft ? around : far),
+      home.dy + around,
+    );
+  }
+
   static const parted = .9;
 
   static double seen(double out) => ((out - .58) / .3).clamp(0.0, 1.0);

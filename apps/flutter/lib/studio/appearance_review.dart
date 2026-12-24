@@ -49,7 +49,7 @@ const focusPaceReview = [
     'Ahead a sentence',
     '@paused',
   ),
-  ('label', 'Slide up on the speed label', '@paceUp', '@paused'),
+  ('label', 'Slide up to read faster', '@paceUp', '@paused'),
   ('open', 'Tap the speed to open the ruler', '@speed', '@ruler'),
   ('beginner', 'Try Beginner at 250 wpm', 'Beginner', '@ruler'),
   ('expert', 'Switch to Expert', 'Expert', '@ruler'),

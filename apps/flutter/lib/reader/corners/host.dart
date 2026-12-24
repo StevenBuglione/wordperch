@@ -21,6 +21,7 @@ import '../place_store.dart';
 import '../player_pull.dart';
 import '../reading_session.dart';
 import '../reading_tools.dart';
+import '../themes/dress.dart';
 import 'corners.dart';
 import 'middles.dart';
 import 'more_menu.dart';
@@ -35,11 +36,10 @@ class CornerActs {
     required this.find,
     this.ask,
     this.talk,
-    this.about,
     this.notebook,
   });
   final VoidCallback close, reveal, hide, contents, places, find;
-  final VoidCallback? ask, talk, about, notebook;
+  final VoidCallback? ask, talk, notebook;
 }
 
 class CornersHost extends StatelessWidget {
@@ -82,8 +82,8 @@ class CornersHost extends StatelessWidget {
       final arrives = way == ReadingWay.listen && route is ReaderRoute<Object?>;
       return ToneScope(
         tones,
-        child: Material(
-          type: MaterialType.transparency,
+        child: DefaultTextStyle(
+          style: Theme.of(context).textTheme.bodyMedium!,
           child: FadedGlass.over(
             arrives
                 ? route.animation!.drive(
@@ -116,8 +116,8 @@ class CornersHost extends StatelessWidget {
         if (!profile.loaded) return (dark, 1);
         final kept = profile.collection;
         final paint = FocusPaint(
-          kept.current,
-          font: profile.family,
+          kept.dressed(focusDress(r.look, PageTone.from(r.look))),
+          font: kept.own ? profile.family : r.pageFamily,
           brightness: kept.brightness,
           contrast: contrast,
         );

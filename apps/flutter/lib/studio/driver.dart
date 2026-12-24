@@ -16,6 +16,7 @@ import '../reader/chat/phone_passage.dart';
 import '../reader/collection_page.dart';
 import '../reader/composer/hub.dart';
 import '../reader/composer/turns.dart';
+import '../reader/corners/middles.dart';
 import '../reader/focus/pace_ruler.dart';
 import '../reader/focus/pace_scale.dart';
 import '../reader/focus/remote_key.dart';
@@ -187,12 +188,15 @@ class Driver {
       }
       if (w is RemoteKey && w.target == PlayerTarget.speed) found['@speed'] = e;
       if (w is ResumeStrip) found['@nowReading'] = e;
-      if (w is FocusSpeed) found['@speed'] = e;
+      if (w is FocusSpeed || w is FocusPaceCapsule) found['@speed'] = e;
       if (w is PaceRuler) found['@ruler'] = e;
       if (w is PaceScale) found['@paceScale'] = e;
       if (w is FocusStage) {
         found['@focus'] = e;
         found[w.r.playing ? '@playing' : '@paused'] = e;
+        if (!w.r.playing && preset(display()).mobile) {
+          found.putIfAbsent('Play', () => e);
+        }
       }
     }
     return found;
@@ -532,10 +536,17 @@ class Driver {
         _recording?.begin();
         stage.r.seek(at);
       case '@paceUp' || '@paceDown' when preset(display()).mobile:
-        final box = (await _wait('@speed')).findRenderObject()! as RenderBox;
+        final box = (await _wait('@paused')).findRenderObject()! as RenderBox;
         await drag(
           box.localToGlobal(box.size.center(Offset.zero)),
           action == '@paceUp' ? -22 : 22,
+        );
+      case 'Ahead a sentence' when preset(display()).mobile:
+        final box = (await _wait('@paused')).findRenderObject()! as RenderBox;
+        await drag(
+          box.localToGlobal(box.size.center(Offset.zero)),
+          -120,
+          horizontal: true,
         );
       case '@rulerSwipe' || '@maxPace':
         final box =
