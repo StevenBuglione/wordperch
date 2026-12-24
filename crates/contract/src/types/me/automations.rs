@@ -63,7 +63,7 @@ pub enum AutomationChangeEventsItem {
     BookAdded,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AutomationCreated {
     pub automation: Automation,
@@ -71,6 +71,12 @@ pub struct AutomationCreated {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub secret: Option<String>,
+}
+
+impl std::fmt::Debug for AutomationCreated {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AutomationCreated").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -129,7 +135,7 @@ pub enum AutomationEventsItem {
     BookAdded,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AutomationInput {
     pub target: AutomationInputTarget,
@@ -154,6 +160,12 @@ pub struct AutomationInput {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub hook: Option<String>,
+}
+
+impl std::fmt::Debug for AutomationInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AutomationInput").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

@@ -182,11 +182,17 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     Ok(finish(Private::After, result))
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Saved {
     recovery_key: Option<String>,
     backups: Listing,
+}
+
+impl std::fmt::Debug for Saved {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Saved").finish_non_exhaustive()
+    }
 }
 
 fn trouble(problem: Problem) -> Stop {
@@ -380,4 +386,20 @@ async fn find<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respons
     Ok(ok(&t::BackupCopies {
         copies: copies.collect(),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Listing, Saved};
+
+    #[test]
+    fn printing_a_saved_storage_never_shows_the_recovery_key() {
+        let saved = Saved {
+            recovery_key: Some("made-up-key".to_owned()),
+            backups: Listing::default(),
+        };
+        for printed in [format!("{saved:?}"), format!("{saved:#?}")] {
+            assert!(!printed.contains("made-up"), "{printed}");
+        }
+    }
 }

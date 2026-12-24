@@ -208,3 +208,16 @@ fn only_these_operations_are_open_to_anyone() {
     open.sort_unstable();
     assert_eq!(open, OPEN_TO_ANYONE);
 }
+
+#[test]
+fn printing_who_asks_never_shows_a_session() {
+    let app = super::Shown::App {
+        session: Some("made-up-session".to_owned()),
+        administration: Some("made-up-administration".to_owned()),
+    };
+    for shown in [app, super::Shown::Tv("made-up-tv".to_owned())] {
+        for printed in [format!("{shown:?}"), format!("{shown:#?}")] {
+            assert!(!printed.contains("made-up"), "{printed}");
+        }
+    }
+}

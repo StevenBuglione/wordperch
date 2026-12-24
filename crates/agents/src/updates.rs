@@ -394,6 +394,32 @@ fn record(at: SystemTime, outcome: Outcome, image: Option<String>, reasons: Vec<
         at,
         outcome,
         image,
-        reasons,
+        reasons: reasons
+            .into_iter()
+            .map(|reason| wordperch_signals::clean::text(&reason).into_owned())
+            .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::SystemTime;
+
+    use super::{Outcome, record};
+
+    #[test]
+    fn why_a_check_failed_is_kept_without_a_secret() {
+        let reasons = vec![
+            "Claude did not start: Bearer made-up-token-value was refused".to_owned(),
+            "ChatGPT reported another version".to_owned(),
+        ];
+        let kept = record(SystemTime::UNIX_EPOCH, Outcome::Failed, None, reasons);
+        assert_eq!(
+            kept.reasons,
+            [
+                "Claude did not start: Bearer [removed] was refused",
+                "ChatGPT reported another version",
+            ]
+        );
     }
 }

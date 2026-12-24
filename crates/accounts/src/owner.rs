@@ -61,11 +61,21 @@ pub fn code_until(db: &Connection, now: i64) -> Result<Option<i64>> {
         .optional()?)
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub enum FirstStart {
     Owned,
     CodeWaiting,
     Issued(String),
+}
+
+impl std::fmt::Debug for FirstStart {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Owned => "Owned",
+            Self::CodeWaiting => "CodeWaiting",
+            Self::Issued(_) => "Issued",
+        })
+    }
 }
 
 pub fn first_start(db: &Transaction<'_>, now: i64) -> Result<FirstStart> {
