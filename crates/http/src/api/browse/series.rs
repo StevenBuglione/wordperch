@@ -12,6 +12,7 @@ use axum::http::request::Parts;
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::json;
+use wordperch_contract::types::SeriesSummaryOf;
 use wordperch_library_api::catalog::query::{Grouping, Query, View};
 use wordperch_library_api::catalog::states::BookState;
 use wordperch_store::{Error, now};
@@ -204,6 +205,10 @@ pub(in crate::api) struct SeriesDetail {
     pub(in crate::api) author_id: Option<String>,
     pub(in crate::api) books: Vec<ShelfBook>,
     pub(in crate::api) summary: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) summary_of: Option<SeriesSummaryOf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) summary_book: Option<String>,
     pub(in crate::api) genres: Vec<String>,
     pub(in crate::api) first_year: Option<i32>,
     pub(in crate::api) last_year: Option<i32>,
@@ -212,6 +217,8 @@ pub(in crate::api) struct SeriesDetail {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(in crate::api) published_to: Option<i32>,
     pub(in crate::api) next: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) next_summary: Option<String>,
     pub(in crate::api) read: i64,
     pub(in crate::api) missing: Vec<i64>,
 }
@@ -248,13 +255,18 @@ pub(super) async fn series_of<S: Services>(
         upstream.libraries.clone(),
         id.clone(),
     );
-    let (mut detail, hide) = api
+    let (mut detail, hide, described) = api
         .db(move |store| store.read(|db| series_page::<S>(db, &p, &c, &view, &libraries, &i)))
         .await?;
+    let (total, own) = own_facts(api, reader, &upstream, &id).await?;
     if !hide {
         let owned: Vec<Option<f64>> = detail.books.iter().map(|b| b.number.map(|n| n.0)).collect();
-        let total = series_total(api, reader, &upstream, &id).await?;
         detail.missing = missing(&owned, total);
+    }
+    if let Some(own) = own.filter(|own| !described.contains(own)) {
+        detail.summary = Some(own);
+        detail.summary_of = Some(SeriesSummaryOf::Series);
+        detail.summary_book = None;
     }
     Ok(detail)
 }
@@ -266,7 +278,7 @@ pub(super) fn series_page<S: Services>(
     view: &View,
     libraries: &[(String, String)],
     id: &str,
-) -> wordperch_store::Result<(SeriesDetail, bool)> {
+) -> wordperch_store::Result<(SeriesDetail, bool, Vec<String>)> {
     let states = S::LibraryCatalogStates::reading_states(db, principal, connection)?;
     let hide = hides_missing::<S>(db, principal)?;
     let found = S::LibraryCatalogQuery::view_books(
@@ -302,6 +314,11 @@ pub(super) fn series_page<S: Services>(
     }
     genres.truncate(5);
     let published: Option<Vec<i32>> = books.iter().map(|book| book.first_published).collect();
+    let described = rows.iter().find(|b| b.summary.is_some());
+    let next_summary = rows
+        .iter()
+        .find(|b| Some(&b.id) == next.as_ref())
+        .and_then(|b| b.summary.clone());
     let detail = SeriesDetail {
         published_from: published.iter().flatten().min().copied(),
         published_to: published.iter().flatten().max().copied(),
@@ -309,41 +326,60 @@ pub(super) fn series_page<S: Services>(
         name: first.series_name.clone().unwrap_or_else(|| first.title.clone()),
         author: author.as_ref().map(|(_, name)| name.clone()),
         author_id: author.map(|(id, _)| id),
-        summary: rows.iter().find_map(|b| b.summary.clone()),
+        summary: described.and_then(|b| b.summary.clone()),
+        summary_of: described.map(|_| SeriesSummaryOf::Book),
+        summary_book: described.map(|b| b.id.clone()),
         genres,
         first_year: rows.iter().filter_map(|b| b.year).min(),
         last_year: rows.iter().filter_map(|b| b.year).max(),
         next,
+        next_summary,
         read: i64::try_from(books.iter().filter(|b| b.status == "finished").count()).unwrap_or(0),
         books,
         missing: Vec::new(),
     };
-    Ok((detail, hide))
+    let every = rows.into_iter().filter_map(|b| b.summary).collect();
+    Ok((detail, hide, every))
 }
 
-pub(super) async fn series_total<S: Services>(
+async fn own_facts<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     upstream: &Upstream<S::KavitaClient>,
     id: &str,
-) -> Result<Option<i32>, Stop> {
+) -> Result<(Option<i32>, Option<String>), Stop> {
     let now = now();
     let (i, c) = (id.to_owned(), reader.connection.clone());
     let known = api
         .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::series_total(db, &c, &i, now)?)))
         .await?;
-    let Some(known) = known else { return Ok(None) };
+    let Some(known) = known else { return Ok((None, None)) };
     if known.fresh || known.connection != upstream.source.connection {
-        return Ok(known.total);
+        return Ok((known.total, known.summary));
     }
     let read = tokio::time::timeout(
         std::time::Duration::from_millis(2500),
-        upstream.kavita.series_total(&upstream.key, &known.upstream),
+        upstream.kavita.metadata(&upstream.key, &known.upstream),
     )
     .await;
-    let Ok(Ok(total)) = read else { return Ok(known.total) };
-    let (c, u) = (known.connection.clone(), known.upstream.clone());
-    api.db(move |store| store.write(|tx| Ok(S::LibraryCatalogQuery::keep_series_total(tx, &c, &u, total, now)?)))
+    let Ok(Ok(found)) = read else {
+        return Ok((known.total, known.summary));
+    };
+    let (c, i) = (reader.connection.clone(), id.to_owned());
+    let kept = api
+        .db(move |store| {
+            store.write(|tx| {
+                S::LibraryCatalogQuery::keep_series_total(
+                    tx,
+                    &known.connection,
+                    &known.upstream,
+                    found.total_count,
+                    found.summary.as_deref(),
+                    now,
+                )?;
+                Ok(S::LibraryCatalogQuery::series_total(tx, &c, &i, now)?)
+            })
+        })
         .await?;
-    Ok(total)
+    Ok(kept.map_or((None, None), |kept| (kept.total, kept.summary)))
 }

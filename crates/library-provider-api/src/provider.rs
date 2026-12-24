@@ -1,7 +1,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
-use crate::{BookListing, LibrarySection, LinkedAccount, Person, SeriesListing};
+use crate::{BookListing, LibrarySection, LinkedAccount, Person, PersonDetail, SeriesListing};
 
 pub type Call<'a, T> = Pin<Box<dyn Future<Output = Result<T, LibraryFailure>> + Send + 'a>>;
 
@@ -236,6 +236,12 @@ pub trait LibraryProvider: Send + Sync {
     fn series_metadata<'a>(&'a self, link: &'a str, series: &'a str) -> Call<'a, SeriesMetadata>;
     fn search<'a>(&'a self, link: &'a str, query: &'a str) -> Call<'a, Vec<SeriesRef>>;
     fn authors<'a>(&'a self, link: &'a str) -> Call<'a, Vec<Person>>;
+    fn people<'a>(&'a self, _link: &'a str) -> Call<'a, Vec<PersonDetail>> {
+        unsupported()
+    }
+    fn portrait<'a>(&'a self, _link: &'a str, _person: &'a str) -> Call<'a, Cover> {
+        unsupported()
+    }
     fn collections<'a>(&'a self, link: &'a str) -> Call<'a, Vec<LibraryCollection>>;
     fn cover<'a>(&'a self, link: &'a str, series: &'a str, book: Option<&'a str>) -> Call<'a, Cover>;
     fn content<'a>(

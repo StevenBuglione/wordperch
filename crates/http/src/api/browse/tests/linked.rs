@@ -12,18 +12,18 @@ use crate::{Services, Tested};
 
 pub(super) const LIBRARY: &str = "member-north";
 
-pub(super) struct Linked {
-    pub(super) house: House,
-    pub(super) cookie: String,
+pub(in crate::api) struct Linked {
+    pub(in crate::api) house: House,
+    pub(in crate::api) cookie: String,
     _kavita: FakeKavita,
 }
 
 impl Linked {
-    pub(super) async fn new() -> Self {
+    pub(in crate::api) async fn new() -> Self {
         Self::checked_by(None).await
     }
 
-    pub(super) async fn checked_by(helper: Option<Helper>) -> Self {
+    pub(in crate::api) async fn checked_by(helper: Option<Helper>) -> Self {
         let kavita = FakeKavita::start().unwrap();
         let mut house = House::new();
         let server = Arc::get_mut(&mut house.server).unwrap();
@@ -72,7 +72,7 @@ impl Linked {
         }
     }
 
-    pub(super) fn allow_only(&self, section: &str) {
+    pub(in crate::api) fn allow_only(&self, section: &str) {
         self.house
             .db
             .execute(

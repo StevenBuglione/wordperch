@@ -142,8 +142,9 @@ impl wordperch_library_api::catalog::query::QueryCalls<Sqlite> for crate::Librar
         connection: &str,
         upstream: &str,
         total: Option<i32>,
+        summary: Option<&str>,
         now: i64,
     ) -> rusqlite::Result<()> {
-        super::keep_series_total(db, connection, upstream, total, now)
+        super::keep_series_total(db, connection, upstream, total, summary, now)
     }
 }

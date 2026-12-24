@@ -14,6 +14,7 @@ use wordperch_store::Error;
 use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
 use super::super::catalog::{Reader, Upstream, reader};
+use super::super::people::{Known, known};
 use super::covers::{CoverRow, Picker, covers_asked};
 use super::{ShelfBook, add_own_facts, detail_reader, detail_view, provider_json, shelf_book, view};
 use crate::Services;
@@ -24,6 +25,8 @@ pub(in crate::api) struct AuthorRow {
     pub(in crate::api) id: String,
     pub(in crate::api) name: String,
     pub(in crate::api) letter: char,
+    #[serde(rename = "sortName", skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) sort_name: Option<String>,
     pub(in crate::api) books: Option<i64>,
     pub(in crate::api) series: Option<i64>,
     pub(in crate::api) cover: Option<String>,
@@ -31,6 +34,8 @@ pub(in crate::api) struct AuthorRow {
     pub(in crate::api) status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(in crate::api) covers: Option<Vec<CoverRow>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) portrait: Option<String>,
 }
 
 pub(in crate::api) async fn authors<S: Services>(
@@ -130,12 +135,14 @@ fn author_row(a: Author, read: &HashMap<String, i64>, reading: &HashSet<String>)
         id: a.id,
         name: a.name,
         letter: a.letter,
+        sort_name: a.sort_name,
         books: Some(a.books),
         series: Some(a.series),
         cover: a.cover,
         read: done,
         status: label,
         covers: None,
+        portrait: a.portrait,
     }
 }
 
@@ -148,6 +155,8 @@ pub(in crate::api) struct AuthorDetail {
     pub(in crate::api) read: i64,
     pub(in crate::api) reading: i64,
     pub(in crate::api) series: i64,
+    #[serde(flatten)]
+    pub(in crate::api) known: Known,
 }
 
 pub(in crate::api) async fn author_detail<S: Services>(
@@ -185,6 +194,7 @@ pub(super) async fn author_of<S: Services>(
         .db(move |store| {
             store.read(|db| {
                 let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
+                let known = known::<S>(db, &c, &id)?;
                 let query = Query {
                     author: Some(id.clone()),
                     sort: "author-page".into(),
@@ -219,6 +229,7 @@ pub(super) async fn author_of<S: Services>(
                     reading: count("reading"),
                     series: i64::try_from(distinct.len()).unwrap_or(0),
                     books,
+                    known,
                 })
             })
         })

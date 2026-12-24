@@ -70,6 +70,11 @@ pub enum Job {
     CoverCheck {
         path: PathBuf,
     },
+    Portrait {
+        from: PathBuf,
+        small: PathBuf,
+        large: PathBuf,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -96,6 +101,10 @@ pub enum JobResult {
     ComicPage(crate::pdf::DrawnPage),
     Audio(crate::audio::Answer),
     Cover(crate::cover::Checked),
+    Portrait {
+        width: u32,
+        height: u32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

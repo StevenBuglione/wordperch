@@ -13,6 +13,19 @@ impl Kavita {
             Some(chapter) => format!("{}?chapterId={chapter}", self.endpoint("Image/chapter-cover")),
             None => format!("{}?seriesId={series}", self.endpoint("Image/series-cover")),
         };
+        self.picture(key, url).await
+    }
+
+    pub async fn portrait(&self, key: &str, person: &str) -> Result<Cover, Failure> {
+        let person = id(person)?;
+        self.picture(
+            key,
+            format!("{}?personId={person}", self.endpoint("Image/person-cover")),
+        )
+        .await
+    }
+
+    async fn picture(&self, key: &str, url: String) -> Result<Cover, Failure> {
         let unavailable = |_| Failure("upstream_unavailable");
         let mut response = self
             .http

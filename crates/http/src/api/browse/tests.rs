@@ -3,7 +3,7 @@ mod facts;
 mod filing;
 mod finding;
 mod groups;
-mod linked;
+pub(in crate::api) mod linked;
 mod older;
 mod stocked;
 

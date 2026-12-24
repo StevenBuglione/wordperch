@@ -54,6 +54,37 @@ async fn authors_are_filed_by_surname_and_several_people_as_written() {
 }
 
 #[tokio::test]
+async fn a_given_sort_name_decides_where_an_author_is_filed() {
+    let writers: [&[(i64, &str)]; 2] = [&[(1, "Mara Quill")], &[(2, "Owen Beck")]];
+    let volumes: Vec<Volume<'_>> = (1..)
+        .zip(["a", "b"])
+        .zip(writers)
+        .map(|((series, id), writers)| Volume {
+            id,
+            series: (series, id),
+            writers,
+            ..PLAIN
+        })
+        .collect();
+    let stocked = Stocked::with(&volumes).await;
+    let give = |origin: &str, name: &str| {
+        stocked.run(
+            "INSERT INTO person_detail(connection_id,person_id,field,origin,outcome,text,checked_at)
+             SELECT DISTINCT connection_id,'1','sort_name',?,'value',?,1 FROM catalog_writer",
+            [origin, name],
+        );
+    };
+    give("source:made-up", "Zell, Mara");
+    give("library", "Ámber, Mara");
+    let authors = stocked.get("authors").await["authors"].clone();
+    assert_eq!(letters(&authors), [("Mara Quill", "A"), ("Owen Beck", "B")]);
+    assert_eq!(authors[0]["sortName"], "Ámber, Mara");
+    assert!(authors[1].get("sortName").is_none(), "{}", authors[1]);
+    let page = stocked.get("authors/@north%2F1").await;
+    assert_eq!(page["sortName"], "Ámber, Mara", "{page}");
+}
+
+#[tokio::test]
 async fn series_are_filed_without_their_article_and_an_authors_other_books_by_title() {
     let volume = |id, series, number, year| Volume {
         id,

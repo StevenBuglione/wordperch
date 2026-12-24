@@ -1,7 +1,9 @@
 use crate::watched::Watched as _;
 use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
-use wordperch_library_provider_api::{LibraryCollection, Person, ProgressLocator, SeriesMetadata, SeriesRef};
+use wordperch_library_provider_api::{
+    LibraryCollection, Person, PersonDetail, ProgressLocator, SeriesMetadata, SeriesRef,
+};
 
 use crate::catalog::{Metadata, Obj, Pagination, ReaderProgress, id};
 use crate::setup::book_title;
@@ -17,10 +19,17 @@ struct Row {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct People {
     id: i32,
     #[serde(default)]
     name: Option<String>,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
+    cover_image: Option<String>,
+    #[serde(default)]
+    has_cover_image: bool,
 }
 
 #[derive(Deserialize)]
@@ -106,20 +115,37 @@ impl Kavita {
         })
     }
 
-    pub async fn writers(&self, key: &str) -> Result<Vec<Person>, Failure> {
-        let people: Vec<Obj<People>> = reply(
+    async fn credited(&self, key: &str) -> Result<Vec<Obj<People>>, Failure> {
+        reply(
             self.http
                 .get(format!("{}?role=3", self.endpoint("Metadata/people-by-role")))
                 .header("x-api-key", key)
                 .asked("writers")
                 .await,
         )
-        .await?;
+        .await
+    }
+
+    pub async fn writers(&self, key: &str) -> Result<Vec<Person>, Failure> {
+        let people = self.credited(key).await?;
         Ok(people
             .into_iter()
             .map(|Obj(p)| Person {
                 id: p.id.to_string(),
                 name: p.name,
+            })
+            .collect())
+    }
+
+    pub async fn people(&self, key: &str) -> Result<Vec<PersonDetail>, Failure> {
+        let said = |text: &Option<String>| text.as_deref().is_some_and(|text| !text.trim().is_empty());
+        let people = self.credited(key).await?;
+        Ok(people
+            .into_iter()
+            .map(|Obj(p)| PersonDetail {
+                id: p.id.to_string(),
+                has_portrait: p.has_cover_image || said(&p.cover_image),
+                biography: Some(p.description).filter(said).flatten(),
             })
             .collect())
     }

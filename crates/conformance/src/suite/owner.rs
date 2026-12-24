@@ -21,6 +21,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: device_now,
         },
         Scenario {
+            name: "an admin replaces, removes and brings back what is shown about an author",
+            run: authors,
+        },
+        Scenario {
             name: "the owner's works and decisions",
             run: works,
         },
@@ -368,4 +372,73 @@ fn library_changes(cx: &Context<'_>) -> anyhow::Result<()> {
         removed.json()?
     );
     refused(&remove("member-attic")?, 404, "library_not_found")
+}
+
+fn authors(cx: &Context<'_>) -> anyhow::Result<()> {
+    const AUTHOR: &str = "/api/v2/admin/authors/18";
+    let owner = cx.owner_cookie();
+    let who = As::Cookie(&owner);
+    let other: String = cx.state.get("other").context("no second reader was admitted")?;
+    let reader = As::Cookie(&other);
+    let shown = |state: &str| -> anyhow::Result<Value> {
+        let detail = cx.client.get(reader, "/api/v2/authors/18")?.expect(200)?;
+        let admin = cx.client.get(who, AUTHOR)?.expect(200)?;
+        ensure!(
+            *admin.json()?.at("choices").at("biography") == state,
+            "{}",
+            admin.json()?
+        );
+        Ok(detail.json()?.at("biography").clone())
+    };
+    let found = json!("Marta Silva kept bees & wrote at night.");
+    let mut library = shown("found")?;
+    for _ in 0..50 {
+        if *library.at("text") == found {
+            break;
+        }
+        crate::clock::pause(std::time::Duration::from_millis(200));
+        library = shown("found")?;
+    }
+    ensure!(*library.at("text") == found, "the library's own text: {library}");
+    let text = format!("{AUTHOR}/biography");
+    let portrait = format!("{AUTHOR}/portrait");
+    owner_body_refusals(cx, &Method::PUT, &text, 65_536, "invalid_biography")?;
+    for (method, path) in [
+        (Method::DELETE, text.clone()),
+        (Method::DELETE, portrait.clone()),
+        (Method::POST, format!("{text}/found")),
+        (Method::POST, format!("{portrait}/found")),
+    ] {
+        owner_refusals(cx, &method, &path)?;
+    }
+    let own = json!({"text": "Our own words.", "language": "en"});
+    send(cx, Method::PUT, who, &text, Some(&own))?.expect(200)?;
+    ensure!(*shown("own")?.at("text") == "Our own words.");
+    send(cx, Method::DELETE, who, &text, None)?.expect(200)?;
+    ensure!(shown("nothing")?.is_null());
+    send(cx, Method::POST, who, &format!("{text}/found"), None)?.expect(200)?;
+    ensure!(shown("found")? == library);
+    refused(
+        &send(cx, Method::PUT, who, &text, Some(&json!({"text": " "})))?,
+        422,
+        "invalid_biography",
+    )?;
+    let raw = |content: &str, body: &[u8]| {
+        cx.client
+            .send_payload(Method::PUT, who, &portrait, Payload::Raw(content, body), &[])
+    };
+    refused(&raw("image/png", b"x")?, 415, "expected_binary")?;
+    refused(
+        &raw("application/octet-stream", b"not a picture")?,
+        422,
+        "invalid_portrait",
+    )?;
+    for path in ["authors/999", "authors/%40nowhere%2F1"] {
+        refused(
+            &cx.client.get(who, &format!("/api/v2/admin/{path}"))?,
+            404,
+            "author_not_found",
+        )?;
+    }
+    Ok(())
 }

@@ -58,6 +58,13 @@ pub struct Person {
     pub name: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PersonDetail {
+    pub id: String,
+    pub biography: Option<String>,
+    pub has_portrait: bool,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct BookListing {
     pub id: String,

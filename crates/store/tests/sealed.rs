@@ -41,6 +41,8 @@ const UNSEALED: [(&str, &str); 48] = [
     ("oidc_pending", "state_verifier"),
     ("oidc_sign_in", "owner_session"),
     ("oidc_sign_in", "reader_session"),
+    ("person_portrait", "large"),
+    ("person_portrait", "small"),
     ("plugin_registry_key", "public_key"),
     ("push_device", "session_verifier"),
     ("reader_account", "recovery_verifier"),

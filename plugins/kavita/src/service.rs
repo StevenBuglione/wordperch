@@ -68,7 +68,15 @@ pub(crate) fn cover(series: &str, book: Option<&str>) -> Result<CoverImage, Fail
         Some(b) => format!("Image/chapter-cover?chapterId={}", id(b)?),
         None => format!("Image/series-cover?seriesId={}", id(series)?),
     };
-    let img: Image = send("image", &path, None).map_err(|e| {
+    image(&path)
+}
+
+pub(crate) fn portrait(person: &str) -> Result<CoverImage, Failure> {
+    image(&format!("Image/person-cover?personId={}", id(person)?))
+}
+
+fn image(path: &str) -> Result<CoverImage, Failure> {
+    let img: Image = send("image", path, None).map_err(|e| {
         if e == "upstream_access_denied" {
             "upstream_not_found".to_owned()
         } else {
