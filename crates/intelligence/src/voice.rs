@@ -2,13 +2,13 @@ use rusqlite::Connection;
 use wordperch_store::{Error, Result};
 
 use crate::assistant;
-use crate::providers::formats::KNOWN;
 use wordperch_intelligence_api::rules::brief::{Near, joined};
 use wordperch_intelligence_api::rules::catch_up::Since;
 use wordperch_intelligence_api::rules::recap::{latest_sitting, timed};
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::voice::Place;
 use wordperch_intelligence_api::voice::session::Ahead;
+use wordperch_providers_api::task::KNOWN;
 
 mod board;
 pub mod choices;
@@ -17,7 +17,6 @@ mod fault;
 mod places;
 mod purpose;
 pub mod receipts;
-pub mod remote;
 mod sample;
 pub mod session;
 mod stage;

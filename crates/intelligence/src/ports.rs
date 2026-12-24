@@ -9,10 +9,6 @@ mod catalog;
 mod consents;
 mod gate_ledger;
 mod preferences;
-mod providers_accounts;
-mod providers_codex;
-mod providers_readers;
-mod providers_routes;
 mod settings;
 mod spaces;
 mod study_cache;
@@ -34,11 +30,6 @@ impl wordperch_intelligence_api::Hosts<wordperch_store::Sqlite> for crate::Intel
     type Operations = crate::study::operations::Operations;
     type Ticket = crate::study::operations::Ticket;
     type Cache = crate::study::cache::Cache;
-    type Accounts = crate::providers::accounts::Accounts;
-    type CodexProvider = crate::providers::codex::CodexProvider;
-    type AccountRoute = crate::providers::routes::AccountRoute;
-    type Choice = crate::assistant::models::Choice;
     type OpenRouterList = crate::catalog::OpenRouterList;
-    type ReaderProviders = crate::providers::readers::ReaderProviders;
     type Subscription = crate::tasks::store::Subscription;
 }
