@@ -38,6 +38,12 @@ pub struct Author {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub covers: Option<Vec<CoverBook>>,
+    #[wire(
+        optional,
+        description = "Present when there is a portrait. Ask for it with size=small and this as v; it changes when the picture does."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub portrait: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -59,6 +65,106 @@ pub struct AuthorDetail {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub sort_name: Option<String>,
+    #[wire(optional, description = "Left out when nothing is known.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub biography: Option<AuthorBiography>,
+    #[wire(optional, description = "Left out when there is no picture that may be shown.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub portrait: Option<AuthorPortrait>,
+    #[wire(optional, description = "Left out when neither year is known.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub years: Option<AuthorYears>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorBiography {
+    #[wire(
+        min_length = 1,
+        max_length = 4000,
+        description = "Plain text, never markup. A blank line separates paragraphs."
+    )]
+    pub text: String,
+    #[wire(
+        optional,
+        description = "The text's language, such as en or pt-BR, when it is known."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    pub source: AuthorSource,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorPortrait {
+    #[wire(description = "Ask for the picture with this as v. It changes when the picture does.")]
+    pub version: String,
+    #[wire(minimum = 1, description = "The large picture's width in pixels.")]
+    pub width: i64,
+    #[wire(minimum = 1, description = "The large picture's height in pixels.")]
+    pub height: i64,
+    pub source: AuthorSource,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorYears {
+    #[wire(
+        optional,
+        description = "The year of birth. A year before the common era is negative."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub born: Option<i64>,
+    #[wire(
+        optional,
+        description = "The year of death. Left out for someone who is alive and when it isn't known."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub died: Option<i64>,
+    pub source: AuthorSource,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthorSource {
+    pub kind: AuthorSourceKind,
+    #[wire(
+        max_length = 100,
+        description = "The source as people know it, such as Wikipedia or Kavita. Empty for admin."
+    )]
+    pub name: String,
+    #[wire(optional, description = "The page it comes from, always https.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+    #[wire(
+        optional,
+        description = "The licence's short name, such as CC BY-SA 4.0 or Public domain. Always there for a portrait from an outside source."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub licence: Option<String>,
+    #[wire(optional, description = "The licence's own page, always https.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub licence_link: Option<String>,
+    #[wire(
+        optional,
+        description = "Who to credit: a picture's photographer or painter. Show it wherever the picture is shown large."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub creator: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(
+    inline,
+    description = "library is the reader's own library, source an outside source a plugin asked, and admin something an admin put there."
+)]
+pub enum AuthorSourceKind {
+    #[serde(rename = "library")]
+    Library,
+    #[serde(rename = "source")]
+    Source,
+    #[serde(rename = "admin")]
+    Admin,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

@@ -666,6 +666,8 @@ health
           (method:GET) *
         authors
           {id}
+            portrait
+              (method:GET) *
             (method:GET) *
           (method:GET) *
         search
@@ -972,6 +974,8 @@ health
         (method:GET) *
       authors
         {id}
+          portrait
+            (method:GET) *
           (method:GET) *
         (method:GET) *
       search
