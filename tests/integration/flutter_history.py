@@ -5,7 +5,7 @@ from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, note_errors, older_notes, reading_modes, reading_server, sign_in
 
 
-def verify(browser, width, height):
+def verify(browser, width, height, open_notes=older_notes):
     with reading_server() as (wp, book):
         page = browser.new_page(viewport=dict(width=width, height=height))
         page.set_default_timeout(9000)
@@ -76,12 +76,12 @@ def verify(browser, width, height):
             page.goto(reader + "#/notebook")
             at("#/notebook")
             if width < 845:
-                older_notes(page)
+                open_notes(page)
             expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
             page.reload()
             accessible(page)
             if width < 845:
-                older_notes(page)
+                open_notes(page)
             expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
             at("#/notebook")
             if width < 845:
