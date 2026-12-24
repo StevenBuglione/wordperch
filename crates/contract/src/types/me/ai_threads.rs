@@ -151,6 +151,14 @@ pub struct AiPart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub n: Option<i64>,
+    #[wire(description = "The book's sentence before a citation's quote, in the same paragraph.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub before: Option<String>,
+    #[wire(description = "The book's sentence after a citation's quote, in the same paragraph.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub after: Option<String>,
     #[wire(description = "chat for a citation of another of the reader's chats; left out for the book.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]

@@ -12205,6 +12205,14 @@
           "count": {"type": ["integer", "null"]},
           "chars": {"type": ["integer", "null"]},
           "n": {"type": ["integer", "null"], "description": "A citation's marker in the answer's text, such as [2]."},
+          "before": {
+            "type": "string",
+            "description": "The book's sentence before a citation's quote, in the same paragraph."
+          },
+          "after": {
+            "type": "string",
+            "description": "The book's sentence after a citation's quote, in the same paragraph."
+          },
           "origin": {
             "type": ["string", "null"],
             "description": "chat for a citation of another of the reader's chats; left out for the book."

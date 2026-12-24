@@ -243,10 +243,7 @@ pub(crate) fn focus_sentence(text: &[u16], focus: &[Vec<u16>]) -> (usize, usize)
 
 pub(crate) fn sentence_with(text: &[u16], focus: &[Vec<u16>]) -> Vec<u16> {
     let (start, end) = focus_sentence(text, focus);
-    ellipsis(
-        trim_by(text.get(start..end).unwrap_or_default(), any_of("\"“”")),
-        110,
-    )
+    ellipsis(trim_by(text.get(start..end).unwrap_or_default(), any_of("\"“”")), 110)
 }
 
 pub(crate) fn ellipsis(s: &[u16], max: usize) -> Vec<u16> {

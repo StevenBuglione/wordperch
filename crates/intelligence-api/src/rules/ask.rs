@@ -38,6 +38,10 @@ pub struct AskMoment {
     pub chapter: i32,
     pub label: String,
     pub quote: String,
+    #[serde(skip)]
+    pub before: Option<String>,
+    #[serde(skip)]
+    pub after: Option<String>,
     pub href: String,
     pub start: i32,
     pub end: i32,
@@ -394,6 +398,8 @@ fn moment(p: &Passage, label: &[u16], quote: &[u16]) -> AskMoment {
         chapter: p.chapter,
         label: string(label),
         quote: string(quote),
+        before: None,
+        after: None,
         href: p.href.clone(),
         start,
         end,
@@ -403,12 +409,15 @@ fn moment(p: &Passage, label: &[u16], quote: &[u16]) -> AskMoment {
 fn moment_at(p: &Passage, (from, to): (usize, usize)) -> AskMoment {
     let quote = search::ellipsis(p.text.get(from..to).unwrap_or_default(), LONGEST_QUOTE);
     let start = p.start + int(from);
+    let (before, after) = claims::around(&p.text, (from, to));
     AskMoment {
         chapter: p.chapter,
         label: format!("Chapter {}", p.chapter),
         href: p.href.clone(),
         start,
         end: (start + int(remove_suffix(&quote, "…").len())).min(p.end),
+        before,
+        after: after.filter(|_| to - from <= LONGEST_QUOTE),
         quote: string(&quote),
     }
 }
@@ -445,6 +454,8 @@ fn quiz_answer(scope: &Scope, q: &str, plan: &Plan) -> AskAnswer {
             chapter: s.chapter,
             label: line.clone(),
             quote: line,
+            before: None,
+            after: None,
             href: s.href.clone(),
             start: s.start,
             end: s.end.min(s.start + int(bare)),

@@ -1,10 +1,11 @@
 use super::search::{focus_sentence, is_common};
 use super::terms::{is_stopword, runs};
 use crate::rules::pattern::Regex;
-use crate::rules::text::{any_of, is, is_letter, is_lower, is_space, lower, trim, trimmed};
+use crate::rules::text::{any_of, is, is_letter, is_lower, is_space, lower, string, trim, trimmed};
 
 const STEM: usize = 4;
 const ENDING: usize = 3;
+const LONGEST_BESIDE: usize = 240;
 const TITLES: &[&str] = &["mr", "mrs", "ms", "dr", "st", "prof"];
 
 pub(super) type Span = (usize, usize);
@@ -104,6 +105,21 @@ fn unquoted(text: &[u16], (from, to): Span) -> Span {
     }
 }
 
+pub(super) fn around(text: &[u16], (from, to): Span) -> (Option<String>, Option<String>) {
+    let spans = sentences(text);
+    let beside = |(a, b): Span, gap: Span| {
+        let between = text.get(gap.0..gap.1).unwrap_or_default();
+        let apart = between.contains(&u16::from(b'\n')) || between.iter().any(|&c| is_letter(u32::from(c)));
+        (!apart && b - a <= LONGEST_BESIDE).then(|| string(text.get(a..b).unwrap_or_default()))
+    };
+    let before = spans.iter().rev().find(|&&(_, b)| b <= from);
+    let after = spans.iter().find(|&&(a, _)| a >= to);
+    (
+        before.and_then(|&span| beside(span, (span.1, from))),
+        after.and_then(|&span| beside(span, (to, span.0))),
+    )
+}
+
 fn supporting(text: &[u16], claim: &[u16]) -> Option<Span> {
     let spans = sentences(text);
     let said: Vec<Vec<Vec<u16>>> = spans
@@ -155,7 +171,7 @@ fn alike(a: &[u16], b: &[u16]) -> bool {
 mod tests {
     use super::super::compose::markers;
     use super::*;
-    use crate::rules::text::{string, u};
+    use crate::rules::text::u;
 
     fn chosen(text: &str, claim: &str, focus: &str) -> String {
         let text = u(text);
@@ -180,8 +196,26 @@ mod tests {
 
     #[test]
     fn a_claim_the_passage_does_not_word_keeps_the_subjects_sentence() {
-        assert_eq!(chosen(LANDING, "She feels alone.", "mara"), "Mara stood on the landing.");
+        assert_eq!(
+            chosen(LANDING, "She feels alone.", "mara"),
+            "Mara stood on the landing."
+        );
         assert_eq!(chosen(LANDING, "", "lamp"), "The lamp had gone out before midnight.");
+    }
+
+    #[test]
+    fn a_quote_brings_its_neighbours_from_the_same_paragraph() {
+        let text = u("One lamp is lit. The tide turns. Bell waits.\nNobody comes.");
+        let beside = |said: &str| {
+            let from = crate::rules::text::index_of(&text, &u(said)).unwrap();
+            around(&text, (from, from + u(said).len()))
+        };
+        assert_eq!(
+            beside("The tide turns."),
+            (Some("One lamp is lit.".to_owned()), Some("Bell waits.".to_owned()))
+        );
+        assert_eq!(beside("Bell waits."), (Some("The tide turns.".to_owned()), None));
+        assert_eq!(beside("Nobody comes."), (None, None));
     }
 
     #[test]
@@ -207,6 +241,9 @@ mod tests {
             .iter()
             .map(|&(a, b)| string(text.get(a..b).unwrap()))
             .collect();
-        assert_eq!(found, ["“Go!” she said.", "Dr. Bell left at 4.30 today.", "Nobody spoke"]);
+        assert_eq!(
+            found,
+            ["“Go!” she said.", "Dr. Bell left at 4.30 today.", "Nobody spoke"]
+        );
     }
 }

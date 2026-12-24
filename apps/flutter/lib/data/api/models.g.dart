@@ -2546,6 +2546,8 @@ final class AiPart {
     this.count,
     this.chars,
     this.n,
+    this.before,
+    this.after,
     this.origin,
     this.thread,
     this.messageId,
@@ -2580,6 +2582,8 @@ final class AiPart {
     count: switch (json['count']) { null => null, final v => (v as num).toInt() },
     chars: switch (json['chars']) { null => null, final v => (v as num).toInt() },
     n: switch (json['n']) { null => null, final v => (v as num).toInt() },
+    before: switch (json['before']) { null => null, final v => v as String },
+    after: switch (json['after']) { null => null, final v => v as String },
     origin: switch (json['origin']) { null => null, final v => v as String },
     thread: switch (json['thread']) { null => null, final v => v as String },
     messageId: switch (json['messageId']) { null => null, final v => v as String },
@@ -2613,6 +2617,8 @@ final class AiPart {
   final int? count;
   final int? chars;
   final int? n;
+  final String? before;
+  final String? after;
   final String? origin;
   final String? thread;
   final String? messageId;
@@ -2646,6 +2652,8 @@ final class AiPart {
     if (count != null) 'count': count!,
     if (chars != null) 'chars': chars!,
     if (n != null) 'n': n!,
+    if (before != null) 'before': before!,
+    if (after != null) 'after': after!,
     if (origin != null) 'origin': origin!,
     if (thread != null) 'thread': thread!,
     if (messageId != null) 'messageId': messageId!,
