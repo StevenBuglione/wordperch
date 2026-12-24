@@ -102,24 +102,25 @@ class _PlacePillState extends State<PlacePill> {
     };
   }
 
-  List<String> _lines(ReaderStrings words) {
+  List<List<String>> _lines(ReaderStrings words) {
     final minutes = _minutes;
     final time = _pace.remaining(r.sections, r.href, r.offset);
     final rest = switch (time) {
       (:final chapter?, :final book?) => (minutes ?? chapter) + book - chapter,
       _ => null,
     };
+    final last = rest != null && time.book == time.chapter;
     final share = switch (r.bookFraction) {
       final fraction? => readPercent(fraction),
       null => widget.book.percent,
     };
     return [
-      ?chapterLine(words, r),
+      if (chapterLine(words, r) case final chapter?) [chapter],
       [
         words.libraryPercentRead(share),
-        if (minutes != null) words.readerMinutesLeftInChapter(minutes),
-      ].join(' · '),
-      if (rest != null) _bookLeft(words, rest),
+        if (minutes != null && !last) words.readerMinutesLeftInChapter(minutes),
+      ],
+      if (rest != null) [_bookLeft(words, rest)],
     ];
   }
 
