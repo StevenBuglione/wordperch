@@ -237,6 +237,17 @@ def has_server(release):
     return (release / "rust").is_symlink()
 
 
+def require_shelf(server):
+    """A server without its plugin shelf can't put plugins back after an upgrade or a restore (#349)."""
+    shelf = Path(server) / "share/wordperch/shelf"
+    try:
+        listed = [shelf / item["file"] for item in json.loads((shelf / "shelf.json").read_text())["items"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        listed = []
+    if not listed or not all(file.is_file() and file.stat().st_size for file in listed):
+        fail("the server doesn't have all its plugins in share/wordperch/shelf; build it again")
+
+
 def package_server(dest, mode, previous):
     if mode == "keep":
         if not has_server(previous):
@@ -246,6 +257,7 @@ def package_server(dest, mode, previous):
         # A Nix build output, kept alive by the out-link inside the release (an indirect GC root).
         flake = run(REPO / "tools/dev/rust-flake", "source", capture=True)
         run("nix", "build", "--out-link", dest / "rust", f"{flake}#wordperch-server")
+    require_shelf(dest / "rust")
     (dest / "server/bin").mkdir(parents=True)
     script = dest / "server/bin/wordperch"
     script.write_text(FRONT_DOOR)

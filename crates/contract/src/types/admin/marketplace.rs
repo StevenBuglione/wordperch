@@ -46,6 +46,24 @@ pub struct MarketplaceItem {
     #[wire(description = "What it can see, one line each")]
     pub sees: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "What stops while it is turned off or once it is removed, and what is kept"
+    )]
+    pub stops: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "True when it has settings, keys or data of its own, so removing it can delete them too"
+    )]
+    pub keeps: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "True when it was on before and isn't on this server now, as after a restore. Its settings are kept, and problem says what to do."
+    )]
+    pub missing: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, description = "What leaves the server, who receives it and who pays")]
     pub data: Option<PluginData>,
     #[wire(description = "Sent back with Get, as what the owner saw and allows")]
@@ -76,6 +94,20 @@ pub struct MarketplaceItem {
         description = "Present while it installs, and after an install that stopped"
     )]
     pub progress: Option<MarketplaceProgress>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+#[wire(
+    description = "A plugin something here needs that isn't running. GET: not installed; the marketplace item of this ID says what it asks for."
+)]
+pub struct PluginNeed {
+    pub id: String,
+    pub name: String,
+    pub state: MarketplaceState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub problem: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

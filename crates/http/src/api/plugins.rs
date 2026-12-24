@@ -158,7 +158,10 @@ pub async fn install_stopped<S: Services>(
         .map_err(|e| e.to_string())?;
     let installed = place::<S>(&host, bytes.into(), grants).await;
     host.close().await;
-    let info = installed.map_err(|e| e.to_string())?;
+    let info = match installed.map_err(|e| e.to_string())? {
+        Placed::Installed(info) => info,
+        Placed::Waits(waits) => return Ok(waits),
+    };
     let status = serde_json::to_value(info.status).map_err(|e| e.to_string())?;
     Ok(format!(
         "plugin {} {} is {}",
@@ -168,34 +171,44 @@ pub async fn install_stopped<S: Services>(
     ))
 }
 
+enum Placed {
+    Installed(Box<wordperch_contract::types::PluginInfo>),
+    Waits(String),
+}
+
 async fn place<S: Services>(
     host: &S::PluginHost,
     bytes: Arc<[u8]>,
     grants: &[String],
-) -> Result<wordperch_contract::types::PluginInfo, HostError<Error>> {
+) -> Result<Placed, HostError<Error>> {
     host.reconcile().await?;
     let package = host.inspect(Arc::clone(&bytes)).await?;
     let id = package.id.clone();
     let wanted: std::collections::BTreeSet<&str> = grants.iter().map(String::as_str).collect();
-    let granted = |info: &wordperch_contract::types::PluginInfo| {
-        info.granted
-            .iter()
-            .flatten()
-            .map(String::as_str)
-            .collect::<std::collections::BTreeSet<_>>()
-            == wanted
+    let allowed = |info: &wordperch_contract::types::PluginInfo| {
+        let granted: std::collections::BTreeSet<_> = info.granted.iter().flatten().map(String::as_str).collect();
+        wanted.is_empty() || granted == wanted
     };
-    if let Some(info) = host.info(&id)?
-        && info.sha256.as_deref() == Some(package.sha256.as_str())
-        && granted(&info)
-    {
-        return Ok(info);
+    if let Some(info) = host.info(&id)? {
+        if info.sha256.as_deref() == Some(package.sha256.as_str()) && allowed(&info) {
+            return Ok(Placed::Installed(Box::new(info)));
+        }
+        let granted = |asked: &String| info.granted.iter().flatten().any(|granted| granted == asked);
+        let works = info.status == wordperch_contract::types::PluginStatus::Active;
+        if works && wanted.is_empty() && !package.permissions.iter().all(granted) {
+            return Ok(Placed::Waits(format!(
+                "{} {} asks for more than you allowed. Version {} keeps working. Review the update under Plugins.",
+                package.name, package.version, info.version
+            )));
+        }
     }
     let info = host.install(bytes).await?;
-    if granted(&info) {
-        return Ok(info);
+    if allowed(&info) {
+        return Ok(Placed::Installed(Box::new(info)));
     }
-    host.approve(&id, grants).await
+    host.approve(&id, grants)
+        .await
+        .map(|info| Placed::Installed(Box::new(info)))
 }
 
 pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {

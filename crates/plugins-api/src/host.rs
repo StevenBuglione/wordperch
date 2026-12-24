@@ -13,6 +13,10 @@ use crate::folders::{Lent, Overview};
 use crate::library::Library;
 use crate::running::Running;
 
+pub const KAVITA: &str = "wordperch-kavita";
+pub const S3_STORAGE: &str = "s3-storage";
+pub const VOICE_SERVICE: &str = "wordperch-realtime";
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct InvalidPlugin(pub String);
@@ -34,6 +38,9 @@ pub enum HostError<F> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inspected {
     pub id: String,
+    pub name: String,
+    pub version: String,
+    pub permissions: Vec<String>,
     pub sha256: String,
 }
 
@@ -60,11 +67,6 @@ pub type NextChange = std::pin::Pin<Box<dyn Future<Output = Option<u64>> + Send>
 pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     type Running: Running;
     type Provider: wordperch_library_provider_api::LibraryProvider + Clone + std::fmt::Debug + 'static;
-    fn bundled_library(
-        &self,
-        base: &str,
-        ca: Option<&std::path::Path>,
-    ) -> impl Future<Output = Option<Self::Provider>> + Send;
     fn library_provider(
         &self,
         id: &str,
@@ -137,9 +139,9 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
 
     fn music(&self, reader: &str) -> Vec<PluginPlayer>;
 
-    fn backup_storage(&self, place: &Place) -> impl Future<Output = Result<Arc<dyn Storage>, Failure>> + Send;
+    fn backup_storage(&self, id: &str, place: &Place) -> Result<Arc<dyn Storage>, Failure>;
 
     fn voices(&self) -> Vec<Plugged>;
 
-    fn voice_format(&self) -> impl Future<Output = Option<VoiceFormat>> + Send;
+    fn voice_format(&self, id: &str) -> Option<VoiceFormat>;
 }

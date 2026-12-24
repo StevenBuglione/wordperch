@@ -1,6 +1,6 @@
 # Library provider contract
 
-For current Kavita operation, verification and rollback see the [bundled adapter](kavita-component.md).
+For current Kavita operation, verification and rollback see the [Kavita plugin](kavita-component.md).
 For the optional Stump provider, see [Connect Stump](stump-component.md).
 
 [Core boundary](core-boundary.md) · [Native protocol](library-protocol.md) · [Server map](../../contributing/rust.md#server-map)
@@ -13,7 +13,7 @@ For the optional Stump provider, see [Connect Stump](stump-component.md).
 2. **Core decides; the library answers.** Every call carries one reader's link. The provider answers only with what that account may see, using its own libraries, age ratings and download rights. Core then narrows the answer with the owner's per-reader permissions. A provider never sees another reader's link, never decides policy and never parses a book.
 3. **A provider moves bytes; core reads them.** `content` streams a file into a sink core owns and reports its SHA-256. Core checks the hash and length, then parses the EPUB and builds anchors itself (`wordperch-content`). Positions, notes and fixture parity never depend on the provider.
 4. **Required operations, then declared capabilities.** Every provider implements the catalog, books, covers, search, authors, collections, content, account and progress reads. Password exchange, progress write-back, a change feed, reading lists and (later) annotations are capabilities. Core calls an optional operation only when the provider declares its capability. Without one, the operation fails with `upstream_unsupported`.
-5. **Kavita is the first provider, compiled in.** [`crates/kavita`](../../../crates/kavita) holds the Kavita client, its CA trust and the provider (`provider.rs`).
+5. **Kavita is the first provider.** It was compiled in at first and is now [a plugin](kavita-component.md) that is installed like any other. [`crates/kavita`](../../../crates/kavita) holds the Kavita client, its CA trust and the provider (`provider.rs`).
 
 ## The contract
 

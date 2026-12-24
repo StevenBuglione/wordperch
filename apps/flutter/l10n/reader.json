@@ -3535,6 +3535,10 @@
     "en": "Installed",
     "es": "Instalados"
   },
+  "marketMissing": {
+    "en": "On before, not on this server now",
+    "es": "Estaban activos y ya no están en este servidor"
+  },
   "marketGet": {
     "en": "Get",
     "es": "Obtener"
@@ -3659,6 +3663,18 @@
     "en": "What it may do",
     "es": "Qué puede hacer"
   },
+  "marketReview": {
+    "en": "Review",
+    "es": "Revisar"
+  },
+  "marketAsks": {
+    "en": "It asks to",
+    "es": "Pide permiso para"
+  },
+  "marketNeedsNote": {
+    "en": "This plugin is off until you allow what it asks for.",
+    "es": "Este complemento está desactivado hasta que le des permiso."
+  },
   "marketAsksNew": {
     "en": "New in this version",
     "es": "Novedades de esta versión"
@@ -3752,8 +3768,8 @@
     "es": "¿Quitar %1$s?"
   },
   "marketRemoveAi": {
-    "en": "Nobody on your server can use it after this. Keep the sign-ins if you might install it again.",
-    "es": "Nadie en tu servidor podrá usarlo después. Conserva las sesiones si quizá vuelvas a instalarlo."
+    "en": "Nobody on your server can use it after this. Keep the sign-ins if you might add it again.",
+    "es": "Nadie en tu servidor podrá usarlo después. Conserva las sesiones si quizá vuelvas a añadirlo."
   },
   "marketRemoveKeep": {
     "en": "Remove and keep sign-ins",
@@ -3764,8 +3780,8 @@
     "es": "Quitar y eliminar las sesiones"
   },
   "marketRemovePlain": {
-    "en": "Keep its saved data if you might install it again.",
-    "es": "Conserva sus datos guardados si quizá vuelvas a instalarlo."
+    "en": "Keep its saved data if you might add it again.",
+    "es": "Conserva sus datos guardados si quizá vuelvas a añadirlo."
   },
   "marketRemoveKeepData": {
     "en": "Remove and keep its data",
@@ -5490,5 +5506,105 @@
   "adminOwnerVoiceConfirm": {
     "en": "Turn on %1$s voice",
     "es": "Activar la voz de %1$s"
+  },
+  "marketTurnOffTitle": {
+    "en": "Turn off %1$s?",
+    "es": "¿Desactivar %1$s?"
+  },
+  "marketTurnOffKeeps": {
+    "en": "It stays installed. Turn it on again here whenever you like.",
+    "es": "Sigue instalado. Puedes volver a activarlo aquí cuando quieras."
+  },
+  "marketRemoveTakes": {
+    "en": "This takes the plugin off your server. You can add it again later.",
+    "es": "Esto quita el complemento de tu servidor. Puedes volver a añadirlo más adelante."
+  },
+  "partInstallTitle": {
+    "en": "Install %1$s first",
+    "es": "Instala antes %1$s"
+  },
+  "partInstallBody": {
+    "en": "It’s a plugin. You can turn it off or remove it later under Plugins.",
+    "es": "Es un complemento. Puedes desactivarlo o quitarlo después en Complementos."
+  },
+  "partInstall": {
+    "en": "Install and continue",
+    "es": "Instalar y continuar"
+  },
+  "partTurnOnTitle": {
+    "en": "Turn on %1$s first",
+    "es": "Activa antes %1$s"
+  },
+  "partTurnOnBody": {
+    "en": "This needs the plugin, and it’s turned off. Nothing else changes when you turn it on.",
+    "es": "Esto necesita el complemento, que está desactivado. Al activarlo no cambia nada más."
+  },
+  "partTurnOn": {
+    "en": "Turn on and continue",
+    "es": "Activar y continuar"
+  },
+  "partOpen": {
+    "en": "Open it in Plugins",
+    "es": "Abrir en Complementos"
+  },
+  "partOpenBody": {
+    "en": "Its page under Plugins says what’s wrong.",
+    "es": "Su página en Complementos indica qué ocurre."
+  },
+  "partNowhere": {
+    "en": "Your server can’t offer this plugin right now. Try again in a moment.",
+    "es": "Tu servidor no puede ofrecer este complemento ahora. Vuelve a intentarlo en un momento."
+  },
+  "partMissing": {
+    "en": "%1$s isn’t installed",
+    "es": "%1$s no está instalado"
+  },
+  "partOff": {
+    "en": "%1$s is turned off",
+    "es": "%1$s está desactivado"
+  },
+  "partStopped": {
+    "en": "%1$s isn’t working",
+    "es": "%1$s no funciona"
+  },
+  "copiesLost": {
+    "en": "Backups aren’t being copied to storage",
+    "es": "Las copias de seguridad no se envían al almacenamiento"
+  },
+  "copiesLostNote": {
+    "en": "This server was restored from a backup, and no backup holds your storage’s address and keys. If you used copying before, set it up again.",
+    "es": "Este servidor se restauró desde una copia de seguridad, y ninguna guarda la dirección ni las claves de tu almacenamiento. Si antes enviabas copias, vuelve a configurarlo."
+  },
+  "copiesLostSetUp": {
+    "en": "Set up copying again",
+    "es": "Volver a configurar el envío de copias"
+  },
+  "copiesPluginNote": {
+    "en": "New backups aren’t being copied. The copies already made stay where they are.",
+    "es": "Las copias de seguridad nuevas no se envían. Las que ya se enviaron siguen donde están."
+  },
+  "copiesPluginTurnOn": {
+    "en": "Tap to turn it on.",
+    "es": "Toca para activarlo."
+  },
+  "copiesPluginInstall": {
+    "en": "Tap to install it.",
+    "es": "Toca para instalarlo."
+  },
+  "copiesPluginOpen": {
+    "en": "Tap to see what’s wrong.",
+    "es": "Toca para ver qué ocurre."
+  },
+  "copiesFaultPlugin": {
+    "en": "The S3 storage plugin isn’t running. Turn it on or install it under Plugins.",
+    "es": "El complemento de almacenamiento S3 no está funcionando. Actívalo o instálalo en Complementos."
+  },
+  "libraryPluginNote": {
+    "en": "Its books won’t open until it’s back, except copies already saved on this server. Reading progress, notes and accounts are kept.",
+    "es": "Sus libros no se abrirán hasta que vuelva, salvo las copias ya guardadas en este servidor. Se conservan el progreso, las notas y las cuentas."
+  },
+  "adminVoicePlugin": {
+    "en": "Live voice through your own service needs its plugin. The address and key are kept.",
+    "es": "La voz en directo con tu propio servicio necesita su complemento. La dirección y la clave se conservan."
   }
 }

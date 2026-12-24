@@ -196,7 +196,7 @@ async fn add_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<
     }
     let client = super::catalog::endpoint(api, &input.provider, &base)
         .await
-        .ok_or_else(invalid)?;
+        .map_err(|why| Stop::Fail(Error::Failure(why.or("invalid_library"))))?;
     let verified = client.installation(key.trim()).await.map_err(|f| Stop::Library(f.0))?;
     if !verified.administrator {
         return Err(invalid());

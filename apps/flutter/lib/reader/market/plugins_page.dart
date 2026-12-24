@@ -92,6 +92,12 @@ class PluginsBody extends StatelessWidget {
                     unawaited(_open(context, live, PluginUpdatesPage(shop))),
               ),
             ]),
+          if (shelves.missing.isNotEmpty)
+            PhoneGroup(
+              [for (final item in shelves.missing) row(item)],
+              title: w.marketMissing,
+              indent: large ? 20 : 74,
+            ),
           if (shelves.installed.isNotEmpty)
             PhoneGroup(
               [for (final item in shelves.installed) row(item, summary: false)],

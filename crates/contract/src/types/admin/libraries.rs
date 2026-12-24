@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::types::SetupFound;
+use crate::types::{PluginNeed, SetupFound};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -41,6 +41,12 @@ pub struct AdminLibrary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 0, default = "0")]
     pub linked_readers: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The plugin it needs, while that isn't running. Its books, progress and accounts are kept."
+    )]
+    pub plugin: Option<PluginNeed>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
@@ -130,6 +136,12 @@ pub struct LibraryKind {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub accounts: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The plugin to install or turn on before a library of this kind can be added"
+    )]
+    pub plugin: Option<PluginNeed>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

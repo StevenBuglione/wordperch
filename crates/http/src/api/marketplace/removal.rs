@@ -27,7 +27,11 @@ pub(super) async fn remove<S: Services>(
 ) -> Result<(), Stop> {
     let offer = items::offer(plugins, id, None).await?.ok_or_else(not_found)?;
     if offer.item.installed.is_none() {
-        return Err(not_found());
+        if offer.item.missing != Some(true) {
+            return Err(not_found());
+        }
+        let keep = sign_ins != Some("delete");
+        return plugins.market.forget_missing(id, keep).map_err(refused);
     }
     let program = offer.program;
     let keep = match (sign_ins, &program) {

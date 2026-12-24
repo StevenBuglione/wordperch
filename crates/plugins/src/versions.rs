@@ -8,6 +8,7 @@ pub const AUTOMATIC_BY_DEFAULT: bool = false;
 const AUTOMATIC: &str = "plugins.automatic_updates";
 const CONNECTOR: &str = "plugins.connector.";
 const ADOPT: &str = "plugins.adopt.";
+const RESTORED: &str = "plugins.restored";
 const RECENT: i64 = 20;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -307,4 +308,54 @@ pub(crate) fn waiting(store: &Store) -> Result<Vec<String>, StoreError> {
 
 pub(crate) fn adopted(store: &Store, id: &str) -> Result<(), StoreError> {
     set(store, &format!("{ADOPT}{id}"), "done")
+}
+
+pub(crate) fn no_longer_waits(store: &Store, id: &str) -> Result<(), StoreError> {
+    store.write(|db| {
+        db.execute(
+            "UPDATE server_setting SET value = 'done' WHERE name = ? AND value = 'waiting'",
+            [format!("{ADOPT}{id}")],
+        )?;
+        Ok(())
+    })
+}
+
+pub(crate) fn name(store: &Store, id: &str) -> Result<Option<String>, StoreError> {
+    store.read(|db| {
+        let mut newest = db.prepare(
+            "SELECT name FROM plugin_change WHERE kind = 'plugin' AND subject_id = ? ORDER BY id DESC LIMIT 1",
+        )?;
+        Ok(newest.query_row([id], |row| row.get(0)).optional()?)
+    })
+}
+
+pub(crate) fn wait(store: &Store, id: &str) -> Result<(), StoreError> {
+    set(store, &format!("{ADOPT}{id}"), "waiting")
+}
+
+pub(crate) fn settled(store: &Store, id: &str) -> Result<bool, StoreError> {
+    store.read(|db| Ok(setting(db, &format!("{ADOPT}{id}"))?.is_some()))
+}
+
+pub(crate) fn settle(store: &Store, id: &str, used: bool) -> Result<(), StoreError> {
+    match (settled(store, id)?, used) {
+        (true, _) => Ok(()),
+        (false, true) => wait(store, id),
+        (false, false) => adopted(store, id),
+    }
+}
+
+pub fn note_restore(store: &Store) -> Result<(), StoreError> {
+    set(store, RESTORED, "yes")
+}
+
+pub(crate) fn restored(store: &Store) -> Result<bool, StoreError> {
+    store.read(|db| Ok(setting(db, RESTORED)?.is_some()))
+}
+
+pub(crate) fn settle_restore(store: &Store) -> Result<(), StoreError> {
+    store.write(|db| {
+        db.execute("DELETE FROM server_setting WHERE name = ?", [RESTORED])?;
+        Ok(())
+    })
 }

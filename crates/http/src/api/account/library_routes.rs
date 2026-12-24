@@ -90,7 +90,7 @@ async fn link_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call, key: Stri
         .await?;
     let client = crate::api::catalog::connection(api, &source, Some(base.clone()))
         .await
-        .ok_or(Stop::Fail(Error::Failure("library_not_found")))?;
+        .map_err(|why| Stop::Fail(Error::Failure(why.or("library_not_found"))))?;
     let account = client.linked(credential.trim()).await.map_err(|f| Stop::Library(f.0))?;
     let aead = api
         .aead()

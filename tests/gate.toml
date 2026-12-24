@@ -17,7 +17,6 @@ server = [
   "tests/integration/database_backup.py",
   "tests/integration/flutter_contract.py",
   "tests/integration/flutter_music.py",
-  "tests/integration/kavita_component.py",
   "tests/integration/unified_library.py",
   "tests/integration/wasm_library.py",
 ]
