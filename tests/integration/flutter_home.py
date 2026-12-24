@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import quote
 import shutil
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, older_notes, reading_modes, reading_server
 

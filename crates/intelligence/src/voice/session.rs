@@ -10,9 +10,10 @@ use wordperch_voice_api::{About, Behind, Talking};
 use acting::Acting;
 use answers::Answers;
 use calls::Asked;
+use catching::Catching;
 use helper::{Helper, Told};
 use microphone::Microphone;
-use opening::{board, conversation, end_task, offered, receipt, refused, settle, start_task};
+use opening::{NOT_ALLOWED, board, conversation, end_task, offered, receipt, refused, settle, start_task, unguarded};
 use order::Order;
 use saver::Saver;
 use thinking::Thinking;
@@ -32,6 +33,8 @@ use wordperch_intelligence_api::voice::{Pages, whole};
 mod acting;
 mod answers;
 mod calls;
+mod catching;
+mod edges;
 mod frames;
 mod helper;
 mod kept;
@@ -111,6 +114,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
         thinks: talk.thinks,
         thinking: Thinking::new::<C>(&talk),
         microphone: Microphone::new(talk.live, talk.agent.abilities().interrupts),
+        catching: Catching::new(talk.live),
         questions: Questions::default(),
         asked: able.tools.then(Questions::default),
         answers: Answers::default(),
@@ -155,6 +159,7 @@ struct Live<'a> {
     thinks: bool,
     thinking: Thinking<'a>,
     microphone: Microphone,
+    catching: Catching,
     questions: Questions,
     asked: Option<Questions>,
     answers: Answers,
@@ -215,6 +220,10 @@ impl Live<'_> {
             };
             self.board.tell_refused(talking).await;
             self.save::<C>(socket).await;
+            let ending = match ending {
+                None => self.caught(socket).await,
+                ended => ended,
+            };
             if let Some(ending) = ending {
                 return ending;
             }
@@ -231,17 +240,18 @@ impl Live<'_> {
     ) -> Option<&'static str> {
         match next {
             Next::Frame(None) => Some("closed"),
-            Next::Frame(Some(Incoming::Binary(pcm))) if self.microphone.hears() => {
-                talking.say(Input::Audio(pcm)).await;
+            Next::Frame(Some(Incoming::Binary(pcm))) => {
+                self.passes(talking, pcm).await;
                 None
             }
-            Next::Frame(Some(Incoming::Binary(_))) => None,
             Next::Frame(Some(Incoming::Text(text))) => self.message::<C>(talking, socket, &text, idle_until).await,
             Next::Told(Some(output)) => {
                 *idle_until = self.patience(&output, *idle_until);
+                self.catching.told(&output, Instant::now());
                 self.forward::<C>(socket, output).await
             }
             Next::Called(asked) => {
+                self.catching.moves();
                 *idle_until = now() + self.limits.idle;
                 send_all(socket, self.actions.called::<C>(asked)).await
             }
@@ -251,6 +261,7 @@ impl Live<'_> {
                 self.worked(socket, told.state).await
             }
             Next::Shown => {
+                self.catching.moves();
                 self.show(socket).await;
                 None
             }
@@ -260,14 +271,11 @@ impl Live<'_> {
         }
     }
 
-    async fn still_allowed(&mut self, socket: &impl Wire) -> Option<&'static str> {
-        if now() < self.recheck_at {
-            return None;
+    async fn passes(&mut self, talking: &mut dyn Talking, pcm: Vec<u8>) {
+        if self.microphone.hears() {
+            self.catching.sent(&pcm, Instant::now());
+            talking.say(Input::Audio(pcm)).await;
         }
-        self.recheck_at = now() + self.limits.recheck;
-        self.lost = (self.actions.reading.lost)();
-        let lost = self.lost?;
-        dropped(socket, lost.code(), lost.words()).await
     }
 
     async fn next(
@@ -289,7 +297,9 @@ impl Live<'_> {
     fn patient_for(&self, until: i64) -> Duration {
         let wait = until.min(self.microphone.closes_at()) - now();
         let wait = Duration::from_secs(wait.max(1).unsigned_abs());
-        self.saver.wakes(Instant::now()).map_or(wait, |due| due.min(wait))
+        let now = Instant::now();
+        let due = self.saver.wakes(now).into_iter().chain(self.catching.wakes(now)).min();
+        due.map_or(wait, |due| due.min(wait))
     }
 
     async fn save<C: crate::Config>(&mut self, socket: &impl Wire) {
@@ -304,21 +314,6 @@ impl Live<'_> {
         } else {
             idle_until
         }
-    }
-
-    async fn waited(&mut self, socket: &mut impl Wire, idle_until: i64, end_at: i64) -> Option<&'static str> {
-        let at = now();
-        if at >= end_at {
-            return Some("time_limit");
-        }
-        if at >= idle_until && !self.helper.as_ref().is_some_and(Helper::busy) {
-            return Some("idle");
-        }
-        if self.microphone.expired(at) {
-            self.microphone.close();
-            socket.text(&json!({"type": "heard", "text": "", "final": true})).await;
-        }
-        None
     }
 
     async fn message<C: crate::Config>(
@@ -366,6 +361,7 @@ impl Live<'_> {
                 self.saver.cut(answer, Instant::now());
                 self.saver.works(WorkState::Stopped);
                 self.board.stopped();
+                self.catching.silenced();
                 self.actions.gate.stopped();
                 if self.numbered {
                     socket.text(&json!({"type": "stopped", "answer": answer})).await;
@@ -562,6 +558,7 @@ impl Live<'_> {
         self.task.signal.trace().because(why(failure));
         match self.about.sign_in.as_deref() {
             Some(words) if failure.problem == Problem::SignedOut => dropped(socket, "signed_out", words).await,
+            _ if unguarded(failure) => dropped(socket, NOT_ALLOWED, &self.about.not_allowed()).await,
             _ => self.dropped(socket).await,
         }
     }

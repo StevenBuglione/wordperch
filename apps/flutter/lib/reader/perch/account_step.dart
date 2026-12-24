@@ -120,7 +120,6 @@ class PerchServerButton extends StatelessWidget {
       dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       origin: AlignmentDirectional.topCenter,
       width: 269,
-      dims: false,
       builder: (context) => _ServerMenu(library, address, change != null),
     );
     if (chosen ?? false) change?.call();

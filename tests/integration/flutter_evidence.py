@@ -7,9 +7,8 @@ from pathlib import Path
 import sys
 from urllib.parse import urlsplit
 
-from playwright.sync_api import expect, sync_playwright
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from browser import expect, sync_playwright
 import intelligence_demo as demo
 from flutter_reader import accessible, button, choose_tab, click
 from study_fixture import EVIDENCE, SILENT_SPEECH

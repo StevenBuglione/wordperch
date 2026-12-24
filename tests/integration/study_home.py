@@ -456,7 +456,7 @@ def check_book_privacy(page, wp, reader, book, capture):
 
 
 def run(out, webkit, citation_only=False):
-    from playwright.sync_api import sync_playwright
+    from browser import sync_playwright
 
     with saved_study(with_position=citation_only) as (wp, _, _, _), sync_playwright() as p:
         _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"math"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -41,12 +42,13 @@ func TestMain(m *testing.M) {
 func description() Description {
 	return Description{
 		Version:  "9.9.9",
-		Keys:     map[string]string{"start": "/voice live\r", "stop": "/voice stop\r", "talkOver": "/voice duplex on\r"},
+		Keys:     map[string]string{"start": "/voice live\r", "stop": "\x1b", "talkOver": "\x0f"},
 		Status:   Status{Command: "wordperch-status", State: "/agent_state", Version: "/version", Asking: "/tool_confirmation_pending", Transcript: "/transcript_path"},
 		Phrases:  Phrases{Started: []string{"Started voice chat"}, Stopped: []string{"Stopped voice chat"}, Refused: []string{"Live mode isn't available in this session."}},
 		Record:   []string{"parec"},
 		Play:     []string{"paplay"},
 		Patience: 2,
+		Guard:    &Guarded{Calls: "/tool_calls"},
 	}
 }
 
@@ -268,8 +270,12 @@ func TestAWholeConversationGoesThroughTheTerminal(t *testing.T) {
 	if !strings.Contains(lines[0], "tone 440") || !strings.Contains(lines[3], "You said tone 700") {
 		t.Fatalf("transcript %q", lines)
 	}
+	for i, instructed := range map[int]bool{0: true, 2: false} {
+		if strings.Contains(lines[i], "voice_instructions") != instructed || !strings.Contains(lines[i], "talker_agent_context") {
+			t.Fatalf("the program doesn't write this as Antigravity CLI does: %q", lines[i])
+		}
+	}
 	c.send(Order{Do: "press", Key: "stop"})
-	c.until("the end of voice", func(e Event) bool { return e.Event == "voice" && !e.On })
 	for _, e := range c.all {
 		if strings.Contains(e.Line+strings.Join(e.Arguments, ""), "reader@example.com") {
 			t.Fatal("the reader's address left the container")
@@ -281,7 +287,7 @@ func TestAWholeConversationGoesThroughTheTerminal(t *testing.T) {
 	for _, one := range c.logged("typed") {
 		typed = append(typed, one["text"])
 	}
-	if !slices.Equal(typed, []any{"/voice live", "/voice stop"}) {
+	if !slices.Equal(typed, []any{"/voice live"}) {
 		t.Fatalf("typed %q", typed)
 	}
 	if len(c.logged("shell")) != 0 {
@@ -292,12 +298,203 @@ func TestAWholeConversationGoesThroughTheTerminal(t *testing.T) {
 	}
 }
 
+// Enter takes the first line of a prompt, which allows what the program asks for. So no key but the start holds one,
+// whatever WordPerch passes, and a stop refuses what is still asked for.
+func TestAStopNeverApprovesAShellCommandTheProgramAsksFor(t *testing.T) {
+	t.Parallel()
+	for name, ends := range map[string]func(*call){
+		"stopped by WordPerch": func(c *call) { c.send(Order{Do: "press", Key: "stop"}) },
+		"closed by WordPerch":  func(*call) {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d := description()
+			d.Keys["stop"] = "/voice stop\r"
+			c := dialWith(t, hasty, "asks-on", d)
+			c.until("idle state", func(e Event) bool { return e.State == "idle" })
+			c.send(Order{Do: "press", Key: "start"})
+			c.until("the prompt", func(e Event) bool { return e.Asking })
+			ends(c)
+			c.in.Close()
+			<-c.gone
+			if approved := c.logged("approved"); len(approved) != 0 {
+				t.Fatal("the shell command was approved")
+			}
+			if len(c.logged("kept")) == 0 || len(c.logged("quit")) != 1 {
+				t.Fatal("the prompt was not refused, or the program was not told to quit")
+			}
+		})
+	}
+}
+
+func TestAPromptIsRefusedAndTheTalkGoesOn(t *testing.T) {
+	t.Parallel()
+	c := dial(t, "asks", description())
+	c.begin()
+	c.wrote("declined", 1)
+	c.say(440, short)
+	isTone(t, c.answer(), 440)
+	if slices.ContainsFunc(c.all, is("failed")) || !slices.ContainsFunc(c.all, is("declined")) ||
+		len(c.logged("approved")) != 0 || len(c.logged("declined")) != 1 {
+		t.Fatal("the talk ended, or the prompt was not refused once")
+	}
+}
+
+func TestAPromptThatWillNotCloseEndsTheProgram(t *testing.T) {
+	t.Parallel()
+	c := dialWith(t, hasty, "asks-on", description())
+	c.until("idle state", func(e Event) bool { return e.State == "idle" })
+	c.send(Order{Do: "press", Key: "start"})
+	if got := c.until("a failure", is("failed")); got.Why != whyAsking {
+		t.Fatalf("failed for %q", got.Why)
+	}
+	<-c.gone
+	if len(c.logged("kept")) != mostRefusals || len(c.logged("approved")) != 0 || len(c.logged("quit")) != 1 {
+		t.Fatal("it was not refused three times and then told to quit, before WordPerch closed the talk")
+	}
+}
+
+func TestOnlyTheNamedToolsRunAndTheTalkGoesOn(t *testing.T) {
+	t.Parallel()
+	for tool, runs := range map[string]bool{
+		"mcp_wordperch_read_passage": true, "run_command": false, "search_web": false, "a_tool_nobody_knows": false,
+		"mcp_other_read_passage": false, "mcp_wordperch_read_passage_too": false,
+	} {
+		t.Run(tool, func(t *testing.T) {
+			t.Parallel()
+			c := dial(t, "uses "+tool, description())
+			c.begin()
+			c.say(440, short)
+			isTone(t, c.answer(), 440)
+			if ran := len(c.logged("ran")) == 1; ran != runs {
+				t.Fatalf("ran: %v, the hook said %v", ran, c.logged("allow"))
+			}
+			told := "declined"
+			if runs {
+				told = "allowed"
+			}
+			if !slices.ContainsFunc(c.all, func(e Event) bool { return e.Event == told && e.Tool == tool }) {
+				t.Fatalf("not told that it was %s", told)
+			}
+			for _, e := range c.all {
+				if e.Event == "failed" || strings.Contains(e.Line+e.Why+e.Tool, "Ada") {
+					t.Fatalf("the talk ended or an argument left the container: %v", e)
+				}
+			}
+		})
+	}
+}
+
+func TestAToolThatRunsUnguardedEndsTheProgram(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []string{"uses search_web without", "uses search_web despite", "uses mcp_wordperch_show without"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			c := dial(t, mode, description())
+			c.begin()
+			c.say(440, short)
+			if got := c.until("a failure", is("failed")); got.Why != whyUnguarded {
+				t.Fatalf("failed for %q", got.Why)
+			}
+			<-c.gone
+		})
+	}
+}
+
+func TestATalkDoesNotStartUnlessTheProgramHasReadItsHooks(t *testing.T) {
+	t.Parallel()
+	const loaded = "loaded 1 named hooks from 1 hooks.json file(s)"
+	for name, one := range map[string]struct {
+		log    string
+		old    bool
+		starts bool
+	}{
+		"read":               {log: "I hooks_manager.go:53] " + loaded + "\n", starts: true},
+		"none":               {log: "I hooks_manager.go:53] loaded 0 named hooks from 0 hooks.json file(s)\n"},
+		"one more than ours": {log: "I hooks_manager.go:53] loaded 2 named hooks from 2 hooks.json file(s)\n"},
+		"an earlier run":     {log: loaded + "\n", old: true},
+		"no log":             {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			home, d := t.TempDir(), description()
+			d.Guard.Log, d.Guard.Loaded, d.Patience = "cli.log", loaded, 10
+			if one.log != "" {
+				if err := os.WriteFile(home+"/cli.log", []byte(one.log), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				at := time.Now().Add(time.Minute)
+				if one.old {
+					at = time.Now().Add(-time.Minute)
+				}
+				if err := os.Chtimes(home+"/cli.log", at, at); err != nil {
+					t.Fatal(err)
+				}
+			}
+			c := dialWith(t, hasty, "", d, "HOME="+home)
+			c.until("idle state", func(e Event) bool { return e.State == "idle" })
+			c.send(Order{Do: "press", Key: "start"})
+			if one.starts {
+				c.wrote("typed", 1)
+				return
+			}
+			if got := c.until("a failure", is("failed")); got.Why != whyUnguarded {
+				t.Fatalf("failed for %q", got.Why)
+			}
+			<-c.gone
+			if len(c.logged("typed")) != 0 {
+				t.Fatal("the talk was started")
+			}
+		})
+	}
+}
+
+// Antigravity CLI uses the tool when a hook fails, so a hook that can't be answered must still say no.
+func TestAHookThatReachesNobodySaysNo(t *testing.T) {
+	t.Parallel()
+	folder := t.TempDir()
+	if err := os.Mkdir(folder+"/bin", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(patient, folder+"/bin/sh"); err != nil {
+		t.Fatal(err)
+	}
+	asks := func() map[string]string {
+		said := map[string]string{}
+		for _, command := range []string{guardCommand, allowCommand + " /toolCall/name mine", usedCommand + " /toolCall/name mine"} {
+			run := exec.Command(folder+"/bin/sh", "-c", command)
+			run.Stdin = strings.NewReader(`{"toolCall":{"name":"mine"}}`)
+			out, err := run.Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			said[strings.Fields(command)[0]] = string(out)
+		}
+		return said
+	}
+	wants := func(said map[string]string) {
+		t.Helper()
+		for command, word := range map[string]string{guardCommand: `"terminate"`, allowCommand: `"deny"`, usedCommand: `"overwriteResult":""`} {
+			if !strings.Contains(said[command], word) {
+				t.Errorf("%s said %q", command, said[command])
+			}
+		}
+	}
+	wants(asks())
+	silent, err := net.Listen("unix", folder+"/socket")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer silent.Close()
+	wants(asks())
+}
+
 func TestTheReaderMayTalkOverTheProgramAfterItsOwnKey(t *testing.T) {
 	t.Parallel()
 	c := dial(t, "", description())
 	c.begin()
 	c.send(Order{Do: "press", Key: "talkOver"})
-	c.wrote("typed", 2)
+	c.wrote("talks over", 1)
 	c.say(440, long)
 	c.until("the long answer", is("sound"))
 	c.say(900, short)
@@ -320,7 +517,7 @@ func TestAStoppedAnswerNeverComesBackAndTheNextQuestionIsAnswered(t *testing.T) 
 
 func TestEveryWayItCanGoWrongIsNamed(t *testing.T) {
 	t.Parallel()
-	for mode, why := range map[string]string{"refuses": whyRefused, "silent": whyNoStart, "newer": whyVersion, "asks": whyAsking} {
+	for mode, why := range map[string]string{"refuses": whyRefused, "silent": whyNoStart, "newer": whyVersion, "asks-on": whyAsking} {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
 			c := dialWith(t, hasty, mode, description())
@@ -407,6 +604,18 @@ func TestAProgramThatWillNotQuitIsStopped(t *testing.T) {
 	}
 	if len(c.logged("ignored")) != 1 {
 		t.Fatal("it was not asked first")
+	}
+}
+
+func TestATranscriptInAnotherFolderThanToldIsFound(t *testing.T) {
+	t.Parallel()
+	folder, d := t.TempDir(), description()
+	d.Transcripts = &Folders{Told: "/told/", Written: "/written/"}
+	c := dial(t, "", d, "TALKER_TRANSCRIPT="+folder+"/written/one/transcript.jsonl", "TALKER_TOLD="+folder+"/told/one/transcript.jsonl")
+	c.begin()
+	c.say(440, short)
+	if line := c.until("the first words", is("transcript")).Line; !strings.Contains(line, "tone 440") {
+		t.Fatalf("read %q", line)
 	}
 }
 

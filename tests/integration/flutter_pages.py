@@ -1,7 +1,7 @@
 """Printed-page parity against real fixture bytes and disposable server storage."""
 from pathlib import Path
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, open_reader, reading_server
 

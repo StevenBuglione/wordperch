@@ -20,6 +20,7 @@ export 'api/models.g.dart'
         VoiceEnded,
         VoiceHeard,
         VoiceListen,
+        VoiceMissed,
         VoiceMute,
         VoiceOpen,
         VoiceOutOfSight,

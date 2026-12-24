@@ -56,15 +56,14 @@ class AdminDoor {
 
   Future<DoorResult?> reopen(
     String reason,
-    Future<String?> Function() password,
+    Future<bool> Function() password,
   ) async {
     final held = await access();
     if (held == null) return DoorResult.notTrusted;
     if (held.open) return DoorResult.opened;
     final result = await openHere(held, reason);
     if (result != DoorResult.needsPassword || !held.password) return result;
-    final given = await password();
-    return given == null ? null : openWithPassword(given);
+    return await password() ? DoorResult.opened : null;
   }
 
   Future<DoorResult> openWithPassword(String password) async {

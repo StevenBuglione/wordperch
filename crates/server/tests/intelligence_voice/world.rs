@@ -279,7 +279,7 @@ pub(crate) struct Device {
     pub(crate) session: tokio::task::JoinHandle<()>,
 }
 
-fn unmoved() -> Reading {
+pub(crate) fn unmoved() -> Reading {
     Reading {
         href: "c1.xhtml".into(),
         offset: 0,

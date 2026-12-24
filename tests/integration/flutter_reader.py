@@ -3,7 +3,7 @@ from contextlib import ExitStack
 import re
 from urllib.parse import urlsplit
 
-from browser import expect, sync_playwright
+from browser import BrowserTimeout, expect, sync_playwright
 
 from flutter_contract import reading_server
 from kavita_contract import PASSPHRASE
@@ -49,6 +49,23 @@ def older_notes(page):
     page.wait_for_timeout(600)
 
 
+def scroll_to(page, target):
+    """Scroll down until [target] shows, clear of a phone's bottom bar unless the page ends there. Flutter describes only
+    what is on screen and just past it."""
+    size = page.viewport_size
+    page.mouse.move(size["width"] / 2, size["height"] / 2)
+    before = None
+    for _ in range(40):
+        box = target.bounding_box() if target.count() else None
+        shown = box and box["y"] >= 0 and box["y"] + box["height"] <= size["height"]
+        if shown and (box == before or box["y"] + box["height"] <= size["height"] * .85):
+            return target
+        before = box
+        page.mouse.wheel(0, size["height"] * .3)
+        page.wait_for_timeout(250)
+    raise AssertionError("Scrolling down never showed it.")
+
+
 def expect_no_composer(page):
     """Without an AI account, a phone offers to connect one where the message box would be."""
     expect(button(page, "Connect an AI account")).to_be_visible()
@@ -79,10 +96,17 @@ def sign_out(page):
     account = page.get_by_role("button", name=re.compile(r"^Account (?!\d+ new$)"))
     # The menu or sheet is still arriving when this is called. Wait for whichever way out this layout offers.
     expect(account.or_(button(page, "Sign out")).first).to_be_visible()
+    if not account.count():
+        try:
+            button(page, "Sign out").click(timeout=3000)
+        except BrowserTimeout:
+            # That button was on a page that was leaving, so Settings and its account row are here now.
+            expect(account.first).to_be_visible()
     if account.count():
         account.first.click()
         page.wait_for_timeout(350)
-    click(page, "Sign out")
+        button(page, "Sign out").click()
+    page.wait_for_timeout(350)
     if page.viewport_size["width"] < 600:
         page.get_by_role("button", name="Sign out", exact=True).last.click()
         page.wait_for_timeout(350)

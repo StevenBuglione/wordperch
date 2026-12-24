@@ -1,13 +1,26 @@
 use std::time::Duration;
 
 use serde::Deserialize;
+use serde_json::{Value, json};
 use tokio::time::Instant;
-use wordperch_harness_api::Terminal;
+use wordperch_harness_api::{Terminal, program_tool};
 
+const GUARD: &str = "wordperch-allow ";
+const CALLS: &str = "/tool_calls";
+const PROGRAM_LOG: &str = ".gemini/antigravity-cli/cli.log";
+const LOADED: &str = "loaded 1 named hooks from 1 hooks.json file(s)";
+const TOLD_FOLDER: &str = "/.gemini/antigravity/";
+const REAL_FOLDER: &str = "/.gemini/antigravity-cli/";
+const UNGUARDED: &str = "not_guarded";
+const ASKS: &str = "asks_permission";
 const PASSING: [&str; 1] = ["authenticating"];
 const LASTS: Duration = Duration::from_secs(15);
 const SETTLES: Duration = Duration::from_secs(3);
 const PRESS: &str = r#"{"do":"press""#;
+const START: &str = "start";
+const STOP: &str = "stop";
+const ESCAPE: &str = "\u{1b}";
+const CONFIRMS: [char; 2] = ['\r', '\n'];
 const NEVER_READY: [&str; 4] = ["unknown_page", "no_status", "not_started", "not_listening"];
 const CHANGED: &str = "changed_page";
 const MOST_LOOKS: usize = 12;
@@ -39,8 +52,16 @@ fn unframed(button: &str) -> &str {
     inside.map(str::trim).filter(|word| !word.is_empty()).unwrap_or(button)
 }
 
-pub fn as_the_helper_reads(terminal: &Terminal) -> Terminal {
+fn keys_that_approve_nothing(terminal: &mut Terminal) {
+    terminal
+        .keys
+        .retain(|name, typed| name == START || !typed.contains(CONFIRMS));
+    terminal.keys.insert(STOP.to_owned(), ESCAPE.to_owned());
+}
+
+fn as_the_helper_reads(terminal: &Terminal) -> Terminal {
     let mut terminal = terminal.clone();
+    keys_that_approve_nothing(&mut terminal);
     for checkbox in terminal.pages.iter_mut().filter_map(|page| page.checkbox.as_mut()) {
         for button in std::iter::once(&mut checkbox.button).chain(&mut checkbox.others) {
             *button = unframed(button).to_owned();
@@ -53,6 +74,32 @@ pub fn as_the_helper_reads(terminal: &Terminal) -> Terminal {
         }
     }
     terminal
+}
+
+fn guards(terminal: &Terminal) -> Vec<String> {
+    let texts = terminal.files.values().flat_map(serde_json::Map::values);
+    let texts: Vec<String> = texts.map(ToString::to_string).collect();
+    let command = texts.iter().find_map(|text| text.split_once(GUARD));
+    let named = command.and_then(|(_, rest)| rest.split('"').next()).unwrap_or_default();
+    named.split_whitespace().skip(1).map(str::to_owned).collect()
+}
+
+pub fn described(terminal: &Terminal, version: &str, answer: Option<bool>) -> String {
+    let told = as_the_helper_reads(terminal).description(version, answer);
+    let Ok(Value::Object(mut fields)) = serde_json::from_str(&told) else {
+        return told;
+    };
+    fields.insert(
+        "transcripts".to_owned(),
+        json!({"told": TOLD_FOLDER, "written": REAL_FOLDER}),
+    );
+    if !guards(terminal).is_empty() {
+        fields.insert(
+            "guard".to_owned(),
+            json!({"calls": CALLS, "log": PROGRAM_LOG, "loaded": LOADED}),
+        );
+    }
+    Value::Object(fields).to_string()
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -78,6 +125,7 @@ pub(super) struct Watch {
     program: String,
     began: Instant,
     microphones: Vec<String>,
+    tools: Vec<String>,
     held: Option<Held>,
     talking: bool,
     told_once: Vec<&'static str>,
@@ -108,6 +156,7 @@ impl Watch {
             program: program.to_owned(),
             began: Instant::now(),
             microphones: terminal.record.clone(),
+            tools: guards(terminal),
             held: None,
             talking: false,
             told_once: Vec::new(),
@@ -145,7 +194,8 @@ impl Watch {
                     held.until = Instant::now() + LASTS;
                 }
             }
-            "looked" => return None,
+            "looked" | "guarded" | "allowed" | "declined" => return None,
+            "failed" if event.why == UNGUARDED => return Some(line.replacen(UNGUARDED, ASKS, 1)),
             "voice" if event.on => self.talking = true,
             "voice" => return self.lasted().or(Some(line)),
             "failed" if NEVER_READY.contains(&event.why.as_str()) => return self.lasted().or(Some(line)),
@@ -176,6 +226,14 @@ impl Watch {
         })
     }
 
+    fn tool<'a>(&'a self, name: &'a str) -> &'a str {
+        if self.tools.iter().any(|known| known == name) {
+            name
+        } else {
+            program_tool(name)
+        }
+    }
+
     fn step(&mut self, event: &Event) -> Option<String> {
         let state = event.state.as_str();
         let answered = self.told_once.contains(&PROGRAM_SOUND);
@@ -192,6 +250,11 @@ impl Watch {
             "transcript" => return self.once(WORDS),
             "failed" if event.why == REFUSED => format!("failed refused {}", refusal(&event.line)),
             "failed" if event.why == CHANGED => format!("failed {CHANGED} {}", names(&event.line)),
+            "guarded" => "tools are guarded".to_owned(),
+            "allowed" | "declined" => format!("{} {}", event.kind, self.tool(&event.tool)),
+            "failed" if [UNGUARDED, ASKS].contains(&event.why.as_str()) && !event.line.is_empty() => {
+                format!("failed {} {}", plain(&event.why), self.tool(&event.line))
+            }
             "looked" => format!("after {}", names(&event.line)),
             "failed" => format!("failed {}", plain(&event.why)),
             _ => return None,
@@ -210,14 +273,12 @@ impl Watch {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     fn terminal() -> Terminal {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let manifest = std::fs::read_to_string(root.join("plugins/harnesses/antigravity/plugin.json")).unwrap();
-        let manifest: serde_json::Value = serde_json::from_str(&manifest).unwrap();
+        let manifest: Value = serde_json::from_str(&manifest).unwrap();
         let terminal = manifest.pointer("/harness/terminal").unwrap();
         serde_json::from_value(terminal.clone()).unwrap()
     }
@@ -305,6 +366,12 @@ mod tests {
             json!({"event": "failed", "why": "refused", "line": "Ada"}),
             json!({"event": "looked", "line": "down: box-changed other-gone reader@example.com"}),
             json!({"event": "failed", "why": "changed_page", "line": "terms: focus"}),
+            json!({"event": "guarded"}),
+            json!({"event": "allowed", "tool": "mcp_wordperch_read_passage"}),
+            json!({"event": "declined", "tool": "run_command"}),
+            json!({"event": "declined", "tool": "reader@example.com"}),
+            json!({"event": "failed", "why": "not_guarded", "line": "search_web"}),
+            json!({"event": "failed", "why": "asks_permission", "line": "Ada"}),
         ] {
             steps.extend(watch.step(&serde_json::from_value(event).unwrap()));
         }
@@ -324,6 +391,12 @@ mod tests {
                 "failed refused other_words",
                 "after down box-changed other-gone unnamed",
                 "failed changed_page terms focus",
+                "tools are guarded",
+                "allowed mcp_wordperch_read_passage",
+                "declined run_command",
+                "declined other",
+                "failed not_guarded search_web",
+                "failed asks_permission other",
             ]
         );
     }
@@ -332,6 +405,37 @@ mod tests {
     async fn how_a_page_looked_is_for_the_log_alone() {
         let looked = json!({"event": "looked", "line": "down: button-gone"}).to_string();
         assert_eq!(watch().sees(looked), None);
+    }
+
+    #[tokio::test]
+    async fn a_refused_tool_goes_unmentioned_and_an_unguarded_one_ends_the_talk() {
+        let mut watch = watch();
+        for kind in ["guarded", "allowed", "declined"] {
+            assert_eq!(
+                watch.sees(json!({"event": kind, "tool": "run_command"}).to_string()),
+                None
+            );
+        }
+        assert_eq!(watch.sees(failed(UNGUARDED)), Some(failed(ASKS)));
+    }
+
+    #[test]
+    fn the_helper_learns_whether_the_plugin_guards_its_tools() {
+        let told = |terminal: &Terminal| -> Value {
+            serde_json::from_str(&described(terminal, "1.5.29", Some(false))).unwrap()
+        };
+        let mut terminal = terminal();
+        assert_eq!(
+            told(&terminal).get("guard"),
+            Some(&json!({"calls": CALLS, "log": PROGRAM_LOG, "loaded": LOADED}))
+        );
+        assert_eq!(guards(&terminal).len(), 27);
+        assert_eq!(
+            told(&terminal).pointer("/transcripts"),
+            Some(&json!({"told": TOLD_FOLDER, "written": REAL_FOLDER}))
+        );
+        terminal.files.remove(".gemini/config/hooks.json");
+        assert_eq!(told(&terminal).get("guard"), None);
     }
 
     #[test]
@@ -351,6 +455,20 @@ mod tests {
         for (button, word) in [("[ OK ]", "OK"), ("Send", "Send"), ("[]", "[]"), ("[Open", "[Open")] {
             assert_eq!(unframed(button), word);
         }
+    }
+
+    #[test]
+    fn no_key_after_the_start_can_confirm_what_the_program_asks() {
+        let mut terminal = terminal();
+        assert_eq!(terminal.keys.get(STOP).map(String::as_str), Some("/voice stop\r"));
+        terminal.keys.insert("talkOver".into(), "/voice duplex on\r".into());
+        terminal.keys.insert("quiet".into(), "m".into());
+        let keys = as_the_helper_reads(&terminal).keys;
+        let told: Vec<_> = keys
+            .iter()
+            .map(|(name, typed)| (name.as_str(), typed.as_str()))
+            .collect();
+        assert_eq!(told, [("quiet", "m"), ("start", "/voice live\r"), ("stop", "\u{1b}")]);
     }
 
     #[test]

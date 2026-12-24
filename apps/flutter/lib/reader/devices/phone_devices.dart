@@ -67,15 +67,21 @@ class _PhoneDevices extends State<PhoneDevices> {
   Future<void> signOutOthers({required bool withPassword}) async {
     if (busy) return;
     final w = context.words;
-    String? password;
     if (withPassword) {
-      password = await adminPassword(
+      final done = await adminPassword(
         context,
+        (password) async {
+          await service.signOutOthers(password: password);
+          return null;
+        },
         title: w.devicesSignOutOthersAsk,
         detail: w.devicesSignOutOthersNote,
         ok: w.devicesSignOutOthersDo,
       );
-      if (password == null) return;
+      if (!done || !mounted) return;
+      toast(context, w.devicesSignedOutOthers);
+      refresh();
+      return;
     } else {
       final agreed = await ownerDecision(
         context,
@@ -89,15 +95,10 @@ class _PhoneDevices extends State<PhoneDevices> {
     if (!mounted) return;
     setState(() => busy = true);
     try {
-      await service.signOutOthers(password: password);
+      await service.signOutOthers();
       if (mounted) toast(context, w.devicesSignedOutOthers);
     } on Object catch (e) {
-      if (mounted) {
-        toast(context, switch (e) {
-          ApiFailure(code: 'admin_proof_rejected') => w.adminDoorWrongPassword,
-          _ => humanError(e),
-        });
-      }
+      if (mounted) toast(context, humanError(e));
     }
     if (!mounted) return;
     busy = false;

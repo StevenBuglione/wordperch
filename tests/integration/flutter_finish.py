@@ -1,5 +1,5 @@
 """Mark a synthetic book, then check that revisiting the URL only reads the mark."""
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, open_reader, reading_server
 

@@ -76,7 +76,7 @@ fn supplied(package: &Package, reviewed: bool) -> Option<Supplied> {
 struct Connected {
     program: String,
     supplied: Option<Supplied>,
-    approved: Approved,
+    approved: Arc<Approved>,
 }
 
 impl Host {

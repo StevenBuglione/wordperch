@@ -20732,6 +20732,21 @@ final class VoiceLooking {
   };
 }
 
+final class VoiceMissed extends VoiceServerMessage {
+  const VoiceMissed();
+
+  factory VoiceMissed.fromJson(Json json) => json['type'] != 'missed'
+      ? throw const FormatException('type')
+      : VoiceMissed(
+  );
+
+
+  @override
+  Json toJson() => {
+    'type': 'missed',
+  };
+}
+
 final class VoiceMute extends VoiceClientMessage {
   const VoiceMute({
     this.fault,
@@ -21177,6 +21192,7 @@ sealed class VoiceServerMessage {
   factory VoiceServerMessage.fromJson(Json json) => switch (json['type']) {
     'connected' => VoiceConnected.fromJson(json),
     'heard' => VoiceHeard.fromJson(json),
+    'missed' => VoiceMissed.fromJson(json),
     'answer' => VoiceAnswer.fromJson(json),
     'speaking' => VoiceSpeaking.fromJson(json),
     'stopped' => VoiceStopped.fromJson(json),

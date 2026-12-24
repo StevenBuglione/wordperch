@@ -72,7 +72,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
   TalkPhase phase = TalkPhase.ended;
   final lines = <VoiceLine>[];
   String hearing = '';
-  String? refusal;
+  String? refusal, dropCode;
+  bool missed = false;
   String? get signedOut => refusal == 'signed_out' ? agent.account : null;
   Acted? acted;
   Set<String> _offered = const {};
@@ -268,6 +269,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   void _enter(TalkPhase next) {
     _timer?.cancel();
+    missed = false;
     if (next == TalkPhase.thinking) _quality?.asks(_now());
     phase = next;
     if (_live) {
@@ -300,7 +302,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
     _at = at;
     this.thread = thread;
     _begunAt = true;
-    refusal = null;
+    refusal = dropCode = null;
+    missed = false;
     _again = phase == TalkPhase.dropped;
     _stopping = _stopped = _sounding = _turn = _saying = _reported = 0;
     _numbered = _live = _talkedOver = _begun = saves = false;
@@ -645,6 +648,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   void _heardLive(String text, int turn, {required bool done}) {
     if (!_holding) return;
+    missed = false;
     final current = turn == _turn;
     if (!done) {
       if (!current) return;
@@ -799,8 +803,15 @@ class Conversation extends ChangeNotifier implements StageFeed {
           when code == 'permission_denied' || code == 'sign_in_required':
         refusal = code;
         _lost(denied: true);
-      case VoiceEnded() || VoiceDropped():
+      case VoiceDropped(:final code):
+        dropCode = code;
         _lost();
+      case VoiceEnded():
+        _lost();
+      case VoiceMissed():
+        if (!_live || !_microphone || phase != TalkPhase.listening) return;
+        missed = true;
+        notifyListeners();
       case VoiceStopped(:final answer):
         if (_stopping > 0) _stopping--;
         if (answer > _stopped) _stopped = answer;

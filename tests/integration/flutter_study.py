@@ -1,7 +1,7 @@
 """Exercise the same edition and saved passage in the two release browsers."""
 import re
 from urllib.parse import urlsplit
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_reader import button, choose_tab, click, focus_field, older_notes, open_reader, reading_server
 
 

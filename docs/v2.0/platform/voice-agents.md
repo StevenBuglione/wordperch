@@ -264,6 +264,7 @@ keeps the one-question windows above.
 | `mute` | App | The microphone is closed. The answer goes on. The server gives the agent a second of silence, so a sentence that was cut off is still answered. `fault` is a short code when the microphone failed instead of being muted, and the server logs it. |
 | `cancel` | App | Silence this answer. The microphone stays open. |
 | `speech` | Server | The reader started turn `turn`. Every answer up to `answer` is over. |
+| `missed` | Server | The reader spoke, and for 8 seconds nothing came of it: no turn, answer or tool. The app asks them to say it again. |
 | `heard` | Server | Carries its `turn`, because the words of one turn can arrive after the next has started. An empty last one is a false start. |
 
 ### Ready before the call

@@ -15,21 +15,43 @@ import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 import 'words.dart';
 
-Future<String?> adminPassword(
-  BuildContext context, {
+typedef PasswordCheck = Future<String?> Function(String password);
+
+Future<bool> adminPassword(
+  BuildContext context,
+  PasswordCheck check, {
   String? title,
   String? detail,
   String? ok,
 }) async {
   final w = context.words;
-  final form = await ownerForm(
+  var accepted = false;
+  Future<String?>? checking;
+  Future<String?> send(Map<String, String> values) async {
+    try {
+      final problem = await check(values['password']!);
+      accepted = problem == null;
+      return problem;
+    } on Object catch (e) {
+      return switch (e) {
+        ApiFailure(code: 'admin_proof_rejected') => w.adminDoorWrongPassword,
+        ApiFailure(code: 'admin_locked' || 'request_rate_limited') =>
+          w.adminDoorLocked,
+        _ => humanError(e),
+      };
+    }
+  }
+
+  await ownerForm(
     context,
     title ?? w.adminDoorPasswordTitle,
     [OwnerField('password', w.settingsPassword, secret: true, exact: true)],
     detail: detail,
     ok: ok ?? w.adminDoorContinue,
+    send: (values) => checking = send(values),
   );
-  return form?['password'];
+  await checking;
+  return accepted;
 }
 
 Future<void> askIsThisYou(
@@ -61,7 +83,7 @@ class _IsThisYou extends State<IsThisYou> {
       failure = await work();
     } on Object catch (e) {
       failure = mounted
-          ? e is ApiFailure && {404, 409}.contains(e.status)
+          ? e is ApiFailure && _answered(e)
                 ? context.words.adminApprovalOver
                 : humanError(e)
           : null;
@@ -85,12 +107,24 @@ class _IsThisYou extends State<IsThisYou> {
   Future<void> approve() => run(() async {
     final w = context.words;
     final id = widget.asking.id;
-    var result = await widget.door.approveHere(id, w.adminApprovalReason);
+    final result = await widget.door.approveHere(id, w.adminApprovalReason);
     if (result == DoorResult.needsPassword) {
       if (!mounted) return null;
-      final password = await adminPassword(context);
-      if (password == null) return null;
-      result = await widget.door.approveWithPassword(id, password);
+      String? over;
+      final accepted = await adminPassword(context, (password) async {
+        try {
+          return doorProblem(
+            w,
+            await widget.door.approveWithPassword(id, password),
+          );
+        } on ApiFailure catch (e) {
+          if (!_answered(e)) rethrow;
+          over = w.adminApprovalOver;
+          return null;
+        }
+      });
+      if (accepted && over == null && mounted) close(w.adminApprovalDone);
+      return over;
     }
     if (result == DoorResult.opened) {
       if (mounted) close(w.adminApprovalDone);
@@ -184,6 +218,8 @@ class _IsThisYou extends State<IsThisYou> {
     );
   }
 }
+
+bool _answered(ApiFailure failure) => {404, 409}.contains(failure.status);
 
 String? doorProblem(ReaderStrings w, DoorResult result) => switch (result) {
   DoorResult.opened => null,

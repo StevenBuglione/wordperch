@@ -64,7 +64,12 @@ void main() {
     );
     addTearDown(api.close);
     final desk = VoiceDesk(api, 'u', const VoiceAgents(agents: []));
-    final done = await turnOnOwnerVoice(w, desk, _voice, () async => password);
+    final done = await turnOnOwnerVoice(
+      w,
+      desk,
+      _voice,
+      (check) async => password != null && await check(password) == null,
+    );
     return (on: done.on, problem: done.problem, sent: sent);
   }, zoneValues: {Biometrics: const NoBiometrics()});
 

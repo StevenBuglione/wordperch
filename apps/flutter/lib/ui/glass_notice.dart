@@ -108,8 +108,9 @@ class _NoticeState extends State<_Notice> with SingleTickerProviderStateMixin {
       ignoring: widget.action == null,
       child: Align(
         alignment: Alignment.topCenter,
-        child: FadeTransition(
-          opacity: fade,
+        child: AnimatedBuilder(
+          animation: fade,
+          builder: (_, child) => GlassFade(fade.value, child: child!),
           child: Semantics(
             liveRegion: true,
             child: Material(

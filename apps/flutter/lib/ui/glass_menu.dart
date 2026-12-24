@@ -248,14 +248,18 @@ Future<T?> showGlassPopover<T>(
   required WidgetBuilder builder,
   Rect? fallbackAnchor,
   double horizontalMargin = 0,
-  bool dims = true,
 }) {
   final anchor = context.findRenderObject()! as RenderBox;
   final navigator = Navigator.of(context);
   final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
   final tones = Tones.of(context);
+  final phone = displayOf(context).mobile;
+  final source = phone && fallbackAnchor == null
+      ? MenuSource.of(context)
+      : null;
   final trigger =
       fallbackAnchor ??
+      source?.placeIn(overlay) ??
       MatrixUtils.transformRect(
         anchor.getTransformTo(overlay),
         Offset.zero & anchor.size,
@@ -264,10 +268,11 @@ Future<T?> showGlassPopover<T>(
   return openMenu<T>(
     context,
     dismiss: dismiss,
-    barrier: !dims
-        ? Colors.transparent
-        : AccessScope.opaque(context)
+    source: source,
+    barrier: AccessScope.opaque(context)
         ? Colors.black54
+        : phone
+        ? Colors.transparent
         : origin.y > 0
         ? Colors.black12
         : Colors.black26,
@@ -281,10 +286,11 @@ Future<T?> showGlassPopover<T>(
                   anchor.attached &&
                   anchor.hasSize &&
                   overlay.attached
-              ? MatrixUtils.transformRect(
-                  anchor.getTransformTo(overlay),
-                  Offset.zero & anchor.size,
-                )
+              ? source?.placeIn(overlay) ??
+                    MatrixUtils.transformRect(
+                      anchor.getTransformTo(overlay),
+                      Offset.zero & anchor.size,
+                    )
               : trigger;
           return Stack(
             fit: StackFit.expand,
@@ -305,6 +311,7 @@ Future<T?> showGlassPopover<T>(
                 ),
                 animation,
                 builder,
+                covers: source != null,
               ),
             ],
           );
@@ -321,8 +328,10 @@ class GlassMenuPanel extends StatefulWidget {
     this.width,
     this.animation,
     this.builder, {
+    this.covers = false,
     super.key,
   });
+  final bool covers;
   final Animation<double> animation;
   final WidgetBuilder builder;
   final Rect trigger;
@@ -386,9 +395,15 @@ class _PanelState extends State<GlassMenuPanel> {
         width: widget.width,
         progress: phone ? null : animation,
         start: start,
+        covers: widget.covers,
       ),
       child: phone
-          ? GrowingMenu(widget.animation, start, child: choices)
+          ? GrowingMenu(
+              widget.animation,
+              start,
+              merged: widget.covers,
+              child: choices,
+            )
           : GlassMenuReveal(animation, child: choices),
     );
   }

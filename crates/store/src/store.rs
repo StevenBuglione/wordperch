@@ -37,6 +37,7 @@ pub struct Store {
     readers: Mutex<Readers>,
     returned: Condvar,
     writer: Mutex<Connection>,
+    watcher: Mutex<Option<Connection>>,
 }
 
 #[derive(Debug, Default)]
@@ -73,6 +74,7 @@ impl Store {
             readers: Mutex::default(),
             returned: Condvar::new(),
             writer: Mutex::new(writer),
+            watcher: Mutex::default(),
         })
     }
 
@@ -105,6 +107,17 @@ impl Store {
         transaction.commit().map_err(StoreError::from)?;
         wordperch_signals::metric::write(started.elapsed());
         Ok(value)
+    }
+
+    pub fn data_version(&self) -> Result<i64, StoreError> {
+        let mut watcher = lock(&self.watcher);
+        let db = match &mut *watcher {
+            Some(db) => db,
+            empty @ None => empty.insert(connect(&self.path, &self.options, Role::Reader)?),
+        };
+        Ok(db
+            .prepare_cached("PRAGMA data_version")?
+            .query_row([], |row| row.get(0))?)
     }
 
     pub fn healthy(&self) -> Result<bool, StoreError> {
@@ -385,6 +398,34 @@ mod tests {
         assert_eq!(count(&store)?, 0);
         store.write(|tx| Ok::<_, StoreError>(tx.execute("INSERT INTO t VALUES (1)", [])?))?;
         assert_eq!(count(&store)?, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn the_data_version_moves_with_every_commit_and_only_then() -> Result {
+        let (dir, store) = store(2)?;
+        let insert = "INSERT INTO t VALUES (1)";
+        let mut last = store.data_version()?;
+        let mut moved = |store: &Store| -> Result<bool> {
+            let now = store.data_version()?;
+            Ok(std::mem::replace(&mut last, now) != now)
+        };
+        count(&store)?;
+        assert!(!moved(&store)?, "a read changes nothing");
+        store.write(|tx| Ok::<_, StoreError>(tx.execute(insert, [])?))?;
+        assert!(moved(&store)?, "its own write");
+        let failed: Result<()> = store.write(|tx| {
+            tx.execute(insert, [])?;
+            Err(StoreError::Sqlite(rusqlite::Error::QueryReturnedNoRows))
+        });
+        assert!(failed.is_err() && !moved(&store)?, "a write rolled back");
+        let other = Connection::open(dir.path().join(DATABASE_FILE))?;
+        other.execute_batch("BEGIN IMMEDIATE; INSERT INTO t VALUES (2);")?;
+        assert!(!moved(&store)?, "not committed yet");
+        other.execute_batch("COMMIT")?;
+        assert!(moved(&store)?, "another connection's write");
+        other.execute_batch("PRAGMA wal_checkpoint(TRUNCATE); INSERT INTO t VALUES (3);")?;
+        assert!(moved(&store)?, "a write after the log was emptied");
         Ok(())
     }
 

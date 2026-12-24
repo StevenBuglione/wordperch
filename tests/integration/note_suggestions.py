@@ -7,9 +7,8 @@ import subprocess
 import sys
 from uuid import uuid4
 
-from playwright.sync_api import sync_playwright
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from browser import sync_playwright
 from flutter_reader import accessible, older_notes
 from intelligence_demo import STORY, fixture_server, painted, stop, synthetic_reading, wait_for_server
 

@@ -21,6 +21,7 @@ impl Host {
         });
         let writable = package.manifest.permissions.iter().any(|p| p == MODIFY);
         let remote = Remote::new(base, ca, writable, still)?.with_queries(package.manifest.reads.clone());
-        WasmLibraryProvider::connect(self.0.engine.clone(), approved.component(), remote).await
+        let library = package.library(&self.0.engine).await?;
+        Some(library.connected(remote))
     }
 }

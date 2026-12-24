@@ -16,8 +16,11 @@ import '../data/system_shelf.dart';
 import '../domain/ai_account.dart';
 import '../domain/device_report.dart' show screenName;
 import '../kit.dart';
+import '../ui/clear_top.dart';
 import '../ui/clock_ink.dart';
 import '../ui/ground.dart';
+import '../ui/page_edge.dart';
+import '../ui/shades.dart';
 import 'access_page.dart';
 import 'climb.dart';
 import 'components.dart';
@@ -55,6 +58,8 @@ class ReaderApplication extends StatefulWidget {
     this.api, {
     super.key,
     this.navigate,
+    this.wearPage,
+    this.systemBlur = false,
     this.invitation,
     this.takePair,
     this.takeAgent,
@@ -78,7 +83,8 @@ class ReaderApplication extends StatefulWidget {
   final BrowserHistory? history;
   final DeviceStyle? style;
   final ValueChanged<Uri>? navigate;
-  final bool browser, setupBegun;
+  final ValueChanged<Color>? wearPage;
+  final bool systemBlur, browser, setupBegun;
   final VoidCallback? changeServer;
   @override
   State<ReaderApplication> createState() => _ReaderApplication();
@@ -105,6 +111,7 @@ class _ReaderApplication extends State<ReaderApplication>
   late Future<_Start> start;
   int generation = 0;
   late ReaderNavigation routes = _navigation();
+  late Shades? shades = _shades();
   late final reports = DeviceReports.of(widget.api);
   late ReaderLocation link = ReaderLocation(widget.startPath);
   bool entered = false, setupLater = false, finishAsked = false;
@@ -116,6 +123,24 @@ class _ReaderApplication extends State<ReaderApplication>
     widget.style?.addListener(_restyle);
     start = _restore();
   }
+
+  Widget _edged(Color canvas, Widget child) {
+    final page = SystemBlur(
+      widget.systemBlur,
+      child: widget.systemBlur ? BelowSystemBlur(child: child) : child,
+    );
+    return switch (widget.wearPage) {
+      final wear? => PageEdge(
+        canvas: canvas,
+        wear: wear,
+        shades: shades,
+        child: page,
+      ),
+      _ => page,
+    };
+  }
+
+  Shades? _shades() => widget.wearPage == null ? null : Shades();
 
   @override
   Future<bool> didPopRoute() async => routes.uncover();
@@ -198,6 +223,7 @@ class _ReaderApplication extends State<ReaderApplication>
       }
       routes.close();
       routes = _navigation();
+      shades = _shades();
       start = identity == null
           ? _restore()
           : Future.value((reader: identity, entrance: null, offline: null));
@@ -262,7 +288,7 @@ class _ReaderApplication extends State<ReaderApplication>
   Widget _application(BuildContext context) => MaterialApp(
     key: ValueKey(generation),
     debugShowCheckedModeBanner: false,
-    navigatorObservers: [routes],
+    navigatorObservers: [routes, ?shades],
     onGenerateInitialRoutes: (_) {
       final path = widget.browser && generation == 0
           ? widget.startPath
@@ -292,8 +318,11 @@ class _ReaderApplication extends State<ReaderApplication>
                         ? Brightness.dark
                         : Brightness.light,
                     show: ClockInk.onSystem,
-                    child: ClockTap(
-                      child: DevelopmentMark(widget.api, child: child!),
+                    child: _edged(
+                      tones.navigationCanvas,
+                      ClockTap(
+                        child: DevelopmentMark(widget.api, child: child!),
+                      ),
                     ),
                   ),
           ),

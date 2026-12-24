@@ -1,9 +1,9 @@
 """Browser-only owner screens. All writes are confined to disposable data."""
 import re
 
-from playwright.sync_api import sync_playwright, expect
+from browser import expect, sync_playwright
 
-from flutter_reader import administration, accessible, button, click, reading_server
+from flutter_reader import administration, accessible, button, click, reading_server, scroll_to
 
 
 def verify(browser, width, height):
@@ -80,11 +80,11 @@ def verify(browser, width, height):
         visit("AI and X-Ray", "Add or remove an AI")
         visit("Plugins", "ChatGPT")
         if phone:
-            see("open Advanced, then Custom plugins")
+            scroll_to(page, page.get_by_text("open Advanced, then Custom plugins", exact=False).first)
             visit("Custom plugins", "Install plugin")
             see("Add registry")
         else:
-            page.get_by_role("button", name=re.compile("^Custom plugins")).first.click()
+            scroll_to(page, page.get_by_role("button", name=re.compile("^Custom plugins")).first).click()
             see("Install plugin")
             see("Add registry")
             click(page, "Back")

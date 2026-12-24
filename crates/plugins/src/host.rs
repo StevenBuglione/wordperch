@@ -28,6 +28,7 @@ pub use versions::NOTHING_BEFORE;
 mod files;
 mod folders;
 mod harnesses;
+mod held;
 mod manage;
 pub mod package;
 mod providers;
@@ -120,6 +121,7 @@ struct Shared {
     compiled: HashMap<String, Package>,
     unsettled: bool,
     vouched: Option<String>,
+    held: held::Held,
 }
 
 struct Inner {
@@ -340,6 +342,7 @@ impl Host {
         shared.failures.retain(|id, _| seen.contains(id));
         shared.compiled.retain(|digest, _| digests.contains(digest));
         shared.known = known;
+        shared.held.drop_all();
         shared.unsettled = unsettled;
         drop(shared);
         self.0.generation.send_modify(|generation| *generation += 1);
@@ -512,13 +515,6 @@ impl Host {
             Entry::Valid { file, package } if package.manifest.id == id => Some((file.clone(), (**package).clone())),
             Entry::Valid { .. } | Entry::Invalid { .. } | Entry::Java { .. } => None,
         })
-    }
-
-    fn approved(&self, id: &str) -> Result<Approved, Option<PluginStatus>> {
-        let (_, package) = self.valid(id).ok_or(None)?;
-        let unread = |_| Some(PluginStatus::Failed);
-        let record = state::record(&self.0.services.store, id).map_err(unread)?;
-        Approved::of(package, record, &self.standing().map_err(unread)?).map_err(Some)
     }
 
     pub fn watch(&self) {

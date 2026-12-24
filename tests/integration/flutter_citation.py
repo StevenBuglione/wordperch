@@ -3,9 +3,8 @@ from pathlib import Path
 import sys
 from urllib.parse import urlsplit
 
-from playwright.sync_api import expect, sync_playwright
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from browser import expect, sync_playwright
 from flutter_reader import accessible, button
 from study_home import EXPLANATION, RECAP, saved_study
 

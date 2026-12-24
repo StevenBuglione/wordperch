@@ -1,5 +1,5 @@
 """Hide Study on a disposable server, preserving the real /ask handler."""
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_reader import button, click, older_notes, open_reader, reading_server
 
 

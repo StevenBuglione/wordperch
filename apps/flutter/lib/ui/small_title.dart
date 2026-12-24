@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'glass_surface.dart';
 import 'tokens.dart';
 import 'typography.dart';
 
@@ -14,15 +13,11 @@ class SmallTitle extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => VeilInk(
-    child: SizedBox(
-      height: UiSize.iconButton,
-      child: Align(
-        widthFactor: 1,
-        child: shrinks
-            ? FittedBox(fit: BoxFit.scaleDown, child: _words)
-            : _words,
-      ),
+  Widget build(BuildContext context) => SizedBox(
+    height: UiSize.iconButton,
+    child: Align(
+      widthFactor: 1,
+      child: shrinks ? FittedBox(fit: BoxFit.scaleDown, child: _words) : _words,
     ),
   );
 }

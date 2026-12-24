@@ -42,6 +42,7 @@ const THREAD: &str = "t1";
 const TALK: &str = "talk-1";
 const SETTINGS: &str = ".gemini/antigravity-cli/settings.json";
 const QUESTION: &str = "Where is the key?";
+const REQUEST: &str = include_str!("../../../../tools/dev/opencode/talkerstub/request.txt");
 const ANSWER: &str = "By the river.";
 
 fn event(value: &Value) -> String {
@@ -56,7 +57,7 @@ fn signing_in() -> Value {
 pub(super) fn started(description: &str, first: First) -> Transcript {
     let told: Value = serde_json::from_str(description).unwrap();
     assert_eq!(told["version"], "1.5.29");
-    assert_eq!(told["keys"], json!({"start": "/voice live\r", "stop": "/voice stop\r"}));
+    assert_eq!(told["keys"], json!({"start": "/voice live\r", "stop": "\u{1b}"}));
     assert_eq!(told["pages"][1]["name"], "terms");
     let box_of_terms = &told["pages"][1]["box"];
     assert_eq!(
@@ -90,15 +91,22 @@ pub(super) fn heard(line: &str) -> Reaction {
         return Reaction::default();
     };
     let wrote = |kind: &str, text: &str| {
-        let step = json!({"type": kind, "text": text}).to_string();
+        let step = json!({"type": kind, "status": "DONE", "content": text}).to_string();
         json!({"event": "transcript", "line": step, "on": false})
     };
+    let lines = [
+        r#"[2026-12-24T05:56:43-08:00] user: "Hello.""#.to_owned(),
+        r#"[2026-12-24T05:56:45-08:00] talker: "Hello! I'm here.""#.to_owned(),
+        format!("[2026-12-24T05:56:53-08:00] user: {}", json!(QUESTION)),
+        r#"[2026-12-24T05:56:55-08:00] talker: "To find out, I'll look in""#.to_owned(),
+    ];
+    let asked = REQUEST.replace("%s", &lines.join("\n"));
     let events = match order["do"].as_str().unwrap() {
         "press" => vec![json!({"event": "voice", "on": true})],
         "hush" => vec![json!({"event": "hushed", "on": false})],
         "sound" => vec![
             signing_in(),
-            wrote("USER_INPUT", QUESTION),
+            wrote("USER_INPUT", &asked),
             json!({"event": "speaking", "on": true}),
             json!({"event": "sound", "pcm": "AQIDBA==", "on": false}),
             wrote("PLANNER_RESPONSE", ANSWER),
@@ -476,7 +484,8 @@ async fn a_conversation_has_the_chats_tools_and_book_and_types_only_the_voice_co
     assert_eq!(server["headers"]["Authorization"], format!("Bearer {TOKEN}"));
     let settings: Value = serde_json::from_str(&text(talking, SETTINGS)).unwrap();
     assert_eq!(settings["permissions"]["allow"], json!(["mcp(wordperch/*)"]));
-    assert_eq!(settings["toolPermission"], "strict");
+    assert_eq!(settings["toolPermission"], "request-review");
+    assert!(text(talking, ".gemini/config/hooks.json").contains("wordperch-allow /toolCall/name mcp_wordperch_"));
     let rules = text(talking, ".gemini/GEMINI.md");
     assert!(rules.contains("read_passage") && !rules.contains(PASSAGE));
     assert!(

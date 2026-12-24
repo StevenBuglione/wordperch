@@ -5,9 +5,8 @@ import re
 import sys
 from urllib.parse import urlsplit
 
-from playwright.sync_api import expect, sync_playwright
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from browser import expect, sync_playwright
 from flutter_contract import reading_server
 from flutter_reader import accessible, click, settings, sign_in, signed_out
 

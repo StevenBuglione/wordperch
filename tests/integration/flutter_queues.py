@@ -3,7 +3,7 @@ from contextlib import contextmanager
 import json
 import re
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_contract import reading_server
 from flutter_home import SIZES

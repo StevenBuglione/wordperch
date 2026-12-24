@@ -54,7 +54,7 @@ def logout(session):
 # --- web -------------------------------------------------------------------------------------------
 
 def web(engines):
-    from playwright.sync_api import sync_playwright
+    from browser import sync_playwright
 
     origin = (PRIVATE / "origin").read_text().strip()
     url = origin + "/preview/reader/"

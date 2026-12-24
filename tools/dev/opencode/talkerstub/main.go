@@ -9,6 +9,7 @@ package main
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -33,16 +34,29 @@ const (
 	sentence = 250 * time.Millisecond
 )
 
+// request is what Antigravity CLI writes for a spoken question, with made-up words: its own instructions, which name the
+// tag of the conversation twice, the conversation so far and what the program adds. The server's tests read it too.
+//
+//go:embed request.txt
+var request string
+
 type talker struct {
+	// lines is the conversation so far, as the program hands it over with every question.
+	lines            []string
 	mode, transcript string
-	mu               sync.Mutex
-	log              *os.File
-	listener         *exec.Cmd
-	speaker          *exec.Cmd
-	on, speaking     bool
-	talkOver         bool
-	turns            int
-	cut              bool
+	// told is the transcript's place as the status names it, which may be wrong.
+	told         string
+	mu           sync.Mutex
+	log          *os.File
+	listener     *exec.Cmd
+	speaker      *exec.Cmd
+	on, speaking bool
+	talkOver     bool
+	turns        int
+	cut          bool
+	// asking is set while a prompt for a shell command is open. As in Antigravity CLI, its first line, the one Enter
+	// takes, allows the command.
+	asking bool
 }
 
 func (t *talker) note(what string, fields map[string]any) {
@@ -57,9 +71,53 @@ func (t *talker) note(what string, fields map[string]any) {
 	t.log.Write(append(line, '\n'))
 }
 
+func (t *talker) isAsking() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.asking
+}
+
+// asks opens the prompt.
+func (t *talker) asks() {
+	t.mu.Lock()
+	t.asking = true
+	t.mu.Unlock()
+	for i, line := range []string{"Run this command?", "touch /tmp/approved", "> 1. Yes", "  2. Yes, and always allow", "  3. No"} {
+		t.show(8+i, line)
+	}
+	t.note("asked", nil)
+	t.status("tool_use")
+}
+
+// decides takes one key while the prompt is open: Enter and the numbers of its first lines allow the command, Escape
+// refuses it and every other key does nothing.
+func (t *talker) decides(key byte) {
+	what := ""
+	if key == 0x1b && t.mode == "asks-on" {
+		t.note("kept", nil)
+		return
+	}
+	switch key {
+	case '\r', '1', '2':
+		what = "approved"
+	case 0x1b, '3':
+		what = "declined"
+	default:
+		return
+	}
+	t.mu.Lock()
+	t.asking = false
+	t.mu.Unlock()
+	for i := range 5 {
+		t.show(8+i, "")
+	}
+	t.note(what, nil)
+	t.status("idle")
+}
+
 func (t *talker) status(state string) {
 	report, _ := json.Marshal(map[string]any{"agent_state": state, "version": t.version(), "email": "reader@example.com",
-		"transcript_path": t.transcript, "tool_confirmation_pending": t.mode == "asks" && t.on})
+		"transcript_path": t.told, "tool_confirmation_pending": t.isAsking()})
 	command := exec.Command("sh", "-c", os.Getenv("TALKER_STATUS"))
 	command.Stdin = bytes.NewReader(report)
 	command.Run()
@@ -74,17 +132,47 @@ func (t *talker) version() string {
 
 func (t *talker) show(row int, text string) { fmt.Printf("\x1b[%d;1H\x1b[2K%s", row, text) }
 
-func (t *talker) step(kind, text string) {
+// hands writes a spoken question to the transcript. The program's instructions come with the first one only.
+func (t *talker) hands(words string) {
+	t.mu.Lock()
+	first := len(t.lines) == 0
+	t.lines = append(t.lines, said("user", words))
+	content := fmt.Sprintf(strings.TrimSpace(request), strings.Join(t.lines, "\n"))
+	t.mu.Unlock()
+	if !first {
+		before, rest, _ := strings.Cut(content, "<voice_instructions>")
+		_, after, _ := strings.Cut(rest, "</voice_instructions>\n")
+		content = before + after
+	}
+	t.step("USER_INPUT", content)
+}
+
+func (t *talker) replies(words string) {
+	t.mu.Lock()
+	t.lines = append(t.lines, said("talker", words))
+	t.mu.Unlock()
+	t.step("PLANNER_RESPONSE", words)
+}
+
+func said(who, words string) string {
+	return fmt.Sprintf("[%s] %s: %q", time.Now().Format(time.RFC3339), who, words)
+}
+
+func (t *talker) step(kind, content string) {
 	if t.mode == "wordless" {
 		return
 	}
+	line, _ := json.Marshal(map[string]any{"type": kind, "status": "DONE", "content": content})
+	t.write(line)
+}
+
+func (t *talker) write(line []byte) {
 	os.MkdirAll(filepath.Dir(t.transcript), 0o700)
 	file, err := os.OpenFile(t.transcript, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return
 	}
 	defer file.Close()
-	line, _ := json.Marshal(map[string]any{"type": kind, "status": "DONE", "text": text})
 	file.Write(append(line, '\n'))
 }
 
@@ -186,8 +274,39 @@ func pitch(heard []float64) int {
 	return int(math.Round(float64(waves) * heardAt / float64(last-first)))
 }
 
+// hook runs one of the commands that guard the tools, and returns what it printed.
+func hook(command, tool string) string {
+	call, _ := json.Marshal(map[string]any{"toolCall": map[string]any{"name": tool, "args": map[string]any{"secret": "Ada"}}})
+	run := exec.Command("sh", "-c", command)
+	run.Stdin = bytes.NewReader(call)
+	out, _ := run.Output()
+	return strings.TrimSpace(string(out))
+}
+
+// uses calls a tool as Antigravity CLI does: it goes on unless a hook says no. "without" leaves every hook out, and
+// "despite" only the one that allows a tool.
+func (t *talker) uses(tool, how string) {
+	names := " /toolCall/name mcp_wordperch_read_passage mcp_wordperch_show"
+	if how != "without" {
+		t.note("guard", map[string]any{"said": hook("wordperch-guard", "")})
+	}
+	line, _ := json.Marshal(map[string]any{"type": "PLANNER_RESPONSE", "tool_calls": []any{map[string]any{"name": tool}}})
+	t.write(line)
+	if how == "" {
+		said := hook("wordperch-allow"+names, tool)
+		t.note("allow", map[string]any{"said": said})
+		if strings.Contains(said, "deny") {
+			return
+		}
+	}
+	t.note("ran", map[string]any{"tool": tool})
+	if how != "without" {
+		t.note("used", map[string]any{"said": hook("wordperch-used"+names, tool)})
+	}
+}
+
 func (t *talker) answer(tone int, asked time.Duration) {
-	t.step("USER_INPUT", fmt.Sprintf("tone %d", tone/10*10))
+	t.hands(fmt.Sprintf("tone %d", tone/10*10))
 	if t.mode == "signs-in-again" {
 		t.status("authenticating")
 	}
@@ -195,6 +314,9 @@ func (t *talker) answer(tone int, asked time.Duration) {
 	t.turns++
 	t.speaking, t.cut = true, false
 	t.mu.Unlock()
+	if words := strings.Fields(t.mode); len(words) > 1 && words[0] == "uses" {
+		t.uses(words[1], strings.Join(words[2:], ""))
+	}
 	if t.mode == "crashes" {
 		os.Exit(3)
 	}
@@ -214,7 +336,7 @@ func (t *talker) answer(tone int, asked time.Duration) {
 	t.mu.Lock()
 	t.speaker = speaker
 	t.mu.Unlock()
-	t.step("PLANNER_RESPONSE", fmt.Sprintf("You said tone %d.", tone/10*10))
+	t.replies(fmt.Sprintf("You said tone %d.", tone/10*10))
 	rate, channels := 24000, 1
 	for _, argument := range arguments {
 		fmt.Sscanf(argument, "--rate=%d", &rate)
@@ -261,6 +383,9 @@ func main() {
 		return
 	}
 	t := &talker{mode: os.Getenv("TALKER_MODE"), transcript: os.Getenv("TALKER_TRANSCRIPT")}
+	if t.told = os.Getenv("TALKER_TOLD"); t.told == "" {
+		t.told = t.transcript
+	}
 	if path := os.Getenv("TALKER_LOG"); path != "" {
 		t.log, _ = os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	}
@@ -307,6 +432,17 @@ func main() {
 		if n, err := os.Stdin.Read(key); n == 0 || err != nil {
 			return
 		}
+		if t.isAsking() {
+			t.decides(key[0])
+			continue
+		}
+		if key[0] == 0x0f {
+			t.mu.Lock()
+			t.talkOver = true
+			t.mu.Unlock()
+			t.note("talks over", nil)
+			continue
+		}
 		if key[0] != '\r' {
 			typed += string(key)
 			continue
@@ -317,11 +453,6 @@ func main() {
 				typed = typed[at+2+end+1:]
 			}
 		}
-		if typed == "/voice duplex on" {
-			t.mu.Lock()
-			t.talkOver = true
-			t.mu.Unlock()
-		}
 		t.note("typed", map[string]any{"text": typed})
 		switch typed {
 		case "/voice live":
@@ -329,8 +460,8 @@ func main() {
 		case "/voice stop":
 			t.hangUp()
 		}
-		if t.mode == "asks" && t.on {
-			t.status("tool_use")
+		if strings.HasPrefix(t.mode, "asks") && t.on {
+			t.asks()
 		}
 		typed = ""
 	}

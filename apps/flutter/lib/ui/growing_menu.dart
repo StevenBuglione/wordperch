@@ -36,28 +36,32 @@ Future<T?> openMenu<T>(
   required RoutePageBuilder page,
   required String dismiss,
   required Color barrier,
+  MenuSource? source,
 }) {
   final phone = displayOf(context).mobile;
   final still = MediaQuery.disableAnimationsOf(context);
   final usual = motion(context, 340);
   if (phone) Haptics.press();
-  return Navigator.of(context).push(
-    MenuRoute<T>(
-      pageBuilder: page,
-      barrierLabel: dismiss,
-      barrierColor: barrier,
-      opening: !phone
-          ? usual
-          : still
-          ? crossfade
-          : SpringCurve.grow.time,
-      closing: !phone
-          ? usual
-          : still
-          ? crossfade
-          : SpringCurve.shrink.time,
-    ),
+  final route = MenuRoute<T>(
+    pageBuilder: page,
+    barrierLabel: dismiss,
+    barrierColor: barrier,
+    opening: !phone
+        ? usual
+        : still
+        ? crossfade
+        : SpringCurve.grow.time,
+    closing: !phone
+        ? usual
+        : still
+        ? crossfade
+        : SpringCurve.shrink.time,
   );
+  final chosen = Navigator.of(context).push(route);
+  if (route.animation case final shown?) {
+    source?.become(shown, route.completed);
+  }
+  return chosen;
 }
 
 class GrowingMenu extends StatefulWidget {
@@ -65,8 +69,10 @@ class GrowingMenu extends StatefulWidget {
     this.animation,
     this.start, {
     required this.child,
+    this.merged = false,
     super.key,
   });
+  final bool merged;
   final Animation<double> animation;
   final MenuStart start;
   final Widget child;
@@ -76,13 +82,8 @@ class GrowingMenu extends StatefulWidget {
 }
 
 class _GrowingMenuState extends State<GrowingMenu> {
-  late CurvedAnimation _grown = _follow(), _words = _appear();
-
-  CurvedAnimation _follow() => CurvedAnimation(
-    parent: widget.animation,
-    curve: SpringCurve.grow,
-    reverseCurve: SpringCurve.shrink.flipped,
-  );
+  late MenuGrowth _grown = MenuGrowth(widget.animation);
+  late CurvedAnimation _words = _appear();
 
   CurvedAnimation _appear() => CurvedAnimation(
     parent: widget.animation,
@@ -96,7 +97,7 @@ class _GrowingMenuState extends State<GrowingMenu> {
     if (old.animation == widget.animation) return;
     _grown.dispose();
     _words.dispose();
-    _grown = _follow();
+    _grown = MenuGrowth(widget.animation);
     _words = _appear();
   }
 
@@ -110,7 +111,7 @@ class _GrowingMenuState extends State<GrowingMenu> {
   Rect _button(Size size) {
     const seed = UiSize.iconButton;
     final button = widget.start.button;
-    if (button.longestSide <= 2.5 * seed) return button;
+    if (MenuSource.fits(button.size)) return button;
     final half = math.min(seed, button.shortestSide) / 2;
     final inner = button.deflate(half);
     final middle = size.center(Offset.zero);
@@ -142,7 +143,11 @@ class _GrowingMenuState extends State<GrowingMenu> {
       child: GrowingGlass.sized(
         motion: widget.animation,
         shape: (size) => _shape(size, grown()),
-        presence: still ? () => widget.animation.value : null,
+        presence: () => still
+            ? widget.animation.value
+            : widget.merged && _grown.home
+            ? 0
+            : 1,
         child: FadeTransition(
           opacity: still ? widget.animation : _words,
           child: _Inside(

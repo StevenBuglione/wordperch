@@ -1,7 +1,9 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/domain/top_veil.dart';
 import 'package:wordperch_playground/ui/clear_top.dart';
+import 'package:wordperch_playground/ui/glass_layer.dart';
 import 'package:wordperch_playground/ui/ground.dart';
 import 'package:wordperch_playground/ui/ground_sheet.dart';
 import 'package:wordperch_playground/ui/tones.dart';
@@ -9,11 +11,16 @@ import 'package:wordperch_playground/ui/tones.dart';
 const _page = Color(0xff161618), _light = Color(0xfff0f0f0), _clock = 62.0;
 
 void main() {
+  final canBlur = ClearTop.canBlur;
+  setUp(() => ClearTop.canBlur = true);
+  tearDown(() => ClearTop.canBlur = canBlur);
+
   Future<List<double>> seen(
     WidgetTester tester, {
     required double scrolled,
     bool bar = true,
     bool paper = false,
+    bool system = false,
     Color content = const Color(0xffffffff),
   }) async {
     tester.view
@@ -30,24 +37,29 @@ void main() {
           child: ToneScope(
             paper ? Tones.paper : Tones.phoneDark,
             child: GroundSheet(
-              child: ColoredBox(
-                color: paper ? _light : _page,
+              child: ToneGround(
+                paper ? _light : _page,
                 child: TopBarShown(
                   AlwaysStoppedAnimation(bar ? 1 : 0),
-                  child: ClearTop(
-                    clock: _clock,
-                    child: ListView(
-                      controller: scroll,
-                      padding: EdgeInsets.zero,
-                      children: [
-                        Grounded(
-                          PlainGround.of(content),
-                          child: SizedBox(
-                            height: 3000,
-                            child: ColoredBox(color: content),
-                          ),
+                  child: SystemBlur(
+                    system,
+                    child: Builder(
+                      builder: (context) => ClearTop(
+                        clock: ClearTop.status(context),
+                        child: ListView(
+                          controller: scroll,
+                          padding: EdgeInsets.zero,
+                          children: [
+                            Grounded(
+                              PlainGround.of(content),
+                              child: SizedBox(
+                                height: 3000,
+                                child: ColoredBox(color: content),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -79,42 +91,46 @@ void main() {
     expect(await seen(tester, scrolled: 0), everyElement(closeTo(255, 1)));
   });
 
-  testWidgets('content fades behind the clock as it does on an iPhone', (
-    tester,
-  ) async {
-    const heights = [4, 40, 62, 72, 84, 96, 104, 112, 120, 130, 140, 150];
-    for (final (paper, grey, native) in [
-      (false, 0, [19, 19, 19, 18, 17, 13, 10, 7, 4, 2, 1, 0]),
-      (false, 128, [63, 63, 64, 66, 70, 82, 93, 105, 114, 122, 125, 127]),
-      (
-        false,
-        255,
-        [183, 183, 184, 185, 191, 204, 216, 229, 239, 249, 253, 254],
-      ),
-      (true, 0, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
-      (true, 128, [95, 95, 95, 96, 98, 104, 110, 115, 121, 125, 127, 128]),
-      (true, 255, [239, 239, 239, 239, 241, 243, 246, 249, 251, 254, 254, 254]),
+  testWidgets('content fades behind the clock by the one rule', (tester) async {
+    for (final (paper, tone, page) in [
+      (false, TopVeil.night, _page),
+      (true, TopVeil.day, _light),
     ]) {
-      final shown = await seen(
-        tester,
-        scrolled: 300,
-        paper: paper,
-        content: Color.fromARGB(255, grey, grey, grey),
-      );
-      for (final (i, y) in heights.indexed) {
-        expect(
-          shown[y],
-          closeTo(native[i], 3),
-          reason: '$grey, ${paper ? 'light' : 'dark'}, $y points down',
+      for (final grey in [0, 128, 255]) {
+        final shown = await seen(
+          tester,
+          scrolled: 300,
+          paper: paper,
+          content: Color.fromARGB(255, grey, grey, grey),
         );
+        for (final y in [4, 62, 94, 112, 120, 130, 140, 152, 166]) {
+          expect(
+            shown[y],
+            closeTo(
+              tone.over(
+                grey.toDouble(),
+                page: 255 * page.r,
+                share: TopVeil.share(y - _clock),
+              ),
+              4,
+            ),
+            reason: '$grey, ${paper ? 'light' : 'dark'}, $y points down',
+          );
+        }
       }
     }
   });
 
   testWidgets('the fade has no edge that could read as a band', (tester) async {
     final shown = await seen(tester, scrolled: 300);
-    final steps = [for (var y = 1; y < 874; y++) shown[y] - shown[y - 1]];
-    expect(steps, everyElement(inInclusiveRange(-1, 4)));
+    const over = 8, photosOnIos27 = 2.9, rounding = 1;
+    final steps = [for (var y = over; y < 874; y++) shown[y] - shown[y - over]];
+    expect(
+      steps,
+      everyElement(
+        inInclusiveRange(-rounding, over * photosOnIos27 + rounding),
+      ),
+    );
   });
 
   testWidgets('a page whose bar is hidden is whole', (tester) async {
@@ -122,5 +138,83 @@ void main() {
       await seen(tester, scrolled: 300, bar: false),
       everyElement(closeTo(255, 1)),
     );
+  });
+
+  testWidgets('a page iOS blurs keeps its fade and loses the blur', (
+    tester,
+  ) async {
+    final alone = await seen(tester, scrolled: 300);
+    expect(await seen(tester, scrolled: 300, system: true), alone);
+    expect(tester.layers.whereType<BackdropShaderLayer>(), isEmpty);
+  });
+
+  testWidgets('content starts below the blur iOS draws, and only there', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    for (final (clock, blurred, top) in [
+      (_clock, true, _clock + SystemBlur.reach),
+      (_clock, false, _clock),
+      (0.0, true, 0.0),
+    ]) {
+      tester.view
+        ..physicalSize = const Size(402, 874)
+        ..devicePixelRatio = 1
+        ..padding = FakeViewPadding(top: clock)
+        ..viewPadding = FakeViewPadding(top: clock);
+      late MediaQueryData found;
+      late double status;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SystemBlur(
+            blurred,
+            child: BelowSystemBlur(
+              child: Builder(
+                builder: (context) {
+                  found = MediaQuery.of(context);
+                  status = ClearTop.status(context);
+                  return const SizedBox();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        [found.padding.top, found.viewPadding.top, status],
+        [top, top, top],
+      );
+    }
+  });
+
+  testWidgets('a fade without any blur hides the page behind the clock', (
+    tester,
+  ) async {
+    Future<double> left(
+      int grey, {
+      required bool paper,
+      required bool blur,
+      bool system = false,
+    }) async {
+      ClearTop.canBlur = blur;
+      final rows = await seen(
+        tester,
+        scrolled: 300,
+        paper: paper,
+        system: system,
+        content: Color.fromARGB(255, grey, grey, grey),
+      );
+      final page = ((paper ? _light : _page).r * 255).roundToDouble();
+      return (rows[40] - page).abs() / (grey - page).abs();
+    }
+
+    for (final (paper, grey) in [(true, 0), (true, 60), (false, 255)]) {
+      expect(await left(grey, paper: paper, blur: false), lessThan(.08));
+      expect(await left(grey, paper: paper, blur: true), greaterThan(.08));
+      expect(
+        await left(grey, paper: paper, blur: false, system: true),
+        greaterThan(.08),
+      );
+    }
   });
 }

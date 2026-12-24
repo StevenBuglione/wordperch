@@ -60,6 +60,7 @@ mod voice;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
@@ -93,17 +94,33 @@ impl State {
 
 #[derive(Debug, Default)]
 pub struct Shared {
-    decisions: Mutex<HashMap<String, (bool, bool)>>,
+    renewals: Mutex<HashMap<String, bool>>,
+    waited: Mutex<Duration>,
 }
 
 impl Shared {
-    fn decide(&self, key: String, mine: (bool, bool)) -> (bool, bool) {
-        *self
-            .decisions
+    pub fn waited(&self) -> Duration {
+        *self.waited.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn wait(&self, time: Duration) {
+        crate::clock::pause(time);
+        *self.waited.lock().unwrap_or_else(std::sync::PoisonError::into_inner) += time;
+    }
+
+    fn renewed(&self, key: &str) -> Option<bool> {
+        self.renewals
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .entry(key)
-            .or_insert(mine)
+            .get(key)
+            .copied()
+    }
+
+    fn renew(&self, key: String, renew: bool) {
+        self.renewals
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(key, renew);
     }
 }
 
@@ -119,7 +136,8 @@ pub struct Context<'a> {
     pub scenario: &'static str,
     pub reader: &'a str,
     pub book: &'a str,
-    paced: std::cell::Cell<u32>,
+    other: Option<&'a Client>,
+    paced: std::cell::RefCell<Vec<&'static str>>,
 }
 
 impl<'a> Context<'a> {
@@ -140,8 +158,15 @@ impl<'a> Context<'a> {
             scenario,
             reader: &descriptor.reader_cookie,
             book: &descriptor.book,
-            paced: std::cell::Cell::new(0),
+            other: None,
+            paced: std::cell::RefCell::default(),
         }
+    }
+
+    #[must_use]
+    pub const fn beside(mut self, other: &'a Client) -> Self {
+        self.other = Some(other);
+        self
     }
 
     fn reader(&self) -> As<'a> {

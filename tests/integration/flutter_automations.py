@@ -3,7 +3,7 @@ import re
 import time
 from uuid import uuid4
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_reader import accessible, click, focus_field, open_reader, reading_server
 

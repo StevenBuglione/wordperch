@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
-import 'glass_look.dart';
+import 'glass_hold.dart';
 import 'glass_pane.dart';
-import 'ground.dart';
 import 'ground_sheet.dart';
+import 'motion.dart';
 import 'tones.dart';
 
 export 'glass_pane.dart' show GlassGroup;
@@ -37,22 +37,91 @@ class GlassSurface extends StatefulWidget {
   State<GlassSurface> createState() => _GlassSurfaceState();
 }
 
-class _GlassSurfaceState extends State<GlassSurface> {
+abstract interface class MenuSource {
+  Rect placeIn(RenderBox overlay);
+  void become(Animation<double> menu, Future<void> gone);
+
+  static MenuSource? of(BuildContext trigger) {
+    final above = trigger.findAncestorStateOfType<_GlassSurfaceState>();
+    if (above != null) return above._small ? above : null;
+    if (!fits(trigger.size)) return null;
+    _GlassSurfaceState? found;
+    void look(Element element) {
+      if (found != null) return;
+      if (element case StatefulElement(state: final _GlassSurfaceState glass)) {
+        found = glass;
+      } else {
+        element.visitChildren(look);
+      }
+    }
+
+    (trigger as Element).visitChildren(look);
+    return found != null && found!._small ? found : null;
+  }
+
+  static bool fits(Size? size) =>
+      size != null && size.shortestSide <= 64 && size.longestSide <= 132;
+}
+
+class _GlassSurfaceState extends State<GlassSurface>
+    with TickerProviderStateMixin
+    implements MenuSource {
   final _light = ValueNotifier<GlassTouch?>(null);
-  ValueNotifier<bool>? _pale;
+  GlassHold? _held;
   int? _pointer;
+  MenuGrowth? _menu;
+  bool _glass = false;
+
+  bool get _small => _glass && MenuSource.fits(context.size);
+
+  @override
+  Rect placeIn(RenderBox overlay) {
+    final box = context.findRenderObject()! as RenderBox;
+    return MatrixUtils.transformRect(
+      box.getTransformTo(overlay),
+      Offset.zero & box.size,
+    );
+  }
+
+  @override
+  void become(Animation<double> menu, Future<void> gone) {
+    _leave();
+    final growth = MenuGrowth(menu)..addStatusListener(_returned);
+    setState(() => _menu = growth);
+    gone.whenComplete(() {
+      if (mounted && _menu == growth) setState(_leave);
+    }).ignore();
+  }
+
+  void _returned(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed) setState(_leave);
+  }
+
+  void _leave() {
+    _menu
+      ?..removeStatusListener(_returned)
+      ..dispose();
+    _menu = null;
+  }
 
   void _end(PointerEvent event) {
     if (_pointer != event.pointer) return;
     _pointer = null;
     _light.value = null;
+    _held?.release(event);
+  }
+
+  bool get _swells {
+    final size = context.size;
+    return size != null && size.shortestSide <= 64;
   }
 
   @override
   void dispose() {
     _pointer = null;
+    _leave();
+    _held?.dispose();
     _light.dispose();
-    _pale?.dispose();
     super.dispose();
   }
 
@@ -62,7 +131,9 @@ class _GlassSurfaceState extends State<GlassSurface> {
     final phone = displayOf(context).mobile;
     final radius = widget.radius;
     final corners = BorderRadius.circular(radius);
-    if (phone && (OnGlass.of(context) || FloatingControls._absent(context))) {
+    _glass =
+        phone && !OnGlass.of(context) && !FloatingControls._absent(context);
+    if (phone && !_glass) {
       return DecoratedBox(
         decoration: ShapeDecoration(
           shape: RoundedSuperellipseBorder(
@@ -81,19 +152,35 @@ class _GlassSurfaceState extends State<GlassSurface> {
       );
     }
     final amount = GlassFade._of(context);
+    final hold = _held ??= GlassHold(this);
     final still = MediaQuery.disableAnimationsOf(context);
-    final look = GlassLook.of(context);
-    final pale = _pale ??= ValueNotifier(look.pale);
     Widget inside = ClipRSuperellipse(
       borderRadius: corners,
-      child: look.turns ? GlassInk(pale, child: widget.child) : widget.child,
+      child: phone ? Groundless(child: widget.child) : widget.child,
     );
     if (amount < 1) inside = Opacity(opacity: amount, child: inside);
+    final menu = _menu;
+    inside = AnimatedBuilder(
+      animation: menu ?? kAlwaysCompleteAnimation,
+      child: inside,
+      builder: (_, child) => Opacity(opacity: menu?.button ?? 1, child: child),
+    );
     return GlassPane(
-      shapes: (size) => [GlassShape(Offset.zero & size, radius)],
-      presence: () => amount,
+      shapes: (size) {
+        final rest = Offset.zero & size, now = hold.place(rest);
+        return [GlassShape(now, radius * now.shortestSide / rest.shortestSide)];
+      },
+      motion: menu == null
+          ? hold.motion
+          : Listenable.merge([hold.motion, menu]),
+      presence: () => menu == null
+          ? amount
+          : still
+          ? amount * (1 - menu.parent.value)
+          : menu.home
+          ? amount
+          : 0,
       touch: _light,
-      inks: [pale],
       child: OnGlass(
         child: Listener(
           behavior: HitTestBehavior.translucent,
@@ -102,98 +189,21 @@ class _GlassSurfaceState extends State<GlassSurface> {
                   if (_pointer != null) return;
                   _pointer = event.pointer;
                   _light.value = GlassTouch(event.localPosition, .13);
+                  if (phone && _swells) hold.press(event, still: still);
                 }
               : null,
           onPointerMove: (event) {
             if (_pointer != event.pointer || still) return;
             _light.value = GlassTouch(event.localPosition, .13);
+            hold.move(event, still: still);
           },
           onPointerUp: _end,
           onPointerCancel: _end,
-          child: inside,
+          child: GlassCarry(hold, child: inside),
         ),
       ),
     );
   }
-}
-
-class GlassInk extends StatelessWidget {
-  const GlassInk(this.pale, {required this.child, super.key});
-  final ValueNotifier<bool> pale;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final around = Tones.of(context);
-    return Groundless(
-      child: ValueListenableBuilder(
-        valueListenable: pale,
-        child: child,
-        builder: (context, pale, child) {
-          final tones = around.onGlass(pale: pale);
-          return ToneScope(
-            tones,
-            around: around,
-            child: IconTheme.merge(
-              data: tones == around
-                  ? const IconThemeData()
-                  : IconThemeData(color: tones.ink),
-              child: child!,
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class VeilInk extends StatefulWidget {
-  const VeilInk({required this.child, super.key});
-  final Widget child;
-
-  @override
-  State<VeilInk> createState() => _VeilInkState();
-}
-
-class _VeilInkState extends State<VeilInk> implements GroundWatcher {
-  GroundView? _view;
-  ValueNotifier<bool>? _pale;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _view?.remove(this);
-    _view = GroundSheet.of(context)?..add(this);
-  }
-
-  @override
-  void dispose() {
-    _view?.remove(this);
-    _pale?.dispose();
-    super.dispose();
-  }
-
-  @override
-  void look(GroundView view, Duration now) {
-    final box = context.findRenderObject(), sheet = view.box;
-    if (sheet == null || box is! RenderBox || !box.attached || !box.hasSize) {
-      return;
-    }
-    final spot = MatrixUtils.transformPoint(
-      box.getTransformTo(sheet),
-      box.size.center(Offset.zero),
-    );
-    final light = view.lightAt<Veil>(spot);
-    _pale?.value = light == null
-        ? Tones.of(context) == Tones.paper
-        : light > .5;
-  }
-
-  @override
-  Widget build(BuildContext context) => GlassInk(
-    _pale ??= ValueNotifier(Tones.of(context) == Tones.paper),
-    child: widget.child,
-  );
 }
 
 class GlassFade extends InheritedWidget {

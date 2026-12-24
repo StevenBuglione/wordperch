@@ -385,6 +385,11 @@ class Driver {
     await WidgetsBinding.instance.endOfFrame;
   }
 
+  Future<void> _openOlderNotesFor(String action) async {
+    await _wait('@olderNotes|$action');
+    if (controls.containsKey('@olderNotes')) await _olderNotes();
+  }
+
   Future<void> _olderNotes() async {
     await _wait('@olderNotes');
     await _settled();
@@ -1151,7 +1156,6 @@ class Driver {
         if (!_readerTours) {
           throw StateError('Select a phone, tablet or wide browser layout');
         }
-        if (controls.containsKey('@olderNotes')) await _olderNotes();
         final (action, expected) = switch (parts.last) {
           'tools' => ('Notebook tools', 'Select notes'),
           'select' => ('Select notes', 'Stop selecting'),
@@ -1163,6 +1167,7 @@ class Driver {
           'cancel' => ('Cancel', 'text:Recent Notes'),
           _ => throw StateError('Unknown notebook action'),
         };
+        await _openOlderNotesFor(action);
         await perform(action, expected);
       case 'contents':
         final (action, expected) = switch (parts.last) {

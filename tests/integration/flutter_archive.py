@@ -3,7 +3,7 @@ from io import BytesIO
 import json
 import re
 from zipfile import ZipFile
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 
 from flutter_reader import accessible, button, click, signed_out, open_reader, reading_server
 
@@ -36,9 +36,12 @@ def verify(engine, width, height):
                 route.fulfill(response=response)
 
             page.route("**/me/import", keep)
-            with page.expect_response(lambda r: r.url.endswith("/me/import")):
+            with page.expect_response(lambda r: r.url.endswith("/me/import")) as heard:
                 picker.value.set_files(dict(name=name, mimeType="application/octet-stream", buffer=payload))
             page.unroute("**/me/import", keep)
+            if not replies:
+                # WebKit sends an upload past the page's routes, and keeps the answer's body.
+                replies.append((heard.value.ok, heard.value.status, heard.value.json()))
             (succeeded, status, report), = replies
             assert succeeded == ok, status
             return report

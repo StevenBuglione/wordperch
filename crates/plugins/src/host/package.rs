@@ -1,4 +1,7 @@
+use std::sync::Arc;
+
 use sha2::{Digest, Sha256};
+use tokio::sync::OnceCell;
 use wasmtime::Engine;
 use wasmtime::component::Component;
 use wordperch_contract::types::PluginStatus;
@@ -57,6 +60,7 @@ pub struct Package {
     pub manifest: Manifest,
     pub sha256: String,
     component: Component,
+    unconnected: Arc<OnceCell<WasmLibraryProvider>>,
 }
 
 impl Package {
@@ -74,6 +78,14 @@ impl Package {
             return Some(PluginStatus::AwaitingApproval);
         }
         blocker(self, record, standing)
+    }
+
+    pub(super) async fn library(&self, engine: &Engine) -> Option<&WasmLibraryProvider> {
+        let first = async || {
+            let unconnected = WasmLibraryProvider::unconnected(engine.clone(), &self.component);
+            Box::pin(unconnected).await.ok_or(())
+        };
+        self.unconnected.get_or_try_init(first).await.ok()
     }
 
     pub(super) fn trial(&self, engine: &Engine) -> Result<Translator, Refusal> {
@@ -199,6 +211,7 @@ pub(super) fn read(engine: &Engine, bytes: &[u8], testing: bool) -> Result<Packa
         manifest,
         sha256: sha256(bytes),
         component,
+        unconnected: Arc::default(),
     })
 }
 

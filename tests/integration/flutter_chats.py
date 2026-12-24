@@ -1,6 +1,6 @@
 """Exercise the server's thread store. Only the disposable thread may change."""
 import re
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, expect_no_composer, open_reader, reading_server
 
 

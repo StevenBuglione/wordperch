@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/glass_tone.dart';
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'glass_layer.dart' show GlassBend;
 import 'tones.dart';
 
 enum PhoneGlass { clear, contrasted, solid, nightLens, dayLens }
@@ -48,40 +49,13 @@ class GlassLook {
     pale: true,
     phone: PhoneGlass.contrasted,
   );
-  static const _nightSolid = GlassLook._(
-    pale: false,
-    phone: PhoneGlass.solid,
-    fill: Color(0xff141414),
-  );
-  static const _daySolid = GlassLook._(
-    pale: true,
-    phone: PhoneGlass.solid,
-    fill: Color(0xfff2f2f2),
-  );
+  static const _nightSolid = GlassLook._(pale: false, phone: PhoneGlass.solid);
+  static const _daySolid = GlassLook._(pale: true, phone: PhoneGlass.solid);
   static const nightLens = GlassLook._(
     pale: false,
     phone: PhoneGlass.nightLens,
   );
   static const dayLens = GlassLook._(pale: true, phone: PhoneGlass.dayLens);
-
-  static const _nightLensTone = GlassTone(
-    body: .06,
-    gain: .96,
-    color: .96,
-    blur: .2,
-    rim: .12,
-    shine: .3,
-    shade: .1,
-  );
-  static const _dayLensTone = GlassTone(
-    body: .02,
-    gain: .97,
-    color: .97,
-    blur: .2,
-    rim: .5,
-    shine: -.5,
-    shade: .1,
-  );
 
   static const _wideNight = GlassLook._(
     pale: false,
@@ -131,38 +105,58 @@ class GlassLook {
     };
   }
 
-  static GlassLook? lens(BuildContext context) =>
-      !clear(context) || !ui.ImageFilter.isShaderFilterSupported
+  static GlassLook? lensOf(BuildContext context) =>
+      !clear(context) || !GlassBend.supported
       ? null
       : Tones.of(context) == Tones.paper
       ? dayLens
       : nightLens;
 
-  bool get bends => phone != null && fill == null;
-  bool get turns => phone == PhoneGlass.clear || phone == PhoneGlass.contrasted;
-  double get rest => pale ? .945 : .083;
-  GlassSwitch get turning => pale ? GlassSwitch.day : GlassSwitch.night;
-  double get bendShare => switch (phone) {
-    PhoneGlass.nightLens || PhoneGlass.dayLens => .27,
-    _ => GlassForm.bend,
+  double get ground => pale ? GlassForm.dayGround : GlassForm.nightGround;
+  bool get bends => phone != null;
+  bool get lens => phone == PhoneGlass.nightLens || phone == PhoneGlass.dayLens;
+  double get bendShare => lens ? .27 : GlassForm.bend;
+
+  GlassTone get small => switch (phone) {
+    PhoneGlass.contrasted =>
+      pale ? GlassTone.contrastDay : GlassTone.contrastNight,
+    PhoneGlass.solid => pale ? GlassTone.solidDay : GlassTone.solidNight,
+    PhoneGlass.nightLens => GlassTone.nightLens,
+    PhoneGlass.dayLens => GlassTone.dayLens,
+    _ => pale ? GlassTone.day : GlassTone.night,
   };
 
-  GlassTone toneOf({
-    required double mean,
-    required double seen,
-    required bool pale,
-    required bool large,
-  }) => switch (phone) {
-    PhoneGlass.contrasted => GlassTone.contrasted(
-      mean,
-      pale: pale,
-      large: large,
-    ),
-    PhoneGlass.solid => this.pale ? GlassTone.solidDay : GlassTone.solidNight,
-    PhoneGlass.nightLens => _nightLensTone,
-    PhoneGlass.dayLens => _dayLensTone,
-    _ => GlassTone.behind(mean, pale: pale, large: large).through(mean - seen),
+  GlassTone get large => switch (phone) {
+    PhoneGlass.contrasted =>
+      pale ? GlassTone.largeContrastDay : GlassTone.largeContrastNight,
+    PhoneGlass.solid =>
+      pale ? GlassTone.largeSolidDay : GlassTone.largeSolidNight,
+    PhoneGlass.clear => pale ? GlassTone.largeDay : GlassTone.largeNight,
+    _ => small,
   };
+
+  (double, double, double) get mark => !pale
+      ? GlassForm.nightMark
+      : phone == PhoneGlass.clear
+      ? GlassForm.dayMark
+      : GlassForm.firmDayMark;
+
+  Color chosen(Tones tone, [double? grey]) {
+    if (tone == Tones.contrast) return tone.ink;
+    final (red, green, blue) = switch (phone) {
+      PhoneGlass.contrasted =>
+        pale ? ChosenTab.contrastDay : ChosenTab.contrastNight,
+      PhoneGlass.solid => pale ? ChosenTab.solidDay : ChosenTab.solidNight,
+      _ when tone == Tones.paper => ChosenTab.day(grey ?? .945),
+      _ => ChosenTab.night(grey ?? .087),
+    };
+    return Color.from(
+      alpha: 1,
+      red: red.clamp(0, 1),
+      green: green.clamp(0, 1),
+      blue: blue.clamp(0, 1),
+    );
+  }
 
   Rect reach(Rect shapes) {
     const spread = GlassForm.shadeOutside + 1;
@@ -204,24 +198,30 @@ class GlassLook {
     );
   }
 
-  static double before(double blur) =>
-      blur <= 3 ? 0 : math.sqrt(blur * blur - 9);
-
-  static ui.ImageFilter frosted(GlassTone tone) {
-    final mixed = tone.gain - tone.color;
+  ui.ImageFilter frosted(GlassTone tone) {
+    final plain = tone.plainOn(ground, words: tone == large && !pale);
+    final share = 1 - plain.page;
+    final color = plain.color / share;
+    final mixed = plain.gain / share - color;
     final r = .2126 * mixed, g = .7152 * mixed, b = .0722 * mixed;
-    final floor = 255 * tone.body, color = tone.color;
+    final floor = 255 * plain.body / share;
+    final soft = ui.ImageFilter.blur(
+      sigmaX: tone.blur,
+      sigmaY: tone.blur,
+      tileMode: TileMode.clamp,
+    );
     return ui.ImageFilter.compose(
-      inner: ui.ImageFilter.blur(
-        sigmaX: tone.blur,
-        sigmaY: tone.blur,
-        tileMode: TileMode.clamp,
-      ),
+      inner: plain.curved
+          ? ui.ImageFilter.compose(
+              inner: soft,
+              outer: const ColorFilter.mode(Colors.white, BlendMode.softLight),
+            )
+          : soft,
       outer: ColorFilter.matrix([
         ...[color + r, g, b, 0, floor],
         ...[r, color + g, b, 0, floor],
         ...[r, g, color + b, 0, floor],
-        ...[0, 0, 0, 1, 0],
+        ...[0, 0, 0, share, 0],
       ]),
     );
   }

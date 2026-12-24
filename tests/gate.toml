@@ -108,6 +108,7 @@ files = [
   "tests/integration/flutter_highlights.py",
   "tests/integration/flutter_history.py",
   "tests/integration/flutter_home.py",
+  "tests/integration/flutter_home_screen.py",
   "tests/integration/flutter_independent_accounts.py",
   "tests/integration/flutter_install.py",
   "tests/integration/flutter_language.py",
@@ -141,6 +142,7 @@ files = [
   "tests/integration/flutter_startup.py",
   "tests/integration/flutter_study.py",
   "tests/integration/flutter_suggestion_retry.py",
+  "tests/integration/flutter_typing.py",
   "tests/integration/flutter_usage.py",
   "tests/integration/flutter_vault.py",
   "tests/integration/flutter_version.py",
@@ -148,6 +150,7 @@ files = [
   "tests/integration/note_suggestions.py",
   "tests/integration/queue_visibility.py",
   "tests/integration/study_home.py",
+  "tests/integration/typing_handover.py",
 ]
 
 [[by_hand]]
