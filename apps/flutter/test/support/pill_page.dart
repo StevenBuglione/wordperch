@@ -48,9 +48,9 @@ class PillPage extends StatelessWidget {
                     book,
                     ReadingWay.focus,
                     lines: (_) => const [
-                      'Chapter 4, What the Pilot Knew',
-                      '24% read',
-                      '12 min left in chapter, 3 h 10 min in book',
+                      ['Chapter 4, What the Pilot Knew'],
+                      ['24% read', '12 min left in chapter'],
+                      ['3 h 10 min in book'],
                     ],
                     changes: const AlwaysStoppedAnimation(0),
                   ),
