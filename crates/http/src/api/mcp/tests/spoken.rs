@@ -4,15 +4,15 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use wordperch_harness_api::{Conversation, Input, Output, Thinking, WorkState};
-use wordperch_intelligence::providers::desk::sharing;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
-use wordperch_intelligence_api::providers::turns::{Turn, Turns as _};
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::voice::session::{
     Ahead, Incoming, Limits, Lost, Outgoing, Reading, SessionCalls as _, Wire,
 };
 use wordperch_intelligence_api::voice::{self, Opening, VoiceCalls as _};
 use wordperch_permissions_api::{Permission, Through};
+use wordperch_providers::desk::sharing;
+use wordperch_providers_api::turns::{Turn, Turns as _};
 use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pending, Refusal, Talking, VoiceAgent};
 
 use super::*;

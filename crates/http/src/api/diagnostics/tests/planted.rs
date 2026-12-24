@@ -3,7 +3,7 @@ use axum::http::{Request, header};
 use serde_json::{Value, json};
 use tracing_subscriber::EnvFilter;
 use wordperch_harness_api::{Failure, Problem, Seen};
-use wordperch_intelligence::harness::{form, supply, why};
+use wordperch_providers::harness::{form, supply, why};
 use wordperch_signals::event::Outcome;
 use wordperch_signals::turn::{Begun, Ended, Turn};
 use wordperch_signals::{Development, Trace, hub, log, record};

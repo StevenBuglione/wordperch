@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
-use wordperch_intelligence::providers::codex::{CodexProvider, Times, Vault};
+use wordperch_providers::codex::{CodexProvider, Times, Vault};
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 use wordperch_testkit::engine::{Program, Reaction, Transcript};
 use wordperch_testkit::provider::adapter::Adapter;
@@ -182,7 +182,8 @@ pub(crate) fn vault(dir: &std::path::Path) -> Vault {
     Vault::new(
         database(dir),
         Arc::new(move || Some(Arc::clone(&aead))),
-        wordperch_intelligence::providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+        wordperch_providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+        wordperch_providers::settings::Settings::of::<wordperch_intelligence::Intelligence>(),
     )
 }
 

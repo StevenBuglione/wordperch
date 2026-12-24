@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use wordperch_intelligence::providers::router::{ReaderKeys, Secret};
+use wordperch_providers::router::{ReaderKeys, Secret};
 
 #[derive(Default)]
 pub(crate) struct Keys {

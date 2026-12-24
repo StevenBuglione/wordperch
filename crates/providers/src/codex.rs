@@ -1,0 +1,411 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use tokio::sync::OwnedMutexGuard;
+use wordperch_agents::host::NO_ENGINE;
+use wordperch_agents::process::ContainerProcess;
+use wordperch_agents::runs::CredentialsOutcome;
+use wordperch_harness_api::{Loaded, Model};
+use zeroize::Zeroizing;
+
+use super::formats::written_tasks;
+use super::hosting::Hosting;
+use super::task::{TaskRequest, TaskResult};
+use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
+use crate::harness::{self, Program};
+use early::Claim;
+
+mod catalog;
+mod containers;
+mod early;
+mod image;
+mod run;
+mod sign_in;
+mod stream;
+mod vault;
+mod voice;
+mod webrtc;
+
+pub use containers::{CodexContainers, Home, environment, login_arguments, prompt, schema};
+pub use image::{archive_layout, layout, plan, qualification, unpack};
+pub use stream::{
+    Answer, DevicePrompt, INSTRUCTIONS, account, compact, passage_answer, prompt as device_prompt, refusal, secrets,
+    setting_off, valid_passage,
+};
+pub use vault::{AeadFn, Vault};
+pub use voice::{CodexVoice, OFF, SIGNED_OUT, refusal as voice_refusal};
+pub use wordperch_providers_api::codex::Times;
+
+pub const PROVIDER: &str = "codex";
+pub const BINARY: &str = "/opt/codex/codex";
+pub const LABEL: &str = "dev.wordperch.codex.sha256";
+pub const AUTH: &str = "auth.json";
+pub const MAX_AUTH: usize = 8192;
+pub const MODELS: &str = "models_cache.json";
+pub const MAX_MODELS: usize = 4 << 20;
+pub const SCHEMA: &str = "answer.schema.json";
+pub const DEFAULT_MODEL: &str = "Codex";
+pub const SETTING_OFF: &str = "Device code sign-in is off for this ChatGPT account. Turn on device code login in \
+ChatGPT's security settings, or for a workspace account ask its admin to allow it in the workspace's permissions, \
+then try again.";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CodexProblem {
+    Sandbox,
+    SignedOut,
+    Account,
+    SignIn,
+    Tool,
+    Evidence,
+    Failed,
+    Cancelled,
+    Timeout,
+    SignInSetting,
+}
+
+impl CodexProblem {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Sandbox => "SANDBOX",
+            Self::SignedOut => "SIGNED_OUT",
+            Self::Account => "ACCOUNT",
+            Self::SignIn => "SIGN_IN",
+            Self::Tool => "TOOL",
+            Self::Evidence => "EVIDENCE",
+            Self::Failed => "FAILED",
+            Self::Cancelled => "CANCELLED",
+            Self::Timeout => "TIMEOUT",
+            Self::SignInSetting => "SIGN_IN_SETTING",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CodexFailure {
+    pub problem: CodexProblem,
+    pub detail: String,
+}
+
+impl CodexFailure {
+    pub fn new(problem: CodexProblem, detail: impl Into<String>) -> Self {
+        Self {
+            problem,
+            detail: detail.into(),
+        }
+    }
+}
+
+impl std::fmt::Display for CodexFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.problem.name(), self.detail)
+    }
+}
+
+impl std::error::Error for CodexFailure {}
+
+pub fn failure(problem: &CodexFailure) -> Failure {
+    let category = match problem.problem {
+        CodexProblem::Sandbox | CodexProblem::Timeout => Problem::Unavailable,
+        CodexProblem::SignedOut => Problem::SignedOut,
+        CodexProblem::Account => Problem::Account,
+        CodexProblem::SignIn => Problem::SignInFailed,
+        CodexProblem::SignInSetting => Problem::SignInSetting,
+        CodexProblem::Cancelled => Problem::Cancelled,
+        CodexProblem::Tool | CodexProblem::Evidence | CodexProblem::Failed => Problem::Failed,
+    };
+    Failure::with(category, problem.detail.clone())
+}
+
+fn sign_in_failure(problem: &CodexFailure) -> Failure {
+    let category = match problem.problem {
+        CodexProblem::Sandbox => Problem::Unavailable,
+        CodexProblem::SignInSetting => Problem::SignInSetting,
+        CodexProblem::SignedOut
+        | CodexProblem::Account
+        | CodexProblem::SignIn
+        | CodexProblem::Tool
+        | CodexProblem::Evidence
+        | CodexProblem::Failed
+        | CodexProblem::Cancelled
+        | CodexProblem::Timeout => Problem::SignInFailed,
+    };
+    Failure::with(category, problem.detail.clone())
+}
+
+pub fn declaration() -> Declaration {
+    Declaration {
+        id: "codex".into(),
+        label: "ChatGPT".into(),
+        recipient: "openai".into(),
+        payer: "chatgpt-plan".into(),
+        tasks: written_tasks(),
+        cost: "Uses your own ChatGPT plan's allowance. WordPerch and your household pay nothing.".into(),
+        data_handling: "Your question and the passages it needs go to OpenAI, under your ChatGPT \
+            account's data settings."
+            .into(),
+        monogram: Some("CG".into()),
+        via: None,
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+struct Inner {
+    hosting: Hosting,
+    vault: Vault,
+    model: Option<String>,
+    times: Times,
+    declaration: Declaration,
+    steps: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    early: early::Early,
+    listed: Mutex<HashMap<String, Vec<Model>>>,
+    bundled: catalog::Bundled,
+}
+
+#[derive(Clone)]
+pub struct CodexProvider(Arc<Inner>);
+
+impl std::fmt::Debug for CodexProvider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CodexProvider")
+    }
+}
+
+impl CodexProvider {
+    pub fn new(hosting: Hosting, vault: Vault, model: Option<String>, times: Times) -> Self {
+        Self(Arc::new(Inner {
+            hosting,
+            vault,
+            model,
+            times,
+            declaration: declaration(),
+            steps: Mutex::default(),
+            early: early::Early::default(),
+            listed: Mutex::default(),
+            bundled: catalog::Bundled::default(),
+        }))
+    }
+
+    pub fn route_model(&self) -> &str {
+        self.0.model.as_deref().unwrap_or(DEFAULT_MODEL)
+    }
+
+    pub fn choices(&self, reader: &str) -> Vec<Model> {
+        self.0.choices(reader)
+    }
+
+    pub async fn learn_models(&self) {
+        self.0.learn().await;
+    }
+
+    pub fn models(&self, reader: &str) -> Vec<(String, String)> {
+        let route = self.route_model();
+        let shown = wordperch_providers_api::catalog::shown(route);
+        let own = (route.to_owned(), wordperch_core::utf16::take(shown, 60).into_owned());
+        std::iter::once(own)
+            .chain(self.choices(reader).into_iter().map(|m| (m.id, m.label)))
+            .collect()
+    }
+
+    async fn step(&self, reader: &str, arguments: &[String], reach: Option<&str>) -> Result<Step, Failure> {
+        let (stored, pinned) = tokio::join!(self.0.vault.reveal(reader), self.0.pinned());
+        let stored = stored.map_err(|reason| Failure::with(Problem::SignedOut, reason))?;
+        let containers = pinned.map_err(|f| failure(&f))?;
+        let containers = match reach {
+            Some(address) => containers.reaching(address),
+            None => containers,
+        };
+        let claim = self.0.claim(reader).await?;
+        let mut step = Step::new(Arc::clone(&self.0), containers, reader, stored, claim);
+        match step.launch(arguments).await {
+            Ok(_) => Ok(step),
+            Err(problem) => {
+                tracing::warn!(%problem, "Codex's container did not start");
+                step.refused(&problem).await;
+                step.close(false).await;
+                Err(failure(&problem))
+            }
+        }
+    }
+}
+
+impl Inner {
+    async fn harness(&self) -> Result<Arc<Loaded>, CodexFailure> {
+        let found = self.hosting.harness(PROVIDER).await;
+        found.map_err(|refused| CodexFailure::new(CodexProblem::Sandbox, refused.message()))
+    }
+
+    async fn pinned(&self) -> Result<CodexContainers, CodexFailure> {
+        let found = async {
+            let runtime = self.hosting.runtime.clone().ok_or(NO_ENGINE)?;
+            let facts = self.hosting.verified(PROVIDER).await;
+            let facts = facts.map_err(|e| e.message().to_owned())?;
+            let prepare = self.hosting.prepare().await.map_err(|e| e.message().to_owned())?;
+            Ok::<_, String>((runtime, facts, prepare))
+        };
+        let (runtime, facts, prepare) = found.await.map_err(|message| {
+            self.hosting.runs.refused(PROVIDER, "other", &message);
+            CodexFailure::new(CodexProblem::Sandbox, message)
+        })?;
+        let containers = CodexContainers::new(runtime, &facts.image, &prepare, Arc::clone(&self.hosting.proxy))?;
+        Ok(containers.of_version(facts.version))
+    }
+
+    fn credentials(&self, outcome: CredentialsOutcome, reason: Option<&str>) {
+        self.hosting.runs.credentials(PROVIDER, outcome, reason);
+    }
+
+    async fn remember(&self, containers: &CodexContainers, reader: &str) {
+        let Ok(Some(bytes)) = containers.read_models(reader).await else {
+            return;
+        };
+        if let Ok(harness) = self.harness().await {
+            let listed = harness::models(&harness, String::from_utf8_lossy(&bytes).into_owned()).await;
+            if !listed.is_empty() {
+                lock(&self.listed).insert(reader.to_owned(), listed);
+            }
+        }
+    }
+
+    async fn write_back(&self, containers: &CodexContainers, reader: &str, stored: &Zeroizing<String>) {
+        let read = match containers.read_auth(reader).await {
+            Ok(Some(read)) => Zeroizing::new(read),
+            Ok(None) => return,
+            Err(_) => {
+                return self.credentials(
+                    CredentialsOutcome::Failed,
+                    Some("The run's sign-in could not be read back"),
+                );
+            }
+        };
+        let Some(now) = compact(&read).map(Zeroizing::new) else {
+            return self.credentials(CredentialsOutcome::Rejected, Some("Not a ChatGPT sign-in"));
+        };
+        if now.as_str() == stored.as_str() {
+            return;
+        }
+        if account(now.as_bytes()) != account(stored.as_bytes()) {
+            return self.credentials(CredentialsOutcome::Rejected, Some("Another ChatGPT account"));
+        }
+        match self.vault.replace_if(reader, stored.clone(), now).await {
+            Ok(true) => self.credentials(CredentialsOutcome::Refreshed, None),
+            Ok(false) => self.credentials(CredentialsOutcome::Discarded, None),
+            Err(_) => self.credentials(
+                CredentialsOutcome::Failed,
+                Some("The refreshed sign-in could not be saved"),
+            ),
+        }
+    }
+}
+
+pub struct Step {
+    inner: Arc<Inner>,
+    containers: CodexContainers,
+    reader: String,
+    stored: Zeroizing<String>,
+    made: bool,
+    guard: Option<OwnedMutexGuard<()>>,
+    process: Option<Arc<ContainerProcess>>,
+    schema: Option<String>,
+}
+
+impl std::fmt::Debug for Step {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("CodexStep(redacted)")
+    }
+}
+
+impl Step {
+    fn new(
+        inner: Arc<Inner>,
+        containers: CodexContainers,
+        reader: &str,
+        stored: Zeroizing<String>,
+        claim: Claim,
+    ) -> Self {
+        Self {
+            inner,
+            containers,
+            reader: reader.to_owned(),
+            stored,
+            made: claim.made,
+            guard: Some(claim.guard),
+            process: None,
+            schema: None,
+        }
+    }
+
+    fn running(&self) -> Option<Program> {
+        self.process.as_ref().map(|process| self.program(Arc::clone(process)))
+    }
+
+    fn program(&self, process: Arc<ContainerProcess>) -> Program {
+        Program {
+            process,
+            secrets: secrets(&self.stored),
+            version: self.containers.version.clone(),
+        }
+    }
+
+    async fn launch(&mut self, arguments: &[String]) -> Result<Program, CodexFailure> {
+        let home = Home {
+            made: std::mem::take(&mut self.made),
+            auth: self.stored.as_bytes(),
+            schema: self.schema.as_deref(),
+        };
+        let process = Arc::new(self.containers.launch(&self.reader, home, arguments).await?);
+        self.process = Some(Arc::clone(&process));
+        Ok(self.program(process))
+    }
+
+    pub async fn refused(&self, problem: &CodexFailure) {
+        if problem.problem == CodexProblem::SignedOut {
+            self.inner.vault.needs_relink(&self.reader).await;
+        }
+    }
+
+    pub async fn close(mut self, kill: bool) {
+        if let Some(process) = self.process.take()
+            && (kill || process.wait_for(Duration::from_secs(10)).await.is_none())
+        {
+            process.destroy().await;
+        }
+        self.inner
+            .write_back(&self.containers, &self.reader, &self.stored)
+            .await;
+        self.inner.remember(&self.containers, &self.reader).await;
+        drop(self.containers.remove_volume(&self.reader).await);
+        self.guard.take();
+    }
+}
+
+impl AccountProvider for CodexProvider {
+    fn declaration(&self) -> &Declaration {
+        &self.0.declaration
+    }
+
+    fn status<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<AccountStatus, Failure>> {
+        Box::pin(async move {
+            Ok(if self.0.vault.state(reader).await.as_deref() == Some("linked") {
+                AccountStatus::Connected
+            } else {
+                AccountStatus::SignedOut
+            })
+        })
+    }
+
+    fn begin_sign_in<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Box<dyn SignIn>, Failure>> {
+        Box::pin(Arc::clone(&self.0).begin(reader))
+    }
+
+    fn disconnect<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
+        Box::pin(self.0.disconnect(reader))
+    }
+
+    fn run(&self, request: TaskRequest) -> BoxFuture<'_, Result<TaskResult, Failure>> {
+        Box::pin(Arc::clone(&self.0).run(request, self.route_model().to_owned()))
+    }
+}
