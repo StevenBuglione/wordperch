@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde_json::{Value, json};
-use wordperch_contract::types::{NotePageChangeOrigin, NoteSource};
+use wordperch_contract::types::{NotePageChangeOrigin, NoteScrap, NoteSource};
 use wordperch_core::utf16;
-use wordperch_notebook_api::{Edits, Tidying, Whole};
+use wordperch_notebook_api::{Edits, KeptNote, Tidying, Whole};
 
 use super::answer::{self, Answer, Changed, Moment, Said, Thing, Tie, Wondered};
 use super::{BOOK, PAGES, PART};
@@ -95,30 +95,50 @@ pub(super) fn judged(whole: &Whole, answer: &Value) -> Judged<Option<Tidying>> {
     Ok(judge.finish(&answer))
 }
 
+fn target(whole: &Whole, steps: &mut Steps) -> Judged<(Target, Option<String>)> {
+    let Some(page) = &whole.page else {
+        let target = Target {
+            page: wordperch_store::uuid().map_err(|_| NO_ID)?,
+            title: whole.title.clone(),
+        };
+        steps.make(&target, BOOK, &whole.book);
+        return Ok((target, None));
+    };
+    steps.open(&page.id, page.revision);
+    let ours = page.blocks.iter().filter(|block| !block.by_reader);
+    ours.for_each(|block| steps.remove(&page.id, &block.id));
+    let kept = page.blocks.iter().rfind(|block| block.by_reader);
+    let target = Target {
+        page: page.id.clone(),
+        title: page.title.clone(),
+    };
+    Ok((target, kept.map(|block| block.id.clone())))
+}
+
+impl From {
+    fn scrap(&mut self, whole: &Whole, scrap: &NoteScrap) {
+        self.sources
+            .push(scrap_source(&whole.book, &whole.place.edition, scrap));
+        self.theirs.push(plain(&scrap.text));
+        self.chapter = self.chapter.max(scrap.chapter);
+    }
+
+    fn note(&mut self, note: &KeptNote) {
+        self.sources.extend(note.block.sources.iter().cloned());
+        if !self.pages.contains(&note.page) {
+            self.pages.push(note.page.clone());
+        }
+        if note.block.by_reader {
+            self.theirs.push(plain(&note.block.text));
+        }
+        self.chapter = self.chapter.max(note.chapter);
+    }
+}
+
 impl<'a> Judge<'a> {
     fn new(whole: &'a Whole) -> Judged<Self> {
         let mut steps = Steps::new(whole.place.clone());
-        let (page, last) = match &whole.page {
-            Some(page) => {
-                steps.open(&page.id, page.revision);
-                let ours = page.blocks.iter().filter(|block| !block.by_reader);
-                ours.for_each(|block| steps.remove(&page.id, &block.id));
-                let kept = page.blocks.iter().rfind(|block| block.by_reader);
-                let target = Target {
-                    page: page.id.clone(),
-                    title: page.title.clone(),
-                };
-                (target, kept.map(|block| block.id.clone()))
-            }
-            None => {
-                let target = Target {
-                    page: wordperch_store::uuid().map_err(|_| NO_ID)?,
-                    title: whole.title.clone(),
-                };
-                steps.make(&target, BOOK, &whole.book);
-                (target, None)
-            }
-        };
+        let (page, last) = target(whole, &mut steps)?;
         let theirs = whole.page.iter().flat_map(|page| &page.blocks);
         let theirs = theirs.filter(|block| block.by_reader).map(|block| &block.text);
         Ok(Self {
@@ -135,25 +155,12 @@ impl<'a> Judge<'a> {
     fn from(&self, names: &[String]) -> Judged<From> {
         let mut from = From::default();
         for name in names {
-            let chapter = if let Some(at) = number(name, 's') {
-                let scrap = self.whole.scraps.get(at).ok_or(SOURCE)?;
-                from.sources
-                    .push(scrap_source(&self.whole.book, &self.whole.place.edition, scrap));
-                from.theirs.push(plain(&scrap.text));
-                scrap.chapter
+            if let Some(at) = number(name, 's') {
+                from.scrap(self.whole, self.whole.scraps.get(at).ok_or(SOURCE)?);
             } else {
                 let at = number(name, 'n').ok_or(SOURCE)?;
-                let note = self.whole.notes.get(at).ok_or(SOURCE)?;
-                from.sources.extend(note.block.sources.iter().cloned());
-                if !from.pages.contains(&note.page) {
-                    from.pages.push(note.page.clone());
-                }
-                if note.block.by_reader {
-                    from.theirs.push(plain(&note.block.text));
-                }
-                note.chapter
-            };
-            from.chapter = from.chapter.max(chapter);
+                from.note(self.whole.notes.get(at).ok_or(SOURCE)?);
+            }
         }
         if from.sources.is_empty() && from.pages.is_empty() {
             return Err(SOURCE);
