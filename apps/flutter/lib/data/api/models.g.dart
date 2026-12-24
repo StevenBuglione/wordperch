@@ -20336,21 +20336,46 @@ final class VoiceMissed extends VoiceServerMessage {
 final class VoiceMute extends VoiceClientMessage {
   const VoiceMute({
     this.fault,
+    this.why,
   });
 
   factory VoiceMute.fromJson(Json json) => json['type'] != 'mute'
       ? throw const FormatException('type')
       : VoiceMute(
     fault: switch (json['fault']) { null => null, final v => v as String },
+    why: switch (json['why']) { null => null, final v => VoiceMuteWhy.fromJson(v) },
   );
 
   final String? fault;
+  final VoiceMuteWhy? why;
 
   @override
   Json toJson() => {
     'type': 'mute',
     if (fault != null) 'fault': fault!,
+    if (why != null) 'why': why!.toJson(),
   };
+}
+
+enum VoiceMuteWhy {
+  reader('reader'),
+  choosing('choosing'),
+  reading('reading'),
+  sound('sound'),
+  away('away'),
+  interrupted('interrupted'),
+  ended('ended'),
+  refused('refused');
+
+  const VoiceMuteWhy(this.wire);
+  final String wire;
+
+  static VoiceMuteWhy fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown VoiceMuteWhy: $value'),
+  );
+
+  String toJson() => wire;
 }
 
 final class VoiceOpen extends VoiceClientMessage {

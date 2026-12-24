@@ -6,6 +6,7 @@ import '../../data/catalog.dart';
 import '../../data/diagnostics/reports.dart';
 import '../../data/voice_agents.dart';
 import '../../data/voice_receipts.dart';
+import '../../data/voice_wire.dart' show VoiceMuteWhy;
 import '../../domain/reader_citation.dart';
 import '../../domain/screen_rest.dart';
 import '../../domain/stage_event.dart';
@@ -193,6 +194,7 @@ class LiveTalk extends ChangeNotifier
     null => voiceColors(agent, agent?.voice),
   };
   LiveVoice? get state => talk?.state.value;
+  bool get wentAway => muted && (talk?.wentAway ?? false);
   bool get muted => _spoken && !(talk?.microphoneOpen ?? false);
   bool get canType => !leaving && (talk?.canType ?? false);
   bool get takesTurns => agent?.interrupts == false;
@@ -474,7 +476,7 @@ class LiveTalk extends ChangeNotifier
     if (now == null || _wasOpen) return;
     _wasOpen = now.microphoneOpen;
     now.interrupt();
-    if (now.canMute) now.mute();
+    if (now.canMute) now.mute(VoiceMuteWhy.choosing);
   }
 
   Future<void> chosen() async {

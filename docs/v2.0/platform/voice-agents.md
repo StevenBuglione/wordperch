@@ -261,7 +261,7 @@ keeps the one-question windows above.
 | Message | From | Meaning |
 | --- | --- | --- |
 | `listen` | App | The microphone is open, until `mute` |
-| `mute` | App | The microphone is closed. The answer goes on. The server gives the agent a second of silence, so a sentence that was cut off is still answered. `fault` is a short code when the microphone failed instead of being muted, and the server logs it. |
+| `mute` | App | The microphone is closed. The answer goes on. The server gives the agent a second of silence, so a sentence that was cut off is still answered. `fault` is a short code when the microphone failed instead of being muted. Otherwise `why` says what closed it. The server logs either one. |
 | `cancel` | App | Silence this answer. The microphone stays open. |
 | `speech` | Server | The reader started turn `turn`. Every answer up to `answer` is over. |
 | `missed` | Server | The reader spoke, and for 8 seconds nothing came of it: no turn, answer or tool. The app asks them to say it again. |
@@ -409,6 +409,14 @@ Each talk leaves one line when it ends, at info level: `a live talk ended`. It h
 | `replies`, `reply_median_ms`, `reply_worst_ms` | From the reader's last words, as the service wrote them down, to the first sound of the answer. A service that writes them down late makes this look shorter than it was. |
 | `microphone_wait_ms` | The most sound that ever waited to be sent. Only for ChatGPT's voice. |
 | `tool_calls`, `tools_ms` | The agent's tool calls and the time in them |
+
+Each time the microphone closes, the log says why:
+
+- At info level, `the microphone was closed during a live talk`, with `why`: `reader` (the reader tapped Mute), `choosing` (a voice), `reading` (reading aloud began), `sound` (another sound began), `away` (the app or page went out of sight), `interrupted` (a phone call or the like), `ended` (the browser's microphone went away) or `refused` (not allowed). An older app says nothing, which is logged as `unsaid`.
+- At warning level, `a phone's microphone stopped during a live talk`, with the `fault`.
+
+A page that was out of sight only for a moment also comes back muted. The microphone never opens again by itself. The
+controls open, say "Muted while you were away" and stay open until the reader taps Unmute or closes them.
 
 ### Call sounds
 

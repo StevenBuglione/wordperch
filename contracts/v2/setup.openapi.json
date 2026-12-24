@@ -19343,8 +19343,17 @@
           "fault": {
             "type": ["string", "null"],
             "description": "Why the microphone stopped by itself, as a short code. Absent when the reader muted it."
+          },
+          "why": {
+            "$ref": "#/components/schemas/VoiceMuteWhy",
+            "description": "What closed the microphone, for the server's log. Absent with `fault`."
           }
         }
+      },
+      "VoiceMuteWhy": {
+        "type": "string",
+        "description": "What closed the microphone: the reader's own tap (`reader`), choosing a voice, reading aloud, another sound, the app or page going out of sight (`away`), a phone call or the like (`interrupted`), a microphone that went away (`ended`) or wasn't allowed (`refused`).",
+        "enum": ["reader", "choosing", "reading", "sound", "away", "interrupted", "ended", "refused"]
       },
       "VoiceOpen": {
         "type": "object",

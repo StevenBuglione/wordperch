@@ -72,6 +72,22 @@ pub struct VoiceCancel {
     pub r#type: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "snake_case")]
+#[wire(
+    description = "What closed the microphone: the reader's own tap (`reader`), choosing a voice, reading aloud, another sound, the app or page going out of sight (`away`), a phone call or the like (`interrupted`), a microphone that went away (`ended`) or wasn't allowed (`refused`)."
+)]
+pub enum VoiceMuteWhy {
+    Reader,
+    Choosing,
+    Reading,
+    Sound,
+    Away,
+    Interrupted,
+    Ended,
+    Refused,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[wire(
     description = "Stops passing the reader's speech on in a `live` conversation, until the next `listen`. The answer under way goes on, and what the reader had already said is still answered."
@@ -83,6 +99,10 @@ pub struct VoiceMute {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub fault: Option<String>,
+    #[wire(description = "What closed the microphone, for the server's log. Absent with `fault`.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub why: Option<VoiceMuteWhy>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

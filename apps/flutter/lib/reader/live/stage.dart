@@ -35,6 +35,7 @@ String liveStatus(ReaderStrings words, LiveTalk live) => switch (live.phase) {
   LivePhase.thinking => words.composerThinking,
   LivePhase.speaking => words.composerSpeaking,
   LivePhase.interrupted => words.composerGoAhead,
+  LivePhase.muted when live.wentAway => words.liveWentAway,
   LivePhase.muted => words.composerMicOff,
   LivePhase.reconnecting => words.composerReconnecting,
   LivePhase.ended => words.composerEnded,

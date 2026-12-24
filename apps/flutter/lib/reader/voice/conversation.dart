@@ -97,7 +97,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
   final _linger = Linger();
   final _shows = StreamController<StageEvent>.broadcast();
   int _finishedAt = 0;
-  bool working = false, saves = false;
+  bool working = false, saves = false, wentAway = false;
   bool watchesWork = false, sharesWork = false;
   OpenNote? _note;
   NoteSpot? _toldNote;
@@ -316,6 +316,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
     _works(on: false);
     _linger.drop();
     _offered = const {};
+    wentAway = false;
     _answeredTurn = false;
     _mayPlayTail = false;
     final mine = ++_session;
@@ -458,16 +459,17 @@ class Conversation extends ChangeNotifier implements StageFeed {
       return;
     }
     if (phase != TalkPhase.listening && !answering && !_microphone) return;
+    wentAway |= background && _microphone;
     _cancel();
-    if (_live) _send(const VoiceMute());
+    if (_live) _send(const VoiceMute(why: VoiceMuteWhy.away));
     _enter(background ? TalkPhase.paused : TalkPhase.ready);
   }
 
-  void mute() {
+  void mute([VoiceMuteWhy why = VoiceMuteWhy.reader]) {
     if (!canMute) return;
     if (!playing) _linger.drop();
     _stopHearing();
-    _send(const VoiceMute());
+    _send(VoiceMute(why: why));
     if (phase == TalkPhase.listening) {
       _enter(TalkPhase.ready);
     } else {
@@ -475,11 +477,11 @@ class Conversation extends ChangeNotifier implements StageFeed {
     }
   }
 
-  void quiet() {
+  void quiet([VoiceMuteWhy why = VoiceMuteWhy.sound]) {
     if (_wire == null) return;
     if (_microphone) {
       _stopHearing();
-      _send(const VoiceMute());
+      _send(VoiceMute(why: why));
     }
     if (answering || playing) _cancel(listening: true);
     _enter(TalkPhase.ready);
@@ -520,7 +522,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
     final over = _live && answering;
     final take = ++_take;
     _microphone = _begun = true;
-    microphoneFailed = false;
+    microphoneFailed = wentAway = false;
     if (over) {
       notifyListeners();
     } else {
@@ -565,7 +567,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
     microphoneDenied = true;
     if (_live) {
       _stopHearing();
-      _send(const VoiceMute());
+      _send(const VoiceMute(why: VoiceMuteWhy.refused));
       if (phase != TalkPhase.listening) {
         notifyListeners();
         return;
@@ -592,7 +594,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
   }
 
   void _microphoneLost(String? fault) {
-    if (fault == null || fault == 'interrupted' || !_live) return mute();
+    if (fault == null || !_live) return mute(VoiceMuteWhy.ended);
+    if (fault == 'interrupted') return mute(VoiceMuteWhy.interrupted);
     _failed(fault);
   }
 
@@ -800,7 +803,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
           deeds?.attach(_send, (
             href: at.href,
             offset: at.offset,
-          ), quiet: quiet);
+          ), quiet: () => quiet(VoiceMuteWhy.reading));
         }
         if (!_live) _ring();
         _turned();
