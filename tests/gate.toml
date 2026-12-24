@@ -5,6 +5,7 @@
 
 # Python tests that run where the gate's Git clone is, beside the builder. A builder has only a copy of the files.
 clone = [
+  "tests/integration/test_app_versions.py",   # reads the contract of each earlier version
   "tests/integration/test_frozen_clients.py", # reads the whole history
   "tests/integration/test_git_hooks.py",      # needs Lefthook
   "tests/integration/test_household.py",      # six of its rehearsals need user namespaces, which the builders refuse
@@ -62,6 +63,7 @@ why = "a stand-in service, a fixture or shared code that the checks import or st
 files = [
   "tests/integration/FlutterPushKeys.java",
   "tests/integration/android_emulator.py",
+  "tests/integration/app_versions.py",
   "tests/integration/browser.py",
   "tests/integration/flutter_signin.swift",
   "tests/integration/intelligence_demo.py",

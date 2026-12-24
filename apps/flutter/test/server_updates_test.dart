@@ -253,6 +253,38 @@ void main() {
     });
   });
 
+  testWidgets('a server from before Updates shows its version and no button', (
+    tester,
+  ) async {
+    for (final newer in [false, true]) {
+      final state = updateState(newer: newer, install: 'other')
+        ..remove('whatsNew')
+        ..remove('automatic');
+      await _on(tester, FakeUpdates(state), (tour) async {
+        expect(find.textContaining(newer ? '0.2.0' : '0.1.0'), findsWidgets);
+        for (final word in [
+          'What’s new',
+          'Update now',
+          'Update automatically',
+        ]) {
+          expect(find.text(word), findsNothing);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  testWidgets('an install this app has no word for shows the version alone', (
+    tester,
+  ) async {
+    final server = FakeUpdates(updateState(newer: true, install: 'orchard'));
+    await _on(tester, server, (tour) async {
+      expect(find.textContaining('0.2.0'), findsWidgets);
+      expect(find.text('Update now'), findsNothing);
+      expect(find.text('Update automatically'), findsNothing);
+    });
+  });
+
   testWidgets('a refusal is told in plain words and changes nothing', (
     tester,
   ) async {
