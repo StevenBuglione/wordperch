@@ -233,7 +233,13 @@ class _NextBook extends StatelessWidget {
         PlaceLine(book.percent),
       ],
       gap(compact ? 11 : 14),
-      ReadingButton(session, book, open, height: 44),
+      ReadingButton(
+        session,
+        book,
+        open,
+        height: 44,
+        room: pageRoom(context, tall ? 0 : 150),
+      ),
     ],
   );
 }

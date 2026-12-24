@@ -10,6 +10,7 @@ import 'package:wordperch_playground/reader/front/reading_button.dart';
 
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
+import 'support/whole_labels.dart';
 
 Map<String, Object?> _book(
   int id, {
@@ -291,6 +292,17 @@ void main() {
       expect(shown.value, '1');
     });
   });
+
+  for (final scale in everyTextSize) {
+    testWidgets('Resume stays one word at $scale', (tester) async {
+      await _home(
+        tester,
+        _server(_full()),
+        textScale: scale,
+        (tour) async => expectWholeLabels(tester),
+      );
+    });
+  }
 
   testWidgets('everything fits at the largest text size', (tester) async {
     final server = _server(_full(), minutes: [22, 48, 74, 0, 18, 31, 12]);

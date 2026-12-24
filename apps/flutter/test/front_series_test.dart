@@ -16,6 +16,7 @@ import 'package:wordperch_playground/reader/reading_page.dart';
 
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
+import 'support/whole_labels.dart';
 
 Map<String, Object?> _book(
   int id, {
@@ -221,6 +222,21 @@ void main() {
       expect(find.byType(AuthorFace), findsOneWidget);
     });
   });
+
+  for (final scale in everyTextSize) {
+    testWidgets('its button keeps its words whole at $scale', (tester) async {
+      final server = FrontServer([
+        _book(1, number: 1, status: 'finished', percent: 100),
+        _book(2, number: 2, status: 'reading', percent: 41),
+      ]);
+      await _open(
+        tester,
+        server,
+        textScale: scale,
+        (tour) async => expectWholeLabels(tester),
+      );
+    });
+  }
 
   testWidgets('the largest text fits every width', (tester) async {
     final server = FrontServer(
