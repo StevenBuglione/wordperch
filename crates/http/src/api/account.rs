@@ -279,6 +279,10 @@ pub(super) async fn act<S: Services, T: Send + 'static>(
     Ok(api
         .db(move |store| {
             let now = wordperch_store::now();
+            if !write {
+                let read = |db: &Connection, grant: &Grant, _: String| block(db, grant, now);
+                return S::AccountsReader::reading(store, token.as_deref(), display, now, read).map(|(_, found)| found);
+            }
             let grant = S::AccountsReader::signed_in(store, token.as_deref(), display, now)?;
             S::AccountsReader::account(store, &grant, write, now, |db| block(db, &grant, now))
         })

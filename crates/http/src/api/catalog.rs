@@ -21,6 +21,7 @@ use axum::extract::Request;
 use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
+use rusqlite::Connection;
 use serde::Serialize;
 use wordperch_accounts_api::keys;
 use wordperch_accounts_api::reader::Grant;
@@ -157,31 +158,31 @@ pub(super) async fn reader<S: Services>(
     Ok(api
         .db(move |store| {
             let now = now();
-            let grant = S::AccountsReader::signed_in(store, token.as_deref(), display, now)?;
-            store.read(|db| {
-                let connection =
-                    S::AccountsReader::source_for(db, &grant, now)?.ok_or(Error::Failure("sign_in_required"))?;
+            let read = |db: &Connection, grant: &Grant, connection: String| {
                 let linked = if connection == wordperch_folders_api::NATIVE {
-                    native::link(&grant)
+                    native::link(grant)
                 } else if connection.starts_with("member-") {
                     S::AccountsUpstream::scheduled(db, &grant.id, &connection)?
                 } else {
-                    S::AccountsUpstream::of_grant(db, &grant)?
+                    S::AccountsUpstream::of_grant(db, grant)?
                 };
                 let device = if grant.display {
                     S::AccountsDisplay::device_for(db, grant.digest.as_slice())?
                 } else {
                     None
                 };
-                let key_libraries = grant.key_libraries.clone();
-                Ok(Reader {
-                    grant,
-                    linked,
-                    connection,
-                    device,
-                    scheduled: false,
-                    key_libraries,
-                })
+                Ok((linked, connection, device))
+            };
+            let (grant, (linked, connection, device)) =
+                S::AccountsReader::reading(store, token.as_deref(), display, now, read)?;
+            let key_libraries = grant.key_libraries.clone();
+            Ok(Reader {
+                grant,
+                linked,
+                connection,
+                device,
+                scheduled: false,
+                key_libraries,
             })
         })
         .await?)

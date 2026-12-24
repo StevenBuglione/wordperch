@@ -318,6 +318,7 @@ reader::trait Reader< D : Db >::fn active_on (db : & D :: Conn , connection : & 
 reader::trait Reader< D : Db >::fn for_digest (db : & D :: Conn , digest : & [u8] , connection : & str , now : i64) -> Result < Grant , D :: Failure >
 reader::trait Reader< D : Db >::fn grant (db : & D :: Conn , token : Option < & str > , connection : & str , now : i64) -> Result < Grant , D :: Failure >
 reader::trait Reader< D : Db >::fn installed (db : & D :: Conn) -> Result < bool , D :: Failure >
+reader::trait Reader< D : Db >::fn reading < T > (store : & D :: Store , token : Option < & str > , display : bool , now : i64 , block : impl FnOnce (& D :: Conn , & Grant , String) -> Result < T , D :: Failure > ,) -> Result < (Grant , T) , D :: Failure >
 reader::trait Reader< D : Db >::fn renew (db : & D :: Tx < '_ > , digest : & [u8 ; 32] , now : i64) -> Result < bool , D :: Failure >
 reader::trait Reader< D : Db >::fn session_principal (db : & D :: Conn , verifier : & [u8] , now : i64) -> Result < Option < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn sign_out (db : & D :: Tx < '_ > , token : & str) -> Result < Option < String > , D :: Failure >

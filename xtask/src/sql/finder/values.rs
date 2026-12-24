@@ -144,6 +144,37 @@ pub(super) fn text(expr: &Expr) -> Option<(String, proc_macro2::Span)> {
     concat(mac)
 }
 
+pub(super) fn lazily_formatted(expr: &Expr) -> Option<&Macro> {
+    let Expr::Call(call) = expr else { return None };
+    let Expr::Path(made) = &*call.func else { return None };
+    let names: Vec<String> = made
+        .path
+        .segments
+        .iter()
+        .rev()
+        .take(2)
+        .map(|s| s.ident.to_string())
+        .collect();
+    if names != ["new", "LazyLock"] {
+        return None;
+    }
+    let Some(Expr::Closure(closure)) = call.args.first() else {
+        return None;
+    };
+    let body = match &*closure.body {
+        Expr::Block(block) => match block.block.stmts.as_slice() {
+            [syn::Stmt::Expr(last, None)] => last,
+            [syn::Stmt::Macro(only)] if only.semi_token.is_none() => return Some(&only.mac),
+            _ => return None,
+        },
+        body => body,
+    };
+    match body {
+        Expr::Macro(ExprMacro { mac, .. }) => Some(mac),
+        _ => None,
+    }
+}
+
 pub(super) fn concat(mac: &Macro) -> Option<(String, proc_macro2::Span)> {
     if !mac.path.is_ident("concat") {
         return None;

@@ -16,14 +16,19 @@ struct Pattern {
     declared: Declared,
 }
 
-type Shape = (String, usize);
+type BySegments = HashMap<usize, Vec<Pattern>>;
 
-static OPERATIONS: LazyLock<HashMap<Shape, Vec<Pattern>>> = LazyLock::new(|| {
-    let mut found: HashMap<Shape, Vec<Pattern>> = HashMap::new();
+static OPERATIONS: LazyLock<HashMap<Method, BySegments>> = LazyLock::new(|| {
+    let mut found: HashMap<Method, BySegments> = HashMap::new();
     let mut add = |method: &str, path: &'static str, declared: Declared| {
         let segments: Vec<&'static str> = path.split('/').collect();
+        let Ok(method) = method.to_uppercase().parse::<Method>() else {
+            return;
+        };
         found
-            .entry((method.to_uppercase(), segments.len()))
+            .entry(method)
+            .or_default()
+            .entry(segments.len())
             .or_default()
             .push(Pattern { segments, declared });
     };
@@ -43,7 +48,7 @@ static OPERATIONS: LazyLock<HashMap<Shape, Vec<Pattern>>> = LazyLock::new(|| {
         };
         add("get", socket.path, declared);
     }
-    for patterns in found.values_mut() {
+    for patterns in found.values_mut().flat_map(HashMap::values_mut) {
         patterns.sort_by_key(|pattern| pattern.segments.iter().map(|segment| open(segment)).collect::<Vec<_>>());
     }
     found
@@ -70,21 +75,17 @@ fn open_ended(path: &str) -> &str {
 
 pub(super) fn declared(method: &Method, path: &str) -> Option<Declared> {
     let path = open_ended(path);
-    let method = if *method == Method::HEAD {
-        Method::GET
-    } else {
-        method.clone()
-    };
-    let segments: Vec<&str> = path.split('/').collect();
+    let method = if *method == Method::HEAD { &Method::GET } else { method };
     OPERATIONS
-        .get(&(method.as_str().to_owned(), segments.len()))?
+        .get(method)?
+        .get(&path.split('/').count())?
         .iter()
         .find(|pattern| {
             pattern
                 .segments
                 .iter()
-                .zip(&segments)
-                .all(|(want, got)| if open(want) { !got.is_empty() } else { want == got })
+                .zip(path.split('/'))
+                .all(|(want, got)| if open(want) { !got.is_empty() } else { *want == got })
         })
         .map(|pattern| pattern.declared)
 }

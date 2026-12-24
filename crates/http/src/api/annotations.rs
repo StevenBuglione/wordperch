@@ -1,6 +1,7 @@
+mod gate;
+
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
-use wordperch_accounts_api::display::Display as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_library_api::bookmarks::Bookmarks as _;
 use wordperch_library_api::highlights::Highlights as _;
@@ -22,6 +23,8 @@ use wordperch_library_api::highlights::{ExportRequest, Filter};
 use wordperch_library_api::{loans, notebook, notes, suggestions};
 use wordperch_signals::hub::Forget;
 use wordperch_store::Error;
+
+use gate::{Gate, expected};
 
 use super::Api;
 use super::account::{Call, Private, Stop, early, finish, id_in, library, no_content, ok, token, trusted, untrusted};
@@ -138,16 +141,6 @@ fn path_id(id: &str, code: &'static str) -> Result<(), Stop> {
     early(id_in(id, 36..=36, code))
 }
 
-#[derive(Default)]
-struct Gate {
-    expected: Option<Vec<u8>>,
-    refusal: Option<&'static str>,
-}
-
-fn expected(parts: &Parts, name: &str) -> Option<Vec<u8>> {
-    parts.headers.get(name).map(|v| v.as_bytes().to_vec())
-}
-
 async fn act<S: Services, T: Send + 'static>(
     api: &Arc<Api<S>>,
     token: Option<String>,
@@ -159,22 +152,15 @@ async fn act<S: Services, T: Send + 'static>(
     Ok(api
         .db(move |store| {
             let now = wordperch_store::now();
-            let grant = S::AccountsReader::signed_in(store, token.as_deref(), display, now)?;
-            if let Some(expected) = gate.expected {
-                let owner = if display {
-                    store
-                        .read(|db| S::AccountsDisplay::device_for(db, grant.digest.as_slice()))?
-                        .ok_or(Error::Failure("sign_in_required"))?
-                } else {
-                    grant.id.clone()
+            if !write {
+                let read = |db: &Connection, grant: &Grant, _: String| {
+                    gate.passed::<S>(db, grant)?;
+                    block(db, grant, now)
                 };
-                if expected != owner.as_bytes() {
-                    return Err(Error::Failure("checkpoint_reader_changed"));
-                }
+                return S::AccountsReader::reading(store, token.as_deref(), display, now, read).map(|(_, found)| found);
             }
-            if let Some(code) = gate.refusal {
-                return Err(Error::Failure(code));
-            }
+            let check = |db: &Connection, grant: &Grant, _: String| gate.passed::<S>(db, grant);
+            let (grant, ()) = S::AccountsReader::reading(store, token.as_deref(), display, now, check)?;
             S::AccountsReader::account(store, &grant, write, now, |db| block(db, &grant, now))
         })
         .await?)

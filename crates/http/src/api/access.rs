@@ -252,9 +252,11 @@ pub(super) async fn admit<S: Services>(
         .permission()
         .filter(|_| !with_a_ticket)
         .map(|needed| (needed, declared.needs.scope()));
-    let facts = shown.clone();
-    let who = api
-        .db(move |store| store.read(|db| facts.signed_in::<S>(db, wordperch_store::now())))
+    let (who, shown) = api
+        .db(move |store| {
+            let who = store.read(|db| shown.signed_in::<S>(db, wordperch_store::now()))?;
+            Ok((who, shown))
+        })
         .await
         .map_err(|e| failure(&e))?;
     let verdict = match (declared.needs, asked) {

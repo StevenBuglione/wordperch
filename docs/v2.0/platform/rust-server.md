@@ -390,7 +390,7 @@ This answers [#98](https://github.com/StevenBuglione/wordperch/issues/98):
   7. The installation row is written if there is none.
 
   The history table is `flyway_schema_history`, the name existing databases already have, with its CRC32 checksums, an empty `installed_by` and `success` 1. `tests/fixtures/store/flyway-table.json` and `schema.json` fix its shape and the schema after every step.
-- **Checking SQL.** `cargo xtask sql-check` prepares every SQL statement in the server crates against a fully migrated database. Statements built from run-time values are listed with a reason in `xtask/src/sql/allowed.rs`.
+- **Checking SQL.** `cargo xtask sql-check` prepares every SQL statement in the server crates against a fully migrated database. Statements built from run-time values are listed with a reason in `xtask/src/sql/allowed.rs`. A statement shared by one file may be a `static` that a `LazyLock` formats once; it is checked where it is written.
 - **Search** uses SQLite FTS5. Search words are written as quoted prefix terms, so `OR`, `AND` and `NOT` are searched for, never read as syntax ([#272](https://github.com/StevenBuglione/wordperch/issues/272)).
 
 ### Encryption reads existing keys
