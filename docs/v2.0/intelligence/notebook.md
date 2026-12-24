@@ -210,7 +210,7 @@ The tool also judges the notes: what each session must mention, what it must not
 
 `own` marks the reader's own words. `pages` lists the note pages a line came from when it has no closer source. `kept` is how many scraps there were. An app that doesn't know the parts shows the lines as text.
 
-**Changing it by hand.** **Edit** opens the same page in the page editor. An update replaces only the lines WordPerch wrote. A line the reader changed stays as they left it, and neither it nor a line they removed is said again.
+**Changing it by hand.** **Edit** opens the same page in the page editor. An update replaces only the lines WordPerch wrote by itself. A line the reader changed, by hand or by asking in a chat or a talk, stays as they left it, and neither it nor a line they removed is said again.
 
 **Reading again.** The page's lines carry the place the reader had reached. When they start the book again, a model can't read lines from later than where they are now. The reader still sees the whole page.
 

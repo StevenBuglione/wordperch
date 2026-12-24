@@ -588,6 +588,8 @@ health
           books
             {book}
               (method:GET) *
+              one-page
+                (method:POST) *
         automations
           (method:GET) *
           (method:POST) *

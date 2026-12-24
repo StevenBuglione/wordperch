@@ -281,7 +281,7 @@ pub(crate) fn taken_out(db: &Connection, page: &str) -> Result<Vec<String>> {
     Ok(db
         .prepare_cached(
             "SELECT DISTINCT gone.value->>'$.text' FROM notebook_change_page t
-             JOIN notebook_change c ON c.id=t.change_id AND c.origin='reader' AND c.undone_at IS NULL
+             JOIN notebook_change c ON c.id=t.change_id AND c.origin<>'tidy' AND c.undone_at IS NULL
              JOIN (SELECT '$.removed' AS part UNION ALL SELECT '$.changed') parts
              JOIN json_each(t.before, parts.part) gone
              WHERE t.page_id=? AND gone.value->>'$.author'='agent' AND trim(gone.value->>'$.text')<>''

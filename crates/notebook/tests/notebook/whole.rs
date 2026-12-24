@@ -5,7 +5,7 @@ use wordperch_contract::types::{
 use wordperch_notebook::Notebook;
 use wordperch_notebook_api::{Edits, Notebook as _, Operation, PageEdit, Step, Tidied, Whole};
 
-use crate::bench::{Bench, Shelf, page as fresh, words};
+use crate::bench::{Bench, Shelf, at, edit, page as fresh, rewrite, words};
 use crate::tidying::{first_answer, packet, scrap, session, tidy};
 
 const FINISHED: i64 = 1_800_000_500;
@@ -218,6 +218,29 @@ fn bringing_the_page_up_to_date_keeps_what_the_reader_wrote_and_leaves_out_what_
 }
 
 #[test]
+fn a_line_changed_by_asking_for_it_stays_too() {
+    let bench = finished();
+    put(&bench, &whole(&bench).unwrap(), &story()).unwrap();
+    let before = page(&bench);
+    let reworded = rewrite(&before.blocks[1].id, "Mara tends the lamp for others.");
+    let step = edit(
+        &before.page.id,
+        before.page.revision,
+        &[reworded],
+        &[at("tide", 4, 900)],
+    );
+    bench.done(NotePageChangeOrigin::Talk, vec![step]);
+    scrap(&bench, "n4", 4, "put out the lamp", "So that is how it ends.");
+    put(&bench, &whole(&bench).unwrap(), &story()).unwrap();
+    let texts: Vec<String> = parts(&page(&bench)).into_iter().map(|(_, text)| text).collect();
+    assert!(
+        texts.contains(&"Mara tends the lamp for others.".to_owned()),
+        "{texts:?}"
+    );
+    assert!(!texts.contains(&"Mara keeps the lamp lit.".to_owned()), "{texts:?}");
+}
+
+#[test]
 fn reading_the_book_again_hides_the_page_from_a_model_and_leaves_it_alone() {
     let bench = finished();
     put(&bench, &whole(&bench).unwrap(), &story()).unwrap();
@@ -348,7 +371,7 @@ fn another_book_is_named_nowhere_else_on_the_page() {
 fn a_private_book_is_kept_out_of_the_pages_of_others() {
     let bench = with_another_book();
     bench.tell("private", "gate", &json!(true));
-    assert!(whole(&bench).unwrap().elsewhere.is_empty());
+    assert_eq!(whole(&bench).unwrap().elsewhere, []);
 
     let bench = with_another_book();
     let made = put(&bench, &whole(&bench).unwrap(), &meeting()).unwrap();
