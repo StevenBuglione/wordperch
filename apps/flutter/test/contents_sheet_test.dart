@@ -485,10 +485,51 @@ void main() {
         await press(read, 1);
         await read.tour.tap('Look back');
         await read.tour.settle(40);
+        final quote = SampleNovel()
+            .text(SampleNovel().titles[1])
+            .split('\n\n')[2]
+            .split('. ')
+            .first;
+        expect(find.textContaining(quote), findsWidgets);
         await read.tour.tap('Read it');
         await read.tour.settle(60);
         expect(find.byType(ContentsSheet), findsNothing);
-        expect(read.r.section, 0);
+        expect(read.r.section, 1);
+        expect(read.r.text.substring(read.r.offset), startsWith(quote));
+      });
+    });
+
+    testWidgets('Keep reading goes to the page, where the reader was', (
+      tester,
+    ) async {
+      await _read(tester, (read) async {
+        read.r.completed.add('b');
+        final (section, offset) = (read.r.section, read.r.offset);
+        await read.contents();
+        await press(read, 1);
+        await read.tour.tap('Look back');
+        await read.tour.settle(40);
+        await read.tour.tap('Keep reading');
+        await read.tour.settle(60);
+        expect(find.byType(Debrief), findsNothing);
+        expect(find.byType(ContentsSheet), findsNothing);
+        expect((read.r.section, read.r.offset), (section, offset));
+      });
+    });
+
+    testWidgets('Keep reading leaves Listen for the page', (tester) async {
+      await _read(tester, (read) async {
+        read.r.completed.add('b');
+        read.r.listen();
+        await read.tour.settle(20);
+        await read.contents();
+        await press(read, 1);
+        await read.tour.tap('Look back');
+        await read.tour.settle(40);
+        await read.tour.tap('Keep reading');
+        await read.tour.settle(60);
+        expect(find.byType(ContentsSheet), findsNothing);
+        expect(read.r.listening, isFalse);
       });
     });
 

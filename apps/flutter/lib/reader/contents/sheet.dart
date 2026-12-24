@@ -15,6 +15,7 @@ import '../../ui/notice_room.dart';
 import '../../ui/reader_segments.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
+import '../chapter_end.dart';
 import '../highlights/passage.dart' show withoutTags;
 import '../i18n/language.dart';
 import '../place_store.dart';
@@ -35,7 +36,7 @@ typedef ContentsActs = ({
 
 typedef ContentsReview = ({
   Future<bool> Function(int chapter) found,
-  Future<(String, int)?> Function(BuildContext context, int chapter) open,
+  Future<ReviewEnd?> Function(BuildContext context, int chapter) open,
 });
 
 typedef ContentsPlace = (int section, int offset, ReadingWay? way);
@@ -406,8 +407,14 @@ class _ContentsSheetState extends State<ContentsSheet> {
   }
 
   Future<void> _lookBack(ContentsReview review, int number) async {
-    final place = await review.open(context, number);
-    if (place == null || !mounted) return;
+    final end = await review.open(context, number);
+    if (end == null || !mounted) return;
+    final place = end.passage;
+    if (place == null) {
+      return r.listening
+          ? _go(r.section, r.offset, ReadingWay.page)
+          : Navigator.pop(context);
+    }
     final section = _section(place.$1);
     if (section >= 0) _go(section, place.$2);
   }

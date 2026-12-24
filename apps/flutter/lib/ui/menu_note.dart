@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'glass_surface.dart';
 import 'menu_look.dart';
 import 'typography.dart';
 
@@ -20,7 +19,7 @@ class MenuNote extends StatelessWidget {
       words,
       MenuLook.small,
       height: 1.3,
-      color: GlassSurface.quiet(context, MenuLook.of(context).tone.secondary),
+      color: MenuLook.of(context).quiet,
     ),
   );
 }
