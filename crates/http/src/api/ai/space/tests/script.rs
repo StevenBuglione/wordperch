@@ -24,6 +24,7 @@ pub(in crate::api) enum Step {
     Say(Vec<&'static str>),
     Think(Vec<&'static str>),
     Private(&'static str),
+    OwnNotes,
     Held(&'static str, Value),
     Fill(Value),
     Hang,
@@ -111,6 +112,15 @@ impl Scripted {
         match step {
             Step::Nothing => String::new(),
             Step::Fill(form) => form.to_string(),
+            Step::OwnNotes => {
+                let off = r#"INSERT INTO ai_preference VALUES(?,1,'{"keepNotes":false}')"#;
+                let store = self.api.upgrade().unwrap().store().unwrap();
+                let reader = request.reader.clone();
+                store
+                    .write(|tx| tx.execute(off, [&reader]).map_err(wordperch_store::Error::from))
+                    .unwrap();
+                String::new()
+            }
             Step::Private(book) => {
                 let hide = "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES(?,?,1,1)";
                 let store = self.api.upgrade().unwrap().store().unwrap();

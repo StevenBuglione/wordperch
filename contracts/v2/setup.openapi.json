@@ -15418,6 +15418,11 @@
             "items": {"$ref": "#/components/schemas/AiModelChoice"},
             "description": "The models the reader starred in the chat's model menu (#241), in the order they starred them. Changed only by PUT .../ai/models/favorites; a Settings save keeps them.",
             "maxItems": 24
+          },
+          "keepNotes": {
+            "type": "boolean",
+            "description": "Turn what the reader marks, writes and asks into notes once they stop reading (#330). A save without it keeps the reader's choice.",
+            "default": true
           }
         }
       },
@@ -16809,7 +16814,11 @@
             "items": {"$ref": "#/components/schemas/NotebookBook"},
             "description": "A journal for each book with a page, highlight or note, newest first, up to 100."
           },
-          "worthKnowing": {"$ref": "#/components/schemas/NotebookInsight"}
+          "worthKnowing": {"$ref": "#/components/schemas/NotebookInsight"},
+          "resting": {
+            "type": "string",
+            "description": "Why notes that are waiting to be written aren't yet: daily after six times in a day, plan when the AI account is near its limit or refused. They are written later."
+          }
         }
       },
       "NotebookInsight": {
@@ -16819,7 +16828,11 @@
         "properties": {
           "text": {"type": "string"},
           "change": {"type": "string"},
-          "page": {"type": "string", "description": "The page it is about."}
+          "page": {"type": "string", "description": "The page it is about."},
+          "first": {
+            "type": "boolean",
+            "description": "These are the first notes WordPerch wrote for this reader, so the app says once who wrote them and where to turn it off."
+          }
         }
       },
       "NotebookPage": {

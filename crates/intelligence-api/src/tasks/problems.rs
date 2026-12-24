@@ -10,6 +10,8 @@ pub const NOTES_UNUSABLE: &str = "notebook_answer_unusable";
 pub const NOTES_CHANGED: &str = "notebook_changed";
 pub const NOTES_MOVED_BACK: &str = "notebook_reader_moved_back";
 pub const NOTES_FULL: &str = "notebook_full";
+pub const NOTES_WAITED: &str = "notebook_notes_waited";
+pub const NOTES_DAILY: &str = "notebook_daily_notes";
 
 pub const RETRYABLE: [&str; 15] = [
     NOTES_UNUSABLE,
@@ -31,7 +33,9 @@ pub const RETRYABLE: [&str; 15] = [
 
 pub const BUSY: [&str; 2] = ["local_provider_busy", "openrouter_free_busy"];
 
-const REFUSALS: [&str; 15] = [
+const REFUSALS: [&str; 17] = [
+    NOTES_WAITED,
+    NOTES_DAILY,
     "intelligence_limit_daily",
     "intelligence_limit_monthly",
     "intelligence_limit_spend",
@@ -230,6 +234,10 @@ pub fn words(code: &str) -> &'static str {
             "You went back in the book while these notes were being written, so nothing was added. Try again."
         }
         NOTES_FULL => "Your notebook is full. Delete a page you no longer need. Nothing was added.",
+        NOTES_WAITED => {
+            "You started a chat or a call, so these notes wait until later. Nothing was added yet, and nothing is lost."
+        }
+        NOTES_DAILY => "WordPerch has written notes six times today. The rest wait until tomorrow. Nothing is lost.",
         "intelligence_conflict" => "Your reading place or AI settings changed. Start this again.",
         "ai_provider_not_found" => "Your server doesn't offer this AI account any more. Choose another in Settings.",
         "ai_thread_busy" => "This chat is still answering. Wait for it to finish, or stop it.",

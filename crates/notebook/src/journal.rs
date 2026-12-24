@@ -21,6 +21,7 @@ pub(crate) fn home<P: Ports<Sqlite>>(db: &Connection, reader: &str, now: i64) ->
         recent: read::listed(db, reader, &Only::default(), RECENT)?.pages,
         books: books::<P>(db, reader)?,
         worth_knowing: worth_knowing(db, reader, now)?,
+        resting: None,
     })
 }
 
@@ -61,7 +62,9 @@ fn books<P: Ports<Sqlite>>(db: &Connection, reader: &str) -> Result<Vec<Notebook
 
 fn worth_knowing(db: &Connection, reader: &str, now: i64) -> Result<Option<NotebookInsight>> {
     let mut statement = db.prepare_cached(
-        "SELECT c.notice, c.id, p.id FROM notebook_change c JOIN notebook_change_page t ON t.change_id=c.id
+        "SELECT c.notice, c.id, p.id, c.origin='tidy' AND NOT EXISTS (SELECT 1 FROM notebook_change e
+            WHERE e.principal_id=c.principal_id AND e.origin='tidy' AND e.id<>c.id AND e.created_at<=c.created_at)
+         FROM notebook_change c JOIN notebook_change_page t ON t.change_id=c.id
          JOIN notebook_page p ON p.id=t.page_id
          WHERE c.principal_id=?1 AND c.notice IS NOT NULL AND c.undone_at IS NULL AND c.created_at>?2
             AND p.deleted_at IS NULL ORDER BY c.created_at DESC, c.id, t.position LIMIT 1",
@@ -71,6 +74,7 @@ fn worth_knowing(db: &Connection, reader: &str, now: i64) -> Result<Option<Noteb
             text: r.get(0)?,
             change: r.get(1)?,
             page: r.get(2)?,
+            first: r.get(3)?,
         })
     })?;
     Ok(found.next().transpose()?)

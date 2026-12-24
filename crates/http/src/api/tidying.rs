@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::future::Future;
 use std::pin::Pin;
@@ -7,11 +8,15 @@ use std::time::Duration;
 use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
 use wordperch_intelligence_api::assistant::models::{Form, ModelsCalls as _, TIDY};
+use wordperch_intelligence_api::preferences::PreferencesCalls as _;
 use wordperch_intelligence_api::spaces::SpacesCalls as _;
 use wordperch_intelligence_api::tasks::model::{Status, StepKind, Task, TaskKind};
-use wordperch_intelligence_api::tasks::problems::{NOTES_CHANGED, NOTES_FULL, NOTES_MOVED_BACK, NOTES_UNUSABLE};
+use wordperch_intelligence_api::tasks::problems::{
+    NOTES_CHANGED, NOTES_DAILY, NOTES_FULL, NOTES_MOVED_BACK, NOTES_UNUSABLE, NOTES_WAITED,
+};
 use wordperch_intelligence_api::tasks::store::{Handle as _, Start, Tasks as _};
 use wordperch_intelligence_api::threads::Threads as _;
+use wordperch_intelligence_api::usage::{Resting, UsageCalls as _};
 use wordperch_jobs_api::{Queue as _, Run, Share, Submission};
 use wordperch_notebook_api::{Notebook as _, Packet, Place, Tidied};
 use wordperch_providers_api::task::Written;
@@ -24,6 +29,10 @@ use super::ai::space::{ai_on, settle};
 use super::{Api, running};
 use crate::hosts::{Choice, Handle};
 use crate::{Ports, Services};
+
+mod turns;
+
+pub(super) use turns::{Turns, step_aside};
 
 pub(super) const KIND: &str = wordperch_jobs_api::kinds::NOTEBOOK_TIDY.id;
 const TITLE: &str = "Tidy notes";
@@ -80,19 +89,69 @@ async fn claimed<S: Services>(api: &Arc<Api<S>>, now: i64) -> Result<Option<Run>
         .await
 }
 
-fn resting<S: Services>(db: &Connection, now: i64) -> Result<Vec<Stopped>> {
+fn keeps_notes<S: Services>(db: &Connection, reader: &str) -> Result<bool> {
+    Ok(S::AiPreferences::read(db, reader)?.settings.keeps_notes())
+}
+
+fn stopped<S: Services>(db: &Connection, now: i64) -> Result<Vec<Stopped>> {
     S::ReadingPosition::stopped(db, now - LATEST, now - QUIET)
 }
 
+fn waits<S: Services>(db: &Connection, reader: &str, now: i64) -> Result<bool> {
+    Ok(S::AiUsage::answering(db, reader)? || S::AiUsage::resting::<Ports<S>>(db, reader, now)?.is_some())
+}
+
+fn held_back<S: Services>(db: &Connection, reader: &str, now: i64) -> Result<Option<&'static str>> {
+    if S::AiUsage::answering(db, reader)? {
+        return Ok(Some(NOTES_WAITED));
+    }
+    let resting = S::AiUsage::resting::<Ports<S>>(db, reader, now)?;
+    Ok((resting == Some(Resting::Daily)).then_some(NOTES_DAILY))
+}
+
+pub(super) fn why_resting<S: Services>(db: &Connection, reader: &str, now: i64) -> Result<Option<&'static str>> {
+    if !keeps_notes::<S>(db, reader)? {
+        return Ok(None);
+    }
+    let Some(resting) = S::AiUsage::resting::<Ports<S>>(db, reader, now)? else {
+        return Ok(None);
+    };
+    for left in S::ReadingPosition::stopped(db, now - LATEST, now)? {
+        if left.reader == reader
+            && ai_on::<S>(db, reader, &left.book)?
+            && !S::Notebook::new_scraps::<Ports<S>>(db, reader, &left.book, now * 1_000)?.is_empty()
+        {
+            return Ok(Some(match resting {
+                Resting::Daily => "daily",
+                Resting::Plan => "plan",
+            }));
+        }
+    }
+    Ok(None)
+}
+
+fn wanted<S: Services>(db: &Connection, stopped: &Stopped, subject: &str, at: i64, now: i64) -> Result<bool> {
+    if S::Jobs::wants(db, KIND, subject, now - at, now)? {
+        return Ok(true);
+    }
+    let set_aside = S::AiUsage::set_aside(db, &stopped.reader, &stopped.book)?;
+    Ok(set_aside.is_some_and(|ended| ended <= now - QUIET) && S::Jobs::open_state(db, KIND, subject)?.is_none())
+}
+
 fn offer<S: Services>(store: &Store, now: i64) -> Result<()> {
-    for stopped in store.read(|db| resting::<S>(db, now))? {
+    let mut offered = HashSet::new();
+    for stopped in store.read(|db| stopped::<S>(db, now))? {
+        if offered.contains(&stopped.reader) || store.read(|db| waits::<S>(db, &stopped.reader, now))? {
+            continue;
+        }
         let Some(at) = left_something::<S>(store, &stopped, now)? else {
             continue;
         };
         let subject = format!("{}/{}", stopped.reader, stopped.book);
         let id = wordperch_store::uuid()?;
-        store.write(|tx| {
-            if S::Jobs::wants(tx, KIND, &subject, now - at, now)? {
+        let submitted = store.write(|tx| {
+            let wanted = wanted::<S>(tx, &stopped, &subject, at, now)?;
+            if wanted {
                 let job = Submission {
                     id: &id,
                     kind: KIND,
@@ -102,15 +161,18 @@ fn offer<S: Services>(store: &Store, now: i64) -> Result<()> {
                 };
                 S::Jobs::submit(tx, job, now)?;
             }
-            Ok::<(), Error>(())
+            Ok::<_, Error>(wanted)
         })?;
+        if submitted {
+            offered.insert(stopped.reader);
+        }
     }
     Ok(())
 }
 
 fn left_something<S: Services>(store: &Store, stopped: &Stopped, now: i64) -> Result<Option<i64>> {
     let Stopped { reader, book, at } = stopped;
-    if !store.read(|db| ai_on::<S>(db, reader, book))? {
+    if !store.read(|db| Ok::<_, Error>(ai_on::<S>(db, reader, book)? && keeps_notes::<S>(db, reader)?))? {
         return Ok(None);
     }
     settle::<S>(store, reader, book, None)?;
@@ -120,7 +182,7 @@ fn left_something<S: Services>(store: &Store, stopped: &Stopped, now: i64) -> Re
 }
 
 fn prepared<S: Services>(store: &Store, reader: &str, book: &str, now: i64) -> Result<Option<Packet>> {
-    let resting = store.read(|db| resting::<S>(db, now))?;
+    let resting = store.read(|db| stopped::<S>(db, now))?;
     let stopped = resting
         .iter()
         .find(|stopped| stopped.reader == reader && stopped.book == book);
@@ -180,18 +242,30 @@ async fn tidied<S: Services>(api: &Arc<Api<S>>, run: &Run, now: i64) -> Result<(
     let Some((reader, book)) = run.subject.split_once('/') else {
         return Ok(());
     };
-    let _alone = api.tidying.lock().await;
+    let _alone = api.tidying.alone.lock().await;
     let (user, about) = (reader.to_owned(), book.to_owned());
     let ended = async {
         let packet = api.db(move |store| prepared::<S>(store, &user, &about, now)).await?;
-        let Some(packet) = packet else {
+        let Some(mut packet) = packet else {
             return Ok(());
         };
         let threads = api.threads()?;
-        let earlier = threads.tasks().get(reader, &packet.operation)?;
-        if earlier.is_some_and(|task| task.sent.is_some() || !task.status.ended()) {
-            return Ok(());
+        while let Some(task) = threads.tasks().get(reader, &packet.operation)? {
+            if !task.status.ended() {
+                return Ok(());
+            }
+            if task.sent.is_none() {
+                break;
+            }
+            if !task.problem.as_deref().is_some_and(S::AiUsage::postponed) {
+                return Ok(());
+            }
+            packet.operation = next_try(&packet.operation);
         }
+        let user = reader.to_owned();
+        let held = api
+            .db(move |store| store.read(|db| held_back::<S>(db, &user, now)))
+            .await?;
         let Some(choice) = chosen(api, reader, &packet.book).await? else {
             return Ok(());
         };
@@ -202,7 +276,12 @@ async fn tidied<S: Services>(api: &Arc<Api<S>>, run: &Run, now: i64) -> Result<(
             choice: &choice,
             now,
         };
-        let work = filed(api, &handle, Some(run), reader, filing);
+        let work = async {
+            match held {
+                Some(why) => Err(Error::Failure(why)),
+                None => filed(api, &handle, Some(run), reader, filing).await,
+            }
+        };
         threads.tasks().run(&handle, work).await
     };
     match ended.await {
@@ -282,7 +361,14 @@ async fn tried_again<S: Services>(
     book: &str,
     operation: String,
 ) -> Result<()> {
-    let _alone = api.tidying.lock().await;
+    let _alone = api.tidying.alone.lock().await;
+    let user = reader.to_owned();
+    let held = api
+        .db(move |store| store.read(|db| held_back::<S>(db, &user, now())))
+        .await?;
+    if let Some(why) = held {
+        return Err(Error::Failure(why));
+    }
     handle.running(StepKind::CheckingNotes, "Reading your notes", None);
     let (user, about, at) = (reader.to_owned(), book.to_owned(), now());
     let packet = api
@@ -322,7 +408,7 @@ async fn filed<S: Services>(
     filing: Filing<'_, S>,
 ) -> Result<()> {
     let Filing { packet, choice, now } = filing;
-    let answer = asked(api, handle, reader, &packet, choice).await?;
+    let answer = turns::unless_asked(api, reader, asked(api, handle, reader, &packet, choice)).await?;
     let judged = S::Notebook::judged(&packet, &answer).map_err(|code| {
         tracing::info!(code, "The model's notes could not be used");
         Error::Failure(NOTES_UNUSABLE)
@@ -330,6 +416,10 @@ async fn filed<S: Services>(
     let Some(tidying) = judged else {
         return Ok(());
     };
+    if !tidying.dropped.is_empty() {
+        let (count, codes) = (tidying.dropped.len(), tidying.dropped.join(" "));
+        tracing::info!(count, codes, "Some of the model's notes were left out");
+    }
     let (user, run) = (reader.to_owned(), run.cloned());
     let done = api
         .db(move |store| {
@@ -341,6 +431,9 @@ async fn filed<S: Services>(
                 }
                 if !ai_on::<S>(tx, &user, &packet.book)? {
                     return Ok(Tidied::Refused(PRIVATE));
+                }
+                if run.is_some() && !keeps_notes::<S>(tx, &user)? {
+                    return Ok(Tidied::Refused(NOTES_CHANGED));
                 }
                 let tidied = S::Notebook::tidy::<Ports<S>>(tx, &user, &packet, &tidying, now * 1_000)?;
                 if let Some(run) = &run {
