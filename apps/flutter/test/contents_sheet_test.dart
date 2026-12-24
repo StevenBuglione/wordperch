@@ -410,4 +410,17 @@ void main() {
       many: 14,
     );
   });
+
+  testWidgets('A screen reader hears only the part that shows', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _read(tester, (read) async {
+      final quote = RegExp(RegExp.escape(_tide));
+      await read.contents();
+      expect(find.semantics.byLabel(quote), findsNothing);
+      await read.tour.tap('Highlights');
+      expect(find.semantics.byLabel(quote), findsOne);
+      expect(find.semantics.byLabel(RegExp('Current chapter')), findsNothing);
+    });
+    handle.dispose();
+  });
 }

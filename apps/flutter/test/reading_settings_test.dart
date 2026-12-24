@@ -115,6 +115,44 @@ void main() {
     values['reader.layout@odd'] = 'pages';
     expect((await open('odd')).turn, PageTurn.slide);
   });
+  test('a phone uses Slide until its reader chooses Scroll', () async {
+    Future<ReadingSettings> open(Map<String, String> saved) =>
+        ReadingSettings.open(
+          'book',
+          read: (keys) async => {for (final k in keys) k: ?saved[k]},
+          write: (delta) async => delta.forEach(
+            (k, v) => v == null ? saved.remove(k) : saved[k] = v,
+          ),
+        );
+    Future<PageTurn> phone(Map<String, String> saved) async =>
+        (await open(saved)).turnOn(phone: true);
+
+    const savedBefore = {
+      'welcomed': '1',
+      'mode': 'DARK',
+      'reader.theme@book': 'sepia',
+      'reader.textScale@book': '1.20',
+      'reader.margins': '24',
+    };
+    expect(await phone({}), PageTurn.slide);
+    expect(await phone({...savedBefore}), PageTurn.slide);
+    expect((await open({...savedBefore})).turn, PageTurn.scroll);
+    for (final key in ['reader.layout', 'reader.layout@book']) {
+      expect(await phone({...savedBefore, key: 'scroll'}), PageTurn.scroll);
+      expect(await phone({...savedBefore, key: 'pages'}), PageTurn.slide);
+    }
+
+    final updated = {...savedBefore}, older = {...savedBefore};
+    final look = await open(updated)
+      ..set('textScale', '1.30');
+    await look.flush();
+    expect(updated.keys, isNot(contains(startsWith('reader.layout'))));
+    expect(await phone(updated), PageTurn.slide);
+    look.chooseTurn(PageTurn.scroll);
+    await look.flush();
+    expect(await phone(updated), PageTurn.scroll);
+    expect(older, savedBefore);
+  });
   test(
     'private browsing and damaged preferences do not block reading',
     () async {

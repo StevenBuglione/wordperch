@@ -116,7 +116,7 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
   );
 
   Widget _page(BuildContext context) {
-    final r = widget.r, flowing = !r.look.paged;
+    final r = widget.r, flowing = !pagesTurn(context, r.look);
     final page = GestureDetector(
       excludeFromSemantics: true,
       behavior: HitTestBehavior.opaque,

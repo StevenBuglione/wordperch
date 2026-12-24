@@ -276,7 +276,17 @@ class ContentsEmpty extends StatelessWidget {
           gap(14),
           text(title, 20, bold: true, tracking: -.45, align: TextAlign.center),
           gap(6),
-          text(hint, 15, color: tone.secondary, align: TextAlign.center),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.textScalerOf(context).scale(250),
+            ),
+            child: text(
+              hint,
+              15,
+              color: tone.secondary,
+              align: TextAlign.center,
+            ),
+          ),
         ],
       ),
     );

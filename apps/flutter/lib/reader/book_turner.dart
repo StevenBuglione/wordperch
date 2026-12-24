@@ -10,6 +10,7 @@ import 'display_options.dart';
 import 'i18n/language.dart';
 import 'kept_place.dart';
 import 'page_layout.dart';
+import 'page_room.dart';
 import 'page_taps.dart';
 import 'page_text.dart';
 import 'page_turner.dart';
@@ -270,7 +271,7 @@ class BookTurnerState extends State<BookTurner> {
               beside: _beside,
               more: _more,
               commit: _commit,
-              style: r.look.turn,
+              style: pageTurnOf(context, r.look),
               paper: PageTone.of(r).palette(context).background,
               enabled: widget.enabled,
               mirrored: mirrored,

@@ -340,7 +340,7 @@ class PageControls extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTapUp: (e) {
               final x = e.globalPosition.dx / d.w;
-              if (r.look.paged && (x < .22 || x > .78)) {
+              if (pagesTurn(context, r.look) && (x < .22 || x > .78)) {
                 r.turnPage?.call(x > .78);
               } else {
                 reveal();
@@ -407,7 +407,7 @@ class PageControls extends StatelessWidget {
                           ),
                         ),
                 ),
-                if (d.readerChrome && r.look.paged)
+                if (d.readerChrome && pagesTurn(context, r.look))
                   PageSwipe(
                     width: d.w,
                     turn: (next) {
