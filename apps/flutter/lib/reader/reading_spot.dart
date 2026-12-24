@@ -21,7 +21,7 @@ class ReadingSpot {
   final ReadyChapter? ready;
 
   factory ReadingSpot.saved(CatalogBook book, ReadingSession r) {
-    final fraction = r.bookFraction;
+    final fraction = r.placeFraction, place = r.place;
     return ReadingSpot(
       book,
       r.focus
@@ -29,7 +29,7 @@ class ReadingSpot {
           : r.listening
           ? ReadingWay.listen
           : ReadingWay.page,
-      r.section + 1,
+      place.chapter + 1,
       fraction == null ? book.percent : readPercent(fraction),
       wpm: r.focus ? r.wpm : null,
       ready:
@@ -37,12 +37,13 @@ class ReadingSpot {
               book.loan == null &&
               !r.original &&
               !r.listening &&
+              place.chapter == r.section &&
               r.text.isNotEmpty
           ? ReadyChapter(
               bookId: book.id,
               edition: r.edition,
               href: r.href,
-              offset: r.offset,
+              offset: place.offset,
               source: r.text,
               look: r.look,
               sections: r.sections,

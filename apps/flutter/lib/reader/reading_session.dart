@@ -14,6 +14,7 @@ import '../data/reader_fonts.dart';
 import '../data/reader_lookup.dart';
 import '../data/reading_journal.dart';
 import '../data/reading_settings.dart';
+import '../domain/catch_up.dart';
 import '../domain/focus_line.dart';
 import '../domain/focus_turn.dart';
 import '../domain/note_facts.dart';
@@ -37,6 +38,7 @@ import 'ready_chapter.dart';
 class ReadingSession extends ChangeNotifier {
   ReadingSession._(this.editions, this.edition, this.journal, this.look) {
     _refreshLook();
+    addListener(_follow);
   }
   factory ReadingSession.still(Api api, String reader, ReadyChapter chapter) {
     final edition = chapter.edition;
@@ -141,6 +143,48 @@ class ReadingSession extends ChangeNotifier {
       markup: _marks,
       placed: journal.saved != null,
     );
+  }
+
+  KeptSpot? _kept;
+  bool get lookingBack => _kept?.held ?? false;
+  BookSpot get place => switch (_kept) {
+    final spot? when spot.held => spot.kept,
+    _ => (chapter: section, offset: offset),
+  };
+  double? get placeFraction {
+    final at = place;
+    return _fractionAt(edition.chapters[at.chapter], at.offset);
+  }
+
+  void _follow() {
+    final spot = _kept;
+    if (spot == null || _closed) return;
+    final now = spot.turnedTo((chapter: section, offset: offset));
+    _kept = now.held ? now : null;
+  }
+
+  void lookBack() {
+    final stopped = offset;
+    final first = text.indexOf('\n\n');
+    final start = breakBefore(
+      text,
+      stopped,
+      heading: first > 0 && first < 120 ? first + 2 : 0,
+    );
+    if (start >= stopped || !validOffsets(text, start, start)) return;
+    _kept = KeptSpot.lookingBack(
+      kept: (chapter: section, offset: stopped),
+      from: (chapter: section, offset: start),
+    );
+    seek(start);
+  }
+
+  int get _readBefore {
+    var before = offset;
+    for (final chapter in edition.chapters.take(section)) {
+      before += edition.lengthOf(chapter) ?? 0;
+    }
+    return before;
   }
 
   int? _focusReturn;
@@ -338,10 +382,12 @@ class ReadingSession extends ChangeNotifier {
   );
   String get word => playback.word;
   bool get playing => playback.playing;
-  double? get bookFraction {
+  double? get bookFraction => _fractionAt(href, offset);
+
+  double? _fractionAt(String at, int offset) {
     var before = 0, total = 0;
     for (final chapter in edition.chapters) {
-      if (chapter == href) before = total;
+      if (chapter == at) before = total;
       final length = edition.lengthOf(chapter);
       if (length == null) return null;
       total += length;
@@ -464,6 +510,12 @@ class ReadingSession extends ChangeNotifier {
       } else {
         await r.load(section, offset);
       }
+      if (target == null &&
+          !r.original &&
+          book != null &&
+          _returns(book, place, r._readBefore)) {
+        r.lookBack();
+      }
       r.changed = false;
       if (target == null && !r.original) {
         r.focus = r.look.way == ReadingWay.focus;
@@ -488,6 +540,22 @@ class ReadingSession extends ChangeNotifier {
       r.dispose();
       rethrow;
     }
+  }
+
+  static const _lettersAMinute = 1000;
+
+  static bool _returns(CatalogBook book, Checkpoint? place, int before) {
+    final at = place?.at;
+    if (at == null || book.loan != null) return false;
+    final saved = DateTime.fromMillisecondsSinceEpoch(at * 1000);
+    return ReturnToBook(
+          away: DateTime.now().difference(saved),
+          read: Duration(minutes: before ~/ _lettersAMinute),
+          opening: book.percent >= 100 || book.status == 'finished'
+              ? BookOpening.finished
+              : BookOpening.resumed,
+        ).size !=
+        CatchUpSize.nothing;
   }
 
   BookPages? _numbered;
@@ -745,7 +813,8 @@ class ReadingSession extends ChangeNotifier {
   }
 
   Future<bool> save() async {
-    if (!changed) return true;
+    _follow();
+    if (!changed || lookingBack) return true;
     final place = (href: href, offset: offset);
     final storage = downloads;
     bool ok;
