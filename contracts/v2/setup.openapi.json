@@ -1289,6 +1289,27 @@
         "x-wordperch-display": "displayMarkBook"
       }
     },
+    "/api/v2/me/books/{id}/cover": {
+      "put": {
+        "operationId": "readerChooseCover",
+        "description": "Shows the library's own cover to this reader, on all their devices, although the server's check would replace it. False goes back to the drawn cover. The file is never changed.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CoverChoice"}}}
+        },
+        "responses": {
+          "204": {"description": "The choice is kept; the next reply of every list says so"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/books/{id}/start-over": {
       "post": {
         "operationId": "readerStartOver",
@@ -4041,8 +4062,12 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "\"shelf\", with shelf, is the shelf's own order, and the default then.",
-            "schema": {"type": "string", "enum": ["added", "title", "author", "shelf"], "default": "added"}
+            "description": "\"shelf\", with shelf, is the shelf's own order, and the default then. \"opened\" puts the last opened first, \"length\" the shortest first and books without a length last.",
+            "schema": {
+              "type": "string",
+              "enum": ["added", "title", "author", "shelf", "opened", "length"],
+              "default": "added"
+            }
           },
           {
             "name": "shelf",
@@ -4053,8 +4078,26 @@
           {
             "name": "wpm",
             "in": "query",
-            "description": "The device's reading speed, for a smart shelf's length rules.",
+            "description": "The device's reading speed, for minMinutes, maxMinutes and a smart shelf's length rules.",
             "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "description": "Only books of this genre, named as /genres does. Upper and lower case don't matter.",
+            "schema": {"type": "string", "minLength": 1, "maxLength": 100}
+          },
+          {
+            "name": "minMinutes",
+            "in": "query",
+            "description": "Only books that take at least this long to read at wpm, or at 250 words a minute without it. A book without a word count never matches.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 600000}
+          },
+          {
+            "name": "maxMinutes",
+            "in": "query",
+            "description": "Only books that take at most this long to read at wpm, or at 250 words a minute without it. A book without a word count never matches.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 600000}
           }
         ],
         "responses": {
@@ -4068,6 +4111,30 @@
           "409": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/genres": {
+      "get": {
+        "operationId": "displayGenres",
+        "parameters": [
+          {
+            "name": "covers",
+            "in": "query",
+            "description": "How many books to send with each entry for its covers. Without it none are sent.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 3}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The genres of the books this reader may open, most books first",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Genres"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -6540,8 +6607,12 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "\"shelf\", with shelf, is the shelf's own order, and the default then.",
-            "schema": {"type": "string", "enum": ["added", "title", "author", "shelf"], "default": "added"}
+            "description": "\"shelf\", with shelf, is the shelf's own order, and the default then. \"opened\" puts the last opened first, \"length\" the shortest first and books without a length last.",
+            "schema": {
+              "type": "string",
+              "enum": ["added", "title", "author", "shelf", "opened", "length"],
+              "default": "added"
+            }
           },
           {
             "name": "shelf",
@@ -6552,8 +6623,26 @@
           {
             "name": "wpm",
             "in": "query",
-            "description": "The device's reading speed, for a smart shelf's length rules.",
+            "description": "The device's reading speed, for minMinutes, maxMinutes and a smart shelf's length rules.",
             "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "description": "Only books of this genre, named as /genres does. Upper and lower case don't matter.",
+            "schema": {"type": "string", "minLength": 1, "maxLength": 100}
+          },
+          {
+            "name": "minMinutes",
+            "in": "query",
+            "description": "Only books that take at least this long to read at wpm, or at 250 words a minute without it. A book without a word count never matches.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 600000}
+          },
+          {
+            "name": "maxMinutes",
+            "in": "query",
+            "description": "Only books that take at most this long to read at wpm, or at 250 words a minute without it. A book without a word count never matches.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 600000}
           }
         ],
         "responses": {
@@ -9281,6 +9370,31 @@
           "503": {"$ref": "#/components/responses/Error"}
         },
         "x-wordperch-display": "displayAuthorDetail"
+      }
+    },
+    "/api/v2/genres": {
+      "get": {
+        "operationId": "readerGenres",
+        "parameters": [
+          {
+            "name": "covers",
+            "in": "query",
+            "description": "How many books to send with each entry for its covers. Without it none are sent.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 3}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The genres of the books this reader may open, most books first",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Genres"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayGenres"
       }
     },
     "/api/v2/series": {
@@ -13759,6 +13873,17 @@
           }
         }
       },
+      "CoverChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["original"],
+        "properties": {
+          "original": {
+            "type": "boolean",
+            "description": "Whether this reader sees the library's own cover although the check would replace it"
+          }
+        }
+      },
       "CreateMetadataBatchRequest": {
         "type": "object",
         "required": ["operationId", "items"],
@@ -14523,6 +14648,24 @@
         "type": "object",
         "required": ["family"],
         "properties": {"family": {"type": "string", "minLength": 1, "maxLength": 80}}
+      },
+      "Genre": {
+        "type": "object",
+        "required": ["name", "books"],
+        "properties": {
+          "name": {"type": "string"},
+          "books": {"type": "integer", "minimum": 1},
+          "covers": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/CoverBook"},
+            "description": "Up to three books, when asked for with covers: the one being read, then the next, then the rest in order."
+          }
+        }
+      },
+      "Genres": {
+        "type": "object",
+        "required": ["genres"],
+        "properties": {"genres": {"type": "array", "items": {"$ref": "#/components/schemas/Genre"}}}
       },
       "GoalsChange": {
         "type": "object",
