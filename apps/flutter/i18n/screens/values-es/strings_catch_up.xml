@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catch_up_ask">Ponme al día</string>
+    <string name="catch_up_about">Dónde estás, quién está en esta escena y qué sigue abierto</string>
+    <string name="catch_up_about_plain">Las últimas líneas que leíste y lo que resaltaste</string>
+    <string name="catch_up_open">Sigue abierto</string>
+    <string name="catch_up_present">En esta escena</string>
+    <string name="catch_up_ideas">Conviene tenerlo presente</string>
+    <string name="catch_up_path">Cómo llegaste hasta aquí</string>
+    <string name="catch_up_last_read">Las últimas líneas que leíste</string>
+    <string name="catch_up_marked">Resaltaste</string>
+    <string name="catch_up_noted">Escribiste</string>
+    <string name="catch_up_behind">Has leído</string>
+    <string name="catch_up_talk">Cuéntamelo hablando</string>
+    <string name="catch_up_try_first">Déjame intentarlo primero</string>
+    <string name="catch_up_read_on">Seguir leyendo</string>
+    <string name="catch_up_leaf">Antes de seguir leyendo</string>
+    <string name="catch_up_stopped">Lo dejaste en el capítulo %1$d</string>
+    <string name="catch_up_stopped_here">Lo dejaste aquí</string>
+    <string name="catch_up_year_ago">Hace más de un año</string>
+    <string-array name="catch_up_days_ago">
+        <item>Hace dos días</item>
+        <item>Hace tres días</item>
+        <item>Hace cuatro días</item>
+        <item>Hace cinco días</item>
+        <item>Hace seis días</item>
+        <item>Hace siete días</item>
+        <item>Hace ocho días</item>
+        <item>Hace nueve días</item>
+        <item>Hace diez días</item>
+        <item>Hace once días</item>
+        <item>Hace doce días</item>
+        <item>Hace trece días</item>
+    </string-array>
+    <string-array name="catch_up_weeks_ago">
+        <item>Hace dos semanas</item>
+        <item>Hace tres semanas</item>
+        <item>Hace cuatro semanas</item>
+        <item>Hace cinco semanas</item>
+        <item>Hace seis semanas</item>
+        <item>Hace siete semanas</item>
+        <item>Hace ocho semanas</item>
+    </string-array>
+    <string-array name="catch_up_months_ago">
+        <item>Hace dos meses</item>
+        <item>Hace tres meses</item>
+        <item>Hace cuatro meses</item>
+        <item>Hace cinco meses</item>
+        <item>Hace seis meses</item>
+        <item>Hace siete meses</item>
+        <item>Hace ocho meses</item>
+        <item>Hace nueve meses</item>
+        <item>Hace diez meses</item>
+        <item>Hace once meses</item>
+    </string-array>
+</resources>

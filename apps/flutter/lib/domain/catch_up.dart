@@ -94,10 +94,29 @@ int _sentence(String text, int from, int atLeast) {
   );
 }
 
+enum AwayUnit { days, weeks, months, years }
+
+({AwayUnit unit, int count}) awayFor(Duration away) => switch (away.inDays) {
+  < 14 => (unit: AwayUnit.days, count: away.inDays),
+  < 61 => (unit: AwayUnit.weeks, count: away.inDays ~/ 7),
+  < 365 => (
+    unit: AwayUnit.months,
+    count: (away.inDays / 30.4).round().clamp(2, 11),
+  ),
+  _ => (unit: AwayUnit.years, count: away.inDays ~/ 365),
+};
+
 class BookLine {
-  const BookLine(this.words, this.chapter, {this.lit = ''});
-  final String words, lit;
-  final int chapter;
+  const BookLine(
+    this.words,
+    this.chapter, {
+    this.href = '',
+    this.start = 0,
+    this.end = 0,
+  });
+  final String words, href;
+  final int? chapter;
+  final int start, end;
 }
 
 class CatchUpItem {
@@ -106,13 +125,20 @@ class CatchUpItem {
   final BookLine from;
 }
 
+class CatchUpNote {
+  const CatchUpNote(this.words, this.from);
+  final String words;
+  final BookLine from;
+}
+
+typedef NamedChapter = ({int number, String title});
+
 class CatchUp {
   const CatchUp({
-    required this.chapter,
-    required this.away,
-    required this.lastLines,
+    this.chapter,
+    this.lastLines,
     this.short = '',
-    this.now = '',
+    this.now,
     this.open = const [],
     this.present = const [],
     this.path = const [],
@@ -121,38 +147,21 @@ class CatchUp {
     this.chapters = const [],
     this.ideas = false,
   });
-  final int chapter;
-  final String away, short, now;
-  final BookLine lastLines;
+  final int? chapter;
+  final String short;
+  final CatchUpItem? now;
+  final BookLine? lastLines;
   final List<CatchUpItem> open, present, path;
-  final List<BookLine> marked, notes;
-  final List<String> chapters;
+  final List<BookLine> marked;
+  final List<CatchUpNote> notes;
+  final List<NamedChapter> chapters;
   final bool ideas;
 
-  bool get written => now.isNotEmpty;
-
-  CatchUp after(String away) => CatchUp(
-    chapter: chapter,
-    away: away,
-    lastLines: lastLines,
-    short: short,
-    now: now,
-    open: open,
-    present: present,
-    path: path,
-    marked: marked,
-    notes: notes,
-    chapters: chapters,
-    ideas: ideas,
-  );
-
-  CatchUp get plain => CatchUp(
-    chapter: chapter,
-    away: away,
-    lastLines: lastLines,
-    marked: marked,
-    notes: notes,
-    chapters: chapters,
-    ideas: ideas,
-  );
+  bool get written => now != null;
+  bool get empty =>
+      !written &&
+      lastLines == null &&
+      marked.isEmpty &&
+      notes.isEmpty &&
+      chapters.isEmpty;
 }
