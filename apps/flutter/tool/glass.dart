@@ -40,7 +40,26 @@ List<String> violations(String path, String text) => [
         '$path:${row + 1} uses $recipe',
 ];
 
+List<String> flips(String path, String text) => [
+  for (final (row, line) in text.split('\n').indexed)
+    if (line.contains('OPENGLES')) '$path:${row + 1} ${line.trim()}',
+];
+
 void main() {
+  final flipped = [
+    for (final file in Directory('shaders').listSync().whereType<File>())
+      if (file.path.endsWith('.frag'))
+        ...flips(file.path, file.readAsStringSync()),
+  ];
+  if (flipped.isNotEmpty) {
+    stderr.writeln(
+      'Flutter already turns the page over for OpenGL. A shader that does it '
+      'too shows the page upside down on some Android phones.\n'
+      '${flipped.join('\n')}',
+    );
+    exitCode = 1;
+    return;
+  }
   final found = <String>[];
   for (final file in Directory(
     'lib',
