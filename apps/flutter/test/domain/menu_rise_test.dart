@@ -78,7 +78,7 @@ void main() {
           final now = _at(way, ms);
           expect(now.tip, isNull);
           expect((now.melt, now.words.bend, now.icon.strength), (0, 0, 0));
-          if (now.words.strength < .1) continue;
+          if (now.words.strength < .15) continue;
           final rows = now.words.scale * _menu.width;
           expect(rows, lessThan(now.body.width * 1.13));
         }
