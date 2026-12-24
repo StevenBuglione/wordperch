@@ -85,6 +85,13 @@ names the longest result, in bytes, that the program passes on whole, from 4,096
 chapter over in pieces that fit, counted after JSON escaping, and `recap` keeps its excerpts short enough. For every
 program, a chapter with more pieces lists in `rest` where they start, so a model can ask for all of them in one step.
 
+### A program that speaks first
+
+Since plugin API 2.7 (`"apiMinor": 7`), `opens` says that a typed line sent right after the voice has started is answered
+aloud, before the reader has said anything. It needs a `conversation` and doesn't go with a `terminal`, which takes no
+typed line. WordPerch uses it to [open a call with a recap](voice-agents.md#a-conversation-with-a-purpose). Without it the
+reader speaks first.
+
 ### Showing what the program is thinking
 
 Since plugin API 2.3 (`"apiMinor": 3`), `task` and `conversation` may each say in `thinking` what the program shows of its

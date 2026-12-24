@@ -300,6 +300,7 @@ async fn silence_with_an_open_microphone_ends_the_conversation() {
         idle: 2,
         listen: 1,
         recheck: 10,
+        quiet: 10,
     };
     let mut device = began(world.live_with(endpoint(&server, Some(KEY)).await, limits)).await;
     device.say(json!({"type": "listen"})).await;

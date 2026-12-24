@@ -361,6 +361,7 @@ pub struct Voiced {
     pub voices: Vec<VoiceName>,
     pub terminal: Option<Terminal>,
     pub owner_only: Option<OwnerOnly>,
+    pub opens: bool,
     pub thinking: Thinking,
 }
 

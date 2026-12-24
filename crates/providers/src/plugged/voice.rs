@@ -137,6 +137,7 @@ impl PluggedProvider {
             abilities: Abilities {
                 voices: voice.voices.clone(),
                 tools: true,
+                opens: voice.opens,
                 thinking: voice.thinking,
                 speaks_last: voice.terminal.is_some(),
                 ..Abilities::default()

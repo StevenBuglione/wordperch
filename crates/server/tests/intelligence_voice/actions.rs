@@ -20,14 +20,21 @@ use wordperch_testkit::voice::{KEY, VoiceServer};
 struct Scripted {
     about: About,
     abilities: Abilities,
-    lines: std::sync::Mutex<Option<mpsc::UnboundedReceiver<Output>>>,
+    lines: std::sync::Mutex<Option<Lines>>,
+}
+
+pub(crate) struct Script {
+    pub(crate) agent: mpsc::UnboundedSender<Output>,
+    pub(crate) said: mpsc::UnboundedReceiver<Input>,
+    pub(crate) voice: Arc<dyn VoiceAgent>,
 }
 
 #[derive(Debug)]
-struct Lines(mpsc::UnboundedReceiver<Output>);
+struct Lines(mpsc::UnboundedReceiver<Output>, mpsc::UnboundedSender<Input>);
 
 impl Talking for Lines {
-    fn say(&mut self, _: Input) -> Pending<'_, ()> {
+    fn say(&mut self, input: Input) -> Pending<'_, ()> {
+        drop(self.1.send(input));
         Box::pin(async {})
     }
 
@@ -56,7 +63,7 @@ impl VoiceAgent for Scripted {
     fn open<'a>(&'a self, _: &'a str, _: Conversation, _: Option<Behind>) -> Pending<'a, Opened> {
         let lines = self.lines.lock().unwrap().take().unwrap();
         Box::pin(async move {
-            let talking: Box<dyn Talking> = Box::new(Lines(lines));
+            let talking: Box<dyn Talking> = Box::new(lines);
             Ok(talking)
         })
     }
@@ -83,7 +90,17 @@ fn every() -> Vec<String> {
 }
 
 fn scripted(hands_off: bool) -> (mpsc::UnboundedSender<Output>, Arc<dyn VoiceAgent>) {
+    let script = script(Abilities {
+        actions: if hands_off { Vec::new() } else { every() },
+        hands_off,
+        ..Abilities::default()
+    });
+    (script.agent, script.voice)
+}
+
+pub(crate) fn script(abilities: Abilities) -> Script {
     let (agent, lines) = mpsc::unbounded_channel();
+    let (say, said) = mpsc::unbounded_channel();
     let named = |name: &str| name.to_owned();
     let about = About {
         id: named("scripted"),
@@ -102,17 +119,16 @@ fn scripted(hands_off: bool) -> (mpsc::UnboundedSender<Output>, Arc<dyn VoiceAge
         sign_in: None,
         codes: Codes::default(),
     };
-    let abilities = Abilities {
-        actions: if hands_off { Vec::new() } else { every() },
-        hands_off,
-        ..Abilities::default()
-    };
     let voice = Scripted {
         about,
         abilities,
-        lines: std::sync::Mutex::new(Some(lines)),
+        lines: std::sync::Mutex::new(Some(Lines(lines, say))),
     };
-    (agent, Arc::new(voice))
+    Script {
+        agent,
+        said,
+        voice: Arc::new(voice),
+    }
 }
 
 impl Session {

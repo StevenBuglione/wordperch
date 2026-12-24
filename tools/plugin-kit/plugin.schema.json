@@ -37,7 +37,7 @@
       "type": "integer",
       "minimum": 0,
       "default": 0,
-      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 6."
+      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 7."
     },
     "description": {
       "type": "string",
@@ -1435,6 +1435,11 @@
           "maximum": 1000000,
           "description": "The longest tool result, in bytes, that the program passes to its model whole. WordPerch hands over long texts in pieces that fit. Needs apiMinor 6."
         },
+        "opens": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether harness.conversation can speak first. WordPerch then sends one text input right after the talk has started, which the reader didn't type, and the program answers it aloud. Not with harness.terminal. Needs apiMinor 7."
+        },
         "ownerOnly": {
           "type": "object",
           "description": "Limits harness.conversation to the server's owner, with the owner's own account. It is off until the owner reads the points, agrees and turns it on.",
@@ -1562,6 +1567,11 @@
           "type": "boolean",
           "default": false,
           "description": "Whether it answers typed questions."
+        },
+        "opens": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the voice can speak first. WordPerch then sends one text input right after the talk has started, which the reader didn't type, and the voice answers it aloud. Needs typed and apiMinor 7."
         },
         "interrupts": {
           "type": "boolean",

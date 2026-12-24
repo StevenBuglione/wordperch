@@ -118,6 +118,9 @@ pub trait Agent {
     fn thinks(&self) -> bool {
         false
     }
+    fn opens(&self) -> bool {
+        false
+    }
 }
 
 const fn answered(event: &Event) -> bool {
@@ -256,6 +259,30 @@ pub async fn a_typed_line_is_answered_like_speech_and_each_answer_has_its_own_nu
     let (first, second) = (answers(&first), answers(&second));
     assert_eq!((first.len(), second.len()), (1, 1));
     assert!(first < second, "answers are numbered in order: {first:?}, {second:?}");
+}
+
+pub async fn an_agent_that_opens_speaks_first_and_can_be_talked_over(agent: &impl Agent) {
+    if !agent.opens() {
+        return;
+    }
+    let mut talk = agent.open(&[]).await;
+    talk.text(LONG).await;
+    let opening = until(&mut talk, sounded).await;
+    let begun = answers(&opening);
+    assert_eq!(
+        begun.len(),
+        1,
+        "it speaks before the reader has said a word: {opening:?}"
+    );
+    talk.audio(speech(WORDS, true)).await;
+    let mut events = Vec::new();
+    while answers(&events).is_subset(&begun) || !events.last().is_some_and(answered) {
+        events.extend(until(&mut talk, |_| true).await);
+    }
+    let asked = turns(&events)
+        .iter()
+        .any(|(_, line, last)| *last && line.trim() == WORDS);
+    assert!(asked, "a question over the opening is heard: {events:?}");
 }
 
 pub async fn ending_ends_once_and_nothing_arrives_after(agent: &impl Agent) {
@@ -432,6 +459,7 @@ macro_rules! voice_agent_checks {
             a_finished_turn_is_heard_whole_then_answered_in_words_and_sound,
             an_unfinished_turn_is_never_answered,
             a_typed_line_is_answered_like_speech_and_each_answer_has_its_own_number,
+            an_agent_that_opens_speaks_first_and_can_be_talked_over,
             ending_ends_once_and_nothing_arrives_after,
             a_stopped_answer_never_comes_back,
             talking_over_an_answer_begins_a_new_turn_before_its_own_answer,

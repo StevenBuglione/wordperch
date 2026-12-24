@@ -120,11 +120,13 @@ impl CodexProvider {
         let thinking = harness
             .as_ref()
             .map(|harness| harness.thinking(OperationKind::Conversation));
+        let opens = harness.as_ref().is_some_and(|harness| harness.spec.opens);
         let voices = harness.map(|harness| harness.spec.voices.clone());
         CodexVoice {
             provider: self.clone(),
             abilities: Abilities {
                 typed: true,
+                opens,
                 interrupts: true,
                 functions: false,
                 hands_off: true,
