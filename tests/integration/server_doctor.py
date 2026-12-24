@@ -19,8 +19,9 @@ def diagnose(machine, wp, fix=False):
 
 
 def problems(checkup):
+    # clock.wasm is this test's own file and no plugin. Doctor says so once the server has looked at it.
     return {found["problem"]["code"]: found for found in checkup["findings"]
-            if found["problem"] and found["condition"] != "fixed"}
+            if found["problem"] and found["condition"] != "fixed" and not found["message"].startswith("clock.wasm")}
 
 
 def crashed(machine):
@@ -52,7 +53,8 @@ def starts_with_computer(machine, wp, usual):
         assert problem["needsPerson"], problem
         machine.run(problem["fix"].replace("sudo ", "").replace("$USER", "ada") + " && sync", user="root")
         print(f"{machine.system}: doctor handed starting with the computer to an administrator", flush=True)
-    assert set(problems(diagnose(machine, wp, fix=True))) == usual
+    left = problems(diagnose(machine, wp, fix=True))
+    assert set(left) == usual, left
 
 
 def another_port(machine, wp, usual):
