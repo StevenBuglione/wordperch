@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/access.dart' show serverPlace;
 import '../../data/api/models.g.dart';
 import '../../data/server_address.dart';
+import '../../domain/address_lines.dart';
 import '../i18n/language.dart';
 import '../intelligence/sign_in.dart' show openProvider;
 import '../password_field.dart' show PhoneGlyphButton;
@@ -148,7 +149,7 @@ class _SecureAddressState extends State<SecureAddress>
       PhoneGroup(
         [
           PhoneRow(
-            serverPlace(Uri.parse(address)),
+            breakable(serverPlace(Uri.parse(address))),
             trailing: PhoneGlyphButton(
               context.words.addressCopy,
               Icons.content_copy,

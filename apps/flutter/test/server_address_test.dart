@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/domain/address_lines.dart';
 
 import 'support/address_pages.dart';
 import 'support/phone_tour.dart';
@@ -74,7 +76,7 @@ void main() {
 
       server.state = addressReady();
       await tour.settle(20);
-      expect(find.text(samplePlace), findsOneWidget);
+      expect(find.text(breakable(samplePlace)), findsOneWidget);
       final looks = server.looks;
       await tour.settle(60);
       expect(server.looks, looks);
@@ -123,10 +125,58 @@ void main() {
       'ownAddress': 'https://books.example.com',
     });
     await _on(tester, server, (tour) async {
-      expect(find.text('books.example.com'), findsOneWidget);
+      expect(find.text(breakable('books.example.com')), findsOneWidget);
       for (final word in ['Family too', 'Make a secure address', 'Turn off']) {
         expect(find.text(word), findsNothing);
       }
+    });
+  });
+
+  testWidgets('a long address breaks after a mark and is copied whole', (
+    tester,
+  ) async {
+    await _on(tester, FakeAddress(addressReady()), (tour) async {
+      final copied = <Object?>[];
+      final messages = tester.binding.defaultBinaryMessenger;
+      messages.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text']);
+        }
+        return null;
+      });
+      addTearDown(
+        () => messages.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      final shown = breakable(samplePlace);
+      final drawn = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.text(shown),
+          matching: find.byType(RichText),
+          matchRoot: true,
+        ),
+      );
+      double? line;
+      var lines = 1, before = '';
+      for (final (index, letter) in shown.split('').indexed) {
+        if (letter == lineBreak) continue;
+        final top = drawn
+            .getBoxesForSelection(
+              TextSelection(baseOffset: index, extentOffset: index + 1),
+            )
+            .first
+            .top;
+        if (line != null && top > line + 4) {
+          lines++;
+          expect(before, anyOf('.', '-'));
+        }
+        line = top;
+        before = letter;
+      }
+      expect(lines, greaterThan(1));
+
+      await tour.tap('Copy the address');
+      expect(copied, [sampleOrigin]);
     });
   });
 
@@ -160,7 +210,7 @@ void main() {
       expect(find.text('Try again'), findsOneWidget);
       server.state = addressReady();
       await tour.settle(140);
-      expect(find.text(samplePlace), findsOneWidget);
+      expect(find.text(breakable(samplePlace)), findsOneWidget);
       expect(find.text('Try again'), findsNothing);
     });
   });
@@ -175,7 +225,7 @@ void main() {
         ..silent = false
         ..state = addressReady();
       await tour.settle(40);
-      expect(find.text(samplePlace), findsOneWidget);
+      expect(find.text(breakable(samplePlace)), findsOneWidget);
     });
   });
 
@@ -224,7 +274,7 @@ void main() {
         (tour) async {
           expect(find.text(title), findsOneWidget);
           await tour.tap('See the address');
-          expect(find.text(samplePlace), findsOneWidget);
+          expect(find.text(breakable(samplePlace)), findsOneWidget);
         },
         path: ['admin'],
         more: {'admin/alerts': _alerts(kind, name)},
