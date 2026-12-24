@@ -183,7 +183,7 @@ If the new version doesn't work, the old one keeps running or comes back, as wit
 
 ### Apps from before and after
 
-The phone and TV apps update on their own schedule, so either side can be the newer one. The server keeps the `v2` API's existing requests and answers across updates, and a newer app reads an answer without the newer fields. It then shows the version alone, without the button. An older app ignores alerts it has no words for. Where a request had to go, the server answers 410 with `app_update_required`, and the app says to update it. During the restart an open app keeps its page and tries again, and what someone reads or writes meanwhile waits on the device. The web reader comes with the server and loads its new version by itself.
+The phone and TV apps update on their own schedule, so either side can be the newer one. The server keeps the `v2` API's existing requests and answers across updates, and a newer app reads an answer without the newer fields. It then shows the version alone, without the button. An older app ignores alerts it has no words for. Where a request had to go, the server answers 410 with `app_update_required`, and the app says to update it. During the restart an open app keeps its page and tries again. Notes, highlights, Notebook pages and card answers made meanwhile are stored on the device and sent afterwards, and the open book sends its place again. Other changes, such as a setting, show an error and need another try. The web reader comes with the server: a page that is already open stays on its version until it's opened again.
 
 ## Removing things
 
