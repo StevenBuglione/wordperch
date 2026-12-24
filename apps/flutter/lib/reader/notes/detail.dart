@@ -372,12 +372,22 @@ class NoteContent extends StatelessWidget {
                     phone: PhoneText.note,
                   ),
                   text(
-                    other.brief,
+                    d.mobile ? other.brief.split('\n').first : other.brief,
                     18 * k,
-                    book: true,
+                    label: true,
                     lines: 2,
                     phone: PhoneText.body,
                   ),
+                  if (d.mobile && other.brief.contains('\n'))
+                    text(
+                      other.brief
+                          .substring(other.brief.indexOf('\n'))
+                          .trim()
+                          .replaceAll(RegExp(r'\s+'), ' '),
+                      15,
+                      color: muted,
+                      lines: 1,
+                    ),
                 ],
               ),
             ),
@@ -421,7 +431,8 @@ class NoteContent extends StatelessWidget {
                         ? 30
                         : onPhone(context, 28, 27)) *
                     k,
-                book: true,
+                book: emphasis || !d.mobile,
+                weight: emphasis || !d.mobile ? null : FontWeight.w700,
                 height: 1.28,
                 color: t.ink,
               ).copyWith(fontStyle: emphasis ? FontStyle.italic : null),

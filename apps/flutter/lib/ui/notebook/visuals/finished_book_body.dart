@@ -227,7 +227,7 @@ class _Made extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(statement.words, style: look.spoken(22)),
+          Text(statement.words, style: look.told(22)),
           if (statement.sources.isNotEmpty) ...[
             const SizedBox(height: 7),
             NoteSourceLine(
@@ -281,7 +281,7 @@ class _Question extends StatelessWidget {
       copy: copy,
       open: open,
       child: _Row(look, [
-        Text(wondered.question.words, style: look.spoken(20)),
+        Text(wondered.question.words, style: look.named(20)),
         const SizedBox(height: 4),
         Text(told, style: look.detail),
         if (label.isNotEmpty) ...[
@@ -302,7 +302,7 @@ class _Turned extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Row(look, [
-    Text(changed.about, style: look.spoken(20)),
+    Text(changed.about, style: look.named(20)),
     const SizedBox(height: 9),
     _side(context, copy.before, changed.before, last: false),
     _side(context, copy.after, changed.after, last: true),
@@ -423,12 +423,12 @@ class _Meets extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (openBook == null)
-          Text(meeting.title, style: look.spoken(20))
+          Text(meeting.title, style: look.named(20))
         else
           Press(
             meeting.title,
             () => openBook!(meeting.book),
-            Text(meeting.title, style: look.spoken(20)),
+            Text(meeting.title, style: look.named(20)),
             radius: UiCorner.small,
             grow: false,
           ),

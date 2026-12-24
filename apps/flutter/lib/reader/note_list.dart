@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
+import '../data/catalog.dart';
 import '../domain/note_facts.dart';
 import '../domain/proposal/local.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'components.dart';
+import 'cover_slot.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -196,22 +198,27 @@ class NoteCover extends StatelessWidget {
   final double width;
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      height: width * 1.5,
-      child: ClipRRect(
+    return CoverSlot(
+      session,
+      CoverRef(id: note.source, title: note.book),
+      Size(width, width * 1.5),
+      (context, size) => ClipRRect(
         borderRadius: BorderRadius.circular(6),
-        child: CoverImage(
-          session,
-          note.source,
-          width: width,
-          fallback: ColoredBox(
-            color: Tones.of(context).surface(context),
-            child: Padding(
-              padding: const EdgeInsets.all(5),
-              child: Align(
-                alignment: AlignmentDirectional.bottomStart,
-                child: text(note.book, width * .15, lines: 3, book: true),
+        child: SizedBox.fromSize(
+          size: size,
+          child: CoverImage(
+            session,
+            note.source,
+            width: size.width,
+            height: size.height,
+            fallback: ColoredBox(
+              color: Tones.of(context).surface(context),
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: Align(
+                  alignment: AlignmentDirectional.bottomStart,
+                  child: text(note.book, width * .15, lines: 3, book: true),
+                ),
               ),
             ),
           ),

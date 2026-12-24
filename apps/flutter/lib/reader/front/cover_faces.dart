@@ -82,10 +82,7 @@ class CoverFaces {
         final colors = await CoverColors.resolve(cover, info.image);
         final shape = info.image.width / info.image.height;
         info.dispose();
-        face.value = CoverFace(
-          shape: shape.clamp(.5, 1.6),
-          hue: colors?.primary,
-        );
+        face.value = CoverFace(shape: shape.clamp(.2, 5), hue: colors?.primary);
       },
       onError: (_, _) {
         stream.removeListener(listener);

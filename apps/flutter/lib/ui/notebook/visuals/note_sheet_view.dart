@@ -91,7 +91,7 @@ class _NoteSheetViewState extends State<NoteSheetView>
           else
             Semantics(
               header: true,
-              child: Text(note.title, style: look.spoken(28)),
+              child: Text(note.title, style: look.named(28)),
             ),
           if (short == null)
             const SizedBox.shrink()

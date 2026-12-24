@@ -110,7 +110,7 @@ class EmptyNotebook extends StatelessWidget {
               text(
                 w.notesEmptyTitle,
                 tv ? 44 : 29,
-                book: true,
+                label: true,
                 phone: PhoneText.title,
               ),
               ConstrainedBox(

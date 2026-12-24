@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/notebook/note_page.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/cover_tint.dart';
 import '../i18n/language.dart';
 import 'titles.dart';
@@ -81,7 +82,10 @@ class _Person extends StatelessWidget {
                     name.characters.first.toUpperCase(),
                     style: type(
                       28,
-                      book: true,
+                      book: !displayOf(context).mobile,
+                      weight: displayOf(context).mobile
+                          ? FontWeight.w700
+                          : null,
                       height: 1,
                       color: tone.ink,
                       optical: true,

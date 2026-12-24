@@ -12,7 +12,6 @@ import '../../kit.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
 import '../../ui/pane_stack.dart';
-import '../artwork.dart';
 import '../components.dart';
 import '../composer/book_tint.dart';
 import '../i18n/language.dart';
@@ -22,6 +21,7 @@ import 'doors.dart';
 import 'home.dart' show talkAbout;
 import 'light.dart';
 import 'page/whole.dart' show WholeRow;
+import 'page_cover.dart';
 import 'people.dart';
 import 'rows.dart';
 import 'shelf.dart';
@@ -347,16 +347,7 @@ class _JournalPageState extends State<JournalPage> {
       child: SharedPiece(
         'journal:$id',
         size: 104,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(UiCorner.small),
-          child: CoverImage(
-            shelf.session,
-            id,
-            width: 104,
-            height: 156,
-            fallback: PlainCover(widget.book.title, 104),
-          ),
-        ),
+        child: PageCover(shelf.session, id, widget.book.title, 104),
       ),
     );
     final title = Column(
@@ -369,8 +360,10 @@ class _JournalPageState extends State<JournalPage> {
             widget.book.title,
             style: type(
               34,
-              book: true,
-              weight: FontWeight.w500,
+              book: !displayOf(context).mobile,
+              weight: displayOf(context).mobile
+                  ? FontWeight.w700
+                  : FontWeight.w500,
               height: 1.02,
               tracking: -.8,
               color: tone.ink,

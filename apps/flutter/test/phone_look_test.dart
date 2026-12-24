@@ -46,6 +46,26 @@ const _drawnWords = {
   'lib/ui/stage/ties.dart': 'a drawing sized to fill its frame',
 };
 
+const _passages = {
+  'lib/reader/notes/passage_review.dart',
+  'lib/reader/notes/passage_picker.dart',
+  'lib/reader/notes/proposal/page.dart',
+  'lib/reader/notes/writing.dart',
+  'lib/reader/note_handoff.dart',
+  'lib/reader/note_history.dart',
+  'lib/reader/note_list.dart',
+};
+
+final _notesPages = RegExp(
+  r'^lib/(reader/(notebook|notes)/|reader/note_|ui/notebook/)',
+);
+
+bool _namedInBookLetters(Look look) =>
+    look.kind == 'words' &&
+    look.value.endsWith(' book') &&
+    _notesPages.hasMatch(look.owner) &&
+    !_passages.contains(look.owner.split(':').first);
+
 const _drawnCorners = {
   'lib/reader/artwork.dart': 'a cover',
   'lib/reader/adding/batch.dart': 'a cover',
@@ -54,7 +74,7 @@ const _drawnCorners = {
   'lib/reader/front/seated_cover.dart': 'a cover',
   'lib/reader/cover_wall.dart': 'a cover',
   'lib/reader/note_list.dart': 'a cover',
-  'lib/reader/notebook/page/line.dart': 'a cover',
+  'lib/reader/notebook/page_cover.dart': 'a cover',
   'lib/reader/search_groups.dart': 'a cover',
   'lib/reader/music/cover.dart': 'an album cover',
   'lib/reader/music/rows.dart': 'an album cover',
@@ -80,7 +100,7 @@ Iterable<String> _strays(List<Look> looks) sync* {
       'ink' || 'fill' => _reds.contains(look.value),
       _ => false,
     };
-    if (wrong) {
+    if (wrong || _namedInBookLetters(look)) {
       yield '${look.kind} ${look.value} at ${look.owner} “${look.what}”';
     }
   }

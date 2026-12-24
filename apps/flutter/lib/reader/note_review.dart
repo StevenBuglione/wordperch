@@ -124,7 +124,7 @@ class _CardRound extends State<CardRound> {
               text(
                 context.words.studyAllCaughtUp,
                 tv ? 54 : 32,
-                book: true,
+                label: true,
                 align: TextAlign.center,
                 phone: PhoneText.title,
               ),
@@ -186,7 +186,7 @@ class _CardRound extends State<CardRound> {
                 text(
                   entry.front,
                   tv ? 56 : 32,
-                  book: true,
+                  label: true,
                   height: 1.28,
                   align: TextAlign.center,
                   lines: 100,
