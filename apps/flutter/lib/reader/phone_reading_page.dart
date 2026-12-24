@@ -161,7 +161,7 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
       },
       child: flowing
           ? TopBarShown(
-              _level,
+              PhoneClock.canHide ? _level : kAlwaysCompleteAnimation,
               child: PageRoom.behindBars(context, child: widget.child),
             )
           : Padding(

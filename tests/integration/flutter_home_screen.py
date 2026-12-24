@@ -190,17 +190,70 @@ def covers(browser, origin):
         context.close()
 
 
+COUNT = """() => {
+    const root = document.documentElement, count = window.passes = {resizes: 0, layouts: 0, changes: 0, reads: 0};
+    const more = name => () => { count[name]++; };
+    addEventListener('resize', more('resizes'));
+    visualViewport.addEventListener('resize', more('resizes'));
+    const sizes = new ResizeObserver(more('layouts'));
+    for (const each of [root, document.body, document.querySelector('flutter-view')]) sizes.observe(each);
+    new MutationObserver(more('changes')).observe(root, {attributes: true, attributeFilter: ['class', 'style']});
+    const height = Object.getOwnPropertyDescriptor(root, 'clientHeight').get;
+    Object.defineProperty(root, 'clientHeight', {configurable: true, get() { count.reads++; return height.call(root); }});
+}"""
+
+
+def rests(browser, origin, seconds=4):
+    """Filling the screen changes the page's size, which is what asks for it. It must settle, also after a turn."""
+    context = browser.new_context(viewport=UPRIGHT, screen=UPRIGHT, user_agent=IPHONE, service_workers="block")
+    context.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true});"
+                            "Object.defineProperty(navigator, 'platform', {value: 'iPhone'});")
+    page = context.new_page()
+    devtools = context.new_cdp_session(page)
+
+    def turn(size, insets):
+        devtools.send("Emulation.setSafeAreaInsetsOverride", {"insets": insets})
+        devtools.send("Emulation.setDeviceMetricsOverride", {
+            **size, "deviceScaleFactor": 1, "mobile": False, "screenWidth": 402, "screenHeight": 874})
+
+    short = {"width": 402, "height": 812}
+    turn(short, CLOCK)
+    page.goto(origin + "/reader/")
+    page.wait_for_selector("flutter-view", state="attached")
+    page.wait_for_timeout(2000)
+    page.evaluate(COUNT)
+    found = []
+    for turned in (False, True):
+        if turned:
+            turn(SIDEWAYS, SIDES)
+            page.wait_for_timeout(1000)
+            turn(short, CLOCK)
+            page.wait_for_timeout(2000)
+            moved = page.evaluate("passes")
+            assert all(moved.values()), moved
+        page.evaluate("() => new Promise(done => setTimeout(() => { for (const k in passes) passes[k] = 0; done(); }, 100))")
+        page.wait_for_timeout(seconds * 1000)
+        found.append(page.evaluate("passes"))
+        assert page.evaluate("document.documentElement.getBoundingClientRect().height") == 874
+    context.close()
+    assert all(not any(each.values()) for each in found), found
+    return found
+
+
 def starts_whole(browser, origin):
     """A cold start gives the whole screen and then takes the clock's height back, and a turned phone gives it again."""
     context = browser.new_context(viewport=UPRIGHT, screen=UPRIGHT, user_agent=IPHONE, service_workers="block")
     context.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true});")
     context.route("**/flutter_bootstrap.js", lambda route: route.fulfill(body="", content_type="text/javascript"))
     page = context.new_page()
-    context.new_cdp_session(page).send("Emulation.setSafeAreaInsetsOverride", {"insets": CLOCK})
+    devtools = context.new_cdp_session(page)
+    devtools.send("Emulation.setSafeAreaInsetsOverride", {"insets": CLOCK})
     page.goto(origin + "/reader/")
     for size, wanted in ((UPRIGHT, 874), ({"width": 402, "height": 812}, 874), (SIDEWAYS, 402),
                          ({"width": 402, "height": 812}, 874), (UPRIGHT, 874)):
-        page.set_viewport_size(size)
+        # Unlike set_viewport_size, this leaves the screen's own size alone, as a phone does.
+        devtools.send("Emulation.setDeviceMetricsOverride", {
+            **size, "deviceScaleFactor": 1, "mobile": False, "screenWidth": 402, "screenHeight": 874})
         page.wait_for_timeout(300)
         found = page.evaluate("document.documentElement.getBoundingClientRect().height")
         assert found == wanted, (size, found)
@@ -248,6 +301,7 @@ if __name__ == "__main__":
     with reading_server() as (wp, book), sync_playwright() as pw, pw.chromium.launch() as chromium:
         opens(chromium, wp.origin)
         covers(chromium, wp.origin)
+        rests(chromium, wp.origin)
         starts_whole(chromium, wp.origin)
         blurs(chromium, wp.origin)
         settles(chromium, wp.origin)
