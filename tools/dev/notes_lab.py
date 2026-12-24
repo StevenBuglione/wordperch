@@ -518,9 +518,10 @@ class Trial:
 
 
 def voice(answer):
-    """What isn't said to the reader: a line about "the reader", or one that says "I" outside of quoted words."""
+    """What isn't said to the reader: a line about "the reader", or one that says "I" outside of quoted words.
+    A question page is the reader's own question, in their words."""
     answer = answer or {}
-    said = [text for note in answer.get("notes", []) for text in (note["title"], note["text"])]
+    said = [text for note in answer.get("notes", []) if note["kind"] != "question" for text in (note["title"], note["text"])]
     said += [(answer.get("story") or {}).get("text", ""), (answer.get("ask") or {}).get("text", "")]
     own = [re.sub(r'["\u201c][^"\u201d]*["\u201d]', "", text) for text in said]
     return [text for text in own if re.search(r"\b[Tt]he reader\b|\bReader\b|\bI\b", text)]
@@ -544,6 +545,9 @@ def run(lab, program, names, git_needed=True, again=None):
     """These sessions, one after another. Everything that can refuse does so before a request is counted."""
     wanted = [one for one in sessions() if one["name"] in names]
     require(len(wanted) == len(set(names)), f"The sessions are {', '.join(one['name'] for one in sessions())}")
+    if again:
+        # What a session leaves behind gets new names here, and a later session of the book would take it for new.
+        wanted.reverse()
     build = lab.build(git_needed)
     wait_until("the sandbox", 300, lambda: lab.owners("admin/agent-runtime")["engine"])
     build["plugin"] = lab.bring_current(program)
