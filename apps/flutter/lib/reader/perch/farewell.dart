@@ -1,3 +1,8 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'art.dart';
@@ -31,23 +36,35 @@ class _Leaving extends StatefulWidget {
 
 class _LeavingState extends State<_Leaving>
     with SingleTickerProviderStateMixin {
-  static const _lasts = 1.35;
-  late final clock =
-      AnimationController(
-          vsync: this,
-          upperBound: _lasts,
-          duration: const Duration(milliseconds: 1350),
-        )
-        ..addStatusListener((status) {
-          if (!status.isCompleted) return;
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => widget.director.bowed(),
-          );
-        })
-        ..forward();
+  static const _lasts = 1.35, _longestStep = 1 / 30;
+  final clock = ValueNotifier(0.0);
+  late final Ticker ticker;
+  var _before = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    ticker = createTicker(_advance);
+    unawaited(ticker.start());
+  }
+
+  void _advance(Duration elapsed) {
+    final passed = (elapsed - _before).inMicroseconds / 1e6;
+    _before = elapsed;
+    clock.value = math.min(
+      _lasts,
+      clock.value + math.min(passed, _longestStep),
+    );
+    if (clock.value < _lasts) return;
+    ticker.stop();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => widget.director.bowed(),
+    );
+  }
 
   @override
   void dispose() {
+    ticker.dispose();
     clock.dispose();
     super.dispose();
   }
@@ -63,7 +80,7 @@ class _LeavingPainter extends CustomPainter {
   _LeavingPainter(this.director, this.last, this.clock) : super(repaint: clock);
   final PerchDirector director;
   final Farewell last;
-  final Animation<double> clock;
+  final ValueListenable<double> clock;
 
   @override
   void paint(Canvas canvas, Size size) {

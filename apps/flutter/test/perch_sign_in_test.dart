@@ -221,7 +221,9 @@ void main() {
             .any((entry) => entry.target == tester.renderObject(farewell)),
         isFalse,
       );
-      await start.frames(40);
+      await start.frames(1, 2000);
+      expect(farewell, findsOneWidget, reason: 'a slow Home keeps the letters');
+      await start.frames(45);
       expect(farewell, findsNothing);
     });
   });
