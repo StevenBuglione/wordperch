@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/ui/clear_top.dart';
 import 'package:wordperch_playground/ui/typography.dart';
 
 import 'page_measure.dart';
@@ -81,6 +82,21 @@ List<String> _cut(PageMeasure measure) {
   ];
 }
 
+List<String> _throughTheClock(PageMeasure measure) {
+  final scroll = measure.scroll;
+  if (scroll == null || !measure.wholePage) return const [];
+  if (placeOf(scroll)!.top > _above - 1 && !measure.unclipped) return const [];
+  var cleared = false;
+  scroll.visitAncestorElements((element) {
+    if (element.widget case ClearTop(:final until, :final enabled)) {
+      final top = placeOf(element)!.top;
+      cleared = enabled && top + until >= _above;
+    }
+    return !cleared;
+  });
+  return [if (!cleared) 'words show through the clock'];
+}
+
 void checkPageTops(
   Size screen, {
   double textScale = 1,
@@ -139,7 +155,9 @@ void checkPageTops(
             await tour.settle(3);
             measure = PageMeasure(tester);
             if (page.flows) {
-              found.addAll(measure.bands.map((b) => '$b is behind a bar'));
+              found
+                ..addAll(measure.bands.map((b) => '$b is behind a bar'))
+                ..addAll(_throughTheClock(measure));
             }
             await photograph('scrolled');
           }
@@ -175,7 +193,7 @@ void checkPageTops(
 final _frame = RegExp(
   r'(?<![\w.])(?:Scaffold|PreferencePage|PhoneSettingsPage|Subpage|MarketPage'
   r'|AccountPanel|_AccountPanel|ReachTop|PageTop|PhoneForm|SettingsHeading'
-  r'|StatusRoom|UnderFloating|UnderHeading|studyPage)(?:\.\w+)?\(',
+  r'|UnderFloating|UnderHeading|studyPage)(?:\.\w+)?\(',
 );
 final _class = RegExp(
   r'^(?:\w+ )*class (\w+)(?:<[^{]*?>)?(?: extends State<(\w+))?',

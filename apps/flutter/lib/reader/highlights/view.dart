@@ -115,6 +115,8 @@ class HighlightViewState extends State<HighlightView> {
               final empty = index.rows.isEmpty;
               final top = PageTop.of(context);
               return ReachTop(
+                heading: top?.heading,
+                held: top?.held,
                 (context, status) => CustomScrollView(
                   controller: scroll,
                   clipBehavior: top == null ? Clip.hardEdge : Clip.none,

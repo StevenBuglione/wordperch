@@ -1,57 +1,120 @@
-import 'package:flutter/widgets.dart';
+import 'dart:math' as math;
 
+import 'package:material_ui/material_ui.dart';
+
+import '../ui/clear_top.dart';
 import '../ui/glass_surface.dart';
+import '../ui/riding_title.dart';
 import 'phone_chrome.dart';
 
-class ReachTop extends StatelessWidget {
-  const ReachTop(this.builder, {super.key});
+class ReachTop extends StatefulWidget {
+  const ReachTop(this.builder, {this.row, this.heading, this.held, super.key});
   final Widget Function(BuildContext context, double status) builder;
+  final double? row;
+  final Widget? heading, held;
+
+  @override
+  State<ReachTop> createState() => _ReachTopState();
+}
+
+class _ReachTopState extends State<ReachTop> {
+  final _kept = GlobalKey();
+
+  Widget _content(double room) =>
+      Builder(key: _kept, builder: (context) => widget.builder(context, room));
 
   @override
   Widget build(BuildContext context) {
     final status = PhoneChrome.statusOf(context);
-    if (status == 0) return builder(context, 0);
+    final page = switch ((widget.heading, widget.row)) {
+      (final title?, _) => _Headed(status, title, widget.held, _content),
+      (_, final height?) => ClearTop(
+        until: status + height,
+        child: _content(status),
+      ),
+      _ => _content(status),
+    };
+    if (status == 0) return page;
     return LayoutBuilder(
       builder: (context, box) => OverflowBox(
         alignment: Alignment.bottomCenter,
         minHeight: box.maxHeight + status,
         maxHeight: box.maxHeight + status,
-        child: builder(context, status),
+        child: page,
       ),
     );
   }
 }
 
-class StatusRoom extends StatelessWidget {
-  const StatusRoom(this.status, {super.key});
+class _Headed extends StatelessWidget {
+  const _Headed(this.status, this.heading, this.held, this.content);
   final double status;
+  final Widget heading;
+  final Widget? held;
+  final Widget Function(double room) content;
 
   @override
-  Widget build(BuildContext context) =>
-      PinnedHeaderSliver(child: SizedBox(height: status));
+  Widget build(BuildContext context) {
+    final around = MediaQuery.of(context);
+    final row = FloatingControls(child: heading);
+    return RidingTitles(
+      child: Scaffold(
+        primary: false,
+        backgroundColor: Colors.transparent,
+        extendBodyBehindAppBar: true,
+        resizeToAvoidBottomInset: false,
+        appBar: PreferredSize(
+          preferredSize: Size.fromHeight(around.size.height / 2),
+          child: Padding(
+            padding: EdgeInsets.only(top: status),
+            child: switch (held) {
+              final controls? => RidingBar(
+                leaving: row,
+                held: FloatingControls(child: controls),
+              ),
+              _ => row,
+            },
+          ),
+        ),
+        body: Builder(
+          builder: (context) {
+            final room = MediaQuery.paddingOf(context).top;
+            return MediaQuery(
+              data: around,
+              child: ClearTop(
+                until: held == null
+                    ? math.min(room, status + 60) + 8
+                    : status + 10,
+                child: content(room),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
 }
 
 class PageTop extends InheritedWidget {
   const PageTop({
     required this.heading,
+    this.below,
     this.held,
     required super.child,
     super.key,
   });
   final Widget heading;
-  final Widget? held;
+  final Widget? below, held;
 
   static PageTop? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PageTop>();
 
-  List<Widget> slivers(double status) => [
-    StatusRoom(status),
-    SliverToBoxAdapter(child: FloatingControls(child: heading)),
-    if (held case final controls?)
-      PinnedHeaderSliver(child: FloatingControls(child: controls)),
+  List<Widget> slivers(double room) => [
+    SliverToBoxAdapter(child: SizedBox(height: room)),
+    if (below case final more?) SliverToBoxAdapter(child: more),
   ];
 
   @override
   bool updateShouldNotify(PageTop old) =>
-      old.heading != heading || old.held != held;
+      old.heading != heading || old.below != below || old.held != held;
 }

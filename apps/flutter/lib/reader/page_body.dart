@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/word_lookup.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
+import '../ui/clear_top.dart';
 import 'chapter_scroll.dart';
 import 'chapter_surface.dart';
 import 'chat/phone_passage.dart';
@@ -518,7 +519,13 @@ class _PageBody extends State<PageBody> {
                           : null,
                     )
                   : spread();
-              Widget pageSurface = surface;
+              Widget pageSurface = continuous
+                  ? ClearTop(
+                      enabled: room != null,
+                      until: above - pageHeadingHeight(context) + 12,
+                      child: surface,
+                    )
+                  : surface;
               if (!continuous && page.end == r.text.length) {
                 pageSurface = SingleChildScrollView(
                   key: ValueKey((r.href, page.start)),

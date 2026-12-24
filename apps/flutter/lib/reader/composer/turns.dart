@@ -304,38 +304,41 @@ class _TurnsState extends State<Turns> {
         NotificationListener<ScrollNotification>(
           onNotification: moved,
           child: LayoutBuilder(
-            builder: (context, box) => ReachTop((context, status) {
-              final top = widget.top + 14 + status;
-              final bottom = widget.bottom + 20;
-              final room = math.max(
-                0.0,
-                box.maxHeight - widget.top - 14 - bottom,
-              );
-              scroll.within(room);
-              return Align(
-                alignment: Alignment.topCenter,
-                child: ListView.builder(
-                  controller: scroll,
-                  reverse: true,
-                  shrinkWrap: true,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
-                  itemCount: turns.length,
-                  findChildIndexCallback: (key) {
-                    final at = turns.indexWhere((turn) => turn.key == key);
-                    return at < 0 ? null : at;
-                  },
-                  itemBuilder: (_, i) => _turn(
-                    turns[i],
-                    room: i == 0 && pinned ? room : 0,
-                    out: i == 0 && unsent ? out : null,
-                    live: i == 0 && waiting ? (task: live) : null,
-                    waiting: waiting,
+            builder: (context, box) => ReachTop(
+              row: displayOf(context).mobile ? widget.top + 8 : null,
+              (context, status) {
+                final top = widget.top + 14 + status;
+                final bottom = widget.bottom + 20;
+                final room = math.max(
+                  0.0,
+                  box.maxHeight - widget.top - 14 - bottom,
+                );
+                scroll.within(room);
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: ListView.builder(
+                    controller: scroll,
+                    reverse: true,
+                    shrinkWrap: true,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: EdgeInsets.fromLTRB(20, top, 20, bottom),
+                    itemCount: turns.length,
+                    findChildIndexCallback: (key) {
+                      final at = turns.indexWhere((turn) => turn.key == key);
+                      return at < 0 ? null : at;
+                    },
+                    itemBuilder: (_, i) => _turn(
+                      turns[i],
+                      room: i == 0 && pinned ? room : 0,
+                      out: i == 0 && unsent ? out : null,
+                      live: i == 0 && waiting ? (task: live) : null,
+                      waiting: waiting,
+                    ),
                   ),
-                ),
-              );
-            }),
+                );
+              },
+            ),
           ),
         ),
         ValueListenableBuilder(

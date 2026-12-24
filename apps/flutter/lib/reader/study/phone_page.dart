@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../../ui/reader_segments.dart';
-import '../../ui/riding_title.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../components.dart';
@@ -46,33 +45,31 @@ Widget studyPage(
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: RidingTitle(
-              Semantics(
-                header: true,
-                child: bookInHeader
-                    ? Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          ExcludeSemantics(child: BookCover(session, book, 36)),
-                          gap(10),
-                          Flexible(
-                            child: text(
-                              book.title,
-                              17,
-                              weight: FontWeight.w600,
-                              lines: 2,
-                            ),
+            child: Semantics(
+              header: true,
+              child: bookInHeader
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        ExcludeSemantics(child: BookCover(session, book, 36)),
+                        gap(10),
+                        Flexible(
+                          child: text(
+                            book.title,
+                            17,
+                            weight: FontWeight.w600,
+                            lines: 2,
                           ),
-                        ],
-                      )
-                    : text(
-                        title,
-                        tv ? 29 : 17,
-                        weight: FontWeight.w600,
-                        lines: 2,
-                        align: TextAlign.center,
-                      ),
-              ),
+                        ),
+                      ],
+                    )
+                  : text(
+                      title,
+                      tv ? 29 : 17,
+                      weight: FontWeight.w600,
+                      lines: 2,
+                      align: TextAlign.center,
+                    ),
             ),
           ),
         ),

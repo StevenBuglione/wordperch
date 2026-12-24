@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/clear_top.dart';
 import 'i18n/language.dart';
 import 'settings/form_sheet.dart';
 
@@ -23,21 +24,24 @@ class PhoneSignIn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final edge = MediaQuery.paddingOf(context);
-    return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.fromLTRB(
-        24,
-        topInset(context) + edge.top,
-        24,
-        24 + edge.bottom,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 410),
-          child: AutofillGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [heading, gap(24), fields],
+    return ClearTop(
+      until: MediaQuery.paddingOf(context).top + 8,
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.fromLTRB(
+          24,
+          topInset(context) + edge.top,
+          24,
+          24 + edge.bottom,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 410),
+            child: AutofillGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [heading, gap(24), fields],
+              ),
             ),
           ),
         ),

@@ -307,12 +307,44 @@ class _LibraryGrid extends State<LibraryGrid> {
         ),
     ];
     final portrait = d.mobile && !d.short;
+    final controls = LibraryControls(
+      counts: {
+        'all': counts['all'] ?? total,
+        for (final id in ['reading', 'unread', 'finished']) id: counts[id],
+        if (!d.couch &&
+            widget.read != null &&
+            ((savedCount ?? 0) > 0 || status == 'saved'))
+          'saved': savedCount,
+        if ((listCount ?? 0) > 0 || status == 'lists') 'lists': listCount,
+        if (!d.couch || (shelfCount ?? 0) > 0 || status == 'shelves')
+          'shelves': shelfCount == 0 ? null : shelfCount,
+      },
+      selected: status,
+      sort: sort,
+      select: (id) {
+        if (status == id) return;
+        status = id;
+        reset();
+      },
+      order: (value) {
+        if (value == sort) return;
+        sort = value;
+        reset();
+      },
+      group: group,
+    );
     return ReachTop(
+      heading: portrait
+          ? Padding(
+              padding: EdgeInsets.fromLTRB(inset, 7, inset, 6),
+              child: controls,
+            )
+          : null,
       (context, above) => CustomScrollView(
         clipBehavior: portrait ? Clip.none : Clip.hardEdge,
         controller: scroll,
         slivers: [
-          if (above > 0) StatusRoom(above),
+          if (above > 0) SliverToBoxAdapter(child: SizedBox(height: above)),
           SliverPadding(
             padding: EdgeInsets.fromLTRB(
               inset,
@@ -321,7 +353,7 @@ class _LibraryGrid extends State<LibraryGrid> {
                   : d.short
                   ? 4
                   : d.mobile
-                  ? 7
+                  ? 0
                   : d.browserTools
                   ? 6
                   : (20 - d.top).clamp(2, 20).toDouble(),
@@ -338,36 +370,7 @@ class _LibraryGrid extends State<LibraryGrid> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  LibraryControls(
-                    counts: {
-                      'all': counts['all'] ?? total,
-                      for (final id in ['reading', 'unread', 'finished'])
-                        id: counts[id],
-                      if (!d.couch &&
-                          widget.read != null &&
-                          ((savedCount ?? 0) > 0 || status == 'saved'))
-                        'saved': savedCount,
-                      if ((listCount ?? 0) > 0 || status == 'lists')
-                        'lists': listCount,
-                      if (!d.couch ||
-                          (shelfCount ?? 0) > 0 ||
-                          status == 'shelves')
-                        'shelves': shelfCount == 0 ? null : shelfCount,
-                    },
-                    selected: status,
-                    sort: sort,
-                    select: (id) {
-                      if (status == id) return;
-                      status = id;
-                      reset();
-                    },
-                    order: (value) {
-                      if (value == sort) return;
-                      sort = value;
-                      reset();
-                    },
-                    group: group,
-                  ),
+                  if (!portrait) controls,
                   if (rows.isNotEmpty) ...[
                     gap(d.short ? 4 : 19),
                     for (final (i, (title, icon, open)) in rows.indexed)

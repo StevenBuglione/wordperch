@@ -289,15 +289,13 @@ class _ReaderApplication extends State<ReaderApplication> {
       right: kept,
       bottom: kept && !phone,
       minimum: EdgeInsets.only(bottom: kept ? safeBottom : 0),
-      child: kept && phone
-          ? Builder(
-              builder: (context) => MediaQuery.removePadding(
-                context: context,
-                removeBottom: true,
-                child: page,
-              ),
-            )
-          : page,
+      child: Builder(
+        builder: (context) => MediaQuery.removePadding(
+          context: context,
+          removeBottom: kept && phone,
+          child: page,
+        ),
+      ),
     );
     return Scaffold(
       body: inside(

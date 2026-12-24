@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/clear_top.dart';
 import '../ui/riding_title.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
@@ -417,7 +418,12 @@ class _CollectionPage extends State<CollectionPage> {
           focus: focus,
           series: series,
           scroll: scroll,
-          child: list,
+          child: Builder(
+            builder: (context) => ClearTop(
+              until: MediaQuery.paddingOf(context).top + 4,
+              child: list,
+            ),
+          ),
         );
       }
       return BookLight(
@@ -471,25 +477,32 @@ class _CollectionPage extends State<CollectionPage> {
                   future: request,
                   builder: (context, snapshot) {
                     final group = snapshot.data;
-                    if (group == null ||
-                        series ||
-                        !compactByline(context, group)) {
-                      return const SizedBox.shrink();
+                    if (group == null) return const SizedBox.shrink();
+                    if (series || !compactByline(context, group)) {
+                      return ArrivingTitle(
+                        under:
+                            MediaQuery.viewPaddingOf(context).top +
+                            kToolbarHeight,
+                        BarTitle(
+                          text(
+                            group.name,
+                            17,
+                            weight: FontWeight.w600,
+                            lines: 1,
+                          ),
+                        ),
+                      );
                     }
-                    return RidingTitle(
-                      text(
-                        group.name,
-                        22,
-                        book: true,
-                        weight: FontWeight.w700,
-                        lines: 1,
-                      ),
+                    return text(
+                      group.name,
+                      22,
+                      book: true,
+                      weight: FontWeight.w700,
+                      lines: 1,
                     );
                   },
                 )
-              : RidingTitle(
-                  text(title, 17, bold: true, tracking: -.25, lines: 1),
-                ),
+              : text(title, 17, bold: true, tracking: -.25, lines: 1),
         ),
         body: page,
       ),

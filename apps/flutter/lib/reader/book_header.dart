@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/discovery.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
+import '../ui/riding_title.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
@@ -113,7 +114,7 @@ class BookHeading extends StatelessWidget {
         Semantics(
           header: true,
           child: d.readerChrome
-              ? PhoneCoverTitle(book.title)
+              ? LargeTitle(PhoneCoverTitle(book.title))
               : text(
                   book.title,
                   d.displayTitle,

@@ -130,77 +130,99 @@ class ChatSearchBar extends StatelessWidget {
       builder: (context, t, _) {
         final w = context.words;
         final full = box.maxWidth - 56;
-        return RidingTitle(
-          hold: t,
-          SizedBox(
-            height: 48,
-            child: GlassGroup(
-              child: Stack(
-                children: [
-                  if (t < 1)
-                    PositionedDirectional(
-                      start: 0,
-                      end: enabled ? 116 : 60,
-                      top: 0,
-                      bottom: 0,
-                      child: Opacity(
-                        opacity: (1 - t * 2.4).clamp(0.0, 1.0),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Semantics(header: true, child: title),
+        return SizedBox(
+          height: 48,
+          child: GlassGroup(
+            child: Stack(
+              children: [
+                if (t < 1)
+                  PositionedDirectional(
+                    start: 0,
+                    end: enabled ? 116 : 60,
+                    top: 0,
+                    bottom: 0,
+                    child: Opacity(
+                      opacity: (1 - t * 2.4).clamp(0.0, 1.0),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: RidingTitle(
+                            hold: t,
+                            Semantics(header: true, child: title),
                           ),
                         ),
                       ),
                     ),
-                  if (enabled)
-                    PositionedDirectional(
-                      end: 56,
-                      top: 0,
-                      width: 48 + (full - 48) * t,
-                      height: 48,
-                      child: GlassSurface(
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: t == 0
-                              ? circle(
-                                  w.aiChatsSearch,
-                                  Icons.search,
-                                  search.start,
-                                  flat: true,
-                                  size: 48,
-                                )
-                              : _field(context, t),
+                  ),
+                if (t < 1)
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: (1 - t * 2.4).clamp(0.0, 1.0),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 116),
+                        child: Center(
+                          child: SettledTitle(
+                            hold: t,
+                            BarTitle(
+                              text(
+                                w.appTabChats,
+                                17,
+                                weight: FontWeight.w600,
+                                lines: 1,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
+                  ),
+                if (enabled)
                   PositionedDirectional(
-                    end: 0,
+                    end: 56,
                     top: 0,
+                    width: 48 + (full - 48) * t,
+                    height: 48,
                     child: GlassSurface(
-                      child: AnimatedSwitcher(
-                        duration: motion(context, 200),
-                        child: search.open
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: t == 0
                             ? circle(
-                                w.commonClose,
-                                Icons.close,
-                                search.stop,
+                                w.aiChatsSearch,
+                                Icons.search,
+                                search.start,
                                 flat: true,
                                 size: 48,
                               )
-                            : circle(
-                                w.composerFresh,
-                                Icons.edit_square,
-                                fresh,
-                                flat: true,
-                                size: 48,
-                              ),
+                            : _field(context, t),
                       ),
                     ),
                   ),
-                ],
-              ),
+                PositionedDirectional(
+                  end: 0,
+                  top: 0,
+                  child: GlassSurface(
+                    child: AnimatedSwitcher(
+                      duration: motion(context, 200),
+                      child: search.open
+                          ? circle(
+                              w.commonClose,
+                              Icons.close,
+                              search.stop,
+                              flat: true,
+                              size: 48,
+                            )
+                          : circle(
+                              w.composerFresh,
+                              Icons.edit_square,
+                              fresh,
+                              flat: true,
+                              size: 48,
+                            ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         );

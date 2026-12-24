@@ -6,6 +6,7 @@ import '../kit.dart';
 import '../ui/glass_menu.dart';
 import '../ui/menu_button.dart';
 import '../ui/navigation_mark.dart';
+import '../ui/top_row.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'device_style.dart';
@@ -144,12 +145,27 @@ class LibraryControls extends StatelessWidget {
       order,
       value: sortTitle,
     );
+    if (portrait) {
+      return TopRow(
+        selected == 'all' ? w.libraryLibrary : names[selected]!,
+        gap: 12,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            GlassSurface(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [filter, if (showSort) sortButton],
+              ),
+            ),
+            phone,
+          ],
+        ),
+      );
+    }
     return Row(
-      spacing: tv
-          ? 18
-          : portrait
-          ? 12
-          : 6,
+      spacing: tv ? 18 : 6,
       children: [
         Expanded(
           child: Align(
@@ -177,11 +193,7 @@ class LibraryControls extends StatelessWidget {
           GlassSurface(
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              children: [
-                if (portrait) filter,
-                if (showSort) sortButton,
-                if (!portrait) filter,
-              ],
+              children: [if (showSort) sortButton, filter],
             ),
           ),
           phone,

@@ -54,12 +54,8 @@ class NoteWorkspace extends StatelessWidget {
       return Padding(
         padding: padding,
         child: PageTop(
-          heading: held
-              ? top.heading
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [top.heading, toolbar],
-                ),
+          heading: top.heading,
+          below: held ? null : toolbar,
           held: held
               ? Padding(
                   padding: const EdgeInsets.only(bottom: 8),

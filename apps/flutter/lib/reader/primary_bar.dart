@@ -252,6 +252,7 @@ class AccountPortrait extends StatelessWidget {
           ? const WpGlyph(Icons.person_outline)
           : Text(
               letter.toUpperCase(),
+              textScaler: TextScaler.noScaling,
               style: type(size * .38, weight: FontWeight.w700),
               maxLines: 1,
             ),

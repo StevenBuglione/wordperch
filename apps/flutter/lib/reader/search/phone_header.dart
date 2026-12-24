@@ -162,6 +162,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                           short ? 2 : 12,
                         ),
                         child: Row(
+                          spacing: 10,
                           children: [
                             if (short && active && !editing) back,
                             Expanded(child: title),
@@ -223,35 +224,23 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
               ),
             );
             return ReachTop(
+              heading: short
+                  ? null
+                  : ExcludeFocus(
+                      excluding: editing,
+                      child: IgnorePointer(ignoring: editing, child: heading),
+                    ),
+              held: short ? null : query,
               (context, status) => CustomScrollView(
                 clipBehavior: short ? Clip.hardEdge : Clip.none,
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
-                  if (status > 0) StatusRoom(status),
+                  if (status > 0)
+                    SliverToBoxAdapter(child: SizedBox(height: status)),
                   if (short) ...[
                     SliverToBoxAdapter(child: ClipRect(child: heading)),
                     SliverToBoxAdapter(child: query),
-                  ] else ...[
-                    SliverLayoutBuilder(
-                      builder: (context, constraints) {
-                        final visibility = (1 - constraints.scrollOffset / 44)
-                            .clamp(0.0, 1.0);
-                        return SliverToBoxAdapter(
-                          child: ExcludeFocus(
-                            excluding: visibility == 0 || editing,
-                            child: IgnorePointer(
-                              ignoring: visibility == 0 || editing,
-                              child: Opacity(
-                                opacity: visibility,
-                                child: heading,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    PinnedHeaderSliver(child: query),
                   ],
                   widget.results,
                   SliverToBoxAdapter(

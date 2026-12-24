@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../ui/riding_title.dart';
+import '../../ui/clear_top.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import 'route.dart';
@@ -81,23 +81,24 @@ class UnderHeading extends StatelessWidget {
     return SafeArea(
       top: false,
       bottom: false,
-      child: RidingTitles(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _Room(
-              status + SettingsHeading.height(context),
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                removeLeft: true,
-                removeRight: true,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _Room(
+            status + SettingsHeading.height(context),
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              removeLeft: true,
+              removeRight: true,
+              child: ClearTop(
+                until: status + SettingsHeading.height(context),
                 child: child,
               ),
             ),
-            Positioned(top: status, left: 0, right: 0, child: header),
-          ],
-        ),
+          ),
+          Positioned(top: status, left: 0, right: 0, child: header),
+        ],
       ),
     );
   }
@@ -127,22 +128,23 @@ class _UnderFloatingState extends State<UnderFloating> {
         ],
       );
     }
-    return RidingTitles(
-      child: Scaffold(
-        primary: false,
-        backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: true,
-        resizeToAvoidBottomInset: false,
-        appBar: PreferredSize(
-          preferredSize: Size.fromHeight(MediaQuery.sizeOf(context).height / 2),
-          child: widget.header,
-        ),
-        body: Builder(
-          builder: (context) => _Room(
-            MediaQuery.paddingOf(context).top,
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
+    return Scaffold(
+      primary: false,
+      backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
+      resizeToAvoidBottomInset: false,
+      appBar: PreferredSize(
+        preferredSize: Size.fromHeight(MediaQuery.sizeOf(context).height / 2),
+        child: widget.header,
+      ),
+      body: Builder(
+        builder: (context) => _Room(
+          MediaQuery.paddingOf(context).top,
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: ClearTop(
+              until: MediaQuery.paddingOf(context).top,
               child: child,
             ),
           ),
@@ -318,7 +320,7 @@ class SettingsHeading extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: RidingTitle(_label(context)),
+                  child: _label(context),
                 ),
               ),
               if (inSheet)

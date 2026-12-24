@@ -140,6 +140,8 @@ class NoteList extends StatelessWidget {
 
     if (PageTop.of(context) case final top?) {
       return ReachTop(
+        heading: top.heading,
+        held: top.held,
         (context, status) => CustomScrollView(
           key: place,
           clipBehavior: Clip.none,
