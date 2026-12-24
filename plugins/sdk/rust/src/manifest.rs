@@ -16,7 +16,8 @@ mod voice;
 
 pub use backup::{BackupStorageSpec, FOLDER as BACKUP_FOLDER, StorageSigning, Turn};
 pub use declared::{
-    BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FOLDERS, FoldersSpec, KeyHeader, KeyUse, Payer, Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT,
+    BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DataUse, Declared, FOLDERS, FoldersSpec, KeyHeader, KeyUse, Payer,
+    Provided, READING_ALOUD, SERVICE, ServiceSpec, SignIn, VOICE_AGENT,
 };
 
 pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};

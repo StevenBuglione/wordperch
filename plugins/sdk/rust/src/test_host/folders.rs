@@ -1,10 +1,12 @@
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use super::imports::granted;
 use super::{State, current};
 use crate::audio_files::{AudioFile, MOST_AT_ONCE, Tags};
 use crate::folders::{Entry, Folder, FolderFailure, Progress};
 use crate::manifest::FOLDERS;
+use crate::manifest::declared::MOST_FILES_OPEN;
 
 const PAGE: usize = 1_000;
 const PART: usize = 64 * 1024;
@@ -117,8 +119,20 @@ fn of<'a>(state: &'a State, id: &str) -> Result<&'a TestFolder, FolderFailure> {
     folder.failure.clone().map_or(Ok(folder), Err)
 }
 
+fn room(state: &State) -> Result<Rc<()>, FolderFailure> {
+    if Rc::strong_count(&state.open) <= MOST_FILES_OPEN {
+        return Ok(Rc::clone(&state.open));
+    }
+    Err(FolderFailure::Refused(format!(
+        "A plugin has at most {MOST_FILES_OPEN} files and folders open at once."
+    )))
+}
+
 #[derive(Debug)]
-pub(crate) struct Listing(std::vec::IntoIter<Entry>);
+pub(crate) struct Listing {
+    entries: std::vec::IntoIter<Entry>,
+    _open: Rc<()>,
+}
 
 impl Listing {
     #[expect(
@@ -126,7 +140,7 @@ impl Listing {
         reason = "the server's listing can fail where this one can't"
     )]
     pub(crate) fn next(&mut self) -> Result<Vec<Entry>, FolderFailure> {
-        Ok(self.0.by_ref().take(PAGE).collect())
+        Ok(self.entries.by_ref().take(PAGE).collect())
     }
 
     #[expect(clippy::unused_self, reason = "the same call as the server's listing")]
@@ -139,6 +153,7 @@ impl Listing {
 pub(crate) struct Opened {
     size: u64,
     rest: Vec<u8>,
+    _open: Rc<()>,
 }
 
 impl Opened {
@@ -169,9 +184,14 @@ pub(crate) fn walk(folder: &str, endings: &[String]) -> Result<Listing, FolderFa
             let ending = path.rsplit_once('.').map(|(_, ending)| ending);
             ending.is_some_and(|ending| endings.iter().any(|one| one.eq_ignore_ascii_case(ending)))
         };
-        let files = of(state, folder)?.files.iter().filter(|(path, _)| wanted(path));
+        let folder = of(state, folder)?;
+        let open = room(state)?;
+        let files = folder.files.iter().filter(|(path, _)| wanted(path));
         let entries: Vec<Entry> = files.map(|(path, file)| entry(path, file)).collect();
-        Ok(Listing(entries.into_iter()))
+        Ok(Listing {
+            entries: entries.into_iter(),
+            _open: open,
+        })
     })
 }
 
@@ -181,11 +201,14 @@ pub(crate) fn stat(folder: &str, path: &str) -> Result<Entry, FolderFailure> {
 
 pub(crate) fn open(folder: &str, path: &str, stamp: &str, offset: u64) -> Result<Opened, FolderFailure> {
     current(|state| {
-        let bytes = &of(state, folder)?.with_stamp(path, stamp)?.bytes;
+        let folder = of(state, folder)?;
+        let open = room(state)?;
+        let bytes = &folder.with_stamp(path, stamp)?.bytes;
         let from = usize::try_from(offset).unwrap_or(usize::MAX).min(bytes.len());
         Ok(Opened {
             size: u64::try_from(bytes.len()).unwrap_or(u64::MAX),
             rest: bytes.get(from..).unwrap_or_default().to_vec(),
+            _open: open,
         })
     })
 }
