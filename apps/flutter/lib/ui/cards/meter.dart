@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../typography.dart';
+import '../wp_glyph.dart';
 import 'models.dart';
 import 'shell.dart';
 import 'world_paint.dart';
@@ -106,7 +107,7 @@ class _MeterState extends State<Meter> with SingleTickerProviderStateMixin {
                   ),
                   style: IconButton.styleFrom(backgroundColor: Colors.white),
                   onPressed: toggle,
-                  icon: Icon(
+                  icon: WpGlyph(
                     read.isAnimating
                         ? Icons.pause_rounded
                         : Icons.play_arrow_rounded,

@@ -103,7 +103,7 @@ class LibraryAccounts extends StatelessWidget {
                 if (row.state != 'not_linked')
                   ListTile(
                     title: Text(context.words.settingsDisconnect),
-                    leading: const Icon(Icons.link_off),
+                    leading: const WpGlyph(Icons.link_off),
                     onTap: () async {
                       if (await confirmChange(
                         context,
