@@ -47,7 +47,6 @@ class SampleReplies extends http.BaseClient {
     final answer = switch (reply) {
       final http.Response? Function(http.BaseRequest) asked => asked(request),
       final http.Response? Function() now => now(),
-      final http.Response? Function(http.BaseRequest) given => given(request),
       final Future<http.Response> Function() later => await later(),
       _ => null,
     };
