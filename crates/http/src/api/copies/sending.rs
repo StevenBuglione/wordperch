@@ -4,13 +4,15 @@ use std::time::Duration;
 
 use tokio::sync::watch;
 use wordperch_backup_storage_api::{Choices as _, Copier as _, Job, Last, Opened, Problem, Ready, Sent, Status};
+use wordperch_contract::types::MarketplaceState;
 use wordperch_crypto::tink::Keyset;
 use wordperch_jobs_api::Backup as _;
 use wordperch_jobs_api::backup::{Origin, Saved};
+use wordperch_plugins_api::host::S3_STORAGE;
 use wordperch_store::now;
 
 use super::super::{Api, diagnostics};
-use super::Sends;
+use super::{Sends, need};
 use crate::Services;
 
 const EVERY: Duration = Duration::from_mins(1);
@@ -99,12 +101,20 @@ async fn failed<S: Services>(api: &Arc<Api<S>>, problem: Problem) -> wordperch_s
     Ok(())
 }
 
+async fn switched_off<S: Services>(api: &Arc<Api<S>>) -> bool {
+    let need = need(api, S3_STORAGE).await;
+    need.is_some_and(|need| matches!(need.state, MarketplaceState::Get | MarketplaceState::Off))
+}
+
 async fn round<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
     let mut settings = api.copies.settings.subscribe();
     let version = *settings.borrow_and_update();
     let Some(wanted) = wanted(api).await? else {
         return Ok(());
     };
+    if switched_off(api).await {
+        return Ok(());
+    }
     let task = match wanted {
         Ok(task) => task,
         Err(problem) => {

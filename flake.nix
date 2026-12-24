@@ -361,11 +361,10 @@
               ./xtask
               # wordperch-plugins generates its host bindings from the plugin API's WIT at build time.
               ./plugins/wit
-              ./plugins/kavita/wordperch-kavita.wasm
-              ./plugins/voice-agents/realtime/wordperch-realtime.wasm
-              ./plugins/s3-storage/s3-storage.wasm
               ./plugins/fixtures/SHA256SUMS
               ./plugins/shelf/blocked.json
+              # What each plugin on the shelf is called, for a server whose shelf is missing.
+              ./plugins/shelf/shelf.json
               # The host and the SDK read one definition of what a plugin declares.
               ./plugins/sdk/rust/src/manifest/backup.rs
               ./plugins/sdk/rust/src/manifest/declared.rs
@@ -407,6 +406,8 @@
             mkdir -p $out/share/wordperch
             ln -s ${pluginShelf pkgs} $out/share/wordperch/shelf
             wrapProgram $out/bin/wordperch --set TZDIR ${zoneinfo pkgs}
+            # A server without its whole plugin shelf can't put plugins back after an upgrade or a restore (#349).
+            $out/bin/wordperch plugins shelf
           '';
           meta.mainProgram = "wordperch";
         });

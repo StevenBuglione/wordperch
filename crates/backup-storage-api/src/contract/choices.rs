@@ -157,3 +157,21 @@ where
     C::forget(db).expect("turned off");
     assert_eq!(C::status(db).expect("nothing"), None);
 }
+
+pub fn a_restore_without_storage_says_so_until_it_is_set_up_again<D: Db, C: Choices<D>>(db: &D::Conn)
+where
+    D::Failure: Debug,
+{
+    let keys = keys();
+    assert!(!C::lost(db).expect("read"));
+    assert!(C::restored(db).expect("read"));
+    assert!(C::lost(db).expect("read"));
+    C::enter(db, &keys, &place("copies")).expect("read");
+    assert!(!C::lost(db).expect("read"));
+    assert!(
+        !C::restored(db).expect("read"),
+        "a storage that is still set up keeps copying"
+    );
+    C::forget(db).expect("read");
+    assert!(!C::lost(db).expect("read"), "the owner chose to stop");
+}

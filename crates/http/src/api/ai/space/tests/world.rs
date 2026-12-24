@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
@@ -7,7 +6,6 @@ use axum::http::{Method, Request, header};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 use wordperch_intelligence_api::spaces::Ledgers;
-use wordperch_plugins_api::market::ShelfSource;
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::{OWNER, READER};
 
@@ -96,11 +94,6 @@ impl World {
         server.config.identity.allow_http = true;
         server.config.intelligence.ai_providers = true;
         server.config.ai.providers.claude = true;
-        server.config.plugins.folder = state.path().join("plugins");
-        server.config.plugins.shelf = ShelfSource {
-            folder: Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/shelf")),
-            ..ShelfSource::default()
-        };
         server.config.origins = vec![ORIGIN.to_owned()];
         let script = Arc::<Script>::default();
         let api = Arc::new_cyclic(|weak: &Weak<Api<Tested>>| {

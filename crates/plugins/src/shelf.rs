@@ -17,6 +17,7 @@ pub const CATALOG_FILE: &str = "shelf.json";
 pub const BLOCKED_FILE: &str = "blocked.json";
 const BLOCKED_SIGNATURE: &str = "blocked.json.sigstore";
 const BLOCKED_BUILD: &str = include_str!("../../../plugins/shelf/blocked.json");
+const CATALOG_BUILD: &str = include_str!("../../../plugins/shelf/shelf.json");
 const FORMAT: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -88,6 +89,14 @@ pub fn source(var: &impl Fn(&str) -> Option<String>) -> ShelfSource {
     }
 }
 
+fn build() -> Vec<Entry> {
+    serde_json::from_str::<Catalog>(CATALOG_BUILD).map_or_else(|_| Vec::new(), |catalog| catalog.items)
+}
+
+pub(crate) fn known(id: &str) -> Option<Entry> {
+    build().into_iter().find(|entry| entry.id == id)
+}
+
 impl From<ShelfSource> for Shelf {
     fn from(source: ShelfSource) -> Self {
         Self::new(source.folder, &source.turned_on)
@@ -144,10 +153,7 @@ impl Shelf {
 
     pub fn packages(&self) -> Result<Vec<Shelved>, String> {
         let (folder, catalog) = self.catalog()?;
-        let offered = catalog
-            .items
-            .into_iter()
-            .filter(|entry| !entry.off_by_default || self.turned_on.contains(&entry.id));
+        let offered = catalog.items.into_iter().filter(|entry| self.offers(entry));
         Ok(offered
             .filter_map(|entry| {
                 let id = entry.id.clone();
@@ -160,6 +166,30 @@ impl Shelf {
                 }
             })
             .collect())
+    }
+
+    fn offers(&self, entry: &Entry) -> bool {
+        !entry.off_by_default || self.turned_on.contains(&entry.id)
+    }
+
+    pub fn complete(&self) -> Result<usize, String> {
+        let (folder, catalog) = self.catalog()?;
+        for wanted in build() {
+            if !catalog.items.iter().any(|entry| entry.id == wanted.id) {
+                return Err(format!("{} isn't there", wanted.name));
+            }
+        }
+        let count = catalog.items.len();
+        for entry in catalog.items {
+            let name = entry.name.clone();
+            self.read(folder, entry).map_err(|why| format!("{name}: {why}"))?;
+        }
+        Ok(count)
+    }
+
+    pub(crate) fn holds(&self, id: &str) -> bool {
+        let found = self.entry(id).zip(self.folder.as_deref());
+        found.is_some_and(|(entry, folder)| self.offers(&entry) && folder.join(entry.file).is_file())
     }
 
     pub fn entry(&self, id: &str) -> Option<Entry> {
@@ -264,6 +294,9 @@ mod tests {
             "wordperch-opencode",
             "wordperch-stump",
             "wordperch-music-files",
+            "wordperch-kavita",
+            "s3-storage",
+            "wordperch-realtime",
         ];
         assert_eq!(ids, rest);
         assert_eq!(shelf.package("wordperch-claude").unwrap_err().code, "item_not_found");
@@ -295,6 +328,25 @@ mod tests {
                 .package("wordperch-claude")
                 .is_ok()
         );
+    }
+
+    #[test]
+    fn a_release_needs_every_plugin_this_build_knows() {
+        let whole = |folder: &Path| Shelf::new(Some(folder.to_owned()), &[]).complete();
+        assert_eq!(whole(&repository()).unwrap(), build().len());
+        assert!(whole(Path::new("/nowhere/shelf")).is_err());
+        let copy = copied();
+        std::fs::write(copy.path().join("wordperch-kavita.wasm"), b"").unwrap();
+        assert!(whole(copy.path()).unwrap_err().starts_with("Kavita: "));
+        std::fs::remove_file(copy.path().join("wordperch-kavita.wasm")).unwrap();
+        assert!(whole(copy.path()).unwrap_err().starts_with("Kavita: "));
+        let mut catalog = catalogued(copy.path());
+        catalog["items"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|item| item["id"] != "wordperch-kavita");
+        std::fs::write(copy.path().join(CATALOG_FILE), catalog.to_string()).unwrap();
+        assert_eq!(whole(copy.path()).unwrap_err(), "Kavita isn't there");
     }
 
     #[test]
