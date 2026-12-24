@@ -392,6 +392,7 @@ class SamplePages {
           'text': 'Who has the second key?',
           'change': 'tidy',
           'page': 'gate',
+          'first': true,
         },
     };
   }

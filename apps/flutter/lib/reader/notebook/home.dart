@@ -14,8 +14,11 @@ import '../library_session.dart';
 import '../note_review.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import '../settings/heading.dart';
+import '../settings/phone_ai.dart';
 import 'covers.dart';
 import 'doors.dart';
+import 'kept_lines.dart';
 import 'light.dart';
 import 'rows.dart';
 import 'search.dart';
@@ -204,6 +207,8 @@ class _NotesHomeState extends State<NotesHome> {
         padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
         sliver: SliverList.list(
           children: [
+            if (home.rest case final rest?)
+              SizedBox(width: double.infinity, child: NotesResting(rest)),
             if (book == null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 26),
@@ -339,6 +344,15 @@ class _NotesHomeState extends State<NotesHome> {
               radius: UiCorner.cell,
             ),
           ),
+          if (telling && worth.first)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: WrittenForYou(
+                () => unawaited(
+                  openPreference<void>(context, PhoneAiPage(session)),
+                ),
+              ),
+            ),
           const SizedBox(height: 22),
           NotesPills(
             write: () => widget.write(book.book),

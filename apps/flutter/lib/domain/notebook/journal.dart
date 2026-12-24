@@ -154,13 +154,16 @@ typedef BookNotes = ({
   int notes,
   int changed,
 });
-typedef Insight = ({String text, String change, String page});
+typedef Insight = ({String text, String change, String page, bool first});
+
+enum NotesRest { daily, plan }
 
 class NotebookHome {
   const NotebookHome({
     this.recent = const [],
     this.books = const [],
     this.worth,
+    this.rest,
   });
 
   factory NotebookHome.fromJson(Json json) => NotebookHome(
@@ -177,11 +180,17 @@ class NotebookHome {
     ],
     worth: switch (json['worthKnowing']) {
       {
-        'text': final String text,
-        'change': final String change,
-        'page': final String page,
-      } =>
-        (text: text, change: change, page: page),
+            'text': final String text,
+            'change': final String change,
+            'page': final String page,
+          } &&
+          final Json told =>
+        (text: text, change: change, page: page, first: told['first'] == true),
+      _ => null,
+    },
+    rest: switch (json['resting']) {
+      'daily' => NotesRest.daily,
+      'plan' => NotesRest.plan,
       _ => null,
     },
   );
@@ -189,6 +198,7 @@ class NotebookHome {
   final List<PageCard> recent;
   final List<BookNotes> books;
   final Insight? worth;
+  final NotesRest? rest;
 
   bool get empty => recent.isEmpty && books.isEmpty;
 }

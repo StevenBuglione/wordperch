@@ -5983,6 +5983,18 @@
     "en": "%1$s highlights and notes",
     "es": "%1$s resaltados y notas"
   },
+  "pagesFirstWritten": {
+    "en": "WordPerch wrote this from what you highlighted, wrote and asked. Change anything you like, or turn it off in %1$s.",
+    "es": "WordPerch escribió esto a partir de lo que subrayaste, escribiste y preguntaste. Cambia lo que quieras o desactívalo en %1$s."
+  },
+  "pagesRestDaily": {
+    "en": "That’s enough new notes for today. The rest will be written tomorrow, and nothing is lost.",
+    "es": "Ya hay bastantes notas nuevas por hoy. El resto se escribirá mañana y no se pierde nada."
+  },
+  "pagesRestPlan": {
+    "en": "There’s little left of your AI plan, so new notes are waiting. Nothing is lost.",
+    "es": "Queda poco de tu plan de IA, así que las notas nuevas esperan. No se pierde nada."
+  },
   "pagesRecent": {
     "en": "Recent pages",
     "es": "Páginas recientes"
