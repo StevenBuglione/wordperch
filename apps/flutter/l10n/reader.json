@@ -4027,6 +4027,10 @@
     "en": "It was me",
     "es": "Fui yo"
   },
+  "devicesSeeYours": {
+    "en": "See your devices",
+    "es": "Ver tus dispositivos"
+  },
   "devicesSignedOut": {
     "en": "Signed out",
     "es": "Sesión cerrada"
@@ -5146,6 +5150,18 @@
   "readerCodeOnce": {
     "en": "Share it privately. It works once, for one hour.",
     "es": "Compártelo en privado. Funciona una vez, durante una hora."
+  },
+  "readerTold": {
+    "en": "%1$s will be told that you did this.",
+    "es": "Se avisará a %1$s de que lo has hecho tú."
+  },
+  "readerUnlinkAsk": {
+    "en": "Unlink the other sign-in service from %1$s?",
+    "es": "¿Desvincular a %1$s del otro servicio de inicio de sesión?"
+  },
+  "readerUnlinkNote": {
+    "en": "They can’t sign in with it any more. Their books, notes and progress stay.",
+    "es": "Ya no podrá iniciar sesión con él. Conserva sus libros, notas y progreso."
   },
   "readerInviteTitle": {
     "en": "Invite a reader",

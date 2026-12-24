@@ -4,6 +4,7 @@ import '../../data/reader_account.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
+import '../admin/common.dart' show dateAt;
 import '../i18n/language.dart';
 import 'phone_rows.dart';
 import 'route.dart';
@@ -99,7 +100,9 @@ class PhoneInbox extends StatelessWidget {
                 ),
               PhoneRow(
                 row.title,
-                subtitle: row.body,
+                subtitle: row.security
+                    ? '${row.body}\n${dateAt(context, row.at)}'
+                    : row.body,
                 leading: _NewsSymbol(row),
                 onTap: row.security
                     ? () => secure(row)

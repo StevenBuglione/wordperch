@@ -17,6 +17,7 @@ use wordperch_contract::types::{PasskeyChallenge, PasskeyFinish, PasskeyPassword
 use wordperch_store::{Error, Store, now};
 use zeroize::Zeroizing;
 
+use super::account_changes::{self, Change};
 use super::sessions::{reader_profile, signed_in_reply};
 use super::sign_in::READER_COOKIE;
 use super::support::{body, cookie, error, failure, failure_after_private, header, private_json};
@@ -122,8 +123,36 @@ fn finish<S: Services>(
     Ok(signed_in_reply(api, token, &answer, &request.origin))
 }
 
+fn invite<S: Services>(
+    api: &Arc<Api<S>>,
+    store: &Store,
+    request: &Submitted,
+    time: i64,
+) -> wordperch_store::Result<Response> {
+    let data: AccountInvitationRequest = input(&request.bytes)?;
+    let reader = data.reader_id.as_deref();
+    let (invitation, told) = store.write(|tx| {
+        let replaces = reader
+            .map(|reader| S::AccountsLocal::enrolled(tx, reader))
+            .transpose()?
+            .unwrap_or_default();
+        let invitation =
+            S::AccountsLocal::invite(tx, request.admitted.opened(), data.username.as_deref(), reader, time)?;
+        let told = reader
+            .map(|reader| {
+                account_changes::tell::<S>(tx, &request.admitted, reader, Change::SignInCode { replaces }, time)
+            })
+            .transpose()?;
+        Ok::<_, Error>((invitation, told))
+    })?;
+    if let Some(told) = told {
+        told.deliver(api);
+    }
+    Ok(private_json(StatusCode::OK, &invitation))
+}
+
 fn execute<S: Services>(
-    api: &Api<S>,
+    api: &Arc<Api<S>>,
     store: &Store,
     request: &Submitted,
     route: Route,
@@ -133,19 +162,7 @@ fn execute<S: Services>(
     let bytes = request.bytes.as_slice();
     match route {
         Route::Passkey(action) => passkey(api, store, request, action, time),
-        Route::Invite => {
-            let data: AccountInvitationRequest = input(bytes)?;
-            let invitation = store.write(|tx| {
-                S::AccountsLocal::invite(
-                    tx,
-                    request.owner.as_deref(),
-                    data.username.as_deref(),
-                    data.reader_id.as_deref(),
-                    time,
-                )
-            })?;
-            Ok(private_json(StatusCode::OK, &invitation))
-        }
+        Route::Invite => invite(api, store, request, time),
         Route::Enroll => {
             let data: AccountEnrollment = input(bytes)?;
             let password = Zeroizing::new(data.password);
@@ -195,7 +212,7 @@ fn execute<S: Services>(
 
 struct Submitted {
     origin: String,
-    owner: Option<String>,
+    admitted: access::Admitted,
     reader: Option<String>,
     bytes: Zeroizing<Vec<u8>>,
 }
@@ -204,8 +221,8 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let Some(origin) = header(request.headers(), header::ORIGIN).filter(|o| api.trusted(Some(o))) else {
         return error(StatusCode::FORBIDDEN, "untrusted_origin");
     };
-    let owner = match access::of_request(&request) {
-        Ok(admitted) => admitted.opened().map(str::to_owned),
+    let admitted = match access::of_request(&request) {
+        Ok(admitted) => admitted.clone(),
         Err(e) => return failure(&e),
     };
     let reader = cookie(request.headers(), READER_COOKIE).map(str::to_owned);
@@ -224,7 +241,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     };
     let submitted = Submitted {
         origin,
-        owner,
+        admitted,
         reader,
         bytes: Zeroizing::new(sent),
     };

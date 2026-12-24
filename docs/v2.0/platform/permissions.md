@@ -94,6 +94,27 @@ Upgrading keeps the existing admin, their trusted devices and everyone's switche
 
 Restoring a backup, older ones included, keeps today's admins who are also in the backup. Someone made a reader since the backup stays a reader. If nobody is left, the code from the server computer makes a new admin. While administration was open, versions before roles let a plugin keep an admin's own data under `owner`. The upgrade and a restore copy it to the admin when there is exactly one and the plugin has nothing of theirs yet, and keep the original.
 
+## Telling the person
+
+When someone else changes how a person signs in or what they may do, the server tells that person: a notice in their Inbox, and a notification on every signed-in device that has them on. It says who did it and what changed, and the app shows when. The code is `crates/http/src/api/account_changes.rs`. The notice is saved in the same transaction as the change, so neither exists without the other, and it is only written when something really changed.
+
+| What happened | What the person reads |
+| --- | --- |
+| An admin made a sign-in code for them | "Alex made a new sign-in code for your account." |
+| An admin unlinked their other sign-in service | "Alex unlinked your account from the other sign-in service, …" |
+| An admin changed their role | "Alex made you an admin." or "Alex changed your role from Admin to Reader." |
+| The code from the server computer removed them as an admin | "Someone with the code from the server computer changed your role from Admin to Reader." |
+
+Administration opened with the code from the server computer doesn't prove who is there, so the notice names the code and never a person, even when somebody is signed in on that device. Someone who changes their own role reads "You", and the device they did it on gets no notification.
+
+A sign-in code gives whoever uses it the account, so these notices don't trust the account:
+
+- Nothing in the app or the API removes an Inbox item.
+- "Mark as read" counts for one device only. The notice is still new on every other device, and on a device that signs in later, for 30 days. The time is kept as the preference `inbox.seenAt:<device>`.
+- They are always among the 60 newest items the Inbox shows, however many others arrive.
+
+Deleting the whole profile still deletes its Inbox. Before confirming, the admin reads that the person will be told.
+
 ## A change while a request runs
 
 An admin can save a change while someone's request is running. That request may use the old settings or the new ones, but never a mix that neither allowed. The database makes each statement see one moment, not a whole request, so the code keeps to these rules:

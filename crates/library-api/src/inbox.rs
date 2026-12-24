@@ -1,6 +1,13 @@
 use wordperch_core::db::Db;
 
 pub const SEEN: &str = "inbox.seenAt";
+pub const ACCOUNT: &str = "account";
+pub const ACCOUNT_NEW_SECONDS: i64 = 30 * 86_400;
+
+#[must_use]
+pub fn seen_on(device: &str) -> String {
+    format!("{SEEN}:{device}")
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct Post<'a> {
@@ -15,5 +22,5 @@ pub struct Post<'a> {
 
 pub trait Inbox<D: Db> {
     fn post(db: &D::Conn, item: &Post<'_>, now: i64) -> Result<(), D::Failure>;
-    fn seen(db: &D::Conn, principal: &str, now: i64) -> Result<(), D::Error>;
+    fn seen(db: &D::Conn, principal: &str, device: Option<&str>, now: i64) -> Result<(), D::Error>;
 }

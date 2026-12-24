@@ -27,6 +27,7 @@ use wordperch_library_api::showcase::Covers as _;
 use wordperch_store::{Error, now};
 
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
+use super::account_changes::{self, Change};
 use super::support::{error, failure_after_private};
 use super::{Api, access};
 use crate::Ports;
@@ -171,13 +172,23 @@ async fn change_role<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String
         PersonRole::Reader => Role::Reader,
     };
     let admitted = access::of(&call.parts)?.clone();
-    api.db(move |store| {
-        store.write(|tx| {
-            admitted.still::<S>(tx)?;
-            S::AccountsAdminTrust::change_role(tx, &id, role, now())
+    let told = api
+        .db(move |store| {
+            store.write(|tx| {
+                admitted.still::<S>(tx)?;
+                let now = now();
+                let before = account_changes::role::<S>(tx, &id, now)?;
+                S::AccountsAdminTrust::change_role(tx, &id, role, now)?;
+                if before == Some(role) {
+                    return Ok(None);
+                }
+                account_changes::tell::<S>(tx, &admitted, &id, Change::Role(role), now).map(Some)
+            })
         })
-    })
-    .await?;
+        .await?;
+    if let Some(told) = told {
+        told.deliver(api);
+    }
     readers(api).await
 }
 
@@ -288,13 +299,23 @@ async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Re
     sent_from_here(api, parts)?;
     reader_id::<S>(&id)?;
     let reader = id.clone();
-    api.db(move |store| {
-        store.write(|tx| {
-            known::<S>(tx, &reader)?;
-            S::AccountsOutside::unlink(tx, &reader)
+    let admitted = access::of(parts)?.clone();
+    let told = api
+        .db(move |store| {
+            store.write(|tx| {
+                known::<S>(tx, &reader)?;
+                let linked = S::AccountsOwnerReaders::oidc_linked(tx, &reader)?;
+                S::AccountsOutside::unlink(tx, &reader)?;
+                if !linked {
+                    return Ok(None);
+                }
+                account_changes::tell::<S>(tx, &admitted, &reader, Change::ProviderUnlinked, now()).map(Some)
+            })
         })
-    })
-    .await?;
+        .await?;
+    if let Some(told) = told {
+        told.deliver(api);
+    }
     page(api, id).await
 }
 

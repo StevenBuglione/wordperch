@@ -5,6 +5,7 @@ import '../i18n/language.dart';
 import '../settings/heading.dart';
 import '../settings/phone_choice.dart';
 import 'common.dart';
+import 'decision.dart';
 
 const accessRights = {
   'download': 'Download books',
@@ -80,6 +81,20 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
       failure = humanError(e);
     } finally {
       if (mounted) setState(() => saving = false);
+    }
+  }
+
+  Future<void> unlink() async {
+    final w = context.words;
+    final sure = await ownerDecision(
+      context,
+      w.readerUnlinkAsk(widget.name),
+      '${w.readerUnlinkNote}\n\n${w.readerTold(widget.name)}',
+      w.adminUnlink,
+      destructive: true,
+    );
+    if (sure == true && mounted) {
+      await save(Operation.unlinkReaderProviderAccount);
     }
   }
 
@@ -246,9 +261,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
         actions([
           if (value['oidcLinked'] == true)
             TextButton(
-              onPressed: saving
-                  ? null
-                  : () => save(Operation.unlinkReaderProviderAccount),
+              onPressed: saving ? null : unlink,
               child: Text(context.words.adminUnlink),
             ),
         ]),

@@ -5,6 +5,7 @@ mod shelf_routes;
 
 use std::sync::Arc;
 use wordperch_accounts_api::Common as _;
+use wordperch_accounts_api::devices::Devices as _;
 use wordperch_accounts_api::local::Local as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_library_api::inbox::Inbox as _;
@@ -453,7 +454,8 @@ async fn inbox_seen<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool
     sent_from_here(api, parts)?;
     let token = token(api, parts, display).await?;
     act(api, token, display, true, move |db, g, now| {
-        Ok(S::LibraryInbox::seen(db, &g.id, now)?)
+        let device = S::AccountsDevices::id_of(db, &g.digest)?;
+        Ok(S::LibraryInbox::seen(db, &g.id, device.as_deref(), now)?)
     })
     .await?;
     Ok(no_content())
