@@ -8,6 +8,7 @@ pub type Domains = wordperch_http::Ports<Wired>;
 impl wordperch_http::Services for Wired {
     type Jobs = wordperch_jobs::Jobs;
     type Address = wordperch_address::Address;
+    type Updates = wordperch_updates::Updates;
     type Telemetry = wordperch_telemetry::Telemetry;
     type TelemetryRecords = wordperch_telemetry::Kept;
     type BackupStorage = wordperch_backup_storage::BackupStorage;

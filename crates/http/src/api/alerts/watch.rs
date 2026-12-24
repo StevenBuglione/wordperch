@@ -96,6 +96,7 @@ pub(super) struct Facts {
     pub(super) approvals: Vec<(String, String)>,
     pub(super) broken: Vec<(String, String)>,
     pub(super) newer: Option<String>,
+    pub(super) went_wrong: Option<(String, i64)>,
     pub(super) address: wordperch_address_api::Status,
 }
 
@@ -127,6 +128,9 @@ impl Facts {
         }
         if let Some(version) = self.newer {
             find(AlertKind::ServerUpdate, version.clone(), version, self.now);
+        }
+        if let Some((version, since)) = self.went_wrong {
+            find(AlertKind::UpdateFailed, version.clone(), version, since);
         }
         if let Some((trouble, since)) = self.address.lasting_trouble(self.now) {
             find(
@@ -206,6 +210,7 @@ pub(super) fn problem(found: &Finding) -> Problem {
         AlertKind::ApprovalWaiting => (Code::ApprovalWaiting, format!("{name} is waiting for your approval")),
         AlertKind::PluginFailed => (Code::PluginFailed, format!("{name} doesn't work")),
         AlertKind::ServerUpdate => (Code::ServerUpdate, format!("WordPerch {name} is available")),
+        AlertKind::UpdateFailed => (Code::UpdateFailed, format!("The update to WordPerch {name} didn't work")),
         AlertKind::AddressTrouble => (
             Code::parse(name).unwrap_or(Code::AddressMakerStopped),
             "The server can't be reached away from home".to_owned(),
@@ -393,6 +398,18 @@ mod tests {
                 "WordPerch 1.2.0 is available"
             ]
         );
+    }
+
+    #[test]
+    fn an_update_that_failed_at_night_is_told_until_the_next_change() {
+        let failed = Facts {
+            went_wrong: Some(("1.2.0".to_owned(), NOW - 60)),
+            ..healthy()
+        };
+        let round = failed.round(&Reaches::default());
+        let found = round.found.first().unwrap();
+        assert_eq!((found.kind, found.since), (AlertKind::UpdateFailed, NOW - 60));
+        assert_eq!(problem(found).message, "The update to WordPerch 1.2.0 didn't work");
     }
 
     #[test]

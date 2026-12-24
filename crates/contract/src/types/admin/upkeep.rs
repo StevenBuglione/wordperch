@@ -150,7 +150,7 @@ pub struct ServerAlert {
     #[wire(description = "Names this alert when snoozing it")]
     pub id: String,
     #[wire(
-        description = "backup_failed, backup_missing, copy_failed, copy_gone, disk_full, library_silent, approval_waiting, plugin_failed, server_update, address_trouble or sign_in_ends; more kinds may follow"
+        description = "backup_failed, backup_missing, copy_failed, copy_gone, disk_full, library_silent, approval_waiting, plugin_failed, server_update, update_failed, address_trouble or sign_in_ends; more kinds may follow"
     )]
     pub kind: String,
     #[wire(description = "When the problem began, in Unix seconds")]

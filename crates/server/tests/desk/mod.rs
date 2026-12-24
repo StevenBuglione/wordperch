@@ -286,6 +286,7 @@ impl Desk {
                 oldest: *versions.first().unwrap(),
                 newest: *versions.last().unwrap(),
             },
+            whats_new: &[],
         };
         let file = self.path(&format!("bundle-{build}.tar"));
         bundle::pack(&contents, &file).unwrap();

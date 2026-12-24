@@ -144,6 +144,8 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
 }
 
 fn stored<S: Services>(config: &ApiConfig, db: &rusqlite::Connection, now: i64) -> wordperch_store::Result<Facts> {
+    use wordperch_updates_api::Updates as _;
+    let updates = S::Updates::open(config.updates.clone()).view();
     Ok(Facts {
         now,
         nightly: config.upkeep.nightly_backups,
@@ -156,7 +158,8 @@ fn stored<S: Services>(config: &ApiConfig, db: &rusqlite::Connection, now: i64) 
             .filter(|(_, total)| *total > 0)
             .map(|(used, total)| used.saturating_mul(100) / total)
             .max(),
-        newer: super::updates::newer_release(&config.upkeep, S::Jobs::release(db)?.as_ref()),
+        newer: super::updates::worth_telling(&config.upkeep, S::Jobs::release(db)?.as_ref(), &updates),
+        went_wrong: updates.failed_by_itself().map(|change| (change.version.clone(), change.at)),
         ..Facts::default()
     })
 }

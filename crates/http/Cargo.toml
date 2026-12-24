@@ -62,6 +62,7 @@ wordperch-notebook-api = { path = "../notebook-api" }
 wordperch-speech-api = { path = "../speech-api" }
 wordperch-voice-api = { path = "../voice-api" }
 wordperch-telemetry-api = { path = "../telemetry-api" }
+wordperch-updates-api = { path = "../updates-api" }
 wordperch-study-api = { path = "../study-api" }
 wordperch-accounts-api = { path = "../accounts-api" }
 wordperch-intelligence-api = { path = "../intelligence-api" }
@@ -93,6 +94,7 @@ wordperch-jobs = { path = "../jobs" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tower = { version = "0.5", features = ["util"] }
 wordperch-telemetry = { path = "../telemetry" }
+wordperch-updates = { path = "../updates" }
 wordperch-study = { path = "../study" }
 wordperch-testkit = { path = "../testkit", features = ["clock"] }
 wordperch-accounts = { path = "../accounts" }

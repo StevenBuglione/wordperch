@@ -101,6 +101,7 @@ fn told(alert: &Alert, reader: &str) -> Finding {
         AlertKind::ApprovalWaiting => Finding::notice(Check::Plugins, problem).at(page("plugins")),
         AlertKind::PluginFailed => Finding::broken(Check::Plugins, problem).at(page("plugins")),
         AlertKind::ServerUpdate => Finding::notice(Check::Updates, problem),
+        AlertKind::UpdateFailed => Finding::broken(Check::Updates, problem),
         AlertKind::AddressTrouble => Finding::broken(Check::Address, problem),
         AlertKind::SignInEnds => Finding::notice(Check::Address, problem),
     }

@@ -265,6 +265,11 @@ health
               (method:POST) *
         server-update
           (method:GET) *
+          (method:POST) *
+          back
+            (method:POST) *
+          automatic
+            (method:PUT) *
         server-address
           (method:GET) *
           (method:PUT) *

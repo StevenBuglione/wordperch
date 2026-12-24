@@ -153,6 +153,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
         + Sync
         + 'static;
     type Address: wordperch_address_api::Addresses;
+    type Updates: wordperch_updates_api::Updates;
     type Telemetry: wordperch_telemetry_api::Settings<wordperch_store::Sqlite>;
     type TelemetryRecords: wordperch_telemetry_api::Records;
     type BackupStorage: wordperch_backup_storage_api::Choices<wordperch_store::Sqlite>
@@ -326,6 +327,7 @@ pub(crate) struct Tested;
 impl Services for Tested {
     type Jobs = wordperch_jobs::Jobs;
     type Address = wordperch_address::Address;
+    type Updates = wordperch_updates::Updates;
     type Telemetry = wordperch_telemetry::Telemetry;
     type TelemetryRecords = wordperch_telemetry::Kept;
     type BackupStorage = wordperch_backup_storage::BackupStorage;

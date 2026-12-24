@@ -179,6 +179,9 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
             key_file: key_file.clone(),
             own_address: Some(own_address()).filter(|own| !own.is_empty()),
         }),
+        updates: var("WORDPERCH_UPDATES_DIR")
+            .map(PathBuf::from)
+            .filter(|folder| folder.is_absolute()),
         state,
         assets,
         backups,

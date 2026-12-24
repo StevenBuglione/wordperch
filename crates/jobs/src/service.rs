@@ -17,6 +17,11 @@ impl Queue<Sqlite> for Jobs {
     }
 
     #[inline]
+    fn under_way(db: &Connection) -> rusqlite::Result<bool> {
+        crate::under_way(db)
+    }
+
+    #[inline]
     fn queued(db: &Connection) -> rusqlite::Result<u32> {
         crate::queued(db)
     }

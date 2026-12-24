@@ -425,7 +425,7 @@ fn administered(method: &Method, local: &str) -> Found {
     if local == "admin/server-address" {
         return Found::of(address::route(method, local).map(|route| Route::Linked(Linked::Address(route))));
     }
-    if local == "admin/server-update" {
+    if local.starts_with("admin/server-update") {
         return Found::of(updates::route(method, local).map(|route| Route::Linked(Linked::Update(route))));
     }
     if local.starts_with("admin/agent-runtime") {

@@ -138,6 +138,7 @@ pub(super) mod tests {
             },
             shared: state.join("music-files"),
             address: None,
+            updates: Some(state.join("updates")).filter(|folder| folder.exists()),
             upkeep: crate::api::Upkeep::default(),
             development_mode: false,
         };

@@ -67,12 +67,14 @@ impl<S: Services> Api<S> {
         }
         let signs_in = route.signs_in();
         let shrinks = compress::readable(&route).then(|| crate::reader::accepts_gzip(request.headers()));
+        let working = self.activity.change(request.method());
         let reply = self.answered(request, route).await?;
+        drop(working);
         if let Some(token) = signs_in.then(|| signed_in::issued::<S>(&reply)).flatten() {
             signed_in::welcome(self, &told, token).await;
         }
         let reply = script_keys::logged(self, key, reply);
-        Ok(limited(compress::reply(reply, shrinks).await))
+        Ok(limited(self.activity.sends(compress::reply(reply, shrinks).await)))
     }
 
     async fn answered(self: &Arc<Self>, request: Request, route: Route) -> Reply {
@@ -182,7 +184,7 @@ impl<S: Services> Api<S> {
             Linked::Copies(route) => Box::pin(copies::serve(self, request, route)).await,
             Linked::Alerts(route) => alerts::serve(self, request, route).await,
             Linked::Address(route) => address::serve(self, request, route).await,
-            Linked::Update(updates::Route) => updates::serve(self).await,
+            Linked::Update(route) => updates::serve(self, request, route).await,
         }
     }
 

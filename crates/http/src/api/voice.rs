@@ -188,6 +188,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     let Some((token, reader)) = admitted(api, &connection, socket).await else {
         return;
     };
+    let _talking = api.activity.talk();
     let Some(open) = asked::<S>(socket).await else {
         return;
     };
