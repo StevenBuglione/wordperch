@@ -1,0 +1,195 @@
+use std::sync::Arc;
+
+use wordperch_content::contents::Contents;
+use wordperch_intelligence_api::rules::recap::{RecapBoundary, RecapScopes};
+use wordperch_library_api::bookmarks::Bookmark;
+use wordperch_library_api::catalog::states::{CHAPTER_MIN_CHARS, States as _};
+use wordperch_library_api::highlights::Highlight;
+use wordperch_library_api::home::cinema::{Book, Home};
+use wordperch_library_api::notes::Notes as _;
+
+use super::Api;
+use super::catalog::Reader;
+use super::prepare::contents::{self, Place};
+use crate::Services;
+
+fn offset(offset: i32) -> usize {
+    usize::try_from(offset).unwrap_or(0)
+}
+
+pub(super) async fn bookmarks<S: Services>(api: &Arc<Api<S>>, bookmarks: &mut [Bookmark]) {
+    let place = |b: &Bookmark| Place {
+        edition: b.edition.clone(),
+        href: b.href.clone(),
+        offset: offset(b.offset),
+    };
+    let titles = contents::titles(api, bookmarks.iter().map(|b| Some(place(b))).collect()).await;
+    for (bookmark, title) in bookmarks.iter_mut().zip(titles) {
+        bookmark.chapter_title = title;
+    }
+}
+
+fn passage(edition: &str, href: Option<&str>) -> Option<Place> {
+    let (href, at) = href?.rsplit_once('#')?;
+    Some(Place {
+        edition: edition.to_owned(),
+        href: href.to_owned(),
+        offset: at.parse().ok()?,
+    })
+}
+
+pub(super) async fn highlights<S: Services>(api: &Arc<Api<S>>, highlights: &mut [Highlight]) {
+    let place = |h: &Highlight| passage(&h.edition, h.href.as_deref());
+    let titles = contents::titles(api, highlights.iter().map(place).collect()).await;
+    for (highlight, title) in highlights.iter_mut().zip(titles) {
+        highlight.chapter_title = title;
+    }
+}
+
+fn shown(home: &mut Home) -> impl Iterator<Item = &mut Book> {
+    home.featured
+        .iter_mut()
+        .chain(&mut home.books)
+        .chain(&mut home.reading)
+        .chain(&mut home.up_next)
+        .chain(home.shelves.iter_mut().flat_map(|shelf| &mut shelf.books))
+}
+
+pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, home: &mut Home) {
+    let place = |book: &mut Book| {
+        book.chapter?;
+        Some(Place {
+            edition: book.edition_id.clone()?,
+            href: book.section_href.clone()?,
+            offset: offset(book.offset),
+        })
+    };
+    let mut places: Vec<Option<Place>> = shown(home).map(place).collect();
+    places.extend(
+        home.highlight
+            .iter()
+            .map(|older| passage(&older.edition, older.href.as_deref())),
+    );
+    let mut titles = contents::titles(api, places).await.into_iter();
+    for (book, title) in shown(home).zip(&mut titles) {
+        book.chapter_title = title;
+    }
+    if let Some(older) = &mut home.highlight {
+        older.chapter_title = titles.next().flatten();
+    }
+}
+
+pub(super) async fn recap<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str, scopes: &mut RecapScopes) {
+    if scopes.current.is_none() && scopes.since.is_none() {
+        return;
+    }
+    let (principal, book) = (reader.grant.id.clone(), book.to_owned());
+    let found = api
+        .db(move |store| {
+            store.read(|db| {
+                let Some(edition) = S::LibraryNotes::edition_for(db, &principal, &book)? else {
+                    return Ok(None);
+                };
+                let chapters: Vec<String> = S::LibraryCatalogStates::section_words(db, &edition)?
+                    .into_iter()
+                    .filter(|section| section.length >= CHAPTER_MIN_CHARS)
+                    .map(|section| section.href)
+                    .collect();
+                Ok::<_, wordperch_store::Error>(Some((edition, chapters)))
+            })
+        })
+        .await;
+    let Ok(Some((edition, chapters))) = found else {
+        return;
+    };
+    let Some(contents) = contents::of_edition(api, &edition).await else {
+        return;
+    };
+    for boundary in [&mut scopes.current, &mut scopes.since].into_iter().flatten() {
+        name_boundary(&contents, &chapters, boundary);
+    }
+}
+
+fn name_boundary(contents: &Contents, chapters: &[String], boundary: &mut RecapBoundary) {
+    let closing = usize::try_from(boundary.to).ok().and_then(|to| to.checked_sub(1));
+    let named = closing.and_then(|at| contents.name_of(chapters.get(at)?));
+    if let Some(entry) = named {
+        boundary.title = Some(entry.title.clone());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::prepare::contents::tests::Prepared;
+
+    fn bookmark(edition: &str, href: &str, offset: i32) -> Bookmark {
+        Bookmark {
+            id: "mark".into(),
+            book_id: "book".into(),
+            href: href.into(),
+            offset,
+            excerpt: "words".into(),
+            chapter: Some(2),
+            created_at: 1,
+            edition: edition.into(),
+            chapter_title: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn bookmarks_and_highlights_say_the_chapter_they_are_in() {
+        let kept = Prepared::earlier("harbour-nav.epub").unwrap();
+        contents::of_edition(&kept.server, &kept.edition).await.unwrap();
+        let mut marks = [
+            bookmark(&kept.edition, "text/ch-2-3.xhtml", 9000),
+            bookmark("unknown", "text/ch-1.xhtml", 0),
+        ];
+        bookmarks(&kept.server, &mut marks).await;
+        assert_eq!(marks[0].chapter_title.as_deref(), Some("The Tern"));
+        assert_eq!(
+            serde_json::to_value(&marks[0]).unwrap()["chapterTitle"],
+            "The Tern",
+            "sent beside the number"
+        );
+        assert!(!serde_json::to_string(&marks[1]).unwrap().contains("Title"));
+
+        let mut found = [Highlight {
+            id: "note".into(),
+            book_id: "book".into(),
+            book_title: "The Harbour Wall".into(),
+            chapter: Some(1),
+            href: Some("text/ch-1.xhtml#40".into()),
+            quote: "gulls".into(),
+            note: String::new(),
+            tags: Vec::new(),
+            created_at: 1,
+            updated_at: 1,
+            edition: kept.edition.clone(),
+            chapter_title: None,
+        }];
+        highlights(&kept.server, &mut found).await;
+        assert_eq!(found[0].chapter_title.as_deref(), Some("Salt & Rope"));
+    }
+
+    #[tokio::test]
+    async fn a_recap_uses_the_name_of_its_closing_chapter() {
+        let kept = Prepared::earlier("harbour-nav.epub").unwrap();
+        let contents = contents::of_edition(&kept.server, &kept.edition).await.unwrap();
+        let chapters = ["text/ch-1.xhtml", "text/ch-4b.xhtml"].map(str::to_owned);
+        let mut named = RecapBoundary {
+            from: 1,
+            to: 1,
+            title: None,
+        };
+        name_boundary(&contents, &chapters, &mut named);
+        assert_eq!(named.title.as_deref(), Some("Salt & Rope"));
+        let mut guessed = RecapBoundary {
+            from: 1,
+            to: 2,
+            title: Some("From the text".into()),
+        };
+        name_boundary(&contents, &chapters, &mut guessed);
+        assert_eq!(guessed.title.as_deref(), Some("From the text"));
+    }
+}

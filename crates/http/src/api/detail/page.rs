@@ -18,6 +18,7 @@ use wordperch_study_api::enrichments::Enrichments as _;
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
+use wordperch_content::contents::Entry;
 use wordperch_core::numeric::Wrap as _;
 use wordperch_core::reading::kavita::{kavita_place, kavita_time};
 use wordperch_core::utf16;
@@ -37,6 +38,7 @@ use super::super::book::{book_copy, closed};
 use super::super::browse::{ShelfBook, add_own_facts, book_authors, provider_json, shelf_book};
 use super::super::catalog::Reader;
 use super::super::prepare;
+use super::names;
 use crate::Services;
 use notes::{note_card, study_notes};
 
@@ -51,7 +53,9 @@ pub(in crate::api) struct CinemaBook {
     pub(in crate::api) library: String,
     pub(in crate::api) author: Option<String>,
     pub(in crate::api) edition_id: Option<String>,
-    section_href: Option<String>,
+    pub(super) section_href: Option<String>,
+    #[serde(skip)]
+    pub(super) offset: i32,
     pub(in crate::api) progress_percent: i32,
     cover_path: String,
     pub(in crate::api) chapter: Option<i32>,
@@ -74,6 +78,8 @@ pub(in crate::api) struct CinemaBook {
     authors: Vec<Writer>,
     #[serde(skip_serializing_if = "Option::is_none")]
     first_published: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) chapter_title: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -87,6 +93,10 @@ pub(in crate::api) struct SectionInfo {
     notes: i32,
     words: i32,
     completed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) depth: Option<u8>,
 }
 
 impl SectionInfo {
@@ -100,6 +110,8 @@ impl SectionInfo {
             notes: 0,
             words: 0,
             completed: false,
+            title: None,
+            depth: None,
         }
     }
 }
@@ -163,6 +175,8 @@ pub(in crate::api) struct BookDetail {
     pub(in crate::api) book: CinemaBook,
     can_read: bool,
     pub(in crate::api) sections: Vec<SectionInfo>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) contents: Vec<Entry>,
     enrichments: Vec<EnrichmentItem>,
     notes: Vec<CinemaNote>,
     pub(in crate::api) about: Option<About>,
@@ -360,6 +374,7 @@ pub(in crate::api) async fn book_detail<S: Services>(
         })
         .await?;
     detail.series = series;
+    names::name(api, &mut detail).await;
     Ok(detail)
 }
 
@@ -426,6 +441,7 @@ fn kavita_progress<S: Services>(
     if let Some(place) = kavita_place(&hrefs, Some(&progress)) {
         let at = S::LibraryCatalogStates::position(tx, &summary.edition, Some(&place.href), 0)?;
         book.section_href = Some(place.href);
+        book.offset = 0;
         book.chapter = at.chapter;
         book.chapters = Some(at.chapters);
         book.minutes_left = Some(at.minutes_left);
@@ -447,6 +463,7 @@ fn cinema_book(id: &str, title: &str, library: &str, summary: Option<&Summary>, 
         author: summary.and_then(|s| s.author.clone()),
         edition_id: summary.map(|s| s.edition.clone()),
         section_href: summary.and_then(|s| s.href.clone()),
+        offset: summary.map_or(0, |s| s.offset),
         progress_percent: summary.map_or(0, |s| s.percent),
         cover_path: cover,
         chapter: position.and_then(|p| p.chapter),
@@ -463,6 +480,7 @@ fn cinema_book(id: &str, title: &str, library: &str, summary: Option<&Summary>, 
         cover_state: None,
         authors: Vec::new(),
         first_published: None,
+        chapter_title: None,
     }
 }
 
@@ -500,6 +518,7 @@ fn load_book_detail<S: Services>(
             book,
             can_read,
             sections: Vec::new(),
+            contents: Vec::new(),
             enrichments: Vec::new(),
             notes,
             about: None,
@@ -525,6 +544,7 @@ fn load_book_detail<S: Services>(
         book,
         can_read,
         sections,
+        contents: Vec::new(),
         enrichments,
         notes,
         about: None,
@@ -567,6 +587,8 @@ fn sections<S: Services>(
             notes: counts.get(&section.href).copied().unwrap_or(0),
             words,
             completed: done.contains(&section.href),
+            title: None,
+            depth: None,
             href: section.href,
         });
     }

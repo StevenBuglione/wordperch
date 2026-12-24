@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../motion.dart';
 import '../typography.dart';
+import '../wp_glyph.dart';
 import 'mind_kit.dart';
 import 'models.dart';
 import 'recap.dart';
@@ -96,7 +97,7 @@ class NoteTalk extends StatelessWidget {
                 child: Row(
                   spacing: 10,
                   children: [
-                    const Icon(
+                    const WpGlyph(
                       Icons.check_circle_rounded,
                       size: 22,
                       color: Color(0xff8fe0b5),

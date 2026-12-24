@@ -107,6 +107,10 @@ pub struct HomeBook {
     #[serde(default)]
     #[wire(optional, nullable, minimum = 1)]
     pub chapter: Option<i64>,
+    #[wire(description = "The name of the chapter the reader is in, from the book's own table of contents.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, max_length = 200)]
+    pub chapter_title: Option<String>,
     #[serde(default)]
     #[wire(optional, nullable, minimum = 0)]
     pub chapters: Option<i64>,
@@ -177,6 +181,12 @@ pub struct HomeHighlight {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 1)]
     pub chapter: Option<i64>,
+    #[wire(
+        description = "The name of the place's chapter in the book's own table of contents: the last entry at or before it."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, max_length = 200)]
+    pub chapter_title: Option<String>,
     #[wire(description = "Where in the book: a section's href, then # and the offset of the passage")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

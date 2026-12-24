@@ -65,6 +65,12 @@ pub struct BookDetail {
     pub book: HomeBook,
     pub can_read: bool,
     pub sections: Vec<SectionInfo>,
+    #[wire(
+        description = "The book's own table of contents, in its order. Absent when the book has none with usable names."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub contents: Option<Vec<ContentsEntry>>,
     pub enrichments: Vec<BookEnrichment>,
     pub notes: Vec<HomeNote>,
     #[serde(default)]
@@ -264,6 +270,36 @@ pub struct SectionInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub completed: Option<bool>,
+    #[wire(
+        description = "The section's name in the book's own table of contents. Absent when the book doesn't name it."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, max_length = 200)]
+    pub title: Option<String>,
+    #[wire(description = "How deep the name is in the book's table of contents, 0 at the top.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, minimum = 0, maximum = 2)]
+    pub depth: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct ContentsEntry {
+    #[wire(max_length = 200)]
+    pub title: String,
+    #[wire(
+        description = "0 at the top, 1 and 2 inside another entry.",
+        minimum = 0,
+        maximum = 2
+    )]
+    pub depth: i64,
+    #[wire(description = "The section the entry leads to.")]
+    pub href: String,
+    #[wire(
+        description = "Where the entry begins in the section's text, in UTF-16 units.",
+        minimum = 0
+    )]
+    pub offset: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

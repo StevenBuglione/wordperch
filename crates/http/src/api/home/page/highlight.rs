@@ -54,6 +54,8 @@ fn shown<S: Services>(db: &Connection, ask: &Ask, note: Older) -> rusqlite::Resu
         author: book.author,
         chapter: note.chapter.filter(|chapter| *chapter > 0),
         href: note.is_placed.then(|| format!("{}#{}", note.href, note.start)),
+        edition: note.edition,
+        chapter_title: None,
         created_at: note.created_at,
     }))
 }

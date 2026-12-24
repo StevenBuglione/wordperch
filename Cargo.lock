@@ -6499,6 +6499,7 @@ dependencies = [
  "tracing",
  "wordperch-artifacts",
  "wordperch-contract",
+ "wordperch-signals",
  "workspace-hack",
 ]
 

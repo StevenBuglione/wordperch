@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use wordperch_harness_api::{ACTIONS, Conversation, Failure, Problem, Tools, VoiceFunction, reason};
 use wordperch_intelligence_api::voice::session::{INTERNAL, Outgoing, Wire};
-use wordperch_signals::Trace;
 use wordperch_signals::event::Outcome as Ending;
 use wordperch_signals::turn::{Begun, Ended, Turn};
+use wordperch_signals::{Trace, clean};
 use wordperch_store::Error;
 use wordperch_voice_api::{About, LiveTool, Payer};
 
@@ -209,8 +209,15 @@ fn unstarted(about: &About, failure: &Failure) -> String {
         .detail
         .as_deref()
         .filter(|_| failure.problem == Problem::Unsupported);
-    let said = said.and_then(|detail| detail.split(" (").next());
-    said.map_or_else(|| about.not_started(), |said| format!("{} {said}.", about.name))
+    said.map_or_else(
+        || about.not_started(),
+        |detail| format!("{} {}.", about.name, repeated(detail)),
+    )
+}
+
+fn repeated(detail: &str) -> String {
+    let cleaned = clean::text(detail);
+    cleaned.split(" (").next().unwrap_or_default().to_owned()
 }
 
 pub(super) fn settle(talk: &Talk, receipt: &str, usage: &Usage) {
@@ -265,5 +272,20 @@ pub(super) fn end_task(handle: &Handle, ending: &str, dropped: &'static str) {
         "stopped" => handle.end(Status::Stopped, None),
         "dropped" => handle.end(Status::Failed, Some(dropped)),
         _ => handle.end(Status::Done, None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::repeated;
+
+    #[test]
+    fn a_program_s_own_words_reach_the_reader_without_a_secret() {
+        assert_eq!(
+            repeated("doesn't work with this version (1.4.2)"),
+            "doesn't work with this version"
+        );
+        let told = repeated("refused the page with token=made-up-token-value");
+        assert_eq!(told, "refused the page with token=[removed]");
     }
 }

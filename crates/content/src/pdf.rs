@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use wordperch_core::numeric::{Approx, Saturate};
 use wordperch_core::utf16;
 
+use crate::contents::PageMark;
 use crate::helper::{Helper, HelperError, Job, JobResult, Reply};
 use crate::java::text::collapse_whitespace;
 pub use book::{Layout, LayoutPage, Metadata, PdfBook, Resource, build};
@@ -196,8 +197,23 @@ pub fn read(helper: &Helper, path: &Path) -> Result<PdfBook, PdfError> {
         JobResult::Echo { .. }
         | JobResult::Audio(_)
         | JobResult::Cover(_)
+        | JobResult::PdfOutline { .. }
         | JobResult::Limits { .. }
         | JobResult::Pdfium { .. }
+        | JobResult::PdfPage(_)
+        | JobResult::Comic(_)
+        | JobResult::ComicPage(_) => Err(unexpected()),
+    }
+}
+
+pub fn marks(helper: &Helper, path: &Path) -> Result<Vec<PageMark>, PdfError> {
+    match reply(helper.run(Job::PdfOutline { path: path.to_owned() }))? {
+        JobResult::PdfOutline { marks } => Ok(marks),
+        JobResult::Echo { .. }
+        | JobResult::Audio(_)
+        | JobResult::Limits { .. }
+        | JobResult::Pdfium { .. }
+        | JobResult::Pdf(_)
         | JobResult::PdfPage(_)
         | JobResult::Comic(_)
         | JobResult::ComicPage(_) => Err(unexpected()),
@@ -214,6 +230,7 @@ pub fn read_words(helper: &Helper, path: &Path, page: usize) -> Result<BTreeMap<
         JobResult::Echo { .. }
         | JobResult::Audio(_)
         | JobResult::Cover(_)
+        | JobResult::PdfOutline { .. }
         | JobResult::Limits { .. }
         | JobResult::Pdfium { .. }
         | JobResult::PdfPage(_)
@@ -242,6 +259,7 @@ pub fn render(
         JobResult::Echo { .. }
         | JobResult::Audio(_)
         | JobResult::Cover(_)
+        | JobResult::PdfOutline { .. }
         | JobResult::Limits { .. }
         | JobResult::Pdfium { .. }
         | JobResult::Pdf(_)

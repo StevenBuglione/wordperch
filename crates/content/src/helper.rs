@@ -34,6 +34,9 @@ pub enum Job {
     PdfRead {
         path: PathBuf,
     },
+    PdfOutline {
+        path: PathBuf,
+    },
     PdfWords {
         path: PathBuf,
         page: u32,
@@ -85,6 +88,9 @@ pub enum JobResult {
         library: String,
     },
     Pdf(crate::pdf::PdfSource),
+    PdfOutline {
+        marks: Vec<crate::contents::PageMark>,
+    },
     PdfPage(crate::pdf::DrawnPage),
     Comic(crate::comic::ComicBook),
     ComicPage(crate::pdf::DrawnPage),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/activity.dart';
 import '../data/api.dart';
 import '../kit.dart';
+import '../ui/expand_mark.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
@@ -100,7 +101,7 @@ class _ActivityPage extends State<ActivityPage> {
                     Align(
                       child: TextButton.icon(
                         onPressed: edit,
-                        icon: const Icon(Icons.flag_outlined),
+                        icon: const WpGlyph(Icons.flag_outlined),
                         label: Text(context.words.clientReadingGoals),
                       ),
                     ),
@@ -207,6 +208,7 @@ class _ActivityPage extends State<ActivityPage> {
           final description =
               '${row['minutes'] ?? 0} min${dates.isEmpty ? '' : '  ·  Finished ${local.formatMediumDate(stats.day(dates.last))}'}';
           final entry = ExpansionTile(
+            trailing: const ExpandMark(),
             expansionAnimationStyle: phone
                 ? AnimationStyle(
                     duration: motion(context, 280),
@@ -263,7 +265,7 @@ class _ActivityPage extends State<ActivityPage> {
                           tooltip: context.words.clientRemoveFinish,
                           onPressed: () =>
                               finish(row, at: instants[i], remove: true),
-                          icon: const Icon(Icons.remove_circle_outline),
+                          icon: const WpGlyph(Icons.remove_circle_outline),
                         )
                       : null,
                 ),

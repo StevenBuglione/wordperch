@@ -31,6 +31,7 @@ use wordperch_store::{Error, now};
 use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
 use super::super::catalog::{Reader, combined, reader};
+use super::super::chapter_names;
 use super::super::support::{error, query as param};
 use super::{State, live};
 use crate::Services;
@@ -166,7 +167,7 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
         (ask.day, ask.edition) = edition(api, &ask.reader, offset).await?;
     }
     let api2 = Arc::clone(api);
-    let home = api
+    let mut home = api
         .db(move |store| {
             if ask.source.ready() {
                 ask.shown = store.read(|db| Ok::<_, Error>(S::LibraryCatalogQuery::view_shown(&ask.view, db)?))?;
@@ -194,6 +195,7 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
             }
         })
         .await?;
+    chapter_names::home(api, &mut home).await;
     Ok(ok(&home))
 }
 

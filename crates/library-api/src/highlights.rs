@@ -39,6 +39,10 @@ pub struct Highlight {
     pub tags: Vec<String>,
     pub created_at: i64,
     pub updated_at: i64,
+    #[serde(skip)]
+    pub edition: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chapter_title: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -68,6 +68,10 @@ pub struct Book {
     pub authors: Vec<Writer>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub first_published: Option<i32>,
+    #[serde(skip)]
+    pub offset: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chapter_title: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -102,6 +106,8 @@ impl Book {
             cover_state: None,
             authors: Vec::new(),
             first_published: None,
+            offset: summary.map_or(0, |s| s.offset),
+            chapter_title: None,
         }
     }
 
@@ -109,6 +115,7 @@ impl Book {
     pub fn at(self, href: String, at: &Position) -> Self {
         Self {
             section_href: Some(href),
+            offset: 0,
             chapter: at.chapter,
             chapters: Some(at.chapters),
             minutes_left: Some(at.minutes_left),
@@ -159,6 +166,10 @@ pub struct BroughtBack {
     pub chapter: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub href: Option<String>,
+    #[serde(skip)]
+    pub edition: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chapter_title: Option<String>,
     pub created_at: i64,
 }
 

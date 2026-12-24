@@ -442,7 +442,7 @@ pub struct Setup {
     pub groups: Vec<GroupPermission>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Change {
     pub issuer: String,
@@ -456,6 +456,12 @@ pub struct Change {
     pub admin_groups: Vec<String>,
     #[serde(default)]
     pub reader_groups: Vec<String>,
+}
+
+impl fmt::Debug for Change {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Change").finish_non_exhaustive()
+    }
 }
 
 pub fn groups_claim() -> String {

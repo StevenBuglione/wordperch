@@ -58,7 +58,7 @@ class _DeviceAccountRowState extends State<DeviceAccountRow> {
               children: [
                 if (!c.chat)
                   ListTile(
-                    leading: const Icon(Icons.key_outlined),
+                    leading: const WpGlyph(Icons.key_outlined),
                     title: Text(context.words.clientPersonalCredits),
                   ),
                 DeviceControls(c),

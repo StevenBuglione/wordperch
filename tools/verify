@@ -5,9 +5,10 @@ case "${1:-}" in
     fixture-parity)
         # The reading-rule, book-format, OPDS, OpenUI, assistant, agent runtime and plugin vectors in Rust, with the PDF
         # helper's pdfium recordings. The vector files are frozen: nothing in this tree writes them. The synthetic
-        # corpora must be what tests/fixtures/formats.py and tests/fixtures/pdfs.py write.
+        # corpora must be what formats.py, pdfs.py and contents.py in tests/fixtures write.
         python3 -I tests/fixtures/formats.py --check
         python3 -I tests/fixtures/pdfs.py --check
+        python3 -I tests/fixtures/contents.py --check
         exec tools/dev/cargo nextest run --package wordperch-core --package wordperch-content --package wordperch-content-helper \
             --package wordperch-openui --package wordperch-agents --package wordperch-http \
             --package wordperch-plugins --package wordperch-testkit \

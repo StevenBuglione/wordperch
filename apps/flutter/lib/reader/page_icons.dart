@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/symbol_view.dart';
 import '../ui/wp_glyph.dart';
 
 enum PageIcon {
@@ -22,8 +23,11 @@ enum PageIcon {
 
   const PageIcon(this.icon);
   final IconData icon;
-  Widget glyph(Color ink, {double size = 21}) =>
-      WpGlyph(icon, color: ink, size: size);
+  Widget glyph(Color ink, {double size = 21}) => switch (this) {
+    backSentence => SymbolView(WpSymbol.sentenceBack, color: ink, size: size),
+    aheadSentence => SymbolView(WpSymbol.sentenceAhead, color: ink, size: size),
+    _ => WpGlyph(icon, color: ink, size: size),
+  };
 }
 
 Widget pageButton(

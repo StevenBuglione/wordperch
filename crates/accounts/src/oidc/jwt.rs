@@ -169,7 +169,6 @@ pub(crate) fn candidates(keys: &[Value], kid: Option<&str>, algorithm: Algorithm
         .collect()
 }
 
-#[derive(Debug)]
 pub(crate) struct Parsed {
     pub header: Object,
     pub claims: Object,
@@ -177,6 +176,12 @@ pub(crate) struct Parsed {
     pub kid: Option<String>,
     signed: Vec<u8>,
     signature: Vec<u8>,
+}
+
+impl std::fmt::Debug for Parsed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Parsed").finish_non_exhaustive()
+    }
 }
 
 fn object(part: &str) -> Result<Object, Failure> {
@@ -336,4 +341,24 @@ pub(crate) fn claim_values(claims: &Object, path: &str) -> Vec<String> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse;
+
+    const TOKEN: &str = "eyJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJlbWFpbCI6Im1hZGUtdXAtY2xhaW0ifQ.-_v7-_v7";
+
+    #[test]
+    fn printing_a_sign_in_token_never_shows_its_claims_or_signature() {
+        let Ok(parsed) = parse(TOKEN) else {
+            unreachable!("the made-up token is well formed")
+        };
+        for printed in [format!("{parsed:?}"), format!("{parsed:#?}")] {
+            assert!(
+                !printed.contains("made-up-claim") && !printed.contains("251"),
+                "{printed}"
+            );
+        }
+    }
 }

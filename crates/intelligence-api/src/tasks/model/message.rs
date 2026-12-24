@@ -72,6 +72,10 @@ pub enum Part {
         #[serde(default)]
         quote: Option<String>,
         #[serde(default)]
+        before: Option<String>,
+        #[serde(default)]
+        after: Option<String>,
+        #[serde(default)]
         href: Option<String>,
         #[serde(default)]
         start: Option<i32>,
@@ -151,6 +155,8 @@ impl Wire for Part {
                 label,
                 chapter,
                 quote,
+                before,
+                after,
                 href,
                 start,
                 end,
@@ -162,6 +168,8 @@ impl Wire for Part {
                 .put("label", label.as_str())
                 .opt("chapter", *chapter)
                 .opt("quote", quote.as_deref())
+                .some("before", before.as_deref())
+                .some("after", after.as_deref())
                 .opt("href", href.as_deref())
                 .opt("start", *start)
                 .opt("end", *end)

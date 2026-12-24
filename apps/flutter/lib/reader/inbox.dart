@@ -84,7 +84,7 @@ class Inbox extends StatelessWidget {
                 horizontal: 6,
               ),
               leading: row.unread
-                  ? Icon(
+                  ? WpGlyph(
                       Icons.circle,
                       size: 10,
                       color: Tones.of(context).accent,
