@@ -6,6 +6,7 @@ import '../data/catalog.dart';
 import '../data/reader_link.dart';
 import '../data/wordperch_accounts.dart';
 import '../kit.dart';
+import '../ui/haptics.dart';
 import '../ui/wp_glyph.dart';
 import 'account_enrollment.dart';
 import 'components.dart';
@@ -153,6 +154,7 @@ class _AccessPage extends State<AccessPage> {
       }
     } on Object catch (e) {
       if (mounted) {
+        Haptics.warning();
         setState(() {
           problem = passkey
               ? 'Passkey sign-in didn’t finish. Try again or use your password.'
