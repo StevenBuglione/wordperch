@@ -1,0 +1,27 @@
+use wordperch_contract::types::NoteScrap;
+
+use crate::{Excerpt, KnownBlock, KnownPage, Place, Reading};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct KeptNote {
+    pub page: String,
+    pub title: String,
+    pub kind: String,
+    pub chapter: Option<i64>,
+    pub block: KnownBlock,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Whole {
+    pub operation: String,
+    pub book: String,
+    pub title: String,
+    pub place: Place,
+    pub about: Option<String>,
+    pub scraps: Vec<NoteScrap>,
+    pub notes: Vec<KeptNote>,
+    pub excerpts: Vec<Excerpt>,
+    pub reading: Reading,
+    pub page: Option<KnownPage>,
+    pub taken_out: Vec<String>,
+}

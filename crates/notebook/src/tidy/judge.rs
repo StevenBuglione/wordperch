@@ -76,6 +76,21 @@ fn marked(scrap: &NoteScrap) -> Option<Passage> {
     })
 }
 
+pub(crate) fn scrap_source(book: &str, edition: &str, scrap: &NoteScrap) -> NoteSource {
+    let kind = if scrap.kind == "question" { "message" } else { "note" };
+    NoteSource {
+        kind: kind.to_owned(),
+        id: Some(scrap.id.clone()),
+        thread: scrap.thread.clone(),
+        book: Some(book.to_owned()),
+        edition: scrap.href.as_ref().map(|_| edition.to_owned()),
+        href: scrap.href.clone(),
+        start: scrap.start,
+        end: scrap.end,
+        chapter: scrap.chapter,
+    }
+}
+
 fn new_id() -> Judged<String> {
     wordperch_store::uuid().map_err(|_| "tidy_no_identifier")
 }
@@ -154,18 +169,7 @@ impl Judge<'_> {
     }
 
     fn source(&self, scrap: &NoteScrap) -> NoteSource {
-        let kind = if scrap.kind == "question" { "message" } else { "note" };
-        NoteSource {
-            kind: kind.to_owned(),
-            id: Some(scrap.id.clone()),
-            thread: scrap.thread.clone(),
-            book: Some(self.packet.book.clone()),
-            edition: scrap.href.as_ref().map(|_| self.packet.place.edition.clone()),
-            href: scrap.href.clone(),
-            start: scrap.start,
-            end: scrap.end,
-            chapter: scrap.chapter,
-        }
+        scrap_source(&self.packet.book, &self.packet.place.edition, scrap)
     }
 
     fn page(&self, name: &str) -> Judged<&KnownPage> {

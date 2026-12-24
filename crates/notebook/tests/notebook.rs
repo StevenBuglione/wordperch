@@ -29,5 +29,7 @@ mod reading;
 mod tidying;
 #[path = "notebook/undoing.rs"]
 mod undoing;
+#[path = "notebook/whole.rs"]
+mod whole;
 #[path = "notebook/writing.rs"]
 mod writing;

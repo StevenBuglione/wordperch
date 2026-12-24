@@ -18,7 +18,7 @@ fn told(bench: &Bench) {
     }
 }
 
-fn scrap(bench: &Bench, id: &str, section: i32, quote: &str, body: &str) {
+pub(crate) fn scrap(bench: &Bench, id: &str, section: i32, quote: &str, body: &str) {
     let created = (START / 1_000) + i64::from(section);
     let note = json!({"id": id, "bookId": "tide", "href": format!("s{section}"), "start": 0, "end": 10,
         "quote": quote, "body": body, "chapter": section, "createdAt": created, "updatedAt": created});
