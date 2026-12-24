@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -226,50 +228,57 @@ class LedgeCard extends StatelessWidget {
   static const tall = 112.0;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = perchPalette(context);
-    final tones = Tones.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: ListMeasure.between),
-      child: SettingsCard(
-        child: Stack(
-          children: [
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: tall + 62,
-              child: Semantics(
-                image: true,
-                label: picture,
-                child: CustomPaint(
-                  painter: _LedgeSky(
-                    HomeSky(now, dark: palette.dark),
-                    art,
-                    preferenceSurface(context),
-                    scale,
-                  ),
-                ),
-              ),
-            ),
-            if (under.isNotEmpty)
-              Positioned(
-                top: tall + 6,
-                left: 0,
-                right: 0,
-                child: ExcludeSemantics(child: _days(tones)),
-              ),
-            Padding(
-              padding: EdgeInsets.only(top: tall + (under.isEmpty ? 20 : 34)),
-              child: words,
-            ),
-          ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: ListMeasure.between),
+    child: SettingsCard(
+      child: LayoutBuilder(
+        builder: (context, room) => _card(
+          context,
+          math.min(scale, (room.maxWidth - 40) / math.max(art.width, 1)),
         ),
       ),
+    ),
+  );
+
+  Widget _card(BuildContext context, double scale) {
+    final palette = perchPalette(context);
+    final tones = Tones.of(context);
+    return Stack(
+      children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: tall + 62,
+          child: Semantics(
+            image: true,
+            label: picture,
+            child: CustomPaint(
+              painter: _LedgeSky(
+                HomeSky(now, dark: palette.dark),
+                art,
+                preferenceSurface(context),
+                scale,
+              ),
+            ),
+          ),
+        ),
+        if (under.isNotEmpty)
+          Positioned(
+            top: tall + 6,
+            left: 0,
+            right: 0,
+            child: ExcludeSemantics(child: _days(tones, scale)),
+          ),
+        Padding(
+          padding: EdgeInsets.only(top: tall + (under.isEmpty ? 20 : 34)),
+          child: words,
+        ),
+      ],
     );
   }
 
-  Widget _days(Tones tones) => MediaQuery.withNoTextScaling(
+  Widget _days(Tones tones, double scale) => MediaQuery.withNoTextScaling(
     child: Center(
       child: SizedBox(
         width: under.length * NightsKept.step * scale,

@@ -85,4 +85,16 @@
         <item quantity="one">⟦%1$s þéŕšöñ ŏñ⟧</item>
         <item quantity="other">⟦%1$s þéöþļé ŏñ⟧</item>
     </plurals>
+    <plurals name="server_people_picture">
+        <item quantity="one">⟦Å ƀîŕđ šîţš öñ å ļîñé. ŏñé ţŵŏ⟧</item>
+        <item quantity="other">⟦Ɓîŕđš šîţ šîđé ƀý šîđé öñ å ļîñé. ŏñé ţŵŏ ţĥ⟧</item>
+    </plurals>
+    <plurals name="server_backups_picture">
+        <item quantity="one">⟦Öñé ƀåçķûþ öñ å šĥéļƒ. ŏñé ţŵŏ⟧</item>
+        <item quantity="other">⟦%1$s ƀåçķûþš öñ å šĥéļƒ. ŏñé ţŵ⟧</item>
+    </plurals>
+    <plurals name="server_plugins_count">
+        <item quantity="one">⟦%1$s þļûĝîñ ŏñ⟧</item>
+        <item quantity="other">⟦%1$s þļûĝîñš ŏñ⟧</item>
+    </plurals>
 </resources>

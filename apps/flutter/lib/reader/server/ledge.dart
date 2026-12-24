@@ -21,10 +21,6 @@ Color feather(int index, {required bool dark}) {
   return dark ? Color.lerp(color, const Color(0xffffffff), .24)! : color;
 }
 
-enum Night { kept, missed, before }
-
-enum Gift { voice, music, ask }
-
 abstract class LedgeArt {
   const LedgeArt(this.dark);
   final bool dark;
@@ -146,8 +142,9 @@ void paintEgg(Canvas canvas) {
 }
 
 class BooksOnShelf extends LedgeArt {
-  const BooksOnShelf(super.dark, this.libraries);
+  const BooksOnShelf(super.dark, this.libraries, {this.away = const {}});
   final Map<String, int> libraries;
+  final Set<String> away;
 
   static const most = 13;
 
@@ -168,12 +165,14 @@ class BooksOnShelf extends LedgeArt {
   void paint(Canvas canvas, double t) {
     final random = SteadyRandom(77);
     var x = 0.0, index = 0;
-    for (final books in _shelves) {
+    final gone = [for (final name in libraries.keys) away.contains(name)];
+    for (final (shelf, books) in _shelves.indexed) {
       for (var i = 0; i < books; i++) {
         final wide = 6.6 + random.next() * 4.6, tall = 25 + random.next() * 13;
         final leans = i == books - 1 && books > 3;
         final up = out(seg(t, .2 + index * .04, .6 + index * .04));
-        if (up > 0) _spine(canvas, x, wide, tall, index, up, leans: leans);
+        final shown = gone[shelf] ? up * .28 : up;
+        if (up > 0) _spine(canvas, x, wide, tall, index, shown, leans: leans);
         x += wide + 1 + (leans ? 7 : 0);
         index++;
       }
@@ -201,7 +200,7 @@ class BooksOnShelf extends LedgeArt {
     );
     canvas
       ..save()
-      ..translate(x + (leans ? 7.5 : 0), (1 - up) * 10);
+      ..translate(x + (leans ? 7.5 : 0), 0);
     if (leans) canvas.rotate(-.2);
     canvas.drawRRect(
       shape,
@@ -224,26 +223,32 @@ class BooksOnShelf extends LedgeArt {
 }
 
 class NightsKept extends LedgeArt {
-  const NightsKept(super.dark, this.nights);
-  final List<Night> nights;
+  const NightsKept(
+    super.dark, {
+    required this.kept,
+    this.missed = false,
+    this.next = false,
+  });
+  final int kept;
+  final bool missed, next;
 
-  static const step = 18.5;
+  static const step = 18.5, most = 7;
+
+  int get _places => kept + (missed ? 1 : 0) + (next ? 1 : 0);
 
   @override
-  double get width => (nights.length + 1) * step - 4;
+  double get width => _places == 0 ? 0 : _places * step - 4;
 
   @override
   void paint(Canvas canvas, double t) {
-    for (final (i, night) in nights.indexed) {
-      final up = out(seg(t, .3 + i * .06, .7 + i * .06));
-      if (night == Night.before) continue;
-      if (night == Night.kept) {
-        _page(canvas, i * step, up);
-      } else {
-        _gap(canvas, i * step, up, missed: night == Night.missed);
-      }
+    double up(int i) => out(seg(t, .3 + i * .06, .7 + i * .06));
+    for (var i = 0; i < kept; i++) {
+      _page(canvas, i * step, up(i));
     }
-    _gap(canvas, nights.length * step, out(seg(t, .8, 1.2)), missed: false);
+    if (missed) _gap(canvas, kept * step, up(kept), missed: true);
+    if (next) {
+      _gap(canvas, (_places - 1) * step, out(seg(t, .8, 1.2)), missed: false);
+    }
   }
 
   static const _tall = 20.0, _wide = 14.5, _ear = 4.6;
@@ -301,117 +306,4 @@ class NightsKept extends LedgeArt {
       }
     }
   }
-}
-
-class GiftsKept extends LedgeArt {
-  const GiftsKept(super.dark, this.gifts);
-  final List<Gift> gifts;
-
-  static const step = 40.0;
-
-  @override
-  double get width => gifts.length * step;
-
-  @override
-  void paint(Canvas canvas, double t) {
-    for (final (i, gift) in gifts.indexed) {
-      final up = out(seg(t, .4 + i * .1, .9 + i * .1));
-      if (up <= 0) continue;
-      canvas
-        ..save()
-        ..translate(i * step + step / 2, (1 - up) * 8);
-      final paint = Paint()
-        ..color = feather(
-          const [4, 5, 0][i % 3],
-          dark: dark,
-        ).withValues(alpha: up);
-      switch (gift) {
-        case Gift.ask:
-          _lantern(canvas, paint, up);
-        case Gift.voice:
-          _bell(canvas, paint);
-        case Gift.music:
-          _horn(canvas, paint);
-      }
-      canvas.restore();
-    }
-  }
-
-  void _lantern(Canvas canvas, Paint paint, double up) {
-    canvas
-      ..drawRRect(
-        RRect.fromLTRBR(-8.5, -3.4, 8.5, 0, const Radius.circular(1.4)),
-        paint,
-      )
-      ..drawPath(
-        Path()
-          ..fillType = PathFillType.evenOdd
-          ..addRRect(
-            RRect.fromLTRBR(-7.5, -23, 7.5, -4.6, const Radius.circular(4)),
-          )
-          ..addRRect(
-            RRect.fromLTRBR(-5, -20.6, 5, -6.8, const Radius.circular(2.6)),
-          ),
-        paint,
-      )
-      ..drawPath(
-        Path()
-          ..moveTo(-6, -24)
-          ..lineTo(-2.6, -28)
-          ..lineTo(2.6, -28)
-          ..lineTo(6, -24)
-          ..close(),
-        paint,
-      )
-      ..drawPath(
-        Path()
-          ..moveTo(0, -18)
-          ..cubicTo(4.6, -13, 3.6, -8.4, 0, -8.4)
-          ..cubicTo(-3.6, -8.4, -4.6, -13, 0, -18),
-        Paint()..color = const Color(0xffffc65a).withValues(alpha: up),
-      )
-      ..drawArc(
-        const Rect.fromLTRB(-4.4, -34, 4.4, -24.6),
-        math.pi,
-        math.pi,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.8
-          ..color = paint.color,
-      );
-  }
-
-  void _bell(Canvas canvas, Paint paint) => canvas
-    ..drawCircle(const Offset(0, -2.4), 2.6, paint)
-    ..drawPath(
-      Path()
-        ..moveTo(-12, -5)
-        ..cubicTo(-7.4, -8.6, -8.6, -14, -7, -18.4)
-        ..cubicTo(-5.4, -23, 5.4, -23, 7, -18.4)
-        ..cubicTo(8.6, -14, 7.4, -8.6, 12, -5)
-        ..close(),
-      paint,
-    )
-    ..drawRRect(
-      RRect.fromLTRBR(-1.9, -32, 1.9, -20, const Radius.circular(1.9)),
-      paint,
-    );
-
-  void _horn(Canvas canvas, Paint paint) => canvas
-    ..drawRRect(
-      RRect.fromLTRBR(-12, -8.6, 8, 0, const Radius.circular(1.8)),
-      paint,
-    )
-    ..drawPath(
-      Path()
-        ..moveTo(-6.4, -10)
-        ..cubicTo(-10, -17, -4.4, -20, 2.6, -21.4)
-        ..cubicTo(3.6, -26, 6.6, -31, 10.6, -33.6)
-        ..cubicTo(14.6, -28, 16.4, -19.6, 14.4, -12.6)
-        ..cubicTo(9.4, -12.6, 5.4, -14, 3.4, -17)
-        ..cubicTo(-2, -16, -4.6, -14.6, -3.2, -10)
-        ..close(),
-      paint,
-    );
 }

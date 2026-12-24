@@ -6,6 +6,7 @@ import 'package:wordperch_playground/data/api.dart';
 
 import 'support/phone_tour.dart';
 import 'support/server_inventory.dart';
+import 'support/server_places.dart';
 
 const _reworded = {
   'Everything’s running': 'Everything’s fine',
@@ -18,6 +19,12 @@ const _reworded = {
   'Invited · No WordPerch account yet · Identity provider':
       'No WordPerch account yet',
   'Signed in · 12 requests in 30 days': 'AI: 12 requests in 30 days',
+};
+
+const _rewordedHere = {
+  'Backups: the last one failed': {
+    'Last backup': 'Your last good one: a date and time',
+  },
 };
 
 const _alsoSaid = {
@@ -56,12 +63,13 @@ void main() {
         for (final name in before.actions.keys) _renamedActions[name] ?? name,
       },
     );
+    final reworded = {..._reworded, ...?_rewordedHere[scenario.name]};
     expect(
       now.facts,
       containsAll([
         for (final fact in before.facts.difference(
           _shownByThePictureAndPlace,
-        )) ...[_reworded[fact] ?? fact, ...?_alsoSaid[fact]],
+        )) ...[reworded[fact] ?? fact, ...?_alsoSaid[fact]],
       ]),
     );
     for (final MapEntry(key: name, value: did) in before.actions.entries) {
@@ -85,4 +93,11 @@ void main() {
       peopleScenario.within(const ['Nora', 'Theo', 'Imani']),
     );
   });
+
+  for (final scenario in [...backupScenarios, ...pluginScenarios]) {
+    testWidgets(
+      'A page of the server keeps what it said and did: ${scenario.name}',
+      (tester) => compare(tester, scenario),
+    );
+  }
 }

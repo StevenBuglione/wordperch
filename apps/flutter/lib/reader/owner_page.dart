@@ -273,7 +273,12 @@ class _OwnerPage extends State<OwnerPage> {
   Widget corner(String label, IconData icon, VoidCallback run) =>
       GlassSurface(child: circle(label, icon, run, flat: true));
 
-  static const drawn = {OwnerPlace.overview, OwnerPlace.readers};
+  static const drawn = {
+    OwnerPlace.overview,
+    OwnerPlace.readers,
+    OwnerPlace.backups,
+    OwnerPlace.plugins,
+  };
 
   Widget away(Object failure) => ServerAway(failure, recheck);
 

@@ -18,14 +18,18 @@ final _nights = [
 ];
 
 ServerScenario _backups(String name, Map<String, Object?> data) =>
-    ServerScenario('Backups: $name', {
-      'GET admin/backups': {
-        'backups': <Object>[],
-        'nightly': true,
-        'storage': null,
-        ...data,
+    ServerScenario(
+      'Backups: $name',
+      {
+        'GET admin/backups': {
+          'backups': <Object>[],
+          'nightly': true,
+          'storage': null,
+          ...data,
+        },
       },
-    }, path: const ['admin', 'backups']);
+      path: const ['admin', 'backups'],
+    );
 
 const _copies = {
   'Backup copies',

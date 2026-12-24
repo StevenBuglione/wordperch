@@ -85,4 +85,16 @@
         <item quantity="one">%1$s persona</item>
         <item quantity="other">%1$s personas</item>
     </plurals>
+    <plurals name="server_people_picture">
+        <item quantity="one">Un pájaro posado en un cable.</item>
+        <item quantity="other">Pájaros posados en un cable, uno al lado del otro.</item>
+    </plurals>
+    <plurals name="server_backups_picture">
+        <item quantity="one">Una copia de seguridad en un estante.</item>
+        <item quantity="other">%1$s copias de seguridad en un estante.</item>
+    </plurals>
+    <plurals name="server_plugins_count">
+        <item quantity="one">%1$s complemento</item>
+        <item quantity="other">%1$s complementos</item>
+    </plurals>
 </resources>

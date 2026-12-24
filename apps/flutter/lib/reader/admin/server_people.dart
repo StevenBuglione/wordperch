@@ -38,7 +38,9 @@ class ServerPeople extends StatelessWidget {
             LedgeCard(
               HomeMoment.clock,
               art: PeopleOnLine(perchPalette(context).dark, here, 0),
-              picture: w.serverPeoplePicture,
+              picture: here == 0
+                  ? w.clientNoReadersYet
+                  : w.serverPeoplePicture(here),
               words: CardWords(
                 here == 0
                     ? w.clientNoReadersYet

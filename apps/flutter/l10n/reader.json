@@ -6635,8 +6635,16 @@
     "en": "Uses the company sign-in",
     "es": "Usa el inicio de sesión de la empresa"
   },
-  "serverPeoplePicture": {
-    "en": "A bird for each person, side by side.",
-    "es": "Un pájaro por cada persona, uno al lado del otro."
+  "serverShelfEmpty": {
+    "en": "An empty shelf.",
+    "es": "Un estante vacío."
+  },
+  "serverGiftsPicture": {
+    "en": "Small things on a shelf, for your plugins.",
+    "es": "Cosas pequeñas en un estante, por tus complementos."
+  },
+  "serverLastGood": {
+    "en": "Your last good one: %1$s",
+    "es": "La última que salió bien: %1$s"
   }
 }

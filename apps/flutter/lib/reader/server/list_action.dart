@@ -18,7 +18,13 @@ class ListAction extends StatelessWidget {
     open: run,
     leading: SizedBox(
       width: ListMeasure.tile,
-      child: WpGlyph(icon, size: 24, color: Tones.of(context).accent),
+      child: WpGlyph(
+        icon,
+        size: 24,
+        color: run == null
+            ? Tones.of(context).secondary
+            : Tones.of(context).accent,
+      ),
     ),
   );
 }

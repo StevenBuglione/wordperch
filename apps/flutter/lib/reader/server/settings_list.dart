@@ -198,7 +198,11 @@ class SettingsLine extends StatelessWidget {
   );
 
   Widget _words(Tones tones) {
-    final name = _text(title, 17, action ? tones.accent : tones.ink);
+    final name = _text(title, 17, switch (action) {
+      false => tones.ink,
+      true when open == null => tones.secondary,
+      true => tones.accent,
+    });
     return Padding(
       padding: EdgeInsets.symmetric(
         vertical: leading == null && value == null ? 11 : 7,
