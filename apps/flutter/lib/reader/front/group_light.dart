@@ -1,0 +1,58 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/catalog.dart';
+import '../../kit.dart';
+import '../library_session.dart';
+import 'cover_faces.dart';
+
+class GroupLight extends StatelessWidget {
+  const GroupLight(
+    this.session,
+    this.book, {
+    required this.child,
+    this.below = false,
+    super.key,
+  });
+  final LibrarySession session;
+  final CatalogBook? book;
+  final bool below;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final canvas = Tones.of(context).canvas;
+    final source = book;
+    if (source == null ||
+        AccessScope.opaque(context) ||
+        Tones.of(context) == Tones.contrast) {
+      return ColoredBox(color: canvas, child: child);
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CoverTinted(
+          session,
+          CoverRef.of(source),
+          (context, tint) => DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  if (below) ...[canvas, canvas],
+                  tint,
+                  Color.lerp(tint, canvas, .55)!,
+                  canvas,
+                ],
+                stops: below
+                    ? const [0, .16, .46, .66, .9]
+                    : const [0, .34, .72],
+              ),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}

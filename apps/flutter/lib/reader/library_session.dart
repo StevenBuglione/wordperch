@@ -168,6 +168,7 @@ class LibrarySession extends ChangeNotifier {
       _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
   final readingSpot = ValueNotifier<ReadingSpot?>(null);
   bool hasOpenedBook = false, phoneResume = false;
+  void Function(CatalogBook book)? readBook;
   final _pages =
       <Object, ({String book, String href, int offset}) Function()>{};
   void openPage(

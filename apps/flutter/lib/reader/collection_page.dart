@@ -14,6 +14,7 @@ import 'collection_filter.dart';
 import 'collection_sheet.dart';
 import 'components.dart';
 import 'cover_grid.dart';
+import 'front/group_page.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'phone_collection.dart';
@@ -30,7 +31,14 @@ Future<void> showGroup(
   WidgetBuilder? bar,
 }) {
   final d = displayOf(context);
-  final content = CollectionPage(session, open, type, id, sheet: d.sidePanels);
+  final content = Builder(
+    builder: (context) {
+      final now = displayOf(context);
+      return now.mobile && !now.short && type == GroupType.author
+          ? FrontGroup(session, open, type, id)
+          : CollectionPage(session, open, type, id, sheet: d.sidePanels);
+    },
+  );
   final page = CollectionDock.browse(context, content, bar: bar);
   final location =
       restored ??

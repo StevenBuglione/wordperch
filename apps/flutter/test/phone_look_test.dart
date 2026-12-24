@@ -37,6 +37,8 @@ const _drawnWords = {
   'lib/reader/typefaces.dart': 'words in the font being chosen',
   'lib/reader/lock/password_entry.dart': 'digits as large as their keys',
   'lib/reader/composer/chips.dart': 'a quotation mark',
+  'lib/reader/front/author_hero.dart':
+      'a name set as large as the page it opens',
   'lib/reader/front/letter_rail.dart': 'letters as large as their steps',
   'lib/reader/primary_bar.dart': 'a letter as large as its circle',
   'lib/reader/note_list.dart': 'a title on a small cover',

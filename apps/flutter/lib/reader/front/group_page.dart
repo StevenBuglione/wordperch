@@ -1,0 +1,76 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/browse.dart';
+import '../components.dart';
+import '../library_session.dart';
+import '../page_top.dart';
+import '../shelves.dart';
+import 'author_page.dart';
+import 'group_parts.dart';
+import 'parts.dart';
+import 'pushed_page.dart';
+
+class FrontGroup extends StatefulWidget {
+  const FrontGroup(this.session, this.open, this.type, this.id, {super.key});
+  final LibrarySession session;
+  final BookAction open;
+  final GroupType type;
+  final String id;
+
+  @override
+  State<FrontGroup> createState() => _FrontGroupState();
+}
+
+class _FrontGroupState extends State<FrontGroup> {
+  CollectionDetail? group;
+  Object? problem;
+  int request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.session.addListener(_load);
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    widget.session.removeListener(_load);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final current = ++request;
+    try {
+      final found = await widget.session.browse.group(widget.type, widget.id);
+      if (!mounted || current != request) return;
+      setState(() {
+        group = found;
+        problem = null;
+      });
+    } on Object catch (error) {
+      if (!mounted || current != request) return;
+      setState(() => problem = error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PushedPage(switch (group) {
+    final found? => AuthorFace(widget.session, found, widget.open),
+    null => ReachTop(
+      heading: const GroupTop(''),
+      (context, status) => Padding(
+        padding: EdgeInsets.only(top: status + 12),
+        child: switch (problem) {
+          final error? => Notice(humanError(error), retry: _load),
+          null => const SingleChildScrollView(
+            physics: NeverScrollableScrollPhysics(),
+            child: FrontWaiting([84, 204, 232]),
+          ),
+        },
+      ),
+    ),
+  });
+}
