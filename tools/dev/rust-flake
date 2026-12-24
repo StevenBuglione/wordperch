@@ -3,7 +3,8 @@
 # store, instead of the whole checkout (which a git or path flake would copy on every change).
 #
 #   tools/dev/rust-flake shell    # flake.nix and flake.lock only: enough for the development shells
-#   tools/dev/rust-flake source   # plus the Rust and Go helper sources: enough for `nix build .#wordperch-server`
+#   tools/dev/rust-flake source   # plus the Rust, Go helper and plugin sources: enough for `nix build .#wordperch-server`
+#                                 # and a bundle with its notices
 #   tools/dev/rust-flake plugins  # plus the plugin guests' workspace and the plugin kit: enough for `nix build
 #                                 # .#plugin-fixtures` and `.#plugin-kit-templates`
 #   tools/dev/rust-flake letters  # plus tools/letters: enough for `nix build .#reader-letters`
@@ -39,7 +40,12 @@ if [[ $kind == source ]]; then
     plugins/sdk/harness/src/checks.rs
     plugins/voice-agents/realtime/src/service.rs
     # The agent runtime's Go helpers, which the server package carries (#268).
-    tools/dev/opencode/go.mod tools/dev/opencode/{egress,prepare,claudelaunch,relay,tools,bridge,terminal})
+    tools/dev/opencode/go.mod tools/dev/opencode/{egress,prepare,claudelaunch,relay,tools,bridge,terminal}
+    # The secure address's program (#345), which bundles carry.
+    programs/address
+    # The notices of everything in a bundle (#347), which read the plugins' crates too.
+    LICENSE tools/licences plugins/Cargo.toml plugins/Cargo.lock plugins/sdk plugins/fixtures plugins/samples
+    plugins/open-library/{Cargo.toml,plugin.json,src})
   while read -r package; do
     files+=("$(realpath --relative-to="$repo" "$package")")
   done < <(find "$repo/plugins/shelf" -type l -name '*.wasm')
@@ -50,6 +56,8 @@ elif [[ $kind == plugins ]]; then
     plugins/samples plugins/open-library/{Cargo.toml,plugin.json,src}
     # The lints and format that `#plugin-kit-templates` holds scaffolded plugins to.
     clippy.toml rustfmt.toml)
+fi
+if [[ $kind == plugins || $kind == source ]]; then
   # Plugins tools/plugin-kit/new added to the guests' workspace: members that aren't globs or the fixed entries above.
   while read -r member; do
     [[ -z $member || $member == *'*'* || $member == open-library || $member == sdk/* ]] || files+=("plugins/$member")

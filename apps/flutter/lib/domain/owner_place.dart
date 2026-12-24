@@ -19,7 +19,9 @@ enum OwnerPlace {
   advanced('advanced'),
   automations('automations'),
   customPlugins('custom-plugins'),
-  music('music');
+  music('music'),
+  address('address'),
+  updates('updates');
 
   const OwnerPlace(this.path);
   final String path;
@@ -42,7 +44,9 @@ enum OwnerPlace {
     libraries,
     music,
     plugins,
+    address,
     backups,
+    updates,
     problems,
     advanced,
   ];
@@ -162,6 +166,7 @@ enum AdminTask {
     'restoreServerBackup',
     'deleteServerBackup',
   }),
+  secureAddress(OwnerPlace.address, {'serverAddress', 'chooseServerAddress'}),
   problems(OwnerPlace.problems, {
     'serverDiagnostics',
     'deleteServerDiagnostics',
@@ -181,7 +186,12 @@ enum AdminTask {
     'findBackupCopies',
     'restoreBackupCopy',
   }),
-  serverVersion(OwnerPlace.overview, {'serverUpdate'}),
+  updateServer(OwnerPlace.updates, {
+    'serverUpdate',
+    'startServerUpdate',
+    'goBackServer',
+    'chooseAutomaticUpdates',
+  }),
   alerts(OwnerPlace.overview, {
     'serverGlance',
     'serverAlerts',
@@ -199,6 +209,9 @@ enum AdminTask {
     'adminApiKeysList',
     'adminApiKeyCreate',
     'adminApiKeyRevoke',
+    'reviewAgentAccess',
+    'approveAgentAccess',
+    'refuseAgentAccess',
   }),
   aiPrograms(OwnerPlace.intelligence, {
     'adminAgentRuntime',

@@ -4,6 +4,7 @@ import '../../domain/server_matter.dart';
 import '../i18n/language.dart';
 import '../server/live_tile.dart';
 import '../server/moment.dart';
+import 'address_words.dart';
 import 'place.dart';
 
 typedef ServerSaid = ({
@@ -28,6 +29,7 @@ ServerSaid matterSaid(
       ServerFix.libraries => w.careOpenLibrary,
       ServerFix.plugins => w.careOpenPlugins,
       ServerFix.update => w.careOpenUpdate,
+      ServerFix.address => w.careOpenAddress,
     },
     later: w.careNotNow,
   ),
@@ -78,6 +80,22 @@ String _part(ReaderStrings w, SetupPart part) => switch (part) {
     title: w.careApproval(alert.name),
     note: w.careApprovalNote,
   ),
+  'update_failed' => (
+    title: w.careUpdateFailed(alert.name),
+    note: w.careUpdateFailedNote,
+  ),
+  'address_trouble' => (
+    title: w.careAddress,
+    note: addressFault(w, alert.name) ?? w.addressFaultStopped,
+  ),
+  'sign_in_ends' => (
+    title: switch (alert.name) {
+      '0' => w.careSignInToday,
+      '1' => w.careSignInTomorrow,
+      final days => w.careSignInEnds(days),
+    },
+    note: w.addressAgainNote,
+  ),
   _ => (title: w.serverNewVersion, note: w.serverNewVersionNote(alert.name)),
 };
 
@@ -85,7 +103,8 @@ ServerPlace matterPlace(ServerMatter matter) => switch (matter) {
   AlertMatter(:final alert) => switch (alert.kind) {
     'library_silent' => ServerPlace.libraries,
     'approval_waiting' => ServerPlace.plugins,
-    'server_update' => ServerPlace.updates,
+    'server_update' || 'update_failed' => ServerPlace.updates,
+    'address_trouble' || 'sign_in_ends' => ServerPlace.address,
     'copy_failed' || 'copy_gone' => ServerPlace.storage,
     'disk_full' => ServerPlace.problems,
     _ => ServerPlace.backups,

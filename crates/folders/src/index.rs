@@ -51,14 +51,42 @@ pub(crate) fn connect(db: &Connection, job: Job<'_>, name: &str, writable: bool)
     if writable && rustix::fs::access(files::anchored(&dir), rustix::fs::Access::WRITE_OK).is_err() {
         return Err(Error::Failure("library_read_only"));
     }
+    remember(db, job.connection, name, writable, &identity)
+}
+
+fn remember(db: &Connection, connection: &str, directory: &str, writable: bool, identity: &str) -> Result<()> {
     if db.execute(
         "INSERT OR IGNORE INTO folder_source(connection_id,directory,writable,device) VALUES(?,?,?,?)",
-        params![job.connection, name, writable, identity],
+        params![connection, directory, writable, identity],
     )? != 1
     {
         return Err(Error::Failure("library_exists"));
     }
     Ok(())
+}
+
+pub(crate) fn adopt(db: &Connection, connection: &str, state: &Path, folder: &Path) -> Result<usize> {
+    let (folder, state) = (
+        folder.canonicalize().map_err(|_| OFFLINE)?,
+        state.canonicalize().map_err(|_| OFFLINE)?,
+    );
+    if folder.starts_with(&state) || state.starts_with(&folder) {
+        return Err(Error::Failure("folder_holds_server"));
+    }
+    let directory = folder.to_str().ok_or(INVALID)?;
+    let dir = files::root(&folder)?;
+    let mut books = std::collections::BTreeMap::new();
+    files::walk(&dir, "", &mut books)?;
+    remember(db, connection, directory, false, &files::fingerprint(&dir)?)?;
+    Ok(books.len())
+}
+
+fn directory(root: &Path, name: &str) -> Result<File> {
+    if name.starts_with('/') {
+        files::root(Path::new(name))
+    } else {
+        files::directory(&files::root(root)?, name)
+    }
 }
 
 pub(crate) fn open(db: &Connection, job: Job<'_>, write: bool) -> Result<File> {
@@ -74,7 +102,7 @@ pub(crate) fn open(db: &Connection, job: Job<'_>, write: bool) -> Result<File> {
     if write && !writable {
         return Err(Error::Failure("library_read_only"));
     }
-    let dir = files::directory(&files::root(job.root)?, &name)?;
+    let dir = directory(job.root, &name)?;
     if files::fingerprint(&dir)? != identity {
         return Err(OFFLINE);
     }

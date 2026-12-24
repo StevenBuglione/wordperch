@@ -21,23 +21,28 @@ This page describes how the server behaves and why. For how to build and check i
 | Command | What it does |
 | --- | --- |
 | `admin init-key` | Writes a new installation key to `WORDPERCH_KEY_FILE`. A new server makes its own, so this is only for replacing a key that is lost for good |
+| `admin link` | Prints the link that opens this server as one JSON line, with a fresh claim code while nobody owns it |
+| `admin check` | Prints what works and what doesn't as one JSON line, for [`wordperch doctor`](server-manager.md#what-is-wrong-and-what-to-do). It only reads |
+| `admin problems [<number>]` | Prints the newest 50 problems [the server recorded](diagnostics.md), or more about one, as one JSON line |
 | `admin claim`, `admin recover` | Issues the owner's 43-character claim or recovery code (15 minutes), with its audit row |
 | `admin appoint [<reader>] [<phone>]` | Lets a reader's signed-in phone [become the admin](devices.md#becoming-the-admin-with-a-new-account) within an hour. It prints whom it chose and no secret |
 | `admin password [<username>]` | Asks for a new password for the admin's account, or the one named, and prints a new recovery code. Devices stay signed in and trusted |
+| `backup now` | Makes a backup in the server's own backups folder, like the Back up now button. It refuses while the server is making one |
 | `backup create <dir>`, `backup create-with-originals <dir>` | Writes a snapshot and prints its manifest as one line of JSON |
 | `backup verify <dir>`, `backup restore <dir> <dest>` | Checks a snapshot; restores it into a new folder and says on standard error which plugins come back and which to install |
 | `backup export-since <snapshot> <writes.json>`, `backup import-writes <writes.json>` | Carries a reader's writes made after a snapshot onto a restored database |
+| `backup before-update <dir>`, `backup return-to <snapshot> <dir>` | For [the server manager](server-manager.md). The first writes a snapshot with links to the originals. The second prepares that snapshot's database to take the live one's place, keeping who is signed in now and access withdrawn since |
 | `plugins install FILE --grant P,Q` | Installs a plugin package into a stopped server and approves exactly those permissions |
 | `plugins shelf` | Fails unless every plugin that ships with this build is beside it, complete and reviewed. The Nix build runs it |
 | `agents check` | Reports whether this host can run the configured agent programs, as one JSON line |
 | `diagnostics export <file.jsonl.gz>`, `diagnostics delete` | Writes the server's [records of its own errors and timings](diagnostics.md) to a new file, without reading content; deletes them all |
 | `relay` | Runs the push relay for Apple devices (see [Push](#push)) |
 
-Commands read only what they need: the state and assets folders (`WORDPERCH_STATE_DIR`, `WORDPERCH_ASSETS_DIR`), and `WORDPERCH_KEY_FILE` for `init-key`. Each failure prints "WordPerch could not start or run the command: …" and exits 1. `claim`, `recover`, `appoint`, `password`, `backup create*`, `import-writes` and `plugins install` migrate the database first. `verify`, `restore` and `export-since` never open the live database for writing.
+Commands read only what they need: the state and assets folders (`WORDPERCH_STATE_DIR`, `WORDPERCH_ASSETS_DIR`), and `WORDPERCH_KEY_FILE` for `init-key`. Each failure prints "WordPerch could not start or run the command: …" and exits 1. `claim`, `recover`, `appoint`, `password`, `backup now`, `backup create*`, `import-writes` and `plugins install` migrate the database first. `verify`, `restore` and `export-since` never open the live database for writing.
 
 ### Settings
 
-The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the folder the owner shares with [plugins that read files](background-music.md#folders-for-any-plugin) (`WORDPERCH_SHARED_DIR`, or `WORDPERCH_MUSIC_DIR` as before #337), the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), `WORDPERCH_DEVELOPMENT_MODE` ([development mode](diagnostics.md#development-mode) for the owner's own accounts, on a development install), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON`, `WORDPERCH_NOTEBOOK_TIDYING`, which is off unless it is `on`, and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets.
+The server reads `WORDPERCH_*` environment variables: the bind address and port, `WORDPERCH_BASE_PATH`, `WORDPERCH_PUBLIC_ORIGIN`, `WORDPERCH_WEB_DIR` (the Flutter web reader), the state, assets, backup and plugins folders, the folder the owner shares with [plugins that read files](background-music.md#folders-for-any-plugin) (`WORDPERCH_SHARED_DIR`, or `WORDPERCH_MUSIC_DIR` as before #337), the [plugin shelf](plugin-marketplace.md#the-shelf) (`WORDPERCH_SHELF_DIR`, and `WORDPERCH_SHELF_ENABLED` for items that are off by default), the key file, `WORDPERCH_KAVITA_URL` and `WORDPERCH_KAVITA_CA_FILE`, `WORDPERCH_CATALOG_PAGE_SIZE` (1 to 100, default 30), `WORDPERCH_DEVELOPMENT_MODE` ([development mode](diagnostics.md#development-mode) for the owner's own accounts, on a development install), and the AI settings (`WORDPERCH_AI_PROVIDERS`, `WORDPERCH_OPENROUTER_BASE`, `WORDPERCH_MODEL_COMPARISON`, `WORDPERCH_NOTEBOOK_TIDYING`, which is off unless it is `on`, and the agent settings). [Household setup](household-setup.md) and [deploy](../../../deploy/README.md) list what an install sets. `WORDPERCH_ADDRESS_DIR` turns on [the secure address](server-address.md) and names its folder. [The server manager](server-manager.md) sets that one and four more: `WORDPERCH_UPDATES_DIR` names the folder where the server leaves [requests for an update](server-manager.md#from-the-app), `WORDPERCH_MANAGED=1` keeps the setup link out of the log, `WORDPERCH_LOCAL_BUILD=1` makes the log, the release notes and `GET /api/v2/release` say that nobody signed the build, and `WORDPERCH_REHEARSAL=1` serves without starting any background work, for trying a version on a copy.
 
 ### Start-up
 
@@ -483,6 +488,7 @@ The device-side desktop connector is retired ([#171](https://github.com/StevenBu
 | `wordperch-store` | SQLite pool, transactions, the migration runner, backups |
 | `wordperch-signals` | What the server may record about itself, by type, and the ids that tie it together. No text without development mode. |
 | `wordperch-telemetry` | The records' own file, its limits and the export to the owner's collector |
+| `wordperch-address` | The server's secure address: the choice, the sealed Tailscale sign-in and the private sockets to the program that makes it |
 | `wordperch-crypto` | Tink-format AEAD, vault keys, token verifiers, signatures, Web Push |
 | `wordperch-content` | Book formats and fonts. Synchronous, no database. |
 | `wordperch-content-helper` | The program that runs one format job (pdfium, UnRAR, music tags) outside the server, under resource limits |

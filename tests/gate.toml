@@ -5,6 +5,7 @@
 
 # Python tests that run where the gate's Git clone is, beside the builder. A builder has only a copy of the files.
 clone = [
+  "tests/integration/test_app_versions.py",   # reads the contract of each earlier version
   "tests/integration/test_frozen_clients.py", # reads the whole history
   "tests/integration/test_git_hooks.py",      # needs Lefthook
   "tests/integration/test_household.py",      # six of its rehearsals need user namespaces, which the builders refuse
@@ -42,6 +43,10 @@ by = "tools/dev/rust-gate, on a builder with Nix"
 files = ["tests/integration/test_plugin_kit.py", "tests/integration/test_storage_servers.py"]
 
 [[elsewhere]]
+by = "nix build .#wordperch-address-tests in tools/dev/rust-gate"
+files = ["programs/address/**_test.go"]
+
+[[elsewhere]]
 by = "tools/dev/rust-gate large-run"
 files = ["tests/integration/large_library.py"]
 
@@ -59,6 +64,7 @@ why = "a stand-in service, a fixture or shared code that the checks import or st
 files = [
   "tests/integration/FlutterPushKeys.java",
   "tests/integration/android_emulator.py",
+  "tests/integration/app_versions.py",
   "tests/integration/browser.py",
   "tests/integration/flutter_signin.swift",
   "tests/integration/intelligence_demo.py",
@@ -67,7 +73,13 @@ files = [
   "tests/integration/router.py",
   "tests/integration/seed_managed_kavita.py",
   "tests/integration/serve.py",
+  "tests/integration/server_doctor.py",
   "tests/integration/server_image.py",
+  "tests/integration/server_journey.py",
+  "tests/integration/server_nights.py",
+  "tests/integration/server_requests.py",
+  "tests/integration/server_secure.py",
+  "tests/integration/server_setup.py",
   "tests/integration/servers.py",
   "tests/integration/study_fixture.py",
   "tests/integration/tv_study.py",
@@ -198,3 +210,7 @@ files = ["apps/flutter/tool/playground_semantics_test.dart"]
 [[by_hand]]
 why = "checks the WordPerch Preview install, which holds a real library, from tools/release/preview"
 files = ["tests/integration/preview_checks.py"]
+
+[[by_hand]]
+why = "needs QEMU, two built bundles and the cloud images of Debian, Ubuntu and Fedora"
+files = ["tests/integration/server_agent.py", "tests/integration/server_manager.py"]

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/server_updates.dart';
 import '../../domain/server_care.dart';
 import '../../domain/server_matter.dart';
 import '../i18n/language.dart';
@@ -15,11 +16,13 @@ import 'backups.dart';
 import 'common.dart';
 import 'music.dart';
 import 'place.dart';
+import 'server_address.dart';
 import 'server_card.dart';
 import 'server_name.dart';
 import 'server_update.dart';
 import 'server_watch.dart';
 import 'server_words.dart';
+import 'update_words.dart';
 
 class ServerHome extends StatefulWidget {
   const ServerHome(
@@ -51,8 +54,13 @@ class _ServerHomeState extends State<ServerHome>
     widget.overview,
     failed: (error) => toast(context, humanError(error)),
   );
+  late final updates = ServerUpdateWatch(
+    api,
+    expired: () => const OwnerExpired().dispatch(context),
+  );
   late bool _music = OwnerMusic.known(api) ?? false;
-  bool _reviewing = false;
+  late bool _address = SecureAddress.known(api) ?? false;
+  bool _reviewing = false, _wasUpdating = false;
 
   @override
   HomeState get firstState => HomeState.checking;
@@ -64,6 +72,7 @@ class _ServerHomeState extends State<ServerHome>
   void initState() {
     super.initState();
     watch.addListener(_heard);
+    updates.addListener(_heard);
     unawaited(look());
   }
 
@@ -76,23 +85,36 @@ class _ServerHomeState extends State<ServerHome>
   @override
   void dispose() {
     watch.dispose();
+    updates.dispose();
     super.dispose();
   }
 
   @override
-  Future<void> look() => Future.wait([watch.look(), _lookForMusic()]);
+  Future<void> look() =>
+      Future.wait([watch.look(), updates.look(), _lookForPlaces()]);
 
-  Future<void> _lookForMusic() async {
-    final offered = await OwnerMusic.offered(api);
-    if (mounted && offered != _music) setState(() => _music = offered);
+  Future<void> _lookForPlaces() async {
+    final (music, address) = await (
+      OwnerMusic.offered(api),
+      SecureAddress.offered(api),
+    ).wait;
+    if (!mounted || (music, address) == (_music, _address)) return;
+    setState(() {
+      _music = music;
+      _address = address;
+    });
   }
 
   void _heard() {
     bird.become(_state);
+    if (_wasUpdating && !_updating) unawaited(watch.look());
+    _wasUpdating = _updating;
     setState(() {
       _reviewing = _reviewing && watch.setAside.isNotEmpty;
     });
   }
+
+  bool get _updating => updates.update?.changing ?? false;
 
   bool get _unchecked => watch.check == AlertCheck.failed;
 
@@ -107,13 +129,16 @@ class _ServerHomeState extends State<ServerHome>
   bool get _headed => _onCard != null;
 
   ServerMatter? get _onCard =>
-      _backingUp || _failedAlone ? null : watch.matters.firstOrNull;
+      _updating || _backingUp || _failedAlone
+      ? null : watch.matters.firstOrNull;
 
   bool get _failedAlone => _unchecked && !watch.matters.any(_isAlert);
 
   static bool _isAlert(ServerMatter matter) => matter is AlertMatter;
 
-  HomeState get _state => _backingUp
+  HomeState get _state => _updating
+      ? updatingState(updates)
+      : _backingUp
       ? HomeState.busy
       : _failedAlone
       ? HomeState.unreachable
@@ -145,8 +170,9 @@ class _ServerHomeState extends State<ServerHome>
       case ServerFix.plugins:
         widget.open(OwnerPlace.plugins);
       case ServerFix.update:
-        final data = await api.get(Operation.serverUpdate);
-        if (mounted) await showServerUpdate(context, ServerUpdate.from(data));
+        widget.open(OwnerPlace.updates);
+      case ServerFix.address:
+        widget.open(OwnerPlace.address);
     }
   });
 
@@ -165,6 +191,9 @@ class _ServerHomeState extends State<ServerHome>
     final w = context.words;
     ServerSaid plain(String title, [String? note]) =>
         (title: title, note: note, action: null, later: null);
+    if (updates.update?.change case final change? when _updating) {
+      return updatingSaid(w, change, updates);
+    }
     if (_onCard case final matter?) {
       return matterSaid(w, matter, watch.partsLeft);
     }
@@ -205,6 +234,7 @@ class _ServerHomeState extends State<ServerHome>
       state: _state,
       books: watch.books != 0,
       since: matter == null ? null : _since(matter),
+      share: _updating ? updates.update?.change?.share : null,
       act: matter == null
           ? _again
           : watch.busy
@@ -341,7 +371,11 @@ class _ServerHomeState extends State<ServerHome>
               : TileMark.kept,
           open: () => BackupsPage.open(context, api),
         ),
-        ServerUpdateRow(api, clock: bird),
+        ServerUpdateRow(
+          updates.update,
+          () => widget.open(OwnerPlace.updates),
+          clock: bird,
+        ),
         _line(
           ServerPlace.problems,
           OwnerPlace.problems,
@@ -352,6 +386,7 @@ class _ServerHomeState extends State<ServerHome>
       ]),
       SettingsGroup([
         ServerNameRow(api),
+        if (_address) _line(ServerPlace.address, OwnerPlace.address),
         _line(ServerPlace.advanced, OwnerPlace.advanced),
       ]),
     ];

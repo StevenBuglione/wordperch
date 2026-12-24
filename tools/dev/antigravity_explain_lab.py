@@ -128,9 +128,10 @@ def splice(a, b):
 
 
 class Proxy:
-    """CONNECT-only proxy on a Unix socket. Port 443 on Google domains only. Records each destination."""
+    """CONNECT-only proxy on a Unix socket. Port 443 on the allowed domains only. Records each destination."""
 
-    def __init__(self, path):
+    def __init__(self, path, allowed=ALLOWED):
+        self.allowed = allowed
         self.log = collections.Counter()
         self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.server.bind(str(path))
@@ -162,7 +163,7 @@ class Proxy:
             host, _, port = parts[1].rpartition(":")
             host = host.strip("[]").lower()
             allowed = (port == "443" and re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", host) is not None
-                       and host.endswith(ALLOWED))
+                       and host.endswith(self.allowed))
             self.log["allowed" if allowed else "denied", f"{host}:{port}"] += 1
             if not allowed:
                 client.sendall(b"HTTP/1.1 403 Forbidden\r\n\r\n")
@@ -187,7 +188,7 @@ class Proxy:
     def report(self):
         for (verdict, destination), count in sorted(self.log.items()):
             print(f"  network {verdict:7} {destination} x{count}")
-        return [d for (verdict, d) in self.log if verdict == "allowed" and not d.split(":")[0].endswith(ALLOWED)]
+        return [d for (verdict, d) in self.log if verdict == "allowed" and not d.split(":")[0].endswith(self.allowed)]
 
 
 class Callback:

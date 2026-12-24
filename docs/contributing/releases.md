@@ -42,6 +42,10 @@ Use the [release plan](planning.md#plan-a-release) to check scope and unresolved
 
 For an approved household batch, follow [the one-command update guide](../../deploy/household/README.md#update-the-server-browser-and-iphone-together). Use `./tools/release/household update` for the server, browser and configured iPhone. Use `push-iphone` to retry only the active build on that device. Run these locally. It builds the Rust server with Nix and the Flutter web reader, and `rollback` returns to the previous build.
 
+## Say what's new
+
+The app's Updates page shows what a version brings from the release's own notes. Before packing the [server's bundle](../v2.0/platform/server-manager.md#the-bundle), write `deploy/whats-new/<version>.txt`: one plain sentence per line, for people who read, at most 12 lines of 200 characters. The bundle carries them under its signature. Without that file the page leaves the section out.
+
 ## Maintain the configuration
 
 - [Release Please configuration](../../.github/release-please-config.json) defines a single root package. The bootstrap SHA excludes older development commits. The [manifest](../../.github/.release-please-manifest.json) starts at `0.0.0` because there are no previous releases. After the first merge, Release Please maintains it. Leave the bootstrap point in place.

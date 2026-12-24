@@ -6,14 +6,18 @@
 mod access;
 mod account;
 mod account_changes;
+mod activity;
 mod adding;
+mod address;
 mod admin_access;
+mod agent_access;
 mod agents;
 mod ai;
 mod ai_accounts;
 mod ai_settings;
 mod ai_turns;
 mod alerts;
+pub use alerts::checkup;
 mod annotations;
 mod ask;
 mod assistant;
@@ -99,9 +103,11 @@ use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
 use table::{admits, segment};
+use wordperch_address_api::Addresses as _;
 use wordperch_intelligence_api::tasks::store::Tasks as _;
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_store::Store;
+use wordperch_updates_api::Updates as _;
 
 #[derive(Debug)]
 pub struct ApiConfig {
@@ -122,6 +128,8 @@ pub struct ApiConfig {
     pub intelligence: Intelligence,
     pub plugins: Plugins,
     pub shared: PathBuf,
+    pub address: Option<wordperch_address_api::Place>,
+    pub updates: Option<PathBuf>,
     pub upkeep: Upkeep,
     pub development_mode: bool,
 }
@@ -165,6 +173,7 @@ pub struct Api<S: Services> {
     routes: fallback::Tree,
     store: OnceLock<Arc<Store>>,
     pairing: limit::Bucket,
+    agent_requests: wordperch_accounts_api::agent_requests::AgentRequests,
     sign_in: limit::Bucket,
     admin_access: limit::Bucket,
     devices_seen: signed_in::Seen,
@@ -206,6 +215,9 @@ pub struct Api<S: Services> {
     backups: backups::State,
     copies: copies::State,
     alerts: alerts::State,
+    address: S::Address,
+    updates: S::Updates,
+    activity: activity::Activity,
     home: home::State,
     people: people::State,
     diagnostics: diagnostics::State<S::TelemetryRecords>,
@@ -216,6 +228,8 @@ pub struct Api<S: Services> {
 impl<S: Services> Api<S> {
     pub(crate) fn new(config: ApiConfig, base: String, startup: Startup) -> Self {
         let config_assets = config.assets.clone();
+        let address = S::Address::open(config.address.clone());
+        let updates = S::Updates::open(config.updates.clone());
         let sweep_pending = !startup.ai_swept;
         Self {
             config,
@@ -225,6 +239,7 @@ impl<S: Services> Api<S> {
             store: OnceLock::new(),
             served: AtomicBool::new(false),
             pairing: limit::Bucket::new(180, 60),
+            agent_requests: wordperch_accounts_api::agent_requests::AgentRequests::default(),
             sign_in: limit::Bucket::new(15, 60),
             admin_access: limit::Bucket::new(30, 60),
             devices_seen: signed_in::Seen::default(),
@@ -265,6 +280,9 @@ impl<S: Services> Api<S> {
             backups: backups::State::default(),
             copies: copies::State::default(),
             alerts: alerts::State::default(),
+            address,
+            updates,
+            activity: activity::Activity::default(),
             home: home::State::default(),
             people: people::State::default(),
             started: std::time::Instant::now(),
@@ -295,12 +313,16 @@ impl<S: Services> Api<S> {
     }
 
     pub(crate) fn start(self: &Arc<Self>) {
+        if self.config.upkeep.rehearsal {
+            return;
+        }
         diagnostics::spawn(self);
         oidc::spawn_rounds(self);
         catalog_sync::spawn(self);
         prepare::start(self);
         jobs::spawn(self);
         alerts::spawn(self);
+        address::spawn(self);
         copies::spawn(self);
         cover_checks::spawn(self);
         updates::spawn(self);

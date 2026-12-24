@@ -18,6 +18,7 @@ class CardWords extends StatelessWidget {
     this.title, {
     this.note,
     this.since,
+    this.share,
     this.action,
     this.act,
     this.later,
@@ -26,6 +27,7 @@ class CardWords extends StatelessWidget {
   });
   final String title;
   final String? note, since, action, later;
+  final double? share;
   final VoidCallback? act, putOff;
 
   @override
@@ -53,11 +55,20 @@ class CardWords extends StatelessWidget {
           for (final line in [?note, ?since])
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Balanced(
-                line,
-                type(15, tracking: -.15, height: 1.34, color: tones.secondary),
+              child: Semantics(
+                liveRegion: share != null,
+                child: Balanced(
+                  line,
+                  type(
+                    15,
+                    tracking: -.15,
+                    height: 1.34,
+                    color: tones.secondary,
+                  ),
+                ),
               ),
             ),
+          if (share case final done?) CardProgress(done),
           if (action case final words?) ...[
             const SizedBox(height: 14),
             CardButton(words, act),
@@ -67,6 +78,25 @@ class CardWords extends StatelessWidget {
       ),
     );
   }
+}
+
+class CardProgress extends StatelessWidget {
+  const CardProgress(this.share, {super.key});
+  final double share;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(3),
+      child: LinearProgressIndicator(
+        value: share,
+        minHeight: 6,
+        color: Tones.of(context).accent,
+        backgroundColor: Tones.of(context).ink.withValues(alpha: .14),
+      ),
+    ),
+  );
 }
 
 class CardPress extends StatelessWidget {

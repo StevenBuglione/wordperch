@@ -14,6 +14,7 @@ class ServerCard extends StatelessWidget {
     required this.state,
     this.books = true,
     this.since,
+    this.share,
     this.act,
     this.putOff,
     super.key,
@@ -23,6 +24,7 @@ class ServerCard extends StatelessWidget {
   final HomeState state;
   final bool books;
   final String? since;
+  final double? share;
   final VoidCallback? act, putOff;
 
   @override
@@ -39,6 +41,7 @@ class ServerCard extends StatelessWidget {
           said.title,
           note: said.note,
           since: since,
+          share: share,
           action: said.action,
           act: act,
           later: said.later,

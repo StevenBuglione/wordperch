@@ -7018,5 +7018,85 @@
   "ownerLibraryEditTitle": {
     "en": "Edit details",
     "es": "Editar detalles"
+  },
+  "agentAccessTitle": {
+    "en": "Let an AI agent in",
+    "es": "Dejar entrar a un agente de IA"
+  },
+  "agentAccessEnterCode": {
+    "en": "An agent on another computer can look after this server for a while. Enter the code it shows you.",
+    "es": "Un agente en otro ordenador puede cuidar de este servidor durante un tiempo. Escribe el código que te muestra."
+  },
+  "agentAccessCode": {
+    "en": "Code from the agent",
+    "es": "Código del agente"
+  },
+  "agentAccessContinue": {
+    "en": "Continue",
+    "es": "Continuar"
+  },
+  "agentAccessNoneWaiting": {
+    "en": "No agent is waiting with that code. Ask it for a new one.",
+    "es": "Ningún agente espera con ese código. Pídele uno nuevo."
+  },
+  "agentAccessAllowed": {
+    "en": "%1$s can look after your server.",
+    "es": "%1$s puede cuidar de tu servidor."
+  },
+  "agentAccessOnlyIfYours": {
+    "en": "Let it in only if you started this agent yourself.",
+    "es": "Déjalo entrar solo si has iniciado tú este agente."
+  },
+  "agentAccessCan": {
+    "en": "It can",
+    "es": "Puede"
+  },
+  "agentAccessCannot": {
+    "en": "It can’t",
+    "es": "No puede"
+  },
+  "agentAccessCanServer": {
+    "en": "Check your server, change its settings and make backups",
+    "es": "Revisar tu servidor, cambiar sus ajustes y hacer copias de seguridad"
+  },
+  "agentAccessCanLibraries": {
+    "en": "Change your libraries and the home page",
+    "es": "Cambiar tus bibliotecas y la página de inicio"
+  },
+  "agentAccessCanPeople": {
+    "en": "See who reads here and change what they may do",
+    "es": "Ver quién lee aquí y cambiar lo que puede hacer"
+  },
+  "agentAccessCanMessages": {
+    "en": "Read and answer messages people send you",
+    "es": "Leer y responder los mensajes que te envían"
+  },
+  "agentAccessCannotRead": {
+    "en": "Open anyone’s books, notes or chats",
+    "es": "Abrir los libros, las notas o los chats de nadie"
+  },
+  "agentAccessCannotAdmins": {
+    "en": "Make keys or change who is an admin",
+    "es": "Crear claves o cambiar quién es administrador"
+  },
+  "agentAccessFor": {
+    "en": "For",
+    "es": "Durante"
+  },
+  "agentAccess_7Days": {
+    "en": "7 days",
+    "es": "7 días"
+  },
+  "agentAccessEnds": {
+    "en": "Its access ends on %1$s. You can remove it sooner under API keys.",
+    "es": "Su acceso termina el %1$s. Puedes quitarlo antes en Claves de API."
+  },
+  "agentAccessAllow": {
+    "en": "Let it in",
+    "es": "Dejar entrar"
+  },
+  "agentAccessRefuse": {
+    "en": "Don’t let it in",
+    "es": "No dejar entrar"
   }
 }

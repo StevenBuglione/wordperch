@@ -136,16 +136,6 @@ class SampleUpkeep {
         _setAside.addAll(_alerts.where((a) => a['id'] == id));
         _alerts.removeWhere((a) => a['id'] == id);
         return _care();
-      case ('GET', ['admin', 'server-update']):
-        return {
-          'current': '0.1.0',
-          'latest': '0.2.0',
-          'newer': true,
-          'notes': 'https://example.test/notes',
-          'checkedAt': _start - 7200,
-          'checks': true,
-          'install': 'container',
-        };
     }
     return null;
   }

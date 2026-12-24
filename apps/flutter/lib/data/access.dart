@@ -20,6 +20,12 @@ class Access {
 
   final Api api;
   final bool browser;
+  String? agentCode;
+  String? takeAgentCode() {
+    final code = agentCode;
+    agentCode = null;
+    return code;
+  }
 
   Future<ReaderIdentity?> restore() async {
     final response = await api.call(

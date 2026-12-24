@@ -51,7 +51,7 @@ def saved_study(*, with_position=False, keep_place=True):
         try:
             demo.wait_for_server(wp, process)
             wp.request("setup/claim", body=dict(code=owner, name="Synthetic"), status=201)
-            _, reader = wp.join("reader")
+            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
             book, started = seed(tmp / "db", wp, reader)
             check_profile_guard(wp, book, reader)
             if with_position:
@@ -342,7 +342,7 @@ def check_book_privacy(page, wp, reader, book, capture):
     lookup = f"me/intelligence?book={book}"
     person = wp.request("me", session=reader)[0]["id"]
     # A second session changes the policy before the first tab taps its switch.
-    _, peer = wp.sign_in()
+    _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})
     changes = []
     page.on("request", lambda r: changes.append(r) if r.method == "PUT" and r.url.endswith(path) else None)
 
@@ -478,7 +478,7 @@ def run(out, webkit, citation_only=False):
     from browser import sync_playwright
 
     with saved_study(with_position=citation_only) as (wp, _, _, _), sync_playwright() as p:
-        _, peer = wp.sign_in()
+        _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})
         browser = p.webkit.launch() if webkit else p.chromium.launch(
             executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
             args=["--disable-background-networking", "--enable-unsafe-swiftshader"])

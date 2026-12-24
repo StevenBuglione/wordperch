@@ -10,10 +10,11 @@ use wordperch_store::{DATABASE_FILE, Folders, Store};
 use wordperch_telemetry::Kept;
 use wordperch_telemetry_api::{Erase, Records as _};
 
-pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin init-key|agents check|\
-backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|\
+pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin link|admin check|admin problems [<number>]|admin init-key|agents check|\
+backup now|backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|\
 backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|\
-backup import-writes <writes.json>|diagnostics export <file.jsonl.gz>|diagnostics delete]";
+backup import-writes <writes.json>|backup before-update <directory>|\
+backup return-to <snapshot> <new-directory>|diagnostics export <file.jsonl.gz>|diagnostics delete]";
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Line {
@@ -23,6 +24,13 @@ pub(crate) enum Line {
     Create(PathBuf),
     CreateWithOriginals(PathBuf),
     Claim,
+    Link,
+    Check,
+    Problems(Option<i64>),
+    SetupFacts,
+    AddBooks(PathBuf),
+    NoBooksYet,
+    BackUpNow,
     Recover,
     Appoint(Option<String>, Option<String>),
     Password(Option<String>),
@@ -30,6 +38,8 @@ pub(crate) enum Line {
     AgentsCheck,
     ExportSince(PathBuf, PathBuf),
     ImportWrites(PathBuf),
+    BeforeUpdate(PathBuf),
+    ReturnTo(PathBuf, PathBuf),
     Diagnostics(PathBuf),
     ForgetDiagnostics,
     Usage,
@@ -46,11 +56,23 @@ impl Line {
                 Self::ExportSince(snapshot.into(), target.into())
             }
             (["backup", "import-writes", _], [_, _, file]) => Self::ImportWrites(file.into()),
+            (["backup", "before-update", _], [_, _, target]) => Self::BeforeUpdate(target.into()),
+            (["backup", "return-to", _, _], [_, _, snapshot, target]) => Self::ReturnTo(snapshot.into(), target.into()),
             (["diagnostics", "export", _], [_, _, file]) => Self::Diagnostics(file.into()),
             (["diagnostics", "delete"], _) => Self::ForgetDiagnostics,
             (["backup", "create", _], [_, _, target]) => Self::Create(target.into()),
             (["backup", "create-with-originals", _], [_, _, target]) => Self::CreateWithOriginals(target.into()),
             (["admin", "claim"], _) => Self::Claim,
+            (["admin", "link"], _) => Self::Link,
+            (["admin", "check"], _) => Self::Check,
+            (["admin", "setup"], _) => Self::SetupFacts,
+            (["admin", "books", _], [_, _, folder]) => Self::AddBooks(folder.into()),
+            (["admin", "books-later"], _) => Self::NoBooksYet,
+            (["admin", "problems"], _) => Self::Problems(None),
+            (["admin", "problems", number], _) => number
+                .parse()
+                .map_or(Self::Usage, |number| Self::Problems(Some(number))),
+            (["backup", "now"], _) => Self::BackUpNow,
             (["admin", "recover"], _) => Self::Recover,
             (["admin", "appoint"], _) => Self::Appoint(None, None),
             (["admin", "appoint", reader], _) if name(reader) => Self::Appoint(Some((*reader).to_owned()), None),
@@ -76,6 +98,8 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::AgentsCheck => agents_check(),
         Line::ExportSince(snapshot, target) => export_since(&snapshot, &target),
         Line::ImportWrites(file) => import_writes(&file),
+        Line::BeforeUpdate(target) => before_update(&target),
+        Line::ReturnTo(snapshot, target) => return_to(&snapshot, &target),
         Line::Diagnostics(file) => diagnostics(&file),
         Line::ForgetDiagnostics => forget_diagnostics(),
         Line::Usage => Err(USAGE.to_owned()),
@@ -84,6 +108,13 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::Create(target) => backup(&target, false),
         Line::CreateWithOriginals(target) => backup(&target, true),
         Line::Claim => issue(false),
+        Line::Link => link(),
+        Line::Check => crate::checkup::check(),
+        Line::Problems(number) => crate::checkup::problems(number),
+        Line::SetupFacts => crate::setup::facts(),
+        Line::AddBooks(folder) => crate::setup::add_books(&folder),
+        Line::NoBooksYet => crate::setup::no_books_yet(),
+        Line::BackUpNow => crate::checkup::back_up_now(),
         Line::Recover => issue(true),
         Line::Appoint(reader, phone) => crate::appoint::command(reader.as_deref(), phone.as_deref()),
         Line::Password(username) => crate::password::command(username.as_deref()),
@@ -167,12 +198,31 @@ fn import_writes(file: &Path) -> Result<Option<String>, String> {
     Ok(Some(imported.to_json()))
 }
 
-fn records() -> Result<Kept, String> {
+fn before_update(target: &Path) -> Result<Option<String>, String> {
     let folders = Folders::from_env().map_err(|e| e.to_string())?;
-    if !folders.state.join(wordperch_telemetry_api::FILE).exists() {
-        return Err("this server has recorded nothing yet".to_owned());
-    }
-    Kept::open(&folders.state, crate::VERSION.trim()).map_err(|e| e.to_string())
+    let store = Store::open(folders.state.join(DATABASE_FILE)).map_err(|e| e.to_string())?;
+    let sources = snapshot::Sources {
+        assets: Some(&folders.assets),
+        earlier: Some(&folders.assets),
+    };
+    let whole = snapshot::write_from(&store, target, sources, &mut |_, _| true, &now);
+    let manifest = whole
+        .or_else(|_| snapshot::write(&store, target, None, &mut |_, _| true, &now))
+        .map_err(said)?;
+    Ok(Some(manifest.to_line()))
+}
+
+fn return_to(snapshot: &Path, target: &Path) -> Result<Option<String>, String> {
+    let folders = Folders::from_env().map_err(|e| e.to_string())?;
+    let effects = wordperch_store::replace::prepare_return(&folders.state, &folders.assets, snapshot, target)
+        .map_err(|e| e.to_string())?;
+    Ok(Some(
+        serde_json::json!({ "accessKept": effects.access_kept }).to_string(),
+    ))
+}
+
+fn records() -> Result<Kept, String> {
+    crate::checkup::records()?.ok_or_else(|| "this server has recorded nothing yet".to_owned())
 }
 
 fn diagnostics(target: &Path) -> Result<Option<String>, String> {
@@ -211,18 +261,61 @@ fn issue(recovery: bool) -> Result<Option<String>, String> {
         .map_err(|e| e.to_string())
 }
 
-pub(crate) fn greet_first_owner(reader: &str) {
-    let offered = store().and_then(|(store, _)| {
-        store
-            .write(|tx| owner::first_start(tx, wordperch_store::now()))
-            .map_err(|e| e.to_string())
+fn setup_link(reader: &str, code: &str) -> String {
+    format!("{reader}#/setup?code={code}")
+}
+
+fn link() -> Result<Option<String>, String> {
+    let reader = crate::own_reader_address().map_err(|error| format!("{error:#}"))?;
+    let (store, _) = store()?;
+    let now = wordperch_store::now();
+    let code = store
+        .write(|tx| match owner::name(tx)? {
+            Some(_) => Ok(None),
+            None => owner::issue(tx, false, now).map(Some),
+        })
+        .map_err(|e: wordperch_accounts::Error| e.to_string())?;
+    let answer = serde_json::json!({
+        "link": code.as_deref().map_or_else(|| reader.clone(), |code| setup_link(&reader, code)),
+        "needsOwner": code.is_some(),
+        "expiresAt": code.is_some().then_some(now + owner::CODE_SECONDS),
     });
-    match offered {
-        Ok(FirstStart::Owned) => {}
-        Ok(FirstStart::CodeWaiting) => tracing::info!(
+    Ok(Some(answer.to_string()))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Greeting {
+    Nothing,
+    NoOwner,
+    CodeWaiting,
+    Printed(String),
+}
+
+fn greeting(store: &Store, reader: &str, managed: bool, now: i64) -> Result<Greeting, wordperch_accounts::Error> {
+    if managed {
+        let owner = store.read(owner::name)?;
+        return Ok(owner.map_or(Greeting::NoOwner, |_| Greeting::Nothing));
+    }
+    Ok(match store.write(|tx| owner::first_start(tx, now))? {
+        FirstStart::Owned => Greeting::Nothing,
+        FirstStart::CodeWaiting => Greeting::CodeWaiting,
+        FirstStart::Issued(code) => Greeting::Printed(welcome(reader, &code)),
+    })
+}
+
+pub(crate) fn greet_first_owner(reader: &str, managed: bool) {
+    let greeting = store().and_then(|(store, _)| {
+        greeting(&store, reader, managed, wordperch_store::now()).map_err(|error| error.to_string())
+    });
+    match greeting {
+        Ok(Greeting::Nothing) => {}
+        Ok(Greeting::NoOwner) => {
+            tracing::info!("this server has no owner yet; run `wordperch connect` on this computer to set it up");
+        }
+        Ok(Greeting::CodeWaiting) => tracing::info!(
             "this server has no owner yet; the setup code you already have still works, or run `wordperch admin claim` for another"
         ),
-        Ok(FirstStart::Issued(code)) => drop(writeln!(io::stderr(), "{}", welcome(reader, &code))),
+        Ok(Greeting::Printed(said)) => drop(writeln!(io::stderr(), "{said}")),
         Err(problem) => tracing::warn!(problem, "could not make a setup code; run `wordperch admin claim`"),
     }
 }
@@ -236,8 +329,9 @@ fn welcome(reader: &str, code: &str) -> String {
     };
     format!(
         "\n  Set up WordPerch\n\n  {how}\n  \
-         {reader}#/setup?code={code}\n\n  Or enter this setup code:\n  {code}\n\n  \
-         It works once, for {minutes} minutes. Restart WordPerch for a new one. Keep it private.\n"
+         {link}\n\n  Or enter this setup code:\n  {code}\n\n  \
+         It works once, for {minutes} minutes. Restart WordPerch for a new one. Keep it private.\n",
+        link = setup_link(reader, code)
     )
 }
 
@@ -279,6 +373,8 @@ fn said(error: SnapshotError) -> String {
 
 #[cfg(test)]
 mod tests {
+    use wordperch_manager_api::Code;
+
     use super::*;
 
     fn line(words: &[&str]) -> Line {
@@ -286,7 +382,7 @@ mod tests {
     }
 
     #[test]
-    fn command_lines_are_matched_exactly() {
+    fn backup_lines_are_matched_exactly() {
         assert_eq!(line(&["backup", "verify", "s"]), Line::Verify("s".into()));
         assert_eq!(
             line(&["backup", "restore", "s", "t"]),
@@ -297,8 +393,30 @@ mod tests {
             line(&["backup", "create-with-originals", "s"]),
             Line::CreateWithOriginals("s".into())
         );
+        assert_eq!(line(&["backup", "now"]), Line::BackUpNow);
+        assert_eq!(
+            line(&["backup", "export-since", "s", "w"]),
+            Line::ExportSince("s".into(), "w".into())
+        );
+        assert_eq!(line(&["backup", "import-writes", "w"]), Line::ImportWrites("w".into()));
+        assert_eq!(line(&["backup", "before-update", "d"]), Line::BeforeUpdate("d".into()));
+        assert_eq!(
+            line(&["backup", "return-to", "s", "d"]),
+            Line::ReturnTo("s".into(), "d".into())
+        );
+    }
+
+    #[test]
+    fn admin_lines_are_matched_exactly() {
         assert_eq!(line(&["admin", "claim"]), Line::Claim);
+        assert_eq!(line(&["admin", "link"]), Line::Link);
         assert_eq!(line(&["admin", "recover"]), Line::Recover);
+        assert_eq!(line(&["admin", "check"]), Line::Check);
+        assert_eq!(line(&["admin", "problems"]), Line::Problems(None));
+        assert_eq!(line(&["admin", "problems", "7"]), Line::Problems(Some(7)));
+        assert_eq!(line(&["admin", "setup"]), Line::SetupFacts);
+        assert_eq!(line(&["admin", "books", "/b"]), Line::AddBooks("/b".into()));
+        assert_eq!(line(&["admin", "books-later"]), Line::NoBooksYet);
         assert_eq!(line(&["admin", "init-key"]), Line::InitKey);
         let words = |reader: Option<&str>, phone: Option<&str>| {
             Line::Appoint(reader.map(str::to_owned), phone.map(str::to_owned))
@@ -311,11 +429,10 @@ mod tests {
         );
         assert_eq!(line(&["agents", "check"]), Line::AgentsCheck);
         assert_eq!(line(&["relay"]), Line::Relay);
-        assert_eq!(
-            line(&["backup", "export-since", "s", "w"]),
-            Line::ExportSince("s".into(), "w".into())
-        );
-        assert_eq!(line(&["backup", "import-writes", "w"]), Line::ImportWrites("w".into()));
+    }
+
+    #[test]
+    fn any_other_line_shows_how_to_use_it() {
         for other in [
             &["backup"][..],
             &["backup", "unknown", "s"],
@@ -331,6 +448,13 @@ mod tests {
             &["admin"],
             &["admin", "claim", "now"],
             &["admin", "Claim"],
+            &["admin", "link", "now"],
+            &["admin", "check", "now"],
+            &["admin", "setup", "now"],
+            &["admin", "books"],
+            &["admin", "books-later", "now"],
+            &["admin", "problems", "all"],
+            &["backup", "now", "s"],
             &["admin", "appoint", "--help"],
             &["admin", "appoint", ""],
             &["admin", "appoint", "Ada", "phone", "now"],
@@ -369,6 +493,47 @@ mod tests {
             !local.contains("into the WordPerch app"),
             "the app only opens secure addresses"
         );
+    }
+
+    #[test]
+    fn a_managed_server_never_prints_or_makes_a_code_and_any_other_still_does() {
+        let folder = tempfile::tempdir().unwrap();
+        wordperch_store::migrate(folder.path(), folder.path()).unwrap();
+        let store = Store::open(folder.path().join(DATABASE_FILE)).unwrap();
+        let codes = || -> i64 {
+            store
+                .read(|db| {
+                    Ok::<_, wordperch_store::Error>(db.query_row(
+                        "SELECT count(*) FROM bootstrap_challenge",
+                        [],
+                        |row| row.get(0),
+                    )?)
+                })
+                .unwrap()
+        };
+        let greet = |managed| greeting(&store, "https://books.example.com/reader/", managed, 5).unwrap();
+        assert_eq!(greet(true), Greeting::NoOwner);
+        assert_eq!(codes(), 0);
+        assert!(matches!(greet(false), Greeting::Printed(said) if said.contains("#/setup?code=")));
+        assert_eq!(codes(), 1);
+        assert_eq!(greet(false), Greeting::CodeWaiting);
+        store
+            .write(|tx| Ok::<_, wordperch_store::Error>(tx.execute("UPDATE installation SET owner='Ada'", [])?))
+            .unwrap();
+        assert_eq!((greet(true), greet(false)), (Greeting::Nothing, Greeting::Nothing));
+    }
+
+    #[test]
+    fn every_server_command_the_catalogue_names_exists() {
+        let ours = Code::ALL
+            .iter()
+            .filter_map(|code| code.fix()?.strip_prefix("wordperch "))
+            .filter(|fix| fix.starts_with("admin ") || fix.starts_with("backup "));
+        for fix in ours.clone() {
+            let words: Vec<&str> = fix.split(' ').collect();
+            assert_ne!(line(&words), Line::Usage, "{fix}");
+        }
+        assert!(ours.count() > 1);
     }
 
     #[test]

@@ -170,6 +170,8 @@ If an upgrade fails with an error rather than an interruption, the copy stays an
 
 ### Roll back and keep later writes
 
+An installation made with the [`wordperch` command](../../deploy/server-manager.md) does all of this by itself: a version that doesn't become ready goes back, and `wordperch rollback` exports later writes first. The steps below are for the household and for installs without it.
+
 Prefer a forward fix: build and promote a higher build number. Readers keep everything they wrote, and there is nothing to reconcile. Roll back to a snapshot only when the newer build cannot be fixed in time. If the candidate fails readiness after the switch, the updater does not switch back by itself. The `before-<build>` snapshot taken while the service was stopped holds the data from just before the switch.
 
 1. **Stop new writes.** Stop the service, or pause reading.

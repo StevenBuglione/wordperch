@@ -1,6 +1,8 @@
 {
   "accounts": 85,
   "accounts-api": 88,
+  "address": 86,
+  "address-api": 97,
   "backup-storage": 94,
   "backup-storage-api": 90,
   "folders": 52,
@@ -15,6 +17,8 @@
   "library": 72,
   "library-api": 93,
   "library-provider-api": 61,
+  "manager": 84,
+  "manager-api": 88,
   "mcp": 96,
   "mcp-api": 97,
   "music": 98,
@@ -39,5 +43,7 @@
   "study-api": 94,
   "telemetry": 91,
   "telemetry-api": 88,
+  "updates": 93,
+  "updates-api": 99,
   "voice-api": 93
 }

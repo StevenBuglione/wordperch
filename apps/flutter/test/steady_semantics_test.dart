@@ -84,9 +84,14 @@ void main() {
   final binding = SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
 
-  for (final (name, words) in [
-    ('Server name', ['Server name', 'Name', 'Save', 'Cancel']),
-    ('Server update', ['This server', 'Newest', 'Last checked']),
+  for (final (name, behind, helped, words) in [
+    ('Server name', 'People', true, ['Server name', 'Name', 'Save', 'Cancel']),
+    (
+      'Updates, asking first',
+      'Update now',
+      false,
+      ['Update to WordPerch 0.2.0', 'Update', 'Cancel'],
+    ),
   ]) {
     testWidgets('$name opens in light mode with a screen reader on', (
       tester,
@@ -104,11 +109,13 @@ void main() {
             final sheet = _readOut(tester);
             Navigator.of(tour.context).pop();
             await tour.settle();
-            expect(find.bySemanticsLabel(RegExp(r'^People\b')), findsOneWidget);
+            expect(find.bySemanticsLabel(behind), findsOneWidget);
             read[appearance] = (sheet, _readOut(tester));
           },
           screen: const Size(402, 874),
           appearance: appearance,
+          state: page.state,
+          replies: page.replies,
         );
       }
       expect(read['PAPER']!.$1, read['DARK']!.$1);

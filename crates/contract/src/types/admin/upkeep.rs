@@ -150,17 +150,19 @@ pub struct ServerAlert {
     #[wire(description = "Names this alert when snoozing it")]
     pub id: String,
     #[wire(
-        description = "backup_failed, backup_missing, copy_failed, copy_gone, disk_full, library_silent, approval_waiting or server_update; more kinds may follow"
+        description = "backup_failed, backup_missing, copy_failed, copy_gone, disk_full, library_silent, approval_waiting, plugin_failed, server_update, update_failed, address_trouble or sign_in_ends; more kinds may follow"
     )]
     pub kind: String,
     #[wire(description = "When the problem began, in Unix seconds")]
     pub since: i64,
-    #[wire(description = "A library's or plugin's name, the newer version, or how full the disk is, such as 93%")]
+    #[wire(
+        description = "A library's or plugin's name, the newer version, how full the disk is, such as 93%, how many days a sign-in has left, or the code of what is wrong with the address"
+    )]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub name: Option<String>,
     #[wire(
-        description = "What fixes it: back_up, open_backups, open_libraries, open_plugins or open_update; more may follow"
+        description = "What fixes it: back_up, open_backups, open_libraries, open_plugins, open_update or open_address; more may follow"
     )]
     #[serde(default)]
     #[wire(optional, nullable)]
@@ -232,40 +234,4 @@ pub struct ServerGlanceClock {
     pub zone: Option<String>,
     #[wire(description = "Seconds the server's time zone is ahead of UTC now")]
     pub offset: i64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
-#[wire(inline)]
-pub enum ServerInstall {
-    #[serde(rename = "container")]
-    Container,
-    #[serde(rename = "nix")]
-    Nix,
-    #[serde(rename = "other")]
-    Other,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ServerUpdate {
-    #[wire(description = "The version this server runs")]
-    pub current: String,
-    #[wire(description = "The newest published version, once one is known")]
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub latest: Option<String>,
-    #[wire(description = "Whether the newest version is newer than this server's")]
-    pub newer: bool,
-    #[wire(description = "Where to read what changed")]
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub notes: Option<String>,
-    #[wire(description = "Whether the server looks for new versions once a day")]
-    pub checks: bool,
-    #[wire(description = "When it last got an answer, in Unix seconds")]
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub checked_at: Option<i64>,
-    #[wire(description = "How the server was installed, which decides how it is updated")]
-    pub install: ServerInstall,
 }

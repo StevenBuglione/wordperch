@@ -25,10 +25,12 @@ import 'admin/place.dart';
 import 'admin/plugins.dart';
 import 'admin/problems.dart';
 import 'admin/readers.dart';
+import 'admin/server_address.dart';
 import 'admin/server_card.dart';
 import 'admin/server_home.dart';
 import 'admin/server_libraries.dart';
 import 'admin/server_people.dart';
+import 'admin/server_updates.dart';
 import 'admin/settings.dart';
 import 'admin/slots.dart';
 import 'admin/trusted_devices.dart';
@@ -42,9 +44,15 @@ import 'settings/phone_rows.dart';
 import 'settings/route.dart';
 
 class OwnerPage extends StatefulWidget {
-  const OwnerPage(this.access, {super.key, this.reader = false, this.initial});
+  const OwnerPage(
+    this.access, {
+    super.key,
+    this.reader = false,
+    this.runsServer = false,
+    this.initial,
+  });
   final Access access;
-  final bool reader;
+  final bool reader, runsServer;
   final String? initial;
   @override
   State<OwnerPage> createState() => _OwnerPage();
@@ -212,7 +220,10 @@ class _OwnerPage extends State<OwnerPage> {
                 children: [PluginsBody(api, custom: false), OwnerPlugins(api)],
               ),
       OwnerPlace.jobs => OwnerJobs(api),
-      OwnerPlace.keys => OwnerKeys(api),
+      OwnerPlace.keys => OwnerKeys(
+        api,
+        takeAgentCode: widget.access.takeAgentCode,
+      ),
       OwnerPlace.settings when phone => OwnerDetails(api),
       OwnerPlace.settings => OwnerSettings(api),
       OwnerPlace.feedback => OwnerFeedback(api),
@@ -222,6 +233,8 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.automations => MetadataJobs(api),
       OwnerPlace.customPlugins => CustomPluginsBody(api),
       OwnerPlace.music => OwnerMusic(api, phone ? openPhone : move),
+      OwnerPlace.address => SecureAddress(api),
+      OwnerPlace.updates => ServerUpdates(api, phone ? openPhone : move),
     };
   }
 
@@ -264,7 +277,11 @@ class _OwnerPage extends State<OwnerPage> {
   }
 
   Widget signIn() => widget.access.holdsOwner
-      ? adminSignInPage(widget.access, entered: recheck)
+      ? adminSignInPage(
+          widget.access,
+          entered: recheck,
+          runsServer: widget.runsServer,
+        )
       : Notice(context.words.clientSignInAsTheOwnerToManage);
 
   Widget corner(String label, IconData icon, VoidCallback run) =>
@@ -331,7 +348,7 @@ class _OwnerPage extends State<OwnerPage> {
               rides: phone && drawn.contains(place),
               leading: Navigator.canPop(context)
                   ? null
-                  : home
+                  : home || guest
                   ? const SizedBox(width: 44)
                   : corner(
                       w.commonBack,
@@ -339,7 +356,7 @@ class _OwnerPage extends State<OwnerPage> {
                       () => move(OwnerPlace.overview),
                     ),
               actions: [
-                if (home && !Navigator.canPop(context))
+                if ((home || guest) && !Navigator.canPop(context))
                   corner(
                     w.clientCloseAdministration,
                     Icons.close_rounded,

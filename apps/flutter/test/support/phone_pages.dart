@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/api/models.g.dart' show AgentRequest;
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/domain/home_shape.dart';
 import 'package:wordperch_playground/reader/account_enrollment.dart';
 import 'package:wordperch_playground/reader/account_preferences.dart';
 import 'package:wordperch_playground/reader/activity_page.dart';
+import 'package:wordperch_playground/reader/admin/agent_access.dart';
 import 'package:wordperch_playground/reader/admin/household_devices.dart';
 import 'package:wordperch_playground/reader/admin/matches.dart';
 import 'package:wordperch_playground/reader/admin/permissions.dart';
@@ -37,12 +39,14 @@ import 'package:wordperch_playground/reader/passkey_settings.dart';
 import 'package:wordperch_playground/reader/tab_settings.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 
+import 'address_pages.dart';
 import 'backup_pages.dart';
 import 'front_library.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'phone_tour.dart';
 import 'plugin_pages.dart';
+import 'update_pages.dart';
 
 class PhonePage {
   const PhonePage(
@@ -750,9 +754,10 @@ final phonePages = <PhonePage>[
   _server('One person', 'readers', ['Sam']),
   _server('Things set aside', '', ['Not now', '1 thing set aside']),
   _server('Server name', '', ['Server name']),
-  _server('Server update', '', ['Updates']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
   ...backupPages,
+  ...addressPages,
+  ...updatePages,
   ...pluginPages,
   _server('Messages', 'feedback'),
   _music('Music on the server', (t) => t.visit(['admin', 'music'])),
@@ -772,6 +777,20 @@ final phonePages = <PhonePage>[
   PhonePage(
     'A person’s devices',
     (t) => t.prefer(HouseholdDevicesPage(t.api, 'user', 'A reader')),
+  ),
+  PhonePage(
+    'Letting an agent in',
+    (t) => t.prefer(
+      AgentApprovalPage(
+        t.api,
+        const AgentRequest(
+          id: 'agent-1',
+          name_: 'Agent on study',
+          expiresAt: 0,
+        ),
+        'BCDF2345',
+      ),
+    ),
   ),
   PhonePage('Trusted devices', (t) => t.prefer(TrustedDevicesPage(t.api))),
   PhonePage('Matching copies', (t) => t.show(LibraryMatches(t.api))),

@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Pin every file the secure address's program is built from, each by its SHA-256.
+
+    programs/address/pin                     # after changing go.mod or build-tags
+    programs/address/pin tailscale.com@v1.X  # move to another version first
+
+It asks Go's module service only for what the program and its tests need, checks it against go.sum and Go's checksum list,
+and writes modules.json, which programs/address/build.nix builds from without a network. GOPROXY names another source,
+such as a folder. Go itself is pinned in go.json.
+"""
+import hashlib, json, os, subprocess, sys, tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def main(moves):
+    tags = ",".join((HERE / "build-tags").read_text().split())
+    with tempfile.TemporaryDirectory(prefix="wordperch-pin-") as folder:
+        env = {**os.environ, "GOMODCACHE": f"{folder}/modules", "GOPATH": f"{folder}/path", "GOTOOLCHAIN": "local",
+               "GOFLAGS": "-mod=mod -modcacherw", "GOWORK": "off", "CGO_ENABLED": "0", "GOOS": "linux"}
+        go = [os.environ.get("GO", "go")]
+        if moves:
+            subprocess.run([*go, "get", *moves], cwd=HERE, env=env, check=True)
+        for processor in ("amd64", "arm64"):
+            subprocess.run([*go, "list", "-deps", "-test", "-tags", tags, "./..."], cwd=HERE,
+                           env={**env, "GOARCH": processor}, check=True, stdout=subprocess.DEVNULL)
+        kept = Path(folder, "modules/cache/download")
+        files = sorted(path for path in kept.rglob("*") if path.suffix in (".zip", ".mod") and path.parent.name == "@v")
+        pinned = {str(path.relative_to(kept)): hashlib.sha256(path.read_bytes()).hexdigest() for path in files}
+        size = sum(path.stat().st_size for path in files)
+    (HERE / "modules.json").write_text(json.dumps(pinned, indent=2) + "\n")
+    print(f"{len(pinned)} files, {size / 1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

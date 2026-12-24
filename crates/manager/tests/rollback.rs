@@ -1,0 +1,109 @@
+#![cfg(test)]
+
+use workspace_hack as _;
+
+mod common;
+
+use std::fs;
+use std::path::Path;
+
+use common::{Build, Fault, Home, build, unsigned};
+use rusqlite::Connection;
+use wordperch_manager_api::{Code, Manager as _, Outcome};
+use wordperch_store::{Store, writes};
+
+fn updated(to: &Build) -> Home {
+    let home = Home::new();
+    home.install(&build(1));
+    home.manager().update(&unsigned(&home.bundle(to)), &()).unwrap();
+    home
+}
+
+#[test]
+fn going_back_without_a_database_change_keeps_everything_written() {
+    let home = updated(&build(2));
+    home.read_on(900);
+    let change = home.manager().rollback(false, &()).unwrap();
+    assert_eq!(change.outcome, Outcome::WentBack);
+    assert!(change.kept.is_none());
+    assert_eq!((home.running(), home.place(), home.sessions()), (1, 900, 1));
+    assert_eq!(
+        home.manager().rollback(false, &()).unwrap_err().code,
+        Code::NothingToGoBackTo
+    );
+    home.manager().update(&unsigned(&home.bundle(&build(2))), &()).unwrap();
+    assert_eq!(home.running(), 2);
+}
+
+#[test]
+fn going_back_after_a_database_change_saves_and_counts_new_writes() {
+    let home = updated(&build(2).upgrading());
+    home.read_on(900);
+    home.db()
+        .execute(
+            "INSERT INTO reader_session(verifier, reader_id, expiry) VALUES(x'0B0B', 'bo', 4102444800)",
+            [],
+        )
+        .unwrap();
+    fs::remove_file(home.root().join("data/plugins/clock.wasm")).unwrap();
+    let change = home.manager().rollback(false, &()).unwrap();
+    let kept = change.kept.unwrap();
+    assert_eq!(kept.writes, Some(1), "{kept:?}");
+    assert_eq!((home.running(), home.place()), (1, 40));
+    assert_eq!(
+        home.sessions(),
+        2,
+        "a device that signed in since the update stays signed in"
+    );
+    assert!(home.root().join("data/plugins/clock.wasm").exists());
+    assert!(!home.root().join("work").exists());
+    let whole = Connection::open(Path::new(&kept.folder).join("wordperch.sqlite3")).unwrap();
+    let place: i64 = whole
+        .query_row("SELECT utf16_offset FROM reading_checkpoint", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(place, 900, "the newer database is kept whole");
+
+    let file = kept.file.unwrap();
+    assert!(kept.add_back.unwrap().ends_with(&file));
+    let store = Store::open(home.root().join("data/state/wordperch.sqlite3")).unwrap();
+    writes::import_writes(&store, Path::new(&file)).unwrap();
+    assert_eq!(home.place(), 900);
+}
+
+#[test]
+fn a_newer_version_that_cannot_help_still_leaves_a_working_older_one() {
+    let home = updated(&build(2).upgrading().with(Fault::CannotHelp));
+    home.read_on(900);
+    let change = home.manager().rollback(false, &()).unwrap();
+    assert_eq!((home.running(), home.place()), (1, 40));
+    assert_eq!(change.kept.unwrap().writes, Some(1));
+    let asked = home.commands();
+    assert!(asked.contains(&"2: backup return-to".to_owned()));
+    assert!(asked.contains(&"1: backup return-to".to_owned()));
+}
+
+#[test]
+fn an_older_version_that_no_longer_starts_brings_the_newer_one_back() {
+    for to in [build(2), build(2).upgrading()] {
+        let home = updated(&to);
+        home.read_on(900);
+        home.breaks(1);
+        let problem = home.manager().rollback(false, &()).unwrap_err();
+        assert_eq!(problem.code, Code::RollbackUndone, "{problem:?}");
+        assert_eq!((home.running(), home.place()), (2, 900));
+        assert_eq!(home.manager().status().unwrap().previous.unwrap().build, 1);
+    }
+}
+
+#[test]
+fn a_dry_run_says_whether_writes_would_be_set_aside() {
+    let says = |home: &Home| {
+        let plan = home.manager().rollback(true, &()).unwrap();
+        assert_eq!(plan.outcome, Outcome::Planned);
+        plan.plan.iter().any(|line| line.contains("Save what was written"))
+    };
+    assert!(!says(&updated(&build(2))));
+    let home = updated(&build(2).upgrading());
+    assert!(says(&home));
+    assert_eq!(home.running(), 2);
+}

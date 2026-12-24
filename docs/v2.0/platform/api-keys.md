@@ -14,6 +14,11 @@ Decision record for [#149](https://github.com/StevenBuglione/wordperch/issues/14
   - A reader's key can also be limited to some of the reader's libraries, up to 50.
   - The secret is `wpk_` plus 43 base64url characters. It is shown once and stored only as a SHA-256 digest with its last four characters.
   - A reader or the owner may have 20 live keys.
+- **A key for an agent on another computer** ([#344](https://github.com/StevenBuglione/wordperch/issues/344)). `wordperch agent connect <address>` asks the server for access and shows an eight-character code, a link and a QR code. An admin with administration open enters the code or opens the link in the app. The app says what the agent can do and until when, and the admin allows it or not. The agent then gets one `admin` key, which is listed and revoked like any other.
+  - Nobody has to sign in to ask, so a request opens nothing by itself. It lasts ten minutes, lives in memory only, and at most 20 wait at once, under the TV pairing rate limit. `crates/accounts-api/src/agent_requests.rs` holds them.
+  - The key goes only to whoever holds the proof given with the request, once. Knowing the code isn't enough.
+  - The access lasts 30 days unless the admin chooses 7 or 90. The API takes 1 to 90 days and never "no expiry".
+  - A key can't approve an agent: those operations need `ManageServer` from a signed-in admin.
 - **Scopes.** Each scope opens a fixed list of routes. A request to any other route gets `403 api_key_scope` before it reaches the route. Each operation in the contract names the scope that opens it ([Declaring a permission](permissions.md#declaring-a-permission)).
 
   | Scope | Who | Opens |

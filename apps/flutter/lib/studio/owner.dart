@@ -1,8 +1,10 @@
 import '../data/api.dart';
 import 'music/folders.dart';
+import 'sample_address.dart';
 import 'sample_folders.dart';
 import 'sample_market.dart';
 import 'sample_plugins.dart';
+import 'sample_updates.dart';
 import 'sample_upkeep.dart';
 
 Object ownerData(String name) => switch (name) {
@@ -151,8 +153,12 @@ class SampleOwner {
   late final upkeep = SampleUpkeep(
     storagePlugin: () => market.need(SampleMarket.storage),
   );
+  final address = SampleAddress();
+  final updates = SampleUpdates();
   String? _match;
   final _keys = <Json>[];
+  static const _agentCode = 'BCDF2345';
+  bool _agentAnswered = false;
   final _pages = <String, Object>{};
   Object _read(String path) => _pages.putIfAbsent(path, () => ownerData(path));
   Json _page(String path) => _read(path) as Json;
@@ -228,6 +234,8 @@ class SampleOwner {
       if (result != null) return result;
     }
     if (upkeep.reply(method, path) case final answer?) return answer;
+    if (address.reply(method, path, input) case final answer?) return answer;
+    if (updates.reply(method, path, input) case final answer?) return answer;
     if (method == 'GET' && path == 'admin/libraries') return _shelves();
     if (method == 'GET' && path == 'admin/voice') {
       return {..._page(path), 'plugin': market.need(SampleMarket.voice)};
@@ -257,6 +265,23 @@ class SampleOwner {
         'username': username,
         'expiresAt': _now + 3600,
       };
+    }
+    if (path == 'admin/agent-requests/review' && method == 'POST') {
+      return input['code'] == _agentCode && !_agentAnswered
+          ? {'id': 'agent-1', 'name': 'Agent on study', 'expiresAt': _now + 600}
+          : null;
+    }
+    if (path.startsWith('admin/agent-requests/agent-1/') && method == 'POST') {
+      _agentAnswered = true;
+      if (path.endsWith('/approve')) {
+        _keys.add({
+          'id': 'key-${++_number}',
+          'label': 'Agent on study',
+          'hint': 'DEMO-$_number',
+          'expiresAt': _now + (input['expiresInDays'] as int) * 86400,
+        });
+      }
+      return {};
     }
     if (path == 'admin/keys' && method == 'POST') {
       final days = input['expiresInDays'] as int?;

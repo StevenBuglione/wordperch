@@ -41,6 +41,10 @@ impl Updating {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    pub(in crate::api) fn under_way(&self) -> bool {
+        self.held().by_program.values().any(Try::runs)
+    }
+
     pub(super) fn begin(&self, program: &str, row: &Row) -> Option<u64> {
         let mut held = self.held();
         if held.by_program.get(program).is_some_and(Try::runs) {

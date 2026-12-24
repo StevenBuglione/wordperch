@@ -83,6 +83,7 @@ class Workspace extends StatefulWidget {
     super.key,
     required this.safeBottom,
     this.takePair,
+    this.takeAgent,
     this.takeHandoff,
     this.initial = ReaderLocation.home,
   });
@@ -90,7 +91,7 @@ class Workspace extends StatefulWidget {
   final ReaderIdentity reader;
   final VoidCallback exit;
   final double safeBottom;
-  final String? Function()? takePair;
+  final String? Function()? takePair, takeAgent;
   final SignInLink? Function()? takeHandoff;
   final ReaderLocation initial;
   @override
@@ -545,6 +546,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       routes?.root(address(selected));
       final scan = widget.takePair?.call();
       final handoff = widget.takeHandoff?.call();
+      final agent = widget.takeAgent?.call();
       if (handoff != null && widget.reader.canAsk) {
         unawaited(
           links.visit(
@@ -559,6 +561,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             scan: scan,
           ),
         );
+      } else if (agent != null) {
+        session.access.agentCode = agent;
+        unawaited(links.visit(const ReaderLocation(['admin', 'keys'])));
       } else if (widget.initial.key != 'home') {
         unawaited(links.visit(widget.initial));
       }

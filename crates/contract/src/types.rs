@@ -1,4 +1,5 @@
 mod admin;
+mod agent_requests;
 mod assistant;
 mod auth;
 mod authors;
@@ -36,40 +37,42 @@ mod speech;
 mod voice;
 
 pub use admin::{
-    AdminAccess, AdminAccountCreated, AdminAccountRequest, AdminAiTasks, AdminApproval, AdminApprovalFinish,
-    AdminApprovalRequest, AdminApprovalRequests, AdminApprovalStatus, AdminCredential, AdminCredentialKind,
-    AdminCredentialState, AdminDecision, AdminDecisionChoice, AdminDevice, AdminDeviceSecret, AdminHome,
-    AdminHomeChange, AdminHomeDate, AdminHomeDateInput, AdminHomeEdition, AdminHomeEditionSource, AdminHomeRow,
-    AdminHomeTheme, AdminLibraries, AdminLibrary, AdminLibraryState, AdminMetadataJob, AdminMetadataJobs,
-    AdminOpenRequest, AdminOverview, AdminReader, AdminReaders, AdminRoleChange, AdminTrustRequest,
-    AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem, AgentRecipeRegistry,
-    AgentRecipeRegistryInput, AgentRecipes, AgentRun, AgentRunKind, AgentRunOutcome, AgentRuntimeStatus,
-    AgentRuntimeStatusUpdates, ApiKey, ApiKeyCreated, ApiKeyInput, ApiKeyInputScopesItem, ApiKeyLibrary, ApiKeyList,
-    ApiKeyUse, Approval, BackupCopies, BackupCopy, BackupCopyRestore, BackupCopySearch, BackupEffects, BackupOrigin,
-    BackupStorage, BackupStorageChange, BackupStorageSaved, ContainerEngine, ContainerEngineKind, CopyFetch,
-    CopyProblem, CopyProgress, CuratorGrant, CuratorGrantUpdate, EgressRefusalView, EgressView, EgressViewState,
-    FeedbackChange, FeedbackChangeState, FeedbackList, FeedbackReply, GroupPermission, HarnessCheck,
-    HarnessCheckOutcome, HarnessInstall, HarnessInstallPhase, HarnessReadiness, HarnessReadinessState, IdentitySetup,
-    IdentitySetupChange, LibraryChange, LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder,
-    LocalProviderGrant, LocalProviderGrantUpdate, Marketplace, MarketplaceCategory, MarketplaceGet, MarketplaceItem,
-    MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep, MarketplaceStepName,
-    MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PersonRole, PluginChange,
-    PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange,
-    PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginNeed, PluginPayer, PluginProblem,
-    PluginProgram, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput,
-    PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus,
-    PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates, PluginUpdatesChange,
-    PluginUpdatesStarted, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
+    AddressChoice, AddressPhase, AddressReach, AdminAccess, AdminAccountCreated, AdminAccountRequest, AdminAiTasks,
+    AdminApproval, AdminApprovalFinish, AdminApprovalRequest, AdminApprovalRequests, AdminApprovalStatus,
+    AdminCredential, AdminCredentialKind, AdminCredentialState, AdminDecision, AdminDecisionChoice, AdminDevice,
+    AdminDeviceSecret, AdminHome, AdminHomeChange, AdminHomeDate, AdminHomeDateInput, AdminHomeEdition,
+    AdminHomeEditionSource, AdminHomeRow, AdminHomeTheme, AdminLibraries, AdminLibrary, AdminLibraryState,
+    AdminMetadataJob, AdminMetadataJobs, AdminOpenRequest, AdminOverview, AdminReader, AdminReaders, AdminRoleChange,
+    AdminTrustRequest, AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem,
+    AgentRecipeRegistry, AgentRecipeRegistryInput, AgentRecipes, AgentRun, AgentRunKind, AgentRunOutcome,
+    AgentRuntimeStatus, AgentRuntimeStatusUpdates, ApiKey, ApiKeyCreated, ApiKeyInput, ApiKeyInputScopesItem,
+    ApiKeyLibrary, ApiKeyList, ApiKeyUse, Approval, AutomaticUpdates, BackupCopies, BackupCopy, BackupCopyRestore,
+    BackupCopySearch, BackupEffects, BackupOrigin, BackupStorage, BackupStorageChange, BackupStorageSaved,
+    ContainerEngine, ContainerEngineKind, CopyFetch, CopyProblem, CopyProgress, CuratorGrant, CuratorGrantUpdate,
+    EgressRefusalView, EgressView, EgressViewState, FeedbackChange, FeedbackChangeState, FeedbackList, FeedbackReply,
+    GroupPermission, HarnessCheck, HarnessCheckOutcome, HarnessInstall, HarnessInstallPhase, HarnessReadiness,
+    HarnessReadinessState, IdentitySetup, IdentitySetupChange, LibraryChange, LibraryConfiguration, LibraryConfigured,
+    LibraryKind, LibraryOrder, LocalProviderGrant, LocalProviderGrantUpdate, Marketplace, MarketplaceCategory,
+    MarketplaceGet, MarketplaceItem, MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep,
+    MarketplaceStepName, MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PersonRole,
+    PluginChange, PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper,
+    PluginDeveloperChange, PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginNeed,
+    PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction,
+    PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing,
+    PluginSignIn, PluginStatus, PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates,
+    PluginUpdatesChange, PluginUpdatesStarted, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
     ReaderPermissionsPageLibrariesItem, ReaderUsage, RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState,
-    SavedBackup, SentCopy, ServerAlert, ServerAlerts, ServerBackups, ServerGlance, ServerGlanceBackups,
-    ServerGlanceClock, ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs,
-    ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate, SettingInfo, SettingSpec, SettingType, SettingsChange,
-    SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput, SourceReplacementPreview,
-    SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice, TrustedAdminDevices, UsageSpend,
-    UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem,
-    WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem,
-    WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
+    SavedBackup, SentCopy, ServerAddress, ServerAlert, ServerAlerts, ServerBack, ServerBackups, ServerChange,
+    ServerChangeKind, ServerChangeState, ServerFault, ServerGlance, ServerGlanceBackups, ServerGlanceClock,
+    ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
+    ServerSettingsReaderOpenCode, ServerUpdate, ServerVersionChoice, SettingInfo, SettingSpec, SettingType,
+    SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
+    SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice,
+    TrustedAdminDevices, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches,
+    WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
+    WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
 };
+pub use agent_requests::{AgentApproval, AgentAsk, AgentCode, AgentExchange, AgentOffer, AgentRequest};
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
 };
@@ -224,6 +227,8 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_se_to_sp(registry);
     editions::register(registry);
     folders::register(registry);
+    home::register(registry);
+    highlights::register(registry);
     metadata::register(registry);
     note_pages::register(registry);
     notebook::register(registry);
@@ -297,7 +302,6 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<BorrowedLoan>();
     registry.include::<Arriving>();
     registry.include::<CatalogProgress>();
-    registry.include::<CatchUp>();
     registry.include::<Challenge>();
     registry.include::<ChapterDebrief>();
     registry.include::<ConsentChange>();
@@ -348,16 +352,6 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<HarnessCheck>();
     registry.include::<HarnessInstall>();
     registry.include::<HarnessReadiness>();
-    registry.include::<HighlightBookCount>();
-    registry.include::<HighlightEntry>();
-    registry.include::<HighlightExportRequest>();
-    registry.include::<HighlightFilter>();
-    registry.include::<HighlightPage>();
-    registry.include::<Home>();
-    registry.include::<HomeBook>();
-    registry.include::<HomeHighlight>();
-    registry.include::<HomeNote>();
-    registry.include::<HomeShelf>();
     registry.include::<IdentitySetup>();
     registry.include::<IdentitySetupChange>();
     registry.include::<ImportReport>();
@@ -402,7 +396,6 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<NoteSuggestions>();
     registry.include::<OidcMethod>();
     registry.include::<Owner>();
-    registry.include::<Passage>();
     registry.include::<PersonResult>();
     registry.include::<PluginInfo>();
     registry.include::<PluginFolder>();

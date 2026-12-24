@@ -1,0 +1,24 @@
+[package]
+name = "wordperch-manager-api"
+description = "The manager's contract: what installing, updating, going back and removing a server take and answer."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "api"
+
+[lints]
+workspace = true
+
+[features]
+contract = []
+
+[dependencies]
+schemars = "1.2"
+serde.workspace = true
+serde_json.workspace = true
+wordperch-address-api = { path = "../address-api" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

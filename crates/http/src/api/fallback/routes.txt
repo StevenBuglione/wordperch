@@ -287,6 +287,14 @@ health
               (method:POST) *
         server-update
           (method:GET) *
+          (method:POST) *
+          back
+            (method:POST) *
+          automatic
+            (method:PUT) *
+        server-address
+          (method:GET) *
+          (method:PUT) *
         jobs
           (method:GET) *
           backup
@@ -1117,6 +1125,20 @@ health
               (method:POST) *
             exchange
               (method:POST) *
+        agent-requests
+          (method:POST) *
+          {id}
+            exchange
+              (method:POST) *
+        admin
+          agent-requests
+            review
+              (method:POST) *
+            {id}
+              approve
+                (method:POST) *
+              refuse
+                (method:POST) *
   (RateLimit display-pairing)
     api
       v2

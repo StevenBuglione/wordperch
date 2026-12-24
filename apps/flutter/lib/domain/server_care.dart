@@ -1,6 +1,6 @@
 import 'wire_values.dart';
 
-enum ServerFix { backUp, backups, libraries, plugins, update }
+enum ServerFix { backUp, backups, libraries, plugins, update, address }
 
 class ServerAlert {
   const ServerAlert(this.id, this.kind, this.since, this.name, this.fix);
@@ -16,6 +16,7 @@ class ServerAlert {
       'open_libraries' => ServerFix.libraries,
       'open_plugins' => ServerFix.plugins,
       'open_update' => ServerFix.update,
+      'open_address' => ServerFix.address,
       _ => null,
     },
   );
@@ -29,9 +30,12 @@ class ServerAlert {
     'library_silent',
     'approval_waiting',
     'server_update',
+    'update_failed',
+    'address_trouble',
+    'sign_in_ends',
   };
 
-  static const _calm = {'server_update', 'approval_waiting'};
+  static const _calm = {'server_update', 'approval_waiting', 'sign_in_ends'};
   static const _backup = {'backup_failed', 'backup_missing'};
 
   bool get calm => _calm.contains(kind);
@@ -49,36 +53,4 @@ class ServerAlert {
     for (final row in items(data, list))
       if (known.contains(row['kind'])) ServerAlert.from(row),
   ];
-}
-
-enum ServerInstall {
-  container('docker compose pull\ndocker compose up -d'),
-  nix(null),
-  other(null);
-
-  const ServerInstall(this.command);
-  final String? command;
-}
-
-class ServerUpdate {
-  ServerUpdate.from(Json data)
-    : current = data['current'] as String? ?? '',
-      latest = data['newer'] == true ? data['latest'] as String? : null,
-      checks = data['checks'] == true,
-      checkedAt = data['checkedAt'] as int?,
-      notes = _link(data['notes'] as String?),
-      install = switch (data['install']) {
-        'container' => ServerInstall.container,
-        'nix' => ServerInstall.nix,
-        _ => ServerInstall.other,
-      };
-
-  final String current;
-  final String? latest, notes;
-  final bool checks;
-  final int? checkedAt;
-  final ServerInstall install;
-
-  static String? _link(String? address) =>
-      Uri.tryParse(address ?? '')?.scheme == 'https' ? address : null;
 }

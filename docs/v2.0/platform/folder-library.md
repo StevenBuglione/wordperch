@@ -15,6 +15,12 @@ The steps name the buttons on a tablet, computer or TV. On a phone, **Your serve
 
 Uploads accept EPUB, FB2, PDF, CBZ, CBR and CB7 publications up to 128 MiB each. File validation runs before publication. WordPerch needs the content helper for printed books and comics. Files already in a library can be larger, subject to the server's content limits. Private editions and metadata are subject to each reader's grants. An owner can restrict folders in the reader's permissions.
 
+## Use a folder where it is
+
+`wordperch setup --books FOLDER` on the server computer connects a folder anywhere on it, without administrator rights or a mount. The command stores its full path and reads it with the same rules as a mounted one: links and hard-linked files are skipped, and another folder that takes its name is refused. WordPerch never writes there. It refuses a folder that holds its own files or lies inside them.
+
+Only the command can do this, because whoever runs it can already read those files. The browser can name only a folder inside `library-files`.
+
 ## Mount a read-only library
 
 Mount an existing folder or network share on the server as a child of `library-files`, for example `library-files/Archive`. For a container, mount at that location inside the server's state directory. Grant the service read and traverse access. Mount the share read-only at the operating system level. Select **Add Read-only folder**, choose the mount and name the library. Directory paths, links and hard-linked files cannot be imported through the browser. The reserved inbox is never a source.

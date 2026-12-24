@@ -3,10 +3,10 @@ use axum::http::Method;
 use super::access::Manner;
 use super::table::{intelligence, pages, segment};
 use super::{
-    Api, account, adding, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant,
-    automations, backups, books, catalog, copies, covers, detail, diagnostics, glance, home, jobs, library_setup,
-    limit, marketplace, mcp, metadata, music, note_pages, opds, owner, plugins, push, readers, reading, reading_apps,
-    signed_in, speech, study, study_ops, updates, voice,
+    Api, account, adding, address, admin_access, agent_access, agents, ai, ai_accounts, ai_settings, alerts,
+    annotations, ask, assistant, automations, backups, books, catalog, copies, covers, detail, diagnostics, glance,
+    home, jobs, library_setup, limit, marketplace, mcp, metadata, music, note_pages, opds, owner, plugins, push,
+    readers, reading, reading_apps, signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -15,6 +15,7 @@ pub(super) enum Route {
     Setup(Setup),
     Devices(Devices),
     Keys(Keys),
+    AgentAccess(agent_access::Route),
     SignIn(SignIn),
     SignedIn(signed_in::Route),
     AdminAccess(admin_access::Route),
@@ -112,6 +113,7 @@ pub(super) enum Linked {
     Glance(glance::Route),
     Diagnostics(diagnostics::Route),
     Update(updates::Route),
+    Address(address::Route),
 }
 
 #[derive(Debug, Clone)]
@@ -130,6 +132,7 @@ impl Route {
         match self {
             Self::Assisted(Assisted::StudyOps(route)) => route.paired(),
             Self::Devices(route) => route.paired(),
+            Self::AgentAccess(_) => true,
             Self::Setup(_)
             | Self::Keys(_)
             | Self::SignIn(_)
@@ -251,6 +254,11 @@ impl<S: Services> Api<S> {
         }
         if let Some(route) = fixed(method, local) {
             return Some(route);
+        }
+        if *method == Method::POST
+            && let Some(route) = agent_access::route(local)
+        {
+            return Some(Route::AgentAccess(route));
         }
         if let Some(route) = signed_in::route(method, local) {
             return Some(Route::SignedIn(route));
@@ -426,7 +434,10 @@ fn administered(method: &Method, local: &str) -> Found {
     if local.starts_with("admin/alerts") {
         return Found::of(alerts::route(method, local).map(|route| Route::Linked(Linked::Alerts(route))));
     }
-    if local == "admin/server-update" {
+    if local == "admin/server-address" {
+        return Found::of(address::route(method, local).map(|route| Route::Linked(Linked::Address(route))));
+    }
+    if local.starts_with("admin/server-update") {
         return Found::of(updates::route(method, local).map(|route| Route::Linked(Linked::Update(route))));
     }
     if local.starts_with("admin/agent-runtime") {

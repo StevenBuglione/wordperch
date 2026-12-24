@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Put the files the secure address's program is built from in a machine's Nix store, from a folder instead of the internet.
+#
+#   programs/address/carry FOLDER [ssh-destination]
+#
+# FOLDER holds go1.X.Y.linux-amd64.tar.gz and Go's module cache (cache/download). Only files whose SHA-256 is the pinned
+# one are taken, and Nix files them under that hash, so a machine that receives them checks them again.
+set -euo pipefail
+folder=${1:?usage: programs/address/carry FOLDER [ssh-destination]} there=${2:-}
+here=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -r -- "$work"' EXIT
+python3 - "$here" "$folder" "$work" <<'PY'
+import hashlib, json, shutil, sys
+from pathlib import Path
+here, folder, work = map(Path, sys.argv[1:])
+go = json.loads((here / "go.json").read_text())
+archive = f"go{go['version']}.linux-amd64.tar.gz"
+wanted = {archive: (archive, go["sha256"])}
+wanted |= {f"cache/download/{file}": (file.replace("/@v/", "-").replace("/", "-"), sha256)
+           for file, sha256 in json.loads((here / "modules.json").read_text()).items()}
+for file, (name, sha256) in wanted.items():
+    if hashlib.sha256((folder / file).read_bytes()).hexdigest() != sha256:
+        sys.exit(f"carry: {file} isn't the pinned file")
+    shutil.copyfile(folder / file, work / name)
+PY
+if [[ -z $there ]]; then
+  nix-store --add-fixed sha256 "$work"/* >/dev/null
+else
+  tar -C "$work" -cf - . | ssh -o BatchMode=yes "$there" \
+    'set -e; work=$(mktemp -d); tar -xf - -C "$work"; nix-store --add-fixed sha256 "$work"/* >/dev/null; rm -r -- "$work"'
+fi
+echo "$(ls "$work" | wc -l) files, $(du -sh "$work" | cut -f1)"

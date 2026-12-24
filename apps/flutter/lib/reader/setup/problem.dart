@@ -1,6 +1,7 @@
 import '../../data/access.dart';
 import '../../data/api.dart';
 import '../../data/setup.dart';
+import '../../data/setup_steps.dart';
 import '../../domain/chosen_files.dart';
 import '../../domain/setup_plan.dart';
 import '../components.dart';
@@ -18,6 +19,8 @@ String setupProblem(ReaderStrings w, Object failure) => switch (failure) {
         ? names.single
         : w.setupPhoneFiles(names.length, names.length),
   ),
+  SetupRefusal.name => w.setupPhoneNameRule,
+  SetupRefusal.password => w.setupPhonePasswordShort,
   ServerKeyMissing(:final lost) =>
     lost ? w.setupPhoneLostKey : w.setupPhoneNoKey,
   ApiFailure(code: 'installation_key_required') => w.setupPhoneNoKey,

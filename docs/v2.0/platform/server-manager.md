@@ -1,0 +1,299 @@
+# The server manager
+
+WordPerch installs, updates, goes back and uninstalls through one program, the manager ([#343](https://github.com/StevenBuglione/wordperch/issues/343), part 1 of [#342](https://github.com/StevenBuglione/wordperch/issues/342)). People and agents use it as the `wordperch` command. The app's [Updates page](#from-the-app) ([#346](https://github.com/StevenBuglione/wordperch/issues/346)) asks it for the same changes, and a desktop app ([#348](https://github.com/StevenBuglione/wordperch/issues/348)) will call the same library. This page records how it works and why. [Install and update WordPerch](../../../deploy/server-manager.md) is the guide for people.
+
+## The bundle
+
+A bundle is one uncompressed tar file, `wordperch-<version>-<build>-linux-<processor>.tar`, with four entries in this order:
+
+| Entry | What it is |
+| --- | --- |
+| `wordperch` | The manager. `tar -xf <bundle> wordperch` is all a new computer needs before `./wordperch install --file <bundle>` |
+| `manifest.json` | Format, version, build, commit, system, processor, oldest glibc, the database versions it opens, and the size and SHA-256 of everything else |
+| `manifest.json.sigstore` | A cosign signature of the manifest's digest. Missing in a local build |
+| `files.tar.zst` | The server, the content helper, pdfium, the agent helpers, the plugin shelf, the web reader, time zones and certificates |
+
+Signing the manifest signs the whole bundle, because the manifest names every other byte. A link, a file the manifest doesn't list or a path outside the release folder is refused.
+
+`tools/release/bundle` builds one from a commit. Times, owners and order in both archives are fixed, so the same commit gives the same bytes. The packing itself is a hidden subcommand of the manager, `bundle pack`, so the code that writes the format is the code that reads it.
+
+### Running without Nix
+
+The Nix package links into `/nix/store`, so it can't run on another distribution. These were the choices:
+
+| Choice | Result |
+| --- | --- |
+| Everything static, with musl | The server would work. The content helper loads pdfium at run time, which a static program can't do. musl also ignores the host's name service, so a Kavita at `nas.local` wouldn't be found |
+| Copy the Nix closure and start each program through its loader | Works, but the server's `/proc/self/exe` is then the loader, and the server finds its helper, agent programs and shelf beside itself. It would also use the bundle's name service instead of the host's |
+| **Build against an old glibc with `cargo-zigbuild`; keep a private closure for pdfium only** | Chosen. The server, manager and helper are ordinary programs that need glibc 2.28 and nothing else. One x86-64 computer builds them for ARM too |
+
+pdfium from nixpkgs is built against a newer glibc than any stable distribution has. The helper therefore starts through the loader and glibc that ship in `lib/pdfium`, beside pdfium and its libraries. It is a separate process with no network or name lookups, so the host's libraries don't matter to it. `bin/wordperch-content-helper` is a three-line `/bin/sh` script that does this. The household's Nix build is unchanged.
+
+The agent programs are static Go for both processors. The server has Mozilla's root certificates built in. AI sandbox images copy a certificate file from the host, and its place differs between distributions, so the bundle carries one and the manager names it. The bundle also carries the time-zone database, as the Nix package does.
+
+### Licence notices
+
+`share/wordperch/licences` in a bundle holds the notices of everything the bundle ships ([#347](https://github.com/StevenBuglione/wordperch/issues/347)). The web reader keeps its own beside its files, in `web/assets/NOTICES`.
+
+| File | Covers |
+| --- | --- |
+| `wordperch.txt` | WordPerch, and the projects parts of it were written from or follow |
+| `rust-programs.txt`, `rust-plugins.txt` | Each Rust crate inside the programs and the plugins, with the address of its source |
+| `rust-library.html`, `c-runtime.txt`, `go.txt` | What the compilers add to the programs |
+| `wordperch-address.txt` | Go and each module inside the secure address's program |
+| `pdfium.txt` | The PDF engine and every library beside it, by file name |
+| `time-zones.txt`, `certificates.txt`, `web-fonts.txt` | The time zones, Mozilla's certificates and the web reader's two Google fonts |
+| `SOURCES.txt` | Where the source and changes of the LGPL, GPL and MPL parts are |
+
+[licences.py](../../../tools/licences/licences.py) collects them from the crates and packages the programs are built from. [parts.toml](../../../tools/licences/parts.toml) says which notices cover each path. The build stops when:
+
+- a crate, a Flutter package or a library has no licence text;
+- a library has another version than the one whose licence was read;
+- a file of the bundle fits no rule, or its notice is missing or empty.
+
+`tools/release/bundle` runs the last check on the finished folder, web reader included, just before it packs. `tools/licences/test_licences.py` breaks each rule once.
+
+After an update of nixpkgs, compare the named library's licence with its text in `tools/licences/texts` and write the new version in `parts.toml`. When code is ported from another project, add that project to `texts/followed.txt`. No check can notice that by itself.
+
+`SOURCES.txt` promises `wordperch-<version>-sources.tar` wherever a bundle is offered. `nix build .#wordperch-bundle-sources` gathers what goes in it. A release has to publish that archive beside its bundles.
+
+Sizes on December 24, 2026: the x86-64 bundle is 124 MB, and about 352 MB unpacked. The day before it was 86 MB. Three parts explain the difference: the letters of scripts Inter and Newsreader don't have ([#351](https://github.com/StevenBuglione/wordperch/issues/351)), the program that makes the secure address, and a larger server.
+
+| Part | In the bundle | Unpacked |
+|---|---|---|
+| Server | 34 MB | 118 MB |
+| Letters of other scripts, 20 MB of them Chinese, Japanese and Korean | 24 MB | 24 MB |
+| pdfium and its libraries, half of it Unicode data | 22 MB | 62 MB |
+| Web reader's drawing engines | 22 MB | 48 MB |
+| Web reader's own code | 13 MB | 28 MB |
+| Agent programs | 11 MB | 31 MB |
+| Manager, outside the archive so that it can start | 10 MB | 10 MB |
+| Secure address program | 7 MB | 21 MB |
+
+The parts were packed one by one to measure them, so they add up to a little more than the whole.
+
+The web reader holds each large file twice, plain and as `.gz`. The `.gz` copies take 18 MB of the bundle, the largest saving left that costs no feature. `tools/release/bundle` leaves out the engine's debug tables and the engine the reader never picks. The server is built with the quick household settings, without link-time optimization. What a slower build for bundles would save hasn't been measured. The private pdfium closure is the price of using the exact pdfium the PDF tests were recorded with. The programs need nothing newer than `GLIBC_2.28`.
+
+### Signatures
+
+The check is the one plugins and agent recipes use: a cosign bundle with a P-256 key, verified offline by `crates/artifacts`. WordPerch's own public keys are built in, and there are none until the owner makes the release key. `install --key FILE` also trusts a key of your own, for people who build or mirror WordPerch, and records it.
+
+- A bundle with no signature is refused unless `--unsigned` is given each time. `wordperch status`, the server's log and `GET /api/v2/release` then say it is a local build.
+- A bundle with a signature that doesn't check is always refused. `--unsigned` doesn't change that.
+
+To sign one, sign the manifest's digest as cosign signs an image: push `manifest.json` to a registry as an artifact, run `cosign sign` with the key and an offline signing configuration as [plugin publishing](plugin-publishing.md) describes, and save the cosign bundle. `wordperch-manager bundle sign --file <bundle> --signature <cosign bundle> --output <signed bundle>` puts it in. [#347](https://github.com/StevenBuglione/wordperch/issues/347) makes this part of a release. The key is the owner's and never enters the repository.
+
+## Two programs, one command name
+
+The manager is `wordperch-manager`, a different program from the server it replaces. In a managed installation, `~/.local/bin/wordperch` is the manager.
+
+- `install`, `update`, `rollback`, `status`, `start`, `stop`, `uninstall` and `schema` are its own.
+- `admin`, `backup`, `plugins`, `agents` and `relay` go to the installed server's own `wordperch`, unchanged, with the installation's folders set. `wordperch admin password` works without naming a folder. While an update runs, all but `relay` answer that WordPerch is busy, and an update doesn't start until they end.
+- The server's program keeps its name inside the release, `bin/wordperch`. The household's `./start admin password`, the container image and `nix build .#wordperch-server` don't change.
+
+The manager lives in its own folder and only moves forward. An update finishes with the manager that began it. The new release's manager then takes over if it can read the installation's records, which it is asked to do before the link moves. A rollback keeps the newer manager, so it can always read what it wrote.
+
+## What an installation holds
+
+Everything is in one folder, `~/.local/share/wordperch`, readable only by its owner:
+
+| Path | What it is |
+| --- | --- |
+| `installation.json` | What the manager made, including the unit files and the command outside this folder, and which release came before |
+| `operation.json` | The change now running or the last one, with every step |
+| `lock` | Held by whichever change is running |
+| `releases/<name>/`, `current` | Unpacked bundles, and a link to the one that runs |
+| `manager/<name>/`, `manager/current` | The manager |
+| `data/` | The database, key, plugins, music and originals |
+| `backups/` | One backup from just before each of the last updates |
+| `kept/` | What was written after a backup that the server went back to |
+| `address/` | The choice of a secure address, its two private sockets and the sealed Tailscale sign-in. It isn't in backups or in the copy an update is tried on |
+| `updates/` | The app's request to the manager, the manager's account of what is offered and running, and the choice about updates at night |
+| `settings.env` | Optional `WORDPERCH_*` settings, one per line |
+
+Six user units run it: `wordperch.service` is the server, `wordperch-update.service` carries out a change, and `wordperch-address.service` holds the secure address. `wordperch-address.path` starts that last one when the server leaves the file `address/wanted`, and stops with the server. `wordperch-request.path` and `wordperch-request.service` do the same for [requests from the app](#from-the-app). Their first line names the installation's folder, and the manager never writes over or removes a unit without it. An update writes the new version's units once it is running. A user service needs lingering to start with the computer. The manager turns it on. Debian 12 and Ubuntu 24.04 allow that without a password. Fedora 45's cloud image refuses, so the result says so and gives the command for an administrator.
+
+## An update
+
+The command checks the bundle, writes down what it will do and starts `wordperch-update.service`, then shows its progress. Closing the terminal doesn't stop the update, and a request from the server itself can use the same path because the service isn't part of the server's.
+
+| Step | What happens | If it fails or the power goes |
+| --- | --- | --- |
+| `check` | Signature, processor, version, database range, checksums, free space | Nothing has changed |
+| `unpack` | The release goes into its own folder, every file checked | Removed |
+| `rehearse` | The running server's data is backed up to a scratch folder. The new server opens that copy, upgrades it, becomes ready and stops | Removed. The old server never stopped |
+| `stop` | The old server stops | It starts again |
+| `backup` | A verified backup of the database, key and plugins | The old server starts again |
+| `switch` | `current` points to the new release | From here an interrupted update goes on |
+| `start` | The new server starts and upgrades the live database | Goes back |
+| `ready` | It answers as the new build, is ready and serves the reader's own files | Goes back |
+| `keep` | The previous release and its backup are recorded, older ones removed | Finished next time |
+
+If the server was stopped before an update, it is stopped again afterwards. The two newest backups stay.
+
+The rule after an interruption is short: before `switch` the update is undone, after it the update goes on from where it was. Writes may have been made on the new version by then, so going on loses nothing. Each step is written to disk before it begins, and doing a step twice gives the same result as doing it once.
+
+Three things pick up an interrupted change:
+
+- systemd restarts `wordperch-update.service` if it is killed.
+- After a power cut, `wordperch.service` starts through the manager. If a change is unfinished and nobody is working on it, the manager starts the update service instead of the server and ends. The update service undoes or finishes the change, then starts the server.
+- Any `wordperch` command that changes something finishes an interrupted change first.
+
+If the same change fails five times, for example because the disk is full, the update service stops trying, starts the server as it is and records what is wrong as `server_down`.
+
+**The rehearsal** sets `WORDPERCH_REHEARSAL=1`, with an empty `PATH` and no session folder. The server then upgrades and serves as usual but starts none of its background work, so a copy never syncs a library, sends a notification or touches the AI sandboxes of the server beside it. A network namespace would be stronger, but Ubuntu doesn't let ordinary users make one. The rehearsal also compares the upgraded copy with the original through `backup export-since`. A version that would lose something readers wrote fails here, before it touches the real data.
+
+**The backup** is the server's own snapshot plus the key and plugin packages. Originals never change once stored, so the backup links to them instead of copying.
+
+## Going back
+
+`wordperch rollback` returns to the release before the last update. A failed update does the same by itself.
+
+If the older release can open the database, only the program changes and everything written stays. If the update changed the database, the older release refuses it, so the data returns to the backup:
+
+1. The newer server's `backup export-since` writes what readers did since the backup to `kept/<time>/writes.json`: positions, bookmarks, notes and highlights. The answer says how many there were.
+2. The newer server's `backup return-to` copies the backup's database and brings over what must not go back in time: who is signed in, which devices are connected, where encrypted copies of backups go, and access withdrawn since. It keeps what the older version has a place for.
+3. The whole newer database moves to `kept/<time>/` too, because the writes file doesn't cover everything, such as chats.
+4. The older database takes its place in one rename.
+
+`wordperch backup import-writes <file>` adds the saved writes to the older version. The manager suggests it and never does it by itself. If the newer server can't run steps 1 and 2, the older one is asked. If neither can, the backup is put back as it was and the whole newer database is still kept.
+
+If the older version doesn't become ready, the rollback is undone: the newer database comes back from `kept/` and the newer version runs again. After a rollback that worked, the newer release is removed and there is nothing further to go back to.
+
+The version gone back from is recorded, so an [update at night](#at-night) won't choose it again.
+
+A version that becomes ready and fails later isn't gone back from by itself. `wordperch rollback` does that.
+
+AI sign-ins live in the person's own Podman volumes. No step touches them, or the key in the state folder that their names come from.
+
+## From the app
+
+An admin updates and goes back in the app, under **Your server → Updates**. The server can't replace itself, so it asks the manager. The two share the folder `updates/`:
+
+| File | Written by | What it holds |
+| --- | --- | --- |
+| `request.json` | The server | One request: look for a newer version, update to a named release, or go back to a named release |
+| `state.json` | The manager | The release on offer with what's new in it, the release it can go back to, and the change that is running or ended last |
+| `automatic.json` | The server | Whether updates at night are on. They are, unless someone turned them off |
+
+`wordperch-request.path` starts `wordperch-request.service` when `request.json` appears. That runs the manager, which reads the request once, deletes it and answers in `state.json`. The state outlives the server's restart, so the app picks the progress up again when the new version answers.
+
+**What a request can say.** A release's name, whether it was made at night, and an ID. Any other field is refused, so there is no way to pass a file, an address, a command or `--unsigned`. The manager also refuses a request that is a link, belongs to someone else or is larger than 1 KB. For an update it looks for that name among the bundles in the folder the admin chose with `wordperch updates --from`. It counts only plain `.tar` files signed with a key this installation trusts, made for this computer, newer than what runs and able to open its database. Then it takes the same steps as `wordperch update`, which check everything again. The server and the manager run as the same user, so this isn't a wall against someone who already controls that account. It limits what the server can be tricked into asking for.
+
+**Who can ask.** Starting an update, going back and the switch need the permission to manage the server, through an admin's session that was confirmed recently, from the app or this server's own page. An API key isn't enough. The app sends the version number it showed, and the server refuses it with `version_changed` if that is no longer the one on offer.
+
+**Without a folder**, `state.json` says there is no source. The page then shows how to update by hand, and an admin can still go back.
+
+### At night
+
+Between one and six in the morning, the server's time, the server asks for the version on offer by itself. It waits until all of this is true:
+
+- Nobody has read for 45 minutes and no AI answer is running or ended in that time.
+- No voice call, music, spoken text or download is open, and none ended in the last 45 minutes. Nothing is being uploaded.
+- No job is queued or running, which covers backups, library syncs and preparing books. No encrypted copy is on its way, no backup is being restored and no plugin is being updated.
+
+It looks every ten minutes. An app that is open but idle doesn't hold it up.
+
+If the new version doesn't work, the old one keeps running or comes back, as with any update. The manager notes that release as one that failed here. It refuses it for later requests made at night, and the admin gets an alert, `update_failed`, that opens Updates. A release someone went back from is treated the same way. An admin can still start either one, and a newer release clears neither note but is tried in its place. Too little disk space or a cut in the power says nothing about the version, so the server tries again, once a night.
+
+### Apps from before and after
+
+The phone and TV apps update on their own schedule, so either side can be the newer one. The server keeps the `v2` API's existing requests and answers across updates, and a newer app reads an answer without the newer fields. It then shows the version alone, without the button. An older app ignores alerts it has no words for. Where a request had to go, the server answers 410 with `app_update_required`, and the app says to update it. During the restart an open app keeps its page and tries again. Notes, highlights, Notebook pages and card answers made meanwhile are stored on the device and sent afterwards, and the open book sends its place again. Other changes, such as a setting, show an error and need another try. The web reader comes with the server: a page that is already open stays on its version until it's opened again.
+
+`tests/integration/test_app_versions.py` compares this version's API contract with the one from before Updates and with each release since, both ways round, for every call the app makes. A field, word or type that either side can't read fails it, unless the test names the app test that shows the app copes. It compares the contracts and doesn't run an old app against a new server.
+
+## Removing things
+
+The manager deletes only what `installation.json` or a release's manifest says it made. A deletion reaches the disk before the record that leaves it out, because after a power cut Btrfs can bring back a deleted folder and still have the newer record. Before deleting anything it looks at everything, and refuses the whole request when it finds a link, a file of another owner, another file system, a path outside its folder or, in a release, a file the manifest doesn't name. Links are never followed. The only sockets it deletes are the two in `address/`.
+
+`uninstall` removes the programs, units and command, and keeps `data`, `backups`, `kept`, `address` and `settings.env`. Installing again adopts them. `uninstall --delete-data` lists what would go with its size and needs the folder's name typed, or `--confirm` with the same name when there is no terminal. It first signs the server out of the owner's Tailscale account, and says so when it couldn't.
+
+## Answers for people and programs
+
+Without `--json` a command prints a few plain lines. With it, standard output holds one JSON document and progress goes to standard error, one document per line. `wordperch schema` prints the JSON Schema, which is also in [`contracts/manager/v1.schema.json`](../../../contracts/manager/v1.schema.json).
+
+A problem has a stable `code`, what happened, the likely cause, the command that fixes it if there is one, whether it is safe to try again and whether a person is needed. All of it comes from one `Code` type in `crates/manager-api`, and the code doesn't compile without an entry for each. [Problems WordPerch can name](server-errors.md) lists them, made from that type. The server's admin alerts have the same codes and causes. The app translates its own words for them.
+
+| Exit status | Meaning |
+| --- | --- |
+| 0 | Done, or nothing to do |
+| 1 | Something unexpected failed |
+| 2 | The command line is wrong |
+| 3 | The bundle was refused. Nothing changed |
+| 4 | This computer or installation isn't ready for it. Nothing changed |
+| 5 | Another change is running |
+| 6 | The new version didn't work out. The one before is running |
+| 7 | The server isn't running and needs attention |
+| 8 | `doctor` finished its checks and found something broken |
+
+A command never waits for typing without a terminal.
+
+## Setup
+
+`wordperch setup` ([#344](https://github.com/StevenBuglione/wordperch/issues/344)) goes from nothing to a server someone reads on. It keeps no progress of its own. Each run looks at what is there and does what is left, so stopping it at any point is safe.
+
+| Part | Done when | How |
+| --- | --- | --- |
+| `server` | It is installed and ready | `install`, or `start` |
+| `address` | People use an `https` address | `--address` writes `WORDPERCH_PUBLIC_ORIGIN` in `settings.env` and restarts the server. If it doesn't start, the file is put back. `--tailscale` makes one instead. Setup finishes without either, and says the phone app needs it |
+| `books` | A library is connected, or someone chose to add books later | `--books`, `--books-later`, the question in a terminal, or the app |
+| `owner` | The server has an owner with a reading account | Only a person, through the link |
+
+The rules for books and the account are the ones the phone's setup uses, in `crates/accounts/src/household.rs`. The manager asks the installed server for them with `admin setup`, so the two never disagree.
+
+**A secure address.** Without one, setup asks who will use the server: just the owner's devices (chosen unless they pick another), family too, or not now. The question says that with family anyone on the internet can reach the sign-in page, that the certificate means accepting the terms of Let's Encrypt, and that the address is listed publicly. `--tailscale my-devices`, `family` or `off` answers it beforehand, and an agent is never asked: it finds the choice in the skill. Setup then shows Tailscale's own links, follows the steps on its one progress bar and goes on to the account once the address is ready. When Tailscale or Let's Encrypt can't be reached, it says so and goes on with the address on this computer. An address the owner set up is kept, and nothing is asked. Running setup again gives a new sign-in, from 14 days before the old one ends. [How the address works](server-address.md).
+
+**Finding books.** Setup counts books in the folders of the person's home and of their documents folder, whatever those are called. It doesn't follow links or open hidden folders, looks at no more than 60,000 entries and shows the five fullest. A folder with only PDFs isn't offered, because those are usually papers. It also looks for Kavita on this computer and at `kavita` and `kavita.local`, on port 5000. Connecting Kavita needs a key, so a person does that in the app. Setup never picks a folder by itself: everyone who reads on the server can see what is in it.
+
+**Waiting.** Setup looks every two seconds, for up to an hour. In a terminal, a link that stopped working is replaced on the screen. With `--json`, the link is printed at once to standard error as `{"person": ...}`, and setup ends when the link stops working, with a new one in its answer. `--no-wait` gives the link in the answer and ends. Running `setup --json` after that waits for the same link. It doesn't make another, which would end the one the person is looking at.
+
+A setup that isn't finished ends with status 8.
+
+**The skill.** `wordperch skill` prints instructions for an agent. The prose is in `crates/manager-cli/src/skill.md`. The commands, options and exit statuses come from the program itself, and a test runs every command the text shows through the argument parser. `deploy/skill/SKILL.md` is the same text, checked by a test.
+
+**A real agent.** `tools/dev/agent_setup_lab.py` gives Claude Code only that text, a throwaway virtual machine and a person played by a script, then breaks the server and asks a second session to fix it. The result is judged on the machine, not from what the agent says. It is a lab: it needs the owner's yes for each run and uses their plan allowance, at most 40 model requests. `--rehearse` runs a scripted stand-in through the same sandbox, tools and machine without any AI. On December 24, 2026, Claude Code (Sonnet 5.5) passed both parts on Debian 12, in 12 requests and with no command against the skill's rules. A script played the person, so it says nothing about how a person finds the setup.
+
+## A server on another computer
+
+`wordperch agent` lets an agent look after a server it doesn't run on. It needs no installation. `connect` asks and waits for an admin ([how the server decides](api-keys.md)), `call` sends one request to the server's API and `forget` deletes the access from this computer.
+
+- **Where the access is.** One file for each server in `~/.config/wordperch/agents`, readable only by that person. No command prints the key. The file also holds a request that is still waiting, so `connect --no-wait` and a later `connect` show the same link.
+- **Where it goes.** Only to an address that starts with `https://`, or to this computer. Redirects aren't followed, and `call` takes only paths under `/api/v2/`.
+- **The code** is in `crates/manager/src/agent.rs`. `crates/server/tests/agent.rs` runs all of it against the real server.
+
+## What is wrong, and what to do
+
+`wordperch doctor` checks everything an installed server needs and lists it with causes before what follows from them. Each finding is good, fixed, a notice, broken or unknown, and one that isn't good carries a problem as above. If a person has to act in the app, `link` opens the right page. The list is meant to be enough on its own: follow each `fix` in order, look again, and hand over what still says `needsPerson`.
+
+- **The manager looks at** an unfinished change, the program's files against its manifest, free space, the settings file, the service, its port, and the server's public address.
+- **The server looks at** the rest with `admin check`: its settings, database, key, owner, libraries, plugins, backups, updates and whether AI programs can run. It opens the database read-only and never upgrades it, so this works while the server is stopped. It names a refused setting and never shows its value.
+- **The public address** is asked only for its version. An unknown name, a refused connection, an expired certificate or another server is broken. No answer is a notice, because many routers don't let a computer reach its own public address. So is an issuer that isn't publicly trusted, because a home's own one can be right.
+- **`--fix` repairs only what can't lose anything:** it finishes or undoes an interrupted change, writes the service again, makes the key private, makes a backup, and starts the server. It puts a lost key back from the newest backup whose key fits the database, and leaves none behind if no key fits. Then it looks again, and only what is really gone counts as fixed.
+- **A taken port** names a free one: `wordperch start --port <port>` moves the server there.
+
+`wordperch logs` shows the problems [the server recorded](diagnostics.md), and `wordperch logs <number>` says more about one. The records never held reading content, secrets, or who was reading, and `logs` leaves out the device's number too. The service's own log stays in `journalctl`.
+
+`crates/server/tests/doctor.rs` plants the problems in an installation with the real server program, then follows only the printed answer.
+
+## The link and its QR code
+
+`wordperch connect` gives the link that opens this server, and draws it as a QR code for the phone app's sign-in page.
+
+- **The link:** `https://<server>/reader/#/setup?code=<one-time code>` while nobody owns the server, or only the reader's address after that. It says nothing else, because the app asks the server for its state. The server makes the link (`admin link`), so the manager never builds one. Each run makes a fresh code and ends the one before.
+- **Only what the app can use:** without an `https` address, or with one the app can't read, the command says so and draws nothing. `phone` says which it is in the `--json` answer. [`tests/fixtures/server-links.json`](../../../tests/fixtures/server-links.json) holds the links the app and the command both test against.
+- **The picture:** a standard QR code with medium error correction and four light modules around it. Every block sets both its colours by number, so a dark or light theme never changes it. It is drawn only in a terminal wide enough for it, never into a file or a pipe. The link is always printed under it.
+- **Kept out of logs:** a managed installation (`WORDPERCH_MANAGED=1`) prints no link when it starts. It logs only that nobody owns the server yet and names the command. Docker keeps its greeting, because its guide tells people to read it with `docker compose logs`. The `--json` answer has a note that the link holds a one-time code.
+
+## Where the code is
+
+- [`crates/manager-api`](../../../crates/manager-api): requests, answers, problems, steps and the `Manager` trait. No input or output, so the server's HTTP crate can use it.
+- [`crates/manager`](../../../crates/manager): the work. It prints nothing, reads no terminal and never exits. `tests/manager.rs` in the architecture crate keeps it that way. Everything outside the installation's folder goes through its `Host` trait: systemd, the server's commands and the readiness check. Tests run every step against a stand-in host with real databases.
+- [`crates/manager-cli`](../../../crates/manager-cli): the `wordperch-manager` program: arguments, words and exit statuses.
+
+`tests/integration/server_manager.py` runs real bundles in virtual machines made from the distributions' own cloud images, with no internet and no administrator rights. It kills the update service and cuts the power at each step of an update, breaks the server in the ways `doctor` knows, and runs `setup` from nothing. On December 24, 2026 all of it passed on Debian 12, Ubuntu 24.04 and Fedora 45, all x86-64. `--address-only` runs just the part about the secure address: the real program under its real unit, on a computer that can't reach Tailscale.
+
+With `--nights-only` it moves the clock of each machine instead. A server updates by itself at night, waits while someone reads a book, and keeps the old version when the new one fails, with an alert for the admin. A reader, an admin who is only signed in, and an admin whose confirmation has run out are refused. Run this part by itself: the complete run leaves it out.
+
+With `--journey-only` it follows one server through its whole life, with one person's reading. The person sets up the server, opens a book and reads on after an update that changes the database. Going back returns the older database, and the kept file brings back what was read since. A version that starts but never becomes ready is undone after ten minutes with all the reading in place. Uninstalling keeps the books, and installing again finds the same page. It then deletes everything on request.
+
+The library installs from a file on this computer. Releases from GitHub ([#347](https://github.com/StevenBuglione/wordperch/issues/347)) will fetch that file first, and everything after it is the same.

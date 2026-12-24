@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/backup_storage.dart';
 import 'package:wordperch_playground/domain/server_backups.dart';
 import 'package:wordperch_playground/domain/server_care.dart';
+import 'package:wordperch_playground/domain/server_updates.dart';
 import 'package:wordperch_playground/domain/wire_values.dart';
 
 const name = 'wordperch-20261221-030000-nightly';
@@ -60,6 +61,45 @@ void main() {
     expect(ServerAlert.all(data).single.id, 'disk_full:');
     expect(ServerAlert.setAside(data).single.id, 'backup_failed:');
     expect(ServerAlert.setAside({'alerts': <Json>[]}), isEmpty);
+  });
+
+  test('an update that failed at night is an alert that opens Updates', () {
+    final failed = ServerAlert.all({
+      'alerts': [
+        {
+          'id': 'update_failed:0.2.0/5',
+          'kind': 'update_failed',
+          'name': '0.2.0',
+          'action': 'open_update',
+          'since': 5,
+        },
+      ],
+    }).single;
+    expect((failed.name, failed.fix), ('0.2.0', ServerFix.update));
+  });
+
+  test('an app that never heard of a kind of alert shows and counts none', () {
+    final newer = {
+      'id': 'plugin_failed:music',
+      'kind': 'plugin_failed',
+      'name': 'Music',
+      'action': 'open_something_new',
+      'since': 5,
+      'more': {'anything': true},
+    };
+    final data = {
+      'alerts': [newer],
+      'setAside': [newer],
+    };
+    expect(ServerAlert.all(data), isEmpty);
+    expect(ServerAlert.setAside(data), isEmpty);
+    final mixed = {
+      'alerts': [
+        newer,
+        {'id': 'disk_full:', 'kind': 'disk_full', 'since': 5},
+      ],
+    };
+    expect(ServerAlert.all(mixed).map((alert) => alert.kind), ['disk_full']);
   });
 
   test('sizes are short and round the way people read them', () {
@@ -198,7 +238,7 @@ void main() {
     expect(newer.install, ServerInstall.other);
     expect(
       [for (final install in ServerInstall.values) install.command != null],
-      [true, false, false],
+      [false, true, false, false],
     );
   });
 
