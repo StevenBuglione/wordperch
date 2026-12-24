@@ -6,6 +6,7 @@ import '../../../domain/notebook_visuals/book_map.dart';
 import '../../../domain/notebook_visuals/note_source.dart';
 import '../../../domain/notebook_visuals/told.dart';
 import '../../press.dart';
+import '../../tokens.dart';
 import 'copy.dart';
 import 'look.dart';
 import 'source_line.dart';
@@ -167,7 +168,7 @@ class ThingCard extends StatelessWidget {
       '$spoken ${copy.openSource(from!)}',
       () => open!(sources),
       body,
-      radius: 22,
+      radius: UiCorner.card,
       grow: false,
     );
   }

@@ -149,7 +149,7 @@ class NotebookLook {
     tracking: size * -.011,
   );
 
-  BoxDecoration card({double radius = 22}) => BoxDecoration(
+  BoxDecoration card({double radius = UiCorner.card}) => BoxDecoration(
     color: surface,
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(color: edge),
@@ -160,7 +160,7 @@ class NotebookLook {
 
   BoxDecoration tinted(
     Color color, {
-    double radius = 24,
+    double radius = UiCorner.group,
     double strength = 1,
   }) => BoxDecoration(
     borderRadius: BorderRadius.circular(radius),
