@@ -50,7 +50,7 @@ class PerchHeading extends StatelessWidget {
             title,
             textAlign: TextAlign.center,
             style: type(
-              30,
+              PhoneText.title.size,
               weight: FontWeight.w700,
               tracking: -.7,
               height: 1.16,
@@ -65,7 +65,7 @@ class PerchHeading extends StatelessWidget {
               line,
               textAlign: TextAlign.center,
               style: type(
-                16,
+                PhoneText.second.size,
                 tracking: -.2,
                 height: 1.4,
                 color: perchQuiet(context),

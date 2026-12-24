@@ -137,7 +137,11 @@ class PhoneGroup extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(18, 9, 18, 4),
             child: Text(
               note,
-              style: type(14, height: 1.35, color: perchQuiet(context)),
+              style: type(
+                PhoneText.note.size,
+                height: 1.35,
+                color: perchQuiet(context),
+              ),
             ),
           ),
       ],

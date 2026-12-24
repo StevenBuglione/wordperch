@@ -7,11 +7,13 @@ use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_contract::types::{OwnerVoice, OwnerVoiceChange};
 use wordperch_intelligence_api::providers::accounts::{Accounts as _, OwnerVoice as Voice};
+use wordperch_permissions_api::Permission;
 use wordperch_store::now;
 
 use super::{READER_COOKIE, owner};
 use crate::Services;
 use crate::api::Api;
+use crate::api::access;
 use crate::api::account::{Call, Stop, sent_from_here};
 use crate::api::support::{cookie, error};
 
@@ -50,7 +52,7 @@ fn told(voice: Voice, reader: Option<&str>) -> OwnerVoice {
 }
 
 pub(in crate::api) async fn owns<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &str) -> Result<bool, Stop> {
-    if owner_session(api, parts).await.is_ok() {
+    if access::of(parts)?.may::<S>(Permission::ManageServer) {
         return Ok(true);
     }
     let reader = reader.to_owned();

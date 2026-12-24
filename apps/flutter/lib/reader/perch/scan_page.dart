@@ -387,7 +387,7 @@ class _Capsule extends StatelessWidget {
               label,
               textAlign: TextAlign.center,
               style: type(
-                16,
+                PhoneText.body.size,
                 weight: FontWeight.w600,
                 height: 1.25,
                 color: Colors.white,

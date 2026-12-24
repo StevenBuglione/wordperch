@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/press.dart';
 import '../../ui/surfaces.dart';
+import '../../ui/tokens.dart' show UiCorner;
 import '../../ui/typography.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -140,7 +141,7 @@ class PerchServerButton extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: palette.fill,
-                borderRadius: BorderRadius.circular(17),
+                borderRadius: BorderRadius.circular(UiCorner.card),
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 34),
@@ -156,7 +157,7 @@ class PerchServerButton extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: type(
-                            16,
+                            PhoneText.second.size,
                             weight: FontWeight.w500,
                             tracking: -.2,
                             height: 1.35,
@@ -212,7 +213,11 @@ class _ServerMenu extends StatelessWidget {
                 ),
                 Text(
                   address,
-                  style: type(14, height: 1.35, color: perchQuiet(context)),
+                  style: type(
+                    PhoneText.note.size,
+                    height: 1.35,
+                    color: perchQuiet(context),
+                  ),
                 ),
               ],
             ),
@@ -233,7 +238,7 @@ class _ServerMenu extends StatelessWidget {
                   child: Text(
                     w.perchDifferentServer,
                     style: type(
-                      16,
+                      PhoneText.body.size,
                       weight: FontWeight.w500,
                       tracking: -.2,
                       color: palette.ink,
@@ -242,7 +247,7 @@ class _ServerMenu extends StatelessWidget {
                 ),
               ),
             ),
-            radius: 17,
+            radius: UiCorner.card,
           ),
         ],
       ],

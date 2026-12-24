@@ -84,7 +84,12 @@ class PerchSubtitle extends StatelessWidget {
     child: Text(
       words,
       textAlign: TextAlign.center,
-      style: type(16, tracking: -.2, height: 1.5, color: perchQuiet(context)),
+      style: type(
+        PhoneText.second.size,
+        tracking: -.2,
+        height: 1.5,
+        color: perchQuiet(context),
+      ),
     ),
   );
 }
