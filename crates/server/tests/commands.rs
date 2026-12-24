@@ -80,7 +80,7 @@ impl Install {
 #[test]
 fn an_unknown_command_line_is_refused_and_touches_nothing() {
     let install = Install::new();
-    let usage = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin link|admin init-key|agents check|backup create \
+    let usage = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin link|admin check|admin problems [<number>]|admin init-key|agents check|backup now|backup create \
                  <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore \
                  <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|backup import-writes \
                  <writes.json>|backup before-update <directory>|backup return-to <snapshot> <new-directory>|diagnostics export <file.jsonl.gz>|diagnostics delete]";

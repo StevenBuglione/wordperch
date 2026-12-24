@@ -4,6 +4,7 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use wordperch_backup_storage_api::Status;
 use wordperch_jobs_api::alerts::{AlertKind, Finding, Round};
+use wordperch_manager_api::{Code, Problem};
 
 const FULL: i64 = 90;
 const EMPTIER: i64 = 88;
@@ -93,6 +94,7 @@ pub(super) struct Facts {
     pub(super) full: Option<i64>,
     pub(super) shelves: Vec<(String, String)>,
     pub(super) approvals: Vec<(String, String)>,
+    pub(super) broken: Vec<(String, String)>,
     pub(super) newer: Option<String>,
 }
 
@@ -118,6 +120,9 @@ impl Facts {
         }
         for (id, name) in self.approvals {
             find(AlertKind::ApprovalWaiting, id, name, self.now);
+        }
+        for (id, name) in self.broken {
+            find(AlertKind::PluginFailed, id, name, self.now);
         }
         if let Some(version) = self.newer {
             find(AlertKind::ServerUpdate, version.clone(), version, self.now);
@@ -174,47 +179,28 @@ pub(super) fn age(state: &Path, started: Instant, now: i64) -> i64 {
     made.map_or(up, |made| (now - made).max(up))
 }
 
-pub(super) fn words(found: &Finding) -> (String, &'static str) {
+pub(super) fn problem(found: &Finding) -> Problem {
     let name = &found.name;
-    match found.kind {
-        AlertKind::BackupFailed => (
-            "The last backup didn't finish".to_owned(),
-            "New notes and reading places aren't backed up yet. Open Backups to try again.",
-        ),
+    let (code, message) = match found.kind {
+        AlertKind::BackupFailed => (Code::BackupFailed, "The last backup didn't finish".to_owned()),
         AlertKind::BackupMissing => (
+            Code::BackupMissing,
             "The server hasn't been backed up for three days".to_owned(),
-            "New notes and reading places aren't backed up. Open Backups and choose Back up now.",
         ),
-        AlertKind::CopyFailed => (
-            "Backups aren't being copied".to_owned(),
-            "The backups on the server are fine, but the storage you chose doesn't get them. Open Backups to see why.",
-        ),
-        AlertKind::CopyGone => (
-            "A backup copy is gone from your storage".to_owned(),
-            "WordPerch sent a new one. If you didn't delete it yourself, check who else can use that storage.",
-        ),
-        AlertKind::DiskFull => (
-            format!("The server's disk is {name} full"),
-            "When it fills up, WordPerch can't save reading places or backups. Free some space on the server.",
-        ),
-        AlertKind::LibrarySilent => (
-            format!("{name} isn't answering"),
-            "Readers can't open books they haven't downloaded. Check that the library is running.",
-        ),
-        AlertKind::ApprovalWaiting => (
-            format!("{name} is waiting for your approval"),
-            "It stays off until you look at what it asks for.",
-        ),
-        AlertKind::ServerUpdate => (
-            format!("WordPerch {name} is available"),
-            "Open Your server to see what's new and how to update.",
-        ),
-    }
+        AlertKind::CopyFailed => (Code::CopyFailed, "Backups aren't being copied".to_owned()),
+        AlertKind::CopyGone => (Code::CopyGone, "A backup copy is gone from your storage".to_owned()),
+        AlertKind::DiskFull => (Code::DiskFull, format!("The server's disk is {name} full")),
+        AlertKind::LibrarySilent => (Code::LibrarySilent, format!("{name} isn't answering")),
+        AlertKind::ApprovalWaiting => (Code::ApprovalWaiting, format!("{name} is waiting for your approval")),
+        AlertKind::PluginFailed => (Code::PluginFailed, format!("{name} doesn't work")),
+        AlertKind::ServerUpdate => (Code::ServerUpdate, format!("WordPerch {name} is available")),
+    };
+    Problem::new(code, message)
 }
 
 #[cfg(test)]
 mod tests {
-    use wordperch_backup_storage_api::{Problem, Trouble};
+    use wordperch_backup_storage_api::{Problem as Refusal, Trouble};
 
     use super::*;
 
@@ -273,19 +259,19 @@ mod tests {
             ..healthy()
         };
         let gone = (AlertKind::CopyGone, NOW - 6 * DAY);
-        for problem in [Problem::KeyRefused, Problem::Full, Problem::Locked] {
+        for problem in [Refusal::KeyRefused, Refusal::Full, Refusal::Locked] {
             assert_eq!(
                 kinds(trouble(problem, NOW - 5)),
                 [(AlertKind::CopyFailed, NOW - 5), gone]
             );
         }
-        assert_eq!(kinds(trouble(Problem::Unreachable, NOW - DAY)), [gone]);
+        assert_eq!(kinds(trouble(Refusal::Unreachable, NOW - DAY)), [gone]);
         let late = NOW - DAY - 1;
         assert_eq!(
-            kinds(trouble(Problem::Unreachable, late)),
+            kinds(trouble(Refusal::Unreachable, late)),
             [(AlertKind::CopyFailed, late), gone]
         );
-        let mut facts = trouble(Problem::Busy, NOW);
+        let mut facts = trouble(Refusal::Busy, NOW);
         facts.now = NOW + DAY;
         facts.newest = Some(NOW);
         assert_eq!(kinds(facts), []);
@@ -374,7 +360,7 @@ mod tests {
             ..healthy()
         }
         .round(&Reaches::default());
-        let said: Vec<String> = round.found.iter().map(|found| words(found).0).collect();
+        let said: Vec<String> = round.found.iter().map(|found| problem(found).message).collect();
         assert_eq!(
             said,
             [
@@ -383,6 +369,19 @@ mod tests {
                 "WordPerch 1.2.0 is available"
             ]
         );
+    }
+
+    #[test]
+    fn every_alert_is_in_the_catalogue_under_its_own_name() {
+        for kind in AlertKind::ALL {
+            let found = Finding {
+                kind,
+                subject: String::new(),
+                name: "Kavita".to_owned(),
+                since: NOW,
+            };
+            assert_eq!(problem(&found).code.name(), kind.name());
+        }
     }
 
     #[test]

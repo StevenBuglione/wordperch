@@ -11,11 +11,12 @@ pub enum AlertKind {
     DiskFull,
     LibrarySilent,
     ApprovalWaiting,
+    PluginFailed,
     ServerUpdate,
 }
 
 impl AlertKind {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::BackupFailed,
         Self::BackupMissing,
         Self::CopyFailed,
@@ -23,6 +24,7 @@ impl AlertKind {
         Self::DiskFull,
         Self::LibrarySilent,
         Self::ApprovalWaiting,
+        Self::PluginFailed,
         Self::ServerUpdate,
     ];
 
@@ -35,6 +37,7 @@ impl AlertKind {
             Self::DiskFull => "disk_full",
             Self::LibrarySilent => "library_silent",
             Self::ApprovalWaiting => "approval_waiting",
+            Self::PluginFailed => "plugin_failed",
             Self::ServerUpdate => "server_update",
         }
     }
@@ -44,7 +47,7 @@ impl AlertKind {
             Self::BackupFailed | Self::BackupMissing => Some("back_up"),
             Self::CopyFailed | Self::CopyGone | Self::DiskFull => Some("open_backups"),
             Self::LibrarySilent => Some("open_libraries"),
-            Self::ApprovalWaiting => Some("open_plugins"),
+            Self::ApprovalWaiting | Self::PluginFailed => Some("open_plugins"),
             Self::ServerUpdate => Some("open_update"),
         }
     }

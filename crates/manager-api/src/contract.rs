@@ -1,4 +1,4 @@
-use crate::{Bundle, Code, Install, Manager, Outcome, Removal, Service, Trust};
+use crate::{Bundle, Code, Install, Manager, Outcome, Removal, Service, Start, Trust};
 
 fn code<T: std::fmt::Debug>(answer: Result<T, crate::Problem>) -> Option<Code> {
     answer.err().map(|problem| problem.code)
@@ -15,9 +15,11 @@ pub fn a_computer_without_wordperch_says_so(manager: &impl Manager) -> Result<()
     };
     assert_eq!(code(manager.update(&missing, &())), Some(Code::NotInstalled));
     assert_eq!(code(manager.rollback(false, &())), Some(Code::NotInstalled));
-    assert_eq!(code(manager.start(false)), Some(Code::NotInstalled));
+    assert_eq!(code(manager.start(Start::default())), Some(Code::NotInstalled));
     assert_eq!(code(manager.stop(false)), Some(Code::NotInstalled));
     assert_eq!(code(manager.connect()), Some(Code::NotInstalled));
+    assert_eq!(code(manager.doctor(true)), Some(Code::NotInstalled));
+    assert_eq!(code(manager.logs(None)), Some(Code::NotInstalled));
     let removed = manager
         .uninstall(&Removal::default())
         .map_err(|problem| problem.to_string())?;

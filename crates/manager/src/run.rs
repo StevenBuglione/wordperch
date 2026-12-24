@@ -159,9 +159,9 @@ impl<H: Host> Installer<H> {
         if held {
             let args = ["backup".into(), "create".into(), copy.clone().into()];
             let run = self.server(record, &operation.from, &args)?;
-            self.host
-                .server(&run)
-                .map_err(|why| Problem::new(Code::BackupFailed, format!("Your data couldn't be copied: {why}")))?;
+            self.host.server(&run).map_err(|why| {
+                Problem::new(Code::UpdateBackupFailed, format!("Your data couldn't be copied: {why}"))
+            })?;
             copy_synced(
                 &copy.join(wordperch_store::DATABASE_FILE),
                 &state.join(wordperch_store::DATABASE_FILE),
@@ -223,8 +223,12 @@ impl<H: Host> Installer<H> {
         if self.database()?.is_none() {
             return Ok(());
         }
-        let failing =
-            |why: String| Problem::new(Code::BackupFailed, format!("Your data couldn't be backed up: {why}."));
+        let failing = |why: String| {
+            Problem::new(
+                Code::UpdateBackupFailed,
+                format!("Your data couldn't be backed up: {why}."),
+            )
+        };
         let backups = self.place.backups();
         let folder = backups.join(&operation.id);
         remove::tree(self.place.root(), &folder)?;

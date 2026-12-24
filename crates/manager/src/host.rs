@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use wordperch_manager_api::{Code, Problem, Service, Step};
 
-use crate::health::{self, Expected};
+use crate::health::{self, Expected, Reach};
 
 const LAST_WORDS: usize = 2000;
 const STOP_LIMIT: Duration = Duration::from_secs(30);
@@ -31,11 +31,13 @@ pub trait Host {
     fn start(&self, unit: &str) -> Result<(), Problem>;
     fn stop(&self, unit: &str) -> Result<(), Problem>;
     fn state(&self, unit: &str) -> Service;
+    fn is_enabled(&self, unit: &str) -> bool;
     fn starts_with_computer(&self) -> bool;
     fn start_with_computer(&self) -> bool;
     fn server(&self, run: &Run) -> Result<String, String>;
     fn trial(&self, run: &Run, expected: &Expected, limit: Duration) -> Result<(), String>;
     fn ready(&self, expected: &Expected) -> Result<(), String>;
+    fn reach(&self, expected: &Expected) -> Result<(), Reach>;
     fn reads_records(&self, manager: &Path, root: &Path) -> bool;
     fn is_port_free(&self, port: u16) -> bool;
     fn free_port(&self) -> io::Result<u16>;
@@ -172,6 +174,10 @@ impl Host for System {
         }
     }
 
+    fn is_enabled(&self, unit: &str) -> bool {
+        systemctl(&["is-enabled", "--quiet", unit]).is_ok_and(|output| output.status.success())
+    }
+
     fn starts_with_computer(&self) -> bool {
         Command::new("loginctl")
             .args(["show-user", "--property=Linger", "--value"])
@@ -238,6 +244,10 @@ impl Host for System {
 
     fn ready(&self, expected: &Expected) -> Result<(), String> {
         health::check(expected)
+    }
+
+    fn reach(&self, expected: &Expected) -> Result<(), Reach> {
+        health::reach(expected)
     }
 
     fn reads_records(&self, manager: &Path, root: &Path) -> bool {

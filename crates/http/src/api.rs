@@ -12,6 +12,7 @@ mod ai_accounts;
 mod ai_settings;
 mod ai_turns;
 mod alerts;
+pub use alerts::checkup;
 mod annotations;
 mod ask;
 mod assistant;

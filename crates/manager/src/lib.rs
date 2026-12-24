@@ -3,6 +3,7 @@ use workspace_hack as _;
 mod back;
 pub mod bundle;
 mod connect;
+mod doctor;
 mod files;
 mod health;
 pub mod host;
@@ -26,10 +27,10 @@ use std::io;
 use std::path::PathBuf;
 
 use wordperch_manager_api::{
-    Bundle, Change, Code, Connection, Install, Manager, Problem, Removal, Status, Trust, Watch,
+    Bundle, Change, Checkup, Code, Connection, Install, Logs, Manager, Problem, Removal, Start, Status, Trust, Watch,
 };
 
-pub use health::Expected;
+pub use health::{Expected, Reach};
 pub use host::{Host, Run, System};
 pub use keys::read_key;
 pub use layout::{COMMAND, MANAGER_PROGRAM, Place, SERVER_PROGRAM, SERVICE, UPDATER};
@@ -71,8 +72,8 @@ impl<H: Host> Manager for Installer<H> {
         self.roll_back(dry_run, watch)
     }
 
-    fn start(&self, dry_run: bool) -> Result<Change, Problem> {
-        self.start_server(dry_run)
+    fn start(&self, request: Start) -> Result<Change, Problem> {
+        self.start_server(request)
     }
 
     fn stop(&self, dry_run: bool) -> Result<Change, Problem> {
@@ -89,6 +90,14 @@ impl<H: Host> Manager for Installer<H> {
 
     fn connect(&self) -> Result<Connection, Problem> {
         self.make_link()
+    }
+
+    fn doctor(&self, fix: bool) -> Result<Checkup, Problem> {
+        self.check_up(fix)
+    }
+
+    fn logs(&self, number: Option<i64>) -> Result<Logs, Problem> {
+        self.recorded(number)
     }
 }
 

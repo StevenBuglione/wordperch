@@ -1,5 +1,7 @@
 #![allow(dead_code, reason = "each test file uses its own part of the stand-in computer")]
 
+mod home;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
@@ -10,9 +12,8 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
-use wordperch_manager::bundle::{self, Contents, Database, database_versions};
-use wordperch_manager::{Expected, Host, Installer, Outside, Place, Run, SERVER_PROGRAM, SERVICE, UPDATER};
-use wordperch_manager_api::{Bundle, Install, Manager as _, Problem, Service, Step, Trust};
+use wordperch_manager::{Expected, Host, Installer, Outside, Place, Reach, Run, SERVICE, UPDATER};
+use wordperch_manager_api::{Bundle, Check, Code, Finding, Problem, Service, Step, Trust};
 use wordperch_store::snapshot::{self, Sources};
 use wordperch_store::{DATABASE_FILE, Migrator, Store, migrations};
 use wordperch_testkit::registry::Registry;
@@ -28,6 +29,8 @@ INSERT INTO reading_checkpoint(principal_id, edition_id, href, utf16_offset, rev
     ('ada', 'edition', 'c1.xhtml', 40, 1, 1772366300);
 INSERT INTO reader_session(verifier, reader_id, expiry) VALUES(x'0A0A', 'ada', 4102444800);
 ";
+
+const RECORDED: &str = r#"{"entries":[{"number":7,"message":"A backup failed: the disk is full","severity":"error","times":2,"first":1,"last":9,"fromDevice":false,"more":null}]}"#;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Fault {
@@ -80,6 +83,11 @@ struct State {
     commands: Vec<String>,
     codes: u32,
     owner: Option<&'static str>,
+    reach: Option<Reach>,
+    taken: Vec<u16>,
+    failed_backups: u32,
+    still_starting: u32,
+    stops: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -193,6 +201,29 @@ impl Computer {
         answer.to_string()
     }
 
+    fn check(&self, run: &Run) -> String {
+        let key = value(run, "WORDPERCH_KEY_FILE");
+        let held = fs::read(&key);
+        let private = fs::metadata(&key).is_ok_and(|found| found.permissions().mode() & 0o777 == 0o600);
+        let key = match held {
+            Err(_) => Finding::broken(Check::Key, Problem::new(Code::KeyLost, "The key is missing.")),
+            Ok(_) if !private => Finding::broken(Check::Key, Problem::new(Code::KeyRefused, "The key is open.")),
+            Ok(held) if held != b"key" => {
+                Finding::broken(Check::Key, Problem::new(Code::KeyWrong, "The key doesn't fit."))
+            }
+            Ok(_) => Finding::good(Check::Key, "The key fits."),
+        };
+        let backups = if self.inner().failed_backups > 0 {
+            Finding::broken(
+                Check::Backups,
+                Problem::new(Code::BackupFailed, "The last backup didn't finish."),
+            )
+        } else {
+            Finding::good(Check::Backups, "Backups are up to date.")
+        };
+        serde_json::to_string(&[key, backups]).unwrap()
+    }
+
     fn run_updater(&self) {
         self.set(UPDATER, Service::Running);
         for _ in 0..10 {
@@ -239,6 +270,7 @@ impl Host for Computer {
     }
 
     fn stop(&self, unit: &str) -> Result<(), Problem> {
+        self.inner().stops += 1;
         self.set(unit, Service::Stopped);
         Ok(())
     }
@@ -248,6 +280,10 @@ impl Host for Computer {
             return Service::Missing;
         }
         self.inner().units.get(unit).copied().unwrap_or(Service::Stopped)
+    }
+
+    fn is_enabled(&self, _: &str) -> bool {
+        self.inner().enabled
     }
 
     fn starts_with_computer(&self) -> bool {
@@ -277,7 +313,12 @@ impl Host for Computer {
         let state = value(run, "WORDPERCH_STATE_DIR");
         let assets = value(run, "WORDPERCH_ASSETS_DIR");
         match words.as_slice() {
-            ["admin", "init-key"] => fs::write(value(run, "WORDPERCH_KEY_FILE"), "key").map_err(|error| said(&error)),
+            ["admin", "init-key"] => {
+                let key = value(run, "WORDPERCH_KEY_FILE");
+                fs::write(&key, "key")
+                    .and_then(|()| fs::set_permissions(&key, fs::Permissions::from_mode(0o600)))
+                    .map_err(|error| said(&error))
+            }
             ["backup", "create" | "before-update", target] => {
                 let store = Store::open(state.join(DATABASE_FILE)).map_err(|error| said(&error))?;
                 snapshot::write_from(&store, Path::new(target), Sources::default(), &mut |_, _| true, &|| {
@@ -297,6 +338,13 @@ impl Host for Computer {
                     .map_err(|error| said(&error))
             }
             ["admin", "link"] => return Ok(self.link(run)),
+            ["admin", "check"] => return Ok(self.check(run)),
+            ["admin", "problems"] => return Ok(RECORDED.to_owned()),
+            ["admin", "problems", _] => return Ok(r#"{"entries":[]}"#.to_owned()),
+            ["backup", "now"] => {
+                self.inner().failed_backups = 0;
+                Ok(())
+            }
             other => Err(format!("unknown: {other:?}")),
         }
         .map(|()| String::new())
@@ -319,6 +367,11 @@ impl Host for Computer {
     }
 
     fn ready(&self, expected: &Expected) -> Result<(), String> {
+        let still_starting = self.inner().still_starting;
+        if still_starting > 0 {
+            self.inner().still_starting = still_starting - 1;
+            return Err("it is still starting".to_owned());
+        }
         let place = self.home.join("wordperch");
         let release = fs::read_link(place.join("current")).map_err(|error| error.to_string())?;
         let build: Build =
@@ -332,12 +385,16 @@ impl Host for Computer {
         }
     }
 
+    fn reach(&self, _: &Expected) -> Result<(), Reach> {
+        self.inner().reach.map_or(Ok(()), Err)
+    }
+
     fn reads_records(&self, _: &Path, _: &Path) -> bool {
         true
     }
 
     fn is_port_free(&self, port: u16) -> bool {
-        port != 9999
+        port != 9999 && !self.inner().taken.contains(&port)
     }
 
     fn free_port(&self) -> io::Result<u16> {
@@ -359,188 +416,6 @@ impl Host for Computer {
             drop(state);
             std::panic::resume_unwind(Box::new(PowerCut));
         }
-    }
-}
-
-impl Home {
-    pub(crate) fn new() -> Self {
-        let folder = tempfile::tempdir().unwrap();
-        let computer = Computer {
-            state: Arc::default(),
-            home: folder.path().to_owned(),
-        };
-        Self {
-            folder,
-            computer,
-            keys: Registry::start(Vec::new()).unwrap(),
-        }
-    }
-
-    pub(crate) fn path(&self, name: &str) -> PathBuf {
-        self.folder.path().join(name)
-    }
-
-    pub(crate) fn root(&self) -> PathBuf {
-        self.path("wordperch")
-    }
-
-    pub(crate) fn manager(&self) -> Installer<Computer> {
-        self.computer.installer()
-    }
-
-    pub(crate) fn bundle(&self, build: &Build) -> PathBuf {
-        let tree = self.path(&format!("tree-{}", build.number));
-        fs::create_dir_all(tree.join("bin")).unwrap();
-        fs::create_dir_all(tree.join("web")).unwrap();
-        fs::create_dir_all(tree.join("share")).unwrap();
-        fs::write(tree.join(SERVER_PROGRAM), format!("server {}", build.number)).unwrap();
-        fs::set_permissions(tree.join(SERVER_PROGRAM), fs::Permissions::from_mode(0o755)).unwrap();
-        fs::write(tree.join("web/index.html"), format!("reader {}", build.number)).unwrap();
-        fs::write(tree.join("share/build.json"), serde_json::to_vec(build).unwrap()).unwrap();
-        let manager = self.path("manager-program");
-        fs::write(&manager, format!("manager {}", build.number)).unwrap();
-        let file = self.path(&format!("bundle-{}.tar", build.number));
-        let versions = database_versions();
-        let contents = Contents {
-            tree: &tree,
-            manager: &manager,
-            version: "0.1.0",
-            build: build.number,
-            commit: "abc",
-            system: "linux",
-            processor: std::env::consts::ARCH,
-            glibc: "2.28",
-            database: Database {
-                oldest: versions[0],
-                newest: versions[build.newest - 1],
-            },
-        };
-        bundle::pack(&contents, &file).unwrap();
-        file
-    }
-
-    pub(crate) fn signed(&self, build: &Build) -> PathBuf {
-        let unsigned = self.bundle(build);
-        let mut manifest = Vec::new();
-        let mut archive = tar::Archive::new(fs::File::open(&unsigned).unwrap());
-        for entry in archive.entries().unwrap() {
-            let mut entry = entry.unwrap();
-            if entry.path_bytes().as_ref() == b"manifest.json" {
-                io::copy(&mut entry, &mut manifest).unwrap();
-            }
-        }
-        let signature = self.path("signature.json");
-        fs::write(&signature, self.keys.signature(&manifest).unwrap()).unwrap();
-        let signed = self.path(&format!("signed-{}.tar", build.number));
-        bundle::sign(&unsigned, &signature, &signed).unwrap();
-        signed
-    }
-
-    pub(crate) fn key(&self) -> PathBuf {
-        let file = self.path("own.pub");
-        fs::write(&file, self.keys.public_key()).unwrap();
-        file
-    }
-
-    pub(crate) fn install(&self, build: &Build) {
-        let request = Install {
-            bundle: unsigned(&self.bundle(build)),
-            port: None,
-            key: Some(self.key()),
-            start: true,
-        };
-        self.manager().install(&request, &()).unwrap();
-        self.db().execute_batch(SEED).unwrap();
-        fs::write(self.root().join("data/plugins/clock.wasm"), "clock").unwrap();
-    }
-
-    pub(crate) fn db(&self) -> Connection {
-        Connection::open(self.root().join("data/state").join(DATABASE_FILE)).unwrap()
-    }
-
-    pub(crate) fn place(&self) -> i64 {
-        self.db()
-            .query_row(
-                "SELECT utf16_offset FROM reading_checkpoint WHERE principal_id='ada'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap()
-    }
-
-    pub(crate) fn read_on(&self, offset: i64) {
-        self.db()
-            .execute(
-                "UPDATE reading_checkpoint SET utf16_offset=?, revision=revision+1, saved_at=saved_at+10",
-                [offset],
-            )
-            .unwrap();
-    }
-
-    pub(crate) fn sessions(&self) -> i64 {
-        self.db()
-            .query_row("SELECT count(*) FROM reader_session", [], |row| row.get(0))
-            .unwrap()
-    }
-
-    pub(crate) fn running(&self) -> u32 {
-        let status = self.manager().status().unwrap();
-        assert_eq!(status.service, Service::Running, "{status:?}");
-        assert!(status.ready, "{status:?}");
-        assert!(status.operation.is_none_or(|operation| operation.finished));
-        status.release.unwrap().build
-    }
-
-    pub(crate) fn commands(&self) -> Vec<String> {
-        self.computer.inner().commands.clone()
-    }
-
-    pub(crate) fn points(&self) -> Vec<(Step, String)> {
-        self.computer.inner().points.clone()
-    }
-
-    pub(crate) fn forget_points(&self) {
-        self.computer.inner().points.clear();
-    }
-
-    pub(crate) fn crash_at(&self, point: &(Step, String)) {
-        self.computer.inner().crash = Some(point.clone());
-    }
-
-    pub(crate) fn breaks(&self, build: u32) {
-        self.computer.inner().broken.push(build);
-    }
-
-    pub(crate) fn has_space(&self, bytes: u64) {
-        self.computer.inner().space = Some(bytes);
-    }
-
-    pub(crate) fn has_an_owner(&self) {
-        self.computer.inner().owner = Some("ada");
-    }
-
-    pub(crate) fn as_root(&self) {
-        self.computer.inner().root = true;
-    }
-
-    pub(crate) fn is_enabled(&self) -> bool {
-        self.computer.inner().enabled
-    }
-
-    pub(crate) fn power_returns(&self) {
-        let enabled = {
-            let mut state = self.computer.inner();
-            state.units.clear();
-            state.enabled
-        };
-        if enabled {
-            self.computer.start(SERVICE).unwrap();
-        }
-    }
-
-    pub(crate) fn updater_restarts(&self) {
-        self.computer.set(UPDATER, Service::Stopped);
-        self.computer.start(UPDATER).unwrap();
     }
 }
 

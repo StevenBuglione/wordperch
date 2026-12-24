@@ -133,7 +133,7 @@ The manager deletes only what `installation.json` or a release's manifest says i
 
 Without `--json` a command prints a few plain lines. With it, standard output holds one JSON document and progress goes to standard error, one document per line. `wordperch schema` prints the JSON Schema, which is also in [`contracts/manager/v1.schema.json`](../../../contracts/manager/v1.schema.json).
 
-A problem has a stable `code`, what happened, the likely cause, the command that fixes it if there is one, whether it is safe to try again and whether a person is needed. All of it comes from one `Code` type in `crates/manager-api`, and the code doesn't compile without an entry for each. [#344](https://github.com/StevenBuglione/wordperch/issues/344) adds to it.
+A problem has a stable `code`, what happened, the likely cause, the command that fixes it if there is one, whether it is safe to try again and whether a person is needed. All of it comes from one `Code` type in `crates/manager-api`, and the code doesn't compile without an entry for each. [Problems WordPerch can name](server-errors.md) lists them, made from that type. The server's admin alerts have the same codes and causes. The app translates its own words for them.
 
 | Exit status | Meaning |
 | --- | --- |
@@ -145,8 +145,23 @@ A problem has a stable `code`, what happened, the likely cause, the command that
 | 5 | Another change is running |
 | 6 | The new version didn't work out. The one before is running |
 | 7 | The server isn't running and needs attention |
+| 8 | `doctor` finished its checks and found something broken |
 
 A command never waits for typing without a terminal.
+
+## What is wrong, and what to do
+
+`wordperch doctor` checks everything an installed server needs and lists it with causes before what follows from them. Each finding is good, fixed, a notice, broken or unknown, and one that isn't good carries a problem as above. If a person has to act in the app, `link` opens the right page. The list is meant to be enough on its own: follow each `fix` in order, look again, and hand over what still says `needsPerson`.
+
+- **The manager looks at** an unfinished change, the program's files against its manifest, free space, the settings file, the service, its port, and the server's public address.
+- **The server looks at** the rest with `admin check`: its settings, database, key, owner, libraries, plugins, backups, updates and whether AI programs can run. It opens the database read-only and never upgrades it, so this works while the server is stopped. It names a refused setting and never shows its value.
+- **The public address** is asked only for its version. An unknown name, a refused connection, an expired certificate or another server is broken. No answer is a notice, because many routers don't let a computer reach its own public address. So is an issuer that isn't publicly trusted, because a home's own one can be right.
+- **`--fix` repairs only what can't lose anything:** it finishes or undoes an interrupted change, writes the service again, makes the key private, makes a backup, and starts the server. It puts a lost key back from the newest backup whose key fits the database, and leaves none behind if no key fits. Then it looks again, and only what is really gone counts as fixed.
+- **A taken port** names a free one: `wordperch start --port <port>` moves the server there.
+
+`wordperch logs` shows the problems [the server recorded](diagnostics.md), and `wordperch logs <number>` says more about one. The records never held reading content, secrets, or who was reading, and `logs` leaves out the device's number too. The service's own log stays in `journalctl`.
+
+`crates/server/tests/doctor.rs` plants the problems in an installation with the real server program, then follows only the printed answer.
 
 ## The link and its QR code
 

@@ -60,6 +60,12 @@
           "$ref": "#/$defs/Connection"
         },
         {
+          "$ref": "#/$defs/Checkup"
+        },
+        {
+          "$ref": "#/$defs/Logs"
+        },
+        {
           "$ref": "#/$defs/Change"
         }
       ]
@@ -323,7 +329,40 @@
         "rollback_undone",
         "server_not_ready",
         "server_down",
+        "update_backup_failed",
+        "setting_refused",
+        "change_unfinished",
+        "program_damaged",
+        "service_missing",
+        "server_stopped",
+        "not_with_computer",
+        "disk_full",
+        "database_damaged",
+        "database_newer",
+        "database_unreadable",
+        "key_lost",
+        "key_refused",
+        "key_wrong",
+        "owner_missing",
+        "address_not_secure",
+        "address_unknown",
+        "address_closed",
+        "address_silent",
+        "address_elsewhere",
+        "certificate_refused",
+        "certificate_untrusted",
+        "library_missing",
+        "library_silent",
+        "sandbox_not_ready",
+        "approval_waiting",
+        "plugin_failed",
         "backup_failed",
+        "backup_missing",
+        "copy_failed",
+        "copy_gone",
+        "server_update",
+        "server_check_failed",
+        "entry_missing",
         "record_unreadable",
         "failed"
       ]
@@ -457,6 +496,250 @@
         "needsOwner",
         "phone",
         "notes"
+      ]
+    },
+    "Checkup": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "healthy": {
+          "type": "boolean",
+          "description": "Whether nothing is broken. Notices don't count."
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "description": "Every check, causes before what follows from them."
+        }
+      },
+      "required": [
+        "folder",
+        "healthy",
+        "findings"
+      ]
+    },
+    "Finding": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/Check"
+        },
+        "condition": {
+          "$ref": "#/$defs/Condition"
+        },
+        "message": {
+          "type": "string"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Problem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "link": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The page of the app where a person can fix it. It holds no code or key."
+        }
+      },
+      "required": [
+        "check",
+        "condition",
+        "message"
+      ]
+    },
+    "Check": {
+      "type": "string",
+      "enum": [
+        "installation",
+        "disk",
+        "settings",
+        "database",
+        "key",
+        "service",
+        "startup",
+        "owner",
+        "address",
+        "certificate",
+        "library",
+        "plugins",
+        "sandbox",
+        "backups",
+        "updates"
+      ]
+    },
+    "Condition": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "good",
+          "description": "Nothing is wrong."
+        },
+        {
+          "type": "string",
+          "const": "fixed",
+          "description": "It was wrong, and --fix repaired it."
+        },
+        {
+          "type": "string",
+          "const": "notice",
+          "description": "The server works, but someone should know this."
+        },
+        {
+          "type": "string",
+          "const": "broken",
+          "description": "Something doesn't work until this is fixed."
+        },
+        {
+          "type": "string",
+          "const": "unknown",
+          "description": "It couldn't be checked. The message says why."
+        }
+      ]
+    },
+    "Logs": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Entry"
+          },
+          "description": "Problems the server recorded, newest first. They hold no reading content or secrets."
+        }
+      },
+      "required": [
+        "entries"
+      ]
+    },
+    "Entry": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Pass it to wordperch logs for more about this problem."
+        },
+        "message": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "times": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "first": {
+          "type": "integer",
+          "format": "int64",
+          "description": "In Unix milliseconds, like every time here."
+        },
+        "last": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "fromDevice": {
+          "type": "boolean",
+          "description": "Whether a phone, TV or browser reported it instead of the server."
+        },
+        "more": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/More"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "number",
+        "message",
+        "severity",
+        "times",
+        "first",
+        "last",
+        "fromDevice"
+      ]
+    },
+    "More": {
+      "type": "object",
+      "properties": {
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What the server calls this problem, for searching its code and issues."
+        },
+        "places": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Where in the code it happened, when that is known."
+        },
+        "app": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "system": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "server": {
+          "type": "string"
+        },
+        "before": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Before"
+          },
+          "description": "What happened just before, oldest first."
+        }
+      },
+      "required": [
+        "names",
+        "places",
+        "server",
+        "before"
+      ]
+    },
+    "Before": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "message": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "message",
+        "name"
       ]
     },
     "Change": {

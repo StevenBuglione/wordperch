@@ -84,10 +84,9 @@ impl<H: Host> Installer<H> {
         };
         parse(&text).map_err(|line| {
             Problem::new(
-                Code::RecordUnreadable,
+                Code::SettingRefused,
                 format!("Line {line} of {} can't be used.", path.display()),
             )
-            .because("Each line is a WORDPERCH_ setting, an equals sign and its value. WordPerch sets its own folders and port.")
         })
     }
 

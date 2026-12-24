@@ -405,6 +405,12 @@ impl Aead {
     pub fn primary_key_id(&self) -> u32 {
         self.primary_id
     }
+
+    pub fn may_open(&self, ciphertext: &[u8]) -> bool {
+        self.entries
+            .iter()
+            .any(|entry| entry.prefix.is_none_or(|prefix| ciphertext.starts_with(&prefix)))
+    }
 }
 
 fn open_first<'a>(mut entries: impl Iterator<Item = &'a Entry>, body: &[u8], aad: &[u8]) -> Option<Vec<u8>> {

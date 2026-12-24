@@ -100,15 +100,17 @@ Everything is in `~/.local/share/wordperch`:
 
 Copy `data/key.tink` somewhere safe, apart from your other backups. Without it, saved sign-ins can't be read.
 
-For a [server setting](README.md), add a line such as `WORDPERCH_PUBLIC_ORIGIN=https://books.example.org` to `settings.env`, then run `wordperch stop` and `wordperch start`. WordPerch sets the port and folders itself.
+For a [server setting](README.md), add a line such as `WORDPERCH_PUBLIC_ORIGIN=https://books.example.org` to `settings.env`, then run `wordperch stop` and `wordperch start`. WordPerch sets the port and folders itself. To move it to another port, run `wordperch start --port 8790`.
 
 ## If something goes wrong
 
-Each error says what happened, why, and what to run. The server's log is here:
-
 ```sh
-journalctl --user -u wordperch.service
+wordperch doctor
 ```
+
+It checks the server, its data, its address and its backups. For each problem it says why, and what to run or which page to open. `wordperch doctor --fix` repairs what is safe to repair and starts the server. If the server is slow to start, it waits up to ten minutes. It never deletes anything you wrote.
+
+`wordperch logs` lists problems the server recorded, without anything you read or wrote. For the full log, run `journalctl --user -u wordperch.service`.
 
 | It says | What to do |
 | --- | --- |
@@ -119,7 +121,7 @@ journalctl --user -u wordperch.service
 
 ## Scripts and agents
 
-Every command takes `--json` and prints one document. Progress goes to standard error. `wordperch schema` prints the [JSON Schema](../contracts/manager/v1.schema.json). Errors have a fixed `code`, `safeToRetry` and `needsPerson`. [The design](../docs/v2.0/platform/server-manager.md#answers-for-people-and-programs) lists the exit statuses.
+Every command takes `--json` and prints one document. Progress goes to standard error. `wordperch schema` prints the [JSON Schema](../contracts/manager/v1.schema.json). Errors have a fixed `code`, `safeToRetry` and `needsPerson`, and [this page](../docs/v2.0/platform/server-errors.md) lists every code. Start with `wordperch doctor --json`. [The design](../docs/v2.0/platform/server-manager.md#answers-for-people-and-programs) lists the exit statuses.
 
 ## Build the file
 

@@ -10,8 +10,8 @@ use wordperch_store::{DATABASE_FILE, Folders, Store};
 use wordperch_telemetry::Kept;
 use wordperch_telemetry_api::{Erase, Records as _};
 
-pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin link|admin init-key|agents check|\
-backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|\
+pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin appoint [<reader>] [<phone>]|admin password [<username>]|admin link|admin check|admin problems [<number>]|admin init-key|agents check|\
+backup now|backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|\
 backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|\
 backup import-writes <writes.json>|backup before-update <directory>|\
 backup return-to <snapshot> <new-directory>|diagnostics export <file.jsonl.gz>|diagnostics delete]";
@@ -25,6 +25,9 @@ pub(crate) enum Line {
     CreateWithOriginals(PathBuf),
     Claim,
     Link,
+    Check,
+    Problems(Option<i64>),
+    BackUpNow,
     Recover,
     Appoint(Option<String>, Option<String>),
     Password(Option<String>),
@@ -58,6 +61,12 @@ impl Line {
             (["backup", "create-with-originals", _], [_, _, target]) => Self::CreateWithOriginals(target.into()),
             (["admin", "claim"], _) => Self::Claim,
             (["admin", "link"], _) => Self::Link,
+            (["admin", "check"], _) => Self::Check,
+            (["admin", "problems"], _) => Self::Problems(None),
+            (["admin", "problems", number], _) => number
+                .parse()
+                .map_or(Self::Usage, |number| Self::Problems(Some(number))),
+            (["backup", "now"], _) => Self::BackUpNow,
             (["admin", "recover"], _) => Self::Recover,
             (["admin", "appoint"], _) => Self::Appoint(None, None),
             (["admin", "appoint", reader], _) if name(reader) => Self::Appoint(Some((*reader).to_owned()), None),
@@ -96,6 +105,9 @@ pub(crate) fn run(line: Line) -> ExitCode {
         Line::CreateWithOriginals(target) => backup(&target, true),
         Line::Claim => issue(false),
         Line::Link => link(),
+        Line::Check => crate::checkup::check(),
+        Line::Problems(number) => crate::checkup::problems(number),
+        Line::BackUpNow => crate::checkup::back_up_now(),
         Line::Recover => issue(true),
         Line::Appoint(reader, phone) => crate::appoint::command(reader.as_deref(), phone.as_deref()),
         Line::Password(username) => crate::password::command(username.as_deref()),
@@ -189,11 +201,7 @@ fn return_to(snapshot: &Path, target: &Path) -> Result<Option<String>, String> {
 }
 
 fn records() -> Result<Kept, String> {
-    let folders = Folders::from_env().map_err(|e| e.to_string())?;
-    if !folders.state.join(wordperch_telemetry_api::FILE).exists() {
-        return Err("this server has recorded nothing yet".to_owned());
-    }
-    Kept::open(&folders.state, crate::VERSION.trim()).map_err(|e| e.to_string())
+    crate::checkup::records()?.ok_or_else(|| "this server has recorded nothing yet".to_owned())
 }
 
 fn diagnostics(target: &Path) -> Result<Option<String>, String> {
@@ -344,6 +352,8 @@ fn said(error: SnapshotError) -> String {
 
 #[cfg(test)]
 mod tests {
+    use wordperch_manager_api::Code;
+
     use super::*;
 
     fn line(words: &[&str]) -> Line {
@@ -365,6 +375,10 @@ mod tests {
         assert_eq!(line(&["admin", "claim"]), Line::Claim);
         assert_eq!(line(&["admin", "link"]), Line::Link);
         assert_eq!(line(&["admin", "recover"]), Line::Recover);
+        assert_eq!(line(&["admin", "check"]), Line::Check);
+        assert_eq!(line(&["admin", "problems"]), Line::Problems(None));
+        assert_eq!(line(&["admin", "problems", "7"]), Line::Problems(Some(7)));
+        assert_eq!(line(&["backup", "now"]), Line::BackUpNow);
         assert_eq!(line(&["admin", "init-key"]), Line::InitKey);
         let words = |reader: Option<&str>, phone: Option<&str>| {
             Line::Appoint(reader.map(str::to_owned), phone.map(str::to_owned))
@@ -403,6 +417,9 @@ mod tests {
             &["admin", "claim", "now"],
             &["admin", "Claim"],
             &["admin", "link", "now"],
+            &["admin", "check", "now"],
+            &["admin", "problems", "all"],
+            &["backup", "now", "s"],
             &["admin", "appoint", "--help"],
             &["admin", "appoint", ""],
             &["admin", "appoint", "Ada", "phone", "now"],
@@ -469,6 +486,19 @@ mod tests {
             .write(|tx| Ok::<_, wordperch_store::Error>(tx.execute("UPDATE installation SET owner='Ada'", [])?))
             .unwrap();
         assert_eq!((greet(true), greet(false)), (Greeting::Nothing, Greeting::Nothing));
+    }
+
+    #[test]
+    fn every_server_command_the_catalogue_names_exists() {
+        let ours = Code::ALL
+            .iter()
+            .filter_map(|code| code.fix()?.strip_prefix("wordperch "))
+            .filter(|fix| fix.starts_with("admin ") || fix.starts_with("backup "));
+        for fix in ours.clone() {
+            let words: Vec<&str> = fix.split(' ').collect();
+            assert_ne!(line(&words), Line::Usage, "{fix}");
+        }
+        assert!(ours.count() > 1);
     }
 
     #[test]

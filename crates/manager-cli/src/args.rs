@@ -81,8 +81,20 @@ pub(crate) enum Command {
         about = "Show the link and QR code that open WordPerch on a phone, with a new setup code if nobody owns it yet"
     )]
     Connect,
+    #[command(about = "Find out what is wrong and what to do about it")]
+    Doctor {
+        #[arg(long, help = "Repair what is safe to repair, and start the server if it is stopped")]
+        fix: bool,
+    },
+    #[command(about = "Show the problems the server recorded, without anything you read or wrote")]
+    Logs {
+        #[arg(value_name = "NUMBER", help = "Say more about one of them")]
+        number: Option<i64>,
+    },
     #[command(about = "Start the server")]
     Start {
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1024..), help = "Move the server to this port")]
+        port: Option<u16>,
         #[command(flatten)]
         plan: Plan,
     },
@@ -161,6 +173,8 @@ impl Command {
             Self::Rollback { .. } => "rollback",
             Self::Status => "status",
             Self::Connect => "connect",
+            Self::Doctor { .. } => "doctor",
+            Self::Logs { .. } => "logs",
             Self::Start { .. } => "start",
             Self::Stop { .. } => "stop",
             Self::Uninstall { .. } => "uninstall",
@@ -176,6 +190,7 @@ impl Command {
 #[cfg(test)]
 mod tests {
     use clap::CommandFactory as _;
+    use wordperch_manager_api::Code;
 
     use super::*;
 
@@ -191,6 +206,27 @@ mod tests {
             panic!("admin belongs to the server");
         };
         assert_eq!(args, ["admin", "password", "ada"]);
+    }
+
+    #[test]
+    fn every_command_the_catalogue_names_exists() {
+        let commands: Vec<&str> = Code::ALL
+            .iter()
+            .filter_map(|code| code.fix())
+            .flat_map(|fix| fix.split(" && "))
+            .filter_map(|fix| fix.trim_start_matches("./").strip_prefix("wordperch"))
+            .collect();
+        assert!(commands.len() > 10);
+        for command in commands {
+            let command = command.replace("<bundle>", "x.tar").replace("<another port>", "8800");
+            match Line::try_parse_from(std::iter::once("wordperch").chain(command.split_whitespace())) {
+                Ok(line) => assert!(
+                    !matches!(&line.command, Command::Own(args) if args.first().is_none_or(|word| word != "backup")),
+                    "{command}"
+                ),
+                Err(error) => assert_eq!(error.kind(), clap::error::ErrorKind::DisplayHelp, "{command}: {error}"),
+            }
+        }
     }
 
     #[test]

@@ -1,6 +1,6 @@
 use std::ffi::OsString;
 
-use wordperch_manager_api::{Change, Code, Outcome, Problem, Service, Status};
+use wordperch_manager_api::{Change, Code, Outcome, Problem, Service, Start, Status};
 
 use crate::install::{not_ready, note};
 use crate::{Host, Installer, Lock, Run, SERVICE, UPDATER, failed};
@@ -37,7 +37,7 @@ impl<H: Host> Installer<H> {
                 Ok(()) => status.ready = true,
                 Err(why) => status.notes.push(note(
                     format!("The server is running but isn't ready: {why}."),
-                    Some("journalctl --user -u wordperch.service"),
+                    Some("wordperch doctor"),
                     false,
                 )),
             }
@@ -60,13 +60,17 @@ impl<H: Host> Installer<H> {
         Ok(status)
     }
 
-    pub(crate) fn start_server(&self, dry_run: bool) -> Result<Change, Problem> {
+    pub(crate) fn start_server(&self, Start { port, dry_run }: Start) -> Result<Change, Problem> {
         self.installed()?;
         self.host.check_services()?;
         let lock = if dry_run { None } else { Some(self.alone(&())?) };
-        let record = self.installed()?;
+        let mut record = self.installed()?;
         let release = self.current(&record)?;
-        let running = self.host.state(SERVICE) == Service::Running;
+        let moves = port.filter(|port| *port != record.port);
+        if let Some(port) = moves.filter(|port| !self.host.is_port_free(*port)) {
+            return Err(self.port_taken(port));
+        }
+        let running = moves.is_none() && self.host.state(SERVICE) == Service::Running;
         let mut change = self.change(
             match (running, dry_run) {
                 (true, _) => Outcome::AlreadyRunning,
@@ -75,12 +79,20 @@ impl<H: Host> Installer<H> {
             },
             Some(release.clone()),
         );
+        if let Some(port) = moves {
+            record.port = port;
+            change.plan.extend(dry_run.then(|| format!("Answer on port {port}")));
+        }
         change.address = Some(self.address(&record)?);
         if dry_run {
             if !running {
                 change.plan.push(format!("Start {}", release.words()));
             }
             return Ok(change);
+        }
+        if moves.is_some() {
+            self.host.stop(SERVICE)?;
+            self.save(&record)?;
         }
         self.write_units()?;
         self.start_and_check(&record, &release).map_err(|why| not_ready(&why))?;

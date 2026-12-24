@@ -3,6 +3,7 @@ use std::fmt;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::checkup::{Checkup, Logs};
 use crate::problem::Problem;
 use crate::step::{Kind, Progress, Step};
 
@@ -140,6 +141,8 @@ impl fmt::Debug for Connection {
 pub enum Result {
     Status(Status),
     Connection(Connection),
+    Checkup(Checkup),
+    Logs(Logs),
     Change(Change),
 }
 

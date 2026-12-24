@@ -14,7 +14,8 @@ use clap::error::ErrorKind;
 use wordperch_manager::bundle::{self, Contents, Database};
 use wordperch_manager::{Installer, Outside, Place, System, host};
 use wordperch_manager_api::{
-    Answer, Answered, Bundle, Code, Install, Manager as _, Problem, Progress, Removal, Trust, Watch, schema,
+    Answer, Answered, Bundle, Code, Exit, Install, Manager as _, Problem, Progress, Removal, Start, Trust, Watch,
+    schema,
 };
 
 use crate::args::{Command, Line, Source, Work};
@@ -83,11 +84,16 @@ fn unparsed(words: &[OsString], error: &clap::Error) -> ExitCode {
     )
 }
 
+fn status(answer: &Answer) -> u8 {
+    match (&answer.problem, &answer.result) {
+        (Some(problem), _) => problem.code.exit().status(),
+        (None, Some(Answered::Checkup(found))) if !found.healthy => Exit::NeedsAttention.status(),
+        (None, _) => 0,
+    }
+}
+
 fn finish(json: bool, answer: &Answer) -> ExitCode {
-    let status = answer
-        .problem
-        .as_ref()
-        .map_or(0, |problem| problem.code.exit().status());
+    let status = status(answer);
     let written = if json {
         serde_json::to_string(answer)
             .map_err(io::Error::from)
@@ -134,7 +140,12 @@ fn run(line: Line) -> Result<Said, Problem> {
         }
         Command::Update { source } => changed(manager()?.update(&asked(source), &teller)?),
         Command::Rollback { plan } => changed(manager()?.rollback(plan.dry_run, &teller)?),
-        Command::Start { plan } => changed(manager()?.start(plan.dry_run)?),
+        Command::Doctor { fix } => Said::Answer(Box::new(Answered::Checkup(manager()?.doctor(fix)?))),
+        Command::Logs { number } => Said::Answer(Box::new(Answered::Logs(manager()?.logs(number)?))),
+        Command::Start { port, plan } => changed(manager()?.start(Start {
+            port,
+            dry_run: plan.dry_run,
+        })?),
         Command::Stop { plan } => changed(manager()?.stop(plan.dry_run)?),
         Command::Uninstall {
             delete_data,
@@ -280,5 +291,25 @@ fn build(work: &Work) -> io::Result<()> {
             signature,
             output,
         } => bundle::sign(file, signature, output),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use wordperch_manager_api::{Check, Checkup, Finding};
+
+    use super::*;
+
+    #[test]
+    fn a_checkup_that_found_something_broken_has_its_own_exit_status() {
+        let after = |finding| {
+            let checkup = Checkup::new("/home/ada/wordperch".to_owned(), vec![finding]);
+            status(&Answer::done("doctor", Answered::Checkup(checkup)))
+        };
+        let stopped = || Problem::new(Code::ServerStopped, "The server is stopped.");
+        assert_eq!(after(Finding::broken(Check::Service, stopped())), 8);
+        assert_eq!(after(Finding::notice(Check::Service, stopped())), 0);
+        assert_eq!(after(Finding::good(Check::Service, "The server is running.")), 0);
+        assert_eq!(status(&Answer::failed("doctor", stopped())), 7);
     }
 }

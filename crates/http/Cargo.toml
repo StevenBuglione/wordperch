@@ -49,6 +49,7 @@ wordperch-content = { path = "../content" }
 wordperch-crypto = { path = "../crypto" }
 wordperch-core = { path = "../core" }
 wordperch-jobs-api = { path = "../jobs-api" }
+wordperch-manager-api = { path = "../manager-api" }
 wordperch-library-provider-api = { path = "../library-provider-api" }
 wordperch-signals = { path = "../signals" }
 wordperch-store = { path = "../store" }

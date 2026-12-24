@@ -1,6 +1,8 @@
 use std::io::{self, IsTerminal as _, Write};
 
-use wordperch_manager_api::{Answered, Change, Connection, Note, Outcome, Problem, Release, Service, Status};
+use wordperch_manager_api::{
+    Answered, Change, Checkup, Condition, Connection, Entry, Logs, Note, Outcome, Problem, Release, Service, Status,
+};
 
 use crate::picture::Picture;
 
@@ -131,11 +133,106 @@ fn connection(out: &mut dyn Write, made: &Connection, window: Window) -> io::Res
     notes(out, &made.notes)
 }
 
+fn checkup(out: &mut dyn Write, checkup: &Checkup) -> io::Result<()> {
+    let headline = if checkup.healthy {
+        "WordPerch works."
+    } else {
+        "Something needs attention."
+    };
+    writeln!(out, "{headline}\n")?;
+    for found in &checkup.findings {
+        let mark = match found.condition {
+            Condition::Good => "ok",
+            Condition::Fixed => "fixed",
+            Condition::Notice => "note",
+            Condition::Broken => "wrong",
+            Condition::Unknown => "?",
+        };
+        writeln!(out, "{mark:>5}  {}", found.message)?;
+        let Some(problem) = found.problem.as_ref().filter(|_| found.condition != Condition::Fixed) else {
+            continue;
+        };
+        writeln!(out, "       {}", problem.cause)?;
+        for file in &problem.details.files {
+            writeln!(out, "         {file}")?;
+        }
+        for way in [&problem.fix, &found.link].into_iter().flatten() {
+            writeln!(out, "         {way}")?;
+        }
+    }
+    Ok(())
+}
+
+fn ago(at: i64) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(i64::MAX));
+    let minutes = now.saturating_sub(at).max(0) / 60_000;
+    match minutes {
+        0 => "just now".to_owned(),
+        1..=59 => format!("{minutes} min ago"),
+        60..=2879 => format!("{} h ago", minutes / 60),
+        _ => format!("{} days ago", minutes / 1440),
+    }
+}
+
+fn logs(out: &mut dyn Write, logs: &Logs) -> io::Result<()> {
+    if logs.entries.is_empty() {
+        return writeln!(out, "The server has recorded no problems.");
+    }
+    for found in &logs.entries {
+        entry(out, found)?;
+    }
+    if logs.entries.iter().all(|found| found.more.is_none()) {
+        writeln!(out, "\nFor more about one of them:\n  wordperch logs <number>")?;
+    }
+    Ok(())
+}
+
+fn entry(out: &mut dyn Write, found: &Entry) -> io::Result<()> {
+    let from = if found.from_device { ", on a device" } else { "" };
+    let times = if found.times == 1 {
+        String::new()
+    } else {
+        format!(", {} times", found.times)
+    };
+    writeln!(
+        out,
+        "{:>6}  {} ({}{times}{from})",
+        found.number,
+        found.message,
+        ago(found.last)
+    )?;
+    let Some(more) = &found.more else {
+        return Ok(());
+    };
+    for line in more.names.iter().chain(&more.places) {
+        writeln!(out, "        {line}")?;
+    }
+    let versions: Vec<&str> = [more.app.as_deref(), more.system.as_deref()]
+        .into_iter()
+        .flatten()
+        .collect();
+    writeln!(out, "        server {} {}", more.server, versions.join(", "))?;
+    for step in &more.before {
+        writeln!(
+            out,
+            "        before: {} ({}, {})",
+            step.message,
+            step.name,
+            ago(step.at)
+        )?;
+    }
+    Ok(())
+}
+
 pub(crate) fn answer(out: &mut dyn Write, answered: &Answered) -> io::Result<()> {
     match answered {
         Answered::Status(found) => status(out, found),
         Answered::Change(done) => change(out, done),
         Answered::Connection(made) => connection(out, made, window()),
+        Answered::Checkup(found) => checkup(out, found),
+        Answered::Logs(found) => logs(out, found),
     }
 }
 
@@ -160,6 +257,8 @@ pub(crate) fn problem(out: &mut dyn Write, problem: &Problem) -> io::Result<()> 
 
 #[cfg(test)]
 mod tests {
+    use wordperch_manager_api::{Check, Code, Finding};
+
     use super::*;
 
     fn made(phone: bool) -> Connection {
@@ -192,5 +291,46 @@ mod tests {
             assert!(text.contains(link), "{phone} {window:?}");
         }
         assert!(said(&made(true), Window::Columns(30)).contains("columns wide"));
+    }
+
+    #[test]
+    fn a_checkup_reads_top_down_with_what_to_do_under_each_problem() {
+        let mut mended = Finding::broken(
+            Check::Service,
+            Problem::new(Code::ServerStopped, "The server is stopped."),
+        );
+        mended.condition = Condition::Fixed;
+        let waiting = Problem::new(Code::ApprovalWaiting, "Maps is waiting for your approval.");
+        let findings = vec![
+            Finding::notice(Check::Plugins, waiting).at("https://books.example.com/reader/#/admin/plugins"),
+            mended,
+            Finding::broken(
+                Check::Backups,
+                Problem::new(Code::BackupFailed, "The last backup didn't finish."),
+            ),
+            Finding::good(Check::Database, "The database is whole."),
+        ];
+        let mut out = Vec::new();
+        checkup(&mut out, &Checkup::new("/home/ada/wordperch".to_owned(), findings)).unwrap();
+        let text = String::from_utf8(out).unwrap();
+        let mut rest = text.as_str();
+        for next in [
+            "Something needs attention.",
+            "   ok  The database is whole.",
+            "fixed  The server is stopped.",
+            " note  Maps is waiting for your approval.",
+            "https://books.example.com/reader/#/admin/plugins",
+            "wrong  The last backup didn't finish.",
+            "wordperch backup now",
+        ] {
+            rest = rest
+                .split_once(next)
+                .unwrap_or_else(|| panic!("no {next:?} in order: {text}"))
+                .1;
+        }
+        assert!(
+            !text.contains("wordperch start"),
+            "a mended problem needs nothing: {text}"
+        );
     }
 }

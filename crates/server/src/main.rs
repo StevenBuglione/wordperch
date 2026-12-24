@@ -3,6 +3,7 @@
 use workspace_hack as _;
 
 mod appoint;
+mod checkup;
 mod commands;
 mod listening;
 mod password;

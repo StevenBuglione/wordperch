@@ -8,7 +8,7 @@ use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 
 use common::{Home, build, unsigned};
-use wordperch_manager_api::{Code, Install, Manager as _, Outcome, Removal, Service};
+use wordperch_manager_api::{Code, Install, Manager as _, Outcome, Removal, Service, Start};
 
 fn request(home: &Home, number: u32) -> Install {
     Install {
@@ -135,11 +135,14 @@ fn start_and_stop_are_safe_to_repeat() {
     let home = Home::new();
     home.install(&build(1));
     let manager = home.manager();
-    assert_eq!(manager.start(false).unwrap().outcome, Outcome::AlreadyRunning);
+    assert_eq!(
+        manager.start(Start::default()).unwrap().outcome,
+        Outcome::AlreadyRunning
+    );
     assert_eq!(manager.stop(false).unwrap().outcome, Outcome::Stopped);
     assert_eq!(manager.stop(false).unwrap().outcome, Outcome::AlreadyStopped);
     assert_eq!(manager.status().unwrap().service, Service::Stopped);
-    assert_eq!(manager.start(false).unwrap().outcome, Outcome::Started);
+    assert_eq!(manager.start(Start::default()).unwrap().outcome, Outcome::Started);
     assert_eq!(home.running(), 1);
 }
 

@@ -28,3 +28,9 @@ pub struct Removal {
     pub confirmed: Option<String>,
     pub dry_run: bool,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Start {
+    pub port: Option<u16>,
+    pub dry_run: bool,
+}

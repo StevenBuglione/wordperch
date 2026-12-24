@@ -36,6 +36,8 @@ wordperch-core = { path = "../core" }
 wordperch-http = { path = "../http" }
 wordperch-backup-storage = { path = "../backup-storage" }
 wordperch-jobs = { path = "../jobs" }
+wordperch-jobs-api = { path = "../jobs-api" }
+wordperch-manager-api = { path = "../manager-api" }
 wordperch-intelligence = { path = "../intelligence" }
 wordperch-intelligence-api = { path = "../intelligence-api" }
 wordperch-net = { path = "../net" }
@@ -64,6 +66,7 @@ rusqlite.workspace = true
 sha2 = "0.11"
 tempfile = "3"
 wordperch-content = { path = "../content" }
+wordperch-manager = { path = "../manager" }
 wordperch-plugins-api = { path = "../plugins-api" }
 wordperch-voice-api = { path = "../voice-api", features = ["contract"] }
 wordperch-testkit = { path = "../testkit", features = ["provider-contract"] }

@@ -67,6 +67,9 @@ fn every_failure_has_a_code_and_its_own_exit_status() {
         ),
         (&["--json", "start"], 4, "not_installed"),
         (&["--json", "rollback"], 4, "not_installed"),
+        (&["--json", "doctor", "--fix"], 4, "not_installed"),
+        (&["--json", "logs", "3"], 4, "not_installed"),
+        (&["--json", "logs", "all"], 2, "bad_arguments"),
         (&["--json", "update", "--file", "missing.tar"], 4, "not_installed"),
         (&["--json", "admin", "password"], 4, "not_installed"),
     ] {
@@ -106,4 +109,16 @@ fn people_get_words_and_errors_go_to_standard_error() {
     let text = String::from_utf8(output.stderr).unwrap();
     assert!(text.contains("isn't installed"), "{text}");
     assert!(!text.contains('{'), "{text}");
+}
+
+#[test]
+fn the_page_of_problems_is_the_catalogue() {
+    let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/v2.0/platform/server-errors.md");
+    if std::env::var_os("UPDATE_PUBLIC_API").is_some() {
+        fs::write(&page, wordperch_manager_api::catalogue()).unwrap();
+    }
+    assert!(
+        fs::read_to_string(&page).unwrap() == wordperch_manager_api::catalogue(),
+        "run this test again with UPDATE_PUBLIC_API=1 after changing the catalogue"
+    );
 }
