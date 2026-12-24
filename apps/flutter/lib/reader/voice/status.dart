@@ -32,6 +32,7 @@ extension SpokenStatus on Conversation {
       'book_private' => w.voiceBookPrivate,
       'passage_out_of_reach' => w.voiceOutOfReach,
       'signed_out' => w.voiceSignedOut(account),
+      'voice_not_recognized' => w.voiceNotRecognized(account),
       'voice_consent_required' => w.voiceAgreeFirst(account),
       _ => w.studyVoiceAccountDenied(account),
     },
