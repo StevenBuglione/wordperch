@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/edition.dart';
+import '../data/late_letters.dart';
 import '../data/notes.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/saved_copy.dart';
@@ -496,6 +497,7 @@ class ReadingSession extends ChangeNotifier {
   }
 
   void _setText(String source, int at) {
+    _letItalicsIn();
     pages = PageLayoutCache();
     text = source;
     markup = null;
@@ -522,6 +524,10 @@ class ReadingSession extends ChangeNotifier {
       }
       if (_closed || generation != _load || anchor != href) return marks;
       _decorations = marks;
+      if (marks.any(ChapterStyle.leans)) {
+        await _awaitItalics();
+        if (_closed || generation != _load || anchor != href) return marks;
+      }
     } on ApiFailure catch (e) {
       if (e.signedOut) return null;
     }
@@ -529,6 +535,18 @@ class ReadingSession extends ChangeNotifier {
       unawaited(refreshMarks());
     }
     return _decorations;
+  }
+
+  VoidCallback? _keepsSlant;
+  Future<void> _awaitItalics() async {
+    final letters = LateLetters.here;
+    if (letters == null || await letters.before('Newsreader')) return;
+    if (!_closed) _keepsSlant ??= letters.keep();
+  }
+
+  void _letItalicsIn() {
+    _keepsSlant?.call();
+    _keepsSlant = null;
   }
 
   void seek(int at) {
@@ -686,6 +704,7 @@ class ReadingSession extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _letItalicsIn();
     music?.dispose();
     speaking.dispose();
     _pulse?.cancel();

@@ -11,6 +11,8 @@ typedef Figure = ({int at, String path, String alt});
 typedef InlineNote = ({int start, int end, String body});
 
 class ChapterStyle {
+  static bool leans(Map<String, dynamic> mark) =>
+      mark['kind'] == 'em' || mark['kind'] == 'epigraph';
   ChapterStyle(
     this.source,
     List<Json> input, {

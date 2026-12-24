@@ -54,6 +54,13 @@ flutter:
     - family: Inter
       fonts:
         - asset: assets/inter.ttf
+        - asset: assets/inter-italic.ttf
+          style: italic
     - family: Newsreader
       fonts:
         - asset: assets/newsreader.ttf
+        - asset: assets/newsreader-italic.ttf
+          style: italic
+    - family: JetBrains Mono
+      fonts:
+        - asset: assets/jetbrains-mono.ttf

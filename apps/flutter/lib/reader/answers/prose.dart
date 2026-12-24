@@ -414,17 +414,10 @@ class ProseSetter {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: Text(code, style: _code(look.cell)),
+        child: Text(code, style: codeType(look.cell)),
       ),
     );
   }
-
-  TextStyle _code(TextStyle style) => type(
-    (style.fontSize ?? AnswerType.size) * .96,
-    height: style.height ?? 1.4,
-    color: style.color ?? look.ink,
-    weight: FontWeight.w500,
-  ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
   List<InlineSpan> spans(List<md.Node> nodes, TextStyle style) => [
     for (final node in nodes)
@@ -448,7 +441,7 @@ class ProseSetter {
         children,
         style.copyWith(decoration: TextDecoration.lineThrough),
       ),
-      'code' => _words(node.textContent, _code(style), exact: true),
+      'code' => _words(node.textContent, codeType(style), exact: true),
       'a' => _link(node, style),
       _ => spans(children, style),
     };
