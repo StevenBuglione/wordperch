@@ -56,7 +56,7 @@ def inspect_corners(page, folder, preset, width, height):
         assert abs(box["x"] - left["x"]) < 2 and box["y"] + box["height"] <= above, (preset, name, box)
         above = box["y"]
     page.screenshot(path=folder / f"{preset}-controls.png")
-    page.keyboard.press("Escape")
+    button(page, "Reading mode").click()
     expect(button(page, "Focus")).to_have_count(0)
     button(page, "More").click()
     for name in ("Ask", "X-Ray", "Contents", "Find in book"):
@@ -73,6 +73,10 @@ def inspect_controls(page, folder, preset, width, height, phone):
         return inspect_corners(page, folder, preset, width, height)
     # A phone on its side keeps only Display while its controls are hidden.
     resting = "Display" if phone else "Contents"
+    if phone:
+        # Turned from upright, it arrives with the controls still showing.
+        expect(button(page, "More")).to_be_in_viewport(timeout=15000)
+        page.touchscreen.tap(width / 2, height * .4)
     expect(button(page, resting)).to_be_in_viewport(timeout=15000)
     expect(button(page, "More")).to_have_count(0)
     page.screenshot(path=folder / f"{preset}.png")
