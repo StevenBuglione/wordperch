@@ -9,6 +9,7 @@ const PARTICLES: [&str; 22] = [
     "van", "von", "zu", "zum", "zur",
 ];
 const SUFFIXES: [&str; 7] = ["jr", "sr", "ii", "iii", "iv", "phd", "esq"];
+const LONGEST_SUFFIX: usize = 3;
 pub const OTHER_LETTER: char = '#';
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,6 +47,9 @@ pub fn without_roles(name: &str) -> String {
 }
 
 fn suffix(word: &str) -> Option<String> {
+    if word.chars().filter(|c| !matches!(c, '.' | ',')).count() > LONGEST_SUFFIX {
+        return None;
+    }
     let is_two_initials = word.trim_end_matches(['.', ',']).contains('.');
     let word: String = word
         .chars()
@@ -114,14 +118,7 @@ pub fn parts(name: &str) -> Parts {
     }
     let mut words = pieces.pop().unwrap_or_default();
     ending = ending.or_else(|| last_suffix(&mut words));
-    let mut start = words.len().saturating_sub(1);
-    while start > 1 && words.get(start - 1).is_some_and(|word| particle(word)) {
-        start -= 1;
-    }
-    if start == 1 && words.first().is_some_and(|word| particle(word)) && words.len() > 2 {
-        start = 0;
-    }
-    let (first, family) = words.split_at(start);
+    let (first, family) = words.split_at(surname_at(&words));
     Parts {
         given: given(first),
         surname: if family.is_empty() {
@@ -133,15 +130,57 @@ pub fn parts(name: &str) -> Parts {
     }
 }
 
+fn surname_at(words: &[&str]) -> usize {
+    let mut start = words.len().saturating_sub(1);
+    while start > 1 && words.get(start - 1).is_some_and(|word| particle(word)) {
+        start -= 1;
+    }
+    if start == 1 && words.first().is_some_and(|word| particle(word)) && words.len() > 2 {
+        return 0;
+    }
+    start
+}
+
 fn last_suffix(words: &mut Vec<&str>) -> Option<String> {
     let found = words.last().filter(|_| words.len() > 1).and_then(|word| suffix(word))?;
     words.pop();
     Some(found)
 }
 
+fn is_simple(word: &str) -> bool {
+    word.bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'\''))
+        && word
+            .split('.')
+            .all(|piece| piece.is_empty() || piece.bytes().any(|byte| byte.is_ascii_alphanumeric()))
+        && word.bytes().any(|byte| byte.is_ascii_alphanumeric())
+        && !word.eq_ignore_ascii_case("and")
+}
+
+fn simple_key(name: &str) -> Option<String> {
+    let mut words: Vec<&str> = name.split_ascii_whitespace().collect();
+    if words.is_empty() || !words.iter().all(|word| is_simple(word)) {
+        return None;
+    }
+    let ending = last_suffix(&mut words);
+    let (first, family) = words.split_at(surname_at(&words));
+    let mut key = String::with_capacity(name.len() + 1);
+    for word in family.iter().chain(first).copied().chain(ending.as_deref()) {
+        if !key.is_empty() {
+            key.push(' ');
+        }
+        fold::push_ascii(&mut key, word);
+    }
+    Some(key)
+}
+
 pub fn filed(name: &str) -> Filed {
+    filed_as(simple_key(name).unwrap_or_else(|| full_key(name)))
+}
+
+fn full_key(name: &str) -> String {
     let found = people(&[name]);
-    let key = if found.sure && found.names.len() == 1 {
+    if found.sure && found.names.len() == 1 {
         let parts = parts(name);
         let mut key = parts.surname;
         for given in parts.given {
@@ -158,8 +197,7 @@ pub fn filed(name: &str) -> Filed {
         key
     } else {
         fold(name)
-    };
-    filed_as(key)
+    }
 }
 
 pub fn filed_as(key: String) -> Filed {

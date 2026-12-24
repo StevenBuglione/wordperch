@@ -61,7 +61,26 @@ const fn latin(c: char) -> Option<&'static str> {
     })
 }
 
+pub(super) fn push_ascii(out: &mut String, text: &str) {
+    let from = out.len();
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() {
+            out.push(char::from(byte.to_ascii_lowercase()));
+        } else if !matches!(byte, b'\'' | b'`') && out.len() > from && !out.ends_with(' ') {
+            out.push(' ');
+        }
+    }
+    if out.len() > from && out.ends_with(' ') {
+        out.pop();
+    }
+}
+
 pub fn fold(text: &str) -> String {
+    if text.is_ascii() {
+        let mut out = String::with_capacity(text.len());
+        push_ascii(&mut out, text);
+        return if out.is_empty() { text.trim().to_owned() } else { out };
+    }
     let mut folded = spaced(&plain(text));
     if !folded.is_ascii() {
         let mut out = String::with_capacity(folded.len());
