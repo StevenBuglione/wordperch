@@ -407,6 +407,8 @@ health
               (method:PUT) *
         books
           {id}
+            cover
+              (method:PUT) *
             intelligence
               (method:PUT) *
             marks
@@ -720,6 +722,8 @@ health
               (method:GET) *
             (method:GET) *
           (method:GET) *
+        genres
+          (method:GET) *
         search
           (method:GET) *
         covers
@@ -1027,6 +1031,8 @@ health
           portrait
             (method:GET) *
           (method:GET) *
+        (method:GET) *
+      genres
         (method:GET) *
       search
         (method:GET) *

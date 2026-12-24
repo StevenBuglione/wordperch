@@ -1,6 +1,6 @@
 mod group;
 mod service;
-pub(crate) use group::canonical;
+pub(crate) use group::{canonical, private};
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};

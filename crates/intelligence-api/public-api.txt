@@ -174,7 +174,7 @@ preferences::impl Preferences::fn keeps_notes (& self) -> bool
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >::fn read (db : & D :: Conn , reader : & str) -> Result < Stored , D :: Failure >
 rules::ahead::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Writing { # [default] Unreadable , Nothing , Latin , Other , WithoutCapitals , Chinese , Japanese , WithoutSpaces , }
-rules::ahead::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Word < 'a > { pub at : usize , pub said : & 'a str , pub opens : bool , }
+rules::ahead::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Word < 'a > { pub at : usize , pub byte : usize , pub said : & 'a str , pub opens : bool , }
 rules::ahead::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ahead { pub names : HashSet < String > , pub capital_nouns : bool , pub runs : Arc < HashSet < u64 > > , pub writing : Writing , forms : Arc < Forms > , }
 rules::ahead::# [derive (Debug , Clone , Default)] pub struct Met { words : HashSet < String > , aside : HashSet < String > , runs : HashSet < u64 > , forms : Arc < Forms > , up_to : i32 , }
 rules::ahead::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Past { Chapter (i32) , Words , Name (String) , Script (Option < String >) , Unsure (Option < String >) , Form (String) , Stranger (String) , }

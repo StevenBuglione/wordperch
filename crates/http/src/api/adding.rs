@@ -21,6 +21,7 @@ use wordperch_folders_api::adding::{
 };
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::members::Members as _;
+use wordperch_library_api::showcase::Covers as _;
 use wordperch_permissions_api::Permission;
 use wordperch_store::{Error, now};
 
@@ -273,22 +274,40 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> R
     })
     .await?;
     api.added_changed();
-    Ok(ok(&shown::one(api, &call.parts, id).await?))
+    let shown = shown::one(api, &call.parts, id).await?;
+    if let (Audience::Private, Some(book)) = (wanted, &shown.book) {
+        let (assets, book) = (api.config.assets.clone(), book.id.clone());
+        api.db(move |_| {
+            S::LibraryShowcase::forget(&assets, &book)
+                .map_err(|_| Error::Internal("a private book's cover could not be taken off the sign-in page"))
+        })
+        .await?;
+    }
+    Ok(ok(&shown))
 }
 
 async fn remove<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     let places = api.places();
-    personal(api, parts, false, true, move |db, grant, now| {
+    let reader = personal(api, parts, false, true, move |db, grant, now| {
         let at = At {
             places: &places,
             reader: &grant.id,
             now,
         };
-        S::Adding::remove(db, at, &id)
+        S::Adding::remove(db, at, &id)?;
+        Ok(grant.id.clone())
     })
     .await?;
-    api.added_changed();
+    gone(api, &reader).await;
     Ok(no_content())
+}
+
+async fn gone<S: Services>(api: &Arc<Api<S>>, reader: &str) {
+    api.added_changed();
+    if catalog::native::list(api, reader).await.is_err() {
+        tracing::warn!("A removed book is still listed");
+    }
+    tidy(api).await;
 }
 
 pub(super) fn forget<S: Services>(db: &Connection, reader: &str, now: i64) -> wordperch_store::Result<Vec<String>> {

@@ -49,7 +49,8 @@ kinds::# [derive (Debug , Clone , Copy)] pub struct Registered { pub library : b
 kinds::# [derive (Debug)] pub struct Kind { pub id : & 'static str , pub lanes : usize , pub pausable : bool , reasons : & 'static [(& 'static str , & 'static str)] , }
 kinds::const BACKUP: Kind
 kinds::const CATALOG_SYNC: Kind
-kinds::const KINDS: [& Kind ; 5]
+kinds::const COVER_CHECK: Kind
+kinds::const KINDS: [& Kind ; 6]
 kinds::const NOTEBOOK_TIDY: Kind
 kinds::const NOTEBOOK_WHOLE: Kind
 kinds::const PDF_PAGES: Kind

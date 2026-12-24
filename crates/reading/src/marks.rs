@@ -1,10 +1,10 @@
 mod service;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-pub use wordperch_reading_api::marks::{Change, Marks, UpNextOrder};
+pub use wordperch_reading_api::marks::{Change, Marks, UpNextOrder, Verdict};
 use wordperch_store::{Error, Result};
 
 pub fn marks(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Marks> {
@@ -25,6 +25,30 @@ pub fn marks(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<M
         next: set.contains("next"),
         rating,
     })
+}
+
+pub fn verdicts(db: &Connection, principal: &str, books: &[&str]) -> rusqlite::Result<HashMap<String, Verdict>> {
+    if books.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let mut found = HashMap::new();
+    let mut statement = db.prepare_cached(
+        "SELECT asked.value,
+            (SELECT r.rating FROM reader_book_rating r WHERE r.principal_id=?1 AND r.book_id=asked.value) AS rating,
+            (SELECT MAX(f.at) FROM reader_finish_event f WHERE f.principal_id=?1 AND f.book_id=asked.value) AS finished_at
+         FROM json_each(?2) asked",
+    )?;
+    let mut rows = statement.query(params![principal, serde_json::json!(books).to_string()])?;
+    while let Some(row) = rows.next()? {
+        let verdict = Verdict {
+            rating: row.get(1)?,
+            finished_at: row.get(2)?,
+        };
+        if verdict != Verdict::default() {
+            found.insert(row.get(0)?, verdict);
+        }
+    }
+    Ok(found)
 }
 
 pub fn marked(db: &Connection, principal: &str, mark: &str) -> rusqlite::Result<Vec<String>> {

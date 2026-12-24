@@ -27,6 +27,7 @@ mod catalog_sync;
 mod chapter_names;
 mod compress;
 mod copies;
+mod cover_checks;
 mod covers;
 mod detail;
 mod diagnostics;
@@ -299,6 +300,7 @@ impl<S: Services> Api<S> {
         jobs::spawn(self);
         alerts::spawn(self);
         copies::spawn(self);
+        cover_checks::spawn(self);
         updates::spawn(self);
         tidying::spawn(self);
         study::spawn_sweep(self);

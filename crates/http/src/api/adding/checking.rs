@@ -10,7 +10,7 @@ use wordperch_reading_api::edition::Edition as _;
 use wordperch_store::now;
 
 use super::super::account::{Stop, personal};
-use super::super::{Api, catalog};
+use super::super::{Api, catalog, prepare};
 use super::shown::at;
 use super::{asking, library};
 use crate::Services;
@@ -146,8 +146,15 @@ pub(super) async fn check_waiting<S: Services>(api: &Arc<Api<S>>) {
 }
 
 pub(in crate::api) async fn tidy<S: Services>(api: &Arc<Api<S>>) {
-    let places = api.places();
-    if let Err(error) = api.db(move |store| S::Adding::tidy(store, &places, now())).await {
+    let (places, state) = (api.places(), Arc::clone(api));
+    let tidied = api
+        .db(move |store| {
+            S::Adding::tidy(store, &places, now(), &|db, leaving| {
+                prepare::clear::<S>(&state, db, leaving)
+            })
+        })
+        .await;
+    if let Err(error) = tidied {
         tracing::warn!(%error, "Files of removed books could not be tidied away");
     }
 }

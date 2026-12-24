@@ -507,6 +507,10 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
     ),
     (
         130,
+        &["INSERT INTO reader_original_cover VALUES('alice','harbor',1700005200)"],
+    ),
+    (
+        131,
         &[
             "INSERT INTO notebook_way VALUES('alice','questions',1700005200000)",
             "INSERT INTO notebook_rule VALUES('rule-1','alice',NULL,'Write long notes','reader',1,1700005200000,1700005200000),('rule-2','alice','harbor','Keep notes short','agent',2,1700005300000,1700005300000)",
