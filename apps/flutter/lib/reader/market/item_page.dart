@@ -7,7 +7,7 @@ import '../../data/marketplace.dart';
 import '../../ui/wp_glyph.dart';
 import '../admin/agent_downloads.dart';
 import '../admin/common.dart';
-import '../admin/decision.dart';
+import '../admin/decision_sheet.dart';
 import '../admin/plugin_folders.dart';
 import '../admin/plugins.dart';
 import '../i18n/language.dart';
@@ -90,29 +90,28 @@ class _PluginItemPageState extends State<PluginItemPage> {
   ) async {
     final w = context.words;
     final keeps = item.isAi || item.keeps == true;
-    final everything = await ownerDecision(
+    final choice = await showRemoval(
       context,
       w.marketRemoveTitle(item.name_),
       [
         ?item.stops,
         if (!item.isAi) w.marketRemoveTakes,
         if (keeps) item.isAi ? w.marketRemoveAi : w.marketRemovePlain,
-      ].join('\n\n'),
-      !keeps
+      ],
+      keep: !keeps
           ? w.commonRemove
-          : item.isAi
-          ? w.marketRemoveDelete
-          : w.marketRemoveDeleteData,
-      alternative: !keeps
-          ? null
           : item.isAi
           ? w.marketRemoveKeep
           : w.marketRemoveKeepData,
-      destructive: true,
+      everything: !keeps
+          ? null
+          : item.isAi
+          ? w.marketRemoveDelete
+          : w.marketRemoveDeleteData,
     );
-    if (everything == null || !mounted) return;
+    if (choice == null || !mounted) return;
     final removed = await live.change(() async {
-      await shop.remove(item, keepSignIns: !keeps || !everything);
+      await shop.remove(item, keepSignIns: choice != RemovalChoice.everything);
       return null;
     });
     if (!removed || !mounted) return;
@@ -137,10 +136,10 @@ class _PluginItemPageState extends State<PluginItemPage> {
     final stops = item.stops;
     if (!off && stops != null) {
       final w = context.words;
-      final agreed = await confirm(
+      final agreed = await showDecision(
         context,
         w.marketTurnOffTitle(item.name_),
-        '$stops\n\n${w.marketTurnOffKeeps}',
+        [stops, w.marketTurnOffKeeps],
         w.marketTurnOff,
       );
       if (!agreed || !mounted) return;

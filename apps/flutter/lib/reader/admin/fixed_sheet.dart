@@ -25,12 +25,14 @@ class FixedSheet extends StatefulWidget {
     this.children, {
     required this.main,
     required this.second,
+    this.danger,
     this.busy = false,
     super.key,
   });
   final String title;
   final List<Widget> children;
   final SheetChoice main, second;
+  final SheetChoice? danger;
   final bool busy;
 
   @override
@@ -93,6 +95,15 @@ class _FixedSheetState extends State<FixedSheet> {
               : Text(widget.main.label, textAlign: TextAlign.center),
         ),
         gap(4),
+        if (widget.danger case final danger?)
+          TextButton(
+            style: TextButton.styleFrom(
+              alignment: Alignment.center,
+              foregroundColor: Tones.of(context).danger,
+            ),
+            onPressed: widget.busy ? null : danger.run,
+            child: Text(danger.label, textAlign: TextAlign.center),
+          ),
         TextButton(
           style: TextButton.styleFrom(alignment: Alignment.center),
           onPressed: widget.second.run,
