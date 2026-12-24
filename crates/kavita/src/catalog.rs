@@ -307,19 +307,6 @@ impl Kavita {
         })
     }
 
-    pub async fn series_total(&self, key: &str, series: &str) -> Result<Option<i32>, Failure> {
-        let series = id(series)?;
-        let Obj(metadata): Obj<Metadata> = reply(
-            self.http
-                .get(format!("{}?seriesId={series}", self.endpoint("Series/metadata")))
-                .header("x-api-key", key)
-                .asked("series_total")
-                .await,
-        )
-        .await?;
-        Ok(Some(metadata.total_count).filter(|n| *n > 0))
-    }
-
     pub async fn books(&self, key: &str, series: &str) -> Result<Vec<BookListing>, Failure> {
         let series = id(series)?;
         let Obj(detail): Obj<SeriesDetail> = reply(

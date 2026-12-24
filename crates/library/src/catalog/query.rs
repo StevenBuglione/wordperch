@@ -363,11 +363,15 @@ pub(super) fn view_authors_of(
         .unwrap_or_default()
         .iter()
         .flat_map(|(from, person)| [from, person]);
+    let connections: Vec<&str> = this.sources.iter().map(|scope| scope.connection.as_str()).collect();
+    let mut portraits = crate::people::portraits(db, &connections)?;
     let mut authors: Vec<Author> = db
         .prepare_cached(&sql)?
         .query_map(rusqlite::params_from_iter(args), |r| {
+            let who = (r.get::<_, String>(5)?, r.get::<_, String>(0)?);
             Ok(Author {
-                id: scoped(&r.get::<_, String>(5)?, &r.get::<_, String>(0)?),
+                id: scoped(&who.0, &who.1),
+                portrait: portraits.remove(&who),
                 name: r.get(1)?,
                 books: r.get(2)?,
                 series: r.get(3)?,

@@ -1,7 +1,7 @@
 use wordperch_library_provider_api::{
     BookListing, BookRef, Call, Capability, CatalogPage, ChangePage, ContentReceipt, ContentSink, Cover,
     LibraryCollection, LibraryInstallation, LibraryProvider, LibrarySection, LinkedAccount, PageRequest, Person,
-    ProgressLocator, ReadingList, ReadingListItem, SeriesFilter, SeriesMetadata, SeriesPage, SeriesRef,
+    PersonDetail, ProgressLocator, ReadingList, ReadingListItem, SeriesFilter, SeriesMetadata, SeriesPage, SeriesRef,
 };
 
 #[derive(Clone, Debug)]
@@ -123,6 +123,20 @@ impl<L: LibraryProvider, W: LibraryProvider> LibraryProvider for Pair<L, W> {
         match self {
             Self::Folder(value) => value.authors(link),
             Self::Component(value) => value.authors(link),
+        }
+    }
+    #[inline]
+    fn people<'a>(&'a self, link: &'a str) -> Call<'a, Vec<PersonDetail>> {
+        match self {
+            Self::Folder(value) => value.people(link),
+            Self::Component(value) => value.people(link),
+        }
+    }
+    #[inline]
+    fn portrait<'a>(&'a self, link: &'a str, person: &'a str) -> Call<'a, Cover> {
+        match self {
+            Self::Folder(value) => value.portrait(link, person),
+            Self::Component(value) => value.portrait(link, person),
         }
     }
     #[inline]

@@ -1,7 +1,8 @@
+use crate::bindings::exports::wordperch::plugin::library_people::Guest as People;
 use crate::bindings::exports::wordperch::plugin::library_provider::Guest;
 use crate::{
     BookListing, BookRef, Capability, CatalogPage, ChangePage, ContentReceipt, CoverImage, Failure, LibraryCollection,
-    LibraryInstallation, LibrarySection, LinkedAccount, ListItem, Person, ProgressLocator, ReadingList,
+    LibraryInstallation, LibrarySection, LinkedAccount, ListItem, Person, PersonDetail, ProgressLocator, ReadingList,
     SeriesDescription, SeriesFilter, SeriesPage, SeriesRef,
 };
 
@@ -41,6 +42,15 @@ pub trait Library {
 
     fn capabilities(&self) -> Vec<Capability> {
         Vec::new()
+    }
+
+    fn people(&self) -> Result<Vec<PersonDetail>, Failure> {
+        Err(Failure::Unsupported)
+    }
+
+    fn portrait(&self, person: &str) -> Result<CoverImage, Failure> {
+        let _ = person;
+        Err(Failure::Unsupported)
     }
 
     fn write_progress(&self, book: &str, position: &ProgressLocator) -> Result<(), Failure> {
@@ -96,6 +106,16 @@ fn told<T>(answer: Result<T, Failure>) -> Told<T> {
 
 fn library<T: Exports>() -> T::Library {
     T::Library::default()
+}
+
+impl<T: Exports> People for T {
+    fn people(_: String) -> Told<Vec<PersonDetail>> {
+        told(library::<T>().people())
+    }
+
+    fn portrait(_: String, person: String) -> Told<CoverImage> {
+        told(library::<T>().portrait(&person))
+    }
 }
 
 impl<T: Exports> Guest for T {

@@ -11,14 +11,14 @@ use crate::{Services, Tested};
 
 const LIBRARY: &str = "member-north";
 
-struct Linked {
-    house: House,
-    cookie: String,
+pub(in crate::api) struct Linked {
+    pub(in crate::api) house: House,
+    pub(in crate::api) cookie: String,
     _kavita: FakeKavita,
 }
 
 impl Linked {
-    async fn new() -> Self {
+    pub(in crate::api) async fn new() -> Self {
         let kavita = FakeKavita::start().unwrap();
         let mut house = House::new();
         Arc::get_mut(&mut house.server).unwrap().config.identity.allow_http = true;
@@ -65,7 +65,7 @@ impl Linked {
         }
     }
 
-    fn allow_only(&self, section: &str) {
+    pub(in crate::api) fn allow_only(&self, section: &str) {
         self.house
             .db
             .execute(
