@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/browse.dart';
 import '../../domain/portrait_place.dart';
 import '../../kit.dart';
+import '../../ui/hold_menu.dart';
 import '../../ui/riding_title.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../phone_chrome.dart';
 import 'about_sheet.dart';
+import 'author_desk.dart';
 import 'authors_list.dart';
 import 'parts.dart';
 import 'portrait.dart';
@@ -56,6 +61,7 @@ class AuthorOpening extends StatelessWidget {
     this.portrait,
     this.standing, {
     required this.status,
+    this.changes,
     super.key,
   });
   final LibrarySession session;
@@ -63,30 +69,45 @@ class AuthorOpening extends StatelessWidget {
   final SeenPortrait portrait;
   final String standing;
   final double status;
+  final AuthorChanges? changes;
 
   static const _height = 446.0;
+
+  void _tell(BuildContext context) =>
+      unawaited(showLife(context, session, author, changes: changes));
+
+  VoidCallback? _held(
+    BuildContext context,
+    Widget lifted, {
+    EdgeInsets? room,
+  }) => switch (changes) {
+    final all? => () => unawaited(all.hold(context, lifted, room: room)),
+    null => null,
+  };
 
   @override
   Widget build(BuildContext context) => switch (portrait.place) {
     PortraitPlace.across => _across(context),
-    PortraitPlace.round => _plain(context, [
-      Press(
+    PortraitPlace.round => _plain(context, [_round(context), gap(16)]),
+    PortraitPlace.none => _plain(context, const []),
+  };
+
+  Widget _round(BuildContext context) {
+    final face = RoundPortrait(
+      portrait.image,
+      PortraitPlace.roundSize(author.portrait!.width, author.portrait!.height),
+    );
+    return Builder(
+      builder: (context) => Press(
         context.words.libraryPictureOf(author.name),
-        () => showLife(context, session, author),
-        RoundPortrait(
-          portrait.image,
-          PortraitPlace.roundSize(
-            author.portrait!.width,
-            author.portrait!.height,
-          ),
-        ),
+        () => _tell(context),
+        face,
+        onLongPress: _held(context, face, room: const EdgeInsets.all(8)),
         radius: UiCorner.floating,
         grow: false,
       ),
-      gap(16),
-    ]),
-    PortraitPlace.none => _plain(context, const []),
-  };
+    );
+  }
 
   Widget _across(BuildContext context) => Stack(
     clipBehavior: Clip.none,
@@ -96,18 +117,23 @@ class AuthorOpening extends StatelessWidget {
         right: 0,
         top: 0,
         height: largeText(context) ? _height - 84 : _height,
-        child: Semantics(
-          button: true,
-          image: true,
-          label: context.words.libraryPictureOf(author.name),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => showLife(context, session, author),
-            child: switch (portrait.image) {
-              final picture? => PortraitAcross(picture),
-              null => const SizedBox.expand(),
-            },
-          ),
+        child: switch (portrait.image) {
+          final picture? => PortraitAcross(picture),
+          null => const SizedBox.expand(),
+        },
+      ),
+      Positioned(
+        left: 0,
+        right: 0,
+        top: PhoneChrome.statusOf(context),
+        height:
+            (largeText(context) ? 228 : 312) - PhoneChrome.statusOf(context),
+        child: _HeldFace(
+          context.words.libraryPictureOf(author.name),
+          portrait.image,
+          author.portrait!.width / author.portrait!.height,
+          tell: () => _tell(context),
+          changes: changes,
         ),
       ),
       Padding(
@@ -133,15 +159,7 @@ class AuthorOpening extends StatelessWidget {
   Widget _name(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      LargeTitle(
-        MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.35,
-          child: Semantics(
-            header: true,
-            child: WrittenName(author.name, author.name.length > 22 ? 36 : 42),
-          ),
-        ),
-      ),
+      LargeTitle(Builder(builder: _written)),
       gap(6),
       text(
         standing,
@@ -151,4 +169,84 @@ class AuthorOpening extends StatelessWidget {
       ),
     ],
   );
+
+  Widget _written(BuildContext context) {
+    final name = MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.35,
+      child: WrittenName(author.name, author.name.length > 22 ? 36 : 42),
+    );
+    final held = portrait.place == PortraitPlace.none
+        ? _held(context, name)
+        : null;
+    return Semantics(
+      header: true,
+      onLongPress: held,
+      child: HoldMenu(open: held, child: name),
+    );
+  }
+}
+
+class _HeldFace extends StatefulWidget {
+  const _HeldFace(
+    this.label,
+    this.picture,
+    this.shape, {
+    required this.tell,
+    required this.changes,
+  });
+  final String label;
+  final ImageProvider? picture;
+  final double shape;
+  final VoidCallback tell;
+  final AuthorChanges? changes;
+
+  @override
+  State<_HeldFace> createState() => _HeldFaceState();
+}
+
+class _HeldFaceState extends State<_HeldFace> {
+  final _card = GlobalKey();
+
+  void _hold(AuthorChanges changes, ImageProvider picture) {
+    final card = _card.currentContext;
+    if (card == null) return;
+    unawaited(
+      changes.hold(
+        card,
+        ClipRRect(
+          borderRadius: BorderRadius.circular(UiCorner.lifted),
+          child: PortraitImage(picture, Alignment.topCenter),
+        ),
+        room: EdgeInsets.zero,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final held = switch ((widget.changes, widget.picture)) {
+      (final changes?, final picture?) => () => _hold(changes, picture),
+      _ => null,
+    };
+    return Semantics(
+      button: true,
+      image: true,
+      label: widget.label,
+      onLongPress: held,
+      child: HoldMenu(
+        open: held,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.tell,
+          child: Center(
+            child: AspectRatio(
+              key: _card,
+              aspectRatio: widget.shape.clamp(.6, 1.4),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

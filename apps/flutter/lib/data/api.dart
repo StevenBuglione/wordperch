@@ -198,6 +198,15 @@ class Api {
       }
       headers['content-type'] = 'application/octet-stream';
       request.bodyBytes = archive;
+    } else if (archive != null && op == Operation.adminAuthorPortraitReplace) {
+      if (body != null ||
+          fontFile != null ||
+          archive.isEmpty ||
+          archive.length > 10 * 1024 * 1024) {
+        throw ArgumentError('Invalid portrait upload');
+      }
+      headers['content-type'] = 'application/octet-stream';
+      request.bodyBytes = archive;
     } else if (fontFile != null) {
       if (op != Operation.addReaderFont ||
           archive != null ||

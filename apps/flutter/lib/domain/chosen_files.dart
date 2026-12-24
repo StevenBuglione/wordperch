@@ -6,6 +6,7 @@ typedef ImportBook = Future<void> Function(String name, Uint8List bytes);
 
 const bookFiles = ['epub', 'pdf', 'fb2', 'cbz', 'cbr', 'cb7'];
 const maxBookBytes = 128 * 1024 * 1024;
+const maxPictureBytes = 60 * 1024 * 1024;
 
 class FilesRefused implements Exception {
   const FilesRefused(this.names);

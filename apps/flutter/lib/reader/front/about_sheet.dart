@@ -10,9 +10,11 @@ import '../../domain/portrait_place.dart';
 import '../../kit.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/shortened.dart';
+import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'author_desk.dart';
 import 'fact_strip.dart';
 import 'parts.dart';
 import 'portrait.dart';
@@ -106,11 +108,13 @@ class _Sheet extends StatelessWidget {
 Future<void> showLife(
   BuildContext context,
   LibrarySession session,
-  CollectionDetail author,
-) => _show(context, _LifeStory(session, author));
+  CollectionDetail author, {
+  AuthorChanges? changes,
+}) => _show(context, _LifeStory(session, author, changes));
 
 class _LifeStory extends StatelessWidget {
-  const _LifeStory(this.session, this.author);
+  const _LifeStory(this.session, this.author, this.changes);
+  final AuthorChanges? changes;
   final LibrarySession session;
   final CollectionDetail author;
 
@@ -122,6 +126,14 @@ class _LifeStory extends StatelessWidget {
     final pictured =
         portrait != null &&
         PortraitPlace.of(portrait.width, portrait.height) != PortraitPlace.none;
+    final large = largeText(context);
+    Widget name(BuildContext context, double beside) => WholeWords(
+      author.name,
+      PhoneText.title.size,
+      room: pageRoom(context, beside + 8),
+      book: true,
+      height: 1.1,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -139,16 +151,15 @@ class _LifeStory extends StatelessWidget {
                     : RoundPortrait(picture.image, 84),
               ),
             Expanded(
-              child: text(
-                author.name,
-                PhoneText.title.size,
-                book: true,
-                optical: true,
-                height: 1.1,
-              ),
+              child: large ? const SizedBox.shrink() : name(context, 130),
             ),
+            if (changes case final all?) AuthorChangeButton(all),
           ],
         ),
+        if (large) ...[
+          if (pictured || changes != null) gap(16),
+          name(context, 0),
+        ],
         gap(18),
         if (biography != null) ...[
           Text(
