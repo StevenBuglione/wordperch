@@ -35,6 +35,8 @@ void main() {
   }) => evening(tester, textScale: textScale, (evening) async {
     await tester.binding.handlePopRoute();
     await evening.tour.settle(20);
+    await evening.tour.tap('Library');
+    await evening.tour.settle(24);
     await body(evening.tour);
   });
 

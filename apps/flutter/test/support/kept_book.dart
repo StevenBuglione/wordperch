@@ -12,5 +12,7 @@ Future<void> keepListening(PhoneTour tour) async {
   await tour.settle(30);
   tester.widget<ListeningStage>(find.byType(ListeningStage)).minimize();
   await tour.settle(20);
+  await tour.tap('Library');
+  await tour.settle(24);
   expect(find.byType(MiniPlayer).hitTestable(), findsOneWidget);
 }

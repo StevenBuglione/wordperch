@@ -12,6 +12,7 @@ import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/conversations.dart';
 import '../data/discovery.dart';
+import '../data/kept_answers.dart';
 import '../data/music_shelf.dart';
 import '../data/notebook.dart';
 import '../data/notebook/page_desk.dart';
@@ -162,6 +163,7 @@ class LibrarySession extends ChangeNotifier {
     events: activity?.conversation,
   );
   late final answerSaves = AnswerSaves(notes);
+  late final keptAnswers = KeptAnswers(notes);
   late final notes = Annotations(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
   final _personal = <int, Future<Map<String, BookRow>>>{};
