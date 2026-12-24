@@ -21,7 +21,7 @@ class MainGateTests(unittest.TestCase):
         self.home = base / "cache" / "wordperch"
         self.gate = self.home / "main-gate"
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        self.env.update(XDG_CACHE_HOME=str(base / "cache"),
+        self.env.update(XDG_CACHE_HOME=str(base / "cache"), MAIN_GATE_MIN_FREE_GB="0",
                         GIT_AUTHOR_NAME="Fixture", GIT_AUTHOR_EMAIL="fixture@example.test",
                         GIT_COMMITTER_NAME="Fixture", GIT_COMMITTER_EMAIL="fixture@example.test")
         for path in (self.source, self.gate):
@@ -36,6 +36,11 @@ set -eu
 shift 5
 echo "$*" >>../commands
 if [[ ${SIMULATE:-} == truncated ]]; then echo "BUILD SUCCESSFUL"; exit 0; fi
+if [[ ${SIMULATE:-} == full ]]; then
+  "$@"
+  echo "remote: couldn't copy apps/flutter/build/reader back: no space on this computer" >&2
+  exit 1
+fi
 exec "$@"
 """)
         # The Rust checks and the conformance suite (tools/dev/rust-gate [conformance]).
@@ -125,6 +130,22 @@ fi
         self.assertTrue((self.home / "main-gate.log").read_text().splitlines()[-1].endswith("| clone"))
         self.verify("files--browser", "FAIL")
         self.assertTrue((self.home / "main-gate.log").read_text().splitlines()[-1].endswith("| browser"))
+
+    def test_a_full_disk_at_the_last_copy_is_named(self):
+        self.verify("full", "FAIL")
+        line = (self.home / "main-gate.log").read_text().splitlines()[-1]
+        self.assertTrue(line.endswith("| no space on this computer"), line)
+
+    def test_nothing_starts_without_room_on_this_computer(self):
+        self.commit()
+        self.env["MAIN_GATE_MIN_FREE_GB"] = str(10**9)
+        result = self.gate_once()
+        self.assertEqual(1, result.returncode)
+        self.assertRegex(result.stderr, r"no space on this computer: \d+ GB free in .*, and the gate needs 1000000000 GB")
+        self.assertFalse((self.home / "commands").exists())
+        self.assertFalse((self.home / "main-gate.log").exists(), "the commit is still to be checked")
+        self.env["MAIN_GATE_MIN_FREE_GB"] = "0"
+        self.verify()
 
     def test_a_commit_from_before_the_test_files_check_still_passes_its_own_gate(self):
         (self.source / "tools/dev/test-files").unlink()

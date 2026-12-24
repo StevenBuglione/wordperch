@@ -3,6 +3,7 @@ mod masked;
 mod normalize;
 #[cfg(test)]
 mod tests;
+mod windows;
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -13,6 +14,7 @@ pub use identity::{Ids, RANDOM, RANDOM_QUERY, identifiers, is_time_name};
 pub use masked::{daily_picks, open_backup};
 use normalize::{chosen_by_id, headers, mask_cursor};
 pub use normalize::{mask_secret, normalize, normalize_header, normalize_text};
+use windows::{REMAINING, Windows};
 
 use crate::client::Exchange;
 use crate::database;
@@ -57,20 +59,20 @@ pub fn exchanges(a: &[Exchange], b: &[Exchange], ids_a: &mut Ids, ids_b: &mut Id
         }
     }
     let mut found = Vec::new();
+    let mut windows = Windows::default();
     for scenario in scenarios {
         let x: Vec<&Exchange> = a.iter().filter(|e| e.scenario == scenario).collect();
         let y: Vec<&Exchange> = b.iter().filter(|e| e.scenario == scenario).collect();
-        scenario_exchanges(scenario, &x, &y, ids_a, ids_b, &mut found);
+        scenario_exchanges(scenario, [&x, &y], [&mut *ids_a, &mut *ids_b], &mut windows, &mut found);
     }
     found
 }
 
 fn scenario_exchanges(
     scenario: &str,
-    a: &[&Exchange],
-    b: &[&Exchange],
-    ids_a: &mut Ids,
-    ids_b: &mut Ids,
+    [a, b]: [&[&Exchange]; 2],
+    [ids_a, ids_b]: [&mut Ids; 2],
+    windows: &mut Windows,
     found: &mut Vec<Difference>,
 ) {
     let mut note = |what: String| {
@@ -103,7 +105,15 @@ fn scenario_exchanges(
             note(format!("{label}: HTTP {} vs {}", x.status, y.status));
             continue;
         }
-        let (headers_a, headers_b) = (headers(x, ids_a), headers(y, ids_b));
+        let (mut headers_a, mut headers_b) = (headers(x, ids_a), headers(y, ids_b));
+        match windows.agree(x, y) {
+            Some(true) => {
+                headers_a.retain(|(name, _)| name != REMAINING);
+                headers_b.retain(|(name, _)| name != REMAINING);
+            }
+            Some(false) => note(format!("{label}: the requests left don't follow from the last reply's")),
+            None => {}
+        }
         if headers_a != headers_b {
             header_differences(&label, &headers_a, &headers_b, &mut note);
         }

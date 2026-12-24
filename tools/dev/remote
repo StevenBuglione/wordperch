@@ -407,6 +407,17 @@ def run(arg):
         send(arg, m, target, where, far, over, files)
 
 
+def bring_back(command):
+    """Copy a result home. Returns what stopped the copy, or nothing."""
+    done = subprocess.run(command, stderr=subprocess.PIPE, text=True, errors="replace")
+    sys.stderr.write(done.stderr)
+    if done.returncode == 0:
+        return None
+    if "No space left on device" in done.stderr or "Disk quota exceeded" in done.stderr:
+        return "no space on this computer"
+    return f"rsync ended with {done.returncode}"
+
+
 def send(arg, m, target, where, far, over, files):
     """Copy the files there, run the command and bring back what was asked for."""
     command = arg.command
@@ -430,7 +441,9 @@ def send(arg, m, target, where, far, over, files):
     code = execute(arg.machine, m, f"cd {shlex.quote(where)} && {env + ' ' if env else ''}{shlex.join(command)}",
                    wait=not arg.no_wait)
     for path in arg.back:
-        subprocess.run(["rsync", "-a", *over, f"{far}{where}/{path}/", str(REPO / path) + "/"])
+        if stopped_by := bring_back(["rsync", "-a", *over, f"{far}{where}/{path}/", str(REPO / path) + "/"]):
+            print(f"remote: couldn't copy {path} back: {stopped_by}", file=sys.stderr)
+            code = code or 1
     sys.exit(code)
 
 
