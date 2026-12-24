@@ -60,12 +60,8 @@ impl<H: Host> Installer<H> {
             .address
             .as_deref()
             .map(|address| {
-                origin(address).ok_or_else(|| {
-                    Problem::new(
-                        Code::AddressRefused,
-                        format!("WordPerch can't use the address {address}."),
-                    )
-                })
+                origin(address)
+                    .ok_or_else(|| Problem::new(Code::AddressRefused, "WordPerch can't use the address you gave it."))
             })
             .transpose()?;
         let mut state = SetupState {

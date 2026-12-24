@@ -216,11 +216,12 @@ fn without_a_bundle_or_with_a_bad_answer_it_says_what_to_give_it() {
     assert_eq!(problem.code, Code::NotInstalled);
     assert_eq!(problem.fix.as_deref(), Some("wordperch setup --file <bundle>"));
     let insecure = Setup {
-        address: Some("http://books.example.com".to_owned()),
+        address: Some("https://ada:secret@books.example.com".to_owned()),
         ..setup(&home)
     };
     let problem = home.manager().setup(&insecure, &()).unwrap_err();
     assert_eq!(problem.code, Code::AddressRefused);
+    assert!(!serde_json::to_string(&problem).unwrap().contains("secret"));
     assert!(!home.root().exists(), "a wrong answer is found before anything changes");
     let nowhere = Setup {
         books: Some(Books::Folder("/nothing".into())),
