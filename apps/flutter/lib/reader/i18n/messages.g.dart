@@ -3572,6 +3572,7 @@ class ReaderStrings {
   String get readerBookmark => _language == 'es' ? "Marcador" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ ŏñ⟧" : "Bookmark";
   String readerBookmarkAddFailed(Object? v1) => _language == 'es' ? "No se pudo añadir el marcador. $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ'ţ åđđ ţĥé ƀööķɱåŕķ. $v1 ŏñé ţŵŏ⟧" : "Couldn't add the bookmark. $v1";
   String get readerBookmarkAdded => _language == 'es' ? "Marcador añadido. Está en Contenido, en Marcadores." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķéđ. Îţ'š îñ Çöñţéñţš, ûñđéŕ Ɓööķɱåŕķš. ŏñé ţŵŏ ţĥŕéé⟧" : "Bookmarked. It's in Contents, under Bookmarks.";
+  String get readerBookmarkDeleted => _language == 'es' ? "Marcador eliminado" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ đéļéţéđ ŏñé ţ⟧" : "Bookmark deleted";
   String get readerBookmarkPage => _language == 'es' ? "Añadir marcador a esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ ţĥîš þåĝé ŏñé ţ⟧" : "Bookmark this page";
   String get readerBookmarkRemoveFailed => _language == 'es' ? "No se pudo eliminar el marcador." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ ŕéɱöʋé ţĥé ƀööķɱåŕķ. ŏñé ţŵŏ ţ⟧" : "Couldn’t remove the bookmark.";
   String readerBookmarkRemoveFailedReason(Object? v1) => _language == 'es' ? "No se pudo eliminar el marcador. $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ'ţ ŕéɱöʋé ţĥé ƀööķɱåŕķ. $v1 ŏñé ţŵŏ ţ⟧" : "Couldn't remove the bookmark. $v1";
@@ -3689,6 +3690,7 @@ class ReaderStrings {
   String get readerGuideNone => _language == 'es' ? "Ninguno" : kDebugMode && _language == 'en-XA' ? "⟦Ñöñé ŏ⟧" : "None";
   String get readerGuideTheme => _language == 'es' ? "Color del tema" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéɱé çöļöŕ ŏñé⟧" : "Theme color";
   String get readerHighlight => _language == 'es' ? "Resaltar" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţ ŏñé⟧" : "Highlight";
+  String get readerHighlightDeleted => _language == 'es' ? "Resaltado eliminado" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţ đéļéţéđ ŏñé ţ⟧" : "Highlight deleted";
   String get readerHighlighted => _language == 'es' ? "Resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ ŏñé⟧" : "Highlighted";
   String get readerHighlightedHere => _language == 'es' ? "Resaltado" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ ŏñé⟧" : "Highlighted";
   String readerHighlightedWords(Object? v1) => _language == 'es' ? "Resaltado: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţéđ: $v1 ŏñé⟧" : "Highlighted: $v1";

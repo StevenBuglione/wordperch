@@ -86,27 +86,47 @@ class TextBlocks {
       !_letter.hasMatch(source.substring(range.start, range.end));
 
   static List<TextBlock> _setLines(String source, List<TextBlock> blocks) {
-    bool short(TextBlock b) =>
-        b.kind == BlockKind.prose && b.end - b.start <= _shortLine;
-    bool open(TextBlock b) =>
-        !_finished.hasMatch(source.substring(b.start, b.end).trimRight());
+    String words(int i) =>
+        source.substring(blocks[i].start, blocks[i].end).trim();
+    bool open(int i) {
+      final block = blocks[i], text = words(i);
+      return block.kind == BlockKind.prose &&
+          text.length <= _shortLine &&
+          !_finished.hasMatch(text) &&
+          !_spoken.hasMatch(text);
+    }
+
+    bool closes(int i) =>
+        i < blocks.length &&
+        blocks[i].kind == BlockKind.prose &&
+        words(i).length <= _shortLine &&
+        !_spoken.hasMatch(words(i)) &&
+        (_carriesOn.hasMatch(words(i - 1)) || _lowercase.hasMatch(words(i)));
+
     final result = [...blocks];
     for (var i = 0; i < blocks.length;) {
       var next = i;
-      while (next < blocks.length && short(blocks[next])) {
+      while (next < blocks.length && open(next)) {
         next++;
       }
-      final run = blocks.sublist(i, next), loose = run.where(open).length;
-      final opener = i == 0 && run.length == 1;
-      if (run.isNotEmpty &&
-          (loose == run.length && (run.length > 1 || opener) ||
-              run.length > 2 && loose * 2 >= run.length)) {
+      if (next == i) {
+        i++;
+        continue;
+      }
+      if (next - i > 1 && closes(next)) next++;
+      final opener = i == 0 && next == 1;
+      final signed = next - i == 2 && words(i).endsWith(',');
+      if (opener || signed || next - i > 2) {
         for (var j = i; j < next; j++) {
           result[j] = TextBlock(blocks[j].start, blocks[j].end, BlockKind.line);
         }
       }
-      i = next + 1;
+      i = next;
     }
     return result;
   }
+
+  static final _spoken = RegExp(r'^[“"‘\u0027«—–-]');
+  static final _carriesOn = RegExp(r'[,;:]$');
+  static final _lowercase = RegExp(r'^\p{Ll}', unicode: true);
 }

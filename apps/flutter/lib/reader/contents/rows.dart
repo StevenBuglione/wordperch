@@ -50,12 +50,14 @@ class ChapterRow extends StatelessWidget {
     this.open, {
     required this.current,
     required this.done,
+    this.depth = 0,
     super.key,
   });
   final String title;
   final String? value;
   final VoidCallback open;
   final bool current, done;
+  final int depth;
 
   @override
   Widget build(BuildContext context) {
@@ -72,9 +74,11 @@ class ChapterRow extends StatelessWidget {
         open,
         Container(
           constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(
-            horizontal: contentsInset,
-            vertical: 11,
+          padding: EdgeInsetsDirectional.fromSTEB(
+            contentsInset + 18 * depth,
+            11,
+            contentsInset,
+            11,
           ),
           decoration: current
               ? ShapeDecoration(
@@ -119,7 +123,8 @@ typedef PlaceEntry = ({
 });
 
 class PlaceRow extends StatelessWidget {
-  const PlaceRow(this.entry, this.opened, {super.key});
+  const PlaceRow(this.entry, this.opened, this.ground, {super.key});
+  final Color ground;
   final PlaceEntry entry;
   final ValueNotifier<Object?> opened;
 
@@ -129,6 +134,7 @@ class PlaceRow extends StatelessWidget {
       context,
       dismiss: w.commonClose,
       lifted: _face(context),
+      ground: ground,
       room: const EdgeInsets.symmetric(horizontal: 2),
       items: [
         GlassMenuItem(
@@ -208,6 +214,7 @@ class PlaceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SwipeRow(
     opened: opened,
+    tucked: true,
     actions: [
       (
         label: context.words.settingsDelete,

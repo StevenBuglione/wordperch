@@ -17,6 +17,15 @@ class ReadingPanel extends StatelessWidget {
   final double height;
   final Widget child;
 
+  static Color groundOf(ReadingSession r, BuildContext context, Tones tone) {
+    final colors = PageTone.from(r.look).palette(context);
+    if (tone == Tones.contrast) return tone.raised;
+    return Color.alphaBlend(
+      colors.ink.withValues(alpha: tone == Tones.paper ? .055 : .085),
+      colors.background,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: r,
@@ -34,14 +43,7 @@ class ReadingPanel extends StatelessWidget {
               height: height,
               clipBehavior: Clip.antiAlias,
               decoration: ShapeDecoration(
-                color: tone == Tones.contrast
-                    ? tone.raised
-                    : Color.alphaBlend(
-                        colors.ink.withValues(
-                          alpha: tone == Tones.paper ? .055 : .085,
-                        ),
-                        colors.background,
-                      ),
+                color: groundOf(r, context, tone),
                 shape: RoundedSuperellipseBorder(
                   borderRadius: BorderRadius.circular(UiCorner.floating),
                   side: BorderSide(

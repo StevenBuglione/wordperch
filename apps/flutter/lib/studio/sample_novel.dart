@@ -1,10 +1,13 @@
 import '../data/api.dart';
 
 class SampleNovel {
-  SampleNovel({this.place});
+  SampleNovel({this.place}) : _chapters = _short, _nested = false;
+  SampleNovel.long({this.place}) : _chapters = _hundred, _nested = true;
   final Json? place;
+  final List<(String, int)> _chapters;
+  final bool _nested;
 
-  static const _chapters = <(String, int)>[
+  static const _short = <(String, int)>[
     ('The Crossing', 9),
     ('The House on the Far Bank', 13),
     ('Salt and Ink', 6),
@@ -14,6 +17,14 @@ class SampleNovel {
     ('The Second Map', 11),
     ('Low Tide', 7),
     ('The Last Ferry', 12),
+  ];
+  static const _parts = ['The River', 'The House', 'The Sea', 'The Map'];
+  static final _hundred = <(String, int)>[
+    for (final (part, name) in _parts.indexed) ...[
+      ('Part ${part + 1}: $name', 1),
+      for (var i = part * 25 + 1; i <= part * 25 + 25; i++)
+        ('$i. ${_short[i * 4 % _short.length].$1}', 2 + i % 3),
+    ],
   ];
   static const _refs = 'abcdefghi';
 
@@ -46,6 +57,8 @@ class SampleNovel {
     'The bell rang once more, and this time she answered.',
   ];
 
+  int? depth(String title) => !_nested || title.startsWith('Part ') ? null : 1;
+
   late final titles = [for (final (title, _) in _chapters) title];
 
   String text(String title) {
@@ -55,7 +68,7 @@ class SampleNovel {
       title,
       for (var i = 0; i < count; i++)
         _paragraphs[(at * 4 + i) % _paragraphs.length],
-      _closing[at],
+      _closing[at % _closing.length],
     ].join('\n\n');
   }
 
