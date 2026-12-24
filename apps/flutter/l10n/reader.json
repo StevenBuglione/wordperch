@@ -6626,5 +6626,13 @@
   "readerAtLibraryPlace": {
     "en": "Now at your place from %1$s",
     "es": "Ahora estás donde lo dejaste en %1$s"
+  },
+  "readerChapterContinued": {
+    "en": "%1$s, continued",
+    "es": "%1$s, continuación"
+  },
+  "readerOpeningPages": {
+    "en": "Opening pages",
+    "es": "Primeras páginas"
   }
 }

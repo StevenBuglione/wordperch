@@ -7,6 +7,7 @@ import '../data/discovery.dart';
 import '../kit.dart';
 import 'book_labels.dart';
 import 'book_standing.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
@@ -168,7 +169,7 @@ class BookProgress extends StatelessWidget {
     if (d.panelLayout) {
       return text(
         [
-          if (book.chapter != null) w.libraryChapter(book.chapter),
+          ?namedChapter(w, book.chapter, book.chapterTitle),
           label,
         ].join('  ·  '),
         17,

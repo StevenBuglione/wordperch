@@ -264,7 +264,7 @@
     <string name="notes_after">After</string>
     <string name="notes_added_tag">Added  #%1$s</string>
     <string name="notes_no_chapter">No chapter</string>
-    <string name="notes_move_to_chapter">%1$s  →  Chapter %2$s</string>
+    <string name="notes_move_to_chapter">%1$s  →  %2$s</string>
     <string name="notes_accept">Accept</string>
     <string name="notes_skip">Skip</string>
     <string name="notes_skip_failed">Couldn't skip it. %1$s</string>

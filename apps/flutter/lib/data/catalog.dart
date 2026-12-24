@@ -88,6 +88,7 @@ class CatalogBook {
         _ => null,
       },
       chapter = book['chapter'] as int?,
+      chapterTitle = book['chapterTitle'] as String?,
       chapters = book['chapters'] as int?,
       minutes = book['minutes'] as int?,
       minutesLeft = book['minutesLeft'] as int?,
@@ -119,6 +120,7 @@ class CatalogBook {
       title = book.title,
       loan = null,
       chapter = null,
+      chapterTitle = null,
       chapters = null,
       minutes = null,
       minutesLeft = null,
@@ -146,6 +148,7 @@ class CatalogBook {
       title = book.title,
       loan = book.loan,
       chapter = book.chapter,
+      chapterTitle = book.chapterTitle,
       chapters = book.chapters,
       minutes = book.minutes,
       minutesLeft = book.minutesLeft,
@@ -183,7 +186,7 @@ class CatalogBook {
   bool get drawn => _drawn(coverState);
   final List<BookWriter> writers;
   final int percent;
-  final String? startedIn;
+  final String? startedIn, chapterTitle;
   final bool estimate;
   int? get share => startedIn == null && percent > 0 ? percent : null;
 }

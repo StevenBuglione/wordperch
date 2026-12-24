@@ -50,23 +50,26 @@ class HeldBook {
     session,
     spot.book,
     spot.way,
-    (words) =>
-        _line(words, _numbered(words, spot.chapter), switch (spot.ready) {
-          final ready? => _chapterLeft(
-            words,
-            ready.look.pace
-                .remaining(ready.sections, ready.href, ready.offset)
-                .chapter,
-          ),
-          null => switch (pace.minutes(
-            spot.book.wordsLeft,
-            spot.book.minutesLeft,
-          )) {
-            final minutes? => bookTimeLeft(words, minutes),
-            null =>
-              spot.here ? '${spot.percent}%' : words.readSoFarShort(spot.book),
-          },
-        }),
+    (words) => _line(
+      words,
+      namedChapter(words, spot.chapter, spot.chapterTitle),
+      switch (spot.ready) {
+        final ready? => _chapterLeft(
+          words,
+          ready.look.pace
+              .remaining(ready.sections, ready.href, ready.offset)
+              .chapter,
+        ),
+        null => switch (pace.minutes(
+          spot.book.wordsLeft,
+          spot.book.minutesLeft,
+        )) {
+          final minutes? => bookTimeLeft(words, minutes),
+          null =>
+            spot.here ? '${spot.percent}%' : words.readSoFarShort(spot.book),
+        },
+      },
+    ),
     moves: _moves(session),
   );
 
@@ -108,9 +111,6 @@ class HeldBook {
         < 1 => words.readerHoldAlmost,
         _ => words.readerHoldMinutesLeft(minutes),
       };
-
-  static String? _numbered(ReaderStrings words, int? chapter) =>
-      chapter == null ? null : words.libraryChapter(chapter);
 
   static String _line(ReaderStrings words, String? chapter, String? left) =>
       [?chapter, ?left].join(' · ');

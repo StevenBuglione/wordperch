@@ -9,6 +9,7 @@ import 'artwork.dart';
 import 'book_labels.dart';
 import 'book_overview.dart';
 import 'book_standing.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'cover_stage.dart';
 import 'i18n/language.dart';
@@ -180,7 +181,7 @@ class BookHeading extends StatelessWidget {
               if (d.mobile && book.percent > 0)
                 text(
                   d.progressCaption(context, [
-                    if (book.chapter != null) w.libraryChapter(book.chapter),
+                    ?namedChapter(w, book.chapter, book.chapterTitle),
                     w.readSoFar(book),
                   ]),
                   16,

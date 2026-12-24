@@ -289,6 +289,7 @@ class LibrarySession extends ChangeNotifier {
                   book.chapter,
                   book.percent,
                   wpm: s.way == ReadingWay.focus ? s.phoneSpeed : null,
+                  chapterTitle: book.chapterTitle,
                   ready: ready,
                 );
                 final first = spot();

@@ -5,12 +5,13 @@ import '../../data/catalog.dart';
 import '../../data/edition.dart';
 import '../../domain/paragraphs.dart';
 import '../../kit.dart';
+import '../book_parts.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 
-typedef _Contents = ({Edition edition, List<String?> titles});
+typedef _Contents = ({Edition edition, BookParts parts});
 
 class PassagePicker extends StatefulWidget {
   const PassagePicker(
@@ -31,20 +32,13 @@ class _PassagePickerState extends State<PassagePicker> {
   Future<_Contents> load() async {
     final edition = await Editions(widget.api).prepare(widget.book);
     final details = await Catalog(widget.api).details(widget.book);
-    final titles = {
-      for (final section in (details['sections'] as List? ?? []).cast<Json>())
-        section['href']: (section['title'] as String?)?.trim(),
-    };
-    return (
-      edition: edition,
-      titles: [for (final href in edition.chapters) titles[href]],
-    );
+    return (edition: edition, parts: BookParts.of(details));
   }
 
-  Future<void> open(Edition edition, String href, String title) async {
+  Future<void> open(Edition edition, BookPart part) async {
     final spot = await showPage<Json>(
       context,
-      _Paragraphs(widget.api, edition, href, title),
+      _Paragraphs(widget.api, edition, part),
     );
     if (mounted && spot != null) Navigator.pop(context, spot);
   }
@@ -58,16 +52,7 @@ class _PassagePickerState extends State<PassagePicker> {
         Pending(
           contents,
           (book) {
-            final rows = [
-              for (final (i, href) in book.edition.chapters.indexed)
-                (
-                  href,
-                  switch (book.titles[i]) {
-                    final String title when title.isNotEmpty => title,
-                    _ => w.libraryChapter(i + 1),
-                  },
-                ),
-            ];
+            final rows = book.parts.rows(w, book.edition.chapters);
             return ListView(
               padding: _edges(context),
               children: [
@@ -95,11 +80,8 @@ class _PassagePickerState extends State<PassagePicker> {
                   ),
                 ]),
                 PhoneGroup([
-                  for (final (href, title) in rows)
-                    PhoneRow(
-                      title,
-                      onTap: () => open(book.edition, href, title),
-                    ),
+                  for (final part in rows)
+                    PhoneRow(part.name, onTap: () => open(book.edition, part)),
                 ], title: w.libraryBookChapters),
               ],
             );
@@ -114,23 +96,29 @@ class _PassagePickerState extends State<PassagePicker> {
 }
 
 class _Paragraphs extends StatefulWidget {
-  const _Paragraphs(this.api, this.edition, this.href, this.title);
+  const _Paragraphs(this.api, this.edition, this.part);
   final Api api;
   final Edition edition;
-  final String href, title;
+  final BookPart part;
   @override
   State<_Paragraphs> createState() => _ParagraphsState();
 }
 
 class _ParagraphsState extends State<_Paragraphs> {
   late Future<List<Paragraph>> paragraphs = load();
-  Future<List<Paragraph>> load() async => paragraphsOf(
-    await Editions(widget.api).chapter(widget.edition, widget.href),
-  );
+  Future<List<Paragraph>> load() async {
+    final (name: _, :href, :from, :to) = widget.part;
+    final source = await Editions(widget.api).chapter(widget.edition, href);
+    return [
+      for (final paragraph in paragraphsOf(source))
+        if (paragraph.end > from && (to == null || paragraph.end <= to))
+          paragraph,
+    ];
+  }
 
   @override
   Widget build(BuildContext context) => Subpage.flowing(
-    widget.title,
+    widget.part.name,
     (context) => _bounded(
       Pending(
         paragraphs,
@@ -152,7 +140,7 @@ class _ParagraphsState extends State<_Paragraphs> {
             return Press(
               paragraph.text,
               () => Navigator.pop<Json>(context, {
-                'href': widget.href,
+                'href': widget.part.href,
                 'start': paragraph.start,
                 'end': paragraph.end,
               }),

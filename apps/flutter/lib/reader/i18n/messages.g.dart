@@ -3216,7 +3216,7 @@ class ReaderStrings {
   String get notesModelGone => _language == 'es' ? "Este modelo ya no está disponible. Tus notas guardadas están a salvo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ɱöđéļ îš ñö ļöñĝéŕ åʋåîļåƀļé. Ýöûŕ éхîšţîñĝ ñöţéš åŕé šåƒé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "This model is no longer available. Your existing notes are safe.";
   String notesModelSimulated(Object? v1) => _language == 'es' ? "$v1  ·  Respuesta simulada" : kDebugMode && _language == 'en-XA' ? "⟦$v1  ·  Šîɱûļåţéđ åñšŵéŕ ŏñé ţŵ⟧" : "$v1  ·  Simulated answer";
   String notesModelUsingPlan(Object? v1) => _language == 'es' ? "$v1  ·  Con tu plan de ChatGPT" : kDebugMode && _language == 'en-XA' ? "⟦$v1  ·  Ûšîñĝ ÇĥåţĜÞŢ þļåñ ŏñé ţŵŏ⟧" : "$v1  ·  Using ChatGPT plan";
-  String notesMoveToChapter(Object? v1, Object? v2) => _language == 'es' ? "$v1  →  Capítulo $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1  →  Çĥåþţéŕ $v2 ŏñé⟧" : "$v1  →  Chapter $v2";
+  String notesMoveToChapter(Object? v1, Object? v2) => _language == 'es' ? "$v1  →  $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1  →  $v2 ŏñé⟧" : "$v1  →  $v2";
   String get notesNewNote => _language == 'es' ? "Nueva nota" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ ñöţé ŏñ⟧" : "New note";
   String get notesNoBooks => _language == 'es' ? "No se encontraron libros." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ƀööķš ƒöûñđ. ŏñé⟧" : "No books found.";
   String get notesNoChapter => _language == 'es' ? "Sin capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ñö çĥåþţéŕ ŏñé⟧" : "No chapter";
@@ -4062,6 +4062,7 @@ class ReaderStrings {
   String get readerChapterComplete => _language == 'es' ? "Completar capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Çöɱþļéţé çĥåþţéŕ ŏñé ţ⟧" : "Complete chapter";
   String get readerChapterCompleted => _language == 'es' ? "Completaste este capítulo." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû çöɱþļéţéđ ţĥîš çĥåþţéŕ. ŏñé ţŵŏ⟧" : "You completed this chapter.";
   String get readerChapterContinue => _language == 'es' ? "Continuar" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé ŏñ⟧" : "Continue";
+  String readerChapterContinued(Object? v1) => _language == 'es' ? "$v1, continuación" : kDebugMode && _language == 'en-XA' ? "⟦$v1, çöñţîñûéđ ŏñé⟧" : "$v1, continued";
   String readerChapterEndOfNamed(Object? v1) => _language == 'es' ? "Fin de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Éñđ öƒ $v1 ŏñ⟧" : "End of $v1";
   String readerChapterEndOfNumber(Object? v1) => _language == 'es' ? "Fin del capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Éñđ öƒ Çĥåþţéŕ $v1 ŏñé⟧" : "End of Chapter $v1";
   String readerChapterEndOfNumberTitled(Object? v1, Object? v2) => _language == 'es' ? "Fin del capítulo $v1 · $v2" : kDebugMode && _language == 'en-XA' ? "⟦Éñđ öƒ Çĥåþţéŕ $v1 · $v2 ŏñé ţ⟧" : "End of Chapter $v1 · $v2";
@@ -4258,6 +4259,7 @@ class ReaderStrings {
   String readerNumberedChapter(Object? v1) => _language == 'es' ? "Capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1 ŏñ⟧" : "Chapter $v1";
   String get readerOne => _language == 'es' ? "Una" : kDebugMode && _language == 'en-XA' ? "⟦Öñé ŏ⟧" : "One";
   String readerOpenNote(Object? v1) => _language == 'es' ? "Abrir nota $v1" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ñöţé $v1 ŏñé⟧" : "Open note $v1";
+  String get readerOpeningPages => _language == 'es' ? "Primeras páginas" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñîñĝ þåĝéš ŏñé⟧" : "Opening pages";
   String get readerOrientation => _language == 'es' ? "Orientación" : kDebugMode && _language == 'en-XA' ? "⟦Öŕîéñţåţîöñ ŏñé⟧" : "Orientation";
   String readerOriginalBookmarkSaveFailed(Object? v1) => _language == 'es' ? "No se pudo guardar el marcador. $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ'ţ šåʋé ţĥé ƀööķɱåŕķ. $v1 ŏñé ţŵŏ⟧" : "Couldn't save the bookmark. $v1";
   String readerOriginalBookmarkedPage(Object? v1) => _language == 'es' ? "Marcador añadido en la página $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķéđ þåĝé $v1. ŏñé ţ⟧" : "Bookmarked page $v1.";
