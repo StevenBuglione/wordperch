@@ -110,7 +110,8 @@ float curve(vec4 of, float light) {
 vec4 glass(vec2 point, float outside) {
     vec3 shape = piece(point);
     float cover = clamp(0.5 - outside * uPlace.x, 0.0, 1.0);
-    vec2 away = outward(point, outside);
+    float calm = max(uBend.y * min(shape.x, uBend.z), 12.0);
+    vec2 away = -outside < calm ? outward(point, outside) : vec2(0.0);
     vec4 depth = mix(uCover[0], uCover[1], shape.z);
     float shade = 0.0;
     if (cover < 1.0 && uStage.y > 0.0) {
