@@ -26,9 +26,6 @@ const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
 
 vec4 behind(vec2 point) {
     vec2 uv = clamp(point * uPlace.x / uSize, vec2(0.0), vec2(1.0));
-#ifdef IMPELLER_TARGET_OPENGLES
-    uv.y = 1.0 - uv.y;
-#endif
     return texture(uBehind, uv);
 }
 
