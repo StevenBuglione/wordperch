@@ -250,6 +250,31 @@ async fn an_agent_that_cannot_be_interrupted_takes_turns() {
 }
 
 #[tokio::test]
+async fn a_piece_from_a_voice_that_hands_its_words_over_early_is_marked() {
+    let world = world().await;
+    let server = VoiceServer::realtime().await.unwrap();
+    for early in [true, false] {
+        let agent = endpoint(&server, Some(KEY)).await;
+        let abilities = Abilities {
+            speaks_last: early,
+            ..agent.abilities().clone()
+        };
+        let agent = Arc::new(Polite { agent, abilities });
+        let mut device = began(world.live_with(agent, Limits::default())).await;
+        device.say(json!({"type": "listen"})).await;
+        for (words, piece) in [("Who is the", early), ("Who is the keeper of it?", false)] {
+            say(&device, words).await;
+            let frames = until(&mut device, "answer").await;
+            let heard = of(&frames, "heard");
+            let last = heard.last().unwrap();
+            assert_eq!((&last["text"], &last["final"]), (&json!(words), &json!(true)));
+            assert_eq!(last.get("cut").is_some(), piece, "{last}");
+            rest(&mut device).await;
+        }
+    }
+}
+
+#[tokio::test]
 async fn text_only_replies_can_be_talked_over_too() {
     let world = world().await;
     let server = VoiceServer::realtime().await.unwrap();
