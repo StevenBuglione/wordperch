@@ -121,7 +121,7 @@ pub struct CatalogProgress {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
-#[wire(description = "How a library stands that hasn't sent all its books for the first time yet.")]
+#[wire(description = "Why some of the reader's books may be missing for now.")]
 pub enum Arriving {
     #[wire(description = "Its books are on their way.")]
     #[serde(rename = "loading")]
@@ -250,7 +250,7 @@ pub struct Shelf {
     #[wire(optional, nullable)]
     pub syncing: Option<CatalogProgress>,
     #[wire(
-        description = "Set while a library of the reader's has never sent all its books, so an empty list isn't an empty library."
+        description = "Set while a library of the reader's hasn't sent all its books yet or isn't answering, so an empty list isn't an empty library."
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

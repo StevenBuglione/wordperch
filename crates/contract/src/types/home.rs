@@ -55,7 +55,7 @@ pub struct Home {
     #[wire(optional)]
     pub library_offline: Option<bool>,
     #[wire(
-        description = "Set while a library of the reader's has never sent all its books, so an empty Home isn't an empty library."
+        description = "Set while a library of the reader's hasn't sent all its books yet or isn't answering, so an empty Home isn't an empty library."
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

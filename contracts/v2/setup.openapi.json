@@ -12327,7 +12327,7 @@
       },
       "Arriving": {
         "type": "string",
-        "description": "How a library stands that hasn't sent all its books for the first time yet.",
+        "description": "Why some of the reader's books may be missing for now.",
         "enum": ["loading", "slow", "failed"]
       },
       "AskAnswer": {
@@ -14199,7 +14199,7 @@
           },
           "arriving": {
             "$ref": "#/components/schemas/Arriving",
-            "description": "Set while a library of the reader's has never sent all its books, so an empty Home isn't an empty library."
+            "description": "Set while a library of the reader's hasn't sent all its books yet or isn't answering, so an empty Home isn't an empty library."
           },
           "featured": {"oneOf": [{"$ref": "#/components/schemas/HomeBook"}, {"type": "null"}]},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
@@ -17313,7 +17313,7 @@
           "syncing": {"oneOf": [{"$ref": "#/components/schemas/CatalogProgress"}, {"type": "null"}]},
           "arriving": {
             "$ref": "#/components/schemas/Arriving",
-            "description": "Set while a library of the reader's has never sent all its books, so an empty list isn't an empty library."
+            "description": "Set while a library of the reader's hasn't sent all its books yet or isn't answering, so an empty list isn't an empty library."
           }
         }
       },
