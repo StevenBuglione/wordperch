@@ -7,6 +7,7 @@ import 'package:wordperch_playground/reader/search/result_tiles.dart';
 import 'package:wordperch_playground/reader/volume_row.dart';
 import 'package:wordperch_playground/ui/cover_lift.dart';
 import 'package:wordperch_playground/ui/cover_menu.dart';
+import 'package:wordperch_playground/ui/growing_menu.dart';
 
 import 'support/page_measure.dart';
 import 'support/phone_tour.dart';
@@ -191,9 +192,87 @@ void main() {
     }, screen: phone);
   });
 
+  for (final (screen, scale) in const [
+    (phone, 1.0),
+    (Size(375, 667), 1.0),
+    (Size(320, 568), 1.0),
+    (Size(375, 667), 2.0),
+  ]) {
+    testWidgets('No cover hides behind its menu on $screen at $scale', (
+      tester,
+    ) async {
+      await PhoneTour.run(
+        tester,
+        (tour) async {
+          var held = 0;
+          for (final (path, down) in const [
+            (['home'], 0.0),
+            (['home'], 160.0),
+            (['home'], 380.0),
+            (['library'], 0.0),
+            (['library'], 160.0),
+            (['library'], 280.0),
+            (['shelf', 'author', '003', 'Mae Linden'], 0.0),
+            (['shelf', 'author', '003', 'Mae Linden'], 160.0),
+          ]) {
+            await tour.visit(path);
+            if (down > 0) {
+              await tester.dragFrom(
+                Offset(4, screen.height * .7),
+                Offset(0, -down),
+              );
+              await tour.settle(60);
+            }
+            final covers = find.byType(CoverPress).hitTestable();
+            for (var i = 0; i < covers.evaluate().length; i++) {
+              final inside = find.descendant(
+                of: covers.at(i),
+                matching: find.byType(BookCover),
+              );
+              if (inside.evaluate().isEmpty) continue;
+              final rest = _seen(tester, inside.first);
+              final finger = await tester.startGesture(
+                tester.getCenter(covers.at(i)),
+              );
+              await _wait(tester, 1200);
+              final cover = _lifted(tester);
+              final menu = _seen(tester, find.byType(GrowingMenu));
+              final where = '$path $i: $rest, $cover, $menu';
+              held++;
+              expect(cover.overlaps(menu), isFalse, reason: where);
+              expect(cover.top, greaterThanOrEqualTo(58.9), reason: where);
+              expect(cover.left, greaterThanOrEqualTo(7.9), reason: where);
+              expect(
+                cover.right,
+                lessThanOrEqualTo(screen.width - 7.9),
+                reason: where,
+              );
+              expect(
+                cover.bottom,
+                lessThanOrEqualTo(screen.height - 34),
+                reason: where,
+              );
+              await finger.up();
+              await tester.tapAt(Offset(2, screen.height - 2));
+              await tour.settle(60);
+              expect(find.byType(CoverMenu), findsNothing);
+            }
+          }
+          expect(held, greaterThan(6));
+        },
+        screen: screen,
+        textScale: scale,
+      );
+    });
+  }
+
   for (final (name, path, row) in [
     ('A search result', ['search'], BookMatch),
-    ('A book in a series', ['shelf', 'series', '12', 'The Harbour novels'], VolumeRow),
+    (
+      'A book in a series',
+      ['shelf', 'series', '12', 'The Harbour novels'],
+      VolumeRow,
+    ),
   ]) {
     testWidgets('$name can be held by its cover', (tester) async {
       await PhoneTour.run(tester, (tour) async {
