@@ -40,6 +40,16 @@ class AskMoment {
   final ModelId? _picked;
   final _Asked? _last;
   final TextEditingValue draft;
+
+  AskMoment holding(TextEditingValue draft) => AskMoment._(
+    thread,
+    _messages,
+    book,
+    _picked,
+    _last,
+    draft,
+    includeBook: includeBook,
+  );
 }
 
 class AskController extends ChangeNotifier {

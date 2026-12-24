@@ -26,6 +26,16 @@ class Outgoing extends QueuedWords {
   String get question => composedQuestion(text, attachments, asked: asked);
 }
 
+TextEditingValue _words(ChatDraft saved) => TextEditingValue(
+  text: saved.text,
+  selection: TextSelection.collapsed(offset: saved.cursor ?? saved.text.length),
+);
+
+List<Outgoing> _queued(ChatDraft saved) => [
+  for (final item in saved.queue)
+    Outgoing(item.text, item.attachments, item.asked),
+];
+
 class _Moment {
   const _Moment(
     this.ask, {
@@ -43,6 +53,17 @@ class _Moment {
   final Outgoing? outgoing;
   final double spot;
   final bool declined, chose, recalled;
+
+  _Moment holding(ChatDraft draft) => _Moment(
+    ask.holding(_words(draft)),
+    attachments: draft.attachments,
+    queue: _queued(draft),
+    outgoing: outgoing?.problem == null ? outgoing : null,
+    spot: spot,
+    declined: declined,
+    chose: chose,
+    recalled: recalled,
+  );
 
   bool get unsent =>
       ask.draft.text.trim().isNotEmpty ||
@@ -68,6 +89,7 @@ class ChatDesk extends ChangeNotifier {
     chat
       ..addListener(_changed)
       ..draft.addListener(_wrote);
+    _drafts.follow(_elsewhere);
     focus.addListener(_focused);
     unawaited(chat.refreshModels());
     if (within case final book?) {
@@ -94,9 +116,12 @@ class ChatDesk extends ChangeNotifier {
   final panel = ValueNotifier(ComposerPanel.none);
   final pull = ValueNotifier<double?>(null);
   final fold = ValueNotifier<double>(0);
-  late final _drafts = ChatDrafts(
-    _store ?? platformStore(),
-    ownerKey(session.api.server, session.reader.id, display: false),
+  late final _drafts = ChatDrafts.of(
+    session,
+    () => ChatDrafts(
+      _store ?? platformStore(),
+      ownerKey(session.api.server, session.reader.id, display: false),
+    ),
   );
 
   List<ChatAttachment> attachments = const [];
@@ -223,18 +248,10 @@ class ChatDesk extends ChangeNotifier {
     }
     spot = saved.spot;
     attachments = saved.attachments;
-    queue = [
-      for (final item in saved.queue)
-        Outgoing(item.text, item.attachments, item.asked),
-    ];
+    queue = _queued(saved);
     final moving = _moving;
     _moving = true;
-    draft.value = TextEditingValue(
-      text: saved.text,
-      selection: TextSelection.collapsed(
-        offset: saved.cursor ?? saved.text.length,
-      ),
-    );
+    draft.value = _words(saved);
     _moving = moving;
     _publish();
     _resend();
@@ -294,8 +311,28 @@ class ChatDesk extends ChangeNotifier {
   void _keep() {
     if (!_recalled && !unsent) return;
     unawaited(
-      _drafts.keep(_key, _record, place: resumes ? _wanted ?? _key : null),
+      _drafts.keep(
+        _key,
+        _record,
+        place: resumes ? _wanted ?? _key : null,
+        by: _elsewhere,
+      ),
     );
+  }
+
+  void _elsewhere(String key, ChatDraft next) {
+    if (_closed) return;
+    if (_moments[key] case final saved?) _moments[key] = saved.holding(next);
+    if (key == _key) {
+      final moving = _moving;
+      _moving = true;
+      attachments = next.attachments;
+      queue = _queued(next);
+      if (outgoing?.problem != null) outgoing = null;
+      draft.value = _words(next);
+      _moving = moving;
+    }
+    _publish();
   }
 
   void rest(double at) {
@@ -373,7 +410,7 @@ class ChatDesk extends ChangeNotifier {
     if (_closed) return;
     final id = chat.thread?['id'] as String?;
     if (id != null && id != _key && !chat.busy && !_moving && _new(_key)) {
-      unawaited(_drafts.keep(_key, const ChatDraft('', [])));
+      unawaited(_drafts.keep(_key, const ChatDraft('', []), by: _elsewhere));
       _moments.remove(_key);
       _key = id;
       _recalled = true;
@@ -643,12 +680,13 @@ class ChatDesk extends ChangeNotifier {
 
   void forget(String id) {
     _moments.remove(id);
-    unawaited(_drafts.keep(id, const ChatDraft('', [])));
+    unawaited(_drafts.keep(id, const ChatDraft('', []), by: _elsewhere));
   }
 
   @override
   void dispose() {
     if (!_moving) _keep();
+    _drafts.leave(_elsewhere);
     _closed = true;
     chat.dispose();
     focus.dispose();

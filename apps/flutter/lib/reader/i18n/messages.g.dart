@@ -2380,10 +2380,12 @@ class ReaderStrings {
   String get libraryVolumeRead => _language == 'es' ? "Leído" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ŏ⟧" : "Read";
   String libraryVolumeReading(Object? v1) => _language == 'es' ? "Leyendo · $v1%" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ · $v1% ŏñé⟧" : "Reading · $v1%";
   String get libraryVolumeUnread => _language == 'es' ? "Sin leer" : kDebugMode && _language == 'en-XA' ? "⟦Ûñŕéåđ ŏñ⟧" : "Unread";
+  String get listenCarryOn => _language == 'es' ? "Seguir escuchando" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ļîšţéñîñĝ ŏñé⟧" : "Keep listening";
   String get listenFallbackConsent => _language == 'es' ? "Permite de nuevo esta voz en Voz. Por ahora lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥîš ʋöîçé åĝåîñ îñ Ṽöîçé. Ýöûŕ đéʋîçé îš ŕéåđîñĝ ƒöŕ ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Allow this voice again in Voice. Your device is reading for now.";
   String get listenFallbackCredit => _language == 'es' ? "El servicio de voz no tiene saldo. Por ahora lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ʋöîçé šéŕʋîçé îš öûţ öƒ çŕéđîţ. Ýöûŕ đéʋîçé îš ŕéåđîñĝ ƒöŕ ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "The voice service is out of credit. Your device is reading for now.";
   String get listenFallbackOther => _language == 'es' ? "La voz del servidor no está disponible. Por ahora lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé šéŕʋéŕ’š ʋöîçé îšñ’ţ åʋåîļåƀļé. Ýöûŕ đéʋîçé îš ŕéåđîñĝ ƒöŕ ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "The server’s voice isn’t available. Your device is reading for now.";
   String get listenFallbackPrivate => _language == 'es' ? "Este libro es privado, así que lo lee tu dispositivo." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ƀööķ îš þŕîʋåţé, šö ýöûŕ đéʋîçé îš ŕéåđîñĝ îţ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "This book is private, so your device is reading it.";
+  String get listenPausedForCall => _language == 'es' ? "La lectura en voz alta está en pausa" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţéñîñĝ îš þåûšéđ ŏñé ţŵ⟧" : "Listening is paused";
   String get listenServerAllow => _language == 'es' ? "Permitir estas voces" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥéšé ʋöîçéš ŏñé ţ⟧" : "Allow these voices";
   String get listenServerElsewhere => _language == 'es' ? "Permite primero estas voces en WordPerch desde tu teléfono o un navegador." : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥéšé ʋöîçéš îñ ŴöŕđÞéŕçĥ öñ ýöûŕ þĥöñé öŕ îñ å ƀŕöŵšéŕ ƒîŕšţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "Allow these voices in WordPerch on your phone or in a browser first.";
   String listenServerKept(Object? v1) => _language == 'es' ? "Qué ocurre con ellos: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ĥåþþéñš ţö ţĥéɱ: $v1 ŏñé ţŵŏ⟧" : "What happens to them: $v1";
@@ -2411,6 +2413,7 @@ class ReaderStrings {
   String get liveControls => _language == 'es' ? "Controles" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţŕöļš ŏñ⟧" : "Controls";
   String get liveFoldControls => _language == 'es' ? "Cerrar los controles" : kDebugMode && _language == 'en-XA' ? "⟦Çļöšé çöñţŕöļš ŏñé⟧" : "Close controls";
   String liveFrom(Object? v1) => _language == 'es' ? "De $v1, no del libro" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ $v1, ñöţ ţĥé ƀööķ ŏñé ţŵ⟧" : "From $v1, not the book";
+  String get liveHeld => _language == 'es' ? "En pausa mientras escuchas" : kDebugMode && _language == 'en-XA' ? "⟦Þåûšéđ ŵĥîļé ýöû ļîšţéñ ŏñé ţŵŏ⟧" : "Paused while you listen";
   String get liveHere => _language == 'es' ? "Estás aquí" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé ĥéŕé ŏñé⟧" : "You’re here";
   String liveInChapter(Object? v1) => _language == 'es' ? "¿Qué pasa en el capítulo $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ĥåþþéñš îñ çĥåþţéŕ $v1? ŏñé ţŵŏ⟧" : "What happens in chapter $v1?";
   String liveLeftOf(Object? v1, Object? v2) => _language == 'es' ? "quedan de $v1 $v2" : kDebugMode && _language == 'en-XA' ? "⟦ļéƒţ öƒ $v1 $v2 ŏñé⟧" : "left of $v1 $v2";

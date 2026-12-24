@@ -115,6 +115,9 @@ def verify(engine, width, height):
             assert commands[-1] == dict(type="listen")
             asked = page.evaluate("device.asked")
             assert asked["echoCancellation"] and asked["noiseSuppression"] and asked["autoGainControl"], asked
+            page.wait_for_function("device.played === 1")
+            page.wait_for_timeout(900)
+            assert not pcm, "the ready tone isn't sent as speech"
             page.evaluate("device.say()")
             page.wait_for_timeout(9000)
             page.evaluate("device.say()")
@@ -138,7 +141,7 @@ def verify(engine, width, height):
             wires[-1].send(bytes(480))
             say(type="answer", answer=2, text="Jory.", final=True)
             expect(page.get_by_text("Answer: Jory.").last).to_be_visible()
-            assert page.evaluate("[device.played, device.starts, device.stops]") == [2, 1, 0]
+            assert page.evaluate("[device.played, device.starts, device.stops]") == [3, 1, 0]
             shown = page.locator("body").aria_snapshot()
             assert "To see" in shown and "old bridge" not in shown, shown[-900:]
 
@@ -187,12 +190,12 @@ def verify(engine, width, height):
             wires[-1].send(json.dumps(dict(type="outcome", id="m1", action="back", state="done", undo=True, playing=False,
                                            place=here)))
             expect(button(page, "Back to where you were")).to_be_visible()
-            assert page.evaluate("device.played") == 2
+            assert page.evaluate("device.played") == 3
             assert "Too late." not in page.locator("body").aria_snapshot()
             click(page, "Text only")
             wires[-1].send('{"type":"dropped","code":"voice_dropped","reason":"The voice stopped. Tap Reconnect to try again."}')
             expect(button(page, "Reconnect")).to_be_visible()
-            assert page.evaluate("device.played") == 2 and len(wires) == 1
+            assert page.evaluate("device.played") == 4 and len(wires) == 1, "a dropped call is heard once"
             click(page, "Reconnect")
             expect(button(page, "Speak")).to_be_visible()
             assert len(wires) == 2 and commands[-1]["replies"] == "text"
@@ -284,6 +287,7 @@ def capture(browser):
         loudest = max(abs(value) for (value,) in struct.iter_unpack("<h", b"".join(pcm)))
         assert loudest > 300, "the tone is heard"
 
+        assert page.evaluate("seen.started") == 1, "the ready tone"
         for turn in (1, 2):
             before = len(pcm)
             for frame in (dict(type="speech", turn=turn, answer=turn - 1),
@@ -291,7 +295,7 @@ def capture(browser):
                           dict(type="speaking", answer=turn)):
                 wires[-1].send(json.dumps(frame))
             wires[-1].send(bytes(48000 * 6))
-            page.wait_for_function(f"seen.started === {turn}")
+            page.wait_for_function(f"seen.started === {turn + 1}")
             page.wait_for_timeout(1000)
             assert len(pcm) > before + 4, "capture goes on while an answer plays"
             assert page.evaluate("seen.cut") == turn - 1, "the answer before was cut when the reader spoke"

@@ -970,7 +970,9 @@ async def walkthrough(page, display, name, steps, args):
     for index in range(len(steps)):
         action = f"step/{name}/{index}"
         stem = f"{display}-{name.replace(' ', '-')}-{index}"
-        if args.motion and index:
+        # Saving a note on a phone already returns to the page, so the last step rests there.
+        rests = name == "From passage to note" and index == 6 and display in ("phone", "small", "landscape")
+        if args.motion and index and not rests:
             state = await sample_step(page, action, stem, args.output)
         else:
             state = await command(page, action)

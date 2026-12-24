@@ -142,7 +142,11 @@ def verify(engine, width, height, name):
                 click(page, "Start")
                 click(page, "Reading mode")
                 click(page, "Ask")
+                holds(SAID)
+                click(page, "New chat")
                 speak("Dictate", done="Done")
+                page.keyboard.press("Control+a")
+                page.keyboard.press("Backspace")
                 leave("Dictate", "Back")
             else:
                 visit("ask/" + quote(book, safe=""))

@@ -154,14 +154,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   bool sidebar = false;
   ChatHub? _hub;
   ChatHub get hub => _hub ??=
-      ChatHub(
-          context,
-          session,
-          resumes: true,
-          opened: rememberChat,
-          listening: listening,
-          read: read,
-        )
+      ChatHub(context, session, resumes: true, opened: rememberChat, read: read)
         ..live.on.addListener(called)
         ..desk.writing.addListener(wrote);
   ChatRooms? _rooms;

@@ -170,7 +170,8 @@ Ask, Explain, a word's meaning, X-Ray's questions, Talk, Focus and Listen all op
 
 - **Way in.** `askHere` in `reading_page.dart` is the only one. `askInBook` in `lib/reader/composer/book_chat.dart` finds it from a sheet such as X-Ray. `OpenBook` in `open_book.dart` hands the chat and the call the page's book, position and voice actions.
 - **What goes along.** The book and the furthest point read. From a selection, also the passage, shown above the message box. The server still decides what may be read, and refuses private books.
-- **The place.** The page stays underneath and nothing moves it. Reading aloud and Focus pause for the chat or the call. On return, Listen goes on if it was reading, and Focus waits on its word for Play.
+- **The place.** The page stays underneath and nothing moves it. Reading aloud and Focus pause for the chat or the call. After the chat, Listen goes on if it was reading. After a call, it offers **Keep listening**. Focus waits on its word for Play.
+- **One voice at a time.** Listen and a call never sound together. `SoundFloor` in `lib/reader/voice/sound_floor.dart` holds whichever started last and pauses the other. Playing Listen, from the page, the mini player or the lock screen, turns off the microphone and voice of a call resting in the corner. The call stays connected, and tapping it pauses Listen and goes on. `test/listen_and_call_test.dart` checks both directions.
 - **Unsent words.** They wait with the chat, so the next Ask in the same book shows them again.
 - **One call.** A call started here goes on after its screen is minimized. The page keeps a small orb that returns to it.
 
@@ -191,7 +192,7 @@ Tablets, wide browser windows and TV keep `ReaderAskHost`, `AskPage`, `AskWorksp
 - **Color.** `ChatsLight` takes the first of the leading books that has a picture, then the book being read, so a missing cover doesn't leave the page plain.
 - **One chat for each book.** `ChatGroup.face` in `lib/domain/chat_shelf.dart` picks it: an unsent draft first, then a new answer, then the newest chat. Other pinned chats keep a one-line row. The rest sit behind "2 more", which says when a draft or a new answer is among them. It opens the book's page, or unfolds in place for chats about several books or none.
 - **Previews.** `gist` ends a preview after a whole sentence when one fits.
-- **Drafts.** Every chat keeps its text, cursor, attachments and scroll position on the device. An unsent new chat is a row in its book's group, marked Draft.
+- **Drafts.** Every chat keeps its text, cursor, attachments and scroll position on the device. An unsent new chat is a row in its book's group, marked Draft. The Chats tab and the chat inside a book share one set of drafts, so words changed or sent in one are the same in the other.
 - **Delete.** A deleted chat waits six seconds for Undo before the server hears about it.
 - **Sources.** An answer that used an earlier chat links to it. The link loses its action when that chat is deleted.
 - **Days.** A conversation names the day only where it changes.

@@ -205,19 +205,21 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     r.pause();
   }
 
-  void carryOn() {
+  bool get _canCarryOn {
     final r = reader;
-    if (!mounted ||
-        r == null ||
-        !_resumes ||
-        (_chat?.live.on.value ?? false) ||
-        ModalRoute.of(context)?.isCurrent != true) {
-      return;
-    }
+    return mounted &&
+        r != null &&
+        _resumes &&
+        r.listening &&
+        !(r.narrating?.call() ?? false) &&
+        !(_chat?.live.on.value ?? false) &&
+        ModalRoute.of(context)?.isCurrent == true;
+  }
+
+  void carryOn() {
+    if (!_canCarryOn) return;
     _resumes = false;
-    if (r.listening && !(r.narrating?.call() ?? false)) {
-      r.setNarration?.call(true);
-    }
+    reader!.setNarration?.call(true);
   }
 
   Future<void> askHere({
@@ -244,7 +246,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     if (newChatOn(context)) {
       return switch (chatIn(r)) {
         final hub? when _speakable => () {
-          quieten(r);
+          r.pause();
           hub.talk();
         },
         _ => null,
@@ -265,7 +267,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
   Future<void> talked(VoiceDeeds? deeds) async {
     if (deeds != null && mounted) await afterTalk(context, deeds);
-    carryOn();
+    if (mounted && _canCarryOn) ChatHub.offerListening(context, carryOn);
   }
 
   TvPlaces? tvPlaces;

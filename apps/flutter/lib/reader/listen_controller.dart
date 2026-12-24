@@ -18,8 +18,9 @@ import 'components.dart';
 import 'now_playing.dart';
 import 'passage_player.dart';
 import 'reading_session.dart';
+import 'voice/sound_floor.dart';
 
-class ListenController extends ChangeNotifier {
+class ListenController extends ChangeNotifier implements Speaks {
   ListenController(this.r, {Speaker? engine, AudioOutput? output})
     : speaker = engine ?? makeSpeaker(),
       _output = output,
@@ -57,6 +58,17 @@ class ListenController extends ChangeNotifier {
   bool _closed = false, playing = false, ended = false;
   String? error;
   bool get canPause => playing || remaining > 0;
+  @override
+  bool get sounding => canPause;
+  @override
+  bool get canCarryOn => !_closed && !canPause;
+  @override
+  void giveWay() => pause();
+  @override
+  void carryOn() {
+    if (canCarryOn) toggle();
+  }
+
   bool get keepsPlaying => canPause && _surface != null;
   NowPlaying? _surface;
 
@@ -238,6 +250,7 @@ class ListenController extends ChangeNotifier {
 
   Future<void> _play() async {
     if (playing || track.sentences.isEmpty || _closed) return;
+    SoundFloor.shared.take(this);
     final turn = ++_turn;
     playing = true;
     ended = false;
@@ -341,6 +354,7 @@ class ListenController extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    SoundFloor.shared.leave(this);
     parkQuestion(null);
     r.removeListener(_followReader);
     r.stopVoice = null;

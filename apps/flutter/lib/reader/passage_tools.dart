@@ -81,15 +81,19 @@ class PassageTools extends StatelessWidget {
       if (!phone) return strip([...actions, close]);
       return ToneScope(
         tone,
-        child: GlassSurface(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(child: SideFade(strip(actions))),
-                named(close),
-              ],
+        child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          child: GlassSurface(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(child: SideFade(strip(actions))),
+                  named(close),
+                ],
+              ),
             ),
           ),
         ),
