@@ -740,7 +740,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     final source = size.mobile && !size.short ? routes?.collection : null;
     final localDock = GlobalKey();
     final page = over != null
-        ? overReader(book, over)
+        ? over.page(
+            session,
+            book,
+            open: open,
+            read: (book, {href, citation, listen = false}) =>
+                unawaited(read(book, href, citation, listen)),
+          )
         : ListenableBuilder(
             listenable: shelfChanges,
             builder: (context, _) {
@@ -783,19 +789,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       );
     }
   }
-
-  Widget overReader(CatalogBook book, OverReader over) => BookDetails(
-    session,
-    book,
-    (other) => over.leave(() => open(other)),
-    (chosen, href, [citation]) => chosen.id == book.id
-        ? unawaited(over.back((href: href, listen: false)))
-        : over.leave(() => unawaited(read(chosen, href, citation))),
-    listen: (chosen) => chosen.id == book.id
-        ? unawaited(over.back((href: null, listen: true)))
-        : over.leave(() => unawaited(read(chosen, null, null, true))),
-    saved: over.saved,
-  );
 
   Future<void> read(
     CatalogBook book, [

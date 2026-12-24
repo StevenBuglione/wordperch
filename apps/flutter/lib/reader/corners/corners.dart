@@ -12,6 +12,7 @@ import '../live/clear.dart';
 import '../place_store.dart';
 import '../reading_session.dart';
 import 'icons.dart';
+import 'place_pill.dart';
 import 'reach.dart';
 import 'room.dart';
 import 'view_button.dart';
@@ -63,7 +64,7 @@ class _ReadingCornersState extends State<ReadingCorners>
     reverseCurve: Curves.easeInCubic,
   );
   final _views = GlobalKey<ViewButtonState>();
-  bool _menuOpen = false;
+  bool _menuOpen = false, _pillOpen = false;
 
   Future<void> _more(BuildContext anchor) async {
     if (_menuOpen) return;
@@ -120,58 +121,65 @@ class _ReadingCornersState extends State<ReadingCorners>
   Widget _corners(BuildContext context) {
     final room = CornerRoom.of(context);
     final words = context.words;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (widget.edge case final edge?) Positioned.fill(child: edge),
-        switch (PhoneQuestionSlot.of(context)) {
-          final question? => _middle(room, room.topMiddle, question),
-          null => _middle(
-            room,
-            widget.tall ? room.close.center.dy : room.topMiddle,
-            widget.top,
-            width: room.topWidth,
+    return NotificationListener<PillOpened>(
+      onNotification: (pill) {
+        setState(() => _pillOpen = pill.open);
+        return true;
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (widget.edge case final edge?) Positioned.fill(child: edge),
+          switch (PhoneQuestionSlot.of(context)) {
+            final question? => _middle(room, room.topMiddle, question),
+            null => _middle(
+              room,
+              widget.tall ? room.close.center.dy : room.topMiddle,
+              widget.top,
+              width: room.topWidth,
+            ),
+          },
+          _middle(room, room.bottomMiddle, widget.bottom, away: _menuOpen),
+          _corner(
+            room.close,
+            Press(
+              words.clientCloseBook,
+              widget.close,
+              const CornerSymbol(WpSymbol.close),
+              feel: true,
+            ),
+            away: _pillOpen,
           ),
-        },
-        _middle(room, room.bottomMiddle, widget.bottom, away: _menuOpen),
-        _corner(
-          room.close,
-          Press(
-            words.clientCloseBook,
-            widget.close,
-            const CornerSymbol(WpSymbol.close),
-            feel: true,
-          ),
-        ),
-        _corner(room.bookmark, _bookmark(words)),
-        _corner(
-          room.more,
-          Builder(
-            builder: (anchor) => Press(
-              words.readerChromeMore,
-              () => unawaited(_more(anchor)),
-              onLongPress: () => unawaited(_more(anchor)),
-              const CornerSymbol(WpSymbol.more),
+          _corner(room.bookmark, _bookmark(words), away: _pillOpen),
+          _corner(
+            room.more,
+            Builder(
+              builder: (anchor) => Press(
+                words.readerChromeMore,
+                () => unawaited(_more(anchor)),
+                onLongPress: () => unawaited(_more(anchor)),
+                const CornerSymbol(WpSymbol.more),
+              ),
             ),
           ),
-        ),
-        Positioned.fromRect(
-          rect: room.view,
-          child: const IgnorePointer(
-            child: KeepClear(child: SizedBox.expand()),
+          Positioned.fromRect(
+            rect: room.view,
+            child: const IgnorePointer(
+              child: KeepClear(child: SizedBox.expand()),
+            ),
           ),
-        ),
-        ViewButton(
-          key: _views,
-          way: widget.way,
-          home: room.view.center,
-          choose: widget.choose,
-          opened: ({required open, required close}) {
-            if (open && !widget.shown) widget.reveal?.call();
-            widget.r.openOver.show(this, open: open, close: close);
-          },
-        ),
-      ],
+          ViewButton(
+            key: _views,
+            way: widget.way,
+            home: room.view.center,
+            choose: widget.choose,
+            opened: ({required open, required close}) {
+              if (open && !widget.shown) widget.reveal?.call();
+              widget.r.openOver.show(this, open: open, close: close);
+            },
+          ),
+        ],
+      ),
     );
   }
 
@@ -188,9 +196,19 @@ class _ReadingCornersState extends State<ReadingCorners>
     },
   );
 
-  Widget _corner(Rect place, Widget child) => Positioned.fromRect(
-    rect: place,
-    child: KeepClear(child: GlassSurface(child: child)),
+  Widget _corner(Rect place, Widget child, {bool away = false}) =>
+      Positioned.fromRect(
+        rect: place,
+        child: _aside(away, KeepClear(child: GlassSurface(child: child))),
+      );
+
+  Widget _aside(bool away, Widget child) => IgnorePointer(
+    ignoring: away,
+    child: FadedGlass.towards(
+      away ? 0 : 1,
+      duration: motion(context, 160),
+      child: child,
+    ),
   );
 
   Widget _middle(
@@ -204,13 +222,9 @@ class _ReadingCornersState extends State<ReadingCorners>
     width: width ?? room.middleWidth,
     top: middle - 40,
     height: 80,
-    child: IgnorePointer(
-      ignoring: away,
-      child: FadedGlass.towards(
-        away ? 0 : 1,
-        duration: motion(context, 160),
-        child: Center(child: child == null ? null : KeepClear(child: child)),
-      ),
+    child: _aside(
+      away,
+      Center(child: child == null ? null : KeepClear(child: child)),
     ),
   );
 }

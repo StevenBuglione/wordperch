@@ -6259,22 +6259,6 @@
     "en": "About %1$d of %2$d",
     "es": "Aprox. %1$d de %2$d"
   },
-  "readerPagesLeft": {
-    "en": "%1$d pages left in chapter",
-    "es": "Quedan %1$d páginas del capítulo"
-  },
-  "readerPagesLeftAbout": {
-    "en": "About %1$d pages left in chapter",
-    "es": "Quedan unas %1$d páginas del capítulo"
-  },
-  "readerPageLeft": {
-    "en": "1 page left in chapter",
-    "es": "Queda 1 página del capítulo"
-  },
-  "readerPageLast": {
-    "en": "Last page in chapter",
-    "es": "Última página del capítulo"
-  },
   "readerChapterNamed": {
     "en": "Chapter %1$d, %2$s",
     "es": "Capítulo %1$d, %2$s"

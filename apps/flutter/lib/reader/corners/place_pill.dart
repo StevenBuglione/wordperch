@@ -18,6 +18,11 @@ import '../reading_session.dart';
 import 'capsule.dart';
 import 'room.dart';
 
+class PillOpened extends Notification {
+  const PillOpened({required this.open});
+  final bool open;
+}
+
 class PlacePill extends StatefulWidget {
   const PlacePill(
     this.session,
@@ -109,7 +114,7 @@ class _PlacePillState extends State<PlacePill> {
     return [
       ?chapterLine(words, r),
       [
-        words.readerPercent(share),
+        words.libraryPercentRead(share),
         if (minutes != null) words.readerMinutesLeftInChapter(minutes),
       ].join(' · '),
       if (rest != null) _bookLeft(words, rest),
@@ -124,6 +129,7 @@ class _PlacePillState extends State<PlacePill> {
       };
 
   void _tapped() {
+    if (widget.look == null) return widget.contents();
     final box = _face.currentContext?.findRenderObject();
     widget.look?.call(
       box is RenderBox && !MediaQuery.disableAnimationsOf(context)
@@ -132,8 +138,10 @@ class _PlacePillState extends State<PlacePill> {
     );
   }
 
-  void _shown(VoidCallback? close) =>
-      r.openOver.show(this, open: close != null, close: close ?? () {});
+  void _shown(VoidCallback? close) {
+    r.openOver.show(this, open: close != null, close: close ?? () {});
+    PillOpened(open: close != null).dispatch(context);
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -144,6 +152,9 @@ class _PlacePillState extends State<PlacePill> {
       }
       final words = context.words, left = _left(words);
       final row = _listens ? _one(context, left!) : _two(context, left);
+      if (widget.look == null) {
+        return _button(context, words, left, null, row);
+      }
       return HeldBar.below(
         HeldBook.reading(
           widget.session,
@@ -173,13 +184,16 @@ class _PlacePillState extends State<PlacePill> {
     BuildContext context,
     ReaderStrings words,
     String? left,
-    VoidCallback show,
+    VoidCallback? show,
     Widget row,
   ) => MergeSemantics(
     child: Semantics(
-      onTapHint: words.readerAboutBook,
+      onTapHint: widget.look == null
+          ? words.readerContents
+          : words.readerAboutBook,
       customSemanticsActions: {
-        CustomSemanticsAction(label: words.readerAboutBook): _tapped,
+        if (widget.look != null)
+          CustomSemanticsAction(label: words.readerAboutBook): _tapped,
         CustomSemanticsAction(label: words.readerContents): widget.contents,
       },
       child: Press(

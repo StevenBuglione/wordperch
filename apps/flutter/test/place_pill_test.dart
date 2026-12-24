@@ -123,10 +123,23 @@ void main() {
       await tester.longPress(_pill);
       await tour.settle(20);
       expect(find.byType(HeldCard), findsOneWidget);
+      expect(find.semantics.byLabel('Close book'), findsNothing);
       await tester.binding.handlePopRoute();
       await tour.settle(20);
       expect(find.byType(HeldCard), findsNothing);
       expect(find.byType(ReadingPage).hitTestable(), findsOneWidget);
+    });
+  });
+
+  testWidgets('Without a connection the pill opens the contents', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: _screen, (tour) async {
+      await tour.show(ReadingPage(tour.session, tour.book, null));
+      await tour.settle(40);
+      await tester.tap(_pill);
+      await tour.settle(20);
+      expect(find.byType(ContentsSheet), findsOneWidget);
     });
   });
 

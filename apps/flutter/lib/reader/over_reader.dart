@@ -1,6 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
+import '../data/catalog.dart';
+import '../domain/reader_citation.dart';
+import 'details.dart';
+import 'library_session.dart';
 import 'reading_session.dart';
+import 'shelves.dart';
 
 typedef BookStart = ({String? href, bool listen});
 
@@ -36,6 +43,33 @@ class OverReader {
         uncover();
         leave(next);
       },
+    );
+  }
+
+  Widget page(
+    LibrarySession session,
+    CatalogBook book, {
+    required BookAction open,
+    required void Function(
+      CatalogBook book, {
+      String? href,
+      ReaderCitation? citation,
+      bool listen,
+    })
+    read,
+  }) {
+    final own = book.id;
+    return BookDetails(
+      session,
+      book,
+      (other) => leave(() => open(other)),
+      (chosen, href, [citation]) => chosen.id == own
+          ? unawaited(back((href: href, listen: false)))
+          : leave(() => read(chosen, href: href, citation: citation)),
+      listen: (chosen) => chosen.id == own
+          ? unawaited(back((href: null, listen: true)))
+          : leave(() => read(chosen, listen: true)),
+      saved: saved,
     );
   }
 
