@@ -70,7 +70,10 @@ Widget text(
     style: type(
       phone != null && displayOf(context).mobile ? phone.size : size,
       book: book,
-      optical: optical || Tones.of(context) == Tones.phoneDark,
+      optical:
+          optical ||
+          displayOf(context).mobile ||
+          Tones.of(context) == Tones.phoneDark,
       bold: bold || MediaQuery.maybeOf(context)?.boldText == true,
       color: Tones.of(context).resolve(color),
       height: height,

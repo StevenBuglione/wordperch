@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/ui/motion.dart';
 import 'package:wordperch_playground/ui/tokens.dart';
 import 'package:wordperch_playground/ui/tones.dart';
+import 'package:wordperch_playground/ui/typography.dart';
 
 import 'support/page_look.dart';
 import 'support/page_measure.dart';
@@ -149,6 +150,27 @@ void main() {
       );
       expect(found.inMilliseconds, length);
     }
+  });
+
+  testWidgets('A book title is as wide on paper as on black', (tester) async {
+    final widths = <double>[];
+    for (final tones in [Tones.phoneDark, Tones.paper]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(402, 874)),
+            child: ToneScope(
+              tones,
+              child: Center(child: text('The missing bridge', 28, book: true)),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      widths.add(tester.getSize(find.text('The missing bridge')).width);
+    }
+    expect(widths.first, greaterThan(0));
+    expect(widths.last, widths.first);
   });
 
   test('Danger reads as red on black and on paper', () {
