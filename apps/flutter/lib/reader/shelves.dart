@@ -21,6 +21,7 @@ import 'i18n/language.dart';
 import 'library_notice.dart';
 import 'library_session.dart';
 import 'on_tv.dart';
+import 'page_arrival.dart';
 import 'page_top.dart';
 import 'plugins/views.dart';
 import 'shelf_cover.dart';
@@ -76,21 +77,26 @@ class DiscoveryView extends StatelessWidget {
               shelves: home.groups.length,
             ),
           );
-          return FrontHome(
-            session,
-            home,
-            rows: rows,
-            details: details,
-            read: read,
-            listen: listen,
-            library: library,
-            passage: passage,
-            refresh: refresh,
-            scroll: scroll,
+          return Arrived(
+            library: true,
+            child: FrontHome(
+              session,
+              home,
+              rows: rows,
+              details: details,
+              read: read,
+              listen: listen,
+              library: library,
+              passage: passage,
+              refresh: refresh,
+              scroll: scroll,
+            ),
           );
         }
-        if (!home.hasBooks) return HomeStatus(session, home: home);
-        return ReachTop(
+        if (!home.hasBooks) {
+          return Arrived(library: true, child: HomeStatus(session, home: home));
+        }
+        final page = ReachTop(
           (context, status) => RefreshIndicator(
             edgeOffset: status,
             onRefresh: refresh,
@@ -198,12 +204,15 @@ class DiscoveryView extends StatelessWidget {
             ),
           ),
         );
+        return Arrived(library: true, child: page);
       },
       retry: session.refresh,
       waiting: HomeStatus(session),
-      failure: (e) => e is ApiFailure && (e.libraryRejected || e.unavailable)
-          ? HomeStatus(session, failed: true, reconnect: e.libraryRejected)
-          : Notice(humanError(e), retry: session.refresh),
+      failure: (e) => Arrived(
+        child: e is ApiFailure && (e.libraryRejected || e.unavailable)
+            ? HomeStatus(session, failed: true, reconnect: e.libraryRejected)
+            : Notice(humanError(e), retry: session.refresh),
+      ),
     ),
   );
 }
