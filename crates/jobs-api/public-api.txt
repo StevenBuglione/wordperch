@@ -15,12 +15,14 @@ alerts::impl AlertKind::const fn name (self) -> & 'static str
 alerts::impl AlertKind::fn parse (name : & str) -> Option < Self >
 alerts::trait Alerts< D : Db >
 alerts::trait Alerts< D : Db >::fn failed_backup (db : & D :: Conn) -> Result < Option < i64 > , D :: Error >
+alerts::trait Alerts< D : Db >::fn finished_backup (db : & D :: Conn) -> Result < Option < i64 > , D :: Error >
 alerts::trait Alerts< D : Db >::fn keep_release (db : & D :: Conn , release : & KnownRelease) -> Result < () , D :: Error >
 alerts::trait Alerts< D : Db >::fn release (db : & D :: Conn) -> Result < Option < KnownRelease > , D :: Error >
 alerts::trait Alerts< D : Db >::fn set_aside (db : & D :: Conn , now : i64) -> Result < Vec < Finding > , D :: Error >
 alerts::trait Alerts< D : Db >::fn settle (db : & D :: Conn , round : & Round) -> Result < Vec < Finding > , D :: Error >
 alerts::trait Alerts< D : Db >::fn snooze (db : & D :: Conn , kind : AlertKind , subject : & str , until : i64) -> Result < bool , D :: Error >
 alerts::trait Alerts< D : Db >::fn standing (db : & D :: Conn , now : i64) -> Result < Vec < Finding > , D :: Error >
+alerts::trait Alerts< D : Db >::fn tried_nightly (db : & D :: Conn) -> Result < Option < i64 > , D :: Error >
 backup::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Origin { Manual , Nightly , BeforeRestore , }
 backup::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Clock { pub now : i64 , pub hour : i64 , pub up : i64 , }
 backup::# [derive (Debug , Clone , Copy)] pub struct Plan < 'a > { pub directory : & 'a Path , pub assets : & 'a Path , pub origin : Origin , pub keep : Option < & 'a str > , }
@@ -63,6 +65,8 @@ trait Backup< D : Db >
 trait Backup< D : Db >::fn adopt (directory : & std :: path :: Path , folder : & std :: path :: Path , made_at : i64) -> std :: io :: Result < String >
 trait Backup< D : Db >::fn due (saved : & [backup :: Saved] , clock : backup :: Clock) -> bool
 trait Backup< D : Db >::fn list_saved (directory : & std :: path :: Path) -> Vec < backup :: Saved >
+trait Backup< D : Db >::fn missed_nights (last : i64 , now : i64 , offset : & dyn Fn (i64) -> i64) -> i64
+trait Backup< D : Db >::fn next_due (saved : & [backup :: Saved] , from : backup :: Clock , offset : & dyn Fn (i64) -> i64) -> i64
 trait Backup< D : Db >::fn remove (directory : & std :: path :: Path , name : & str) -> std :: io :: Result < bool >
 trait Backup< D : Db >::fn run (store : & D :: Store , plan : backup :: Plan < '_ > , progress : & mut dyn FnMut (i64 , i64) -> bool ,) -> Result < Self :: Manifest , backup :: Ended >
 trait Backup< D : Db >::type type Manifest ;

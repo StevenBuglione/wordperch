@@ -10,7 +10,7 @@ use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use wordperch_accounts_api::admin_trust::{
     self, Access, AdminTrust as _, Approval, ApprovalState, Decision, NewAdminGrounds, NewAdminRequest, OPEN_SECONDS,
-    Opened, Proof,
+    Opened, Proof, Trusted,
 };
 use wordperch_accounts_api::devices::Described;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
@@ -526,24 +526,34 @@ async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
     Ok(no_content())
 }
 
-async fn trusted_devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    let me = access::of(parts)?.who().person.as_ref();
-    let me = me
+fn admin_here(parts: &Parts) -> Result<Option<String>, Stop> {
+    let person = access::of(parts)?.who().person.as_ref();
+    Ok(person
         .filter(|person| person.role == Role::Admin)
-        .map(|person| person.id.clone());
-    let token = session_token::<S>(parts).ok().filter(|_| me.is_some());
-    let (account, trusted) = api
+        .map(|person| person.id.clone()))
+}
+
+pub(super) async fn trusted<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Option<Vec<Trusted>>, Stop> {
+    let Some(token) = session_token::<S>(parts)
+        .ok()
+        .filter(|_| admin_here(parts).is_ok_and(|me| me.is_some()))
+    else {
+        return Ok(None);
+    };
+    Ok(Some(
+        api.db(move |store| store.read(|db| S::AccountsAdminTrust::trusted(db, Some(&token), now())))
+            .await?,
+    ))
+}
+
+async fn trusted_devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
+    let me = admin_here(parts)?;
+    let trusted = trusted(api, parts).await?.unwrap_or_default();
+    let account = api
         .db(move |store| {
-            store.read(|db| {
-                let account = match &me {
-                    Some(me) => S::AccountsOwnerReaders::name(db, me)?,
-                    None => S::AccountsAdminTrust::account(db)?,
-                };
-                let trusted = match token {
-                    Some(token) => S::AccountsAdminTrust::trusted(db, Some(&token), now())?,
-                    None => Vec::new(),
-                };
-                Ok((account, trusted))
+            store.read(|db| match &me {
+                Some(me) => S::AccountsOwnerReaders::name(db, me),
+                None => S::AccountsAdminTrust::account(db),
             })
         })
         .await?;

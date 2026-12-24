@@ -185,17 +185,19 @@ pub struct ServerGlance {
     pub set_aside: Vec<ServerAlert>,
     #[wire(description = "Messages from readers that nobody has opened")]
     pub messages: i64,
-    #[wire(description = "Different problems on record, at most 100. Null if the records can't be read")]
-    pub problems: Option<i64>,
-    #[wire(description = "People who can sign in")]
+    #[wire(description = "People with an account on this server")]
     pub people: i64,
     #[wire(description = "People with an invitation they haven't used and that still works")]
     pub invited: i64,
     #[wire(
+        description = "Devices of the asking admin that may open administration. Null when asked with a server code"
+    )]
+    pub devices: Option<i64>,
+    #[wire(
         description = "How many books the server's libraries hold, without those turned off. Null before a first sync ends"
     )]
     pub books: Option<i64>,
-    #[wire(description = "Folders chosen for music. Null without a music plugin")]
+    #[wire(description = "Folders chosen for music. Null without a music plugin, or when one can't say")]
     pub music_folders: Option<i64>,
     pub plugins: i64,
     pub backups: ServerGlanceBackups,

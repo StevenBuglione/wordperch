@@ -57,6 +57,7 @@ pub struct Reader {
 #[derive(Debug, Clone, Serialize)]
 pub struct Readers {
     pub readers: Vec<Reader>,
+    pub invited: Vec<String>,
 }
 
 pub trait OwnerReaders<D: Db> {

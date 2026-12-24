@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::extract::Request;
 use axum::http::Method;
+use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_contract::types as t;
@@ -15,7 +16,8 @@ use wordperch_reading_api::feedback::Feedback as _;
 use wordperch_store::{Error, now};
 
 use super::account::{Private, Stop, finish, ok};
-use super::{Api, alerts, diagnostics};
+use super::admin_access::trusted;
+use super::{Api, alerts};
 use crate::Services;
 
 const JOBS_KEPT: i64 = 7 * 86_400;
@@ -27,15 +29,16 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     (*method == Method::GET && local == "admin/glance").then_some(Route)
 }
 
-pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Request> {
-    Ok(finish(Private::After, show(api).await))
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request) -> Result<Response, Request> {
+    let (parts, _) = request.into_parts();
+    Ok(finish(Private::After, show(api, &parts).await))
 }
 
 fn offset(at: i64) -> i64 {
     system_offset(at).into()
 }
 
-async fn show<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
+async fn show<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let t::ServerAlerts { alerts, set_aside } = alerts::fresh(api).await?;
     let served = api.serves_library().await;
     let now = now();
@@ -48,6 +51,7 @@ async fn show<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
             })
         })
         .await?;
+    let devices = trusted(api, parts).await?.map(|devices| devices.len());
     let plugins = match api.plugin_host().await {
         None => 0,
         Some(host) => host
@@ -55,19 +59,18 @@ async fn show<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
             .map_err(|_| Stop::Fail(Error::Internal("the plugins could not be listed")))?
             .len(),
     };
-    let problems = diagnostics::problems(api)
-        .await
-        .inspect_err(|error| tracing::warn!(%error, "The server's problems could not be counted"))
-        .ok();
     Ok(ok(&t::ServerGlance {
         alerts,
         set_aside,
         messages,
-        problems,
         people: people.readers,
         invited: people.invited,
+        devices: devices.map(|devices| i64::try_from(devices).unwrap_or(i64::MAX)),
         books,
-        music_folders: super::music::chosen_folders(api).await?,
+        music_folders: super::music::chosen_folders(api).await.unwrap_or_else(|_| {
+            tracing::warn!("The music folders could not be counted");
+            None
+        }),
         plugins: i64::try_from(plugins).unwrap_or(i64::MAX),
         backups: backups(api, now).await?,
         clock: t::ServerGlanceClock {

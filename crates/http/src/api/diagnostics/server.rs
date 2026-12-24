@@ -72,17 +72,6 @@ impl Names {
     }
 }
 
-pub(in crate::api) async fn problems<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<i64> {
-    keep::collect(api, false).await?;
-    let handle = Arc::clone(api);
-    api.db(move |_| {
-        let found = handle.records()?.problems(None, PROBLEMS);
-        let found = found.map_err(|error| unreadable(&error))?;
-        Ok(i64::try_from(found.len()).unwrap_or(i64::MAX))
-    })
-    .await
-}
-
 async fn told<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     keep::collect(api, false).await?;
     let handle = Arc::clone(api);
