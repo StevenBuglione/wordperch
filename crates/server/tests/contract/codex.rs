@@ -183,6 +183,7 @@ pub(crate) fn vault(dir: &std::path::Path) -> Vault {
         database(dir),
         Arc::new(move || Some(Arc::clone(&aead))),
         wordperch_providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+        wordperch_providers::settings::Settings::of::<wordperch_intelligence::Intelligence>(),
     )
 }
 

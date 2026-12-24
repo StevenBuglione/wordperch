@@ -160,6 +160,7 @@ pub(crate) fn world_on(machine: Machine, dir: tempfile::TempDir, engine: FakeEng
         Arc::clone(&store),
         Arc::new(move || Some(Arc::clone(&aead))),
         wordperch_providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+        wordperch_providers::settings::Settings::of::<Intelligence>(),
     );
     let facts = ImageFacts {
         image: image.clone(),

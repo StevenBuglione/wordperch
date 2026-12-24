@@ -118,6 +118,7 @@ async fn world() -> World {
         Arc::clone(&store),
         Arc::new(move || Some(Arc::clone(&aead))),
         wordperch_providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+        wordperch_providers::settings::Settings::of::<wordperch_intelligence::Intelligence>(),
     );
     let runs = Arc::new(AgentRuns::default());
     let facts = ImageFacts {

@@ -26,8 +26,8 @@ use wordperch_providers::readers::ReaderProviders;
 use wordperch_providers::routes::{self, AccountRoute};
 use wordperch_providers::task::{AnswerForm, Citation, StudyItem, StudySpec};
 use wordperch_providers::{
-    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Draft, Failure, Problem, SignIn,
-    TaskRequest, TaskResult,
+    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Draft, Failure, Problem,
+    Providers, SignIn, TaskRequest, TaskResult,
 };
 use wordperch_store::Error;
 use wordperch_store::Store;
@@ -234,7 +234,7 @@ fn an_account_is_resolved_from_the_readers_choice() {
     let (_, route) = open_router();
     let routes = vec![Arc::clone(&route)];
     let resolve = |requested: Option<&str>, task: &str| {
-        store.read(|db| models::resolve(db, "ann", Some("b1"), task, requested, &routes))
+        store.read(|db| models::resolve::<Providers>(db, "ann", Some("b1"), task, requested, &routes))
     };
     assert!(resolve(Some("source"), "ask").unwrap().is_none());
     assert!(resolve(None, "ask").unwrap().is_none(), "auto runs no model here");
@@ -291,7 +291,7 @@ fn an_account_is_resolved_from_the_readers_choice() {
     assert_eq!(code(resolve(None, "word")), "intelligence_book_private");
 }
 
-fn resolved(store: &Store, route: &Arc<AccountRoute>, task: &str) -> models::Choice {
+fn resolved(store: &Store, route: &Arc<AccountRoute>, task: &str) -> models::Choice<Providers> {
     store
         .read(|db| {
             models::resolve(
@@ -328,7 +328,7 @@ async fn ask_and_word_run_as_one_task_each_through_the_gate() {
     };
     let asked = pending("Where did Mara row?");
     let draft = runner
-        .answer::<Domains>(&choice, "ask", &asked.brief, None, Some(OP))
+        .answer::<Domains, _>(&choice, "ask", &asked.brief, None, Some(OP))
         .await
         .unwrap();
     assert_eq!(draft.open_ui.as_deref(), Some(ANSWER_LAYOUTS[1]));
@@ -352,7 +352,7 @@ async fn ask_and_word_run_as_one_task_each_through_the_gate() {
 
     let word = choice.clone().picking("ann", Some("synthetic/lantern-large"));
     let defined = runner
-        .word::<Domains>(
+        .word::<Domains, _>(
             &word,
             "key",
             PASSAGE,
@@ -363,7 +363,7 @@ async fn ask_and_word_run_as_one_task_each_through_the_gate() {
     assert_eq!(code(defined), "provider_grant_required", "the choice was made for Ask");
     let word = resolved(&store, &route, "word").picking("ann", Some("synthetic/lantern-small:free"));
     let translated = runner
-        .word::<Domains>(
+        .word::<Domains, _>(
             &word,
             "key",
             PASSAGE,
@@ -399,7 +399,7 @@ async fn a_conversations_prose_streams_onto_its_task() {
     let tasks = Tasks::new(Arc::clone(&store));
     let (scripted, route) = open_router();
     let choice = store
-        .read(|db| models::resolve(db, "ann", Some("b1"), "ask", Some("account:openrouter"), &[route]))
+        .read(|db| models::resolve::<Providers>(db, "ann", Some("b1"), "ask", Some("account:openrouter"), &[route]))
         .unwrap()
         .unwrap();
     let mut stream = tasks.subscribe("ann").unwrap();
@@ -434,7 +434,7 @@ async fn a_conversations_prose_streams_onto_its_task() {
                     passages: brief.excerpts.clone(),
                     aloud: None,
                 };
-                models::prose(asked, runner.chat::<Domains>(&choice, chat, Some(OP)).await)
+                models::prose(asked, runner.chat::<Domains, _>(&choice, chat, Some(OP)).await)
             }),
         )
         .await
@@ -462,7 +462,7 @@ async fn a_chat_without_a_book_is_answered_and_its_receipt_names_none() {
     let tasks = Tasks::new(Arc::clone(&store));
     let (scripted, route) = open_router();
     let choice = store
-        .read(|db| models::resolve(db, "ann", None, "ask", Some("account:openrouter"), &[route]))
+        .read(|db| models::resolve::<Providers>(db, "ann", None, "ask", Some("account:openrouter"), &[route]))
         .unwrap()
         .unwrap();
     let gated = Gated {
@@ -493,7 +493,7 @@ async fn a_chat_without_a_book_is_answered_and_its_receipt_names_none() {
         passages: Vec::new(),
         aloud: None,
     };
-    let written = runner.chat::<Domains>(&choice, chat, Some(OP)).await.unwrap();
+    let written = runner.chat::<Domains, _>(&choice, chat, Some(OP)).await.unwrap();
     assert_ne!(written.text, "");
     let seen = scripted.seen.lock().unwrap().clone();
     assert!(seen[0].prose && seen[0].passages.is_empty());
@@ -515,7 +515,7 @@ async fn the_free_terms_and_a_stopped_server_refuse_before_anything_is_sent() {
     let tasks = Tasks::new(Arc::clone(&store));
     let (scripted, route) = open_router();
     let choice = store
-        .read(|db| models::resolve(db, "ann", Some("b1"), "ask", Some("account:openrouter"), &[route]))
+        .read(|db| models::resolve::<Providers>(db, "ann", Some("b1"), "ask", Some("account:openrouter"), &[route]))
         .unwrap()
         .unwrap();
     let brief = pending("Where did Mara row?").brief;
@@ -532,7 +532,7 @@ async fn the_free_terms_and_a_stopped_server_refuse_before_anything_is_sent() {
         book: Some("b1"),
     };
     assert_eq!(
-        code(off.answer::<Domains>(&choice, "ask", &brief, None, Some(OP)).await),
+        code(off.answer::<Domains, _>(&choice, "ask", &brief, None, Some(OP)).await),
         "openrouter_unavailable"
     );
     assert!(tasks.get("ann", OP).unwrap().is_none());
@@ -541,7 +541,9 @@ async fn the_free_terms_and_a_stopped_server_refuse_before_anything_is_sent() {
         reader: "ann",
         book: Some("b1"),
     };
-    let refused = runner.answer::<Domains>(&choice, "ask", &brief, None, Some(OP)).await;
+    let refused = runner
+        .answer::<Domains, _>(&choice, "ask", &brief, None, Some(OP))
+        .await;
     assert_eq!(code(refused), "openrouter_free_consent_required");
     assert_eq!(receipt(&store, OP), None);
     assert_eq!(tasks.get("ann", OP).unwrap().unwrap().status, Status::Refused);

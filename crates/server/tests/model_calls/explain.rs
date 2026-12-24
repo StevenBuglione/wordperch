@@ -2,9 +2,9 @@ use crate::*;
 use wordperch_providers::claude::ClaudeProvider;
 use wordperch_providers::hosting::Hosting;
 
-struct Plain(Arc<wordperch_intelligence::tasks::store::Handle>);
+struct Plain;
 
-impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for Plain {
+impl Receipt<wordperch_store::Sqlite> for Plain {
     fn sending(&self) -> std::pin::Pin<Box<dyn Future<Output = wordperch_store::Result<()>> + Send + '_>> {
         Box::pin(async { Ok(()) })
     }
@@ -13,9 +13,6 @@ impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for 
     }
     fn reference(&self, _id: &str) {}
     fn settle(&self, _outcome: Outcome) {}
-    fn task(&self) -> &Arc<wordperch_intelligence::tasks::store::Handle> {
-        &self.0
-    }
 }
 
 fn study(lens: Option<&str>, passages: &[&str]) -> TaskRequest {
@@ -33,12 +30,6 @@ fn study(lens: Option<&str>, passages: &[&str]) -> TaskRequest {
 
 #[tokio::test]
 async fn a_plan_route_answers_a_plain_explain_as_one_item() {
-    let (_dir, store) = store();
-    let tasks = Tasks::new(store);
-    let handle = tasks
-        .start(Start::new(Some("ann".into()), OP, TaskKind::Explain, "Explain"))
-        .unwrap();
-    let receipt = Plain(handle);
     let (scripted, entry) = account("claude", vec![capability("explain", false)]);
     let route = routes::claude(
         entry,
@@ -53,7 +44,7 @@ async fn a_plan_route_answers_a_plain_explain_as_one_item() {
     assert_eq!(route.models("ann")[0].id, "haiku");
     let earlier = "The sky was clear at noon.";
     let result = route
-        .run("ann", study(None, &[earlier, PASSAGE]), &receipt)
+        .run("ann", study(None, &[earlier, PASSAGE]), &Plain)
         .await
         .unwrap();
     assert_eq!(
@@ -72,7 +63,7 @@ async fn a_plan_route_answers_a_plain_explain_as_one_item() {
         [format!("{earlier}\n\n{PASSAGE}")],
         "one explanation of every passage"
     );
-    drop(route.run("ann", study(Some("plot"), &[PASSAGE]), &receipt).await);
+    drop(route.run("ann", study(Some("plot"), &[PASSAGE]), &Plain).await);
     let seen = scripted.seen.lock().unwrap().clone();
     assert_eq!(
         (seen.len(), seen[1].passages.as_slice()),
@@ -80,11 +71,7 @@ async fn a_plan_route_answers_a_plain_explain_as_one_item() {
         "any other set goes to the program as it was asked"
     );
     let plain = route
-        .run(
-            "ann",
-            TaskRequest::new("ann", "explain", vec![PASSAGE.into()]),
-            &receipt,
-        )
+        .run("ann", TaskRequest::new("ann", "explain", vec![PASSAGE.into()]), &Plain)
         .await
         .unwrap();
     assert!(

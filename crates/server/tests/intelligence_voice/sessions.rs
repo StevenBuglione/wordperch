@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use wordperch_harness_api::{Conversation, Problem};
-use wordperch_intelligence::Intelligence;
 use wordperch_intelligence::voice::session::Limits;
 use wordperch_intelligence::voice::{Incoming, Outgoing, trial};
+use wordperch_providers::Providers;
 use wordperch_testkit::voice::{KEY, VoiceServer};
 use wordperch_voice_api::checks::{LONG, WORDS, speech};
 use wordperch_voice_api::{Connect as _, Service};
@@ -212,7 +212,7 @@ async fn a_refused_key_or_address_starts_nothing_and_shows_no_secret() {
             ..Service::default()
         };
         assert!(
-            Intelligence::connect(&service, None, &format().await).is_err(),
+            Providers::connect(&service, None, &format().await).is_err(),
             "{address}"
         );
     }
@@ -239,7 +239,7 @@ async fn one_provider_offers_several_agents_and_each_talk_reaches_the_one_picked
     let server = VoiceServer::start("/talk", None, Arc::new(make)).await.unwrap();
     let host = host(&world.store, world.folder());
     install(&host, &server).await;
-    let agents: Vec<_> = host.voices().into_iter().map(Intelligence::plugged).collect();
+    let agents: Vec<_> = host.voices().into_iter().map(Providers::plugged).collect();
     let told: Vec<_> = agents
         .iter()
         .map(|agent| (agent.about().name.as_str(), agent.about().supplier.as_deref()))
@@ -266,7 +266,7 @@ async fn turning_a_plugin_off_ends_its_talk() {
     let server = VoiceServer::start("/talk", None, Arc::new(make)).await.unwrap();
     let host = host(&world.store, world.folder());
     install(&host, &server).await;
-    let agent = Intelligence::plugged(host.voices().pop().unwrap());
+    let agent = Providers::plugged(host.voices().pop().unwrap());
     assert_eq!(agent.abilities().actions, Vec::<String>::new());
     let mut device = world.talk_with(Arc::clone(&agent), "ann", Limits::default(), true);
     assert_eq!(device.json().await["type"], "connected");

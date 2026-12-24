@@ -8,14 +8,12 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rusqlite::Connection;
-use wordperch_intelligence::gate::{Outcome, Receipt, Usage};
-use wordperch_intelligence::tasks::model::TaskKind;
-use wordperch_intelligence::tasks::store::{Handle, Start, Tasks};
 use wordperch_providers::readers::ReaderProviders;
 use wordperch_providers::{
     AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Draft, Failure, Problem, SignIn,
     Surface, TaskRequest, TaskResult,
 };
+use wordperch_providers_api::gate::{Outcome, Receipt, Usage};
 use wordperch_store::Error;
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 
@@ -170,15 +168,13 @@ fn scripted(act: Act, usage: Option<Usage>) -> (Arc<Scripted>, ReaderProviders) 
 }
 
 struct Recorded {
-    handle: Arc<Handle>,
     refuse: bool,
     log: Mutex<Vec<String>>,
 }
 
 impl Recorded {
-    fn new(handle: Arc<Handle>) -> Self {
+    fn new() -> Self {
         Self {
-            handle,
             refuse: false,
             log: Mutex::default(),
         }
@@ -188,7 +184,7 @@ impl Recorded {
     }
 }
 
-impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for Recorded {
+impl Receipt<wordperch_store::Sqlite> for Recorded {
     fn sending(&self) -> std::pin::Pin<Box<dyn Future<Output = wordperch_store::Result<()>> + Send + '_>> {
         Box::pin(async {
             if self.refuse {
@@ -215,21 +211,6 @@ impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for 
         };
         self.log.lock().unwrap().push(name.into());
     }
-    fn task(&self) -> &Arc<Handle> {
-        &self.handle
-    }
-}
-
-fn handle() -> (tempfile::TempDir, Arc<Handle>) {
-    let (dir, store) = store();
-    let tasks = Tasks::new(store);
-    let start = Start::new(
-        Some("ann".into()),
-        "11111111-2222-4333-8444-555555555555",
-        TaskKind::Ask,
-        "Explain",
-    );
-    (dir, tasks.start(start).unwrap())
 }
 
 fn request(task: &str) -> TaskRequest {
@@ -252,38 +233,37 @@ fn explanation(evidence: &str) -> Draft {
 
 #[tokio::test]
 async fn a_task_settles_its_receipt_as_it_ended() {
-    let (_dir, handle) = handle();
     let (_, readers) = scripted(Act::Answer(explanation("keel bell rang twice")), None);
-    let receipt = Recorded::new(Arc::clone(&handle));
+    let receipt = Recorded::new();
     let done = readers.run("ann", request("explain"), &receipt).await.unwrap();
     assert_eq!(done.usage.cost, Some(7));
     assert_eq!(receipt.log(), ["sending", "finished"]);
     let (_, readers) = scripted(Act::Answer(explanation("not in the book")), None);
-    let receipt = Recorded::new(Arc::clone(&handle));
+    let receipt = Recorded::new();
     assert_eq!(
         code(readers.run("ann", request("explain"), &receipt).await),
         "openrouter_failed"
     );
     assert_eq!(receipt.log(), ["sending", "rejected"]);
     let (_, readers) = scripted(Act::Fail(Problem::Quota), None);
-    let receipt = Recorded::new(Arc::clone(&handle));
+    let receipt = Recorded::new();
     assert_eq!(
         code(readers.run("ann", request("explain"), &receipt).await),
         "openrouter_quota"
     );
     assert_eq!(receipt.log(), ["sending", "refused"]);
     let (_, readers) = scripted(Act::NamedThenFail(Problem::Failed), Some(usage(3)));
-    let receipt = Recorded::new(Arc::clone(&handle));
+    let receipt = Recorded::new();
     assert_eq!(
         code(readers.run("ann", request("explain"), &receipt).await),
         "openrouter_failed"
     );
     assert_eq!(receipt.log(), ["sending", "reference gen-1", "reconciled"]);
     let (_, readers) = scripted(Act::NamedThenFail(Problem::Failed), None);
-    let receipt = Recorded::new(Arc::clone(&handle));
+    let receipt = Recorded::new();
     readers.run("ann", request("explain"), &receipt).await.unwrap_err();
     assert_eq!(receipt.log(), ["sending", "reference gen-1", "unknown"]);
-    let mut receipt = Recorded::new(handle);
+    let mut receipt = Recorded::new();
     receipt.refuse = true;
     assert_eq!(
         code(readers.run("ann", request("explain"), &receipt).await),
@@ -320,7 +300,6 @@ impl tracing::Subscriber for Warnings {
 
 #[tokio::test]
 async fn a_question_refused_over_the_programs_image_is_logged_once_and_named_in_telemetry() {
-    let (_dir, handle) = handle();
     let untrusted = "The image was built from a recipe this server no longer trusts";
     let warnings = Warnings::default();
     let _listening = tracing::subscriber::set_default(warnings.clone());
@@ -330,7 +309,7 @@ async fn a_question_refused_over_the_programs_image_is_logged_once_and_named_in_
         ("is signed out", "signed_out"),
     ] {
         let (_, readers) = scripted(Act::Refuse(detail), None);
-        let receipt = Recorded::new(Arc::clone(&handle));
+        let receipt = Recorded::new();
         let trace = wordperch_signals::Trace::fresh();
         let asked = trace
             .clone()
@@ -354,9 +333,8 @@ async fn a_question_refused_over_the_programs_image_is_logged_once_and_named_in_
 
 #[tokio::test]
 async fn only_permitted_tasks_run_and_prechecks_and_reasons_apply() {
-    let (_dir, handle) = handle();
     let (_, readers) = scripted(Act::Fail(Problem::Quota), None);
-    let receipt = Recorded::new(Arc::clone(&handle));
+    let receipt = Recorded::new();
     assert_eq!(
         code(readers.run("ann", request("quiz"), &receipt).await),
         "intelligence_conflict"
@@ -394,10 +372,9 @@ async fn only_permitted_tasks_run_and_prechecks_and_reasons_apply() {
 
 #[tokio::test]
 async fn one_task_per_reader_and_stop_ends_it() {
-    let (_dir, handle) = handle();
     let (_, readers) = scripted(Act::Hang, None);
     let readers = Arc::new(readers.waiting_at_most(Duration::from_millis(500)));
-    let receipt = Arc::new(Recorded::new(Arc::clone(&handle)));
+    let receipt = Arc::new(Recorded::new());
     let running = {
         let (readers, receipt) = (Arc::clone(&readers), Arc::clone(&receipt));
         tokio::spawn(async move { code(readers.run("ann", request("explain"), &*receipt).await) })
@@ -409,7 +386,7 @@ async fn one_task_per_reader_and_stop_ends_it() {
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
     assert!(readers.busy("ann"));
-    let other = Recorded::new(Arc::clone(&handle));
+    let other = Recorded::new();
     assert_eq!(
         code(readers.run("ann", request("explain"), &other).await),
         "openrouter_busy"
@@ -420,7 +397,7 @@ async fn one_task_per_reader_and_stop_ends_it() {
         "a turn that waited in vain sends nothing"
     );
 
-    let next = Arc::new(Recorded::new(handle));
+    let next = Arc::new(Recorded::new());
     let waiting = {
         let (readers, next) = (Arc::clone(&readers), Arc::clone(&next));
         tokio::spawn(async move { code(readers.run("ann", request("explain"), &*next).await) })
@@ -442,10 +419,9 @@ async fn one_task_per_reader_and_stop_ends_it() {
 
 #[tokio::test]
 async fn an_account_the_provider_refused_asks_to_be_connected_again() {
-    let (_dir, handle) = handle();
     let (_, readers) = scripted(Act::Fail(Problem::SignedOut), None);
     assert_eq!(readers.status("ann").await.unwrap(), AccountStatus::Connected);
-    let receipt = Recorded::new(handle);
+    let receipt = Recorded::new();
     assert_eq!(
         code(readers.run("ann", request("explain"), &receipt).await),
         "openrouter_signed_out"
@@ -463,10 +439,9 @@ async fn an_account_the_provider_refused_asks_to_be_connected_again() {
 #[tokio::test]
 async fn a_refused_sign_in_is_still_known_after_a_restart() {
     let (_dir, store) = store();
-    let (_folder, handle) = handle();
     let started = |act| scripted(act, None).1.remembering(&store);
     let before = started(Act::Fail(Problem::SignedOut));
-    code(before.run("ann", request("explain"), &Recorded::new(handle)).await);
+    code(before.run("ann", request("explain"), &Recorded::new()).await);
     let after = started(Act::Fail(Problem::Failed));
     assert_eq!(after.status("ann").await.unwrap(), AccountStatus::SignedOut);
     assert_eq!(after.status("bob").await.unwrap(), AccountStatus::Connected);
