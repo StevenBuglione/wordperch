@@ -61,8 +61,10 @@ void main() {
       screen: const Size(402, 700),
       state: 'standard',
       (tour) async {
-        await tour.tap('Search');
-        PageMeasure(tester).position!.jumpTo(200);
+        await tour.visit(['search', 'river']);
+        final position = PageMeasure(tester).position!;
+        expect(position.maxScrollExtent, greaterThan(100));
+        position.jumpTo(100);
         await tour.settle();
         final field = find.byType(TextField).hitTestable();
         expect(tester.getRect(field).top, lessThan(80));
