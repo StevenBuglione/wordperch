@@ -27,6 +27,26 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+fn reader_with_a_place(db: &Connection, edition: &str, href: &str) -> Outcome<()> {
+    db.execute(
+        "INSERT INTO library_connection(id,generation,base_url) VALUES('c1',1,'https://fixture.example')",
+        [],
+    )?;
+    db.execute(
+        "INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('ann','c1',5,'ann',x'00',1)",
+        [],
+    )?;
+    db.execute(
+        "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at) VALUES('ann',?,?,1,3,7)",
+        [edition, href],
+    )?;
+    db.execute(
+        "INSERT INTO confirmed_reading_range VALUES('ann',?,?,0,2)",
+        [edition, href],
+    )?;
+    Ok(())
+}
+
 impl Prepared {
     pub(in crate::api) fn earlier(name: &str) -> Outcome<Self> {
         use sha2::Digest as _;
@@ -52,6 +72,9 @@ impl Prepared {
             metadata: &read.metadata,
         };
         let edition = prepared::store(&db, "edition", "book", &digest, kind.text_version(), &contents)?;
+        if let Some(href) = read.sections.last().map(|section| section.href.clone()) {
+            reader_with_a_place(&db, &edition, &href)?;
+        }
         Ok(Self {
             server: Arc::new(server),
             db,
@@ -93,7 +116,9 @@ impl Prepared {
 async fn a_book_prepared_earlier_gains_names_and_nothing_stored_changes() {
     let book = Prepared::earlier("harbour-nav.epub").unwrap();
     let before = book.everything().unwrap();
-    assert!(before.iter().any(|row| row.starts_with("reading_resource ")));
+    for table in ["reading_resource ", "reading_checkpoint ", "confirmed_reading_range "] {
+        assert!(before.iter().any(|row| row.starts_with(table)), "{table}");
+    }
     let read = of_edition(&book.server, &book.edition).await.unwrap();
     assert_eq!(read.entries().len(), 9);
     assert_eq!(book.everything().unwrap(), before);
