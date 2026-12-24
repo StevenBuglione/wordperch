@@ -107,7 +107,7 @@ class CapturedGlassLayer extends Layer {
   ui.Picture? _picture;
   ui.Image? _behind;
   Rect _area = Rect.zero;
-  List<Object> _seen = const [];
+  List<Object> _seen = const [], _placed = const [];
   static bool _capturing = false;
 
   late GlassLook look;
@@ -132,10 +132,14 @@ class CapturedGlassLayer extends Layer {
     return chain.reversed.toList();
   }
 
-  void _draw() {
+  void _clear() {
     _picture?.dispose();
     _picture = null;
-    if (shapes.isEmpty) return;
+    _placed = const [];
+  }
+
+  void _draw() {
+    if (shapes.isEmpty) return _clear();
     final chain = _above;
     final toCanvas = Matrix4.identity();
     for (var i = 0; i < chain.length; i++) {
@@ -146,7 +150,7 @@ class CapturedGlassLayer extends Layer {
     }
     final values = toCanvas.storage;
     final scale = math.sqrt(values[0] * values[0] + values[1] * values[1]);
-    if (scale <= 0 || !scale.isFinite) return;
+    if (scale <= 0 || !scale.isFinite) return _clear();
 
     final around = shapes
         .skip(1)
@@ -154,9 +158,20 @@ class CapturedGlassLayer extends Layer {
         .shift(origin);
     final drawn = _whole(toCanvas, look.reach(around));
     final read = _whole(toCanvas, around.inflate(look.softness + 2));
-    if (drawn.isEmpty || read.isEmpty) return;
+    if (drawn.isEmpty || read.isEmpty) return _clear();
 
     final image = _current(chain, read);
+    final placed = <Object>[
+      image,
+      toCanvas,
+      identityHashCode(look),
+      origin,
+      drawn,
+      for (final shape in shapes) ...[shape.box, shape.radius, shape.presence],
+    ];
+    if (_picture != null && listEquals(placed, _placed)) return;
+    _clear();
+    _placed = placed;
 
     _describe(toCanvas, scale, read);
     _shader.setImageSampler(0, image, filterQuality: ui.FilterQuality.low);

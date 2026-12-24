@@ -77,6 +77,7 @@ class WebGlassPage extends StatefulWidget {
     this.speed = 0,
     this.nudges = 0,
     this.network = false,
+    this.pulse = false,
     super.key,
   });
 
@@ -85,7 +86,7 @@ class WebGlassPage extends StatefulWidget {
   final bool pale, menu;
   final double start, speed;
   final int nudges;
-  final bool network;
+  final bool network, pulse;
 
   @override
   State<WebGlassPage> createState() => _WebGlassPageState();
@@ -96,14 +97,19 @@ class _WebGlassPageState extends State<WebGlassPage>
   late final scroll = ScrollController(initialScrollOffset: widget.start);
   late final Ticker ticker = createTicker(_move);
   int _nudged = 0;
+  final _beat = ValueNotifier(0);
 
   @override
   void initState() {
     super.initState();
-    if (widget.speed > 0 || widget.nudges > 0) ticker.start();
+    if (widget.speed > 0 || widget.nudges > 0 || widget.pulse) ticker.start();
   }
 
   void _move(Duration time) {
+    if (widget.pulse) {
+      _beat.value = time.inMilliseconds;
+      return;
+    }
     if (!scroll.hasClients) return;
     if (widget.speed <= 0) {
       if (++_nudged >= widget.nudges) ticker.stop();
@@ -119,6 +125,7 @@ class _WebGlassPageState extends State<WebGlassPage>
   @override
   void dispose() {
     ticker.dispose();
+    _beat.dispose();
     scroll.dispose();
     super.dispose();
   }
@@ -217,6 +224,16 @@ class _WebGlassPageState extends State<WebGlassPage>
                   ),
                 ],
               ),
+              if (widget.pulse)
+                Positioned(
+                  left: 180,
+                  top: 400,
+                  width: 40,
+                  height: 40,
+                  child: RepaintBoundary(
+                    child: CustomPaint(painter: _Pulse(_beat)),
+                  ),
+                ),
             ],
           );
         },
@@ -265,4 +282,18 @@ class _WebGlassPageState extends State<WebGlassPage>
       ),
     ],
   );
+}
+
+class _Pulse extends CustomPainter {
+  _Pulse(this.beat) : super(repaint: beat);
+  final ValueNotifier<int> beat;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRect(
+    Offset.zero & size,
+    Paint()..color = Color.fromRGBO(255, beat.value % 256, 0, 1),
+  );
+
+  @override
+  bool shouldRepaint(_Pulse old) => old.beat != beat;
 }

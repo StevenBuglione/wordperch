@@ -8,10 +8,13 @@ from io import BytesIO
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import subprocess
+import time
 from pathlib import Path
 from random import Random
 from threading import Thread
 from urllib.parse import urlsplit, parse_qs, urlencode
+from xml.etree import ElementTree
 
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
@@ -124,6 +127,34 @@ def launch(pw, name, uncapped):
     return pw.webkit.launch()
 
 
+def quiet(limit, patience=300):
+    until = time.time() + patience
+    while os.getloadavg()[0] > limit and time.time() < until:
+        time.sleep(5)
+    return round(os.getloadavg()[0], 1)
+
+
+def memory():
+    parents, sizes = {}, {}
+    for entry in Path("/proc").iterdir():
+        if entry.name.isdigit():
+            try:
+                fields = (entry / "stat").read_text().rsplit(")", 1)[1].split()
+                parents[int(entry.name)] = int(fields[1])
+                sizes[int(entry.name)] = int(fields[21]) * 4096
+            except OSError:
+                pass
+    family = {os.getpid()}
+    while more := {pid for pid, up in parents.items() if up in family} - family:
+        family |= more
+    report = subprocess.run(["nvidia-smi", "-q", "-x"], capture_output=True, text=True).stdout
+    card = 0
+    for item in ElementTree.fromstring(report).iter("process_info"):
+        if int(item.findtext("pid")) in family:
+            card += int(item.findtext("used_memory").split()[0])
+    return {"ramMB": round(sum(sizes.get(pid, 0) for pid in family) / 1e6), "gpuMB": card}
+
+
 def visit(browser, port, size, ratio, ask, shot=None, wait=None):
     context = browser.new_context(viewport={"width": size[0], "height": size[1]}, device_scale_factor=ratio)
     context.add_init_script(HOOKS)
@@ -141,6 +172,7 @@ def visit(browser, port, size, ratio, ask, shot=None, wait=None):
             out = {"shot": shot}
         else:
             before = None
+            samples = []
             until = int(ask.get("warm", 2)) + int(ask.get("long", 6)) + 25
             for _ in range(until * 4):
                 if before is None and any("LABSTART" in x for x in lines):
@@ -149,7 +181,10 @@ def visit(browser, port, size, ratio, ask, shot=None, wait=None):
                 if found:
                     out = json.loads(found[-1][4:])
                     break
+                if "watch" in ask and _ % 40 == 20:
+                    samples.append(memory())
                 page.wait_for_timeout(250)
+            out["memory"] = samples
         out["card"] = page.evaluate(CARD)
         out["engine"] = page.evaluate("performance.getEntriesByType('resource').map(r => r.name.split('/').pop()).filter(n => /^(skwasm|canvaskit).*wasm/.test(n)).join()")
         out["isolated"] = page.evaluate("crossOriginIsolated")
@@ -177,6 +212,7 @@ if __name__ == "__main__":
     ask.add_argument("--size", default="402x874x3")
     ask.add_argument("--isolated", action="store_true")
     ask.add_argument("--uncapped", action="store_true")
+    ask.add_argument("--quiet", type=float, default=12)
     ask.add_argument("--shots")
     ask.add_argument("query", nargs="+", help="for example route=capture&speed=2500")
     a = ask.parse_args()
@@ -186,7 +222,8 @@ if __name__ == "__main__":
         browser = launch(pw, a.browser, a.uncapped)
         for query in a.query:
             values = {k: v[0] for k, v in parse_qs(query, keep_blank_values=True).items()}
+            load = quiet(a.quiet)
             shot = f"{a.shots}/{a.browser}-{query.replace('&', '_').replace('=', '-')}.png" if a.shots else None
-            print(json.dumps({"browser": a.browser, "query": query, "size": a.size,
+            print(json.dumps({"browser": a.browser, "query": query, "size": a.size, "load": load,
                               **visit(browser, port, (wide, tall), ratio, values, shot)}), flush=True)
         browser.close()

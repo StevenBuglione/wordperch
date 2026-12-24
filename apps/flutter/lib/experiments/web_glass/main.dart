@@ -30,12 +30,13 @@ Future<void> main() async {
             speed: speed,
             nudges: int.parse(ask['nudges'] ?? '0'),
             network: ask['jpeg'] == '1',
+            pulse: ask['pulse'] == '1',
           ),
         ),
       ),
     ),
   );
-  if (speed <= 0) return;
+  if (speed <= 0 && ask['pulse'] != '1') return;
   final build = <double>[], raster = <double>[], ends = <int>[];
   SchedulerBinding.instance.addTimingsCallback((timings) {
     for (final time in timings) {
@@ -68,21 +69,6 @@ Future<void> main() async {
 
   final frames = build.length;
   debugPrint(
-    'LAB ${jsonEncode({
-      'route': route.name,
-      'wasm': kIsWasm,
-      'frames': frames,
-      'fps': frames / seconds,
-      'build50': at(build, .5),
-      'build95': at(build, .95),
-      'raster50': at(raster, .5),
-      'raster95': at(raster, .95),
-      'gap50': at(gaps, .5),
-      'gap95': at(gaps, .95),
-      'gap99': at(gaps, .99),
-      'capturesPerFrame': frames == 0 ? 0 : CaptureGlass.captures / frames,
-      'captureMsPerFrame': frames == 0 ? 0 : CaptureGlass.spent.elapsedMicroseconds / 1000 / frames,
-      'megapixelsPerFrame': frames == 0 ? 0 : CaptureGlass.capturedPixels / 1e6 / frames,
-    })}',
+    'LAB ${jsonEncode({'route': route.name, 'wasm': kIsWasm, 'frames': frames, 'fps': frames / seconds, 'build50': at(build, .5), 'build95': at(build, .95), 'raster50': at(raster, .5), 'raster95': at(raster, .95), 'gap50': at(gaps, .5), 'gap95': at(gaps, .95), 'gap99': at(gaps, .99), 'capturesPerFrame': frames == 0 ? 0 : CaptureGlass.captures / frames, 'captureMsPerFrame': frames == 0 ? 0 : CaptureGlass.spent.elapsedMicroseconds / 1000 / frames, 'megapixelsPerFrame': frames == 0 ? 0 : CaptureGlass.capturedPixels / 1e6 / frames})}',
   );
 }
