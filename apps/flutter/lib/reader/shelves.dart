@@ -337,11 +337,7 @@ class _BookShelf extends State<BookShelf> {
         final selected = widget.seriesBook == book.id;
         final child = Stack(
           children: [
-            BookCover(widget.session, book, height),
-            if (selected)
-              const Positioned.fill(
-                child: ColoredBox(color: Color(0x59000000)),
-              ),
+            BookCover(widget.session, book, height, dimmed: selected),
             Positioned(
               left: 6,
               bottom: 6,
@@ -356,17 +352,21 @@ class _BookShelf extends State<BookShelf> {
             ),
           ],
         );
-        return Semantics(
-          selected: selected,
-          child: selected
-              ? child
-              : CoverPress(
-                  widget.session,
-                  book,
-                  book.title,
-                  () => widget.open(book),
-                  child,
-                ),
+        return Align(
+          alignment: AlignmentDirectional.topStart,
+          widthFactor: 1,
+          child: Semantics(
+            selected: selected,
+            child: selected
+                ? child
+                : CoverPress(
+                    widget.session,
+                    book,
+                    book.title,
+                    () => widget.open(book),
+                    child,
+                  ),
+          ),
         );
       }
       return CoverPress(
