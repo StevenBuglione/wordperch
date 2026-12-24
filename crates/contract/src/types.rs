@@ -218,6 +218,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_ma_to_pu(registry);
     register_re_to_sa(registry);
     register_se_to_sp(registry);
+    books::register_words(registry);
     editions::register(registry);
     folders::register(registry);
     note_pages::register(registry);
@@ -229,7 +230,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     admin::register_access(registry);
     voice::agents::register(registry);
     register_sr_to_vo(registry);
-    register_wo_to_xr(registry);
+    register_wo(registry);
 }
 
 fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
@@ -583,19 +584,8 @@ fn register_sr_to_vo(registry: &mut crate::wire::Registry) {
     registry.include::<VoiceAvailability>();
 }
 
-fn register_wo_to_xr(registry: &mut crate::wire::Registry) {
-    registry.include::<WordLocation>();
-    registry.include::<WordLookup>();
-    registry.include::<WordMoment>();
-    registry.include::<WordRequest>();
+fn register_wo(registry: &mut crate::wire::Registry) {
     registry.include::<WorkMatches>();
     registry.include::<WorkPair>();
     registry.include::<WorkSplit>();
-    registry.include::<XrayDescription>();
-    registry.include::<XrayEntry>();
-    registry.include::<XrayIndex>();
-    registry.include::<XrayLink>();
-    registry.include::<XrayMoment>();
-    registry.include::<XrayOffer>();
-    registry.include::<XrayPerson>();
 }
