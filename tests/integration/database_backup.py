@@ -32,8 +32,9 @@ VOLATILE = {"admin_session", "bootstrap_challenge", "library_replacement_review"
             "ai_operation", "ai_card_action", "ai_card_review", "metadata_schedule", "metadata_job", "server_job",
             "study_prompt_job", "server_alert", "server_release", "session_device", "admin_account",
             "admin_trusted_device", "admin_session_device", "admin_approval"}
-# What a restore adds: no backup holds the storage's address and keys, so the Backups page offers to set copying up again.
-NOTED = {"server_setting": [repr(("backups.storage_lost", "yes"))]}
+# What a restore adds: the plugins the backup used are checked at the next start, and copying backups isn't set up any
+# more, since no backup holds the storage's address and keys.
+NOTED = {"server_setting": [repr(("backups.storage_lost", "yes")), repr(("plugins.restored", "yes"))]}
 
 
 def expected_after_restore(table: str, live: list[str]) -> list[str]:
