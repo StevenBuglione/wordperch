@@ -88,12 +88,12 @@ def refused(machine, wp, build, version, jars):
     assert wp.status()["release"]["build"] == build
 
 
-def opens_book(machine, wp):
+def opens_book(machine, wp, jar="bob"):
     deadline = time.monotonic() + 120
-    while not (books := done(machine, "bob", "GET", "books")["books"]):
+    while not (books := done(machine, jar, "GET", "books")["books"]):
         assert time.monotonic() < deadline, "the server never found the book"
         time.sleep(2)
-    return "editions/" + done(machine, "bob", "POST", f"books/{books[0]['id']}/prepare", {})["editionId"]
+    return "editions/" + done(machine, jar, "POST", f"books/{books[0]['id']}/prepare", {})["editionId"]
 
 
 def reads(machine, wp, edition):
