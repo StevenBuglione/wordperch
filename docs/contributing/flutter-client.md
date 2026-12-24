@@ -707,6 +707,7 @@ Practice uses a temporary list. Again puts a prompt at the end. Only the separat
 
 - `lib/reader/application.dart` scopes presentation state to a session. The browser keeps the owner cookie separate. A reader’s permissions determine available tabs.
 - `lib/reader/workspace.dart` and `library_session.dart` hold the active destinations and scoped image cache. Discovery ignores unread recommendations when choosing a resume hero.
+- `reading_session.dart` holds what a page shows. `reading_opening.dart` opens a book at the right place, `reading_chapters.dart` keeps its chapters and which are completed, `chapters_near.dart` fetches a chapter's neighbours and styles, and `saved_reading.dart` saves the place.
 - `reading_session.dart`, `page_layout.dart` and `lib/data/reading_journal.dart` separate layout, explicit playback, UTF-16 anchors, minimum reading time and serialized writes. A conflicting save asks which location to keep.
 - `annotation_editor.dart` shares `ManuscriptView` with Studio. The server annotation API stores text. Screen readers use a native multiline field for this text. Keep the simulated rich documents confined to the archived Playground.
 - `notebook_index.dart` keeps a reader-scoped index of cursor pages, including older results when searching. `note_browser.dart` presents filters. Wide screens keep the preview beside the list. The editor can hide its sidebar. Narrow screens show one selected note and return to the filtered list. The TV can send a passage to the signed-in reader’s drafts.
