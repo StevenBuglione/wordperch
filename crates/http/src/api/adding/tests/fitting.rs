@@ -32,6 +32,12 @@ impl Home {
         notes["notes"].as_array().unwrap().len()
     }
 
+    async fn open_reader(&self, edition: &str) -> Value {
+        let page = format!("editions/{edition}/markup?href=one.xhtml");
+        self.get(&self.bea, &page).await;
+        self.get(&self.bea, &format!("editions/{edition}/progress")).await
+    }
+
     async fn news(&self, who: &str) -> String {
         self.get(who, "me/inbox").await.to_string()
     }
@@ -179,6 +185,12 @@ async fn joining_an_edition_and_undoing_it_keep_notes_and_both_names() {
     let own = text(&item["book"], "id").to_owned();
     home.reads(&own).await;
     assert_eq!(home.quotes(&home.bea, &own).await, 1);
+    let prepared = home
+        .ask(&home.bea, "POST", &format!("books/{own}/prepare"), json!({}))
+        .await;
+    let edition = text(&prepared.body, "editionId").to_owned();
+    let place = home.open_reader(&edition).await;
+    assert!(place.to_string().contains("40"), "{place}");
     let shared = home
         .add(
             &home.ada,
@@ -202,7 +214,10 @@ async fn joining_an_edition_and_undoing_it_keep_notes_and_both_names() {
         assert_eq!(home.quotes(&home.ada, name).await, 0, "{name}");
     }
 
+    assert_eq!(home.open_reader(&edition).await, place, "an open reader goes on");
+
     let back = home.undo(&home.bea, &item).await;
+    assert_eq!(home.open_reader(&edition).await, place);
     assert_eq!(back.body["book"]["id"], own, "{}", back.body);
     assert_eq!(home.quotes(&home.bea, &own).await, 1);
     assert_eq!(home.get(&home.bea, &format!("books/{own}")).await["id"], own);
