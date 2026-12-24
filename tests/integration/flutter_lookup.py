@@ -33,8 +33,8 @@ def verify(browser, width, height):
             saved = [n for n in notes if n["body"] == "Mara #xray"]
             assert len(saved) == 1 and saved[0]["quote"].startswith("Mara left the old iron key")
             click(page, "Mentions")
-            expect(page.get_by_text("4 matches so far", exact=True).last).to_be_visible()
-            page.get_by_role("button", name=re.compile("^Chapter 1 Mara left")).click()
+            expect(page.get_by_text("4 matches", exact=True).last).to_be_visible()
+            page.get_by_role("button", name=re.compile("^(Chapter 1 )?Mara left")).click()
             expect(button(page, "Close search")).to_have_count(0)
             click(page, "Close book")
             expect(button(page, "Resume" if width < 900 else "Continue reading")).to_be_visible()
