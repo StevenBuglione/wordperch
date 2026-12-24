@@ -86,6 +86,38 @@ void main() {
         await tester.pump(FreshScope.pause);
         await tour.settle();
         expect(find.text('Lantern.epub'), findsOneWidget);
+
+        Future<int> whileAway(Future<void> Function() leave) async {
+          await leave();
+          final before = asked;
+          await tester.pump(FreshScope.pause * 4);
+          await tour.settle();
+          return asked - before;
+        }
+
+        void turn(List<AppLifecycleState> states) =>
+            states.forEach(tester.binding.handleAppLifecycleStateChanged);
+        expect(
+          await whileAway(() async {
+            turn(const [AppLifecycleState.inactive, AppLifecycleState.hidden]);
+          }),
+          0,
+          reason: 'an app in the background asks for nothing',
+        );
+        turn(const [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+        await tour.settle();
+        final open = asked;
+        await tester.pump(FreshScope.pause);
+        await tour.settle();
+        expect(asked, greaterThan(open), reason: 'back in view it goes on');
+        await tour.tap('Close inbox');
+        expect(await whileAway(() async {}), 0, reason: 'closed again');
+        await tour.tap('Review inbox');
+        expect(
+          await whileAway(() => tour.tap('Back')),
+          0,
+          reason: 'a page that is closed asks for nothing',
+        );
       },
     );
   });
