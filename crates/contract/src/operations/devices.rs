@@ -1,4 +1,6 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "listDisplays",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[
@@ -44,7 +46,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "revokeDisplay",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -78,7 +80,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getDevicesIdNow",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,
@@ -114,7 +116,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "postDevicesIdCommands",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[Parameter {
                 name: "id",
                 location: Location::Path,

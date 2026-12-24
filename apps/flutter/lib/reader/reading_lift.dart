@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
 import '../kit.dart';
+import '../ui/faded_picture.dart';
 import 'player_motion.dart';
 import 'reading_spot.dart';
 
@@ -118,9 +119,11 @@ class _ReadingLift extends State<ReadingLift>
             );
           }
           final start = origin;
-          final viewport = MediaQuery.of(Navigator.of(context).context);
-          final screen = viewport.size;
-          final frame = DockOpening.lift(start, screen, up);
+          final frame = DockOpening.lift(
+            start,
+            MediaQuery.sizeOf(Navigator.of(context).context),
+            up,
+          );
           return SizedBox(
             height: start.height,
             child: Stack(
@@ -132,25 +135,10 @@ class _ReadingLift extends State<ReadingLift>
                   width: frame.width,
                   height: frame.height,
                   child: IgnorePointer(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(_corner(frame)),
-                      child: OverflowBox(
-                        alignment: Alignment.topCenter,
-                        minWidth: screen.width,
-                        maxWidth: screen.width,
-                        minHeight: screen.height,
-                        maxHeight: screen.height,
-                        child: Transform.translate(
-                          offset: Offset(
-                            0,
-                            _inset(widget.spot, frame, viewport),
-                          ),
-                          child: MediaQuery(
-                            data: viewport,
-                            child: widget.preview,
-                          ),
-                        ),
-                      ),
+                    child: ReadingGlimpse(
+                      widget.spot,
+                      widget.preview,
+                      frame: frame,
                     ),
                   ),
                 ),
@@ -161,6 +149,46 @@ class _ReadingLift extends State<ReadingLift>
       ),
     ),
   );
+}
+
+class ReadingGlimpse extends StatelessWidget {
+  const ReadingGlimpse(
+    this.spot,
+    this.preview, {
+    required this.frame,
+    this.corner,
+    this.shown = 1,
+    this.glass = 1,
+    super.key,
+  });
+  final double shown, glass;
+  final ReadingSpot spot;
+  final Widget preview;
+  final Rect frame;
+  final double? corner;
+
+  @override
+  Widget build(BuildContext context) {
+    final viewport = MediaQuery.of(Navigator.of(context).context);
+    final screen = viewport.size;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(corner ?? _corner(frame)),
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        minWidth: screen.width,
+        maxWidth: screen.width,
+        minHeight: screen.height,
+        maxHeight: screen.height,
+        child: Transform.translate(
+          offset: Offset(0, _inset(spot, frame, viewport)),
+          child: MediaQuery(
+            data: viewport,
+            child: FadedPicture(shown, child: GlassFade(glass, child: preview)),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 double _corner(Rect frame) =>

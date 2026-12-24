@@ -5,6 +5,7 @@ import '../data/reader_account.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
+import 'admin/common.dart' show dateAt;
 import 'components.dart';
 import 'devices/sign_in_notice.dart';
 import 'i18n/language.dart';
@@ -91,7 +92,9 @@ class Inbox extends StatelessWidget {
                     )
                   : const SizedBox(width: 10),
               title: Text(row.title),
-              subtitle: Text(row.body),
+              subtitle: Text(
+                row.security ? '${row.body}\n${dateAt(c, row.at)}' : row.body,
+              ),
               trailing: id != null ? const WpGlyph(Icons.chevron_right) : null,
               onTap: row.security
                   ? () => answerSecurityNotice(c, session, row)

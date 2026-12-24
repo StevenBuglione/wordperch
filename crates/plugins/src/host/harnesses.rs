@@ -59,6 +59,7 @@ fn supplied(package: &Package, reviewed: bool) -> Option<Supplied> {
         kept: data.kept.clone(),
         reader_pays: data.paid_by == Payer::Reader,
         lists_models: spec.is_some_and(|spec| spec.models.is_some()),
+        tool_result_bytes: spec.and_then(|spec| spec.tool_result_bytes),
         voice: talks.map(|spec| Voiced {
             voices: spec.voices.clone(),
             terminal: spec.terminal.clone(),

@@ -135,7 +135,8 @@ async fn a_task_runs_streams_and_ends_done() {
             | Event::Ping
             | Event::Thread(_)
             | Event::Message(_)
-            | Event::Space(_) => "other",
+            | Event::Space(_)
+            | Event::Notebook { .. } => "other",
         });
     }
     assert_eq!(kinds, ["step", "task", "text", "task"]);

@@ -11,7 +11,22 @@ import 'i18n/language.dart';
 import 'intelligence/departure.dart';
 import 'library_session.dart';
 
-Future<bool> _agreed(BuildContext context, {required bool everywhere}) async {
+Future<bool> _agreed(
+  BuildContext context, {
+  required bool everywhere,
+  required bool unfinished,
+}) async {
+  if (unfinished) {
+    final w = context.words;
+    return await ownerDecision(
+          context,
+          w.finishAccountLeave,
+          w.finishAccountLeaveNote,
+          w.settingsSignOut,
+          destructive: true,
+        ) ??
+        false;
+  }
   if (displayOf(context).mobile) {
     final w = context.words;
     return await ownerDecision(
@@ -38,7 +53,12 @@ Future<void> signOutReader(
   VoidCallback finish, {
   bool everywhere = false,
 }) async {
-  if (!await _agreed(context, everywhere: everywhere) || !context.mounted) {
+  final agreed = await _agreed(
+    context,
+    everywhere: everywhere,
+    unfinished: session.reader.finishAccount,
+  );
+  if (!agreed || !context.mounted) {
     return;
   }
   if (!await reviewOnExit(context, session, Departure.signOut) ||
@@ -62,6 +82,11 @@ Future<void> changeReaderServer(
   LibrarySession session,
   VoidCallback change,
 ) async {
+  if (session.reader.finishAccount &&
+          !await _agreed(context, everywhere: false, unfinished: true) ||
+      !context.mounted) {
+    return;
+  }
   if (!await reviewOnExit(context, session, Departure.server) ||
       !context.mounted) {
     return;

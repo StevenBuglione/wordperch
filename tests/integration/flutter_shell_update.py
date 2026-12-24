@@ -67,7 +67,7 @@ def verify(browser):
                             release["check_reader_response"](connection, name, asset, compressed=True)
 
             check_delivery()
-            _, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, cookie = wp.sign_in()
             name, value = cookie.split("=", 1)
             ctx = browser.new_context(viewport={"width": 1440, "height": 900}, storage_state={
                 "cookies": [], "origins": [{"origin": wp.origin, "localStorage": [

@@ -54,11 +54,7 @@ class ChapterSurface extends StatelessWidget {
         result.add(
           SizedBox(
             height: height,
-            child: _Picture(
-              reader,
-              f,
-              key: ValueKey((reader.href, f.path, f.at)),
-            ),
+            child: _Picture(reader, f, key: ValueKey((f.path, f.at))),
           ),
         );
       }
@@ -121,7 +117,7 @@ class _Footnotes extends StatelessWidget {
     final visual = layout.run(start, end);
     final painter = TextPainter(
       text: visual.span,
-      textDirection: TextDirection.ltr,
+      textDirection: layout.direction,
       textScaler: layout.scaler,
       textAlign: layout.alignment,
     )..layout(maxWidth: layout.size.width);

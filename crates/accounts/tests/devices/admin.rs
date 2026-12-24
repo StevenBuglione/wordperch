@@ -1,6 +1,7 @@
 use rusqlite::params;
 use wordperch_accounts::admin_trust::{
-    self, APPROVAL_SECONDS, ApprovalState, Decision, LOCKED_SECONDS, MAX_FAILURES, OPEN_SECONDS, Proof, REFUSED_SECONDS,
+    self, APPROVAL_SECONDS, ApprovalState, Decision, Ended, LOCKED_SECONDS, MAX_FAILURES, OPEN_SECONDS, Proof,
+    REFUSED_SECONDS,
 };
 use wordperch_accounts::devices::{self, Session};
 use wordperch_accounts::{Error, local, owner, reader};
@@ -33,6 +34,15 @@ pub(super) fn owner_signs_in(store: &Store, recovery: bool) -> String {
             unreachable!("claim failed: {other:?}")
         }
     }
+}
+
+fn nobody_administers(store: &Store) {
+    store
+        .write(|tx| {
+            tx.execute("DELETE FROM admin_account", [])?;
+            Ok::<_, Error>(())
+        })
+        .unwrap();
 }
 
 struct Home {
@@ -102,7 +112,7 @@ impl Home {
             .write(|tx| admin_trust::finish(tx, Some(token), id, true, at))
     }
 
-    fn decide(&self, token: &str, id: &str, decision: Decision<'_>, at: i64) -> Result<Option<[u8; 32]>, Error> {
+    fn decide(&self, token: &str, id: &str, decision: Decision<'_>, at: i64) -> Result<Option<Ended>, Error> {
         admin_trust::decide(&self.store, Some(token), id, decision, at)
     }
 
@@ -161,7 +171,7 @@ fn only_the_owner_can_link_and_only_one_account() {
 #[test]
 fn linking_needs_the_password_confirmed_in_the_same_sign_in() {
     let home = home();
-    home.store.write(|tx| admin_trust::unlink(tx, NOW)).unwrap();
+    nobody_administers(&home.store);
     let second = home.second_phone();
     let confirm = |token: &str, password: &str| admin_trust::confirm_password(&home.store, Some(token), password, NOW);
     assert_eq!(code(confirm(&home.phone, "not the password")), "admin_proof_rejected");
@@ -337,7 +347,13 @@ fn it_is_not_me_signs_the_asking_phone_out() {
     let second = home.second_phone();
     let request = home.ask(&second, NOW).unwrap();
     let ended = home.decide(&home.phone, &request.id, Decision::SignOut, NOW).unwrap();
-    assert_eq!(ended, Some(verifier(&second)));
+    assert_eq!(
+        ended,
+        Some(Ended {
+            principal: home.principal.clone(),
+            session: verifier(&second)
+        })
+    );
     assert_eq!(
         home.store.read(|db| devices::session(db, &second, NOW)).unwrap(),
         Session::SignedOutRemotely
@@ -359,7 +375,7 @@ fn trust_and_open_administration_end_with_the_sign_in() {
             local::recover(&home.store, "ada", &home.recovery, NEW_PASSWORD, NOW).unwrap();
         },
         |home| {
-            home.store.write(|tx| admin_trust::unlink(tx, NOW)).unwrap();
+            nobody_administers(&home.store);
         },
         |home| {
             let devices = home
@@ -369,7 +385,7 @@ fn trust_and_open_administration_end_with_the_sign_in() {
             let phone = devices.first().unwrap();
             assert!(phone.current);
             home.store
-                .write(|tx| admin_trust::distrust(tx, &phone.id, NOW))
+                .write(|tx| admin_trust::distrust(tx, Some(&home.phone), &phone.id, NOW))
                 .unwrap();
         },
         |home| {
@@ -459,7 +475,7 @@ fn a_code_counts_for_the_reader_who_entered_it_unless_someone_else_is_the_admin(
     let ada = Some((home.principal.clone(), verifier(&home.phone)));
     assert_eq!(redeemer(Some(&home.phone), NOW), ada);
     assert_eq!(redeemer(Some(&bob), NOW), None, "another account is the admin");
-    home.store.write(|tx| admin_trust::unlink(tx, NOW)).unwrap();
+    nobody_administers(&home.store);
     assert_eq!(redeemer(Some(&bob), NOW).unwrap().1, verifier(&bob));
     let tv = home.second_phone();
     arrived(&home.store, &tv, "tv", "Living room");

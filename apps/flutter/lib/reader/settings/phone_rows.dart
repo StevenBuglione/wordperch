@@ -2,8 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/hold_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../perch/look.dart';
+import '../perch/pieces.dart' show PerchGroup;
 import 'phone_switch.dart';
 import 'route.dart';
 
@@ -22,20 +25,28 @@ class PhoneGroup extends StatelessWidget {
     this.footer,
     this.indent = 20,
     this.elevated = false,
+    this.surface,
+    this.after,
     super.key,
   });
+  final Color? surface;
+  final double? after;
   final List<Widget> rows;
   final String? title, footer;
   final double indent;
   final bool elevated;
   @override
   Widget build(BuildContext context) {
+    if (PerchLook.on(context)) return _perched(context);
     final tones = Tones.of(context);
     final contrast = tones == Tones.contrast;
-    final surface = preferenceSurface(context, elevated: elevated);
+    final surface =
+        this.surface ?? preferenceSurface(context, elevated: elevated);
     final rule = tones.ink.withValues(alpha: contrast ? .55 : .135);
     return Padding(
-      padding: EdgeInsets.only(bottom: displayOf(context).short ? 20 : 30),
+      padding: EdgeInsets.only(
+        bottom: after ?? (displayOf(context).short ? 20 : 30),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -93,6 +104,57 @@ class PhoneGroup extends StatelessWidget {
       ),
     );
   }
+
+  Widget _perched(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title case final heading?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+            child: Semantics(
+              header: true,
+              container: true,
+              child: Text(
+                heading,
+                style: type(
+                  15,
+                  weight: FontWeight.w500,
+                  color: perchQuiet(context),
+                ),
+              ),
+            ),
+          ),
+        PerchGroup(indent: indent, [
+          for (final (i, row) in rows.indexed)
+            Material(
+              type: MaterialType.transparency,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(i == 0 ? PerchGroup.radius : 0),
+                bottom: Radius.circular(
+                  i == rows.length - 1 ? PerchGroup.radius : 0,
+                ),
+              ),
+              child: row,
+            ),
+        ]),
+        if (footer case final note?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 9, 18, 4),
+            child: Text(
+              note,
+              style: type(
+                PhoneText.note.size,
+                height: 1.35,
+                color: perchQuiet(context),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 Color destructiveTint(BuildContext context) => Tones.of(context).danger;
@@ -141,9 +203,11 @@ class PhoneRow extends StatelessWidget {
     this.selected,
     this.tint,
     this.valueColor,
+    this.menu = false,
     super.key,
   });
   final String title;
+  final bool menu;
   final String? value, subtitle;
   final Widget? leading, trailing, below;
   final VoidCallback? onTap;
@@ -154,6 +218,7 @@ class PhoneRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
+    final quiet = PerchLook.quiet(context);
     final forward = onTap != null && disclosure;
     final label = text(
       title,
@@ -179,7 +244,7 @@ class PhoneRow extends StatelessWidget {
                   value!,
                   PhoneType.row,
                   tracking: -.2,
-                  color: valueColor ?? muted,
+                  color: valueColor ?? quiet,
                 ),
               ],
             ),
@@ -192,7 +257,7 @@ class PhoneRow extends StatelessWidget {
             child: text(
               subtitle!,
               PhoneType.detail,
-              color: muted,
+              color: quiet,
               tracking: -.1,
             ),
           ),
@@ -204,48 +269,51 @@ class PhoneRow extends StatelessWidget {
       container: onTap != null,
       selected: selected,
       button: onTap == null ? null : true,
-      child: InkWell(
-        onTap: onTap,
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: tone.ink.withValues(alpha: .1),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 52),
-          padding: EdgeInsetsDirectional.fromSTEB(
-            inset ? 20 : 0,
-            emphasis
-                ? 16
-                : trailing is PhoneSwitch
-                ? 7
-                : 9,
-            !inset
-                ? 0
-                : forward
-                ? 14
-                : 18,
-            emphasis
-                ? 16
-                : trailing is PhoneSwitch
-                ? 7
-                : 9,
-          ),
-          child: Row(
-            children: [
-              if (leading != null) ...[leading!, const SizedBox(width: 14)],
-              Expanded(child: content),
-              if (trailing != null) ...[const SizedBox(width: 10), trailing!],
-              if (forward) ...[
-                const SizedBox(width: 5),
-                ExcludeSemantics(
-                  child: WpGlyph(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 18,
-                    color: tone.ink.withValues(
-                      alpha: tone == Tones.contrast ? .85 : .33,
+      child: HoldMenu(
+        open: menu ? onTap : null,
+        child: InkWell(
+          onTap: onTap,
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: tone.ink.withValues(alpha: .1),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              inset ? 20 : 0,
+              emphasis
+                  ? 16
+                  : trailing is PhoneSwitch
+                  ? 7
+                  : 9,
+              !inset
+                  ? 0
+                  : forward
+                  ? 14
+                  : 18,
+              emphasis
+                  ? 16
+                  : trailing is PhoneSwitch
+                  ? 7
+                  : 9,
+            ),
+            child: Row(
+              children: [
+                if (leading != null) ...[leading!, const SizedBox(width: 14)],
+                Expanded(child: content),
+                if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+                if (forward) ...[
+                  const SizedBox(width: 5),
+                  ExcludeSemantics(
+                    child: WpGlyph(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 18,
+                      color: tone.ink.withValues(
+                        alpha: tone == Tones.contrast ? .85 : .33,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -348,6 +416,16 @@ class PreferenceIcon extends StatelessWidget {
   final IconData icon;
   @override
   Widget build(BuildContext context) {
+    if (PerchLook.on(context)) {
+      return ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: 30,
+          child: Center(
+            child: WpGlyph(icon, size: 23, color: perchPalette(context).ink),
+          ),
+        ),
+      );
+    }
     final tone = Tones.of(context);
     final color = Color(switch (name) {
       'reading' || 'libraries' || 'library' => 0xffff8b12,

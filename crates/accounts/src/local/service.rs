@@ -1,6 +1,5 @@
 use rusqlite::{Connection, Transaction};
-use wordperch_accounts_api::invitations::Invitation;
-use wordperch_accounts_api::local::{Enrolled, Enrollment};
+use wordperch_accounts_api::local::{Enrolled, Enrollment, Invitation, NewAccount, NewPassword, Renewed};
 use wordperch_accounts_api::reader::Grant;
 use wordperch_store::{Result, Sqlite, Store};
 
@@ -9,7 +8,7 @@ impl wordperch_accounts_api::local::Local<Sqlite> for crate::Accounts {
     fn invite(
         tx: &Transaction<'_>,
         owner: Option<&str>,
-        username: &str,
+        username: Option<&str>,
         reader: Option<&str>,
         now: i64,
     ) -> Result<Invitation> {
@@ -19,6 +18,16 @@ impl wordperch_accounts_api::local::Local<Sqlite> for crate::Accounts {
     #[inline]
     fn enroll(store: &Store, request: Enrollment<'_>, now: i64) -> Result<Enrolled> {
         super::enroll(store, request, now)
+    }
+
+    #[inline]
+    fn finish(store: &Store, request: NewAccount<'_>, now: i64) -> Result<String> {
+        super::finish(store, request, now)
+    }
+
+    #[inline]
+    fn keep_earlier_sessions(tx: &Transaction<'_>) -> Result<usize> {
+        super::keep_earlier_sessions(tx)
     }
 
     #[inline]
@@ -32,8 +41,18 @@ impl wordperch_accounts_api::local::Local<Sqlite> for crate::Accounts {
     }
 
     #[inline]
+    fn choose_password(store: &Store, request: NewPassword<'_>, now: i64) -> Result<Renewed> {
+        super::choose_password(store, request, now)
+    }
+
+    #[inline]
     fn revoke(tx: &Transaction<'_>, token: &str, now: i64) -> Result<String> {
         super::revoke(tx, token, now)
+    }
+
+    #[inline]
+    fn unnamed(db: &Connection) -> Result<bool> {
+        super::unnamed(db)
     }
 
     #[inline]

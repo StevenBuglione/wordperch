@@ -5,9 +5,9 @@ use serde_json::Value;
 use wordperch_core::db::Db;
 use wordperch_crypto::Keyset;
 
-use super::{EMAIL, NOW, ORIGIN, OTHER, READER, SOURCE, held, refused, some};
+use super::{NOW, ORIGIN, OTHER, READER, SOURCE, held, reader_session, refused, some};
 use crate::identity::{GroupPermission, Identity};
-use crate::oidc_sign_in::OidcSignIn;
+use crate::outside::OutsideIdentity;
 use crate::owner_readers::{Counts, OwnerReaders};
 use crate::permissions::{Permissions, ReaderPermissions, Stored};
 use crate::vault::{CODEX, OPENROUTER, Status, Swap, Vault};
@@ -29,12 +29,12 @@ fn texts(list: &[&str]) -> Vec<String> {
     list.iter().map(|text| (*text).to_owned()).collect()
 }
 
-pub fn the_owner_lists_readers_and_their_sign_in_emails<'c, D, A>(tx: &D::Tx<'c>) -> Result<(), String>
+pub fn the_owner_lists_every_reader<'c, D, A>(tx: &D::Tx<'c>) -> Result<(), String>
 where
     D: Db,
     D::Tx<'c>: Deref<Target = D::Conn>,
     D::Failure: Debug,
-    A: OwnerReaders<D> + OidcSignIn<D>,
+    A: OwnerReaders<D> + OutsideIdentity<D>,
 {
     let db: &D::Conn = tx;
     assert_eq!(
@@ -61,7 +61,7 @@ where
         shown("list")?,
         [row("Ada", true, false), row("Bo", true, false), row("Cy", false, false)]
     );
-    held("session", <A as OidcSignIn<D>>::reader_session(tx, READER, NOW))?;
+    reader_session::<D, A>(tx, READER)?;
     assert_eq!(
         shown("list after a sign-in")?,
         [row("Ada", true, true), row("Bo", true, false), row("Cy", false, false)]
@@ -71,30 +71,6 @@ where
         Some("Ada")
     );
     assert_eq!(held("unknown name", <A as OwnerReaders<D>>::name(db, "missing"))?, None);
-    assert!(held(
-        "set email",
-        <A as OwnerReaders<D>>::set_sign_in_email(tx, READER, Some(EMAIL), NOW)
-    )?);
-    assert_eq!(
-        held("email", <A as OwnerReaders<D>>::sign_in_email(db, READER))?.as_deref(),
-        Some(EMAIL)
-    );
-    assert!(!held(
-        "take another reader's email",
-        <A as OwnerReaders<D>>::set_sign_in_email(tx, OTHER, Some(EMAIL), NOW)
-    )?);
-    assert_eq!(
-        held("other email", <A as OwnerReaders<D>>::sign_in_email(db, OTHER))?,
-        None
-    );
-    assert!(held(
-        "clear email",
-        <A as OwnerReaders<D>>::set_sign_in_email(tx, READER, None, NOW + 1)
-    )?);
-    assert_eq!(
-        held("cleared email", <A as OwnerReaders<D>>::sign_in_email(db, READER))?,
-        None
-    );
     Ok(())
 }
 

@@ -96,7 +96,7 @@ class _AgentsState extends State<AgentChoices> {
           allowed: true,
           voice: voiceOf(agent),
         );
-        Haptics.select();
+        Haptics.set();
         shown = agent.id;
         if (talk && mounted) {
           Navigator.pop(context, true);
@@ -161,7 +161,7 @@ class _AgentsState extends State<AgentChoices> {
         w,
         widget.desk,
         voice,
-        () async => mounted ? adminPassword(context) : null,
+        (check) async => mounted && await adminPassword(context, check),
       );
       on = done.on;
       message = done.problem;

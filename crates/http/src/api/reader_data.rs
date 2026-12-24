@@ -1,8 +1,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::assistant::history::HistoryCalls as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_notebook_api::Notebook as _;
 use wordperch_reading_api::edition::Edition as _;
 use wordperch_reading_api::forget::Forget as _;
 use wordperch_reading_api::restore::Restore as _;
@@ -15,16 +17,16 @@ use axum::response::{IntoResponse as _, Response};
 use wordperch_core::utf16;
 use wordperch_reading_api::restore::{Here, Incoming, Unpacked};
 use wordperch_signals::hub::Forget;
-use wordperch_store::Error;
+use wordperch_store::{Connection, Error};
 
 use super::Api;
 use super::account::{
-    Call, DRAIN, Private, Stop, act, drain, finish, id_in, no_content, ok, token, trusted, untrusted, upload,
+    Call, DRAIN, Private, Stop, act, drain, finish, id_in, no_content, ok, personal, token, trusted, untrusted, upload,
 };
 use super::book::with_book;
 use super::catalog::{Reader, reader};
 use super::support::{Cookie, failure};
-use crate::Services;
+use crate::{Ports, Services};
 
 const MAX_UPLOAD: usize = 32 << 20;
 
@@ -63,6 +65,17 @@ async fn forget_study<S: Services>(api: &Arc<Api<S>>, reader: &str, book: Option
     Ok(())
 }
 
+pub(in crate::api) fn forgotten<S: Services>(
+    db: &Connection,
+    reader: &str,
+    book: &str,
+    now: i64,
+) -> wordperch_store::Result<Vec<(String, i64)>> {
+    let pages = S::Notebook::forget_tidied::<Ports<S>>(db, reader, book, now * 1_000)?;
+    S::ReadingForget::forget_book(db, reader, book)?;
+    Ok(pages)
+}
+
 async fn forget_book<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -73,10 +86,11 @@ async fn forget_book<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String
     with_book(api, &reader, &book).await?;
     forget_study(api, &reader.grant.id, Some(&book)).await?;
     let named = book.clone();
-    act(api, token, false, true, move |db, grant, _| {
-        S::ReadingForget::forget_book(db, &grant.id, &book)
+    let forgotten = act(api, token, false, true, move |db, grant, now| {
+        forgotten::<S>(db, &grant.id, &book, now)
     })
     .await?;
+    api.pages_changed(&reader.grant.id, None, forgotten);
     api.forget_records_of_book(&reader.grant.id, named).await;
     Ok(no_content())
 }
@@ -85,14 +99,18 @@ async fn delete_profile<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result
     if !trusted(api, parts) {
         return Err(untrusted());
     }
-    let token = token(api, parts, false).await?;
-    let reader = reader(api, token.clone(), false).await?;
-    forget_study(api, &reader.grant.id, None).await?;
-    act(api, token, false, true, |db, grant, _| {
+    let reader = personal(api, parts, false, false, |db, grant, _| {
+        S::AccountsAdminTrust::may_leave(db, &grant.id)?;
+        Ok(grant.id.clone())
+    })
+    .await?;
+    forget_study(api, &reader, None).await?;
+    personal(api, parts, false, true, |db, grant, _| {
+        S::AccountsAdminTrust::may_leave(db, &grant.id)?;
         S::ReadingForget::delete_profile(db, &grant.id)
     })
     .await?;
-    api.forget_records(Forget::Reader(reader.grant.id.clone())).await;
+    api.forget_records(Forget::Reader(reader)).await;
     let origin = parts
         .headers
         .get(header::ORIGIN)
@@ -158,7 +176,13 @@ async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
                     visible: &visible,
                     editions: &editions,
                 };
-                S::ReadingRestore::restore(tx, &g.id, &archive, &here, now)
+                let mut report = S::ReadingRestore::restore(tx, &g.id, &archive, &here, now)?;
+                if let Some(notebook) = &archive.notebook {
+                    let restored = S::Notebook::restore(tx, &g.id, notebook)?;
+                    report.pages = restored.added;
+                    report.already_here += restored.already_here;
+                }
+                Ok(report)
             })
         })
         .await?;
@@ -176,7 +200,7 @@ async fn visible<S: Services>(api: &Arc<Api<S>>, reader: &Reader, books: &[Strin
 }
 
 fn known_edition<S: Services>(
-    db: &rusqlite::Connection,
+    db: &Connection,
     principal: &str,
     book: &str,
 ) -> wordperch_store::Result<Option<(String, String)>> {

@@ -68,7 +68,7 @@ Future<T?> openMenu<T>(
   MenuSource? source,
   Listenable? leaving,
 }) {
-  if (displayOf(context).mobile) Haptics.press();
+  if (displayOf(context).mobile) Haptics.open();
   final route = menuRoute<T>(
     context,
     page: page,
@@ -110,7 +110,9 @@ class _GrowingMenuState extends State<GrowingMenu> {
   final _sheet = SnapshotController();
   late DropInkPainter _ink = _inkFor(widget.animation);
   ui.Image? _icon;
-  bool _closes = false, _still = false, _solid = false;
+  static const _fills = 2, _room = 4 * UiSize.iconButton;
+  bool _closes = false, _still = false, _solid = false, _spoken = false;
+  int _frame = 0;
   double _ratio = 1;
 
   DropInkPainter _inkFor(Animation<double> animation) => DropInkPainter(
@@ -126,7 +128,7 @@ class _GrowingMenuState extends State<GrowingMenu> {
     super.initState();
     widget.animation
       ..addStatusListener(_turned)
-      ..addListener(_copy);
+      ..addListener(_ticked);
     _turned(widget.animation.status);
   }
 
@@ -136,6 +138,10 @@ class _GrowingMenuState extends State<GrowingMenu> {
     _still = MediaQuery.disableAnimationsOf(context);
     _solid = AccessScope.opaque(context);
     _ratio = MediaQuery.devicePixelRatioOf(context);
+    if (!_moves || MediaQuery.accessibleNavigationOf(context)) {
+      _frame = _fills;
+      _spoken = true;
+    }
     _copy();
   }
 
@@ -145,10 +151,10 @@ class _GrowingMenuState extends State<GrowingMenu> {
     if (old.animation == widget.animation) return;
     old.animation
       ..removeStatusListener(_turned)
-      ..removeListener(_copy);
+      ..removeListener(_ticked);
     widget.animation
       ..addStatusListener(_turned)
-      ..addListener(_copy);
+      ..addListener(_ticked);
     final before = _ink;
     _ink = _inkFor(widget.animation);
     WidgetsBinding.instance.addPostFrameCallback((_) => before.dispose());
@@ -159,7 +165,7 @@ class _GrowingMenuState extends State<GrowingMenu> {
   void dispose() {
     widget.animation
       ..removeStatusListener(_turned)
-      ..removeListener(_copy);
+      ..removeListener(_ticked);
     _ink.dispose();
     _sheet.dispose();
     _icon?.dispose();
@@ -168,6 +174,11 @@ class _GrowingMenuState extends State<GrowingMenu> {
 
   bool get _moves => !_still && widget.animation.isAnimating;
 
+  void _ticked() {
+    if (_frame < _fills && ++_frame == _fills) setState(() {});
+    _copy();
+  }
+
   void _copy() =>
       _sheet.allowSnapshotting = _moves && _drop.writes(widget.animation.value);
 
@@ -175,6 +186,7 @@ class _GrowingMenuState extends State<GrowingMenu> {
     switch (status) {
       case AnimationStatus.completed:
         _closes = true;
+        if (!_spoken) setState(() => _spoken = true);
       case AnimationStatus.dismissed:
         _closes = false;
       case AnimationStatus.forward || AnimationStatus.reverse:
@@ -242,7 +254,12 @@ class _GrowingMenuState extends State<GrowingMenu> {
           mode: SnapshotMode.permissive,
           child: ClipRSuperellipse(
             borderRadius: BorderRadius.circular(MenuDrop.corner),
-            child: OnGlass(child: widget.child),
+            child: _frame >= _fills
+                ? ExcludeSemantics(
+                    excluding: !_spoken,
+                    child: OnGlass(child: widget.child),
+                  )
+                : const SizedBox(height: _room),
           ),
         ),
       ),

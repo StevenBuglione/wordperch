@@ -24,15 +24,20 @@ class GlassMenuButton<T> extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
     message: label,
     excludeFromSemantics: true,
-    child: Press(label, () async {
-      final choice = await showGlassMenu<T>(
-        context,
-        dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-        items: items,
-        width: width,
-        origin: origin,
-      );
-      if (choice != null && context.mounted) choose(choice);
-    }, child),
+    child: Press(
+      label,
+      () async {
+        final choice = await showGlassMenu<T>(
+          context,
+          dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+          items: items,
+          width: width,
+          origin: origin,
+        );
+        if (choice != null && context.mounted) choose(choice);
+      },
+      child,
+      menu: true,
+    ),
   );
 }

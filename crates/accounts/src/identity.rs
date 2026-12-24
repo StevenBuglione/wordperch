@@ -12,8 +12,7 @@ use crate::{Error, Result};
 use wordperch_accounts_api::identity::distinct;
 pub use wordperch_accounts_api::identity::{
     CHECK_SECONDS, CONFIRMED_SECONDS, Change, Checked, Environment, GroupPermission, GroupPermissionInput,
-    OidcSettings, PasswordChange, ProviderIdInput, SecretChange, ServerUri, Setup, endpoint, java_server_uri,
-    primitive_content,
+    OidcSettings, ProviderIdInput, SecretChange, ServerUri, Setup, endpoint, java_server_uri, primitive_content,
 };
 
 const ISSUER: &str = "oidc.issuer";
@@ -22,7 +21,6 @@ const NAME: &str = "oidc.name";
 const ROLE_CLAIM: &str = "oidc.role_claim";
 const ADMIN_GROUPS: &str = "oidc.admin_groups";
 const READER_GROUPS: &str = "oidc.reader_groups";
-const PASSWORD: &str = "password_sign_in";
 const CLIENT_SECRET: &str = "oidc.client_secret";
 const MAX_GROUPS: usize = 50;
 const MAX_LIBRARY_ID: usize = 256 + 19;
@@ -129,10 +127,6 @@ pub fn provider(db: &Connection, env: &Environment, key: Option<&Aead>) -> Resul
         role_claim: &role_claim,
     };
     Ok(settings_of(env, named, secret, list(db, ADMIN_GROUPS)?, list(db, READER_GROUPS)?).ok())
-}
-
-pub fn password_sign_in(db: &Connection, env: &Environment, key: Option<&Aead>) -> Result<bool> {
-    Ok(env.password_forced || provider(db, env, key)?.is_none() || text(db, PASSWORD)?.as_deref() != Some("false"))
 }
 
 pub fn group_name(name: &str) -> bool {
@@ -291,8 +285,6 @@ pub fn setup(db: &Connection, env: &Environment, key: Option<&Aead>) -> Result<S
         },
         redirect_uri: settings.as_ref().map_or(redirect, |s| s.redirect_uri.clone()),
         logout_uri: settings.as_ref().map_or(logout, OidcSettings::logout_uri),
-        password_sign_in: password_sign_in(db, env, key)?,
-        password_sign_in_forced: env.password_forced,
         groups: groups(db)?,
     })
 }
@@ -377,52 +369,11 @@ pub fn remove(db: &Transaction<'_>, env: &Environment) -> Result<std::result::Re
     if env.provider.is_some() {
         return Ok(Err("oidc_managed_by_environment"));
     }
-    if !env.password_forced && text(db, PASSWORD)?.as_deref() == Some("false") {
-        return Ok(Err("password_sign_in_required"));
-    }
     for name in [ISSUER, CLIENT_ID, NAME, ROLE_CLAIM, ADMIN_GROUPS, READER_GROUPS] {
         db.execute("DELETE FROM server_setting WHERE name=?", [name])?;
     }
     db.execute("DELETE FROM server_secret WHERE name=?", [CLIENT_SECRET])?;
     Ok(Ok(()))
-}
-
-pub fn set_password_sign_in(
-    db: &Transaction<'_>,
-    env: &Environment,
-    key: Option<&Aead>,
-    on: bool,
-) -> Result<std::result::Result<(), &'static str>> {
-    if !on && provider(db, env, key)?.is_none() {
-        return Ok(Err("oidc_required"));
-    }
-    put(db, PASSWORD, if on { "true" } else { "false" })?;
-    Ok(Ok(()))
-}
-
-pub fn normal_email(raw: &str) -> Option<String> {
-    let email = utf16::trim(raw).to_lowercase();
-    let length = utf16::utf16_len(&email);
-    let (local, domain) = email.split_once('@')?;
-    ((3..=254).contains(&length)
-        && !email
-            .chars()
-            .any(|c| utf16::is_whitespace(c) || utf16::is_iso_control(c))
-        && !domain.contains('@')
-        && !local.is_empty()
-        && domain.contains('.')
-        && !email.ends_with('.'))
-    .then_some(email)
-}
-
-pub fn reader_for_email(db: &Connection, email: &str) -> Result<Option<String>> {
-    Ok(db
-        .query_row_cached(
-            "SELECT principal_id FROM reader_sign_in_email WHERE email=?",
-            [email],
-            |row| row.get(0),
-        )
-        .optional()?)
 }
 
 #[cfg(test)]
@@ -454,19 +405,6 @@ mod tests {
         assert!(!endpoint("https://id.example.test:x", false));
         assert!(endpoint("https://id.example.test:", false));
         assert!(!endpoint("http://LOCALHOST", false), "Java's host keeps its case");
-    }
-
-    #[test]
-    fn emails_are_trimmed_lowered_and_checked() {
-        assert_eq!(
-            normal_email(" Reader@Example.TEST ").as_deref(),
-            Some("reader@example.test")
-        );
-        assert_eq!(normal_email("a@b"), None);
-        assert_eq!(normal_email("a@@b.c"), None);
-        assert_eq!(normal_email("a@b.c."), None);
-        assert_eq!(normal_email("@b.c"), None);
-        assert_eq!(normal_email("a b@c.d"), None);
     }
 
     #[test]

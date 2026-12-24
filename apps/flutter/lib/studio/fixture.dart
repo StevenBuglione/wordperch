@@ -223,7 +223,7 @@ Api fixture({
               },
             ],
           },
-          'auth/methods' => {'kavita': true},
+          'auth/methods' => {'wordPerch': true, 'kavita': false},
           'me' || 'display' => {
             'id': 'u',
             'name': 'Reader',

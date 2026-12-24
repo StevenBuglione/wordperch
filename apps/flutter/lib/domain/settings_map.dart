@@ -48,6 +48,7 @@ enum SettingsRow {
 enum PhoneSetting {
   profile(SettingsRow.account),
   providerSignIn(SettingsRow.account),
+  password(SettingsRow.account),
   passkeys(SettingsRow.account),
   addSignIn(SettingsRow.account),
   appLock(SettingsRow.account),
@@ -66,7 +67,6 @@ enum PhoneSetting {
   font(SettingsRow.theme),
   ownFonts(SettingsRow.theme),
   language(SettingsRow.theme),
-  focusTheme(SettingsRow.theme),
   reduceTransparency(SettingsRow.theme),
   screenReaderDetail(SettingsRow.theme),
   boldText(SettingsRow.theme, kept: true),

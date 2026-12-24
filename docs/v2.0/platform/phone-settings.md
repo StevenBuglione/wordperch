@@ -10,11 +10,11 @@ Every page keeps the grey surface of the sheet it was opened from, Your server i
 
 | Row | What it holds |
 | --- | --- |
-| Account | Profile, sign-in, passkeys, [App lock](app-lock.md), **Your data**, sign out. **Advanced** has the reader's own automations and scripts. |
+| Account | Profile, sign-in, password, passkeys, [App lock](app-lock.md), **Your data**, sign out. **Advanced** has the reader's own automations and scripts. |
 | Inbox | New books, guides, replies and sign-in notices, with the number not read yet. |
 | Reading activity | Time read, streaks, finished books and goals. |
 | AI activity | AI work that needs you, is running, is waiting or ended in the last week. Stop a request, open its chat or fix what stopped it. **Requests and costs** and AI accounts are linked at the end. |
-| Theme & text | App theme, text size, font, the reader's own fonts, Focus theme, language, and switches for what the device can't tell us. |
+| Theme & text | App theme, text size, font, the reader's own fonts, language, and switches for what the device can't tell us. |
 | AI & voice | AI accounts, one model, live voice and its voice, what AI has read, other AI apps. Setting up voice shows only while there is no voice agent, and speaking a question only when this phone can’t do it. Listen’s own controls set its voice and speed. The model here is for recaps, quizzes, X-Ray and word help; a new chat starts with the model last chosen in a chat. |
 | Devices | Phones, browsers and TVs signed in to this account. [Those unused for 90 days](devices.md#devices-not-used-lately) are folded away. |
 | Notifications | On or off for each kind of news, a daily reminder and alerts on this phone. |
@@ -29,7 +29,7 @@ Spacing, margins and alignment are in the book's **Aa** menu only.
 
 The row shows when this phone has administration open, or when the account signed in is the server's admin. It stays after administration closes, and Face ID opens it again. `ServerStanding` in `settings_map.dart` decides, from the administration session and from `GET me/admin`. **I run this server** grants nothing. It leads to the same code page as before.
 
-After the code, the phone asks **Make Sam the admin of this server?** One tap links the account signed in on the phone, even one that signs in through Kavita and has no WordPerch password. A phone without Face ID or a fingerprint, on an account without a WordPerch password, can't keep the access. It says so, stays open until the owner's sign-in ends, and takes a new code after that. [Signed-in devices and administration](devices.md#opening-your-server) has the rules.
+After the code, the phone asks **Make Sam the admin of this server?** One tap links the account signed in on the phone, even when you can’t give its password. A reader from before WordPerch accounts [makes one first](devices.md#becoming-the-admin-with-a-new-account). A phone without Face ID or a fingerprint, on an account without a WordPerch password, can't keep the access. It says so, stays open until the owner's sign-in ends, and takes a new code after that. [Signed-in devices and administration](devices.md#opening-your-server) has the rules.
 
 ## Your server
 

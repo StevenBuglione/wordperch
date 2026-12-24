@@ -1,4 +1,6 @@
-use crate::operations::{Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -12,7 +14,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "A prepared PDF's pages for reading in its original layout, with the TV's own sign-in (#124).",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[Parameter {
                 name: "edition",
                 location: Location::Path,
@@ -50,7 +52,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "The words on one page of a text PDF, each with where it is in its chapter's text and its box as fractions of the page, for drawing highlights over the page and choosing words on it, on a TV (#124). A scan's pages have none.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[
                 Parameter {
                     name: "edition",
@@ -98,7 +100,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "One page drawn at one of the layout's widths: PNG for a text PDF, JPEG for a scan. The ETag never changes for the same page and width.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[
                 Parameter {
                     name: "edition",
@@ -167,7 +169,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayReaderChapterMarkup",
             summary: None,
             description: Some("The TV's copy of a chapter's markup, with the TV's own sign-in."),
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[
                 Parameter {
                     name: "edition",
@@ -213,7 +215,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayReaderBookImage",
             summary: None,
             description: Some("The TV's copy of a picture from the book, with the TV's own sign-in."),
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[
                 Parameter {
                     name: "edition",

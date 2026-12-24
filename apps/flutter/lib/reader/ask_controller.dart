@@ -10,6 +10,7 @@ import '../data/catalog.dart';
 import '../data/conversations.dart';
 import '../data/discovery.dart';
 import '../data/task_feed.dart';
+import '../domain/ai_problems.dart';
 import '../domain/reading_question.dart';
 import 'components.dart';
 
@@ -460,6 +461,7 @@ class AskController extends ChangeNotifier {
       if (!_closed) _apply(page, before);
     } on Object catch (e) {
       error = switch (e is ApiFailure ? e.code : '') {
+        'permission_denied' => aiTurnedOff,
         'ai_model_required' =>
           'Connect an AI account to ask. Nothing was sent.',
         'ai_thread_busy' =>

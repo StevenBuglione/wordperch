@@ -1,4 +1,7 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Response, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Response, Schema, error,
+    reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const SPEAKER: &[Parameter] = &[Parameter {
@@ -67,7 +70,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "getAdminSpeech",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -91,7 +94,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Connects a speech service the owner runs or pays for. The server asks it for its voices first and saves nothing if that fails.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -122,7 +125,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 id: "deleteAdminSpeech",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[reply("204", "Done", &[]), error("401"), error("403")],
@@ -138,7 +141,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getMeSpeech",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: SPEAKERS,
@@ -153,7 +156,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "setMeSpeechSpeaker",
             summary: None,
             description: Some("Agrees to send book text to the speaker, or takes that back."),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -188,7 +191,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "getMeSpeechVoices",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: VOICES,
@@ -205,7 +208,7 @@ pub(super) const PATHS: &[PathItem] = &[
             description: Some(
                 "Reads one passage of an open book aloud. The server takes the passage from its own copy of the book, so only the book's text is ever sent. Refused for a book kept private from AI, and until the reader has agreed to the speaker's destination. Closing the connection stops the reading.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,

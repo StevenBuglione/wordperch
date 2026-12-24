@@ -22,6 +22,7 @@ import 'package:wordperch_playground/data/progress.dart';
 import 'package:wordperch_playground/data/reader_account.dart';
 import 'package:wordperch_playground/data/study.dart';
 import 'package:wordperch_playground/data/word_lookup.dart';
+import 'package:wordperch_playground/data/wordperch_accounts.dart';
 
 import 'wire_record.dart';
 
@@ -64,7 +65,9 @@ Future<void> _probe(Uri server, String id) async {
   var api = connect();
   var stage = 'sign-in';
   try {
-    final user = await Accounts(api).signIn(key: 'synthetic-reader');
+    final user = await WordPerchAccounts(
+      api,
+    ).signIn('reader', Platform.environment['WORDPERCH_PROBE_PASSWORD'] ?? '');
     api.close();
     api = connect();
     final accounts = Accounts(api);

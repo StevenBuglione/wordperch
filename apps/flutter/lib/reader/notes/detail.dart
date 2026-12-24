@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +21,7 @@ import '../settings/heading.dart';
 import '../study/entry_controls.dart';
 import '../study/layout.dart';
 import '../study/note_tabs.dart';
+import 'hold.dart';
 import 'writing.dart';
 
 class NoteDetail extends StatelessWidget {
@@ -44,14 +47,6 @@ class NoteDetail extends StatelessWidget {
   final ValueChanged<String?>? ask;
   final ValueChanged<String> tag;
   final ValueChanged<Json> related;
-
-  Future<void> pin(BuildContext context) async {
-    try {
-      await index.togglePin(note.id);
-    } on Object catch (e) {
-      if (context.mounted) toast(context, humanError(e));
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +77,7 @@ class NoteDetail extends StatelessWidget {
       circle(
         pinned ? w.notesUnpin : w.notesPin,
         pinned ? Icons.bookmark : Icons.bookmark_add_outlined,
-        () => pin(context),
+        () => unawaited(pinNote(context, index, note.id)),
         primary: pinned && !d.mobile,
         tint: pinned && d.mobile ? GlassSurface.selection(context) : null,
         flat: d.mobile,
@@ -458,11 +453,7 @@ class NoteContent extends StatelessWidget {
               children: [
                 if (read != null)
                   action(
-                    n.unplaced
-                        ? w.notesPlaceIt
-                        : n.elsewhere || n.note['href'] == null
-                        ? w.notesOpenBook
-                        : w.notesReadPassage,
+                    readNoteLabel(w, n),
                     Icons.menu_book_outlined,
                     read!,
                     primary: true,

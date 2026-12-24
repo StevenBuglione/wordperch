@@ -164,7 +164,7 @@ fn registration(cx: &Context<'_>) -> anyhow::Result<()> {
     let mut loopback = good.clone();
     loopback.put("endpoint", json!("http://localhost:9/push"))?;
     refused(
-        &send(cx, Method::PUT, As::Nobody, &path, &loopback)?,
+        &send(cx, Method::PUT, cx.reader(), &path, &loopback)?,
         422,
         "invalid_push_endpoint",
     )?;
@@ -290,7 +290,7 @@ fn limit_and_removal(cx: &Context<'_>, stand: &Stand, good: &Value) -> anyhow::R
         "untrusted_origin",
     )?;
     refused(
-        &cx.client.delete(As::Nobody, &device_path("x"))?,
+        &cx.client.delete(cx.reader(), &device_path("x"))?,
         422,
         "invalid_push_device",
     )?;

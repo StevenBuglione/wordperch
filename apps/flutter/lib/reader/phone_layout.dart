@@ -251,6 +251,7 @@ class _LayoutChoiceState extends State<LayoutChoice> {
               widget.options[widget.value] ??
               widget.options.values.first,
           onTap: choose,
+          menu: !widget.typeface,
           disclosure: false,
           trailing: widget.typeface
               ? AnimatedRotation(

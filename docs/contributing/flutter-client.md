@@ -616,6 +616,17 @@ Run `python3 tests/integration/queue_visibility.py` after assembling this revisi
 
 `flutter_queues.py` interrupts a grade, checks the saved fields, reloads and checks the server acknowledgement. It then interrupts a note and changes it in a second session. The test compares both versions and checks the revision on the conditional write. Run it against disposable data only. Downloads and offline book positions need separate checks.
 
+### Typing with a screen reader on
+
+With a screen reader's tree on, each text field is a real input that the browser focuses at once. Flutter 3.50.3 starts to listen a few frames later and then writes the field's old text back. On a busy computer that erased the first letters of about one try in ten at a person's speed in Chromium, up to 0.6 seconds after focus, and about half of what a password manager filled in. In Playwright's WebKit 27.2 it erased them in nearly every try that began at the moment of focus, and in none that began 0.1 seconds later. In Safari on the iPhone simulator, with its own keyboard, 16 of 34 tries lost everything without the script and none of 35 with it. Without the tree Flutter makes the input itself, and nothing was lost.
+
+`web_reader/typing.js` refuses that one write and tells Flutter what the field holds. It watches a single field from focus until Flutter listens, the field loses focus or 3 seconds pass. The typed text can be a password. What is typed stays in the field. The script remembers only the text from before the focus, in memory, to recognise that write, and drops it when the watch ends. It never stores, logs or sends anything. Writes after Flutter listens always go through, so the app can clear or change a field. One case stays open: text filled into a field that loses focus again before Flutter listens to it. Flutter never opens that field, so it keeps its old text.
+
+- `python3 tests/integration/typing_handover.py` plays Flutter's part, with no server or built reader. It covers early keys, deleting, clearing on purpose, composing accents and Japanese, and moving between fields.
+- `python3 tests/integration/flutter_typing.py` types into the reader's sign-in page with and without the script.
+
+Run both in Chromium and with `--engine webkit` after changing the script and on every Flutter upgrade. `flutter_typing.py` fails when nothing is lost without the script: then remove `typing.js` and both tests. `test_typing_workaround.py` runs in the gate and fails when the pinned Flutter version changes, until the version in `typing.js` says it was tested again.
+
 ### Reading appearance and bookmarks
 
 Web storage, Android shared preferences and iOS defaults use the same preference names. The native preference bridge allows only known display preferences, note ownership and pending queue keys. Page tone, text scale, typeface, line spacing, margins and justification inherit device defaults until changed for a book. **Make default** promotes those overrides. **Use device defaults** clears them. Other settings remain untouched. The Focus speed, ceiling, grouping, punctuation delay and typeface belong to the device. The reader restores the selected mode for this reader and book. Links into a passage open on the page. Focus and Listen wait for Play.
@@ -656,6 +667,7 @@ Practice uses a temporary list. Again puts a prompt at the end. Only the separat
 
 - Check the Notebook list and split preview with `tests/integration/flutter_home.py --notebook --screens <new-directory>` on the local browser build.
 - Run `tests/integration/flutter_notebook.py` on the isolated Flutter distribution to check pin persistence, passage offsets, an exact tag, a single note write, a local proposal, explicit acceptance and undo in Chromium and WebKit.
+- Run `tests/integration/flutter_notes_tab.py` on the same distribution for the phone's Notes tab: a new page, a lost connection, an edit from elsewhere, delete, undo and the journal.
 - Run `test/notebook_workflows_test.dart`, `test/notebook_connected_test.dart` and `test/note_facts_test.dart` for the twelve layouts, AppFlowy and accessible editing, rotation, shortcuts and data rules.
 - Run `test/note_proposal_test.dart` and `test/note_proposal_ui_test.dart` for selection, rejection, interruption, conflicts, lost responses and revision-aware undo.
 

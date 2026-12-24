@@ -55,26 +55,36 @@ class ReaderVault {
   final String reader;
   Future<VaultList> list() async =>
       VaultList(await ApiCalls(api).listCredentials(reader: reader));
-  Future<void> linkKavita(VaultList seen, String key) async {
+  Future<void> linkKavita(
+    VaultList seen,
+    String secret, {
+    String? username,
+  }) async {
     if (api.isDisplay || !seen.acceptsKavita) {
       throw const ApiFailure(403, 'reader_required');
     }
-    if (key.trim().isEmpty) throw const ApiFailure(400, 'invalid_credential');
+    final named = username?.trim();
+    final missing = named == null
+        ? secret.trim().isEmpty
+        : named.isEmpty || secret.isEmpty;
+    if (missing) throw const ApiFailure(400, 'invalid_credential');
     await ApiCalls(api).linkCredential(
       reader: reader,
       kind: 'library',
       provider: 'kavita',
-      body: CredentialInput(secret: key.trim()),
+      body: CredentialInput(
+        username: named,
+        secret: named == null ? secret.trim() : secret,
+      ),
     );
   }
 
-  Future<void> remove(VaultEntry entry, {bool keepAccount = false}) async {
+  Future<void> remove(VaultEntry entry) async {
     if (api.isDisplay ||
         (!entry.kavita && entry.kind != 'intelligence') ||
         !RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(entry._handle)) {
       throw const ApiFailure(403, 'reader_required');
     }
     await ApiCalls(api).removeCredential(reader: reader, handle: entry._handle);
-    if (entry.kavita && !keepAccount) await api.forgetRevokedSession();
   }
 }

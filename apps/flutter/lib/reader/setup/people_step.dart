@@ -8,11 +8,11 @@ import '../../data/reader_link.dart';
 import '../../data/setup.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../domain/account_rules.dart';
-import '../../kit.dart';
 import '../../ui/scan_code.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../perch/look.dart';
 import '../phone_sign_in.dart';
 import '../settings/phone_rows.dart';
 import 'problem.dart';
@@ -49,10 +49,8 @@ class PeopleStep extends StatefulWidget {
 
 class _PeopleStepState extends State<PeopleStep> {
   late final accounts = WordPerchAccounts(widget.session.api);
-  late final Future<({bool local, bool kavita})> methods = accounts
-      .invitationMethods();
   final name = TextEditingController();
-  bool useKavita = false, busy = false;
+  bool busy = false;
   String? problem, link, invited;
 
   @override
@@ -61,15 +59,12 @@ class _PeopleStepState extends State<PeopleStep> {
     super.dispose();
   }
 
-  Future<void> invite({required bool kavita}) async {
+  Future<void> invite() async {
     final w = context.words;
     final who = name.text.trim();
     if (busy) return;
-    if (!kavita && !validUsername(who)) {
+    if (!validUsername(who)) {
       return setState(() => problem = w.setupPhoneNameRule);
-    }
-    if (who.length > 80) {
-      return setState(() => problem = w.clientUseUpTo80Characters);
     }
     FocusScope.of(context).unfocus();
     setState(() {
@@ -77,15 +72,10 @@ class _PeopleStepState extends State<PeopleStep> {
       problem = null;
     });
     try {
-      final session = widget.session;
-      final String url;
-      if (kavita) {
-        await session.invite(who);
-        session.requireSuccess();
-        url = invitationUrl(session.api, session.invitation!['code'] as String);
-      } else {
-        url = accountInvitationUrl(session.api, await accounts.invite(who));
-      }
+      final url = accountInvitationUrl(
+        widget.session.api,
+        await accounts.invite(who),
+      );
       if (!mounted) return;
       setState(() {
         link = url;
@@ -115,17 +105,13 @@ class _PeopleStepState extends State<PeopleStep> {
   }
 
   @override
-  Widget build(BuildContext context) => link == null
-      ? FutureBuilder(
-          future: methods,
-          builder: (context, status) =>
-              _form(context, status.data ?? (local: true, kavita: false)),
-        )
-      : _receipt(context, link!);
+  Widget build(BuildContext context) => switch (link) {
+    null => _form(context),
+    final url => _receipt(context, url),
+  };
 
-  Widget _form(BuildContext context, ({bool local, bool kavita}) ways) {
+  Widget _form(BuildContext context) {
     final w = context.words;
-    final kavita = !ways.local || useKavita;
     return SetupStepPage(
       title: w.setupPhonePeople,
       about: w.setupPhonePeopleAbout,
@@ -137,12 +123,13 @@ class _PeopleStepState extends State<PeopleStep> {
           : w.setupPhoneMakeLink,
       onPrimary: name.text.trim().isEmpty
           ? () => widget.next(invited != null)
-          : () => invite(kavita: kavita),
+          : invite,
       secondary: w.setupPhoneLater,
       onSecondary: widget.later,
       children: [
-        PhoneGroup(
-          [
+        PhoneGroup([
+          FieldName(
+            w.settingsUsername,
             TextField(
               controller: name,
               enabled: !busy,
@@ -150,27 +137,10 @@ class _PeopleStepState extends State<PeopleStep> {
               textInputAction: TextInputAction.go,
               decoration: phoneCredential(context, w.settingsUsername),
               onChanged: (_) => setState(() => problem = null),
-              onSubmitted: (_) => invite(kavita: kavita),
+              onSubmitted: (_) => invite(),
             ),
-          ],
-          footer: kavita
-              ? w.setupPhonePeopleKavitaNote
-              : w.setupPhonePeopleNameNote,
-        ),
-        if (ways.local && ways.kavita)
-          PhoneGroup([
-            for (final (label, value) in [
-              (w.setupPhonePeopleOwn, false),
-              (w.setupPhonePeopleKavita, true),
-            ])
-              PhoneRow(
-                label,
-                selected: useKavita == value,
-                disclosure: false,
-                trailing: PhoneCheck(useKavita == value),
-                onTap: busy ? null : () => setState(() => useKavita = value),
-              ),
-          ]),
+          ),
+        ], footer: w.setupPhonePeopleNameNote),
       ],
     );
   }
@@ -205,7 +175,7 @@ class _PeopleStepState extends State<PeopleStep> {
             trailing: WpGlyph(
               Icons.content_copy,
               size: 21,
-              color: Tones.of(context).accent,
+              color: PerchLook.accent(context),
             ),
             onTap: () => copy(url),
           ),

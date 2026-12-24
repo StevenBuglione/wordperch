@@ -261,11 +261,11 @@ keeps the one-question windows above.
 | Message | From | Meaning |
 | --- | --- | --- |
 | `listen` | App | The microphone is open, until `mute` |
-| `mute` | App | The microphone is closed. The answer goes on. The server gives the agent a second of silence, so a sentence that was cut off is still answered. `fault` is a short code when the microphone failed instead of being muted, and the server logs it. |
+| `mute` | App | The microphone is closed. The answer goes on. The server gives the agent a second of silence, so a sentence that was cut off is still answered. `fault` is a short code when the microphone failed instead of being muted. Otherwise `why` says what closed it. The server logs either one. |
 | `cancel` | App | Silence this answer. The microphone stays open. |
 | `speech` | Server | The reader started turn `turn`. Every answer up to `answer` is over. |
 | `missed` | Server | The reader spoke, and for 8 seconds nothing came of it: no turn, answer or tool. The app asks them to say it again. |
-| `heard` | Server | Carries its `turn`, because the words of one turn can arrive after the next has started. An empty last one is a false start. |
+| `heard` | Server | Carries its `turn`, because the words of one turn can arrive after the next has started. An empty last one is a false start. `cut` marks a line that may be only the start of the question; see below. |
 
 ### Ready before the call
 
@@ -295,6 +295,19 @@ new number.
 
 Stop, Mute and typing work at any time. Typing over an answer stops it first. An agent without `interrupts` gets no sound
 from the microphone while it answers. Both the server and the app hold it back, so it never hears itself.
+
+### A question that arrives in pieces
+
+Antigravity's program hands a question over as soon as its voice does, so the reader's line may stop after "Who is the".
+It writes no fuller line during the call. For a voice that hands its words over like this (`Abilities.speaks_last`), the
+server marks a line with `cut` when it has fewer than four words and no closing mark. "Who is the" is marked. "Why?" and
+"What happens?" aren't. A longer line can still lack its beginning or end, and nothing shows that, so it is not marked.
+
+The app never shows a marked line. It shows that the voice is looking, and then the answer. The saved chat keeps the words
+with "…" after them.
+
+While the agent works, the line that says what it is doing stays until the answer, also over a picture and after the voice
+has said that it will look. The new question is written over the picture, which dims.
 
 ### The work behind an answer
 
@@ -397,6 +410,14 @@ Each talk leaves one line when it ends, at info level: `a live talk ended`. It h
 | `microphone_wait_ms` | The most sound that ever waited to be sent. Only for ChatGPT's voice. |
 | `tool_calls`, `tools_ms` | The agent's tool calls and the time in them |
 
+Each time the microphone closes, the log says why:
+
+- At info level, `the microphone was closed during a live talk`, with `why`: `reader` (the reader tapped Mute), `choosing` (a voice), `reading` (reading aloud began), `sound` (another sound began), `away` (the app or page went out of sight), `interrupted` (a phone call or the like), `ended` (the browser's microphone went away) or `refused` (not allowed). An older app says nothing, which is logged as `unsaid`.
+- At warning level, `a phone's microphone stopped during a live talk`, with the `fault`.
+
+A page that was out of sight only for a moment also comes back muted. The microphone never opens again by itself. The
+controls open, say "Muted while you were away" and stay open until the reader taps Unmute or closes them.
+
 ### Call sounds
 
 A rising pair of notes says the voice is ready and the microphone is open. It plays once in a call. What the microphone
@@ -444,6 +465,24 @@ A voice that [only the owner may use](harness-contract.md) is listed while it's 
 its account. Its row says **Turn on**. In a call the points and **I agree** appear on the same page, then its voices. In
 `GET /api/v2/me/voice/agents` such an agent has `turnOn`, with the points and their version. `question` is true when the
 vendor's own question still waits for an answer, and the row says **Answer**.
+
+### Writing on a page
+
+An app that sends `pages` in `open`, together with `live`, can show what the agent writes in the
+[notebook](../intelligence/notebook.md#the-agents-tools) (#329). The server answers `pages` in `connected`. `open` can name
+the page and the block the reader has chosen.
+
+| Message | From | Meaning |
+| --- | --- | --- |
+| `page` | App | The page that is open now, and the chosen block. Without a page, the reader has left it. |
+| `wrote` | Server | The agent changed a page or undid a change: its `number`, the `page`, the `change` and the page's `revision` |
+| `painted` | App | That `wrote`, and every one before it, is on the page. `outOfSight` is `above` or `below` when the reader can't see this one |
+
+The tool answers the agent after `painted`, so the agent can't say something is written before it is there. If the
+page isn't open, or `painted` doesn't come in time, the tool says that the page was changed but isn't on screen. While the
+reader types or scrolls, the app leaves the page where it is and sends `outOfSight` for a change they can't see. The tool
+then gives the agent `onScreen: false` and `where`, which tells it to say that the change is further down or up. An app that
+doesn't send `pages` gets the same messages as before.
 
 ### For the screen
 

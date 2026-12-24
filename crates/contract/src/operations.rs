@@ -1,5 +1,7 @@
+use wordperch_core::permission::{Permission, Scope};
+
 use crate::contract::{
-    Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Reply, Response, Schema, WebSocket,
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Reply, Response, Schema, WebSocket,
 };
 
 mod admin;
@@ -23,6 +25,7 @@ mod me;
 mod metadata;
 mod music;
 mod note_drafts;
+mod note_pages;
 mod notebook;
 mod notes;
 mod pairings;
@@ -114,6 +117,7 @@ const PATHS: &[&[PathItem]] = &[
     intelligence::PATHS,
     assistant::PATHS,
     note_drafts::PATHS,
+    note_pages::PATHS,
     plugin_views::PATHS,
     plugins::PATHS,
 ];

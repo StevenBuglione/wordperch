@@ -15,6 +15,7 @@ import 'package:wordperch_playground/reader/voice/live.dart';
 import 'package:wordperch_playground/reader/voice/scope.dart';
 import 'package:wordperch_playground/studio/chat_preview/stage/script.dart';
 import 'package:wordperch_playground/studio/chat_preview/stage/scripts.dart';
+import 'package:wordperch_playground/ui/settling_text.dart';
 import 'package:wordperch_playground/ui/stage/edge_words.dart';
 
 import 'support/phone_tour.dart';
@@ -28,6 +29,7 @@ class Call {
   final PhoneTour tour;
   final LiveTalk live;
   late Socket wire;
+  late Device device;
   int turn = 0;
 
   WidgetTester get tester => tour.tester;
@@ -49,6 +51,48 @@ class Call {
     await say({'type': 'heard', 'turn': turn, 'text': words, 'final': true});
     await say({'type': 'working', 'on': true});
   }
+
+  Future<void> askWhileItTalks(String words, {bool cut = false}) async {
+    turn++;
+    await say({'type': 'speech', 'turn': turn, 'answer': turn - 1});
+    await say({'type': 'speaking', 'answer': turn});
+    wire.incoming.add(List.filled(4800, 0));
+    await pass(200);
+    await say({
+      'type': 'heard',
+      'turn': turn,
+      'text': words,
+      'final': true,
+      if (cut) 'cut': true,
+    });
+    await say({'type': 'working', 'on': true});
+    await fallSilent();
+  }
+
+  Future<void> fallSilent() async {
+    device.drains.last();
+    await pass(1500);
+  }
+
+  Future<void> finish(String words) async {
+    await answer(words);
+    await say({'type': 'answer', 'answer': turn, 'text': words, 'final': true});
+    await fallSilent();
+  }
+
+  void picture() => live.stage
+    ..show.apply(eventOf(stageScripts['tomas']!.cues.values.first, 0, 0))
+    ..opened = true;
+
+  Finder words(String words) => find.byWidgetPredicate(
+    (widget) => widget is SettlingText && widget.words == words,
+  );
+
+  double shown(Finder finder) => tester
+      .widgetList<AnimatedOpacity>(
+        find.ancestor(of: finder, matching: find.byType(AnimatedOpacity)),
+      )
+      .fold(1, (all, one) => all * one.opacity);
 
   Future<void> think(String words, {String source = 'raw'}) =>
       say({'type': 'thinking', 'text': words, 'source': source});
@@ -110,6 +154,7 @@ Future<void> calling(
 }) async {
   Call? call;
   final sockets = <Socket>[];
+  final device = Device();
   await PhoneTour.run(
     tester,
     (tour) async {
@@ -125,7 +170,9 @@ Future<void> calling(
       await tour.settle();
       live.start(tester.element(find.byType(ChatStage)));
       await now.pass(600);
-      now.wire = sockets.last;
+      now
+        ..wire = sockets.last
+        ..device = device;
       await now.say({
         'type': 'connected',
         'numbered': true,
@@ -151,7 +198,7 @@ Future<void> calling(
           sockets.add(Socket());
           return sockets.last;
         },
-        Device(),
+        device,
         agent,
         deeds: deeds,
       ),
@@ -241,6 +288,56 @@ void main() {
     });
   });
 
+  testWidgets('a second question over a picture is seen to be heard', (
+    tester,
+  ) async {
+    await calling(tester, (call) async {
+      await call.ask(question);
+      call.picture();
+      await call.finish('Because it is the first thing that can be wrong.');
+      expect(call.live.phase, LivePhase.listening);
+      const second = 'Who is the most important person in that chapter?';
+      await call.askWhileItTalks(second);
+      expect(call.live.phase, LivePhase.thinking);
+      expect(call.live.stage.show.shown, isNotNull);
+      expect(call.shown(call.words(second).last), 1);
+      expect(call.line, 'Thinking');
+      await call.step('Reading chapter 4', 'running');
+      await call.pass(1500);
+      expect(call.line, 'Reading chapter 4');
+      expect(find.byType(ThinkingLine).hitTestable(), findsOneWidget);
+      await call.pass(100000);
+      expect(call.line, 'Reading chapter 4', reason: 'it looks for longer');
+      expect(call.live.muted, isFalse);
+      await call.finish('Mara is.');
+      expect(call.live.stage.thinking, isNull);
+      expect(call.live.phase, LivePhase.listening);
+    });
+  });
+
+  for (final pictured in [true, false]) {
+    testWidgets('a piece of a question shows only that it looks, '
+        '${pictured ? 'over a picture' : 'in words'}', (tester) async {
+      await calling(tester, (call) async {
+        await call.ask(question);
+        if (pictured) call.picture();
+        await call.finish('Because it is the first thing that can be wrong.');
+        await call.askWhileItTalks('Who is the', cut: true);
+        await call.step('Reading chapter 4', 'running');
+        await call.pass(1500);
+        expect(find.textContaining('Who is the'), findsNothing);
+        expect(call.live.stage.reader!.text, isEmpty);
+        expect(call.live.stage.answer, isNull);
+        expect(call.line, 'Reading chapter 4');
+        expect(find.byType(ThinkingLine).hitTestable(), findsOneWidget);
+        await call.finish('Mara is the one who matters most there.');
+        expect(call.live.stage.answer!.text, startsWith('Mara is'));
+        expect(call.words(question), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
+
   testWidgets('steps alone, and nothing kept from the question before', (
     tester,
   ) async {
@@ -283,7 +380,31 @@ void main() {
       expect(call.live.stage.thinking, isNull);
       call.live.didChangeAppLifecycleState(AppLifecycleState.resumed);
       await call.pass(900);
+      expect(call.live.muted, isTrue, reason: 'it never listens by itself');
+      expect(find.text('Muted while you were away').hitTestable(), findsOne);
       expect(find.byType(ThinkingLine).hitTestable(), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('over a picture it says why it is muted until one tap', (
+    tester,
+  ) async {
+    await calling(tester, (call) async {
+      await call.ask(question);
+      call.picture();
+      await call.finish('Because it is the first thing that can be wrong.');
+      call.live
+        ..didChangeAppLifecycleState(AppLifecycleState.hidden)
+        ..didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await call.pass(12000);
+      final why = find.text('Muted while you were away').hitTestable();
+      expect(why, findsOne, reason: 'it stays until it is answered');
+      expect(call.live.muted, isTrue);
+      await tester.tap(find.text('Unmute').hitTestable().first);
+      await call.pass(1500);
+      expect(call.live.muted, isFalse);
+      expect(why, findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

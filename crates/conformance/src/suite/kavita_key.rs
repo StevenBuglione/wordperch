@@ -2,7 +2,7 @@ use anyhow::{Context as _, ensure};
 use serde_json::json;
 
 use super::vault::{LIST, credential};
-use super::{Context, Scenario, cookie, refused, text};
+use super::{Context, Scenario, refused, text};
 use crate::client::As;
 use crate::json::Lookup as _;
 
@@ -15,7 +15,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: relink,
         },
         Scenario {
-            name: "removing the Kavita key signs the reader out everywhere",
+            name: "removing the Kavita key keeps the reader signed in",
             run: unlink,
         },
     ]
@@ -58,25 +58,50 @@ fn unlink(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client
         .delete(As::Cookie(&session), &format!("{LIST}/{handle}"))?
         .expect(204)?;
+    let me = cx.client.get(As::Cookie(&session), "/api/v2/me")?.expect(200)?;
+    ensure!(
+        me.json()?.at("libraryAvailable") == false,
+        "the library stayed: {}",
+        me.json()?
+    );
     refused(
-        &cx.client.get(As::Cookie(&session), "/api/v2/me")?,
+        &cx.client.get(As::Cookie(&session), "/api/v2/books")?,
         401,
         "sign_in_required",
     )?;
     let other = cx.descriptor.account("other")?;
-    let owner = cx.owner_cookie();
-    cx.pace("reader-sign-in", 1)?;
-    let again = cx
-        .client
-        .post(As::Cookie(&owner), "/api/v2/auth/kavita", &json!({"key": other.key}))?
+    for wrong in [
+        json!({"secret": "not the password", "username": other.username}),
+        json!({"secret": "", "username": other.username}),
+    ] {
+        refused(
+            &cx.client.put(As::Cookie(&session), KAVITA, &wrong)?,
+            422,
+            "invalid_credential",
+        )?;
+    }
+    refused(
+        &cx.client.put(
+            As::Cookie(&session),
+            KAVITA,
+            &json!({"secret": cx.descriptor.account("reader")?.key}),
+        )?,
+        409,
+        "library_account_in_use",
+    )?;
+    cx.client.get(As::Cookie(&session), "/api/v2/me")?.expect(200)?;
+    cx.client
+        .put(
+            As::Cookie(&session),
+            KAVITA,
+            &json!({"secret": other.password, "username": other.username}),
+        )?
         .expect(200)?;
-    let session = cookie(&again, "wordperch-reader")?;
     let list = cx.client.get(As::Cookie(&session), LIST)?.expect(200)?;
     ensure!(
         credential(list.json()?, "kavita").is_some_and(|k| k.at("state") == "linked"),
         "{}",
         list.json()?
     );
-    cx.state.set("other", session);
     Ok(())
 }

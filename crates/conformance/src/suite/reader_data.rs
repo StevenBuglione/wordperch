@@ -2,6 +2,7 @@ use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
 
+use super::vault::{LIST, credential};
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, Payload, Reply};
 use crate::json::Lookup as _;
@@ -365,6 +366,10 @@ fn delete_profile(cx: &Context<'_>) -> anyhow::Result<()> {
         "untrusted_origin",
     )?;
     refused(&c.delete(As::Nobody, "/api/v2/me")?, 401, "sign_in_required")?;
+    let keys = c.get(other, LIST)?.expect(200)?;
+    let kavita = credential(keys.json()?, "kavita").context("the second reader's Kavita key")?;
+    c.delete(other, &format!("{LIST}/{}", text(kavita, "handle")?))?
+        .expect(204)?;
     let gone = c.delete(other, "/api/v2/me")?.expect(204)?;
     ensure!(
         gone.header_values("set-cookie")

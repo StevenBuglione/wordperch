@@ -597,6 +597,11 @@ def tap(page, name):
     page.wait_for_timeout(450)
 
 
+def older_notes(page):
+    """On a phone, every highlight and note is one step inside the Notes tab."""
+    tap(page, re.compile("^All highlights and notes"))
+
+
 def shown(page, words):
     page.locator("flt-semantics-host").get_by_text(words).first.wait_for()
 
@@ -614,6 +619,7 @@ def reveal_card(wp, tab, selected):
     with tab.expect_response(lambda r: r.url.endswith("/api/v2/notebook")):
         tab.goto(wp.origin + "/reader/#/notebook")
     turn_on(tab)
+    older_notes(tab)
     tap(tab, "1 due")
     tap(tab, "Show answer")
 
@@ -731,7 +737,7 @@ def check_tabs(wp, reader, context, state, errors, *, web_locks):
     notebook = b.url
     b.goto(wp.origin + "/api/v2/setup/status")
     b.unroute("**/api/v2/notebook")
-    _, second = wp.request("auth/kavita", body={"key": "synthetic-other"})
+    _, second = wp.join("other")
     assert second != reader and wp.request("notebook", session=second)[0]["notes"] == []
     def switch(session):
         name, value = session.split("=", 1)
@@ -808,6 +814,7 @@ def check_edits(wp, reader, context, book, errors, output):
         page.goto(wp.origin + "/reader/#/notebook")
     assert seen.value.json()["notes"][0]["id"] == note
     turn_on(page)
+    older_notes(page)
     open_editor(page)
     rewrite(page, mine)
 
@@ -908,6 +915,7 @@ def check_edit_tabs(wp, reader, context, errors, output):
             tab.goto(wp.origin + "/reader/#/notebook")
         assert notebook.value.json()["notes"][0]["revision"] == base["revision"]
         turn_on(tab)
+        older_notes(tab)
         open_editor(tab)
         rewrite(tab, draft)
         tabs.append(tab)
@@ -972,7 +980,7 @@ def check_prepared_study(wp, reader, book):
 
 def check_browser(wp, reader, output, book, database):
     """Optional Wasm test. Use the synthetic loopback server and an isolated browser profile."""
-    from playwright.sync_api import sync_playwright
+    from browser import sync_playwright
     output.mkdir(parents=True, exist_ok=True)
     screens = [("web", 1440, 900), ("phone", 402, 874), ("tablet", 1194, 834),
                ("phone-landscape", 874, 402), ("wide", 1920, 1080)]
@@ -1033,6 +1041,7 @@ def check_browser(wp, reader, output, book, database):
         card = notebook.value.json()["notes"][0]["review"]
         assert card["due"] and card["revision"] == 0
         turn_on(page)
+        older_notes(page)
         page.wait_for_timeout(900)
         page.screenshot(path=str(output / "cards-due.png"))
         tap(page, "1 due")
@@ -1186,7 +1195,6 @@ def fixture_server(*, compare=False):
                    WORDPERCH_SHELF_DIR=str(ROOT / "plugins/shelf"),
                    WORDPERCH_KEY_FILE=str(tmp / "key"), WORDPERCH_BIND_ADDRESS="127.0.0.1",
                    WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port),
-                   WORDPERCH_ALLOW_READER_ADMISSION="true",
                    WORDPERCH_ALLOW_PRIVATE_HTTP="true", WORDPERCH_KAVITA_URL="http://127.0.0.1:%d" % books.server_port)
         server = str(rust)
 
@@ -1212,7 +1220,7 @@ def run(screens=None):
         try:
             wait_for_server(wp, process)
             wp.request("setup/claim", body=dict(code=owner, name="Trial"), status=201)
-            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            _, reader = wp.join("reader")
             book = synthetic_reading(tmp / "db")
             if screens is not None:
                 check_browser(wp, reader, screens, book, tmp / "db")

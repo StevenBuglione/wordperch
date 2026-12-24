@@ -1,4 +1,7 @@
-use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error,
+    reply,
+};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[
@@ -10,7 +13,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "readerHighlights",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ReadOwn, Scope::NotesRead),
             parameters: &[
                 Parameter {
                     name: "q",
@@ -89,7 +92,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "readerHighlightExportLink",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -126,7 +129,7 @@ pub(super) const PATHS: &[PathItem] = &[
             id: "readerHighlightExport",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Ticketed(Permission::ReadOwn, Some(Scope::NotesRead)),
             parameters: &[
                 Parameter {
                     name: "format",

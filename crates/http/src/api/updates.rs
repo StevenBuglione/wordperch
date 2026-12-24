@@ -4,14 +4,13 @@ use std::time::Duration;
 
 use axum::extract::Request;
 use axum::http::Method;
-use axum::http::request::Parts;
 use axum::response::Response;
 use serde::Deserialize;
 use wordperch_contract::types as t;
 use wordperch_jobs_api::alerts::{Alerts as _, KnownRelease};
 use wordperch_store::now;
 
-use super::account::{Call, Private, Stop, finish, ok, owner};
+use super::account::{Private, Stop, finish, ok};
 use super::{Api, Upkeep};
 use crate::Services;
 
@@ -32,14 +31,11 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     (*method == Method::GET && local == "admin/server-update").then_some(Route)
 }
 
-pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request) -> Result<Response, Request> {
-    let (parts, body) = request.into_parts();
-    let call = Call { parts, body };
-    Ok(finish(Private::After, show(api, &call.parts).await))
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Request> {
+    Ok(finish(Private::After, show(api).await))
 }
 
-async fn show<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner(api, parts).await?;
+async fn show<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     let known = api.db(|store| store.read(|db| Ok(S::Jobs::release(db)?))).await?;
     Ok(ok(&shown(&api.config.upkeep, known)))
 }

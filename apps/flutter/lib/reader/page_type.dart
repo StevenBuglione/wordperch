@@ -22,13 +22,13 @@ TextStyle pageTextStyle(BuildContext context, ReadingSession r) {
         look.scale,
     book: look.serif,
     optical: (d.mobile || d.panelLayout) && look.serif && r.pageFamily == null,
-    bold: MediaQuery.boldTextOf(context),
+    bold: MediaQuery.boldTextOf(context) || look.bold,
     color: ink,
     height:
         (d.couch
             ? 1.5
             : portrait
-            ? 33 / 21
+            ? 1.38
             : d.mobile
             ? 31 / 19
             : 1.55) *

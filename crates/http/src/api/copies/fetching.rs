@@ -9,8 +9,8 @@ use wordperch_crypto::copies::RecoveryKey;
 use wordperch_crypto::tink::Keyset;
 use wordperch_jobs_api::Backup as _;
 
-use super::super::account::{Call, Stop};
-use super::super::backups::{listed, refuse, signed_in_owner};
+use super::super::account::{Call, Stop, sent_from_here};
+use super::super::backups::{listed, refuse};
 use super::super::support::private_json;
 use super::super::{Api, diagnostics};
 use super::{Fetching, MOST, Moved, State, held, looked_in, typed};
@@ -45,7 +45,7 @@ impl State {
 }
 
 pub(super) async fn restore<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    signed_in_owner(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let chosen: t::BackupCopyRestore = call.json(MOST, "invalid_backup_storage").await?;
     let key = typed(&chosen.recovery_key)?;
     let storage = looked_in(api, chosen.storage).await?;

@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 from uuid import uuid4
 
-from playwright.sync_api import sync_playwright
+from browser import sync_playwright
 
 from flutter_install import verify as verify_install
 from kavita_contract import WordPerch, docker

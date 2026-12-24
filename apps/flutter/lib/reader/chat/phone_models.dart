@@ -92,7 +92,7 @@ class _PhoneModelsState extends State<PhoneModels> {
 
   Future<void> star(ChatModels data, Model item) async {
     if (writing || widget.remote.api.isDisplay) return;
-    Haptics.select();
+    Haptics.set();
     setState(() => writing = true);
     try {
       final next = await widget.remote.favorite(data.toggle(item.id));
@@ -108,7 +108,7 @@ class _PhoneModelsState extends State<PhoneModels> {
 
   void pick(Model model) {
     if (!model.enabled || writing) return;
-    Haptics.select();
+    Haptics.set();
     Navigator.pop(context, model);
   }
 

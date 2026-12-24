@@ -23,7 +23,7 @@ Future<({bool on, String? problem})> turnOnOwnerVoice(
   ReaderStrings w,
   VoiceDesk desk,
   OwnerVoice voice,
-  Future<String?> Function() password,
+  Future<bool> Function(PasswordCheck check) password,
 ) async {
   for (var reopened = false; ; reopened = true) {
     try {
@@ -34,11 +34,18 @@ Future<({bool on, String? problem})> turnOnOwnerVoice(
       if (refused != null) return (on: false, problem: refused);
       if (reopened || failure.code != 'owner_required') rethrow;
     }
-    final door = await AdminDoor(
-      desk.api,
-    ).reopen(w.adminOwnerVoiceConfirm(voice.name_), password);
-    if (door != DoorResult.opened) {
-      return (on: false, problem: door == null ? null : doorProblem(w, door));
+    final door = AdminDoor(desk.api);
+    final result = await door.reopen(
+      w.adminOwnerVoiceConfirm(voice.name_),
+      () => password(
+        (given) async => doorProblem(w, await door.openWithPassword(given)),
+      ),
+    );
+    if (result != DoorResult.opened) {
+      return (
+        on: false,
+        problem: result == null ? null : doorProblem(w, result),
+      );
     }
   }
 }

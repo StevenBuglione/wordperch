@@ -5,6 +5,7 @@ pub mod hosts;
 
 pub mod api;
 mod mimes;
+mod notebook;
 mod opds;
 mod query;
 mod reader;
@@ -173,18 +174,20 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type AccountsDisplay: wordperch_accounts_api::display::Display<wordperch_store::Sqlite>;
     type AccountsHousehold: wordperch_accounts_api::household::Household<wordperch_store::Sqlite>;
     type AccountsIdentity: wordperch_accounts_api::identity::Identity<wordperch_store::Sqlite>;
-    type AccountsInvitations: wordperch_accounts_api::invitations::Invitations<wordperch_store::Sqlite>;
     type AccountPasskeys: wordperch_accounts_api::passkeys::Passkeys<wordperch_store::Sqlite>;
     type AccountsLocal: wordperch_accounts_api::local::Local<wordperch_store::Sqlite>;
     type AccountsKavita: wordperch_accounts_api::kavita::Kavita<wordperch_store::Sqlite>;
     type AccountsKeys: wordperch_accounts_api::keys::Keys<wordperch_store::Sqlite>;
     type AccountsOidcSignIn: wordperch_accounts_api::oidc_sign_in::OidcSignIn<wordperch_store::Sqlite>;
+    type AccountsOutside: wordperch_accounts_api::outside::OutsideIdentity<wordperch_store::Sqlite>;
     type AccountsOwner: wordperch_accounts_api::owner::Owner<wordperch_store::Sqlite>;
     type AccountsOwnerReaders: wordperch_accounts_api::owner_readers::OwnerReaders<wordperch_store::Sqlite>;
+    type Permissions: wordperch_permissions_api::Permissions + Send + Sync + 'static;
     type AccountsPermissions: wordperch_accounts_api::permissions::Permissions<wordperch_store::Sqlite>;
     type AccountsProviderSessions: wordperch_accounts_api::provider_sessions::ProviderSessions<wordperch_store::Sqlite>;
     type AccountsReader: wordperch_accounts_api::reader::Reader<wordperch_store::Sqlite>;
     type AccountsReadingApps: wordperch_accounts_api::reading_apps::ReadingApps<wordperch_store::Sqlite>;
+    type AccountsStanding: wordperch_accounts_api::standing::Standing<wordperch_store::Sqlite> + Send + Sync + 'static;
     type AccountsUpstream: wordperch_accounts_api::upstream::Upstream<wordperch_store::Sqlite>;
     type AccountsVault: wordperch_accounts_api::vault::Vault<wordperch_store::Sqlite>;
     type AccountsOidc: wordperch_accounts_api::oidc::OidcClient;
@@ -257,6 +260,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
         >;
     type Music: wordperch_music_api::Access<wordperch_store::Sqlite>
         + wordperch_music_api::Places<wordperch_store::Sqlite>;
+    type Notebook: wordperch_notebook_api::Notebook<wordperch_store::Sqlite>;
     type SpeechChoices: wordperch_speech_api::Choices<wordperch_store::Sqlite>;
     type SpeechConnect: wordperch_speech_api::Connect;
     type VoiceChoices: wordperch_voice_api::Choices<wordperch_store::Sqlite>;
@@ -338,18 +342,20 @@ impl Services for Tested {
     type AccountsDisplay = wordperch_accounts::Accounts;
     type AccountsHousehold = wordperch_accounts::Accounts;
     type AccountsIdentity = wordperch_accounts::Accounts;
-    type AccountsInvitations = wordperch_accounts::Accounts;
     type AccountPasskeys = wordperch_accounts::passkeys::Authenticator;
     type AccountsLocal = wordperch_accounts::Accounts;
     type AccountsKavita = wordperch_accounts::Accounts;
     type AccountsKeys = wordperch_accounts::Accounts;
     type AccountsOidcSignIn = wordperch_accounts::Accounts;
+    type AccountsOutside = wordperch_accounts::Accounts;
     type AccountsOwner = wordperch_accounts::Accounts;
     type AccountsOwnerReaders = wordperch_accounts::Accounts;
+    type Permissions = wordperch_permissions::Permissions;
     type AccountsPermissions = wordperch_accounts::Accounts;
     type AccountsProviderSessions = wordperch_accounts::Accounts;
     type AccountsReader = wordperch_accounts::Accounts;
     type AccountsReadingApps = wordperch_accounts::Accounts;
+    type AccountsStanding = wordperch_accounts::Accounts;
     type AccountsUpstream = wordperch_accounts::Accounts;
     type AccountsVault = wordperch_accounts::Accounts;
     type AccountsOidc = wordperch_accounts::oidc::Client;
@@ -415,6 +421,7 @@ impl Services for Tested {
     type PluginRegistries = wordperch_plugins::registry::Registries;
     type PluginMarket = wordperch_plugins::market::Market;
     type Music = wordperch_music::Music;
+    type Notebook = wordperch_notebook::Notebook;
     type SpeechChoices = wordperch_speech::Speech;
     type SpeechConnect = wordperch_speech::Speech;
     type VoiceChoices = wordperch_intelligence::Intelligence;

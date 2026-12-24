@@ -1,11 +1,11 @@
 """Browser navigation on a synthetic library. No user or provider data."""
 from urllib.parse import quote
 
-from playwright.sync_api import expect, sync_playwright
-from flutter_reader import accessible, button, click, note_errors, reading_modes, reading_server, use_key
+from browser import expect, sync_playwright
+from flutter_reader import accessible, button, click, note_errors, older_notes, reading_modes, reading_server, sign_in
 
 
-def verify(browser, width, height):
+def verify(browser, width, height, open_notes=older_notes):
     with reading_server() as (wp, book):
         page = browser.new_page(viewport=dict(width=width, height=height))
         page.set_default_timeout(9000)
@@ -35,10 +35,7 @@ def verify(browser, width, height):
             page.goto("about:blank")
             page.goto(reader + item)
             accessible(page)
-            use_key(page)
-            page.get_by_role("textbox", name="Kavita API key").click()
-            page.keyboard.type("synthetic-reader")
-            click(page, "Sign in")
+            sign_in(page)
             click(page, "Start reading")
             expect(button(page, "Start" if width < 900 else "Start reading")).to_be_visible()
             at(item)
@@ -47,7 +44,7 @@ def verify(browser, width, height):
             at(reading)
             reading_modes(page)
             expect(button(page, "Focus")).to_be_visible()
-            back()
+            back() if width >= 600 else reading_modes(page)
             expect(button(page, "Focus")).to_have_count(0)
             expect(button(page, "Reading mode")).to_be_visible()
             at(reading)
@@ -78,11 +75,21 @@ def verify(browser, width, height):
             expect(button(page, "Reading mode")).to_be_visible()
             page.goto(reader + "#/notebook")
             at("#/notebook")
+            if width < 845:
+                open_notes(page)
             expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
             page.reload()
             accessible(page)
+            if width < 845:
+                open_notes(page)
             expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
             at("#/notebook")
+            if width < 845:
+                # A phone opens a book's notes from the Notebook tab, so Back returns there first.
+                back()
+                expect(button(page, "New page")).to_be_visible()
+                expect(button(page, "Chapter 1 The Lantern")).to_have_count(0)
+                at("#/notebook")
             back()
             at("#/")
             page.goto(reader + "#/search?q=Lantern")

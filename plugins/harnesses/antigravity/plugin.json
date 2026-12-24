@@ -1,9 +1,9 @@
 {
   "id": "wordperch-antigravity",
   "name": "Antigravity",
-  "version": "1.1.4",
+  "version": "1.1.6",
   "api": 2,
-  "apiMinor": 5,
+  "apiMinor": 6,
   "description": "Answers with Google's own Antigravity CLI in WordPerch's sandbox, with each reader's own Google account.",
   "author": "WordPerch",
   "permissions": [],
@@ -154,7 +154,9 @@
     },
     "conversation": {
       "arguments": [
-        "--sandbox"
+        "--sandbox",
+        "--effort",
+        "low"
       ],
       "protocol": {
         "kind": "LINES",
@@ -512,6 +514,7 @@
       },
       "rules": ".gemini/GEMINI.md"
     },
+    "toolResultBytes": 10100,
     "ownerOnly": {
       "reason": "Google's terms don't mention starting Antigravity's voice this way, so only the person who runs this server can use it, with their own account.",
       "points": [

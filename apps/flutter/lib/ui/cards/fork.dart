@@ -109,7 +109,7 @@ class Fork extends StatelessWidget {
                 selected: picked == i,
                 child: GestureDetector(
                   onTap: () {
-                    Haptics.commit();
+                    Haptics.set();
                     pick(i);
                   },
                   child: AnimatedOpacity(

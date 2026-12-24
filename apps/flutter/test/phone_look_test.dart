@@ -31,7 +31,8 @@ final _corners = {
 const _drawnWords = {
   'lib/reader/focus/word.dart': 'one word fills the page',
   'lib/reader/focus/chapter_turn.dart': 'the last word of a chapter',
-  'lib/reader/focus/appearance_themes.dart': 'letters that show a size',
+  'lib/reader/themes/controls.dart': 'letters that show a size',
+  'lib/reader/themes/tiles.dart': 'letters that show a theme',
   'lib/reader/page_display.dart': 'letters that show a size',
   'lib/reader/page_typography.dart': 'words in the size being chosen',
   'lib/reader/typefaces.dart': 'words in the font being chosen',
@@ -39,6 +40,7 @@ const _drawnWords = {
   'lib/reader/composer/chips.dart': 'a quotation mark',
   'lib/reader/primary_bar.dart': 'a letter as large as its circle',
   'lib/reader/note_list.dart': 'a title on a small cover',
+  'lib/ui/stage/ties.dart': 'a drawing sized to fill its frame',
 };
 
 const _drawnCorners = {
@@ -47,6 +49,7 @@ const _drawnCorners = {
   'lib/reader/chats/cover.dart': 'a cover',
   'lib/reader/cover_wall.dart': 'a cover',
   'lib/reader/note_list.dart': 'a cover',
+  'lib/reader/notebook/page/line.dart': 'a cover',
   'lib/reader/search_groups.dart': 'a cover',
   'lib/reader/music/cover.dart': 'an album cover',
   'lib/reader/music/rows.dart': 'an album cover',
@@ -78,7 +81,10 @@ Iterable<String> _strays(List<Look> looks) sync* {
   }
   final starts = [
     for (final look in looks)
-      if (look.kind == 'words' && look.place.left > 0 && look.place.left < 26)
+      if (look.kind == 'words' &&
+          !_drawn(_drawnWords, look) &&
+          look.place.left > 0 &&
+          look.place.left < 26)
         look,
   ];
   if (starts.isEmpty) return;

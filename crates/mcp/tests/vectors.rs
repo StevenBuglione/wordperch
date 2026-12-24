@@ -59,10 +59,12 @@ fn body(request: &Value) -> Vec<u8> {
 }
 
 const BOOK: Offers = Offers {
+    nothing: false,
     book: true,
     acts: false,
     chats: false,
     passage: false,
+    pages: false,
 };
 const CHATS: Offers = Offers { chats: true, ..BOOK };
 const ACTS: Offers = Offers { acts: true, ..BOOK };
@@ -132,6 +134,7 @@ fn the_tool_list_is_valid_mcp() {
         (tools::turn_tools(ALL), 22),
         (tools::turn_tools(Offers::default()), 2),
         (tools::turn_tools(Offers { book: false, ..ALL }), 2),
+        (tools::turn_tools(Offers { nothing: true, ..ALL }), 0),
     ] {
         let list = tools::tool_list(&offered);
         let parsed: rmcp::model::ListToolsResult = serde_json::from_value(list).expect("MCP's ListToolsResult");

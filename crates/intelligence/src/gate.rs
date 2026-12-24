@@ -4,6 +4,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use wordperch_intelligence_api::assistant::models::TIDY;
 use wordperch_intelligence_api::providers::turns::{TURN_SECONDS, Used};
 use wordperch_signals::turn::Asked;
 use wordperch_store::{Error, Result, Sqlite};
@@ -29,6 +30,8 @@ pub use ledger::{
 pub use wordperch_intelligence_api::gate::run_refusal;
 pub use wordperch_intelligence_api::gate::{Account, Library, Outcome, Receipt, Usage};
 pub use wordperch_intelligence_api::gate::{Call, Choice, DAY, MONTH, Route, Ticket};
+
+const FORM_SECONDS: u64 = 300;
 const RETENTION: i64 = MONTH;
 pub const CURRENCY: &str = "USD";
 pub const FREE_TERMS_REQUIRED: &str = "openrouter_free_consent_required";
@@ -121,6 +124,7 @@ impl<C: crate::Config> Gate<'_, C> {
         self.handle.signal.sent();
         self.handle.sent(sent);
         let passages = match self.request.passages {
+            0 if self.call.task == TIDY => "your notes".to_owned(),
             0 => "your message".to_owned(),
             1 => "1 passage".to_owned(),
             many => format!("{many} passages"),
@@ -326,6 +330,11 @@ impl Sender<TaskResult> for Tasked<'_> {
         });
         request.thread = task.thread;
         let chat = request.thread.is_some();
+        let longest = if request.written.is_some() {
+            Some(FORM_SECONDS)
+        } else {
+            chat.then_some(TURN_SECONDS)
+        };
         let streamed = self.guard.as_ref().map(|guard| {
             let keyed = request.book.is_some() && (chat || request.aloud.is_some());
             Arc::new(Streamed::new(receipt.task(), Arc::clone(guard), &request, keyed))
@@ -338,10 +347,9 @@ impl Sender<TaskResult> for Tasked<'_> {
         }
         Box::pin(async move {
             let running = self.account.run(self.reader, request, receipt);
-            let result = if chat {
-                within_the_turn(running).await
-            } else {
-                running.await
+            let result = match longest {
+                Some(seconds) => within(seconds, running).await,
+                None => running.await,
             };
             if let Some(streamed) = streamed {
                 streamed.finish();
@@ -358,8 +366,8 @@ fn without_reasoning(mut result: TaskResult) -> TaskResult {
     result
 }
 
-async fn within_the_turn<T>(running: impl Future<Output = Result<T>>) -> Result<T> {
-    tokio::time::timeout(Duration::from_secs(TURN_SECONDS), running)
+async fn within<T>(seconds: u64, running: impl Future<Output = Result<T>>) -> Result<T> {
+    tokio::time::timeout(Duration::from_secs(seconds), running)
         .await
         .unwrap_or(Err(Error::Failure(BUDGET)))
 }

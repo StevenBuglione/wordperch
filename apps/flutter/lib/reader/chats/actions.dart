@@ -37,14 +37,14 @@ class ChatActions extends StatelessWidget {
   void run(BuildContext context, ChatChange change) {
     switch (change) {
       case ChatChange.pin:
-        Haptics.select();
+        Haptics.set();
         unawaited(rooms.pin(chat));
       case ChatChange.unread:
         rooms.mark(chat.id, unread: !chat.unread);
       case ChatChange.rename:
         unawaited(rename(context));
       case ChatChange.delete:
-        Haptics.commit();
+        Haptics.set();
         rooms.remove(chat);
     }
   }

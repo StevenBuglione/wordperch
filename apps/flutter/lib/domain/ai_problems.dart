@@ -5,6 +5,12 @@ const _names = {
   'provider': ('Your AI account', 'Your AI account'),
 };
 
+const aiTurnedOff =
+    'AI is turned off for you on this server. Its owner can turn it on for you. Nothing was sent.';
+
+String? aiRefusal(String code) =>
+    code == 'permission_denied' ? aiTurnedOff : aiProblem(code);
+
 String? aiProblem(String code) {
   final known = switch (code) {
     'ai_task_stopped' => 'Stopped. Nothing more will be sent.',

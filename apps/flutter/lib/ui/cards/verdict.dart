@@ -217,7 +217,7 @@ class _StoodThereState extends State<StoodThere> {
       for (final (i, c) in widget.choices.indexed) ...[
         if (i > 0) const SizedBox(height: 10),
         BigButton(c, () {
-          Haptics.commit();
+          Haptics.set();
           widget.choose(c);
         }, quiet: true),
       ],

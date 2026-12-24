@@ -5,7 +5,13 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     for crate::Reading<L>
 {
     #[inline]
-    fn inbox(db: &Connection, principal: &str, now: i64, visible: &mut Visible<'_, Error>) -> Result<Inbox> {
-        super::inbox::<L>(db, principal, now, visible)
+    fn inbox(
+        db: &Connection,
+        principal: &str,
+        device: Option<&str>,
+        now: i64,
+        visible: &mut Visible<'_, Error>,
+    ) -> Result<Inbox> {
+        super::inbox::<L>(db, principal, device, now, visible)
     }
 }

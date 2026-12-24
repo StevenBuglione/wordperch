@@ -263,7 +263,12 @@ impl Inner {
         let begun = Instant::now();
         let sandbox = self.open(&request.reader, false).await?;
         let mut sandbox = sandbox.ok_or(Failure::new(Problem::SignedOut))?;
-        let desk = self.hosting.desk.connect(&self.supplied.id, &mut request).await;
+        let most = self.supplied.tool_result_bytes;
+        let desk = self
+            .hosting
+            .desk
+            .connect_within(&self.supplied.id, &mut request, most)
+            .await;
         let desk = desk.map_err(|e| unavailable(e.message()))?;
         sandbox.reach(&desk.address);
         let format = RouterFormat::of(&request).ok_or_else(unsupported)?;

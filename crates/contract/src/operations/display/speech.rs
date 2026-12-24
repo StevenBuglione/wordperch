@@ -1,5 +1,5 @@
 use crate::operations::speech::{READING, SPEAKER, SPEAKERS, VOICES};
-use crate::operations::{Body, Display, Media, Method, Operation, PathItem, Schema};
+use crate::operations::{Body, Display, Media, Method, Needs, Operation, PathItem, Permission, Schema};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -11,7 +11,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displaySpeech",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: SPEAKERS,
@@ -26,7 +26,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displaySpeechVoices",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: VOICES,
@@ -43,7 +43,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Reads one passage aloud on a paired display, after its reader agreed on another device.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,

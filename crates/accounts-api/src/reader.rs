@@ -37,6 +37,8 @@ pub struct Profile {
     pub word_perch_account: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
+    #[serde(rename = "finishAccount", skip_serializing_if = "Option::is_none")]
+    pub finish_account: Option<bool>,
     pub permissions: ReaderPermissions,
 }
 
@@ -52,6 +54,13 @@ pub trait Reader<D: Db> {
     fn for_digest(db: &D::Conn, digest: &[u8], connection: &str, now: i64) -> Result<Grant, D::Failure>;
     fn still_current(db: &D::Conn, grant: &Grant, connection: &str, now: i64) -> Result<bool, D::Failure>;
     fn signed_in(store: &D::Store, token: Option<&str>, display: bool, now: i64) -> Result<Grant, D::Failure>;
+    fn reading<T>(
+        store: &D::Store,
+        token: Option<&str>,
+        display: bool,
+        now: i64,
+        block: impl FnOnce(&D::Conn, &Grant, String) -> Result<T, D::Failure>,
+    ) -> Result<(Grant, T), D::Failure>;
     fn account<T>(
         store: &D::Store,
         grant: &Grant,

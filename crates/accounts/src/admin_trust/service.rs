@@ -1,8 +1,9 @@
 use super::{
-    Access, Approval, Connection, Decision, NewAdmin, NewAdminRequest, Opened, Proof, Result, Store, Transaction,
-    Trusted, Waiting,
+    Access, Approval, Connection, Decision, Ended, NewAdmin, NewAdminRequest, Opened, Proof, Result, Store,
+    Transaction, Trusted, Waiting,
 };
 use wordperch_accounts_api::passkeys::Confirmed;
+use wordperch_permissions_api::Role;
 use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::admin_trust::AdminTrust<Sqlite> for crate::Accounts {
@@ -49,8 +50,18 @@ impl wordperch_accounts_api::admin_trust::AdminTrust<Sqlite> for crate::Accounts
     }
 
     #[inline]
-    fn unlink(tx: &Transaction<'_>, now: i64) -> Result<()> {
-        super::unlink(tx, now)
+    fn change_role(tx: &Transaction<'_>, principal: &str, role: Role, now: i64) -> Result<()> {
+        super::change_role(tx, principal, role, now)
+    }
+
+    #[inline]
+    fn may_leave(db: &Connection, principal: &str) -> Result<()> {
+        super::may_leave(db, principal)
+    }
+
+    #[inline]
+    fn step_down(tx: &Transaction<'_>, token: Option<&str>, by_code: bool, now: i64) -> Result<()> {
+        super::step_down(tx, token, by_code, now)
     }
 
     #[inline]
@@ -74,13 +85,7 @@ impl wordperch_accounts_api::admin_trust::AdminTrust<Sqlite> for crate::Accounts
     }
 
     #[inline]
-    fn decide(
-        store: &Store,
-        token: Option<&str>,
-        id: &str,
-        decision: Decision<'_>,
-        now: i64,
-    ) -> Result<Option<[u8; 32]>> {
+    fn decide(store: &Store, token: Option<&str>, id: &str, decision: Decision<'_>, now: i64) -> Result<Option<Ended>> {
         super::decide(store, token, id, decision, now)
     }
 
@@ -101,7 +106,7 @@ impl wordperch_accounts_api::admin_trust::AdminTrust<Sqlite> for crate::Accounts
     }
 
     #[inline]
-    fn distrust(tx: &Transaction<'_>, id: &str, now: i64) -> Result<()> {
-        super::distrust(tx, id, now)
+    fn distrust(tx: &Transaction<'_>, token: Option<&str>, id: &str, now: i64) -> Result<()> {
+        super::distrust(tx, token, id, now)
     }
 }

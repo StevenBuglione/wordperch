@@ -16,6 +16,7 @@ import '../settings/item.dart';
 import '../settings/phone_disclosure.dart';
 import '../settings/phone_rows.dart';
 import 'approval_prompt.dart';
+import 'connect_phone.dart';
 import 'connect_tv.dart';
 import 'phone_device.dart';
 import 'words.dart';
@@ -66,15 +67,21 @@ class _PhoneDevices extends State<PhoneDevices> {
   Future<void> signOutOthers({required bool withPassword}) async {
     if (busy) return;
     final w = context.words;
-    String? password;
     if (withPassword) {
-      password = await adminPassword(
+      final done = await adminPassword(
         context,
+        (password) async {
+          await service.signOutOthers(password: password);
+          return null;
+        },
         title: w.devicesSignOutOthersAsk,
         detail: w.devicesSignOutOthersNote,
         ok: w.devicesSignOutOthersDo,
       );
-      if (password == null) return;
+      if (!done || !mounted) return;
+      toast(context, w.devicesSignedOutOthers);
+      refresh();
+      return;
     } else {
       final agreed = await ownerDecision(
         context,
@@ -88,15 +95,10 @@ class _PhoneDevices extends State<PhoneDevices> {
     if (!mounted) return;
     setState(() => busy = true);
     try {
-      await service.signOutOthers(password: password);
+      await service.signOutOthers();
       if (mounted) toast(context, w.devicesSignedOutOthers);
     } on Object catch (e) {
-      if (mounted) {
-        toast(context, switch (e) {
-          ApiFailure(code: 'admin_proof_rejected') => w.adminDoorWrongPassword,
-          _ => humanError(e),
-        });
-      }
+      if (mounted) toast(context, humanError(e));
     }
     if (!mounted) return;
     busy = false;
@@ -145,6 +147,13 @@ class _PhoneDevices extends State<PhoneDevices> {
   Widget build(BuildContext context) {
     final w = context.words;
     final tones = Tones.of(context);
+    Widget adding(String title, VoidCallback open) => PhoneRow(
+      title,
+      leading: WpGlyph(Icons.add, size: 26, color: tones.accent),
+      tint: tones.accent,
+      disclosure: false,
+      onTap: busy ? null : open,
+    );
     Widget group(String title, List<SignedInDevice> items) => items.isEmpty
         ? const SizedBox.shrink()
         : PhoneGroup([for (final d in items) row(d)], title: title, indent: 60);
@@ -158,17 +167,26 @@ class _PhoneDevices extends State<PhoneDevices> {
             children: [
               if (found.here case final here?)
                 group(w.devicesThisDevice, [here]),
-              group(w.devicesHandhelds, found.handhelds),
+              PhoneGroup(
+                [
+                  for (final device in found.handhelds) row(device),
+                  adding(
+                    w.devicesConnectPhone,
+                    () => unawaited(
+                      openPreference<void>(
+                        context,
+                        ConnectPhonePage(widget.session.api),
+                      ),
+                    ),
+                  ),
+                ],
+                title: w.devicesHandhelds,
+                indent: 60,
+              ),
               PhoneGroup(
                 [
                   for (final tv in found.tvs) row(tv),
-                  PhoneRow(
-                    w.clientConnectTV,
-                    leading: WpGlyph(Icons.add, size: 26, color: tones.accent),
-                    tint: tones.accent,
-                    disclosure: false,
-                    onTap: busy ? null : connect,
-                  ),
+                  adding(w.clientConnectTV, connect),
                 ],
                 title: w.devicesTvs,
                 indent: 60,

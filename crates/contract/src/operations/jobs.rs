@@ -1,4 +1,4 @@
-use super::{Display, Media, Method, Operation, PathItem, Schema, error, reply};
+use super::{Display, Media, Method, Needs, Operation, PathItem, Permission, Schema, error, reply};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[PathItem {
@@ -9,7 +9,7 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
         id: "readerJobs",
         summary: None,
         description: None,
-        public: false,
+        needs: Needs::Permission(Permission::ReadOwn),
         parameters: &[],
         body: None,
         responses: &[

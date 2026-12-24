@@ -3,9 +3,9 @@
     reason = "the shared helpers fail the test the way a test would"
 )]
 
-use rusqlite::{Connection, OptionalExtension as _, params};
+use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_accounts::oidc::{Identity, Logout};
-use wordperch_accounts::owner::{self, Claim};
+use wordperch_accounts::outside::{self, Opening};
 use wordperch_accounts::{oidc_sign_in, provider_sessions};
 use wordperch_crypto::tokens::verifier;
 use wordperch_store::{DATABASE_FILE, Store, migrations};
@@ -34,7 +34,6 @@ fn store() -> (tempfile::TempDir, Store) {
     (dir, store)
 }
 
-const CODE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const BINDING: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const STATE: &str = "ccccccccccccccccccccccccccccccccccccccccccc";
 const NOW: i64 = 1_800_000_000;
@@ -42,47 +41,56 @@ const ISSUER: &str = "https://id.example.test";
 const CHECK: i64 = 900;
 const CONFIRMED: i64 = 3600;
 
-fn claimed(store: &Store) {
+fn reader(store: &Store, id: &str) {
     store
         .write(|tx| {
             tx.execute(
-                "INSERT INTO bootstrap_challenge VALUES(1, ?, ?, 0, 0)",
-                params![verifier(CODE).as_slice(), NOW + 900],
+                "INSERT INTO library_connection(id, generation, base_url) VALUES('c1', 1, 'http://library.test')
+                 ON CONFLICT DO NOTHING",
+                [],
             )?;
+            tx.execute(
+                "INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active)
+                 VALUES(?1,'c1',?1,?1,x'01',1)",
+                [id],
+            )?;
+            tx.execute(
+                "INSERT INTO reader_account(principal_id, username, password_hash, recovery_verifier, changed_at, legacy_sign_in)
+                 VALUES(?1, ?1, 'unused', randomblob(32), 1, 1)",
+                [id],
+            )?;
+            outside::link(tx, id, &identity(id), "reader", NOW)?;
             Ok::<_, wordperch_accounts::Error>(())
         })
         .unwrap();
-    let claim = store
-        .write(|tx| owner::claim(tx, CODE, "Owner", owner::Stay::Brief, NOW))
-        .unwrap();
-    assert!(matches!(claim, Claim::Success(_)));
 }
 
 fn identity(subject: &str) -> Identity {
     Identity {
         issuer: ISSUER.into(),
         subject: subject.into(),
-        role: Some("administrator"),
+        role: Some("reader"),
         sid: Some(format!("sid-{subject}")),
         refresh_token: None,
-        email: None,
         groups: Vec::new(),
     }
 }
 
-fn owner_sign_in(store: &Store, id: &str, subject: &str, sealed: Option<&[u8]>) -> String {
+fn sign_in(store: &Store, id: &str, subject: &str, sealed: Option<&[u8]>) -> String {
     store
         .write(|tx| -> Result<String> {
-            let token = oidc_sign_in::owner_session(tx, NOW)?.unwrap();
+            let opened = outside::open(tx, &identity(subject), "reader", NOW)?;
+            let Opening::Opened { principal, token } = opened else {
+                unreachable!("a linked identity opens its account")
+            };
             provider_sessions::record(
                 tx,
                 provider_sessions::SignIn {
                     id,
                     identity: &identity(subject),
-                    role: "administrator",
-                    principal: None,
-                    reader_token: None,
-                    owner_token: Some(&token),
+                    role: "reader",
+                    principal: &principal,
+                    token: &token,
                     sealed,
                 },
                 NOW,
@@ -93,12 +101,12 @@ fn owner_sign_in(store: &Store, id: &str, subject: &str, sealed: Option<&[u8]>) 
         .unwrap()
 }
 
-fn owner_expiry(store: &Store, token: &str) -> Option<i64> {
+fn expiry(store: &Store, token: &str) -> Option<i64> {
     store
         .read(|db| -> Result<Option<i64>> {
             Ok(db
                 .query_row(
-                    "SELECT expiry FROM admin_session WHERE verifier=?",
+                    "SELECT expiry FROM reader_session WHERE verifier=?",
                     [verifier(token).as_slice()],
                     |row| row.get(0),
                 )
@@ -145,30 +153,24 @@ fn a_started_sign_in_is_taken_once_by_its_own_browser() {
 }
 
 #[test]
-fn an_owner_session_needs_a_claimed_installation() {
+fn an_outside_sign_in_never_opens_the_server() {
     let (_dir, store) = store();
-    assert_eq!(store.write(|tx| oidc_sign_in::owner_session(tx, NOW)).unwrap(), None);
-    claimed(&store);
-    let token = owner_sign_in(&store, "s1", "account-1", None);
-    assert_eq!(owner_expiry(&store, &token), Some(NOW + CONFIRMED));
-    let audited: i64 = store
-        .read(|db| -> Result<i64> {
-            Ok(db.query_row(
-                "SELECT count(*) FROM installation_audit WHERE action='owner-oidc-sign-in'",
-                [],
-                |row| row.get(0),
-            )?)
-        })
+    reader(&store, "account-1");
+    let token = sign_in(&store, "s1", "account-1", None);
+    assert_eq!(expiry(&store, &token), Some(NOW + CONFIRMED));
+    let opened: i64 = store
+        .read(|db| -> Result<i64> { Ok(db.query_row("SELECT count(*) FROM admin_session", [], |row| row.get(0))?) })
         .unwrap();
-    assert_eq!(audited, 1);
+    assert_eq!(opened, 0);
 }
 
 #[test]
 fn a_logout_token_ends_what_it_names_once() {
     let (_dir, store) = store();
-    claimed(&store);
-    let first = owner_sign_in(&store, "s1", "account-1", None);
-    let second = owner_sign_in(&store, "s2", "account-2", None);
+    reader(&store, "account-1");
+    reader(&store, "account-2");
+    let first = sign_in(&store, "s1", "account-1", None);
+    let second = sign_in(&store, "s2", "account-2", None);
     let logout = Logout {
         issuer: ISSUER.into(),
         subject: Some("account-1".into()),
@@ -180,14 +182,14 @@ fn a_logout_token_ends_what_it_names_once() {
         store.write(|tx| provider_sessions::logout(tx, &logout, NOW)).unwrap(),
         1
     );
-    assert_eq!(owner_expiry(&store, &first), None);
-    assert!(owner_expiry(&store, &second).is_some());
-    let again = owner_sign_in(&store, "s3", "account-1", None);
+    assert_eq!(expiry(&store, &first), None);
+    assert!(expiry(&store, &second).is_some());
+    let again = sign_in(&store, "s3", "account-1", None);
     assert_eq!(
         store.write(|tx| provider_sessions::logout(tx, &logout, NOW)).unwrap(),
         0
     );
-    assert!(owner_expiry(&store, &again).is_some());
+    assert!(expiry(&store, &again).is_some());
     let by_sid = Logout {
         subject: None,
         sid: Some("sid-account-2".into()),
@@ -198,15 +200,16 @@ fn a_logout_token_ends_what_it_names_once() {
         store.write(|tx| provider_sessions::logout(tx, &by_sid, NOW)).unwrap(),
         1
     );
-    assert_eq!(owner_expiry(&store, &second), None);
+    assert_eq!(expiry(&store, &second), None);
 }
 
 #[test]
 fn a_round_checks_what_is_due_and_ends_what_lapsed() {
     let (_dir, store) = store();
-    claimed(&store);
-    let checked = owner_sign_in(&store, "s1", "account-1", Some(b"sealed"));
-    let unchecked = owner_sign_in(&store, "s2", "account-2", None);
+    reader(&store, "account-1");
+    reader(&store, "account-2");
+    let checked = sign_in(&store, "s1", "account-1", Some(b"sealed"));
+    let unchecked = sign_in(&store, "s2", "account-2", None);
     let due = |now| {
         store
             .write(|tx| provider_sessions::due(tx, now, CHECK, CONFIRMED, 50))
@@ -222,10 +225,10 @@ fn a_round_checks_what_is_due_and_ends_what_lapsed() {
     store
         .write(|tx| provider_sessions::confirmed(tx, "s1", "reader", Some(b"rotated"), NOW + CHECK, CONFIRMED))
         .unwrap();
-    assert_eq!(owner_expiry(&store, &checked), None);
-    assert_eq!(owner_expiry(&store, &unchecked), Some(NOW + CONFIRMED));
+    assert_eq!(expiry(&store, &checked), Some(NOW + CHECK + CONFIRMED));
+    assert_eq!(expiry(&store, &unchecked), Some(NOW + CONFIRMED));
     drop(due(NOW + CONFIRMED));
-    assert_eq!(owner_expiry(&store, &unchecked), None);
+    assert_eq!(expiry(&store, &unchecked), None);
     let left: Vec<String> = store
         .read(|db| -> Result<Vec<String>> {
             let mut statement = db.prepare("SELECT id FROM oidc_sign_in ORDER BY id")?;
@@ -233,5 +236,5 @@ fn a_round_checks_what_is_due_and_ends_what_lapsed() {
             Ok(rows.collect::<rusqlite::Result<_>>()?)
         })
         .unwrap();
-    assert!(left.is_empty(), "{left:?}");
+    assert_eq!(left, ["s1"]);
 }
