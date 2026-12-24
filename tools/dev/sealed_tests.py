@@ -22,7 +22,7 @@ def secret(name):
     return name in SEALED or name.endswith(SUFFIXES)
 
 
-HOME = Path(tempfile.mkdtemp(prefix="wordperch-test-home-")).resolve()
+HOME = Path(tempfile.mkdtemp(prefix="wpt-")).resolve()
 atexit.register(shutil.rmtree, HOME, ignore_errors=True)
 FOLDERS = {"HOME": HOME, "XDG_CONFIG_HOME": HOME / ".config", "XDG_STATE_HOME": HOME / ".local/state",
            "XDG_DATA_HOME": HOME / ".local/share", "XDG_CACHE_HOME": HOME / ".cache", "XDG_RUNTIME_DIR": HOME / "run"}
