@@ -14,13 +14,15 @@ contract::tokens::fn bearers_are_read_only_in_their_shape < D , M > (_db : & D :
 contract::turn::fn a_turn_spends_its_budget_and_reports_its_events < D , M > (_db : & D :: Conn) -> Result < () , String > where D : Db , M : Tokens < D > ,
 contract::turn::fn a_turn_token_opens_its_grant_until_revoked_or_expired < D , M > (_db : & D :: Conn) -> Result < () , String > where D : Db , M : Tokens < D > ,
 desk::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct SeenPage { pub id : String , pub revision : Option < i64 > , lines : HashMap < String , String > , }
-desk::# [derive (Debug , Default)] pub struct PageDesk { pages : HashMap < String , SeenPage > , books : Vec < String > , }
+desk::# [derive (Debug , Default)] pub struct PageDesk { pages : HashMap < String , SeenPage > , books : Vec < String > , rules : HashMap < String , String > , }
 desk::impl PageDesk::fn books (& self) -> Vec < String >
 desk::impl PageDesk::fn find (& self , key : & str) -> Option < & SeenPage >
 desk::impl PageDesk::fn known (& self , id : & str) -> Option < & SeenPage >
+desk::impl PageDesk::fn known_rule (& self , key : & str) -> Option < & str >
 desk::impl PageDesk::fn line (& mut self , page : & str , id : & str) -> String
 desk::impl PageDesk::fn page (& mut self , id : & str) -> String
 desk::impl PageDesk::fn read (& mut self , page : & str , revision : i64)
+desk::impl PageDesk::fn rule (& mut self , id : & str) -> String
 desk::impl PageDesk::fn used (& mut self , book : & str)
 desk::impl SeenPage::fn line (& self , key : & str) -> Option < & str >
 json::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Json { Null , Literal (String) , String (String) , Array (Vec < Json >) , Object (Vec < (String , Json) >) , }
