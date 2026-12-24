@@ -1,4 +1,5 @@
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/notebook_visuals/note_sheet.dart';
@@ -18,13 +19,15 @@ class RuleList extends StatefulWidget {
     required this.add,
     required this.change,
     required this.remove,
+    this.book,
     super.key,
   });
+  final String? book;
   final List<NoteRule> rules;
   final CoverTint tint;
   final NotebookCopy copy;
-  final ValueChanged<String> add;
-  final void Function(NoteRule rule, String words) change;
+  final void Function(String words, {required bool only}) add;
+  final void Function(NoteRule rule, String words, {required bool only}) change;
   final ValueChanged<NoteRule> remove;
 
   @override
@@ -59,7 +62,7 @@ class _RuleListState extends State<RuleList> {
     setState(() => shown = [...shown]..removeWhere((rule) => rule.id == id));
   }
 
-  void _save(NoteRule? rule, String words) {
+  void _save(NoteRule? rule, String words, bool only) {
     final said = words.trim();
     setState(() {
       editing = null;
@@ -68,9 +71,9 @@ class _RuleListState extends State<RuleList> {
     if (said.isEmpty) return;
     if (rule == null) {
       Haptics.press();
-      widget.add(said);
-    } else if (said != rule.words) {
-      widget.change(rule, said);
+      widget.add(said, only: only);
+    } else if (said != rule.words || only != (rule.only != null)) {
+      widget.change(rule, said, only: only);
     }
   }
 
@@ -102,7 +105,9 @@ class _RuleListState extends State<RuleList> {
                       look: look,
                       copy: copy,
                       words: rule.words,
-                      done: (words) => _save(rule, words),
+                      book: rule.only ?? widget.book,
+                      only: rule.only != null,
+                      done: (words, only) => _save(rule, words, only),
                       remove: () {
                         Haptics.press();
                         setState(() => editing = null);
@@ -130,7 +135,8 @@ class _RuleListState extends State<RuleList> {
                   look: look,
                   copy: copy,
                   words: '',
-                  done: (words) => _save(null, words),
+                  book: widget.book,
+                  done: (words, only) => _save(null, words, only),
                 )
               : Press(
                   copy.addRule,
@@ -156,8 +162,14 @@ class _RuleListState extends State<RuleList> {
 }
 
 class _Line extends StatelessWidget {
-  const _Line({required this.glyph, required this.look, required this.child});
+  const _Line({
+    required this.glyph,
+    required this.look,
+    required this.child,
+    this.color,
+  });
   final IconData glyph;
+  final Color? color;
   final NotebookLook look;
   final Widget child;
 
@@ -174,7 +186,7 @@ class _Line extends StatelessWidget {
             beside: look.strong,
             size: 20,
             gap: 12,
-            color: look.first,
+            color: color ?? look.first,
           ),
           Expanded(child: child),
         ],
@@ -198,28 +210,40 @@ class _Rule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final trouble = rule.trouble;
+    final under = [
+      if (rule.only case final book? when book.isNotEmpty) copy.ruleOnly(book),
+      if (rule.newer case final newer?)
+        if (rule.newerIn case final book?)
+          copy.ruleNewerIn(book, newer)
+        else
+          copy.ruleNewer(newer),
+    ];
     return Semantics(
       customSemanticsActions: {
         CustomSemanticsAction(label: copy.removeRule): remove,
       },
       child: Press(
-        trouble == null ? rule.words : told([rule.words, trouble]),
+        told([rule.words, ...under]),
         edit,
         _Line(
-          glyph: trouble == null ? Icons.check : Icons.error_outline,
+          glyph: rule.followed ? Icons.check : Icons.remove,
+          color: rule.followed ? null : look.quiet,
           look: look,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 rule.words,
-                style: look.line.copyWith(fontSize: 16, height: 1.36),
+                style: look.line.copyWith(
+                  fontSize: 16,
+                  height: 1.36,
+                  color: rule.followed ? null : look.quiet,
+                ),
               ),
-              if (trouble != null)
+              for (final line in under)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
-                  child: Text(trouble, style: look.small),
+                  child: Text(line, style: look.small),
                 ),
             ],
           ),
@@ -237,12 +261,16 @@ class _Writing extends StatefulWidget {
     required this.copy,
     required this.words,
     required this.done,
+    this.book,
+    this.only = false,
     this.remove,
   });
+  final String? book;
+  final bool only;
   final NotebookLook look;
   final NotebookCopy copy;
   final String words;
-  final ValueChanged<String> done;
+  final void Function(String words, bool only) done;
   final VoidCallback? remove;
 
   @override
@@ -250,7 +278,9 @@ class _Writing extends StatefulWidget {
 }
 
 class _WritingState extends State<_Writing> {
+  static const _longest = 240;
   late final text = TextEditingController(text: widget.words);
+  late bool only = widget.only;
 
   @override
   void dispose() {
@@ -258,14 +288,31 @@ class _WritingState extends State<_Writing> {
     super.dispose();
   }
 
-  Widget _action(String label, VoidCallback run, Color color) => Press(
+  Widget _action(
+    String label,
+    VoidCallback run,
+    Color color, {
+    IconData? after,
+  }) => Press(
     label,
     run,
     ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 44, minWidth: 48),
       child: Center(
         widthFactor: 1,
-        child: Text(label, style: widget.look.strong.copyWith(color: color)),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: label),
+              if (after != null)
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Icon(after, size: 18, color: widget.look.first),
+                ),
+            ],
+          ),
+          style: widget.look.strong.copyWith(color: color),
+        ),
       ),
     ),
     grow: false,
@@ -290,9 +337,10 @@ class _WritingState extends State<_Writing> {
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.done,
               keyboardType: TextInputType.text,
+              inputFormatters: [LengthLimitingTextInputFormatter(_longest)],
               style: style,
               cursorColor: look.first,
-              onSubmitted: widget.done,
+              onSubmitted: (words) => widget.done(words, only),
               decoration: InputDecoration(
                 hintText: copy.ruleHint,
                 hintStyle: style.copyWith(color: look.quiet),
@@ -308,11 +356,22 @@ class _WritingState extends State<_Writing> {
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             children: [
-              if (widget.remove case final remove?)
-                _action(copy.removeRule, remove, look.quiet)
-              else
+              if (widget.book case final book?)
+                _action(
+                  only ? copy.ruleOnly(book) : copy.ruleAll,
+                  () => setState(() => only = !only),
+                  look.ink,
+                  after: Icons.unfold_more,
+                )
+              else if (widget.remove == null)
                 const SizedBox.shrink(),
-              _action(copy.done, () => widget.done(text.text), look.first),
+              if (widget.remove case final remove?)
+                _action(copy.removeRule, remove, look.quiet),
+              _action(
+                copy.done,
+                () => widget.done(text.text, only),
+                look.first,
+              ),
             ],
           ),
         ],

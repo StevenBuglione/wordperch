@@ -2605,6 +2605,46 @@ final class ApiCalls {
     return _decode(() => AiTask.fromJson(_json(reply) as Json));
   }
 
+  Future<NotebookWay> readerNotebookWay({String? reader}) async {
+    final reply = await api.call(Operation.readerNotebookWay, reader: reader);
+    return _decode(() => NotebookWay.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotebookWay> chooseNotebookLayout({required NotebookLayoutInput body, String? reader}) async {
+    final reply = await api.call(Operation.chooseNotebookLayout, body: body.toJson(), reader: reader);
+    return _decode(() => NotebookWay.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotebookWay> addNoteRule({required NoteRuleInput body, String? reader}) async {
+    final reply = await api.call(Operation.addNoteRule, body: body.toJson(), reader: reader);
+    return _decode(() => NotebookWay.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotebookWay> changeNoteRule({required String rule, required NoteRuleInput body, String? reader}) async {
+    final reply = await api.call(Operation.changeNoteRule, path: {'rule': rule}, body: body.toJson(), reader: reader);
+    return _decode(() => NotebookWay.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotebookWay> removeNoteRule({required String rule, String? reader}) async {
+    final reply = await api.call(Operation.removeNoteRule, path: {'rule': rule}, reader: reader);
+    return _decode(() => NotebookWay.fromJson(_json(reply) as Json));
+  }
+
+  Future<AiTask> tryNotebookWay({required NoteTrialRequest body, String? reader}) async {
+    final reply = await api.call(Operation.tryNotebookWay, body: body.toJson(), reader: reader);
+    return _decode(() => AiTask.fromJson(_json(reply) as Json));
+  }
+
+  Future<NotebookWay> leaveNotebookTrial({String? reader}) async {
+    final reply = await api.call(Operation.leaveNotebookTrial, reader: reader);
+    return _decode(() => NotebookWay.fromJson(_json(reply) as Json));
+  }
+
+  Future<NoteTrialKept> keepNotebookTrial({String? reader}) async {
+    final reply = await api.call(Operation.keepNotebookTrial, reader: reader);
+    return _decode(() => NoteTrialKept.fromJson(_json(reply) as Json));
+  }
+
   Future<PluginViews> pluginViews({required String slot, String? book, String? href, String? reader}) async {
     final reply = await api.call(Operation.pluginViews, query: {'slot': slot, 'book': ?book, 'href': ?href}, reader: reader);
     return _decode(() => PluginViews.fromJson(_json(reply) as Json));
@@ -3070,6 +3110,14 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.undoNotePageChange, 200) => NotePageUndone.fromJson(json as Json),
     (Operation.readerBookJournal, 200) => BookJournal.fromJson(json as Json),
     (Operation.putReaderBookOnOnePage, 200) => AiTask.fromJson(json as Json),
+    (Operation.readerNotebookWay, 200) => NotebookWay.fromJson(json as Json),
+    (Operation.chooseNotebookLayout, 200) => NotebookWay.fromJson(json as Json),
+    (Operation.addNoteRule, 201) => NotebookWay.fromJson(json as Json),
+    (Operation.changeNoteRule, 200) => NotebookWay.fromJson(json as Json),
+    (Operation.removeNoteRule, 200) => NotebookWay.fromJson(json as Json),
+    (Operation.tryNotebookWay, 200) => AiTask.fromJson(json as Json),
+    (Operation.leaveNotebookTrial, 200) => NotebookWay.fromJson(json as Json),
+    (Operation.keepNotebookTrial, 200) => NoteTrialKept.fromJson(json as Json),
     (Operation.pluginViews, 200) => PluginViews.fromJson(json as Json),
     (Operation.pluginViewAction, 200) => PluginViewOut.fromJson(json as Json),
     (Operation.pluginEndpointGet, 200) => json,

@@ -7,39 +7,38 @@ import '../../../data/notebook/page_writer.dart';
 import '../../../data/notes.dart';
 import '../../../domain/note_facts.dart' show readingCopy;
 import '../../../domain/notebook/note_page.dart';
+import '../../../domain/notebook/page_sheet.dart';
 import '../../../domain/notebook/whole_book.dart';
 import '../../../domain/notebook_visuals/note_source.dart';
 import '../../../kit.dart';
-import '../../../ui/clear_top.dart';
-import '../../../ui/haptics.dart';
 import '../../../ui/notebook/visuals/finished_book_body.dart';
 import '../../components.dart';
-import '../../composer/book_tint.dart';
 import '../../i18n/language.dart';
 import '../doors.dart';
-import '../light.dart';
 import '../rows.dart';
 import '../visual_words.dart';
 import '../whole_making.dart';
+import 'frame.dart';
 import 'look.dart';
 import 'sheet.dart';
-import 'talk.dart';
 
 class NotePageDoor extends StatelessWidget {
   const NotePageDoor(
     this.writer, {
     required this.whole,
+    required this.sheet,
     required this.page,
     super.key,
   });
   final PageWriter writer;
-  final WidgetBuilder whole, page;
+  final WidgetBuilder whole, sheet, page;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: writer,
     builder: (context, _) => switch (writer.page) {
       final now? when WholeBook.fits(now) => whole(context),
+      final now? when drawnAs(now) != null => sheet(context),
       _ => page(context),
     },
   );
@@ -66,7 +65,6 @@ class _WholeBookViewState extends State<WholeBookView> {
   late final making = WholeMaking(widget.doors.session, about);
   NotePage? _read;
   late WholeBook _whole;
-  bool _calling = false;
 
   PageWriter get writer => widget.writer;
   NotePage get page => writer.page!;
@@ -84,38 +82,13 @@ class _WholeBookViewState extends State<WholeBookView> {
   @override
   void initState() {
     super.initState();
-    widget.doors.live?.getReady();
     unawaited(making.look());
   }
 
   @override
   void dispose() {
-    widget.doors.live?.note.leave(writer.id);
     making.dispose();
     super.dispose();
-  }
-
-  void _turnNote() {
-    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
-    widget.doors.live?.note
-      ?..settled = null
-      ..turn((page: writer.id, block: null));
-  }
-
-  Future<void> _talk() async {
-    final live = widget.doors.live;
-    if (live == null || _calling) return;
-    Haptics.press();
-    if (live.active) return live.expand();
-    _calling = true;
-    try {
-      final book = await widget.doors.book(about);
-      if (!mounted) return;
-      _turnNote();
-      live.startOnPage(context, book);
-    } finally {
-      _calling = false;
-    }
   }
 
   Future<void> _ask() async {
@@ -157,115 +130,48 @@ class _WholeBookViewState extends State<WholeBookView> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([writer, making]),
-    builder: (context, _) => BookTint(
-      widget.doors.session,
-      page.card.book,
-      (context, tint) => _page(context, PageLook.of(context, tint)),
+    builder: (context, _) => PageFrame(
+      widget.doors,
+      title: page.title,
+      book: page.card.book,
+      note: writer.id,
+      slivers: _slivers,
     ),
   );
 
-  Widget _page(BuildContext context, PageLook look) {
+  List<Widget> _slivers(BuildContext context, PageLook look, VoidCallback? _) {
     final w = context.words;
-    final edge = MediaQuery.paddingOf(context);
-    final live = widget.doors.live;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _turnNote());
-    return Scaffold(
-      backgroundColor: look.tone.navigationCanvas,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          NotesLight(widget.doors.session, page.card.book, strength: .5),
-          ClearTop(
-            clock: edge.top,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      UiEdge.page,
-                      edge.top + 74,
-                      UiEdge.page,
-                      0,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(page.title, style: look.titlePen.style),
-                        ),
-                        gap(20),
-                        NotesPills(
-                          write: widget.edit,
-                          writeLabel: w.pagesWholeEdit,
-                          talkLabel: w.pagesTalk,
-                          talk: widget.doors.ask == null
-                              ? null
-                              : () => unawaited(_ask()),
-                        ),
-                        gap(32),
-                      ],
-                    ),
-                  ),
-                ),
-                FinishedBookBody(
-                  book: whole.book,
-                  tint: look.tint,
-                  copy: ReaderNotebookCopy(w),
-                  open: (sources) => unawaited(_from(sources)),
-                ),
-                if (making.running || making.offered)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        UiEdge.page,
-                        34,
-                        UiEdge.page,
-                        0,
-                      ),
-                      child: WholeRow(
-                        making,
-                        name: w.pagesWholeAgain,
-                        detail: w.pagesWholeAgainAbout,
-                        run: () => unawaited(_again()),
-                      ),
-                    ),
-                  ),
-                SliverToBoxAdapter(
-                  child: SizedBox(height: PageTalk.orbRoom(context) + 40),
-                ),
-              ],
-            ),
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(UiEdge.page, 20, UiEdge.page, 32),
+        sliver: SliverToBoxAdapter(
+          child: NotesPills(
+            write: widget.edit,
+            writeLabel: w.pagesWholeEdit,
+            talkLabel: w.pagesTalk,
+            talk: widget.doors.ask == null ? null : () => unawaited(_ask()),
           ),
-          Positioned(
-            top: edge.top + 8,
-            left: 16,
-            child: GlassSurface(
-              overArtwork: true,
-              child: circle(
-                w.commonBack,
-                Icons.chevron_left,
-                () => Navigator.of(context).maybePop(),
-                flat: true,
-              ),
-            ),
-          ),
-          if (live != null && live.reachable)
-            PageTalk(
-              live,
-              tap: () => unawaited(_talk()),
-              keys: 0,
-              safe: edge.bottom,
-              typing: false,
-              tools: false,
-              chosen: false,
-            ),
-        ],
+        ),
       ),
-    );
+      FinishedBookBody(
+        book: whole.book,
+        tint: look.tint,
+        copy: ReaderNotebookCopy(w),
+        open: (sources) => unawaited(_from(sources)),
+      ),
+      if (making.running || making.offered)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(UiEdge.page, 34, UiEdge.page, 0),
+          sliver: SliverToBoxAdapter(
+            child: WholeRow(
+              making,
+              name: w.pagesWholeAgain,
+              detail: w.pagesWholeAgainAbout,
+              run: () => unawaited(_again()),
+            ),
+          ),
+        ),
+    ];
   }
 }
 

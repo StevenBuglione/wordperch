@@ -77,6 +77,8 @@ class NotesShelf extends ChangeNotifier {
     }
     _told();
     if (_closed) return;
+    await _readWay();
+    if (_closed) return;
     for (final book in [..._asked]) {
       await _read(book);
       if (_closed) return;
@@ -86,6 +88,13 @@ class NotesShelf extends ChangeNotifier {
       _wanted = false;
       unawaited(refresh());
     }
+  }
+
+  Future<void> _readWay() async {
+    try {
+      await desk.way();
+      _told();
+    } on ApiFailure catch (_) {}
   }
 
   Future<void> openJournal(String book) {

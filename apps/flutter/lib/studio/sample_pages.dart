@@ -1,5 +1,6 @@
 import '../data/api.dart';
 import '../ui/a2ui/stage_catalog.dart';
+import 'sample_way.dart';
 
 typedef PagesReply = ({Object body, int status});
 
@@ -19,6 +20,7 @@ class SamplePages {
   final _gone = <String, (Json, List<Json>)>{};
   final _before = <String, (Json, List<Json>)>{};
   int _turn = 0;
+  final _way = SampleWay();
 
   static Json _block(
     String kind,
@@ -570,7 +572,53 @@ class SamplePages {
           for (final block in blocks)
             if ((block['fields'] as Json)['id'] == id) link(from, block),
       ],
+      if (_way.layout != 'plain' && _pages[id]?['kind'] != 'book')
+        'shownAs': _way.layout,
     };
+  }
+
+  String? _title(List<Json> books, Object? id) =>
+      books.where((book) => book['id'] == id).firstOrNull?['title'] as String?;
+
+  Json _told(List<Json> books) {
+    final page = _pages.containsKey('mara') ? _whole('mara') : null;
+    return _way.told(page, _title(books, _pages['mara']?['book']));
+  }
+
+  PagesReply? _keeping(
+    String method,
+    List<String> parts,
+    Json input,
+    List<Json> books,
+  ) {
+    switch ((method, parts)) {
+      case ('GET', []):
+        break;
+      case ('PUT', []):
+        _way.layout = input['layout'] as String;
+      case ('POST', ['rules']):
+        final id = input['id'] as String? ?? 'rule-${_turn++}';
+        _way.put(input, id, _title(books, input['book']));
+      case ('PUT', ['rules', final id]):
+        _way.put(input, id, _title(books, input['book']));
+      case ('DELETE', ['rules', final id]):
+        _way.remove(id);
+      case ('POST', ['trial']):
+        return _ok(_way.ask(input, _blocks[input['page']] ?? const []));
+      case ('DELETE', ['trial']):
+        _way.trial = null;
+      case ('POST', ['trial', 'keep']):
+        final id = _way.trial?['page'] as String?, page = _pages[id];
+        if (id == null || page == null) return _missing;
+        final change = 'way-${_turn++}';
+        _before[change] = (page, _blocks[id]!);
+        _blocks[id] = _way.keep()!;
+        _pages[id] = {...page, 'revision': (page['revision'] as int) + 1};
+        return _ok({'way': _told(books), 'change': change});
+      default:
+        return null;
+    }
+    return _ok(_told(books));
   }
 
   Json _change(String page, String id) => {
@@ -621,6 +669,8 @@ class SamplePages {
         return _ok(_home(books));
       case ('GET', ['books', final book]):
         return _ok(_journal(book, books));
+      case (_, ['way', ...final rest]):
+        return _keeping(method, rest, input, books);
       case ('GET', ['pages']):
         return _ok({'pages': _find(query)});
       case ('POST', ['pages']):

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/notebook_visuals/note_sheet.dart';
@@ -5,12 +7,12 @@ import '../../domain/notebook_visuals/tidying.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/notebook/visuals/copy.dart';
 import '../../ui/notebook/visuals/look.dart';
-import '../../ui/notebook/visuals/note_sheet_view.dart';
-import '../../ui/notebook/visuals/rule_list.dart';
 import '../../ui/notebook/visuals/spoken_line.dart';
 import '../../ui/notebook/visuals/tidy_stage.dart';
+import '../../ui/notebook/visuals/way_body.dart';
 import '../../ui/press.dart';
 import 'review.dart';
+import 'sample_essay.dart';
 
 mixin _Cued<T extends StatefulWidget> on State<T> {
   ReviewState get review;
@@ -265,8 +267,12 @@ class LayoutPart extends StatefulWidget {
 }
 
 class _LayoutPartState extends State<LayoutPart> with _Cued<LayoutPart> {
-  SheetLayout layout = SheetLayout.kept;
+  SheetLayout kept = SheetLayout.kept, before = SheetLayout.kept;
+  SheetLayout? trying;
   late List<NoteRule> rules = [...review.sample.rules];
+  NoteRule? fresh;
+  RuleTrial? trial;
+  bool looking = false, changed = false;
   int added = 0;
 
   @override
@@ -275,51 +281,112 @@ class _LayoutPartState extends State<LayoutPart> with _Cued<LayoutPart> {
   @override
   void cued(String name) {
     final next = SheetLayout.values.asNameMap()[name];
-    if (next != null) setState(() => layout = next);
-    if (name == 'rule') _add(review.sample.suggestion);
+    if (next != null) _look(next);
+    if (name == 'keep') _keep();
+    if (name == 'rule') _add(review.sample.suggestion, only: false);
     if (name == 'unrule' && rules.isNotEmpty) {
       setState(() => rules = rules.skip(1).toList());
     }
   }
 
-  void _add(String words) =>
-      setState(() => rules = [...rules, NoteRule('added-${added++}', words)]);
+  SheetNote get page => review.sample.sheet.tellsLayouts
+      ? review.sample.sheet
+      : essaySample.sheet;
+
+  void _look(SheetLayout next) => setState(() {
+    trying = next;
+    changed = false;
+  });
+
+  void _keep() => setState(() {
+    if (trial == null) {
+      before = kept;
+      kept = trying ?? kept;
+      changed = true;
+    }
+    trial = fresh = trying = null;
+  });
+
+  void _add(String words, {required bool only}) => setState(() {
+    fresh = NoteRule(
+      'added-${added++}',
+      words,
+      only: only ? review.sample.title : null,
+    );
+    rules = [...rules, fresh!];
+    changed = false;
+  });
+
+  Future<void> _show(NoteRule rule) async {
+    setState(() => looking = true);
+    await Future<void>.delayed(const Duration(milliseconds: 1600));
+    if (!mounted) return;
+    final note = page;
+    setState(() {
+      looking = false;
+      trial = RuleTrial(
+        rule,
+        SheetNote(
+          id: '${note.id}-after',
+          title: note.title,
+          short: note.short,
+          points: [
+            for (final point in note.points)
+              SheetPoint(
+                point.id,
+                '${point.words.split('. ').first.replaceAll('.', '')}.',
+                question: point.question,
+                heading: point.heading,
+              ),
+          ],
+        ),
+      );
+    });
+  }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      SheetLayoutPicker(
-        layout: layout,
-        choose: (next) => setState(() => layout = next),
-        copy: widget.copy,
-      ),
-      const SizedBox(height: 22),
-      NoteSheetView(
-        note: review.sample.sheet,
-        layout: layout,
-        tint: widget.tint,
-        copy: widget.copy,
-      ),
-      const SizedBox(height: 26),
-      RuleList(
-        rules: rules,
-        tint: widget.tint,
-        copy: widget.copy,
-        add: _add,
-        change: (rule, words) => setState(
-          () => rules = [
-            for (final each in rules)
-              each.id == rule.id ? NoteRule(rule.id, words) : each,
-          ],
-        ),
-        remove: (rule) => setState(
-          () => rules = [
-            for (final each in rules)
-              if (each.id != rule.id) each,
-          ],
-        ),
-      ),
-    ],
+  Widget build(BuildContext context) => WayBody(
+    way: NotesWay(
+      kept: kept,
+      trying: trying,
+      page: page,
+      own: identical(page, review.sample.sheet),
+      rules: rules,
+      fresh: fresh,
+      trial: trial,
+      looking: looking,
+      changed: changed,
+    ),
+    tint: widget.tint,
+    copy: widget.copy,
+    book: review.sample.title,
+    look: _look,
+    keep: _keep,
+    leave: () => setState(() => trial = fresh = trying = null),
+    undo: () => setState(() {
+      kept = before;
+      changed = false;
+    }),
+    show: (rule) => unawaited(_show(rule)),
+    add: _add,
+    change: (rule, words, {required only}) => setState(
+      () => rules = [
+        for (final each in rules)
+          each.id == rule.id
+              ? NoteRule(
+                  rule.id,
+                  words,
+                  only: only ? review.sample.title : null,
+                )
+              : each,
+      ],
+    ),
+    remove: (rule) => setState(
+      () => rules = [
+        for (final each in rules)
+          if (each.id != rule.id) each,
+      ],
+    ),
+    talk: () {},
   );
 }
