@@ -1,0 +1,204 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/catalog.dart';
+import '../../data/reading_settings.dart';
+import '../../kit.dart';
+import '../../ui/whole_words.dart';
+import '../../ui/wp_glyph.dart';
+import '../device_style.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import '../reading_spot.dart';
+import '../shelves.dart';
+import 'author_page.dart';
+import 'cover_faces.dart';
+import 'parts.dart';
+import 'reading_button.dart';
+import 'reading_length.dart';
+import 'resume_watch.dart';
+import 'seated_cover.dart';
+
+String? _toGo(BuildContext context, int? minutes) => switch (minutes) {
+  null => null,
+  < 60 => context.words.libraryMinutesToGo(minutes, '$minutes'),
+  _ => context.words.libraryTimeToGo(spellMinutes(context, minutes)!),
+};
+
+class HomeOpening extends StatelessWidget {
+  const HomeOpening(
+    this.session,
+    this.book, {
+    required this.details,
+    this.read,
+    this.listen,
+    super.key,
+  });
+  final LibrarySession session;
+  final CatalogBook book;
+  final BookAction details;
+  final BookAction? read, listen;
+
+  static double coverHeight(BuildContext context) =>
+      (MediaQuery.sizeOf(context).height * (giantText(context) ? .27 : .355))
+          .clamp(210.0, 330.0);
+
+  String _standing(BuildContext context, ReadingSpot? saved) {
+    final words = context.words;
+    final chapter = saved?.chapter ?? book.chapter;
+    final percent = saved?.percent ?? book.percent;
+    if (percent <= 0 && saved == null) {
+      return [?book.author, ?readingLength(context, book)].join('  ·  ');
+    }
+    final moved =
+        saved != null &&
+        (saved.chapter != book.chapter || saved.percent != book.percent);
+    final left = switch (saved?.ready) {
+      final ready? =>
+        ready.look.pace
+            .remaining(ready.sections, ready.href, ready.offset)
+            .chapter,
+      null when moved || (book.chapterWordsLeft ?? 0) <= 0 => null,
+      null => StyleScope.pace(context).minutes(book.chapterWordsLeft, null),
+    };
+    return [
+      if (chapter != null) words.libraryChapter(chapter),
+      _toGo(context, left) ?? words.libraryPercentRead(percent),
+    ].join('  ·  ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final height = coverHeight(context);
+    final cover = CoverRef.of(book);
+    return Column(
+      children: [
+        gap(12),
+        CoverButton(session, book, height, details),
+        gap(20),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Semantics(
+            header: true,
+            child: WholeWords(
+              book.title,
+              PhoneText.title.size,
+              room: MediaQuery.sizeOf(context).width - 64,
+              weight: FontWeight.w700,
+              tracking: -.85,
+              height: 1.09,
+              align: TextAlign.center,
+              lines: giantText(context) ? 5 : 3,
+            ),
+          ),
+        ),
+        ValueListenableBuilder(
+          valueListenable: session.readingSpot,
+          builder: (context, spot, _) {
+            final saved = spot?.book.id == book.id ? spot : null;
+            final standing = _standing(context, saved);
+            final percent = saved?.percent ?? book.percent;
+            return Column(
+              children: [
+                if (standing.isNotEmpty) ...[
+                  gap(5),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: text(
+                      standing,
+                      PhoneText.body.size,
+                      tracking: -.35,
+                      color: Tones.of(context).coverCaption,
+                      align: TextAlign.center,
+                    ),
+                  ),
+                ],
+                gap(18),
+                ValueListenableBuilder(
+                  valueListenable: CoverFaces.of(session).watch(cover),
+                  builder: (context, face, _) => SizedBox(
+                    width: giantText(context)
+                        ? pageRoom(context)
+                        : math.max(
+                            210,
+                            SeatedCover.measure(face, height, null).width,
+                          ),
+                    child: Column(
+                      spacing: 14,
+                      children: [
+                        if (percent > 0) PlaceLine(percent),
+                        if (read case final run?)
+                          ResumeWatch(
+                            session,
+                            book.id,
+                            child: _Ways(session, book, run, listen),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _Ways extends StatelessWidget {
+  const _Ways(this.session, this.book, this.read, this.listen);
+  final LibrarySession session;
+  final CatalogBook book;
+  final BookAction read;
+  final BookAction? listen;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words;
+    final resume = ReadingButton(session, book, read, width: double.infinity);
+    final aloud = listen;
+    if (aloud == null || book.percent <= 0 || giantText(context)) return resume;
+    return Row(
+      spacing: 10,
+      children: [
+        Expanded(child: resume),
+        FutureBuilder<ReadingWay>(
+          key: ValueKey(book.id),
+          future: session.openingWay(book.id),
+          builder: (context, state) {
+            final way =
+                session.returningWay(book.id) ?? state.data ?? ReadingWay.page;
+            final listening = way == ReadingWay.listen;
+            final ink = Tones.of(context).ink;
+            return Press(
+              listening ? words.settingsPage : words.settingsListen,
+              listening
+                  ? () => unawaited(
+                      readIn(session, book, ReadingWay.page, () => read(book)),
+                    )
+                  : () => aloud(book),
+              Container(
+                width: 50,
+                height: 50,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: ink.withValues(alpha: .16),
+                ),
+                child: WpGlyph(
+                  listening ? Icons.menu_book : Icons.headphones,
+                  color: ink,
+                ),
+              ),
+              radius: 25,
+              grow: false,
+            );
+          },
+        ),
+      ],
+    );
+  }
+}

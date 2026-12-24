@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
-import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/details.dart';
+import 'package:wordperch_playground/reader/front/seated_cover.dart';
 
 import 'support/phone_tour.dart';
 
@@ -43,8 +43,8 @@ void main() {
       await PhoneTour.run(
         tester,
         (tour) async {
-          final cover = find.byType(BookCover).hitTestable().first;
-          final book = tester.widget<BookCover>(cover).book.id;
+          final cover = find.byType(SeatedCover).hitTestable().first;
+          final book = tester.widget<SeatedCover>(cover).book.id;
           final whole = await tester.runAsync(
             () => tour.api.get(Operation.readerBookDetail, path: {'id': book}),
           );
@@ -101,8 +101,8 @@ void main() {
       await PhoneTour.run(
         tester,
         (tour) async {
-          final cover = find.byType(BookCover).hitTestable().first;
-          final book = tester.widget<BookCover>(cover).book.id;
+          final cover = find.byType(SeatedCover).hitTestable().first;
+          final book = tester.widget<SeatedCover>(cover).book.id;
           final path = 'books/$book/detail';
           final whole = await tester.runAsync(
             () => tour.api.get(Operation.readerBookDetail, path: {'id': book}),
@@ -139,8 +139,8 @@ void main() {
     await PhoneTour.run(
       tester,
       (tour) async {
-        final cover = find.byType(BookCover).hitTestable().first;
-        final book = tester.widget<BookCover>(cover).book.id;
+        final cover = find.byType(SeatedCover).hitTestable().first;
+        final book = tester.widget<SeatedCover>(cover).book.id;
         final whole = await tester.runAsync(
           () => tour.api.get(Operation.readerBookDetail, path: {'id': book}),
         );

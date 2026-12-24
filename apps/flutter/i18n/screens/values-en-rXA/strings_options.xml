@@ -282,9 +282,6 @@
     <string name="options_note_order_recent">⟦Ŕéçéñţ ŏñ⟧</string>
     <string name="options_note_order_book">⟦Ɓööķ ŏ⟧</string>
     <string name="options_note_order_chapter">⟦Çĥåþţéŕ ŏñ⟧</string>
-    <string name="options_time_minutes">⟦%1$d ɱîñ ŏ⟧</string>
-    <string name="options_time_hours">⟦%1$s ĥ ŏ⟧</string>
-    <string name="options_time_hours_minutes">⟦%1$d ĥ %2$d ɱîñ ŏñ⟧</string>
     <string name="options_today">⟦Ţöđåý ŏñ⟧</string>
     <string name="options_yesterday">⟦Ýéšţéŕđåý ŏñé⟧</string>
     <string name="options_streak_none">⟦Ñö šţŕéåķ ýéţ ŏñé⟧</string>

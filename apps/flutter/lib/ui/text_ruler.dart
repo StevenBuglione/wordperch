@@ -121,7 +121,7 @@ class TextRuler {
         style: _style(
           fit == 1 ? size : scaled,
           weight,
-          tracking * fit,
+          fit == 1 ? tracking : tracking * scaled / size,
           height,
           book,
         ),
@@ -140,6 +140,29 @@ class TextRuler {
   }) {
     final scaled = scaler.scale(size);
     if (scaled <= size * 1.2) return 1;
+    final least = size / scaled;
+    final widest = _widest(words, size, scaler, weight, tracking, book);
+    if (widest <= room) return 1;
+    final close = math.max(room / widest * .98, least);
+    final drawn = _widest(
+      words,
+      scaled * close,
+      TextScaler.noScaling,
+      weight,
+      tracking * scaled / size * close,
+      book,
+    );
+    return drawn <= room ? close : math.max(close * room / drawn * .98, least);
+  }
+
+  double _widest(
+    String words,
+    double size,
+    TextScaler scaler,
+    FontWeight? weight,
+    double tracking,
+    bool book,
+  ) {
     var widest = 0.0;
     _painter
       ..textScaler = scaler
@@ -154,7 +177,7 @@ class TextRuler {
         ..layout();
       widest = math.max(widest, _painter.width);
     }
-    return widest <= room ? 1 : math.max(room / widest * .98, size / scaled);
+    return widest;
   }
 
   void dispose() => _painter.dispose();

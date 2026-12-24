@@ -762,7 +762,7 @@ class Driver {
       case '@scroll' when preset(display()).narrow:
         final options = action == '@layoutOptions';
         final heading = await _wait(
-          options ? 'row:Use device defaults' : 'text:Continue Reading',
+          options ? 'row:Use device defaults' : 'text:Also open',
         );
         if (!heading.mounted) throw StateError('Scroll target moved');
         _recording?.begin();

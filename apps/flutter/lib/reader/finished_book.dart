@@ -15,6 +15,7 @@ import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'reading_time.dart';
 
 Future<void> finishBook(
   BuildContext context,
@@ -328,7 +329,7 @@ class _FinishedBook extends State<FinishedBook> {
     final m = pace.minutes(detail.book.words, detail.book.minutes);
     return [
       if (m != null)
-        'about ${[if (m >= 60) '${m ~/ 60} hr', if (m % 60 != 0) '${m % 60} min'].join(' ')}',
+        context.words.libraryFinishedAbout(spelledTime(context.words, m)),
       if (chapters > 0) '$chapters ${chapters == 1 ? 'chapter' : 'chapters'}',
       if (notes > 0) '$notes ${notes == 1 ? 'note' : 'notes'}',
     ].join(', ');
