@@ -95,8 +95,6 @@ class _WayBodyState extends State<WayBody> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: Text(copy.way, style: style.spoken(34))),
-        const SizedBox(height: 10),
         Text(copy.wayAbout, style: style.detail),
         const SizedBox(height: 24),
         Row(
@@ -114,7 +112,10 @@ class _WayBodyState extends State<WayBody> {
               Text(copy.wayNow, style: style.small),
           ],
         ),
-        if (trial == null) Text(caption, style: style.small),
+        if (trial == null)
+          Text(caption, style: style.small)
+        else if (way.leftOut > 0)
+          Text(copy.ruleLeftOut(way.leftOut), style: style.small),
         const SizedBox(height: 12),
         _Picture(
           note: way.picture,
@@ -129,31 +130,28 @@ class _WayBodyState extends State<WayBody> {
               : const Duration(milliseconds: 320),
           curve: NotebookLook.settle,
           alignment: Alignment.topCenter,
-          child: way.asking
+          child: trial != null && !trial.changes
+              ? _Told(copy.ruleAlready, copy.done, leave, style)
+              : way.looking && fresh == null
+              ? _Waiting(copy.wayReady, style)
+              : way.asking
               ? Padding(
                   padding: const EdgeInsets.only(top: 14),
                   child: _Asked(
                     look: style,
                     yes: trial == null ? copy.wayKeep : copy.ruleApply,
                     no: trial == null ? copy.wayNotNow : copy.ruleLeave,
+                    under: trial == null ? null : copy.ruleHere,
                     keep: keep,
                     leave: leave,
                   ),
                 )
               : way.changed
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(copy.wayChanged, style: style.detail),
-                        ),
-                      ),
-                      _Word(copy.undo, widget.undo, style),
-                    ],
-                  ),
+              ? _Told(
+                  way.followed ? copy.ruleChanged : copy.wayChanged,
+                  copy.undo,
+                  widget.undo,
+                  style,
                 )
               : const SizedBox(width: double.infinity),
         ),
@@ -193,29 +191,17 @@ class _WayBodyState extends State<WayBody> {
           remove: widget.remove,
         ),
         if (fresh != null && trial == null)
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            alignment: WrapAlignment.spaceBetween,
-            children: [
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  way.looking ? copy.ruleLooking : copy.ruleFresh,
-                  style: style.detail,
-                ),
-              ),
-              if (way.looking)
-                const Padding(
-                  padding: EdgeInsets.all(11),
-                  child: SizedBox.square(
-                    dimension: 22,
-                    child: CircularProgressIndicator.adaptive(strokeWidth: 2),
-                  ),
-                )
-              else
-                _Word(copy.ruleShow, () => widget.show(fresh), style),
-            ],
-          ),
+          if (way.looking)
+            _Waiting(copy.ruleLooking, style)
+          else if (way.canShow)
+            _Told(
+              copy.ruleFresh,
+              copy.ruleShow,
+              () => widget.show(fresh),
+              style,
+            )
+          else
+            _Told(copy.ruleFresh, null, null, style),
         if (widget.talk case final talk?) ...[
           const SizedBox(height: 26),
           Press(
@@ -258,6 +244,59 @@ class _WayBodyState extends State<WayBody> {
   }
 }
 
+class _Told extends StatelessWidget {
+  const _Told(this.words, this.label, this.run, this.look);
+  final String words;
+  final String? label;
+  final VoidCallback? run;
+  final NotebookLook look;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          Semantics(liveRegion: true, child: Text(words, style: look.detail)),
+          if ((label, run) case (final label?, final run?))
+            _Word(label, run, look),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Waiting extends StatelessWidget {
+  const _Waiting(this.words, this.look);
+  final String words;
+  final NotebookLook look;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            liveRegion: true,
+            child: Text(words, style: look.detail),
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.all(11),
+          child: SizedBox.square(
+            dimension: 22,
+            child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _Word extends StatelessWidget {
   const _Word(this.label, this.run, this.look);
   final String label;
@@ -286,13 +325,15 @@ class _Asked extends StatelessWidget {
     required this.no,
     required this.keep,
     required this.leave,
+    this.under,
   });
   final NotebookLook look;
   final String yes, no;
+  final String? under;
   final VoidCallback keep, leave;
 
   Widget _pill(String label, VoidCallback run, {bool first = false}) => Press(
-    label,
+    told([label, if (first) ?under]),
     () {
       Haptics.press();
       run();
@@ -329,14 +370,18 @@ class _Asked extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final yesPill = _pill(yes, keep, first: true), noPill = _pill(no, leave);
+    final small = switch (under) {
+      final words? => ExcludeSemantics(child: Text(words, style: look.small)),
+      null => null,
+    };
     if (MediaQuery.textScalerOf(context).scale(16) > 21) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
-        children: [yesPill, noPill],
+        children: [yesPill, ?small, noPill],
       );
     }
-    return IntrinsicHeight(
+    final row = IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 10,
@@ -345,6 +390,12 @@ class _Asked extends StatelessWidget {
           Expanded(flex: 2, child: noPill),
         ],
       ),
+    );
+    if (small == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [row, small],
     );
   }
 }
@@ -430,13 +481,15 @@ class _Small extends StatelessWidget {
                         transform: Matrix4.identity()
                           ..translateByDouble(12, 12, 0, 1)
                           ..scaleByDouble(scale, scale, 1, 1),
-                        child: IgnorePointer(
-                          child: MediaQuery.withNoTextScaling(
-                            child: NoteSheetView(
-                              note: note,
-                              layout: layout,
-                              tint: tint,
-                              copy: copy,
+                        child: ExcludeSemantics(
+                          child: IgnorePointer(
+                            child: MediaQuery.withNoTextScaling(
+                              child: NoteSheetView(
+                                note: note,
+                                layout: layout,
+                                tint: tint,
+                                copy: copy,
+                              ),
                             ),
                           ),
                         ),

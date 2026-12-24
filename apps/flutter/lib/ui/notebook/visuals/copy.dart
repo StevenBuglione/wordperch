@@ -73,4 +73,10 @@ abstract interface class NotebookCopy {
   String ruleTrial(String rule);
   String ruleNewer(String rule);
   String ruleOnly(String title);
+  String ruleNewerIn(String title, String rule);
+  String ruleLeftOut(int count);
+  String get ruleHere;
+  String get ruleChanged;
+  String get ruleAlready;
+  String get wayReady;
 }

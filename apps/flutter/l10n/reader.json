@@ -6425,7 +6425,7 @@
   },
   "notebookLookRuleTrial": {
     "en": "Your page with “%1$s”",
-    "es": "Tu página con «{rule}»"
+    "es": "Tu página con «%1$s»"
   },
   "notebookLookRuleApply": {
     "en": "Change this page",
@@ -6437,7 +6437,7 @@
   },
   "notebookLookRuleNewer": {
     "en": "Not followed now, because “%1$s” is newer.",
-    "es": "Ahora no se sigue, porque «{rule}» es más reciente."
+    "es": "Ahora no se sigue, porque «%1$s» es más reciente."
   },
   "notebookLookRuleAll": {
     "en": "For every book",
@@ -6445,7 +6445,7 @@
   },
   "notebookLookRuleOnly": {
     "en": "Only for %1$s",
-    "es": "Solo para {title}"
+    "es": "Solo para %1$s"
   },
   "notebookLookWayTalk": {
     "en": "Talk it through",
@@ -6454,5 +6454,77 @@
   "notebookLookWayTalkAbout": {
     "en": "Not sure what you want? Say how you like to remember a book.",
     "es": "¿No sabes qué quieres? Di cómo te gusta recordar un libro."
+  },
+  "notebookLookRuleNewerIn": {
+    "en": "In %1$s, “%2$s” is followed instead, because it’s newer.",
+    "es": "En %1$s se sigue «%2$s», porque es más reciente."
+  },
+  "notebookLookRuleHere": {
+    "en": "Only this page changes",
+    "es": "Solo cambia esta página"
+  },
+  "notebookLookRuleChanged": {
+    "en": "This page follows it now, and so will new notes.",
+    "es": "Esta página ya la sigue, y las notas nuevas también."
+  },
+  "notebookLookRuleAlready": {
+    "en": "This page already follows it, so nothing changes.",
+    "es": "Esta página ya la cumple, así que no cambia nada."
+  },
+  "notebookLookRuleLeftOut": {
+    "en": "Lines left out: %1$s",
+    "es": "Líneas quitadas: %1$s"
+  },
+  "notebookLookWayReady": {
+    "en": "Getting your page ready",
+    "es": "Preparando tu página"
+  },
+  "pagesWayDetail": {
+    "en": "How they look, and rules of your own",
+    "es": "Su aspecto y tus propias reglas"
+  },
+  "pagesWayAsk": {
+    "en": "Help me find a way of keeping notes that suits me.",
+    "es": "Ayúdame a encontrar una manera de guardar mis notas que me vaya bien."
+  },
+  "pagesWayFailed": {
+    "en": "Your page couldn’t be shown that way. Nothing has changed.",
+    "es": "No se pudo mostrar tu página así. No ha cambiado nada."
+  },
+  "pagesWayUnsaved": {
+    "en": "That couldn’t be saved. Check your connection and try again.",
+    "es": "No se pudo guardar. Comprueba tu conexión e inténtalo de nuevo."
+  },
+  "pagesWayFull": {
+    "en": "That’s as many rules as WordPerch can follow. Remove one to add another.",
+    "es": "WordPerch no puede seguir más reglas. Quita una para añadir otra."
+  },
+  "pagesWaySampleTitle": {
+    "en": "Why we remember some books",
+    "es": "Por qué recordamos algunos libros"
+  },
+  "pagesWaySampleOne": {
+    "en": "What you had to work out for yourself stays longest.",
+    "es": "Lo que tuviste que descubrir por tu cuenta dura más."
+  },
+  "pagesWaySampleOneAsk": {
+    "en": "What stays with you?",
+    "es": "¿Qué se te queda?"
+  },
+  "pagesWaySampleOneName": {
+    "en": "Effort leaves a mark",
+    "es": "El esfuerzo deja huella"
+  },
+  "pagesWaySampleTwo": {
+    "en": "Saying it in your own words shows what you missed.",
+    "es": "Decirlo con tus palabras te muestra lo que se te escapó."
+  },
+  "pagesWaySampleTwoAsk": {
+    "en": "Why write it down?",
+    "es": "¿Por qué anotarlo?"
+  },
+  "pagesWaySampleTwoName": {
+    "en": "Your own words",
+    "es": "Tus propias palabras"
   }
 }

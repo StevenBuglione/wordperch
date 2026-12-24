@@ -40,6 +40,14 @@ void main() {
     );
     expect(way.picture, after);
     expect(way.asking, isTrue);
+    expect(way.leftOut, 1, reason: 'a line that goes is told');
+    final long = NotesWay(
+      kept: SheetLayout.kept,
+      page: note(2),
+      trial: RuleTrial(const NoteRule('r', 'Write more'), note(9)),
+    );
+    expect(long.picture.points.length, 9, reason: 'all of it is seen first');
+    expect(long.leftOut, 0);
   });
 
   test('the picture stays small and needs something to tell apart', () {
@@ -56,5 +64,12 @@ void main() {
       const NoteRule('a', 'Write a lot', newer: 'Keep it short').followed,
       isFalse,
     );
+    const elsewhere = NoteRule(
+      'a',
+      'Write a lot',
+      newer: 'Short',
+      newerIn: 'X',
+    );
+    expect(elsewhere.followed, isTrue, reason: 'only one book does otherwise');
   });
 }

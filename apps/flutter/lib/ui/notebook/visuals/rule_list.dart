@@ -1,4 +1,5 @@
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/notebook_visuals/note_sheet.dart';
@@ -210,8 +211,12 @@ class _Rule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final under = [
-      if (rule.only case final book?) copy.ruleOnly(book),
-      if (rule.newer case final newer?) copy.ruleNewer(newer),
+      if (rule.only case final book? when book.isNotEmpty) copy.ruleOnly(book),
+      if (rule.newer case final newer?)
+        if (rule.newerIn case final book?)
+          copy.ruleNewerIn(book, newer)
+        else
+          copy.ruleNewer(newer),
     ];
     return Semantics(
       customSemanticsActions: {
@@ -273,6 +278,7 @@ class _Writing extends StatefulWidget {
 }
 
 class _WritingState extends State<_Writing> {
+  static const _longest = 240;
   late final text = TextEditingController(text: widget.words);
   late bool only = widget.only;
 
@@ -331,6 +337,7 @@ class _WritingState extends State<_Writing> {
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.done,
               keyboardType: TextInputType.text,
+              inputFormatters: [LengthLimitingTextInputFormatter(_longest)],
               style: style,
               cursorColor: look.first,
               onSubmitted: (words) => widget.done(words, only),

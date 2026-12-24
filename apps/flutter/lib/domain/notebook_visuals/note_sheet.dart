@@ -3,9 +3,16 @@ import 'same_items.dart';
 enum SheetLayout { kept, questions, cards }
 
 class SheetPoint {
-  const SheetPoint(this.id, this.words, {this.question, this.heading});
+  const SheetPoint(
+    this.id,
+    this.words, {
+    this.question,
+    this.heading,
+    this.place,
+  });
   final String id, words;
-  final String? question, heading;
+  final String? question, heading, place;
+  String? get beside => question ?? place;
 
   @override
   bool operator ==(Object other) =>
@@ -13,9 +20,10 @@ class SheetPoint {
       other.id == id &&
       other.words == words &&
       other.question == question &&
-      other.heading == heading;
+      other.heading == heading &&
+      other.place == place;
   @override
-  int get hashCode => Object.hash(id, words, question, heading);
+  int get hashCode => Object.hash(id, words, question, heading, place);
 }
 
 class SheetNote {
@@ -54,16 +62,17 @@ class SheetNote {
 }
 
 class NoteRule {
-  const NoteRule(this.id, this.words, {this.only, this.newer});
+  const NoteRule(this.id, this.words, {this.only, this.newer, this.newerIn});
   final String id, words;
-  final String? only, newer;
-  bool get followed => newer == null;
+  final String? only, newer, newerIn;
+  bool get followed => newer == null || newerIn != null;
 }
 
 class RuleTrial {
-  const RuleTrial(this.rule, this.after);
+  const RuleTrial(this.rule, this.after, {this.changes = true});
   final NoteRule rule;
   final SheetNote after;
+  final bool changes;
 }
 
 class NotesWay {
@@ -77,17 +86,27 @@ class NotesWay {
     this.trial,
     this.looking = false,
     this.changed = false,
+    this.followed = false,
+    this.canShow = true,
+    this.tried = false,
   });
   final SheetLayout kept;
   final SheetNote page;
-  final bool own, looking, changed;
+  final bool own, looking, changed, followed, canShow, tried;
   final SheetLayout? trying;
   final List<NoteRule> rules;
   final NoteRule? fresh;
   final RuleTrial? trial;
 
   SheetLayout get shown => trying ?? kept;
-  SheetNote get picture => (trial?.after ?? page).picture;
+  SheetNote get picture => trial?.after ?? (tried ? page : page.picture);
+  int get leftOut {
+    final after = {
+      for (final point in trial?.after.points ?? page.points) point.id,
+    };
+    return page.points.where((point) => !after.contains(point.id)).length;
+  }
+
   bool get asking => trial != null || shown != kept;
   List<SheetLayout> get others => [
     for (final layout in SheetLayout.values)

@@ -173,4 +173,17 @@ class ReaderNotebookCopy implements NotebookCopy {
   String ruleNewer(String rule) => words.notebookLookRuleNewer(rule);
   @override
   String ruleOnly(String title) => words.notebookLookRuleOnly(title);
+  @override
+  String ruleNewerIn(String title, String rule) =>
+      words.notebookLookRuleNewerIn(title, rule);
+  @override
+  String ruleLeftOut(int count) => words.notebookLookRuleLeftOut(count);
+  @override
+  String get ruleHere => words.notebookLookRuleHere;
+  @override
+  String get ruleChanged => words.notebookLookRuleChanged;
+  @override
+  String get ruleAlready => words.notebookLookRuleAlready;
+  @override
+  String get wayReady => words.notebookLookWayReady;
 }

@@ -32,6 +32,7 @@ import 'line.dart';
 import 'look.dart';
 import 'page_picker.dart';
 import 'quote_picker.dart';
+import 'sheet_view.dart';
 import 'talk.dart';
 import 'tools.dart';
 import 'whole.dart';
@@ -80,7 +81,7 @@ Future<void> openNotePage(
       label: context.words.readerUndo,
       tap: () => unawaited(
         desk.undo(deleted).then((result) {
-          if (context.mounted) _tellUndone(context, result);
+          if (context.mounted) tellUndone(context, result);
         }),
       ),
     ),
@@ -106,10 +107,16 @@ Widget _door(BuildContext context, NotesDoors doors, PageWriter writer) {
       edit: () => unawaited(edit()),
       open: (page) => unawaited(openNotePage(context, doors, id: page)),
     ),
+    sheet: (_) => PageSheetView(
+      doors,
+      writer,
+      edit: () => unawaited(edit()),
+      open: (page) => unawaited(openNotePage(context, doors, id: page)),
+    ),
   );
 }
 
-void _tellUndone(BuildContext context, UndoResult result) {
+void tellUndone(BuildContext context, UndoResult result) {
   final w = context.words;
   final said = switch (result) {
     UndoResult.some => w.pagesUndoneSome,
@@ -817,7 +824,7 @@ class NotePageViewState extends State<NotePageView>
     writer.hold(null);
     setState(() => current = null);
     final result = await writer.undo();
-    if (mounted) _tellUndone(context, result);
+    if (mounted) tellUndone(context, result);
   }
 
   Future<void> _link() async {

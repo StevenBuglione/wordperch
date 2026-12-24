@@ -86,10 +86,13 @@ class _NoteSheetViewState extends State<NoteSheetView>
       plan: plan,
       children: [
         for (final (i, child) in [
-          Semantics(
-            header: true,
-            child: Text(note.title, style: look.spoken(28)),
-          ),
+          if (note.title.isEmpty)
+            const SizedBox.shrink()
+          else
+            Semantics(
+              header: true,
+              child: Text(note.title, style: look.spoken(28)),
+            ),
           if (short == null)
             const SizedBox.shrink()
           else
@@ -132,13 +135,14 @@ class _NoteSheetViewState extends State<NoteSheetView>
                 ],
               ),
             ),
-            if (point.question case final question?) ...[
-              Text(question, style: asked),
-              Text(question, style: asked),
-            ] else ...[
+            if (point.question case final question?)
+              Text(question, style: asked)
+            else
               const SizedBox.shrink(),
+            if (point.beside case final beside?)
+              Text(beside, style: point.question == null ? look.small : asked)
+            else
               const SizedBox.shrink(),
-            ],
           ],
         ].indexed)
           Semantics(
@@ -271,7 +275,7 @@ class _SheetPlan extends StagePlan {
         Rect.fromLTWH(rtl ? width - x - wide : x, y, wide, tall);
     _box.clear();
     _asks.clear();
-    final top = sizes[0].height + 14;
+    final top = note.title.isEmpty ? 0.0 : sizes[0].height + 14;
     final brief = note.short == null ? 0.0 : sizes[1].height + _pad.vertical;
     final after = brief == 0 ? 0.0 : brief + 14;
 
@@ -363,12 +367,13 @@ class _SheetPlan extends StagePlan {
 
   @override
   bool present(int child) {
-    if (child < _lead) return child == 0 || note.short != null;
+    if (child == 0) return note.title.isNotEmpty;
+    if (child == 1) return note.short != null;
     final kind = (child - _lead) % _each;
-    final asks = note.points[(child - _lead) ~/ _each].question != null;
+    final point = note.points[(child - _lead) ~/ _each];
     return switch (layout) {
-      SheetLayout.kept => kind == 0 || kind == 3 && asks,
-      SheetLayout.questions => kind == 1 || kind == 4 && asks,
+      SheetLayout.kept => kind == 0 || kind == 3 && point.question != null,
+      SheetLayout.questions => kind == 1 || kind == 4 && point.beside != null,
       SheetLayout.cards => kind == 2,
     };
   }

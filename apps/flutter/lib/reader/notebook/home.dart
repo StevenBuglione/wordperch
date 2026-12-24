@@ -21,6 +21,7 @@ import 'rows.dart';
 import 'search.dart';
 import 'shelf.dart';
 import 'titles.dart';
+import 'way_page.dart';
 
 class NotesHome extends StatefulWidget {
   const NotesHome(
@@ -234,6 +235,24 @@ class _NotesHomeState extends State<NotesHome> {
                 detail: w.pagesAllDetail,
                 icon: Icons.highlight_outlined,
                 run: widget.older,
+              ),
+            if (shelf.desk.lastWay != null)
+              NotesRow(
+                name: w.notebookLookWay,
+                detail: w.pagesWayDetail,
+                icon: Icons.tune,
+                run: () => unawaited(
+                  showPage<void>(
+                    context,
+                    WayPage(
+                      widget.doors,
+                      book: book == null
+                          ? null
+                          : (id: book.book, title: book.title),
+                    ),
+                    allowSnapshotting: false,
+                  ),
+                ),
               ),
           ],
         ),
