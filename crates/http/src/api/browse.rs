@@ -32,7 +32,7 @@ use super::account::{Stop, early, ok, token};
 use super::catalog::{Reader, Upstream, combined, reader};
 use super::support::{error, query as param};
 use crate::Services;
-pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, author_portrait, authors};
+pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, authors};
 pub(super) use cursor::MAX_CURSOR;
 use cursor::{CURSOR_SECONDS, MAX_ID, context, decode, encode, int_long, url_decoder};
 pub(super) use series::{SeriesGroup, app_series, missing, series, series_detail, series_groups, series_list};
@@ -336,7 +336,7 @@ async fn catalog_shelf<S: Services>(
     Ok(Some(Shelf { next_cursor, ..shelf }))
 }
 
-async fn detail_reader<S: Services>(
+pub(in crate::api) async fn detail_reader<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
     display: bool,
@@ -475,4 +475,4 @@ pub(super) async fn next_in_series<S: Services>(api: &Arc<Api<S>>, reader: &Read
 
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
-mod tests;
+pub(in crate::api) mod tests;

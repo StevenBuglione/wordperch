@@ -1,4 +1,4 @@
-mod linked;
+pub(in crate::api) mod linked;
 
 use super::rank::{first_max, most};
 use super::*;

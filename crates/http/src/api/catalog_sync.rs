@@ -75,7 +75,10 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     });
 }
 
-async fn round<S: Services>(api: &Arc<Api<S>>, running: &Arc<Mutex<HashSet<String>>>) -> wordperch_store::Result<()> {
+pub(super) async fn round<S: Services>(
+    api: &Arc<Api<S>>,
+    running: &Arc<Mutex<HashSet<String>>>,
+) -> wordperch_store::Result<()> {
     let share = Share { kind: KIND, prefix: "" };
     loop {
         if lock(running).len() >= LANES {
@@ -161,7 +164,10 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
         api.home.catalog_changed();
     }
     match synced {
-        Ok(()) => Ok(()),
+        Ok(()) => {
+            super::people::refresh(api, super::people::Asking::new(kavita, connection, &principal, key));
+            Ok(())
+        }
         Err(SyncStop::Superseded) => {
             let (c, p, subject) = (connection.to_owned(), principal.clone(), run.subject.clone());
             drop(

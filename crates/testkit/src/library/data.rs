@@ -49,6 +49,15 @@ pub struct Section {
 pub struct Person {
     pub id: i32,
     pub name: &'static str,
+    pub biography: Option<&'static str>,
+    pub portrait: bool,
+}
+
+impl Person {
+    #[must_use]
+    pub fn picture(&self) -> Option<Vec<u8>> {
+        self.portrait.then(|| cover(1000 + self.id))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -167,10 +176,14 @@ pub const ACCOUNTS: [Account; 3] = [OWNER, READER, RESTRICTED];
 const MARA: Person = Person {
     id: 7,
     name: "Mara Quill",
+    biography: Some("Mara Quill kept a lighthouse before she wrote her first novel."),
+    portrait: true,
 };
 const JORY: Person = Person {
     id: 8,
     name: "Jory Fenn",
+    biography: None,
+    portrait: false,
 };
 pub const AUTHORS: [Person; 2] = [MARA, JORY];
 

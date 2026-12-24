@@ -10,6 +10,7 @@ pub mod html;
 pub mod java;
 pub mod order;
 pub mod pdf;
+pub mod picture;
 pub mod xml;
 pub mod zip;
 

@@ -14,7 +14,7 @@ pub mod test_host;
 )]
 pub mod bindings {
     wit_bindgen::generate!({
-        world: "library-plugin",
+        world: "library-people-plugin",
         path: "wit",
         pub_export_macro: true,
         export_macro_name: "export_library",
@@ -23,6 +23,7 @@ pub mod bindings {
     });
 }
 
+pub use bindings::exports::wordperch::plugin::library_people::PersonDetail;
 pub use failure::Failure;
 pub use library::{Library, Page};
 #[cfg(not(target_arch = "wasm32"))]

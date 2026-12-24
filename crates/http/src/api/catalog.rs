@@ -129,7 +129,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         ),
         Route::AuthorPortrait { display, id } => (
             Private::Before,
-            browse::author_portrait(api, &call.parts, display, id).await,
+            super::people::author_portrait(api, &call.parts, display, id).await,
         ),
         Route::ShelfPreview => (Private::Before, browse::preview(api, &mut call).await),
         Route::Shelves { display } => (Private::Before, lists::my_shelves(api, &call.parts, display).await),

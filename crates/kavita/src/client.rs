@@ -2,7 +2,7 @@ use std::future::Future;
 use std::path::Path;
 
 use wordperch_library_provider_api::{
-    BookListing, ContentSink, LibraryCollection, LibrarySection, LinkedAccount, Person, ProgressLocator,
+    BookListing, ContentSink, LibraryCollection, LibrarySection, LinkedAccount, Person, PersonDetail, ProgressLocator,
     SeriesMetadata, SeriesRef,
 };
 
@@ -33,6 +33,16 @@ impl wordperch_kavita_api::client::Client for Kavita {
     #[inline]
     fn writers(&self, key: &str) -> impl Future<Output = Result<Vec<Person>, Failure>> + Send {
         Self::writers(self, key)
+    }
+
+    #[inline]
+    fn people(&self, key: &str) -> impl Future<Output = Result<Vec<PersonDetail>, Failure>> + Send {
+        Self::people(self, key)
+    }
+
+    #[inline]
+    fn portrait(&self, key: &str, person: &str) -> impl Future<Output = Result<Cover, Failure>> + Send {
+        Self::portrait(self, key, person)
     }
 
     #[inline]
@@ -108,11 +118,6 @@ impl wordperch_kavita_api::client::Client for Kavita {
         item: &str,
     ) -> impl Future<Output = Result<(), Failure>> + Send {
         Self::remove_from_reading_list(self, key, list, item)
-    }
-
-    #[inline]
-    fn series_total(&self, key: &str, series: &str) -> impl Future<Output = Result<Option<i32>, Failure>> + Send {
-        Self::series_total(self, key, series)
     }
 
     #[inline]

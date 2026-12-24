@@ -131,6 +131,7 @@ fn catalog_results<S: Services>(
             books: Some(a.books),
             series: Some(a.series),
             cover: a.cover,
+            portrait: a.portrait,
             read: 0,
             status: "unread",
         })
