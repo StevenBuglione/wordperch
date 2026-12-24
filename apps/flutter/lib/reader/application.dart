@@ -54,7 +54,7 @@ class ReaderApplication extends StatefulWidget {
     super.key,
     this.navigate,
     this.wearPage,
-    this.systemFade = false,
+    this.systemBlur = false,
     this.invitation,
     this.takePair,
     this.takeHandoff,
@@ -75,7 +75,7 @@ class ReaderApplication extends StatefulWidget {
   final DeviceStyle? style;
   final ValueChanged<Uri>? navigate;
   final ValueChanged<Color>? wearPage;
-  final bool systemFade;
+  final bool systemBlur;
   final bool browser;
   final VoidCallback? changeServer;
   @override
@@ -113,7 +113,7 @@ class _ReaderApplication extends State<ReaderApplication>
   }
 
   Widget _edged(Color canvas, Widget child) {
-    final page = SystemFade(widget.systemFade, child: child);
+    final page = SystemBlur(widget.systemBlur, child: child);
     return switch (widget.wearPage) {
       final wear? => PageEdge(
         canvas: canvas,

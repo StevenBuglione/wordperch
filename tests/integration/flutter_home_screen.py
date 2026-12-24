@@ -161,11 +161,11 @@ def opens(browser, origin):
         context.close()
 
 
-IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"
 
 
 def covers(browser, origin):
-    """iOS makes an app under the clock shorter than the screen and still shows what is drawn below it."""
+    """iOS makes an app under the clock shorter than the screen until its document is as tall as the screen."""
     for name, given, clock, sideways, wanted in (
             ("under the clock", 812, 62, False, 874), ("an older icon with a bar", 812, 0, False, 812),
             ("a screen that is given whole", 874, 62, False, 874), ("less than the clock explains", 700, 62, False, 700),
@@ -182,8 +182,27 @@ def covers(browser, origin):
         page.wait_for_selector("flutter-view", state="attached")
         page.wait_for_timeout(1500)
         found = page.evaluate("""() => [document.querySelector('flutter-view').getBoundingClientRect().height,
-            document.body.getBoundingClientRect().height, wordperchFades()]""")
-        assert found == [wanted, wanted, clock > 0], (name, found)
+            document.body.getBoundingClientRect().height,
+            document.documentElement.getBoundingClientRect().height, wordperchBlurs(),
+            [document.documentElement, document.body].map(e => getComputedStyle(e).overflow).join()]""")
+        cut = "hidden,hidden" if wanted == given else "visible,visible"
+        assert found == [wanted, wanted, wanted, clock > 0, cut], (name, found)
+        context.close()
+
+
+def blurs(browser, origin):
+    """The page leaves its blur behind the clock to iOS only where iOS is known to draw one."""
+    for version, installed, wanted in (("27.2", True, True), ("27.10", True, True), ("28.0", True, True),
+                                       ("27.1", True, False), ("26.5", True, False), ("27.2", False, False)):
+        agent = re.sub(r"Version/[\d.]+", f"Version/{version}", IPHONE)
+        assert f"Version/{version} " in agent
+        context = browser.new_context(viewport=UPRIGHT, user_agent=agent, service_workers="block")
+        context.add_init_script(f"Object.defineProperty(navigator, 'standalone', {{value: {str(installed).lower()}}});")
+        context.route("**/flutter_bootstrap.js", lambda route: route.fulfill(body="", content_type="text/javascript"))
+        page = context.new_page()
+        context.new_cdp_session(page).send("Emulation.setSafeAreaInsetsOverride", {"insets": CLOCK})
+        page.goto(origin + "/reader/")
+        assert page.evaluate("wordperchBlurs()") is wanted, (version, installed)
         context.close()
 
 
@@ -212,6 +231,7 @@ if __name__ == "__main__":
     with reading_server() as (wp, book), sync_playwright() as pw, pw.chromium.launch() as chromium:
         opens(chromium, wp.origin)
         covers(chromium, wp.origin)
+        blurs(chromium, wp.origin)
         settles(chromium, wp.origin)
         fills(chromium, wp.origin)
         matches(chromium, wp.origin, book)

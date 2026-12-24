@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/ui/clear_top.dart';
+import 'package:wordperch_playground/ui/glass_layer.dart';
 import 'package:wordperch_playground/ui/ground.dart';
 import 'package:wordperch_playground/ui/ground_sheet.dart';
 import 'package:wordperch_playground/ui/tones.dart';
@@ -35,7 +36,7 @@ void main() {
                 color: paper ? _light : _page,
                 child: TopBarShown(
                   AlwaysStoppedAnimation(bar ? 1 : 0),
-                  child: SystemFade(
+                  child: SystemBlur(
                     system,
                     child: ClearTop(
                       clock: _clock,
@@ -128,10 +129,11 @@ void main() {
     );
   });
 
-  testWidgets('a page iOS already fades has no second fade', (tester) async {
-    expect(
-      await seen(tester, scrolled: 300, system: true),
-      everyElement(closeTo(255, 1)),
-    );
+  testWidgets('a page iOS blurs keeps its fade and loses the blur', (
+    tester,
+  ) async {
+    final alone = await seen(tester, scrolled: 300);
+    expect(await seen(tester, scrolled: 300, system: true), alone);
+    expect(tester.layers.whereType<BackdropShaderLayer>(), isEmpty);
   });
 }

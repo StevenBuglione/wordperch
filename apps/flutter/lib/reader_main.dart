@@ -102,7 +102,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
         : const [],
     invitation: invitation,
     wearPage: wearPage,
-    systemFade: systemFadesTop(),
+    systemBlur: systemBlursTop(),
     navigate: (target) => web.window.location.assign(target.toString()),
   );
   runApp(

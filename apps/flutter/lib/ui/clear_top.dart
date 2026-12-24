@@ -24,15 +24,15 @@ class TopBarShown extends InheritedWidget {
   bool updateShouldNotify(TopBarShown old) => old.amount != amount;
 }
 
-class SystemFade extends InheritedWidget {
-  const SystemFade(this.drawn, {required super.child, super.key});
+class SystemBlur extends InheritedWidget {
+  const SystemBlur(this.drawn, {required super.child, super.key});
   final bool drawn;
 
   static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<SystemFade>()?.drawn ?? false;
+      context.dependOnInheritedWidgetOfExactType<SystemBlur>()?.drawn ?? false;
 
   @override
-  bool updateShouldNotify(SystemFade old) => old.drawn != drawn;
+  bool updateShouldNotify(SystemBlur old) => old.drawn != drawn;
 }
 
 class ClearTop extends StatefulWidget {
@@ -86,10 +86,8 @@ class _ClearTopState extends State<ClearTop> {
             still: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
             ground: GroundSheet.of(context),
             status: ClearTop.status(context),
-            enabled:
-                widget.enabled &&
-                ClearTop.status(context) > 0 &&
-                (AccessScope.opaque(context) || !SystemFade.of(context)),
+            enabled: widget.enabled && ClearTop.status(context) > 0,
+            blurred: !SystemBlur.of(context),
             child: widget.child,
           ),
         ),
@@ -111,13 +109,14 @@ class _Fade extends SingleChildRenderObjectWidget {
     required this.still,
     required this.ground,
     required this.enabled,
+    required this.blurred,
     required this.status,
     super.child,
   });
   final ValueNotifier<double> above;
   final Animation<double> shown;
   final double until, status;
-  final bool solid, paper, still, enabled;
+  final bool solid, paper, still, enabled, blurred;
   final GroundView? ground;
 
   @override
@@ -153,6 +152,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     if (old.paper != value.paper) _calm();
     if (old.until != value.until ||
         old.solid != value.solid ||
+        old.blurred != value.blurred ||
         old.paper != value.paper) {
       markNeedsPaint();
     }
@@ -295,7 +295,9 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
       _soft.layer = null;
       return;
     }
-    if (_SoftLayer.source.value case final program?) {
+    if (!_style.blurred) {
+      _soft.layer = null;
+    } else if (_SoftLayer.source.value case final program?) {
       final soft = _soft.layer ??= _SoftLayer(program);
       soft
         ..area = _bar(TopVeil.softBelow).shift(offset)
