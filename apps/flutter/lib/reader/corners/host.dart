@@ -22,6 +22,7 @@ import '../place_store.dart';
 import '../player_pull.dart';
 import '../reading_session.dart';
 import '../reading_tools.dart';
+import '../returning/desk.dart';
 import '../themes/dress.dart';
 import 'corners.dart';
 import 'middles.dart';
@@ -54,6 +55,7 @@ class CornersHost extends StatelessWidget {
     required this.acts,
     required this.places,
     this.player,
+    this.returning,
     required this.shown,
     super.key,
   });
@@ -63,6 +65,7 @@ class CornersHost extends StatelessWidget {
   final CornerActs acts;
   final Places? places;
   final ListenController? player;
+  final ReturnDesk? returning;
   final bool shown;
 
   ReadingWay get way => r.listening
@@ -73,14 +76,19 @@ class CornersHost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([r.turns, r.holding, session.focusProfile]),
+    listenable: Listenable.merge([
+      r.turns,
+      r.holding,
+      session.focusProfile,
+      returning,
+    ]),
     builder: (context, _) {
       final (tones, strength) = _light(context);
       final heard = MediaQuery.accessibleNavigationOf(context);
       final up = switch (way) {
         ReadingWay.focus => !r.playing && !r.turns.active && !r.holding.value,
         ReadingWay.listen => shown || heard,
-        ReadingWay.page => shown || heard,
+        ReadingWay.page => shown || heard || (returning?.visit.leaf ?? false),
       };
       final route = ModalRoute.of(context);
       final arrives = way == ReadingWay.listen && route is ReaderRoute<Object?>;
@@ -156,7 +164,7 @@ class CornersHost extends StatelessWidget {
       reveal: way == ReadingWay.page ? acts.reveal : null,
       top: top,
       tall: way != ReadingWay.listen,
-      bottom: bottom,
+      bottom: returning?.foot(context) ?? bottom,
       edge: way == ReadingWay.page ? PageScrubber(r) : null,
     );
   }
@@ -168,6 +176,7 @@ class CornersHost extends StatelessWidget {
     way,
     key: ValueKey((r, way)),
     player: player,
+    returning: returning,
     look: acts.look,
     contents: () => _quiet(acts.contents),
   );

@@ -10,6 +10,7 @@ import '../data/api.dart';
 import '../data/arrival.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
+import '../data/catch_ups.dart';
 import '../data/conversations.dart';
 import '../data/discovery.dart';
 import '../data/kept_answers.dart';
@@ -165,6 +166,7 @@ class LibrarySession extends ChangeNotifier {
   late final answerSaves = AnswerSaves(notes);
   late final keptAnswers = KeptAnswers(notes);
   late final notes = Annotations(api, reader.id);
+  CatchUps? catchUps;
   final _covers = <String, Future<MemoryImage?>>{};
   final _personal = <int, Future<Map<String, BookRow>>>{};
   Future<Map<String, BookRow>> personal(int wpm) =>

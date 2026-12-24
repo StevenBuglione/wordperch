@@ -13,6 +13,7 @@ import 'page_layout.dart';
 import 'paragraph_run.dart';
 import 'passage_tools.dart';
 import 'reading_session.dart';
+import 'returning/stop_mark.dart';
 
 Future<void> copyPassage(
   BuildContext context,
@@ -87,7 +88,18 @@ class PageText extends StatelessWidget {
   final Map<CustomSemanticsAction, VoidCallback>? named;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
+  Widget build(BuildContext context) => switch (r.stopIn(href ?? r.href)) {
+    final stop? when stop >= start && stop < end => StopMark(
+      layout,
+      start: start,
+      end: end,
+      stop: stop,
+      child: _text(context),
+    ),
+    _ => _text(context),
+  };
+
+  Widget _text(BuildContext context) => SizedBox(
     width: double.infinity,
     child: ClipRect(
       child: Directionality(

@@ -4,6 +4,10 @@
     <string name="catch_up_ask">⟦Çåţçĥ ɱé ûþ ŏñé⟧</string>
     <string name="catch_up_about">⟦Ŵĥéŕé ýöû åŕé, ŵĥö’š îñ ţĥîš šçéñé åñđ ŵĥåţ’š šţîļļ öþéñ ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="catch_up_about_plain">⟦Ţĥé ļåšţ ļîñéš ýöû ŕéåđ åñđ ŵĥåţ ýöû ĥîĝĥļîĝĥţéđ ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="catch_up_about_lines">⟦Ţĥé ļåšţ ļîñéš ýöû ŕéåđ ŏñé ţŵŏ⟧</string>
+    <string name="catch_up_about_ideas">⟦Ŵĥéŕé ýöû åŕé, ŵĥåţ ţö ĥåʋé îñ ɱîñđ åñđ ŵĥåţ’š šţîļļ öþéñ ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
+    <string name="catch_up_say">⟦Šåý “Çåţçĥ ɱé ûþ” ŏñé ţ⟧</string>
+    <string name="catch_up_say_first">⟦Šåý ŵĥåţ ýöû ŕéɱéɱƀéŕ ŏñé ţŵ⟧</string>
     <string name="catch_up_open">⟦Šţîļļ öþéñ ŏñé⟧</string>
     <string name="catch_up_present">⟦Îñ ţĥîš šçéñé ŏñé⟧</string>
     <string name="catch_up_ideas">⟦Ĝööđ ţö ĥåʋé îñ ɱîñđ ŏñé ţŵ⟧</string>

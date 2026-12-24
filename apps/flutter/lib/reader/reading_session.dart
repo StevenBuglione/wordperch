@@ -151,6 +151,11 @@ class ReadingSession extends ChangeNotifier {
     final spot? when spot.held => spot.kept,
     _ => (chapter: section, offset: offset),
   };
+  int? stopIn(String href) => switch (_kept) {
+    final spot? when spot.held && edition.chapters[spot.kept.chapter] == href =>
+      spot.kept.offset,
+    _ => null,
+  };
   double? get placeFraction {
     final at = place;
     return _fractionAt(edition.chapters[at.chapter], at.offset);

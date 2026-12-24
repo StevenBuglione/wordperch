@@ -3,6 +3,10 @@
     <string name="catch_up_ask">Ponme al día</string>
     <string name="catch_up_about">Dónde estás, quién está en esta escena y qué sigue abierto</string>
     <string name="catch_up_about_plain">Las últimas líneas que leíste y lo que resaltaste</string>
+    <string name="catch_up_about_lines">Las últimas líneas que leíste</string>
+    <string name="catch_up_about_ideas">Dónde estás, qué conviene tener presente y qué sigue abierto</string>
+    <string name="catch_up_say">Di «Ponme al día»</string>
+    <string name="catch_up_say_first">Di lo que recuerdas</string>
     <string name="catch_up_open">Sigue abierto</string>
     <string name="catch_up_present">En esta escena</string>
     <string name="catch_up_ideas">Conviene tenerlo presente</string>

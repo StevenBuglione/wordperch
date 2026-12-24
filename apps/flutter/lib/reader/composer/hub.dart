@@ -132,9 +132,9 @@ class ChatHub {
     await desk.chat.choose(model);
   }
 
-  void talk() => unawaited(_talk());
+  void talk({TalkReason? reason}) => unawaited(_talk(reason));
 
-  Future<void> _talk() async {
+  Future<void> _talk(TalkReason? reason) async {
     if (live.on.value) return live.expand();
     for (final other in [...?_all[session]]) {
       if (other == this || !other.live.active) continue;
@@ -144,7 +144,7 @@ class ChatHub {
       await other.live.end();
     }
     if (!desk.placed) await desk.settled;
-    if (context.mounted) live.start(context);
+    if (context.mounted) live.start(context, reason: reason);
   }
 
   Future<void> ask({

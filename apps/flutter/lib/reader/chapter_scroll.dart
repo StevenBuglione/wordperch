@@ -165,6 +165,7 @@ class _ChapterScroll extends State<ChapterScroll> {
         final top = widget.room?.top ?? 0, clear = widget.room?.clear ?? 0;
         return CustomScrollView(
           primary: false,
+          clipBehavior: Clip.none,
           physics: widget.remote != null
               ? const NeverScrollableScrollPhysics()
               : null,
