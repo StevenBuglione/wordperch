@@ -249,6 +249,15 @@ fn reading_needs_a_live_session_with_a_library_and_moves_its_end_even_when_the_r
     assert_eq!(found.unwrap(), ("r1".to_owned(), "c1".to_owned()));
     assert!(refused(now, &"u".repeat(43)));
     assert!(refused(now + reader::SESSION_SECONDS, &token));
+    let active = |change: &'static str| {
+        store
+            .write(|tx| Ok::<_, wordperch_accounts::Error>(tx.execute_batch(change)?))
+            .unwrap();
+    };
+    active("CREATE TEMP TABLE was AS SELECT * FROM library_active_source; DELETE FROM library_active_source;");
+    assert!(refused(now, &token));
+    active("INSERT INTO library_active_source SELECT * FROM was;");
+    assert!(reading(now, &token).0);
 
     let later = now + 86_401;
     let failed: Result<(_, ()), _> = reader::reading(&store, Some(&token), false, later, |_, _, _| {

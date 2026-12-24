@@ -275,12 +275,17 @@ pub fn reading<T>(
     block: impl FnOnce(&Connection, &Grant, String) -> Result<T>,
 ) -> Result<(Grant, T)> {
     let (grant, found) = store.read(|db| {
-        let grant = if display {
-            paired(db, token, now)?
+        let (grant, active) = if display {
+            (paired(db, token, now)?, None)
+        } else if let Some(session) = token.filter(|t| token_shaped(t)) {
+            crate::local::with_active_source(db, verifier(session), now)?.ok_or(Error::Failure("sign_in_required"))?
         } else {
-            crate::local::profile(db, token, now)?
+            (crate::local::profile(db, token, now)?, None)
         };
-        let source = source_for(db, &grant, now)?.ok_or(Error::Failure("sign_in_required"))?;
+        let source = match active.filter(|source| source != NATIVE && !source.starts_with("member-")) {
+            Some(source) => source,
+            None => source_for(db, &grant, now)?.ok_or(Error::Failure("sign_in_required"))?,
+        };
         let found = block(db, &grant, source);
         Ok::<_, Error>((grant, found))
     })?;
