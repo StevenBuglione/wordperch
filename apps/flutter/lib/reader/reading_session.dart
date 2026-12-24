@@ -186,10 +186,26 @@ class ReadingSession extends ChangeNotifier {
     if (_closed || generation != _load || anchor != href || imageOnly) return;
     noteForms = forms;
     noteTopics = {for (final note in entries) ...noteTags(note.body)}.toList();
+    _entries = entries;
+    _mark();
+  }
+
+  List<Annotation> _entries = const [];
+  final _aside = <String>{};
+
+  void setAside(Annotation note, {required bool aside}) {
+    final changed = aside ? _aside.add(note.id) : _aside.remove(note.id);
+    if (changed && !_closed && !imageOnly) _mark();
+  }
+
+  void _mark() {
     markup = ChapterStyle(
       text,
       [..._decorations, ?_citation],
-      annotations: entries,
+      annotations: [
+        for (final note in _entries)
+          if (!_aside.contains(note.id)) note,
+      ],
       href: href,
     );
     notifyListeners();

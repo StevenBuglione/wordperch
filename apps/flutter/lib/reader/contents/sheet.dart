@@ -10,6 +10,7 @@ import '../../domain/book_outline.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
+import '../../ui/notice_room.dart';
 import '../../ui/reader_segments.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
@@ -147,10 +148,12 @@ class _ContentsSheetState extends State<ContentsSheet> {
     _undo.settle();
     _leaving.add(note.id);
     setState(() => _notes = [..._notes!]..remove(note));
+    r.setAside(note, aside: true);
     _undo.offer(
       context,
       context.words.readerHighlightDeleted,
       undo: () {
+        r.setAside(note, aside: false);
         if (mounted) _putBack(note);
       },
       finish: () async {
@@ -158,6 +161,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
           await r.notes.remove(note);
           await r.refreshMarks();
         } on Object {
+          r.setAside(note, aside: false);
           if (mounted) _putBack(note);
           rethrow;
         }
@@ -248,17 +252,16 @@ class _ContentsSheetState extends State<ContentsSheet> {
             _heading(context),
             _tabs(context),
             Expanded(
-              child: IndexedStack(
-                index: tab.index,
-                sizing: StackFit.expand,
-                children: [
+              child: Stack(
+                fit: StackFit.expand,
+                children: _parts([
                   _chapters(context),
                   ListenableBuilder(
                     listenable: Listenable.merge([widget.places, r.numbered]),
                     builder: (context, _) => _bookmarks(context),
                   ),
                   _highlights(context),
-                ],
+                ]),
               ),
             ),
           ],
@@ -266,6 +269,17 @@ class _ContentsSheetState extends State<ContentsSheet> {
       ),
     );
   }
+
+  List<Widget> _parts(List<Widget> all) => [
+    for (final (i, part) in all.indexed)
+      Offstage(
+        offstage: i != tab.index,
+        child: TickerMode(
+          enabled: i == tab.index,
+          child: ExcludeFocus(excluding: i != tab.index, child: part),
+        ),
+      ),
+  ];
 
   Widget _tabs(BuildContext context) {
     final light = Tones.of(context) == Tones.paper;
@@ -353,13 +367,16 @@ class _ContentsSheetState extends State<ContentsSheet> {
     int count,
     Widget Function(int i) row, {
     Set<int> plain = const {},
-  }) => ListView.separated(
-    controller: _scrolls[of],
-    padding: const EdgeInsets.fromLTRB(10, 2, 10, 24),
-    itemCount: count,
-    separatorBuilder: (_, i) =>
-        plain.contains(i) ? const SizedBox(height: 1) : const ContentsLine(),
-    itemBuilder: (_, i) => row(i),
+  }) => NoticeRoom(
+    _undo.room,
+    child: ListView.separated(
+      controller: _scrolls[of],
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 24),
+      itemCount: count,
+      separatorBuilder: (_, i) =>
+          plain.contains(i) ? const SizedBox(height: 1) : const ContentsLine(),
+      itemBuilder: (_, i) => row(i),
+    ),
   );
 
   Widget _chapters(BuildContext context) => ListenableBuilder(
