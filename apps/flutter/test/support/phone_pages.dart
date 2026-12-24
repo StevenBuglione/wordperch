@@ -562,7 +562,6 @@ final phonePages = <PhonePage>[
     'Other reading apps',
   ], _connections),
   _settings('A font', ['Theme & text', 'Your fonts', 'Literata'], _connections),
-  _settings('Focus theme', ['Theme & text', 'Focus theme']),
   _settings('Plugin access', ['Library & downloads', 'Plugin access']),
   _settings('Plugin settings', [
     'Library & downloads',

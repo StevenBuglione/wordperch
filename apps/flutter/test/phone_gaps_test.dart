@@ -119,7 +119,7 @@ void main() {
             }
 
             await tour.tap('More');
-            await tour.tap('Display');
+            await tour.tap('Themes & Settings');
             final tray = find.byType(ThemesSheet);
             follows('Customize');
             expect(
