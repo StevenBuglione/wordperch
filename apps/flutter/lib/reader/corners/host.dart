@@ -10,7 +10,6 @@ import '../../ui/haptics.dart';
 import '../components.dart';
 import '../display_options.dart';
 import '../focus/palette.dart';
-import '../i18n/language.dart';
 import '../library_session.dart';
 import '../listen_controller.dart';
 import '../listen_menu.dart';
@@ -23,7 +22,6 @@ import '../player_pull.dart';
 import '../reading_session.dart';
 import '../reading_tools.dart';
 import 'corners.dart';
-import 'icons.dart';
 import 'middles.dart';
 import 'more_menu.dart';
 
@@ -190,7 +188,6 @@ class CornersHost extends StatelessWidget {
       xray: asks ? () => quiet(() => tools.xray(anchor)) : null,
       contents: () => quiet(acts.contents),
       find: () => quiet(acts.find),
-      places: () => quiet(acts.places),
       themes: () => unawaited(tools.themes(anchor)),
       own: own.rows,
       closed: own.finish,
@@ -206,34 +203,11 @@ class CornersHost extends StatelessWidget {
                   : openMusic(anchor, session, music.choices),
             ),
       notebook: acts.notebook,
-      about: acts.about,
     );
   }
 
-  ListenRows _own(BuildContext anchor) {
-    final words = anchor.words;
-    void turn(String key, bool on) => r.adjust(key, on ? 'off' : 'on');
-    return switch ((way, player)) {
-      (ReadingWay.focus, _) => (
-        finish: () {},
-        rows: [
-          if (!r.playback.sentences)
-            MenuRow(
-              () => turn('focusVoice', r.look.focusVoice),
-              words.readerReadAloud,
-              CornerIcons.aloud,
-              checked: r.look.focusVoice,
-            ),
-          MenuRow(
-            () => turn('focusPause', r.look.linger),
-            words.readerPausePunctuation,
-            CornerIcons.pauses,
-            checked: r.look.linger,
-          ),
-        ],
-      ),
-      (ReadingWay.listen, final p?) => listenRows(anchor, p, book.title),
-      _ => (finish: () {}, rows: const []),
-    };
-  }
+  ListenRows _own(BuildContext anchor) => switch ((way, player)) {
+    (ReadingWay.listen, final p?) => listenRows(anchor, p, book.title),
+    _ => (finish: () {}, rows: const []),
+  };
 }
