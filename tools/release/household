@@ -503,6 +503,26 @@ def schema_of(data):
         return newest_schema(db)
 
 
+def without_username(data):
+    """How many people have no WordPerch username yet, or none where the database is from before usernames."""
+    with readonly(data) as db:
+        tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        if not {"library_reader", "reader_account"} <= tables:
+            return 0
+        return db.execute("SELECT count(*) FROM library_reader WHERE active = 1 "
+                          "AND id NOT IN (SELECT principal_id FROM reader_account)").fetchone()[0]
+
+
+def username_warning(data):
+    waiting = without_username(data)
+    if not waiting:
+        return None
+    return (f"People on this server without a WordPerch username: {waiting}. Their devices stay signed in, but a Kavita "
+            "sign-in no longer opens WordPerch, so anyone who signs out needs a code from an admin. After the update, "
+            "open your server's page, then Readers, and choose New sign-in code for each of them. They can also choose "
+            "a username themselves in a browser where they're still signed in.")
+
+
 def inspect(data, before=None, *, rehearsal=False):
     require((data / "key.tink").stat().st_size > 0, "Missing installation key")
     with readonly(data) as db:
@@ -990,6 +1010,8 @@ def promote(number):
     ready()
     # A trial snapshot, the rehearsal's working copy and the snapshot taken while the service is stopped.
     require_space(3)
+    if warning := username_warning(LIVE):
+        print(warning, flush=True)
     rehearse(build, backup("trial"))
     # The candidate checks the listed AI providers on this host before it can serve them (#208).
     if (agents := ai_environment(build, lambda message: print(message, flush=True))) is not None:
@@ -1834,6 +1856,8 @@ def update(server_only=False, progress=None, *, dry_run=False):
         else:
             report(f"Would keep build {current} at {commit[:12]} without a server restart.")
         if number > current:
+            if warning := username_warning(LIVE):
+                report(warning)
             if not server_only:
                 report("Would verify a signed iPhone archive before switching the server.")
             report(f"Would rehearse on a copy, back up and promote the server and browser to {number}, "

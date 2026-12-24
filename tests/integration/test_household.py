@@ -584,6 +584,28 @@ print({str(store)!r})
         self.assertEqual("200", (self.root / "current").resolve().name)
         self.assertEqual("42", self.h["schema_of"](self.root / "data"))
 
+    def test_an_update_first_says_how_many_people_have_no_username(self):
+        self.assertIsNone(self.h["username_warning"](self.root / "data"))
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.executescript("""
+                drop table if exists library_reader; drop table if exists reader_account;
+                create table library_reader(id, active); create table reader_account(principal_id);
+                insert into library_reader values('ada', 1), ('ben', 1), ('cleo', 1), ('gone', 0);
+                insert into reader_account values('ada');
+            """)
+        self.assertEqual(2, self.h["without_username"](self.root / "data"))
+        order = []
+        with patch.dict(self.h["promote"].__globals__, service=lambda _: None, ready=lambda: None,
+                        rehearse=lambda *_: order.append("rehearse"), inspect=lambda *_, **__: None,
+                        backup=lambda reason: order.append(reason) or self.root), \
+                patch("builtins.print", side_effect=lambda *said, **_: order.append(said[0])):
+            self.h["promote"](201)
+        self.assertIn("without a WordPerch username: 2.", order[0])
+        self.assertEqual("trial", order[1])
+        with closing(sqlite3.connect(self.db)) as conn:
+            conn.executescript("insert into reader_account values('ben'), ('cleo');")
+        self.assertIsNone(self.h["username_warning"](self.root / "data"))
+
     def test_a_full_disk_never_switches_builds_or_publishes_a_partial_snapshot(self):
         calls = []
         live = self.db.read_bytes()

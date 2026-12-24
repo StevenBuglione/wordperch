@@ -5092,8 +5092,8 @@
     "es": "Contraseña nueva"
   },
   "finishAccountReaderAbout": {
-    "en": "Choose how you’ll sign in from now on. Your books, notes and reading progress stay as they are.",
-    "es": "Elige cómo iniciarás sesión a partir de ahora. Tus libros, notas y progreso de lectura se quedan como están."
+    "en": "Choose how you’ll sign in from now on. Your books, notes and reading progress stay as they are, and your other devices stay signed in.",
+    "es": "Elige cómo iniciarás sesión a partir de ahora. Tus libros, notas y progreso de lectura se quedan como están, y tus otros dispositivos siguen con la sesión iniciada."
   },
   "finishAccountReaderRow": {
     "en": "Choose a username and password",
@@ -5166,6 +5166,10 @@
   "readerCodeFirst": {
     "en": "Choose a username for %1$s. They keep their books, notes and progress.",
     "es": "Elige un nombre de usuario para %1$s. Conserva sus libros, notas y progreso."
+  },
+  "readersUnnamed": {
+    "en": "People without a username yet: %1$d. If one of them is signed out, make them a new sign-in code here.",
+    "es": "Personas que aún no tienen nombre de usuario: %1$d. Si una de ellas no tiene la sesión iniciada, crea aquí un nuevo código para ella."
   },
   "readerCodeFor": {
     "en": "Code for %1$s",

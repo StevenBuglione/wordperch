@@ -18299,7 +18299,10 @@
         "type": "object",
         "properties": {
           "wordPerch": {"type": "boolean"},
-          "kavita": {"type": "boolean", "description": "Always false: a library no longer signs anyone in"},
+          "kavita": {
+            "type": "boolean",
+            "description": "Whether someone on this server has yet to choose a username. A library signs nobody in: an older app shows its Kavita form while this is true, and that form's answer sends the person to the web page"
+          },
           "oidc": {"oneOf": [{"$ref": "#/components/schemas/OidcMethod"}, {"type": "null"}]}
         }
       },

@@ -553,7 +553,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             # A Kavita key opens nothing, for a reader here or for anyone else.
             for key in (alice_key, bob_key):
                 outdated, cookie = wp.request("auth/kavita", body={"key": key}, status=410)
-                assert outdated["code"] == "app_update_required" and not cookie
+                assert outdated["code"] == "not_in_this_app" and not cookie
             bob_invite = wp.invite("bob", owner=owner_cookie)
             wrong_account, _ = wp.enroll("viewer", bob_invite, status=403)
             assert wrong_account["code"] == "invitation_invalid_or_expired"

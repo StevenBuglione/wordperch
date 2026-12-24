@@ -32,6 +32,7 @@ pub(super) enum Setup {
     Logout,
     Capabilities,
     Retired,
+    LibrarySignIn,
     Progress,
     Change,
 }
@@ -154,7 +155,7 @@ impl Route {
     }
 
     pub(super) const fn answers_for_itself(&self) -> bool {
-        self.mcp() || self.opds() || matches!(self, Self::Setup(Setup::Retired))
+        self.mcp() || self.opds() || matches!(self, Self::Setup(Setup::Retired | Setup::LibrarySignIn))
     }
 
     pub(super) const fn manner(&self) -> Manner {
@@ -317,7 +318,8 @@ fn fixed(method: &Method, local: &str) -> Option<Route> {
         (&Method::POST, "auth/recover") => Route::SignIn(SignIn::Local(super::local::Route::Recover)),
         (&Method::POST, "auth/logout-all") => Route::SignIn(SignIn::Local(super::local::Route::Revoke)),
         (&Method::POST, "me/account") => Route::SignIn(SignIn::Local(super::local::Route::Finish)),
-        (&Method::POST, "auth/kavita" | "admin/reader-invitations") | (&Method::PUT, "admin/sign-in/password") => {
+        (&Method::POST, "auth/kavita") => Route::Setup(Setup::LibrarySignIn),
+        (&Method::POST, "admin/reader-invitations") | (&Method::PUT, "admin/sign-in/password") => {
             Route::Setup(Setup::Retired)
         }
         (&Method::GET, "admin/setup") => Route::Setup(Setup::Progress),

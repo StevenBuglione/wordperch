@@ -84,8 +84,12 @@ fn a_library_reader_finishes_an_account_and_keeps_this_device_and_their_tv() {
     assert_eq!(who(&store, TABLET).as_deref(), Some("r1"));
     finish(&store, PHONE).unwrap();
     assert_eq!(who(&store, PHONE).as_deref(), Some("r1"), "the same sign-in goes on");
-    assert_eq!(who(&store, TABLET), None, "an earlier sign-in elsewhere ends");
-    assert!(reader::signed_in(&store, Some(TABLET), false, NOW).is_err());
+    assert_eq!(
+        who(&store, TABLET).as_deref(),
+        Some("r1"),
+        "their other device stays signed in"
+    );
+    assert_eq!(reader::signed_in(&store, Some(TABLET), false, NOW).unwrap().id, "r1");
     assert_eq!(
         reader::signed_in(&store, Some(PHONE), false, NOW).unwrap().id,
         "r1",
@@ -93,25 +97,91 @@ fn a_library_reader_finishes_an_account_and_keeps_this_device_and_their_tv() {
     );
     store.read(|db| display::current(db, &tv, NOW)).unwrap();
     assert!(matches!(finish(&store, PHONE), Err(Error::Failure("account_exists"))));
-    assert!(matches!(
-        finish(&store, TABLET),
-        Err(Error::Failure("sign_in_required"))
-    ));
+    assert!(matches!(finish(&store, TABLET), Err(Error::Failure("account_exists"))));
     let again = local::login(&store, "ada", PHRASE, NOW + 1).unwrap();
     assert_eq!(who(&store, &again).as_deref(), Some("r1"));
 }
 
 #[test]
-fn an_earlier_session_that_outlived_its_account_opens_nothing_and_is_swept() {
+fn an_update_keeps_the_phone_of_someone_who_already_had_an_account() {
     let (_dir, store) = store();
     reader_with_session(&store, PHONE, NOW + 900);
     finish(&store, PHONE).unwrap();
     older_session(&store, TABLET);
     assert_eq!(who(&store, TABLET), None);
     assert!(reader::signed_in(&store, Some(TABLET), false, NOW).is_err());
-    assert_eq!(store.write(local::end_replaced_sessions).unwrap(), 1);
-    assert_eq!(store.write(local::end_replaced_sessions).unwrap(), 0);
-    assert_eq!(who(&store, PHONE).as_deref(), Some("r1"));
+    assert_eq!(store.write(local::keep_earlier_sessions).unwrap(), 1);
+    assert_eq!(store.write(local::keep_earlier_sessions).unwrap(), 0);
+    for device in [PHONE, TABLET] {
+        assert_eq!(who(&store, device).as_deref(), Some("r1"));
+        assert_eq!(reader::signed_in(&store, Some(device), false, NOW).unwrap().id, "r1");
+    }
+}
+
+fn trust(store: &Store, token: &str) {
+    store
+        .write(|tx| {
+            tx.execute(
+                "INSERT OR IGNORE INTO admin_account(principal_id,linked_at) VALUES('r1',?)",
+                [NOW],
+            )?;
+            tx.execute(
+                "INSERT INTO admin_trusted_device(verifier,secret_verifier,trusted_at) VALUES(?,x'01',?)",
+                rusqlite::params![verifier(token).as_slice(), NOW],
+            )?;
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
+fn trusted(store: &Store, token: &str) -> bool {
+    store
+        .read(|db| admin_trust::access(db, Some(token), NOW))
+        .unwrap()
+        .trusted
+}
+
+#[test]
+fn an_update_keeps_every_sign_in_and_its_trust_as_they_were() {
+    for (account_session, username) in [(true, true), (false, true), (false, false)] {
+        for trust_it in [true, false] {
+            let case = format!("account session {account_session}, username {username}, trusted {trust_it}");
+            let (_dir, store) = store();
+            reader_with_session(&store, PHONE, NOW + 900);
+            if username {
+                finish(&store, PHONE).unwrap();
+            }
+            let device = if account_session { PHONE } else { TABLET };
+            if !account_session {
+                older_session(&store, TABLET);
+            }
+            if trust_it {
+                trust(&store, device);
+            }
+            store.write(local::keep_earlier_sessions).unwrap();
+            assert_eq!(who(&store, device).as_deref(), Some("r1"), "{case}");
+            assert_eq!(trusted(&store, device), trust_it, "{case}");
+            if !username {
+                finish(&store, PHONE).unwrap();
+                assert_eq!(
+                    who(&store, device).as_deref(),
+                    Some("r1"),
+                    "{case}, username chosen elsewhere"
+                );
+                assert_eq!(trusted(&store, device), trust_it, "{case}, username chosen elsewhere");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_older_app_is_sent_to_the_web_page_while_someone_has_no_username() {
+    let (_dir, store) = store();
+    assert!(!store.read(local::unnamed).unwrap(), "nobody reads here yet");
+    reader_with_session(&store, PHONE, NOW + 900);
+    assert!(store.read(local::unnamed).unwrap());
+    finish(&store, PHONE).unwrap();
+    assert!(!store.read(local::unnamed).unwrap());
 }
 
 #[test]
@@ -226,8 +296,36 @@ fn a_reader_with_only_a_provider_finishes_an_account_and_keeps_that_link() {
         store.write(|tx| outside::link(tx, "r1", &mine, "reader", NOW)).unwrap(),
         Linking::AccountNeeded
     );
+    older_session(&store, TABLET);
+    let other = "o".repeat(43);
+    older_session(&store, &other);
+    let elsewhere = Identity {
+        issuer: "https://old.example.test".into(),
+        ..provider("matched-by-email")
+    };
+    for (id, identity, token) in [("s2", &mine, TABLET), ("s3", &elsewhere, other.as_str())] {
+        store
+            .write(|tx| {
+                let sign_in = provider_sessions::SignIn {
+                    id,
+                    identity,
+                    role: "reader",
+                    principal: "r1",
+                    token,
+                    sealed: None,
+                };
+                provider_sessions::record(tx, sign_in, NOW, 3600)
+            })
+            .unwrap();
+    }
     finish(&store, PHONE).unwrap();
     assert_eq!(who(&store, PHONE).as_deref(), Some("r1"));
+    assert_eq!(
+        who(&store, TABLET).as_deref(),
+        Some("r1"),
+        "the same outside identity stays"
+    );
+    assert_eq!(who(&store, &other), None, "one that may have matched an email ends");
     assert!(matches!(open(&mine), Opening::Opened { principal, .. } if principal == "r1"));
     let earlier = Identity {
         issuer: "https://old.example.test".into(),

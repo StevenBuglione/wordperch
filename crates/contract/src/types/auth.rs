@@ -16,7 +16,10 @@ pub struct SignInMethods {
     #[wire(optional)]
     pub word_perch: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, description = "Always false: a library no longer signs anyone in")]
+    #[wire(
+        optional,
+        description = "Whether someone on this server has yet to choose a username. A library signs nobody in: an older app shows its Kavita form while this is true, and that form's answer sends the person to the web page"
+    )]
     pub kavita: Option<bool>,
     #[serde(default)]
     #[wire(optional, nullable)]

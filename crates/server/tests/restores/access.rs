@@ -150,14 +150,12 @@ fn a_backup_from_before_accounts_restores_and_its_readers_get_in() {
         401
     );
     let older = post("auth/kavita", json!({"key": "synthetic-reader"}));
-    assert_eq!(
-        (older.status, &older.body["code"]),
-        (410, &json!("app_update_required"))
-    );
+    assert_eq!((older.status, &older.body["code"]), (410, &json!("not_in_this_app")));
     let methods = server.ask("GET", "auth/methods", None, None).body;
     assert_eq!(
         (&methods["wordPerch"], &methods["kavita"]),
-        (&json!(true), &json!(false))
+        (&json!(true), &json!(true)),
+        "an older app offers the form whose answer sends ann to the web page"
     );
     let invited = server
         .send(

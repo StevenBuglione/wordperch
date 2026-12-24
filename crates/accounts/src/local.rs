@@ -34,27 +34,35 @@ pub(crate) fn adopt(tx: &Transaction<'_>, session: &[u8; 32], now: i64) -> Resul
     Ok(())
 }
 
-fn end_earlier(tx: &Transaction<'_>, principal: &str) -> Result<()> {
+fn keep_other_devices(tx: &Transaction<'_>, principal: &str) -> Result<()> {
+    tx.execute(
+        "DELETE FROM reader_session WHERE reader_id=? AND verifier NOT IN (SELECT verifier FROM account_session)
+         AND verifier IN (SELECT s.reader_session FROM oidc_sign_in s WHERE s.reader_session IS NOT NULL AND NOT EXISTS (
+             SELECT 1 FROM oidc_sign_in here JOIN account_session a ON a.verifier=here.reader_session
+             WHERE here.issuer=s.issuer AND here.subject=s.subject))",
+        [principal],
+    )?;
     provider_sessions::let_go(tx, principal)?;
     tx.execute(
-        "DELETE FROM reader_session WHERE reader_id=? AND verifier NOT IN (SELECT verifier FROM account_session)",
+        "INSERT INTO account_session(verifier) SELECT verifier FROM reader_session
+         WHERE reader_id=? AND verifier NOT IN (SELECT verifier FROM account_session)",
         [principal],
     )?;
     Ok(())
 }
 
-pub fn end_replaced_sessions(tx: &Transaction<'_>) -> Result<usize> {
-    let ended = tx.execute(
-        "DELETE FROM reader_session WHERE reader_id IN (SELECT principal_id FROM reader_account)
-         AND verifier NOT IN (SELECT verifier FROM account_session)",
-        [],
-    )?;
-    let opened = tx.execute(
+pub fn keep_earlier_sessions(tx: &Transaction<'_>) -> Result<usize> {
+    tx.execute(
         "DELETE FROM admin_session WHERE verifier IN
          (SELECT owner_session FROM oidc_sign_in WHERE owner_session IS NOT NULL)",
         [],
     )?;
-    Ok(ended + opened)
+    Ok(tx.execute(
+        "INSERT INTO account_session(verifier) SELECT verifier FROM reader_session
+         WHERE reader_id IN (SELECT principal_id FROM reader_account)
+         AND verifier NOT IN (SELECT verifier FROM account_session)",
+        [],
+    )?)
 }
 
 pub(crate) fn open_session(tx: &Transaction<'_>, principal: &str, now: i64) -> Result<String> {
@@ -200,6 +208,14 @@ pub(crate) fn username(db: &Connection, reader: &str) -> Result<Option<String>> 
             |row| row.get(0),
         )
         .optional()?)
+}
+
+pub fn unnamed(db: &Connection) -> Result<bool> {
+    Ok(db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM library_reader WHERE active=1 AND id NOT IN (SELECT principal_id FROM reader_account))",
+        [],
+        |r| r.get(0),
+    )?)
 }
 
 pub(crate) fn enrolled(db: &Connection, reader: &str) -> Result<bool> {

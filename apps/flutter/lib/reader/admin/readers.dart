@@ -22,6 +22,10 @@ import 'receipt.dart';
 
 export '../../data/reader_link.dart' show invitationUrl;
 
+int withoutUsername(List<Json> readers) => readers
+    .where((r) => r['active'] == true && r['wordPerchAccount'] != true)
+    .length;
+
 Future<void> inviteAccount(BuildContext context, OwnerSectionState page) async {
   final w = context.words;
   final form = await ownerForm(
@@ -145,6 +149,8 @@ class OwnerReaders extends StatelessWidget {
             ]),
             section(context.words.adminReaders),
             if (all.isEmpty) empty(context.words.clientNoReadersYet),
+            if (withoutUsername(all) case final waiting when waiting > 0)
+              empty(context.words.readersUnnamed(waiting)),
             FutureBuilder<Reply>(
               future: api.call(Operation.adminIntelligenceUsage),
               builder: (_, snapshot) {

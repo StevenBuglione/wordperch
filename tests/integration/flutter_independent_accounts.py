@@ -149,7 +149,7 @@ def upgrade(browser):
         before, _ = wp.request("notebook", session=original)
         assert before["notes"]
         outdated, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"}, status=410)
-        assert outdated["code"] == "app_update_required" and not cookie
+        assert outdated["code"] == "not_in_this_app" and not cookie
 
         # Signed in: the app asks on opening. Another device's older sign-in ends once the account exists.
         page = signed_in(browser, wp, original)

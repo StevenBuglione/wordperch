@@ -97,6 +97,7 @@ impl<S: Services> Api<S> {
             Setup::Me => Ok(sessions::me(self, request).await),
             Setup::Logout => Ok(sessions::logout(self, request).await),
             Setup::Capabilities => Ok(sessions::capabilities(self, request).await),
+            Setup::LibrarySignIn => Ok(super::support::error(StatusCode::GONE, "not_in_this_app")),
             Setup::Retired => Ok(super::support::error(StatusCode::GONE, "app_update_required")),
             Setup::Progress => Ok(setup_progress::show(self).await),
             Setup::Change => Ok(setup_progress::change(self, request).await),

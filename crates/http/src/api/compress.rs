@@ -208,6 +208,7 @@ mod tests {
         for plain in [
             Route::Setup(Setup::Claim),
             Route::Setup(Setup::Retired),
+            Route::Setup(Setup::LibrarySignIn),
             Route::Devices(Devices::PairingCreate),
             Route::Devices(Devices::PairingExchange("a".into())),
             Route::Keys(Keys::ReaderCreate),
