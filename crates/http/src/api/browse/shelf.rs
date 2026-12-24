@@ -15,7 +15,7 @@ use wordperch_store::{Error, now};
 
 use super::super::catalog::Reader;
 use super::cursor::Cursor;
-use super::{Ask, ShelfBook, shelf_book};
+use super::{Ask, ShelfBook, add_own_facts, shelf_book};
 use crate::Services;
 
 pub(super) const DEFAULT_WPM: i64 = 250;
@@ -151,10 +151,11 @@ pub(super) fn shelf_page<S: Services>(
     let (rows, next) = rows::<S>(db, view, &states, base, paging, lists)?;
     let mut names: Vec<String> = libraries.iter().map(|(_, n)| n.clone()).collect();
     names.sort_by(|a, b| utf16::compare(a, b));
-    let books = rows
+    let mut books: Vec<ShelfBook> = rows
         .iter()
         .map(|b| shelf_book(b, libraries, states.get(&b.id)))
         .collect();
+    add_own_facts::<S>(db, &grant.id, &mut books)?;
     let shelf = Shelf {
         libraries: names,
         books,

@@ -21,7 +21,7 @@ use wordperch_store::{Error, now};
 use super::Api;
 use super::account::{Stop, early, ok, token};
 use super::book::{with_book, with_book_titled};
-use super::browse::{AuthorRow, SeriesGroup, ShelfBook, live_search, series_groups, shelf_book, view};
+use super::browse::{AuthorRow, SeriesGroup, ShelfBook, add_own_facts, live_search, series_groups, shelf_book, view};
 use super::catalog::{Reader, reader};
 use super::support::{error, failure, query as param};
 use crate::Ports;
@@ -115,11 +115,12 @@ fn catalog_results<S: Services>(
         limit: 30,
         ..Query::default()
     };
-    let books: Vec<ShelfBook> = S::LibraryCatalogQuery::view_books(view, db, &asked)?
+    let mut books: Vec<ShelfBook> = S::LibraryCatalogQuery::view_books(view, db, &asked)?
         .rows
         .iter()
         .map(|b| shelf_book(b, libraries, states.get(&b.id)))
         .collect();
+    add_own_facts::<S>(db, principal, &mut books)?;
     let mut writers = S::LibraryCatalogSearch::view_authors_matching(view, db, &q)?;
     writers.sort_by_key(|a| Reverse(a.books));
     let authors: Vec<AuthorRow> = writers

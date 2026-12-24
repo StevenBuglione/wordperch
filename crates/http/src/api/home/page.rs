@@ -1,5 +1,6 @@
 use wordperch_accounts_api::display::Display as _;
 mod excerpt;
+mod facts;
 mod progress;
 mod rows;
 mod when_offline;
@@ -32,6 +33,7 @@ use super::super::catalog::{Reader, combined, reader};
 use super::super::support::{error, query as param};
 use super::{State, live};
 use crate::Services;
+use facts::with_facts;
 use progress::in_progress;
 pub(super) use progress::{Listed, last_read};
 use rows::{catch_up, shelves};
@@ -167,9 +169,9 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
         .db(move |store| {
             if ask.source.ready() {
                 ask.shown = store.read(|db| Ok::<_, Error>(S::LibraryCatalogQuery::view_shown(&ask.view, db)?))?;
-                store.read(|db| assemble::<S>(db, &api2.home, &ask))
+                store.read(|db| with_facts::<S>(db, &ask.reader.grant.id, assemble::<S>(db, &api2.home, &ask)?))
             } else {
-                store.write(|tx| assemble::<S>(tx, &api2.home, &ask))
+                store.write(|tx| with_facts::<S>(tx, &ask.reader.grant.id, assemble::<S>(tx, &api2.home, &ask)?))
             }
         })
         .await?;

@@ -55,6 +55,10 @@ pub struct Book {
     pub words: Option<i32>,
     pub loan: Option<Loan>,
     pub note: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rating: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<i64>,
 }
 
 impl Book {
@@ -77,6 +81,8 @@ impl Book {
             words: p.map(|p| p.words),
             loan: None,
             note: None,
+            rating: None,
+            finished_at: None,
         }
     }
 
@@ -137,6 +143,17 @@ pub struct Home {
     pub shelves: Vec<Shelf>,
     pub library_offline: bool,
     pub no_library: bool,
+}
+
+impl Home {
+    pub fn each_book(&mut self) -> impl Iterator<Item = &mut Book> {
+        self.featured
+            .iter_mut()
+            .chain(&mut self.books)
+            .chain(&mut self.reading)
+            .chain(&mut self.up_next)
+            .chain(self.shelves.iter_mut().flat_map(|shelf| &mut shelf.books))
+    }
 }
 
 pub trait Cinema<D: Db> {

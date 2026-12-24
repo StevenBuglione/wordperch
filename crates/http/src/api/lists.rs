@@ -20,7 +20,7 @@ use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Stop, act, ok, token};
-use super::browse::{ShelfBook, shelf_book};
+use super::browse::{ShelfBook, add_own_facts, shelf_book};
 use super::catalog::{Reader, Upstream, library_failed, reader, with_upstream};
 use super::support::query as param;
 use crate::Services;
@@ -208,6 +208,7 @@ fn list_books<S: Services>(
             books.push(shelf_book(&book, libraries, states.get(&book.id)));
         }
     }
+    add_own_facts::<S>(db, principal, &mut books)?;
     Ok(books)
 }
 

@@ -14,7 +14,7 @@ use wordperch_store::Error;
 use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
 use super::super::catalog::{Reader, Upstream, reader};
-use super::{ShelfBook, detail_reader, detail_view, provider_json, shelf_book, view};
+use super::{ShelfBook, add_own_facts, detail_reader, detail_view, provider_json, shelf_book, view};
 use crate::Services;
 
 #[derive(Debug, Serialize)]
@@ -172,10 +172,11 @@ pub(super) async fn author_of<S: Services>(
                         b.title.to_lowercase(),
                     )
                 });
-                let books: Vec<ShelfBook> = rows
+                let mut books: Vec<ShelfBook> = rows
                     .iter()
                     .map(|b| shelf_book(b, &libraries, states.get(&b.id)))
                     .collect();
+                add_own_facts::<S>(db, &p, &mut books)?;
                 let name = first
                     .writers
                     .iter()

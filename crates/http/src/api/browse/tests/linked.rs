@@ -9,16 +9,16 @@ use wordperch_testkit::library::data::OWNER;
 use crate::api::signed_in::tests::{From, House};
 use crate::{Services, Tested};
 
-const LIBRARY: &str = "member-north";
+pub(super) const LIBRARY: &str = "member-north";
 
-struct Linked {
-    house: House,
-    cookie: String,
+pub(super) struct Linked {
+    pub(super) house: House,
+    pub(super) cookie: String,
     _kavita: FakeKavita,
 }
 
 impl Linked {
-    async fn new() -> Self {
+    pub(super) async fn new() -> Self {
         let kavita = FakeKavita::start().unwrap();
         let mut house = House::new();
         Arc::get_mut(&mut house.server).unwrap().config.identity.allow_http = true;

@@ -19,7 +19,7 @@ use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
 use super::super::catalog::{Reader, Upstream, reader};
 use super::rank::{first_max, in_series_order, most};
-use super::{ShelfBook, detail_reader, detail_view, provider_json, provider_json_opt, shelf_book, view};
+use super::{ShelfBook, add_own_facts, detail_reader, detail_view, provider_json, provider_json_opt, shelf_book, view};
 use crate::Services;
 
 pub(in crate::api) fn missing(owned: &[Option<f64>], expected: Option<i32>) -> Vec<i64> {
@@ -229,10 +229,11 @@ pub(super) fn series_page<S: Services>(
     let Some(first) = rows.first() else {
         return Err(Error::Failure("series_not_found"));
     };
-    let books: Vec<ShelfBook> = rows
+    let mut books: Vec<ShelfBook> = rows
         .iter()
         .map(|b| shelf_book(b, libraries, states.get(&b.id)))
         .collect();
+    add_own_facts::<S>(db, principal, &mut books)?;
     let author = most(rows.iter().flat_map(|b| b.writers.iter().cloned()));
     let next = first_max(books.iter().filter(|b| b.status == "reading"), |b| {
         states.get(&b.id).map_or(0, |s| s.recency)

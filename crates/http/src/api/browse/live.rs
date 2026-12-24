@@ -334,6 +334,9 @@ fn cards<S: Services>(
                 number: None,
                 year: None,
                 status: "unread",
+                words: None,
+                rating: None,
+                finished_at: None,
                 id,
             }
         })

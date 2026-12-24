@@ -1,5 +1,6 @@
 mod authors;
 mod cursor;
+mod facts;
 mod live;
 pub(super) mod own;
 mod rank;
@@ -35,6 +36,7 @@ use crate::Services;
 pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, authors};
 pub(super) use cursor::MAX_CURSOR;
 use cursor::{CURSOR_SECONDS, MAX_ID, context, decode, encode, int_long, url_decoder};
+pub(super) use facts::add_own_facts;
 pub(super) use series::{SeriesGroup, app_series, missing, series, series_detail, series_groups, series_list};
 use shelf::{Lists, Owner, Shelf, Shelving, rules_query, shelf_page, split};
 
@@ -151,6 +153,12 @@ pub(super) struct ShelfBook {
     number: Option<JavaDouble>,
     year: Option<i32>,
     pub(super) status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    words: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rating: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    finished_at: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -215,6 +223,9 @@ pub(super) fn shelf_book(book: &Book, libraries: &[(String, String)], state: Opt
         number: book.number.map(JavaDouble),
         year: book.year,
         status: state.map_or("unread", |s| s.status),
+        words: Some(book.word_count).filter(|words| *words > 0),
+        rating: None,
+        finished_at: None,
     }
 }
 
