@@ -3,6 +3,7 @@ use std::time::Instant;
 use serde_json::{Value, json};
 
 use super::helper::Helper;
+use super::opens::READING;
 use super::{Live, Wire, dropped, now};
 
 impl Live<'_> {
@@ -31,6 +32,10 @@ impl Live<'_> {
         {
             fields.insert("saves".to_owned(), true.into());
         }
+        if let (Some(opens), Some(fields)) = (&self.opens, connected.as_object_mut()) {
+            fields.insert("purpose".to_owned(), opens.purpose.code().into());
+            fields.insert("speaksFirst".to_owned(), opens.first().into());
+        }
         if self.board.follows()
             && let Some(fields) = connected.as_object_mut()
         {
@@ -43,6 +48,10 @@ impl Live<'_> {
         let mut ended = json!({"type": "ended", "reason": reason, "seconds": seconds});
         if let Some(fields) = ended.as_object_mut().filter(|_| self.shows) {
             fields.insert("turns".to_owned(), self.board.turns().into());
+        }
+        if let Some(fields) = ended.as_object_mut().filter(|_| reason == READING) {
+            let at = &self.actions.at;
+            fields.insert("place".to_owned(), json!({"href": at.href, "offset": at.offset}));
         }
         ended
     }

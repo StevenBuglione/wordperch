@@ -125,6 +125,18 @@ impl std::fmt::Debug for Live {
     }
 }
 
+#[derive(Clone)]
+pub struct Drawing {
+    pub tools: Vec<Tool>,
+    pub call: LiveCall,
+}
+
+impl std::fmt::Debug for Drawing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Drawing({})", self.tools.len())
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct TurnFor {
     pub reader: String,
@@ -132,6 +144,7 @@ pub struct TurnFor {
     pub thread: Option<String>,
     pub turn: String,
     pub live: Option<Live>,
+    pub drawing: Option<Drawing>,
     pub passage: Option<String>,
     pub spoken: bool,
     pub acts: bool,
@@ -145,6 +158,7 @@ pub struct TurnGrant {
     pub thread: Option<String>,
     pub turn: String,
     pub live: Option<Live>,
+    pub drawing: Option<Drawing>,
     pub passage: Option<String>,
     pub spoken: bool,
     pub acts: bool,
@@ -199,7 +213,9 @@ impl TurnGrant {
     }
 
     pub fn live_tools(&self) -> &[Tool] {
-        self.live.as_ref().map_or(&[], |live| live.tools.as_slice())
+        let drawing = self.drawing.as_ref().map(|drawing| drawing.tools.as_slice());
+        let live = self.live.as_ref().map(|live| live.tools.as_slice());
+        live.or(drawing).unwrap_or_default()
     }
 
     pub fn spend(&self, sent: i32) {
@@ -254,6 +270,7 @@ impl TurnTokens {
             thread,
             turn,
             live,
+            drawing,
             passage,
             spoken,
             acts,
@@ -268,6 +285,7 @@ impl TurnTokens {
             thread,
             turn,
             live,
+            drawing,
             passage,
             spoken,
             acts,

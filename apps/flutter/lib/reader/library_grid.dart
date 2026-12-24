@@ -427,7 +427,11 @@ class _LibraryGrid extends State<LibraryGrid> {
     final w = context.words;
     if (widget.only != null) {
       return Subpage.flowing(
-        status == 'all' ? w.libraryBooks : libraryFilters(w)[status]!,
+        switch (status) {
+          'all' => w.libraryBooks,
+          'shelves' when d.mobile && !d.short => w.libraryCollections,
+          _ => libraryFilters(w)[status]!,
+        },
         (context) => LibraryGround(
           CustomScrollView(
             controller: scroll,

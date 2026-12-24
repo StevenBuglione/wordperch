@@ -8,6 +8,8 @@ import '../../domain/focus_line.dart';
 import '../../domain/focus_pace.dart';
 import '../../kit.dart';
 import '../../ui/faded_glass.dart';
+import '../../ui/haptics.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -15,7 +17,6 @@ import '../live/clear.dart';
 import '../player_pull.dart';
 import '../reading_session.dart';
 import 'mobile_word.dart';
-import 'pace_ruler.dart';
 import 'palette.dart';
 import 'profile.dart';
 import 'word.dart';
@@ -76,6 +77,20 @@ class _FocusStageState extends State<FocusStage> {
     super.dispose();
   }
 
+  void rest() {
+    final r = widget.r;
+    if (!r.playing) return;
+    r.holding.value = true;
+    r.pause();
+  }
+
+  void carryOn() {
+    final r = widget.r;
+    if (!r.holding.value) return;
+    r.holding.value = false;
+    if (!r.playing) r.toggle();
+  }
+
   void adjust(DragUpdateDetails e) {
     drag += e.delta.dy;
     if (initial == null || !finePace && drag.abs() <= 20) return;
@@ -85,7 +100,7 @@ class _FocusStageState extends State<FocusStage> {
       final r = widget.r;
       final next = FocusPace(r.look.phoneTop).drag(initial!, drag);
       if (next == (previewSpeed ?? initial)) return;
-      paceFeedback();
+      Haptics.step(next, low: FocusPace.minimum, high: r.look.phoneTop);
       previewSpeed = next;
       if (r.playing) r.playback.previewPace = next;
     } else {
@@ -180,6 +195,9 @@ class _FocusStageState extends State<FocusStage> {
                 : DragStartBehavior.down,
             excludeFromSemantics: true,
             onTap: widget.toggle,
+            onLongPressStart: phone == null ? null : (_) => rest(),
+            onLongPressEnd: phone == null ? null : (_) => carryOn(),
+            onLongPressCancel: phone == null ? null : carryOn,
             onVerticalDragStart: (e) {
               dimmer = e.localPosition.dx <= 56 ? phone?.profile : null;
               finePace =
@@ -345,7 +363,7 @@ class _FocusHint extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (dim) ...[
-              Icon(
+              WpGlyph(
                 Icons.light_mode_outlined,
                 size: 17,
                 color: Tones.of(context).ink,

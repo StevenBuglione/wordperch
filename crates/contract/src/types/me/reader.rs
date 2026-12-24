@@ -175,4 +175,16 @@ pub struct VoiceAvailability {
         schema = r#"{"type": ["string", "null"], "enum": ["codex_operator_only", "codex_voice_off", "codex_voice_unavailable", "voice_unavailable", "voice_program_off", "voice_owner_only", "voice_consent_required", "signed_out", "voice_off", null]}"#
     )]
     pub code: Option<serde_json::Value>,
+    #[wire(
+        description = "The purposes this reader can start a conversation about `book` with, such as `catchUp`. Empty without a book, and when there is no voice, the book is private from AI, its text isn't ready or nothing of it has been read. Show a button for one only when it is listed. Ignore one you don't know. It doesn't say whether the reader still has to agree to the voice: that is in `code`."
+    )]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[wire(optional)]
+    pub purposes: Vec<String>,
+    #[wire(
+        description = "Present with `purposes`: whether the voice speaks first. When false, the reader begins: show them what to say, such as “Catch me up”."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub speaks_first: Option<bool>,
 }

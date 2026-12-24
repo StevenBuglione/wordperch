@@ -165,10 +165,7 @@ class AnswerText extends StatelessWidget {
     padding: EdgeInsets.all(size * .7),
     child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: Text(
-        code,
-        style: _style(context, at: size * .85).merge(_typewriter),
-      ),
+      child: Text(code, style: codeType(_style(context, at: size * .94))),
     ),
   );
 
@@ -356,7 +353,7 @@ class AnswerText extends StatelessWidget {
     ).copyWith(fontStyle: style.fontStyle),
     'em' => style.copyWith(fontStyle: FontStyle.italic),
     'del' => style.copyWith(decoration: TextDecoration.lineThrough),
-    'code' => style.merge(_typewriter),
+    'code' => codeType(style),
     _ => style,
   };
 
@@ -395,9 +392,4 @@ class _SharedColumn extends IntrinsicColumnWidth {
       );
 }
 
-const _typewriter = TextStyle(
-  fontFamily: 'monospace',
-  fontFamilyFallback: ['Menlo', 'Roboto Mono', 'Courier New'],
-  fontVariations: [],
-);
 const _blocks = {'p', 'ul', 'ol', 'blockquote', 'pre', 'table', 'hr'};

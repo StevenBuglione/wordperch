@@ -3,6 +3,7 @@ package com.wordperch.app;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.os.Bundle;
 import androidx.annotation.NonNull;
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
@@ -17,6 +18,12 @@ public class MainActivity extends FlutterActivity {
     private AudioBridge audio;
     private MusicBridge music;
     private ParagraphBridge paragraphs;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        findViewById(FLUTTER_VIEW_ID).setDefaultFocusHighlightEnabled(false);
+    }
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
@@ -101,7 +108,7 @@ public class MainActivity extends FlutterActivity {
     }
 
     private static boolean displayKey(Object key) {
-        return key instanceof String && ((String) key).matches("^(alerts[.](device|seen|readDay|remindedDay|book|pref[.]notify[.](newBooks|xray|admin|quiet|whileReading|reminder))|push[.](state|device|registered)|ui[.]language|welcomed|ai[.]seen|live[.]met|serverName|signIn[.]openings|search[.]recent|notebook[.]pins[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|mode|ask[.]pane|ask[.]pins[.]https?://.{1,1024}[.]reader[.].{1,512}[.].{1,512}|home[.](rows|shape)|appearance[.]v1|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|placesListed)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|(cards|notes)[.]waiting[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|reader[.]way|reader[.]focusVoice|reader[.]focusStyle[.][0-9a-f]{64}|reader[.]wpm|reader[.]mode[.].{1,512}[.].{1,512}|listen[.](voice|rate)|music[.]volume|reader[.](theme|textScale|font|spacing|paragraphs|indent|hyphens|letters|words|margins|layout|columns|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
+        return key instanceof String && ((String) key).matches("^(alerts[.](device|seen|readDay|remindedDay|book|pref[.]notify[.](newBooks|xray|admin|quiet|whileReading|reminder))|push[.](state|device|registered)|ui[.]language|signIn[.]openings|welcomed|ai[.]seen|live[.]met|serverName|search[.]recent|notebook[.]pins[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|mode|ask[.]pane|ask[.]pins[.]https?://.{1,1024}[.]reader[.].{1,512}[.].{1,512}|home[.](rows|shape)|appearance[.]v1|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|placesListed)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|(cards|notes)[.]waiting[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|reader[.]way|reader[.]focusVoice|reader[.]focusStyle[.][0-9a-f]{64}|reader[.]wpm|reader[.]mode[.].{1,512}[.].{1,512}|listen[.](voice|rate)|music[.]volume|reader[.]themes|reader[.](theme|shade|bold|textScale|font|spacing|paragraphs|indent|hyphens|letters|words|margins|layout|turn|pages|columns|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont|focusTried)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
     }
 
     @Override

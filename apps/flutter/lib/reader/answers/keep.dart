@@ -13,6 +13,7 @@ import '../components.dart';
 import '../composer/desk.dart';
 import '../i18n/language.dart';
 import 'doors.dart';
+import 'look.dart';
 
 class KeepAnswer extends StatefulWidget {
   const KeepAnswer(
@@ -71,7 +72,7 @@ class _KeepAnswerState extends State<KeepAnswer> {
   );
 
   void _keep() {
-    Haptics.select();
+    Haptics.selection();
     if (kept != null) return _tell();
     unawaited(
       _working(() async {
@@ -101,7 +102,7 @@ class _KeepAnswerState extends State<KeepAnswer> {
       child: Center(
         child: WpGlyph(
           kept == null ? Icons.edit_note : Icons.check,
-          size: 19,
+          size: glyphBeside(context, 19),
           color: Tones.of(context).secondary,
         ),
       ),

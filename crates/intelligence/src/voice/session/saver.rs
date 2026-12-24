@@ -15,6 +15,7 @@ use super::opening::provider;
 use super::{Saves, Talk};
 use crate::spaces;
 use crate::tasks::model::{Message, Part, Role, Scope};
+pub(super) use said::whole_words;
 use said::{LONGEST_SILENCE, Said, Sound};
 use work::Work;
 

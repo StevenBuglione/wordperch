@@ -403,7 +403,7 @@ async fn the_picked_voice_starts_the_call_and_a_new_pick_waits_for_the_old_call_
         let loaded = tools.pointer("/mcpServers/wordperch/tools").and_then(Value::as_object);
         assert_eq!(
             loaded.map(serde_json::Map::len),
-            Some(27),
+            Some(29),
             "with every tool, whichever voice"
         );
     }

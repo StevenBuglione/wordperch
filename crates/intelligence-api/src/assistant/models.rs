@@ -34,6 +34,7 @@ pub struct Chat {
     pub known: Option<String>,
     pub passages: Vec<String>,
     pub aloud: Option<wordperch_providers_api::task::Aloud>,
+    pub drawing: Option<wordperch_providers_api::task::Drawing>,
 }
 
 pub const TIDY: &str = "tidy";

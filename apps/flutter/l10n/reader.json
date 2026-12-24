@@ -1443,125 +1443,9 @@
     "en": "Your account is ready. Add books to start reading.",
     "es": "Tu cuenta está lista. Añade libros para empezar a leer."
   },
-  "rsvpThemes": {
-    "en": "Themes & Settings",
-    "es": "Temas y ajustes"
-  },
-  "rsvpPure": {
-    "en": "Pure",
-    "es": "Puro"
-  },
-  "rsvpMidnight": {
-    "en": "Midnight",
-    "es": "Medianoche"
-  },
   "rsvpCustomize": {
     "en": "Customize",
     "es": "Personalizar"
-  },
-  "rsvpEdit": {
-    "en": "Customize Theme",
-    "es": "Personalizar tema"
-  },
-  "rsvpBrightness": {
-    "en": "Reader brightness",
-    "es": "Brillo del lector"
-  },
-  "rsvpRestoreBrightness": {
-    "en": "Reset brightness",
-    "es": "Restablecer brillo"
-  },
-  "rsvpDim": {
-    "en": "Minimum brightness",
-    "es": "Brillo mínimo"
-  },
-  "rsvpSmaller": {
-    "en": "Smaller text",
-    "es": "Texto más pequeño"
-  },
-  "rsvpLarger": {
-    "en": "Larger text",
-    "es": "Texto más grande"
-  },
-  "rsvpSingle": {
-    "en": "1 word",
-    "es": "1 palabra"
-  },
-  "rsvpGroup": {
-    "en": "%1$d words",
-    "es": "%1$d palabras"
-  },
-  "rsvpCue": {
-    "en": "Focus Point",
-    "es": "Punto de enfoque"
-  },
-  "rsvpMinimal": {
-    "en": "Minimal",
-    "es": "Mínimo"
-  },
-  "rsvpPoint": {
-    "en": "Pivot",
-    "es": "Pivote"
-  },
-  "rsvpGuided": {
-    "en": "Guided",
-    "es": "Guías"
-  },
-  "rsvpPinPhrase": {
-    "en": "Keep middle word centered",
-    "es": "Centrar la palabra del medio"
-  },
-  "rsvpPin": {
-    "en": "Keep letter in place",
-    "es": "Fijar posición de la letra"
-  },
-  "rsvpEmphasize": {
-    "en": "Highlight letter",
-    "es": "Resaltar letra"
-  },
-  "rsvpEmphasizePhrase": {
-    "en": "Highlight center word",
-    "es": "Resaltar palabra central"
-  },
-  "rsvpPair": {
-    "en": "Two words stay centered together. Choose three to highlight the middle word.",
-    "es": "Dos palabras se centran juntas. Elige tres para resaltar la del centro."
-  },
-  "rsvpSpeech": {
-    "en": "Read aloud shows one word at a time.",
-    "es": "Leer en voz alta muestra una palabra a la vez."
-  },
-  "rsvpTypeface": {
-    "en": "Text",
-    "es": "Texto"
-  },
-  "rsvpWeight": {
-    "en": "Weight",
-    "es": "Grosor"
-  },
-  "rsvpLight": {
-    "en": "Light",
-    "es": "Ligero"
-  },
-  "rsvpNormal": {
-    "en": "Regular",
-    "es": "Normal"
-  },
-  "rsvpMedium": {
-    "en": "Medium",
-    "es": "Medio"
-  },
-  "rsvpSemibold": {
-    "en": "Semibold",
-    "es": "Seminegrita"
-  },
-  "rsvpBold": {
-    "en": "Bold",
-    "es": "Negrita"
-  },
-  "rsvpSpacing": {
-    "en": "Letter spacing",
-    "es": "Espaciado entre letras"
   },
   "rsvpBeginner": {
     "en": "Beginner",
@@ -1574,150 +1458,6 @@
   "rsvpExpert": {
     "en": "Expert",
     "es": "Experto"
-  },
-  "rsvpAnchor": {
-    "en": "Horizontal position",
-    "es": "Posición horizontal"
-  },
-  "rsvpPosition": {
-    "en": "Vertical position",
-    "es": "Posición vertical"
-  },
-  "rsvpHighlightWeight": {
-    "en": "Highlight weight",
-    "es": "Grosor del resaltado"
-  },
-  "rsvpLines": {
-    "en": "Guides",
-    "es": "Guías"
-  },
-  "rsvpUpper": {
-    "en": "Top guide",
-    "es": "Guía superior"
-  },
-  "rsvpLower": {
-    "en": "Bottom guide",
-    "es": "Guía inferior"
-  },
-  "rsvpWidth": {
-    "en": "Width",
-    "es": "Ancho"
-  },
-  "rsvpThickness": {
-    "en": "Thickness",
-    "es": "Grosor"
-  },
-  "rsvpOpacity": {
-    "en": "Opacity",
-    "es": "Opacidad"
-  },
-  "rsvpGap": {
-    "en": "Distance from text",
-    "es": "Distancia del texto"
-  },
-  "rsvpColors": {
-    "en": "Colors",
-    "es": "Colores"
-  },
-  "rsvpBackground": {
-    "en": "Background",
-    "es": "Fondo"
-  },
-  "rsvpInk": {
-    "en": "Text color",
-    "es": "Color del texto"
-  },
-  "rsvpAccent": {
-    "en": "Highlight color",
-    "es": "Color de resaltado"
-  },
-  "rsvpGuide": {
-    "en": "Guide color",
-    "es": "Color de las guías"
-  },
-  "rsvpProgress": {
-    "en": "Progress color",
-    "es": "Color de progreso"
-  },
-  "rsvpMatch": {
-    "en": "Match theme",
-    "es": "Según el tema"
-  },
-  "rsvpCustom": {
-    "en": "Custom color",
-    "es": "Color personalizado"
-  },
-  "rsvpHue": {
-    "en": "Hue",
-    "es": "Tono"
-  },
-  "rsvpSaturation": {
-    "en": "Saturation",
-    "es": "Saturación"
-  },
-  "rsvpLightness": {
-    "en": "Lightness",
-    "es": "Luminosidad"
-  },
-  "rsvpContrast": {
-    "en": "Adjusted for contrast",
-    "es": "Ajustado para mejorar el contraste"
-  },
-  "rsvpCopy": {
-    "en": "Save a Copy",
-    "es": "Guardar una copia"
-  },
-  "rsvpMyThemes": {
-    "en": "My Themes",
-    "es": "Mis temas"
-  },
-  "rsvpName": {
-    "en": "Theme name",
-    "es": "Nombre del tema"
-  },
-  "rsvpDuplicate": {
-    "en": "Choose another name.",
-    "es": "Elige otro nombre."
-  },
-  "rsvpDelete": {
-    "en": "Delete Theme",
-    "es": "Eliminar tema"
-  },
-  "rsvpConfirmDelete": {
-    "en": "Delete “%1$s”?",
-    "es": "¿Eliminar “%1$s”?"
-  },
-  "rsvpReset": {
-    "en": "Reset Theme",
-    "es": "Restablecer tema"
-  },
-  "rsvpResetQuestion": {
-    "en": "Reset changes to “%1$s”?",
-    "es": "¿Restablecer los cambios en “%1$s”?"
-  },
-  "rsvpFallback": {
-    "en": "This font is unavailable. Using Newsreader.",
-    "es": "Esta fuente no está disponible. Se usa Newsreader."
-  },
-  "rsvpPreview": {
-    "en": "Reading",
-    "es": "Lectura"
-  },
-  "rsvpSample": {
-    "en": "The river flows",
-    "es": "El río fluye"
-  },
-  "rsvpHint": {
-    "en": "Slide up or down on the left edge to adjust brightness and on the right to change speed.",
-    "es": "Desliza hacia arriba o abajo en el borde izquierdo para ajustar el brillo y en el derecho para cambiar la velocidad."
-  },
-  "rsvpSnow": {
-    "en": "White",
-    "es": "Blanco"
-  },
-  "rsvpCoal": {
-    "en": "Black",
-    "es": "Negro"
   },
   "rsvpCoral": {
     "en": "Coral",
@@ -1738,10 +1478,6 @@
   "rsvpLilac": {
     "en": "Lilac",
     "es": "Lila"
-  },
-  "rsvpRose": {
-    "en": "Rose",
-    "es": "Rosa"
   },
   "accessPersonalAccount": {
     "en": "Your WordPerch account",
@@ -4419,10 +4155,6 @@
     "en": "Spacing, margins and page color are in the Aa menu while you read.",
     "es": "El espaciado, los márgenes y el color de la página están en el menú Aa mientras lees."
   },
-  "phoneFocusTheme": {
-    "en": "Focus theme",
-    "es": "Tema de Focus"
-  },
   "phoneAccessNote": {
     "en": "WordPerch follows this phone’s text size, contrast and motion settings.",
     "es": "WordPerch sigue los ajustes de tamaño del texto, contraste y movimiento de este teléfono."
@@ -6052,8 +5784,8 @@
     "es": "Enlazar a una página"
   },
   "pagesDeleteLine": {
-    "en": "Delete this line",
-    "es": "Eliminar esta línea"
+    "en": "Delete line",
+    "es": "Eliminar línea"
   },
   "pagesMoveLine": {
     "en": "Move or change this line",
@@ -6100,8 +5832,8 @@
     "es": "Hablemos de mis notas sobre «%1$s»."
   },
   "pagesDeletePage": {
-    "en": "Delete this page",
-    "es": "Eliminar esta página"
+    "en": "Delete page",
+    "es": "Eliminar página"
   },
   "pagesPageDeleted": {
     "en": "Page deleted",
@@ -6546,6 +6278,230 @@
   "libraryFailedSome": {
     "en": "Some of your books didn’t load",
     "es": "Algunos de tus libros no se cargaron"
+  },
+  "readerThemesSettings": {
+    "en": "Themes & Settings",
+    "es": "Temas y ajustes"
+  },
+  "readerBookmarksHighlights": {
+    "en": "Bookmarks & highlights",
+    "es": "Marcadores y subrayados"
+  },
+  "readerMinutesLeftInChapter": {
+    "en": "%1$d min left in chapter",
+    "es": "Quedan %1$d min del capítulo"
+  },
+  "readerFocusFirstTime": {
+    "en": "Tap to start. Swipe to go back.",
+    "es": "Toca para empezar. Desliza para volver atrás."
+  },
+  "readerPagePlace": {
+    "en": "%1$d of %2$d",
+    "es": "%1$d de %2$d"
+  },
+  "readerPageAbout": {
+    "en": "About %1$d of %2$d",
+    "es": "Aprox. %1$d de %2$d"
+  },
+  "readerChapterNamed": {
+    "en": "Chapter %1$d, %2$s",
+    "es": "Capítulo %1$d, %2$s"
+  },
+  "readerFinishBook": {
+    "en": "Finish the book",
+    "es": "Terminar el libro"
+  },
+  "readerPillLastPage": {
+    "en": "Last page",
+    "es": "Última página"
+  },
+  "readerPillOnePage": {
+    "en": "1 page left",
+    "es": "Queda 1 página"
+  },
+  "readerPillPages": {
+    "en": "%1$d pages left",
+    "es": "Quedan %1$d páginas"
+  },
+  "readerPillPagesAbout": {
+    "en": "About %1$d pages left",
+    "es": "Quedan unas %1$d páginas"
+  },
+  "readerPillBookHours": {
+    "en": "%1$d h left in the book",
+    "es": "Quedan %1$d h del libro"
+  },
+  "readerPillBookHoursMinutes": {
+    "en": "%1$d h %2$d min left in the book",
+    "es": "Quedan %1$d h %2$d min del libro"
+  },
+  "readerPillBookMinutes": {
+    "en": "%1$d min left in the book",
+    "es": "Quedan %1$d min del libro"
+  },
+  "readerPageNext": {
+    "en": "Next page",
+    "es": "Página siguiente"
+  },
+  "readerPagePrevious": {
+    "en": "Previous page",
+    "es": "Página anterior"
+  },
+  "readerPageBack": {
+    "en": "Back to page %1$d",
+    "es": "Volver a la página %1$d"
+  },
+  "readerPageNumber": {
+    "en": "Page %1$d",
+    "es": "Página %1$d"
+  },
+  "readerPageScrubber": {
+    "en": "Page in the book",
+    "es": "Página del libro"
+  },
+  "readerThemePerch": {
+    "en": "Perch",
+    "es": "Percha"
+  },
+  "readerThemeMist": {
+    "en": "Mist",
+    "es": "Bruma"
+  },
+  "readerThemeParchment": {
+    "en": "Parchment",
+    "es": "Pergamino"
+  },
+  "readerThemeMoss": {
+    "en": "Moss",
+    "es": "Musgo"
+  },
+  "readerThemeInk": {
+    "en": "Ink",
+    "es": "Tinta"
+  },
+  "readerThemeHarbor": {
+    "en": "Harbor",
+    "es": "Puerto"
+  },
+  "readerShade": {
+    "en": "Light or dark",
+    "es": "Claro u oscuro"
+  },
+  "readerShadeLight": {
+    "en": "Light",
+    "es": "Claro"
+  },
+  "readerShadeDark": {
+    "en": "Dark",
+    "es": "Oscuro"
+  },
+  "readerShadeMatch": {
+    "en": "Match app",
+    "es": "Igual que la app"
+  },
+  "readerTurnTitle": {
+    "en": "Page turn",
+    "es": "Paso de página"
+  },
+  "readerTurnSlide": {
+    "en": "Slide",
+    "es": "Deslizar"
+  },
+  "readerTurnCurl": {
+    "en": "Curl",
+    "es": "Curvar"
+  },
+  "readerTurnFade": {
+    "en": "Fade",
+    "es": "Fundido"
+  },
+  "readerTurnScroll": {
+    "en": "Scroll",
+    "es": "Desplazar"
+  },
+  "readerSpacingTitle": {
+    "en": "Spacing",
+    "es": "Espaciado"
+  },
+  "readerSpacingLines": {
+    "en": "Lines",
+    "es": "Líneas"
+  },
+  "readerSpacingLetters": {
+    "en": "Letters",
+    "es": "Letras"
+  },
+  "readerSpacingWords": {
+    "en": "Words",
+    "es": "Palabras"
+  },
+  "readerSpacingMargins": {
+    "en": "Margins",
+    "es": "Márgenes"
+  },
+  "readerThemeReset": {
+    "en": "Reset theme",
+    "es": "Restablecer tema"
+  },
+  "readerGuideColor": {
+    "en": "Letter color",
+    "es": "Color de la letra"
+  },
+  "readerGuideNone": {
+    "en": "None",
+    "es": "Ninguno"
+  },
+  "readerGuideTheme": {
+    "en": "Theme color",
+    "es": "Color del tema"
+  },
+  "readerGuideLines": {
+    "en": "Lines around the word",
+    "es": "Líneas junto a la palabra"
+  },
+  "readerSizeStep": {
+    "en": "Size %1$d of %2$d",
+    "es": "Tamaño %1$d de %2$d"
+  },
+  "readerBold": {
+    "en": "Bold",
+    "es": "Negrita"
+  },
+  "readerJustify": {
+    "en": "Justify",
+    "es": "Justificar"
+  },
+  "readerContentsBookmarksHint": {
+    "en": "Tap the bookmark at the top to keep a page.",
+    "es": "Toca el marcador de arriba para guardar una página."
+  },
+  "readerContentsHighlightsHint": {
+    "en": "Hold a passage while you read to highlight it.",
+    "es": "Mantén pulsado un pasaje mientras lees para resaltarlo."
+  },
+  "readerBookmarkDeleted": {
+    "en": "Bookmark deleted",
+    "es": "Marcador eliminado"
+  },
+  "readerHighlightDeleted": {
+    "en": "Highlight deleted",
+    "es": "Resaltado eliminado"
+  },
+  "libraryMenuKeepPrivate": {
+    "en": "Keep private",
+    "es": "Mantener privado"
+  },
+  "notesHighlightsBook": {
+    "en": "Book",
+    "es": "Libro"
+  },
+  "notesHighlightsTag": {
+    "en": "Tag",
+    "es": "Etiqueta"
+  },
+  "notesHighlightsWhen": {
+    "en": "When",
+    "es": "Cuándo"
   },
   "answerMarkOne": {
     "en": "Ch %1$s",

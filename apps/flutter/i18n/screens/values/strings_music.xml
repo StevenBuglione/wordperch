@@ -99,7 +99,7 @@
     </plurals>
     <string name="folders_whole">Everything in the shared folder</string>
     <string name="folders_look_again">Look for changes</string>
-    <string name="folders_remove">Remove this folder</string>
+    <string name="folders_remove">Remove folder</string>
     <string name="folders_remove_question">Remove %1$s?</string>
     <string name="folders_remove_note">The files stay where they are. WordPerch just stops using them.</string>
     <string name="folders_choose_from">Folders on your server</string>

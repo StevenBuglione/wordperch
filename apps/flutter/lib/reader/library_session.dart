@@ -169,6 +169,7 @@ class LibrarySession extends ChangeNotifier {
       _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
   final readingSpot = ValueNotifier<ReadingSpot?>(null);
   bool hasOpenedBook = false, phoneResume = false;
+  void Function(CatalogBook book)? readBook;
   final _pages =
       <Object, ({String book, String href, int offset}) Function()>{};
   void openPage(
@@ -351,7 +352,7 @@ class LibrarySession extends ChangeNotifier {
 
   Future<MemoryImage?> cover(String id) {
     final found = _covers.remove(id);
-    if (_covers.length >= 36) {
+    if (_covers.length >= (api.isDisplay ? 36 : 120)) {
       final oldest = _covers.keys.first;
       final _ = _visibleCovers.remove(oldest);
       final _ = _covers.remove(oldest);

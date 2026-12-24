@@ -1,4 +1,5 @@
 import 'chat_draft.dart';
+import 'plain_line.dart';
 import 'wire_values.dart';
 
 const untitledChat = 'New conversation';
@@ -92,18 +93,6 @@ class SavedChat {
       preview.startsWith(lead) ? preview.substring(lead.length) : preview,
     );
   }
-}
-
-String? plainLine(String? words) {
-  if (words == null) return null;
-  final line = words
-      .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m[1]!)
-      .replaceAll(RegExp(r'^\s*(#{1,6}|[-*>]|\d+\.)\s+', multiLine: true), '')
-      .replaceAll(RegExp(r'\s?\[\d{1,3}\]'), '')
-      .replaceAll(RegExp(r'\*\*|__|`'), '')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
-  return line.isEmpty ? null : line;
 }
 
 final _sentence = RegExp(

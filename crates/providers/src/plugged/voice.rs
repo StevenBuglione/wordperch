@@ -137,6 +137,7 @@ impl PluggedProvider {
             abilities: Abilities {
                 voices: voice.voices.clone(),
                 tools: true,
+                opens: voice.opens,
                 thinking: voice.thinking,
                 speaks_last: voice.terminal.is_some(),
                 ..Abilities::default()
@@ -161,6 +162,7 @@ fn turn(reader: &str, talk: &Conversation, behind: Option<Behind>, result_bytes:
             thread: None,
             id: wordperch_store::uuid().map_err(|_| Failure::new(Problem::Failed, "no identifier"))?,
             live: None,
+            drawing: None,
             passage,
             spoken: true,
             bare: false,
@@ -173,6 +175,7 @@ fn turn(reader: &str, talk: &Conversation, behind: Option<Behind>, result_bytes:
         thread: behind.thread,
         id: behind.id,
         live: Some(behind.tools),
+        drawing: None,
         passage,
         spoken: true,
         bare: false,

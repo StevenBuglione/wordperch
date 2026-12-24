@@ -11,10 +11,10 @@ import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/live/stage.dart';
 import 'package:wordperch_playground/reader/phone_book_panel.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/reader/themes/sheet.dart';
 import 'package:wordperch_playground/speech/retired_voices.dart';
 import 'package:wordperch_playground/ui/faded_glass.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
-import 'package:wordperch_playground/ui/reading_tray.dart';
 import 'package:wordperch_playground/ui/small_title.dart';
 import 'package:wordperch_playground/ui/tones.dart';
 
@@ -119,9 +119,9 @@ void main() {
             }
 
             await tour.tap('More');
-            await tour.tap('Display');
-            final tray = find.byType(ReadingTray);
-            follows('Page layout');
+            await tour.tap('Themes & Settings');
+            final tray = find.byType(ThemesSheet);
+            follows('Customize');
             expect(
               find.ancestor(of: tray, matching: find.byType(GlassSurface)),
               findsNothing,
@@ -137,6 +137,7 @@ void main() {
             await tour.settle(20);
 
             await _bars(tour);
+            await tour.tap('More');
             await tour.tap('Contents');
             follows('The last ferry');
             await tester.binding.handlePopRoute();

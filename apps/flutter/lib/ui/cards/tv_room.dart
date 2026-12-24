@@ -35,7 +35,7 @@ class _TvRoomState extends State<TvRoom> {
   void move(int by) {
     final next = (widget.chapter + by).clamp(0, widget.place);
     if (next == widget.chapter) return;
-    Haptics.select();
+    Haptics.selection();
     widget.goTo(next);
   }
 

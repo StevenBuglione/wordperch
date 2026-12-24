@@ -27,6 +27,7 @@ checks::async fn a_finished_turn_that_asks_proposes_its_action_once_for_that_tur
 checks::async fn a_stopped_answer_never_comes_back (agent : & impl Agent)
 checks::async fn a_typed_line_is_answered_like_speech_and_each_answer_has_its_own_number (agent : & impl Agent)
 checks::async fn an_action_wordperch_did_not_offer_is_never_proposed (agent : & impl Agent)
+checks::async fn an_agent_that_opens_speaks_first_and_can_be_talked_over (agent : & impl Agent)
 checks::async fn an_unfinished_declined_or_unrelated_turn_proposes_nothing (agent : & impl Agent)
 checks::async fn an_unfinished_turn_is_never_answered (agent : & impl Agent)
 checks::async fn ending_ends_once_and_nothing_arrives_after (agent : & impl Agent)
@@ -45,6 +46,7 @@ checks::impl Listener::fn hear (& mut self , pcm : & [u8]) -> Vec < Caught >
 checks::trait Agent
 checks::trait Agent::fn actions (& self) -> Vec < String >
 checks::trait Agent::fn open (& self , offered : & [String]) -> impl Future < Output = Self :: Talk >
+checks::trait Agent::fn opens (& self) -> bool
 checks::trait Agent::fn thinks (& self) -> bool
 checks::trait Agent::fn typed (& self) -> bool
 checks::trait Agent::type type Talk : Talk ;
@@ -91,13 +93,14 @@ pub use bindings :: exports :: wordperch :: plugin :: harness :: { AccountState 
 pub use form :: form ;
 pub use translator :: { REVISION , Replies , Translator } ;
 rehearsal::# [derive (Debug)] pub struct Rehearsal < T , S > { bench : Bench < T > , service : S , wire : VecDeque < Value > , asked : usize , told : usize , }
-rehearsal::# [derive (Debug)] pub struct Rehearsed < F > { pub actions : Vec < String > , pub typed : bool , pub thinks : bool , pub open : F , }
+rehearsal::# [derive (Debug)] pub struct Rehearsed < F > { pub actions : Vec < String > , pub typed : bool , pub opens : bool , pub thinks : bool , pub open : F , }
 rehearsal::fn declared (json : & str) -> VoiceSpec
 rehearsal::fn now < T > (future : impl Future < Output = T >) -> T
 rehearsal::fn rehearse < T : Translator , S : Service + Default > (spec : & VoiceSpec ,) -> Rehearsed < impl Fn (Operation) -> Rehearsal < T , S > + use < T , S > >
 rehearsal::impl < T : Translator , S : Service , F : Fn (Operation) -> Rehearsal < T , S > >Rehearsed < F > : Agent
 rehearsal::impl < T : Translator , S : Service , F : Fn (Operation) -> Rehearsal < T , S > >Rehearsed < F >::fn actions (& self) -> Vec < String >
 rehearsal::impl < T : Translator , S : Service , F : Fn (Operation) -> Rehearsal < T , S > >Rehearsed < F >::fn open (& self , offered : & [String]) -> impl Future < Output = Rehearsal < T , S > >
+rehearsal::impl < T : Translator , S : Service , F : Fn (Operation) -> Rehearsal < T , S > >Rehearsed < F >::fn opens (& self) -> bool
 rehearsal::impl < T : Translator , S : Service , F : Fn (Operation) -> Rehearsal < T , S > >Rehearsed < F >::fn thinks (& self) -> bool
 rehearsal::impl < T : Translator , S : Service , F : Fn (Operation) -> Rehearsal < T , S > >Rehearsed < F >::fn typed (& self) -> bool
 rehearsal::impl < T : Translator , S : Service >Rehearsal < T , S > : Talk

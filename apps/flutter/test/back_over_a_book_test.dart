@@ -149,7 +149,7 @@ void main() {
         expect(_named('Listen'), findsNothing);
       }
       await book.choose();
-      await book.tap('Page');
+      await book.tap('Reading mode');
       await book.back();
       book.isLeft();
     });

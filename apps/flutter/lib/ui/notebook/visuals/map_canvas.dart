@@ -336,7 +336,7 @@ class _MapCanvasState extends State<MapCanvas>
             child: Press(
               spoken,
               () {
-                Haptics.select();
+                Haptics.selection();
                 widget.choose(id);
               },
               CustomPaint(

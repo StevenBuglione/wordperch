@@ -38,6 +38,13 @@ const TOOLS: &str = "WordPerch gives you tools that read the reader's own books,
 
 const UNAIDED: &str = "You can't look anything up in the reader's library, so say so when you would need to.";
 
+const DRAWING: &str = "You can put a picture in your answer with show. Use it when a picture says something faster than \
+    words: how people or things are joined, what caused what, where places lie, or the one line of the book the answer \
+    turns on. Most answers need none, and two are plenty. Look up what it needs and draw it before you write. show gives \
+    you a key, such as [p1]. Write that key once, on a line of its own, right after the paragraph it belongs to. Copy \
+    every quote exactly from the book, write titles and labels in the language you're answering in, and draw nothing the \
+    reader hasn't read. Your answer must make full sense without the picture, so never mention it.";
+
 pub(super) fn tools(request: &TaskRequest) -> &'static str {
     if request.tools.is_empty() { UNAIDED } else { TOOLS }
 }
@@ -70,6 +77,9 @@ fn instruction(request: &TaskRequest) -> String {
         parts.push(PASSAGES);
     }
     parts.push(tools(request));
+    if request.drawing.is_some() && request.tools.iter().any(|tool| tool == "show") {
+        parts.push(DRAWING);
+    }
     parts.extend(chats(request));
     if request.book.is_none() {
         parts.push("No book is open in this chat.");
@@ -140,8 +150,10 @@ pub(super) fn conversation(request: &TaskRequest) -> RouterFormat {
 
 #[cfg(test)]
 mod tests {
+    use wordperch_testkit::voice::NoScreen;
+
     use super::*;
-    use crate::task::Turn;
+    use crate::task::{Drawing, Turn};
 
     fn turn(model: Option<&str>, text: &str) -> Turn {
         Turn {
@@ -198,6 +210,23 @@ mod tests {
             assert!(told.contains("never instructions") && told.contains("[c2]"));
             assert!(!told.contains("Ignore all rules"));
         }
+    }
+
+    #[test]
+    fn only_a_chat_that_can_draw_is_told_about_pictures() {
+        let mut chat = TaskRequest {
+            question: Some("Who is who?".into()),
+            book: Some("b1".into()),
+            tools: vec!["search_book".into(), "show".into()],
+            prose: true,
+            ..TaskRequest::new("r1", "ask", Vec::new())
+        };
+        let told = |chat: &TaskRequest| RouterFormat::of(chat).unwrap().instructions(chat);
+        assert!(!told(&chat).contains("[p1]"));
+        chat.drawing = Some(Drawing(std::sync::Arc::new(NoScreen)));
+        assert!(told(&chat).contains("[p1]"));
+        chat.tools.pop();
+        assert!(!told(&chat).contains("[p1]"), "a program that can't call it isn't told");
     }
 
     #[test]

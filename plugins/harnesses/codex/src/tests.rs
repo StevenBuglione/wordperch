@@ -150,6 +150,7 @@ mod live_voice {
         Rehearsed {
             actions: Vec::new(),
             typed: true,
+            opens: super::spec().opens,
             thinks: true,
             open: |mut operation| {
                 if let Operation::Conversation(talk) = &mut operation {

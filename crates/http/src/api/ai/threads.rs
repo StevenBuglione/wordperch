@@ -8,6 +8,7 @@ use axum::response::{IntoResponse as _, Response};
 use wordperch_core::utf16;
 use wordperch_intelligence_api::assistant::answers;
 use wordperch_intelligence_api::assistant::models::Chat;
+use wordperch_intelligence_api::assistant::pictures::with_pictures;
 use wordperch_intelligence_api::rules::conversation::message_text;
 use wordperch_intelligence_api::rules::history::history;
 use wordperch_intelligence_api::rules::spaces::with_sources;
@@ -282,7 +283,9 @@ async fn thread_answer<S: Services>(
     let opened = api.ledgers.open(&id, &question.thread.id, &question.operation);
     let answered = Box::pin(book_answer(api, &reader, &book, display, &question, &opened.ledger)).await;
     let depends = space::finish(api, &id, &book).await?;
-    let answer = with_sources(answered?, &open(&opened.ledger));
+    let ledger = open(&opened.ledger);
+    let answer = with_pictures(with_sources(answered?, &ledger), &ledger.pictures);
+    drop(ledger);
     Ok(wordperch_intelligence_api::threads::Answer { depends, ..answer })
 }
 

@@ -7,6 +7,7 @@ mod names;
 mod notebook;
 mod page;
 mod passages;
+mod pictures;
 mod places;
 mod restores;
 pub(in crate::api) mod script;

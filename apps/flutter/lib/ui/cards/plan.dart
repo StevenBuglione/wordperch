@@ -159,7 +159,7 @@ class _Minutes extends StatelessWidget {
         final next = (5 + (x / box.maxWidth).clamp(0, 1) * 55).round() ~/ 5 * 5;
         final kept = next.clamp(5, 60);
         if (kept == minutes) return;
-        Haptics.select();
+        Haptics.selection();
         change(kept);
       }
 

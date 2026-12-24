@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/focus_surroundings.dart';
 import '../../kit.dart';
 import '../live/clear.dart';
+import 'palette.dart';
 
 typedef WordPlace = ({int start, int end, String text});
 
@@ -39,8 +40,8 @@ class WordSurroundings extends StatelessWidget {
       final perLine = ((box.maxWidth - 2 * side) / (size * .45)).floor();
       int lines(double room, int most) =>
           (room / (size * _leading)).floor().clamp(0, most);
-      final above = lines(wordTop - top, 3),
-          below = lines(bottom - wordBottom, 2);
+      final above = lines(wordTop - top, 4),
+          below = lines(bottom - wordBottom, 4);
       final near = focusSurroundings(
         place.text,
         place.start,
@@ -54,12 +55,7 @@ class WordSurroundings extends StatelessWidget {
         textAlign: TextAlign.center,
         maxLines: most,
         overflow: TextOverflow.clip,
-        style: type(
-          _size,
-          book: true,
-          height: _leading,
-          color: ink.withValues(alpha: .56),
-        ),
+        style: _face(context),
       );
       return IgnorePointer(
         child: ExcludeSemantics(
@@ -96,6 +92,19 @@ class WordSurroundings extends StatelessWidget {
       );
     },
   );
+
+  TextStyle _face(BuildContext context) {
+    final paint = PhoneFocusStyle.of(context)?.paint;
+    final style = type(
+      _size,
+      book: paint?.design.family != 'inter',
+      height: _leading,
+      color: ink.withValues(alpha: .56),
+    );
+    return paint?.font == null
+        ? style
+        : style.copyWith(fontFamily: paint!.font);
+  }
 
   Widget _drift(double away, Widget child) => Builder(
     builder: (context) => TweenAnimationBuilder<double>(

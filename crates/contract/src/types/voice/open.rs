@@ -3,6 +3,16 @@ use serde::{Deserialize, Serialize};
 use super::VoiceReplies;
 use crate::wire::Wire;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+#[wire(
+    description = "Why a conversation starts: `catchUp`, a short spoken recap up to the reader's place and an offer to go on, or `remember`, where the voice asks what the reader remembers and fills in the rest."
+)]
+pub enum VoicePurpose {
+    CatchUp,
+    Remember,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 #[wire(
@@ -99,6 +109,12 @@ pub struct VoiceOpen {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub pages: Option<bool>,
+    #[wire(
+        description = "Why the reader starts this conversation. `speaksFirst` in `connected` says who begins: the voice, without `listen` and without being asked, or the reader, because not every voice can. Needs `live` and a book, with `href` and `offset` at the saved place, not at the first line in view. Left out or null, the voice waits for the reader. A server that opens it this way repeats it in `connected`; one that doesn't know the purpose answers `denied` with `voice_purpose_unknown`, and an older one leaves it out of `connected`."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub purpose: Option<VoicePurpose>,
     #[wire(
         description = "The notebook page the reader has open. Used with `pages`.",
         min_length = 1,

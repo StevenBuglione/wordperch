@@ -89,6 +89,48 @@ void main() {
     });
   });
 
+  group('another chat', () {
+    AnswerSource other(String label, {String? thread = 't1'}) =>
+        AnswerSource(kind: SourceKind.chat, label: label, thread: thread, n: 1);
+
+    test('goes by its title, unless it has none to show', () {
+      expect(other('Who keeps the lamp?').chatTitle, 'Who keeps the lamp?');
+      for (final label in [
+        'Another chat about this book',
+        'A chat from later in this book',
+        'New conversation',
+        '',
+      ]) {
+        expect(other(label).chatTitle, isNull, reason: label);
+      }
+      expect(other('A chat you deleted', thread: null).chatTitle, isNull);
+    });
+
+    test('has a title that is cut at a word', () {
+      expect(shortName('The lamp'), 'The lamp');
+      expect(
+        shortName('Why did Mara, of all people, stay?'),
+        'Why did Mara, of all…',
+      );
+      expect(
+        shortName('Thunderstormsoverthequayside'),
+        'Thunderstormsovertheq…',
+      );
+    });
+
+    test('that was cut keeps the whole sentence when it opens', () {
+      const cut = AnswerSource(
+        kind: SourceKind.book,
+        label: 'Chapter 2',
+        quote: 'The lamp went out…',
+        after: 'and Mara waited.',
+        start: 10,
+        end: 27,
+      );
+      expect((cut.cut, cut.onPage), (true, 'The lamp went out'));
+    });
+  });
+
   test('old dots become a list', () {
     expect(listed('Seen\n• One\n• Two • three'), 'Seen\n- One\n- Two • three');
   });

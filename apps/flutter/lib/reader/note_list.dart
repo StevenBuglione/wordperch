@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
@@ -11,6 +13,7 @@ import 'device_style.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'notebook_index.dart';
+import 'notes/hold.dart';
 import 'page_top.dart';
 import 'phone_chrome.dart';
 
@@ -26,12 +29,14 @@ class NoteList extends StatelessWidget {
     this.recent = false,
     this.onHover,
     this.select,
+    this.hold,
     super.key,
   });
   final NotebookIndex index;
   final LibrarySession? session;
   final ValueChanged<Json> open;
   final ValueChanged<Json>? onHover, select;
+  final NoteHold? hold;
   final Json? selected;
   final Set<String>? chosen;
   final Widget? leading;
@@ -102,6 +107,26 @@ class NoteList extends StatelessWidget {
           ),
         );
       }
+      final pinned = index.pins.ids.contains(note.id);
+      final deeds = chosen == null ? hold?.call(n) : null;
+      Widget face({bool lined = true}) => recent && session != null
+          ? _RecentNote(
+              session!,
+              note,
+              lined: lined,
+              compact: dense && displayOf(c).mobile,
+              checked: chosen?.contains(note.id),
+              pinned: pinned,
+            )
+          : _NoteRow(
+              note,
+              session,
+              dense: dense,
+              same: same,
+              active: active,
+              checked: chosen?.contains(note.id),
+              pinned: pinned,
+            );
       return Focus(
         key: ValueKey(note.id),
         canRequestFocus: false,
@@ -111,28 +136,26 @@ class NoteList extends StatelessWidget {
         child: Semantics(
           selected: chosen == null ? active : null,
           checked: chosen?.contains(note.id),
-          child: Press(
-            '${note.title} ${note.book}',
-            () => open(n),
-            recent && session != null
-                ? _RecentNote(
-                    session!,
-                    note,
-                    compact: dense && displayOf(c).mobile,
-                    checked: chosen?.contains(note.id),
-                    pinned: index.pins.ids.contains(note.id),
-                  )
-                : _NoteRow(
-                    note,
-                    session,
-                    dense: dense,
-                    same: same,
-                    active: active,
-                    checked: chosen?.contains(note.id),
-                    pinned: index.pins.ids.contains(note.id),
-                  ),
-            onLongPress: select == null || !allowed ? null : () => select!(n),
-            radius: tv ? 24 : 18,
+          child: Builder(
+            builder: (row) => Press(
+              '${note.title} ${note.book}',
+              () => open(n),
+              face(),
+              onLongPress: deeds != null
+                  ? () => unawaited(
+                      holdNote(
+                        row,
+                        note,
+                        deeds,
+                        pinned: pinned,
+                        lifted: face(lined: false),
+                      ),
+                    )
+                  : select == null || !allowed
+                  ? null
+                  : () => select!(n),
+              radius: tv ? 24 : 18,
+            ),
           ),
         ),
       );
@@ -338,9 +361,10 @@ class _RecentNote extends StatelessWidget {
     required this.pinned,
     required this.compact,
     this.checked,
+    this.lined = true,
   });
   final bool? checked;
-  final bool compact;
+  final bool compact, lined;
   final LibrarySession session;
   final NoteFacts note;
   final bool pinned;
@@ -363,7 +387,7 @@ class _RecentNote extends StatelessWidget {
         border: Border(
           bottom: BorderSide(
             width: .6,
-            color: Tones.of(context).ink.withValues(alpha: .18),
+            color: Tones.of(context).ink.withValues(alpha: lined ? .18 : 0),
           ),
         ),
       ),

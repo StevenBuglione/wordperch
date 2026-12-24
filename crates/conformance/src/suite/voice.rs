@@ -1,3 +1,4 @@
+mod purposeful;
 mod saving;
 mod unread;
 
@@ -14,6 +15,7 @@ use super::plugins::{install, owner, remove};
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, Client, Frame, Reply, Talk};
 use crate::json::Lookup as _;
+use purposeful::purposeful;
 use saving::{kept, saved};
 use unread::unread;
 
@@ -323,6 +325,7 @@ fn talked(cx: &Context<'_>) -> anyhow::Result<()> {
     agreed(&booth)?;
     answered(&booth)?;
     unread(&booth)?;
+    purposeful(&booth)?;
     kept(&booth)?;
     saved(&booth)?;
     switched(&booth)?;

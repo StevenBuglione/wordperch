@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use wordperch_core::utf16;
 use wordperch_intelligence_api::rules::book_tools::{Told, many};
 use wordperch_intelligence_api::rules::conversation::{conversation_list, conversation_message};
+use wordperch_intelligence_api::rules::plain::first_line;
 use wordperch_intelligence_api::rules::spaces::{CHAT_LABEL, DELETED_LABEL, LATER_TITLE, UNTRUSTED_CHATS, ago, quoted};
 use wordperch_intelligence_api::spaces::{Fence, Ledger, Reading, Space};
 use wordperch_store::{CachedReads as _, Error, Result};
@@ -41,15 +42,6 @@ fn chat(r: &Row<'_>) -> rusqlite::Result<Chat> {
         by_reader: r.get::<_, String>(4)? == "reader",
         at: r.get(5)?,
     })
-}
-
-fn first_line(text: &str) -> String {
-    utf16::lines(text)
-        .into_iter()
-        .map(utf16::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or_default()
-        .to_owned()
 }
 
 fn others(
@@ -150,7 +142,7 @@ pub fn brief(
         let line = format!(
             "- [{key}] {title}, {}; {who}: {}",
             ago(chat.at, now),
-            quoted(&first_line(&chat.text), LINE)
+            quoted(&first_line(&chat.text).unwrap_or_default(), LINE)
         );
         if !fits(&line) {
             break;
@@ -220,7 +212,7 @@ pub fn list_chats(
     let lines: Vec<Value> = chats
         .iter()
         .map(|chat| {
-            let line = first_line(&chat.text);
+            let line = first_line(&chat.text).unwrap_or_default();
             shown(chat, ledger, &utf16::take(&line, LINE))
         })
         .collect();
@@ -388,7 +380,9 @@ pub fn name_sources(db: &Connection, reader: &str, at: Option<&Fence>, messages:
                 (title, _) => title,
             };
             *label = named.unwrap_or_else(|| unseen.to_owned());
-            *quote = text.map(|text| utf16::take(&first_line(&text), 200).into_owned());
+            *quote = text
+                .and_then(|text| first_line(&text))
+                .map(|line| utf16::take(&line, 200).into_owned());
         } else {
             DELETED_LABEL.clone_into(label);
             (*quote, *thread, *message_id) = (None, None, None);
