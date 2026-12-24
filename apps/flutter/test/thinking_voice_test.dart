@@ -306,7 +306,7 @@ void main() {
       await call.pass(1500);
       expect(call.line, 'Reading chapter 4');
       expect(find.byType(ThinkingLine).hitTestable(), findsOneWidget);
-      await call.pass(25000);
+      await call.pass(100000);
       expect(call.line, 'Reading chapter 4', reason: 'it looks for longer');
       expect(call.live.muted, isFalse);
       await call.finish('Mara is.');
@@ -380,7 +380,31 @@ void main() {
       expect(call.live.stage.thinking, isNull);
       call.live.didChangeAppLifecycleState(AppLifecycleState.resumed);
       await call.pass(900);
+      expect(call.live.muted, isTrue, reason: 'it never listens by itself');
+      expect(find.text('Muted while you were away').hitTestable(), findsOne);
       expect(find.byType(ThinkingLine).hitTestable(), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('over a picture it says why it is muted until one tap', (
+    tester,
+  ) async {
+    await calling(tester, (call) async {
+      await call.ask(question);
+      call.picture();
+      await call.finish('Because it is the first thing that can be wrong.');
+      call.live
+        ..didChangeAppLifecycleState(AppLifecycleState.hidden)
+        ..didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await call.pass(12000);
+      final why = find.text('Muted while you were away').hitTestable();
+      expect(why, findsOne, reason: 'it stays until it is answered');
+      expect(call.live.muted, isTrue);
+      await tester.tap(find.text('Unmute').hitTestable().first);
+      await call.pass(1500);
+      expect(call.live.muted, isFalse);
+      expect(why, findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

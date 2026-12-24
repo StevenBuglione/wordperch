@@ -148,7 +148,7 @@ def verify(engine, width, height):
             click(page, "Mute")
             expect(button(page, "Unmute")).to_be_visible()
             page.evaluate("device.say()")
-            assert commands[-1] == dict(type="mute") and len(pcm) == 3 and page.evaluate("device.stops") == 1
+            assert commands[-1] == dict(type="mute", why="reader") and len(pcm) == 3 and page.evaluate("device.stops") == 1
             click(page, "Text only")
             field = page.get_by_role("textbox").last
             focus_field(page, field)

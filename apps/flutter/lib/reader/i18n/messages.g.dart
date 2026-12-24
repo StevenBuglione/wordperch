@@ -2442,6 +2442,7 @@ class ReaderStrings {
   String liveTellMe(Object? v1) => _language == 'es' ? "Háblame de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ţéļļ ɱé åƀöûţ $v1 ŏñé⟧" : "Tell me about $v1";
   String liveTogetherMany(Object? v1) => _language == 'es' ? "Juntos en $v1 capítulos" : kDebugMode && _language == 'en-XA' ? "⟦Ţöĝéţĥéŕ îñ $v1 çĥåþţéŕš ŏñé ţŵ⟧" : "Together in $v1 chapters";
   String get liveTogetherOne => _language == 'es' ? "Juntos en 1 capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ţöĝéţĥéŕ îñ 1 çĥåþţéŕ ŏñé ţŵ⟧" : "Together in 1 chapter";
+  String get liveWentAway => _language == 'es' ? "Silenciado mientras no estabas" : kDebugMode && _language == 'en-XA' ? "⟦Ṁûţéđ ŵĥîļé ýöû ŵéŕé åŵåý ŏñé ţŵŏ⟧" : "Muted while you were away";
   String liveWhat(Object? v1) => _language == 'es' ? "¿Y «$v1»?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ åƀöûţ “$v1”? ŏñé⟧" : "What about “$v1”?";
   String get liveWhatHappens => _language == 'es' ? "¿Qué está pasando aquí?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îš ĥåþþéñîñĝ ĥéŕé? ŏñé ţŵŏ⟧" : "What is happening here?";
   String get liveWhatIf => _language == 'es' ? "¿Y si…? No está en el libro" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îƒ, ñöţ îñ ţĥé ƀööķ ŏñé ţŵŏ⟧" : "What if, not in the book";

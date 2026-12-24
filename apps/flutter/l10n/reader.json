@@ -3091,6 +3091,10 @@
     "en": "Muted",
     "es": "Silenciado"
   },
+  "liveWentAway": {
+    "en": "Muted while you were away",
+    "es": "Silenciado mientras no estabas"
+  },
   "composerReconnecting": {
     "en": "Reconnecting",
     "es": "Reconectando"
