@@ -10,7 +10,7 @@ const phoneTint = Color(0xff26adff),
     unreadRed = Color(0xffff3b30),
     glass = Color(0x1fffffff),
     white = Color(0xfff5f5f7),
-    quietOnPaper = Color(0xff403b35);
+    quietOnPaper = Color(0xc7000000);
 
 enum Tones {
   dark(base, white, muted, gold, glass, Color(0xff1c1c1e)),

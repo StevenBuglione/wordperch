@@ -283,7 +283,7 @@ void main() {
               final where = '$path $i: $rest, $cover, $menu';
               held++;
               expect(cover.overlaps(menu), isFalse, reason: where);
-              expect(cover.top, greaterThanOrEqualTo(58.9), reason: where);
+              expect(cover.top, greaterThanOrEqualTo(74.9), reason: where);
               expect(cover.left, greaterThanOrEqualTo(15.9), reason: where);
               expect(
                 cover.right,
@@ -292,7 +292,7 @@ void main() {
               );
               expect(
                 cover.bottom,
-                lessThanOrEqualTo(screen.height - 34),
+                lessThanOrEqualTo(screen.height - 49.9),
                 reason: where,
               );
               await finger.up();
