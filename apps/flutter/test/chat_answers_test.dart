@@ -7,6 +7,7 @@ import 'package:wordperch_playground/reader/answers/answer.dart';
 import 'package:wordperch_playground/reader/answers/keep.dart';
 import 'package:wordperch_playground/reader/answers/marks.dart';
 import 'package:wordperch_playground/reader/answers/passage.dart';
+import 'package:wordperch_playground/reader/answers/prose.dart';
 import 'package:wordperch_playground/reader/chats/stage.dart';
 import 'package:wordperch_playground/reader/composer/composer.dart';
 import 'package:wordperch_playground/reader/composer/desk.dart';
@@ -184,6 +185,25 @@ void main() {
       expect(find.text('Chapter 1'), findsOneWidget);
       expect(find.textContaining('Each time a wave broke'), findsOneWidget);
     });
+  });
+
+  testWidgets('a table keeps its shape while longer rows arrive', (
+    tester,
+  ) async {
+    const start = '| | Pilot |\n|---|---|\n| Shows | The channel |\n';
+    final lefts = <double>[];
+    for (final more in ['', '| Bridge | ${'Unwiederbringlich' * 4} |\n']) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Material(
+            child: SizedBox(width: 320, child: AnswerProse('$start$more')),
+          ),
+        ),
+      );
+      lefts.add(tester.getTopLeft(find.text('The channel')).dx);
+    }
+    expect(lefts.first, greaterThan(20));
+    expect(lefts.last, lefts.first);
   });
 
   testWidgets('a failed answer offers the question again, and no notebook', (

@@ -27,7 +27,7 @@ class AnswerTable extends StatelessWidget {
 
   bool _fits(BuildContext context, double room) {
     final widths = <double>[];
-    for (final row in rows) {
+    for (final row in rows.take(2)) {
       for (final (column, (cell, _)) in row.indexed) {
         final longest = cell.textContent
             .split(RegExp(r'\s+'))
