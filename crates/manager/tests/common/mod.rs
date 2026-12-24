@@ -2,6 +2,7 @@
 
 mod home;
 pub(crate) mod person;
+pub(crate) mod tailnet;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -13,7 +14,11 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
-use wordperch_manager::{Expected, Host, Installer, Outside, Place, Reach, Run, SERVICE, UPDATER};
+use wordperch_address_api::program::{Said, Told};
+use wordperch_address_api::{KEPT_FILE, Kept};
+use wordperch_manager::{
+    ADDRESS_SERVICE, ADDRESS_WATCH, Expected, Host, Installer, Outside, Place, Reach, Run, SERVICE, UPDATER,
+};
 use wordperch_manager_api::{Bundle, Check, Code, Finding, LibraryState, Problem, Service, Step, Trust};
 use wordperch_store::snapshot::{self, Sources};
 use wordperch_store::{DATABASE_FILE, Migrator, Store, migrations};
@@ -90,6 +95,7 @@ struct State {
     still_starting: u32,
     stops: u32,
     visit: person::Visit,
+    tailnet: tailnet::Tailnet,
 }
 
 #[derive(Debug, Clone)]
@@ -188,10 +194,16 @@ impl Computer {
             .iter()
             .rev()
             .find(|(name, _)| name == "WORDPERCH_PUBLIC_ORIGIN");
-        let origin = public.map_or_else(
-            || "http://localhost:8785".to_owned(),
-            |(_, set)| set.to_string_lossy().into_owned(),
-        );
+        let made = run
+            .environment
+            .iter()
+            .find(|(name, _)| name == "WORDPERCH_ADDRESS_DIR")
+            .and_then(|(_, folder)| fs::read_to_string(Path::new(folder).join(KEPT_FILE)).ok())
+            .and_then(|text| Kept::read(&text)?.in_use().map(str::to_owned));
+        let origin = public
+            .map(|(_, set)| set.to_string_lossy().into_owned())
+            .or(made)
+            .unwrap_or_else(|| "http://localhost:8785".to_owned());
         let mut state = self.inner();
         state.codes += 1;
         state.visit.is_given_a_code();
@@ -264,6 +276,8 @@ impl Host for Computer {
     fn start(&self, unit: &str) -> Result<(), Problem> {
         if unit == UPDATER {
             self.run_updater();
+        } else if [ADDRESS_SERVICE, ADDRESS_WATCH].contains(&unit) {
+            self.set(unit, Service::Running);
         } else if self.state(unit) != Service::Running
             && let Some(service) = self.serve()
         {
@@ -299,6 +313,10 @@ impl Host for Computer {
     }
 
     fn server(&self, run: &Run) -> Result<String, String> {
+        if run.args.last().is_some_and(|word| word == "renew-services") {
+            let renewed = self.installer().renew_services();
+            return renewed.map(|()| String::new()).map_err(|problem| problem.message);
+        }
         let build = build_of(run);
         let words: Vec<String> = run
             .args
@@ -361,6 +379,7 @@ impl Host for Computer {
 
     fn trial(&self, run: &Run, expected: &Expected, _: Duration) -> Result<(), String> {
         assert!(run.apart, "a rehearsal never sees this computer's own settings");
+        assert!(run.environment.iter().all(|(name, _)| name != "WORDPERCH_ADDRESS_DIR"));
         let build = build_of(run);
         assert_eq!(expected.build, build.number);
         let state = value(run, "WORDPERCH_STATE_DIR");
@@ -392,6 +411,10 @@ impl Host for Computer {
             self.set(SERVICE, Service::Failed);
             Err("it doesn't answer".to_owned())
         }
+    }
+
+    fn about_address(&self, folder: &Path, said: &Said) -> io::Result<Told> {
+        self.hears(folder, said)
     }
 
     fn reach(&self, _: &Expected) -> Result<(), Reach> {

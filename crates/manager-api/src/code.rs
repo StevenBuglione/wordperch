@@ -195,7 +195,7 @@ codes! {
     OwnerMissing { NotReadyForIt, retry: true, person: true,
         cause: "Nobody owns this server yet, so nobody can sign in. The command gives a link that a person has to open.", fix: Some("wordperch connect") }
     AddressNotSecure { NotReadyForIt, retry: true, person: true,
-        cause: "The phone app needs an address that starts with https. Put a reverse proxy with a certificate in front of the server, then set WORDPERCH_PUBLIC_ORIGIN to its address in settings.env.", fix: None }
+        cause: "The phone app needs an address that starts with https. WordPerch can make one with your own Tailscale account, or use one you already have, such as a reverse proxy's.", fix: Some("wordperch setup") }
     AddressUnknown { NotRunning, retry: true, person: true,
         cause: "The name in the server's address doesn't lead anywhere. Check its DNS record and WORDPERCH_PUBLIC_ORIGIN in settings.env.", fix: None }
     AddressClosed { NotRunning, retry: true, person: true,

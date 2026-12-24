@@ -48,7 +48,7 @@ The command, the server's admin pages and this page take their problems from one
 | `key_refused` | The key must be a plain file that only its owner can read and write, and hold a WordPerch key. | `wordperch doctor --fix` | Yes | No | 7 |
 | `key_wrong` | The key file belongs to another server or an older copy, so saved sign-ins and connections stay locked. Put this server's own key back. |  | No | Yes | 7 |
 | `owner_missing` | Nobody owns this server yet, so nobody can sign in. The command gives a link that a person has to open. | `wordperch connect` | Yes | Yes | 4 |
-| `address_not_secure` | The phone app needs an address that starts with https. Put a reverse proxy with a certificate in front of the server, then set WORDPERCH_PUBLIC_ORIGIN to its address in settings.env. |  | Yes | Yes | 4 |
+| `address_not_secure` | The phone app needs an address that starts with https. WordPerch can make one with your own Tailscale account, or use one you already have, such as a reverse proxy's. | `wordperch setup` | Yes | Yes | 4 |
 | `address_unknown` | The name in the server's address doesn't lead anywhere. Check its DNS record and WORDPERCH_PUBLIC_ORIGIN in settings.env. |  | Yes | Yes | 7 |
 | `address_closed` | Nothing listens at the server's own address. Check that the reverse proxy is running and leads to this server's port. |  | Yes | Yes | 7 |
 | `address_silent` | The server's own address didn't answer from this computer. Some routers don't let a computer reach its own public address, so try it from a phone first. If that fails too, check the router and the reverse proxy. |  | Yes | Yes | 7 |

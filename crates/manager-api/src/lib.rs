@@ -22,7 +22,7 @@ pub use problem::{Details, Problem};
 pub use request::{Bundle, Install, Removal, Start, Trust};
 pub use setup::{
     Books, BooksAnswer, BooksFound, Guide, LibraryState, Need, Part, PartFound, PartState, Setup, SetupFacts,
-    SetupFile, SetupState, Shelves,
+    SetupFile, SetupState, Shelves, Tailscale,
 };
 pub use step::{Kind, Progress, Step};
 

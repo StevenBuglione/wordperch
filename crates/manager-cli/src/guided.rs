@@ -22,6 +22,12 @@ fn from_file(file: &Path, home: Option<&Path>) -> Result<SetupFile, Problem> {
             format!("{} sets both books and booksLater.", file.display()),
         ));
     }
+    if set.address.is_some() && set.tailscale.is_some() {
+        return Err(Problem::new(
+            Code::BadArguments,
+            format!("{} sets both address and tailscale.", file.display()),
+        ));
+    }
     let beside = file.parent().unwrap_or(Path::new("."));
     let place = |path: PathBuf| beside.join(at_home(&path, home));
     Ok(SetupFile {
@@ -64,7 +70,14 @@ fn merged(given: Guided, kept: SetupFile, home: Option<PathBuf>, watched: bool) 
         }),
         key: given.key.or(kept.key),
         port: given.port.or(kept.port),
-        address: given.address.or(kept.address),
+        address: given
+            .address
+            .clone()
+            .or(kept.address.filter(|_| given.tailscale.is_none())),
+        tailscale: given
+            .tailscale
+            .map(Into::into)
+            .or(kept.tailscale.filter(|_| given.address.is_none())),
         books,
         look_in: home,
         waits: !given.no_wait,
@@ -76,6 +89,7 @@ fn merged(given: Guided, kept: SetupFile, home: Option<PathBuf>, watched: bool) 
 #[cfg(test)]
 mod tests {
     use clap::Parser as _;
+    use wordperch_manager_api::Tailscale;
 
     use super::*;
     use crate::args::{Command, Line};
@@ -109,8 +123,15 @@ mod tests {
         assert_eq!((made.port, made.waits, made.watched), (Some(9100), false, false));
         assert_eq!(made.address.as_deref(), Some("https://a.example.com"));
         assert_eq!(made.books, Some(Books::Folder("/home/ada/Novels".into())));
+        let kept_too = kept.clone();
         let later = merged(given(&["--books-later"]), kept, None, true);
         assert_eq!((later.books, later.waits), (Some(Books::Later), true));
+        assert_eq!((later.address.is_some(), later.tailscale), (true, None));
+        let switched = merged(given(&["--tailscale", "my-devices"]), kept_too, None, true);
+        assert_eq!(
+            (switched.address, switched.tailscale),
+            (None, Some(Tailscale::MyDevices))
+        );
     }
 
     #[test]
@@ -122,6 +143,8 @@ mod tests {
             r#"{"password":"x"}"#,
             r#"{"port":"many"}"#,
             r#"{"books":"/b","booksLater":true}"#,
+            r#"{"address":"https://a.example.com","tailscale":"family"}"#,
+            r#"{"tailscale":"everyone"}"#,
         ] {
             std::fs::write(&file, text).unwrap();
             let problem = from_file(&file, None).unwrap_err();

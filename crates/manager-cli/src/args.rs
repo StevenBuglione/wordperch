@@ -1,7 +1,8 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
+use wordperch_manager_api::Tailscale;
 
 const VERSION: &str = include_str!("../../../VERSION");
 
@@ -68,6 +69,14 @@ pub(crate) struct Guided {
     pub(crate) address: Option<String>,
     #[arg(
         long,
+        value_enum,
+        value_name = "WHO",
+        conflicts_with = "address",
+        help = "Make a secure address with your own Tailscale account, for my-devices or for family too, or turn it off. Making one accepts the terms of Let's Encrypt"
+    )]
+    pub(crate) tailscale: Option<Who>,
+    #[arg(
+        long,
         value_name = "FOLDER",
         conflicts_with = "books_later",
         help = "A folder on this computer that holds books. WordPerch only reads it"
@@ -85,6 +94,23 @@ pub(crate) struct Guided {
     pub(crate) no_wait: bool,
     #[command(flatten)]
     pub(crate) plan: Plan,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum Who {
+    MyDevices,
+    Family,
+    Off,
+}
+
+impl From<Who> for Tailscale {
+    fn from(who: Who) -> Self {
+        match who {
+            Who::MyDevices => Self::MyDevices,
+            Who::Family => Self::Family,
+            Who::Off => Self::Off,
+        }
+    }
 }
 
 #[derive(Debug, Args)]
@@ -184,6 +210,10 @@ pub(crate) enum Command {
     #[command(hide = true)]
     Serve,
     #[command(hide = true)]
+    HoldAddress,
+    #[command(hide = true)]
+    RenewServices,
+    #[command(hide = true)]
     Resume,
     #[command(hide = true)]
     Bundle {
@@ -274,6 +304,8 @@ impl Command {
             Self::Schema => "schema",
             Self::Server { .. } | Self::Own(_) => "server",
             Self::Serve => "serve",
+            Self::HoldAddress => "hold-address",
+            Self::RenewServices => "renew-services",
             Self::Resume => "resume",
             Self::Bundle { .. } => "bundle",
         }

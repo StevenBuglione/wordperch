@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde_json::Value;
+use wordperch_address_api::program::{Said, Told};
 use wordperch_manager::bundle::{self, Contents, Database, database_versions};
 use wordperch_manager::{Expected, Host, Installer, Outside, Place, Reach, Run, SERVER_PROGRAM, SERVICE, UPDATER};
 use wordperch_manager_api::{
@@ -108,7 +109,9 @@ impl Host for Computer {
         if unit == UPDATER {
             return self.installer().resume();
         }
-        if let Some(service) = self.serve() {
+        if unit != SERVICE {
+            self.inner().units.insert(unit.to_owned(), Service::Running);
+        } else if let Some(service) = self.serve() {
             self.inner().units.insert(unit.to_owned(), service);
         }
         Ok(())
@@ -163,6 +166,10 @@ impl Host for Computer {
         } else {
             Err("it doesn't answer".to_owned())
         }
+    }
+
+    fn about_address(&self, _: &Path, _: &Said) -> io::Result<Told> {
+        Err(io::ErrorKind::NotFound.into())
     }
 
     fn reach(&self, _: &Expected) -> Result<(), Reach> {
@@ -298,6 +305,7 @@ impl Desk {
             ["logs", number] => serde_json::to_value(manager.logs(Some(number.parse().unwrap())).unwrap()),
             ["status"] => serde_json::to_value(manager.status().unwrap()),
             ["connect"] => serde_json::to_value(manager.connect().unwrap()),
+            ["setup"] => serde_json::to_value(manager.setup(&Setup::default(), &()).unwrap()),
             ["start"] => serde_json::to_value(manager.start(Start::default()).map_err(|problem| problem.code)),
             ["start", "--port", port] => {
                 let request = Start {

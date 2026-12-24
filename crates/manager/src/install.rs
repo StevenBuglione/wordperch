@@ -9,7 +9,8 @@ use crate::record::Installation;
 use crate::{COMMAND, Host, Installer, Lock, SERVICE, failed};
 
 const PORT: u16 = 8785;
-const KNOWN: [&str; 12] = [
+const KNOWN: [&str; 13] = [
+    "address",
     "backups",
     "current",
     "data",
@@ -112,7 +113,9 @@ impl<H: Host> Installer<H> {
         let mut record = held.unwrap_or_else(|| Installation::new(port, None));
         record.port = port;
         record.own_key = own_key;
-        record.units = crate::units::paths(&self.outside).to_vec();
+        record.units = crate::units::all(&self.place, &self.outside)
+            .map(|(path, _)| path)
+            .to_vec();
         record.add(&release);
         self.save(&record)?;
         watch.told(&Progress::of(Kind::Install, Step::Unpack));
@@ -164,7 +167,7 @@ impl<H: Host> Installer<H> {
         change.plan = vec![
             format!("Unpack {} into {}", release.words(), self.place.shown()),
             format!("Add the wordperch command at {}", command.display()),
-            format!("Add two services for your user in {}", self.outside.units.display()),
+            format!("Add its services for your user in {}", self.outside.units.display()),
             "Set the server to start with the computer".to_owned(),
         ];
         if self.place.state().join(wordperch_store::DATABASE_FILE).exists() {

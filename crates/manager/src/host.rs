@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
+use wordperch_address_api::program::{Said, Told};
 use wordperch_manager_api::{Code, Problem, Service, Step};
 
 use crate::health::{self, Expected, Reach};
@@ -38,6 +39,7 @@ pub trait Host {
     fn trial(&self, run: &Run, expected: &Expected, limit: Duration) -> Result<(), String>;
     fn ready(&self, expected: &Expected) -> Result<(), String>;
     fn reach(&self, expected: &Expected) -> Result<(), Reach>;
+    fn about_address(&self, folder: &Path, said: &Said) -> io::Result<Told>;
     fn kavita(&self) -> Option<String>;
     fn reads_records(&self, manager: &Path, root: &Path) -> bool;
     fn is_port_free(&self, port: u16) -> bool;
@@ -249,6 +251,10 @@ impl Host for System {
 
     fn reach(&self, expected: &Expected) -> Result<(), Reach> {
         health::reach(expected)
+    }
+
+    fn about_address(&self, folder: &Path, said: &Said) -> io::Result<Told> {
+        crate::ask::about_address(folder, said)
     }
 
     fn kavita(&self) -> Option<String> {

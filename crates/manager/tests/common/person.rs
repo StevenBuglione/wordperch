@@ -23,6 +23,10 @@ pub(crate) struct Visit {
 }
 
 impl Visit {
+    pub(crate) fn looks(&self) -> u32 {
+        self.looks
+    }
+
     pub(crate) fn is_given_a_code(&mut self) {
         self.code_ends = Some(self.looks + CODE_LOOKS);
     }
@@ -45,6 +49,8 @@ impl Computer {
             Some(Act::ChoosesBooks) => state.visit.library = Some(LibraryState::Connected),
             None => {}
         }
+        drop(state);
+        self.tailnet_moves(looks);
     }
 
     pub(crate) fn setup_facts(&self) -> String {

@@ -10,7 +10,8 @@ use std::fs;
 use common::person::Act;
 use common::{Home, build, unsigned};
 use wordperch_manager_api::{
-    Books, Code, Guide, Kind, Manager as _, Need, Part, PartState, Progress, Setup, SetupState, Shelves, Watch,
+    Books, Code, Guide, Kind, Manager as _, Need, Part, PartState, Progress, Setup, SetupState, Shelves, Tailscale,
+    Watch,
 };
 
 #[derive(Default)]
@@ -30,6 +31,10 @@ impl Watch for Guided {
 impl Guide for Guided {
     fn needs(&self, need: &Need) {
         self.needs.borrow_mut().push(need.clone());
+    }
+
+    fn tailscale(&self) -> Option<Tailscale> {
+        panic!("nothing to ask: this version makes no address")
     }
 
     fn books(&self, found: &Shelves) -> Option<Books> {

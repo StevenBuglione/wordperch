@@ -123,6 +123,8 @@ impl Inner {
         }
         let mut live = self.live();
         if live.kept.reach == reach {
+            live.report = None;
+            live.trouble_since = None;
             drop(live);
             self.tell_program();
             return Ok(());

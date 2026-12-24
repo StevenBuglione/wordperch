@@ -1,5 +1,6 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use wordperch_address_api::Phase;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -92,6 +93,8 @@ pub struct Progress {
     pub message: String,
 }
 
+const SECURING_FROM: u8 = 50;
+
 impl Progress {
     pub fn of(kind: Kind, step: Step) -> Self {
         Self {
@@ -99,6 +102,23 @@ impl Progress {
             step,
             percent: step.share(kind),
             message: step.words().to_owned(),
+        }
+    }
+
+    pub fn securing(phase: Phase) -> Self {
+        let message = match phase {
+            Phase::Off | Phase::Starting | Phase::Trouble => "Reaching Tailscale",
+            Phase::SignIn => "Waiting for you to sign in to Tailscale",
+            Phase::Approve | Phase::ApprovePublic => "Waiting for you to allow it in Tailscale",
+            Phase::Certificate => "Getting a certificate, which can take a few minutes",
+            Phase::Checking => "Checking the address",
+            Phase::Ready => "The secure address is ready",
+        };
+        Self {
+            kind: Kind::Setup,
+            step: Step::Address,
+            percent: SECURING_FROM + phase.percent().unwrap_or(0) / 4,
+            message: message.to_owned(),
         }
     }
 }

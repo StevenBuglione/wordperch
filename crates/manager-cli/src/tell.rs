@@ -2,7 +2,8 @@ use std::cell::Cell;
 use std::io::{self, BufRead as _, IsTerminal as _, Write as _};
 use std::path::{Path, PathBuf};
 
-use wordperch_manager_api::{Asked, Books, Guide, Need, Progress, Shelves, Watch};
+use wordperch_address_api::program::is_link;
+use wordperch_manager_api::{Asked, Books, Guide, Need, Progress, Shelves, Tailscale, Watch};
 
 use crate::picture::Picture;
 use crate::words;
@@ -58,7 +59,7 @@ fn bar(progress: &Progress) -> String {
 
 pub(crate) fn with_code(need: &Need) -> Need {
     Need {
-        qr: need.phone.then(|| drawn(&need.link)).flatten(),
+        qr: (need.phone || is_link(&need.link)).then(|| drawn(&need.link)).flatten(),
         ..need.clone()
     }
 }
@@ -118,6 +119,24 @@ impl Guide for Teller {
         );
     }
 
+    fn tailscale(&self) -> Option<Tailscale> {
+        if !self.asks {
+            return None;
+        }
+        self.finish();
+        let mut out = io::stderr();
+        loop {
+            drop(write!(out, "{}", words::WHO).and_then(|()| out.flush()));
+            let mut typed = String::new();
+            if io::stdin().lock().read_line(&mut typed).unwrap_or(0) == 0 {
+                return None;
+            }
+            if let Some(who) = who(typed.trim()) {
+                return Some(who);
+            }
+        }
+    }
+
     fn books(&self, found: &Shelves) -> Option<Books> {
         if !self.asks {
             return None;
@@ -134,6 +153,15 @@ impl Guide for Teller {
         drop(io::stdin().lock().read_line(&mut typed));
         let home = std::env::var_os("HOME").map(PathBuf::from);
         chosen(typed.trim(), found, home.as_deref())
+    }
+}
+
+fn who(typed: &str) -> Option<Tailscale> {
+    match typed {
+        "" | "1" => Some(Tailscale::MyDevices),
+        "2" => Some(Tailscale::Family),
+        "3" => Some(Tailscale::Off),
+        _ => None,
     }
 }
 
@@ -175,6 +203,17 @@ mod tests {
             let share = |step| Progress::of(Kind::Update, step).percent;
             assert!(share(step[0]) < share(step[1]), "{step:?}");
         }
+    }
+
+    #[test]
+    fn only_a_clear_answer_opens_the_server_to_the_internet() {
+        assert_eq!(who(""), Some(Tailscale::MyDevices));
+        assert_eq!(who("2"), Some(Tailscale::Family));
+        assert_eq!(who("3"), Some(Tailscale::Off));
+        for unclear in ["family", "y", "22", "1 2"] {
+            assert_eq!(who(unclear), None, "{unclear}");
+        }
+        assert!(words::WHO.contains("anyone on the internet") && words::WHO.contains("Let's Encrypt"));
     }
 
     #[test]

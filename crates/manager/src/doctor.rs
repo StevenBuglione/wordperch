@@ -52,6 +52,10 @@ impl<H: Host> Installer<H> {
         if [Code::ServerStopped, Code::ServerNotReady].contains(&code) {
             return true;
         }
+        if code == Code::AddressMakerStopped {
+            self.revive_address();
+            return true;
+        }
         let mended = if code == Code::ChangeUnfinished {
             self.alone(&()).map(drop)
         } else if code == Code::ServiceMissing {
@@ -178,7 +182,10 @@ impl<H: Host> Installer<H> {
         let running = service.condition == Condition::Good;
         found.push(service);
         found.push(self.startup());
-        found.push(self.reached(&release, &address, running)?);
+        found.push(match self.address_finding(&record, running)? {
+            Some(finding) => finding,
+            None => self.reached(&release, &address, running)?,
+        });
         Ok(found)
     }
 
@@ -316,9 +323,8 @@ impl<H: Host> Installer<H> {
     }
 
     fn has_units(&self) -> bool {
-        units::paths(&self.outside)
+        units::all(&self.place, &self.outside)
             .iter()
-            .zip([units::server(&self.place), units::updater(&self.place)])
             .all(|(path, text)| fs::read(path).is_ok_and(|held| held == text.as_bytes()))
     }
 

@@ -1,9 +1,10 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::io;
-use std::os::unix::fs::MetadataExt as _;
+use std::os::unix::fs::{FileTypeExt as _, MetadataExt as _};
 use std::path::{Component, Path, PathBuf};
 
+use wordperch_address_api::{PROGRAM_SOCKET, VISITOR_SOCKET};
 use wordperch_manager_api::{Code, Problem};
 
 const SHOWN: usize = 20;
@@ -12,6 +13,7 @@ const SHOWN: usize = 20;
 pub(crate) struct Found {
     files: Vec<PathBuf>,
     folders: Vec<PathBuf>,
+    sockets: Vec<PathBuf>,
     pub(crate) bytes: u64,
     refused: Vec<String>,
 }
@@ -63,6 +65,8 @@ impl Found {
                 self.look(top, &entry?.path(), expected, bounds)?;
             }
             self.folders.push(path.to_owned());
+        } else if self.sockets.iter().any(|ours| ours == path) {
+            self.files.push(path.to_owned());
         } else if !found.is_file() {
             let link = found.file_type().is_symlink();
             self.refuse(path, if link { "is a link" } else { "isn't a plain file" });
@@ -73,6 +77,17 @@ impl Found {
             self.files.push(path.to_owned());
         }
         Ok(())
+    }
+
+    pub(crate) fn address(&mut self, root: &Path, folder: &Path) -> io::Result<()> {
+        let own = rustix::process::getuid().as_raw();
+        let sockets = [PROGRAM_SOCKET, VISITOR_SOCKET].map(|name| folder.join(name));
+        let private = fs::symlink_metadata(folder).is_ok_and(|found| found.is_dir());
+        let ours = |path: &PathBuf| {
+            private && fs::symlink_metadata(path).is_ok_and(|found| found.file_type().is_socket() && found.uid() == own)
+        };
+        self.sockets.extend(sockets.into_iter().filter(ours));
+        self.tree(root, folder, None)
     }
 
     pub(crate) fn file(&mut self, path: &Path) -> io::Result<()> {

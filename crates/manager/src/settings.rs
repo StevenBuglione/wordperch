@@ -7,7 +7,8 @@ use crate::layout::SERVER_PROGRAM;
 use crate::record::Installation;
 use crate::{Expected, Host, Installer, Run, failed};
 
-const MANAGED: [&str; 12] = [
+pub(crate) const ADDRESS_FOLDER: &str = "WORDPERCH_ADDRESS_DIR";
+const MANAGED: [&str; 13] = [
     "WORDPERCH_STATE_DIR",
     "WORDPERCH_ASSETS_DIR",
     "WORDPERCH_PLUGINS_DIR",
@@ -20,6 +21,7 @@ const MANAGED: [&str; 12] = [
     "WORDPERCH_LOCAL_PORT",
     "WORDPERCH_REHEARSAL",
     "WORDPERCH_PDFIUM_LIBRARY",
+    ADDRESS_FOLDER,
 ];
 const TRUST_STORES: [&str; 4] = [
     "WORDPERCH_CLAUDE_TRUST_STORE",
@@ -27,7 +29,8 @@ const TRUST_STORES: [&str; 4] = [
     "WORDPERCH_OPENCODE_TRUST_STORE",
     "WORDPERCH_AGENT_TRUST_STORE",
 ];
-const LISTENING: [&str; 4] = [
+const LISTENING: [&str; 5] = [
+    ADDRESS_FOLDER,
     "WORDPERCH_BIND_ADDRESS",
     "WORDPERCH_BASE_PATH",
     "WORDPERCH_PUBLIC_ORIGIN",
@@ -122,6 +125,9 @@ impl<H: Host> Installer<H> {
         ] {
             set.push((name.to_owned(), value));
         }
+        if self.makes_addresses(release) {
+            set.push((ADDRESS_FOLDER.to_owned(), self.place.address().into()));
+        }
         if release.local_build {
             set.push(("WORDPERCH_LOCAL_BUILD".to_owned(), "1".into()));
         }
@@ -207,13 +213,16 @@ impl<H: Host> Installer<H> {
         Ok(format!("http://{host}:{}{base}", record.port))
     }
 
+    pub(crate) fn own_origin(&self) -> Result<Option<String>, Problem> {
+        let set = self.settings()?.into_iter().rev();
+        Ok(set
+            .filter(|(name, value)| name == "WORDPERCH_PUBLIC_ORIGIN" && !value.is_empty())
+            .map(|(_, value)| value.trim_end_matches('/').to_owned())
+            .next())
+    }
+
     pub(crate) fn address(&self, record: &Installation) -> Result<String, Problem> {
-        let public = self
-            .settings()?
-            .into_iter()
-            .rev()
-            .find(|(name, value)| name == "WORDPERCH_PUBLIC_ORIGIN" && !value.is_empty())
-            .map(|(_, value)| value.trim_end_matches('/').to_owned());
+        let public = self.own_origin()?.or_else(|| self.kept_origin(record));
         let local = self.local_address(record)?;
         let base = local
             .split_once("://")

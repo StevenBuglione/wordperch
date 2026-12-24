@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | The choice and its state | `crates/address-api`, `crates/address` | Keeps the choice, reports the steps, seals the Tailscale sign-in and gives the server its new address |
 | `wordperch-address` | `programs/address` | Signs in to Tailscale, holds the address, ends the encryption and passes each visitor's bytes on. Written in Go with Tailscale's own library, `tsnet` |
+| The setup step and the services | `crates/manager` | Asks, follows the steps, starts the program and removes it. [The server manager](server-manager.md#setup) |
 | The two endpoints | `GET` and `PUT /api/v2/admin/server-address` | Shows the steps and takes the choice. The choice needs a signed-in session, never an API key |
 
 The program runs beside the server as the same user. They meet at two private sockets in the address folder:
@@ -28,7 +29,7 @@ The program checks the address before it says `ready`: the certificate has to be
 | Trouble | When | What passes it |
 | --- | --- | --- |
 | `serviceUnreachable` | Tailscale hasn't answered for 45 seconds | Passes by itself |
-| `signInEnded` | The sign-in ran out, after 180 days unless the owner changed that | Choosing the same address again shows a new sign-in link |
+| `signInEnded` | The sign-in ran out, after 180 days unless the owner changed that | Choosing the same address again shows a new sign-in link. That also works in the last 14 days, and the old sign-in holds the address until the new one is done |
 | `deviceRemoved` | The server was removed from the tailnet before its sign-in ran out | The same |
 | `certificateLimited` | Let's Encrypt has had too many requests | The program asks again after the time Let's Encrypt named, and never sooner than an hour |
 | `certificateFailed` | The certificate wasn't made within three minutes | The program tries again every five minutes |

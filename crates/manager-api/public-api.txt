@@ -8,7 +8,7 @@ pub use checkup :: { Before , Check , Checkup , Condition , Entry , Finding , Lo
 pub use code :: { Code , Exit , catalogue } ;
 pub use problem :: { Details , Problem } ;
 pub use request :: { Bundle , Install , Removal , Start , Trust } ;
-pub use setup :: { Books , BooksAnswer , BooksFound , Guide , LibraryState , Need , Part , PartFound , PartState , Setup , SetupFacts , SetupFile , SetupState , Shelves , } ;
+pub use setup :: { Books , BooksAnswer , BooksFound , Guide , LibraryState , Need , Part , PartFound , PartState , Setup , SetupFacts , SetupFile , SetupState , Shelves , Tailscale , } ;
 pub use step :: { Kind , Progress , Step } ;
 trait Manager
 trait Manager::fn connect (& self) -> Result < Connection , Problem >

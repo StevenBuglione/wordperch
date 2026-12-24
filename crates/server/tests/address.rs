@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use wordperch_address_api::program::{PROTOCOL, Report, Said, Told};
 use wordperch_address_api::visitor::Visitor;
 use wordperch_address_api::{Phase, Reach, Trouble};
+use wordperch_manager::{Host as _, System};
 
 const PATIENCE: Duration = Duration::from_secs(60);
 const ORIGIN: &str = "https://shelf-k4mq.tail1234.ts.net";
@@ -262,6 +263,45 @@ fn the_owner_turns_the_address_on_and_the_server_answers_there() {
             .filter(|(status, ..)| *status == 403)
     });
     assert!(server.address().is_some(), "the server still answers on this computer");
+}
+
+#[test]
+fn the_setup_command_asks_and_chooses_through_the_private_socket() {
+    let server = Server::with(&[]);
+    let folder = server.folder.path().join("address");
+    let asks = |said: &Said| match System.about_address(&folder, said).unwrap() {
+        Told::Status(status) => status,
+        other @ (Told::Work { .. } | Told::Kept { .. } | Told::Stop { .. } | Told::Refused(_)) => {
+            panic!("not a status: {other:?}")
+        }
+    };
+    assert_eq!(asks(&Said::Status).phase, Phase::Off);
+    let private = Said::Turn {
+        reach: Some(Reach::Private),
+    };
+    assert_eq!(asks(&private).reach, Some(Reach::Private));
+    let (mut program, _) = Program::starts(&server);
+    program.reports(Phase::SignIn);
+    let waiting = until("the sign-in link", || {
+        Some(asks(&Said::Status)).filter(|status| status.link.is_some())
+    });
+    assert_eq!(waiting.phase, Phase::SignIn);
+    program.reports(Phase::Trouble);
+    until("the trouble", || asks(&Said::Status).trouble);
+    let again = asks(&private);
+    assert_eq!(
+        (again.phase, again.trouble),
+        (Phase::Starting, None),
+        "an old trouble isn't told twice"
+    );
+    assert_eq!(asks(&Said::Turn { reach: None }).phase, Phase::Off);
+
+    let own = Server::with(&[("WORDPERCH_PUBLIC_ORIGIN", OWN)]);
+    let refused = System.about_address(&own.folder.path().join("address"), &private);
+    assert!(matches!(
+        refused,
+        Ok(Told::Refused(wordperch_address_api::Refusal::AddressExists))
+    ));
 }
 
 #[test]

@@ -5,7 +5,11 @@ use std::path::{Path, PathBuf};
 use wordperch_manager_api::{Code, Problem};
 
 use crate::files::{remove_file, write_whole};
-use crate::{Host, Installer, Outside, Place, SERVICE, UPDATER, failed};
+use wordperch_address_api::WANTED_FILE;
+
+use crate::{
+    ADDRESS_PROGRAM, ADDRESS_SERVICE, ADDRESS_WATCH, Host, Installer, Outside, Place, SERVICE, UPDATER, failed,
+};
 
 const MARK: &str = "# Made by WordPerch for ";
 
@@ -37,6 +41,7 @@ pub(crate) fn server(place: &Place) -> String {
         "{}
 [Unit]
 Description=WordPerch
+Wants={ADDRESS_WATCH}
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
@@ -79,8 +84,67 @@ NoNewPrivileges=true
     )
 }
 
-pub(crate) fn paths(outside: &Outside) -> [PathBuf; 2] {
-    [outside.units.join(SERVICE), outside.units.join(UPDATER)]
+pub(crate) fn address_holder(place: &Place) -> String {
+    let manager = quoted(&place.manager_program().display().to_string());
+    let root = quoted(&place.shown());
+    format!(
+        "{}
+[Unit]
+Description=WordPerch secure address
+PartOf={SERVICE}
+After={SERVICE}
+StartLimitIntervalSec=600
+StartLimitBurst=10
+
+[Service]
+Type=exec
+ExecStart={manager} --folder {root} hold-address
+UMask=0077
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=20
+NoNewPrivileges=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+SystemCallFilter=@system-service
+",
+        mark(place)
+    )
+}
+
+pub(crate) fn address_watch(place: &Place) -> String {
+    let shown = |path: PathBuf| path.display().to_string().replace('%', "%%");
+    format!(
+        "{}
+[Unit]
+Description=WordPerch secure address, when someone turns it on
+PartOf={SERVICE}
+ConditionPathExists={}
+
+[Path]
+PathExists={}
+Unit={ADDRESS_SERVICE}
+",
+        mark(place),
+        shown(place.current().join(ADDRESS_PROGRAM)),
+        shown(place.address().join(WANTED_FILE)),
+    )
+}
+
+pub(crate) fn all(place: &Place, outside: &Outside) -> [(PathBuf, String); 4] {
+    [
+        (SERVICE, server(place)),
+        (UPDATER, updater(place)),
+        (ADDRESS_SERVICE, address_holder(place)),
+        (ADDRESS_WATCH, address_watch(place)),
+    ]
+    .map(|(name, text)| (outside.units.join(name), text))
 }
 
 fn is_ours(path: &Path, place: &Place) -> io::Result<bool> {
@@ -97,7 +161,7 @@ fn is_ours(path: &Path, place: &Place) -> io::Result<bool> {
 
 impl<H: Host> Installer<H> {
     pub(crate) fn check_units(&self) -> Result<(), Problem> {
-        for path in paths(&self.outside) {
+        for (path, _) in all(&self.place, &self.outside) {
             let ours = is_ours(&path, &self.place).map_err(|error| failed("look at your services", &error))?;
             if !ours {
                 return Err(Problem::new(
@@ -119,14 +183,11 @@ impl<H: Host> Installer<H> {
         self.check_units()?;
         let mut changed = false;
         fs::create_dir_all(&self.outside.units).map_err(|error| failed("make the services folder", &error))?;
-        for (path, text) in paths(&self.outside)
-            .iter()
-            .zip([server(&self.place), updater(&self.place)])
-        {
-            if fs::read(path).is_ok_and(|held| held == text.as_bytes()) {
+        for (path, text) in all(&self.place, &self.outside) {
+            if fs::read(&path).is_ok_and(|held| held == text.as_bytes()) {
                 continue;
             }
-            write_whole(path, text.as_bytes(), 0o644).map_err(|error| failed("write its services", &error))?;
+            write_whole(&path, text.as_bytes(), 0o644).map_err(|error| failed("write its services", &error))?;
             changed = true;
         }
         if changed { self.host.reload() } else { Ok(()) }
@@ -134,7 +195,7 @@ impl<H: Host> Installer<H> {
 
     pub(crate) fn remove_units(&self) -> Result<(), Problem> {
         self.check_units()?;
-        for path in paths(&self.outside) {
+        for (path, _) in all(&self.place, &self.outside) {
             remove_file(&path).map_err(|error| failed("remove its services", &error))?;
         }
         self.host.reload()

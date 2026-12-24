@@ -1,6 +1,7 @@
 use workspace_hack as _;
 
 mod agent;
+mod ask;
 mod back;
 pub mod bundle;
 mod connect;
@@ -17,6 +18,7 @@ mod record;
 mod remove;
 mod rollback;
 mod run;
+mod secure;
 mod settings;
 mod setup;
 mod shelves;
@@ -38,7 +40,9 @@ pub use agent::Elsewhere;
 pub use health::{Expected, Reach};
 pub use host::{Host, Run, System};
 pub use keys::read_key;
-pub use layout::{COMMAND, MANAGER_PROGRAM, Place, SERVER_PROGRAM, SERVICE, UPDATER};
+pub use layout::{
+    ADDRESS_PROGRAM, ADDRESS_SERVICE, ADDRESS_WATCH, COMMAND, MANAGER_PROGRAM, Place, SERVER_PROGRAM, SERVICE, UPDATER,
+};
 pub use lock::Lock;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

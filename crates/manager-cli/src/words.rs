@@ -1,6 +1,7 @@
 use std::io::{self, IsTerminal, Write};
 use std::os::fd::AsFd;
 
+use wordperch_address_api::program::is_link;
 use wordperch_manager_api::{
     AgentAccess, Answered, Change, Checkup, Condition, Connection, Entry, Logs, Need, Note, Outcome, PartState,
     Problem, Release, Service, SetupState, Shelves, Status,
@@ -8,6 +9,19 @@ use wordperch_manager_api::{
 
 use crate::picture::Picture;
 
+pub(crate) const WHO: &str = "
+Phones need a secure address. WordPerch can make one with your own Tailscale account, which is free for personal use.
+Who will use this server?
+
+  1. Just my devices. Each one needs the Tailscale app, signed in to your account.
+  2. Family too. Their phones need no other app, but anyone on the internet can then reach the sign-in page.
+  3. Not now. The server works in a browser on this computer.
+
+The certificate comes from Let's Encrypt, so choosing 1 or 2 accepts its terms: https://letsencrypt.org/repository/
+The address, with a random name and your Tailscale network's name, is listed publicly with the certificate.
+If you already have an address, press Ctrl+C and run: wordperch setup --address <https address>
+
+Press Enter for 1, or type 2 or 3: ";
 const IN_THE_APP: &str = "Scan this in the WordPerch app";
 
 fn version(release: Option<&Release>) -> String {
@@ -146,6 +160,7 @@ pub(crate) fn need(out: &mut dyn Write, need: &Need, window: Window) -> io::Resu
     let scan = match (need.phone, &need.code) {
         (true, _) => Some(IN_THE_APP),
         (false, Some(_)) => Some("Scan this with the admin's phone"),
+        (false, None) if is_link(&need.link) => Some("Scan this with your phone's camera"),
         (false, None) => None,
     };
     code_and_link(out, &need.link, scan, window)?;

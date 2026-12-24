@@ -23,6 +23,7 @@ sha2 = "0.11"
 # A bundle's two archives (#343). No extended attributes: a bundle holds plain files only.
 tar = { version = "0.4", default-features = false }
 tokio = { version = "1", features = ["rt", "time"] }
+wordperch-address-api = { path = "../address-api" }
 wordperch-artifacts = { path = "../artifacts" }
 wordperch-crypto = { path = "../crypto" }
 wordperch-manager-api = { path = "../manager-api" }

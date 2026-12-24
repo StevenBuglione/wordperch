@@ -34,7 +34,12 @@ impl<H: Host> Installer<H> {
         if status.service == Service::Running {
             let expected = self.expected(&release, self.local_address(&record)?)?;
             match self.host.ready(&expected) {
-                Ok(()) => status.ready = true,
+                Ok(()) => {
+                    status.ready = true;
+                    status
+                        .notes
+                        .extend(self.kept_origin(&record).and_then(|_| self.address_note()));
+                }
                 Err(why) => status.notes.push(note(
                     format!("The server is running but isn't ready: {why}."),
                     Some("wordperch doctor"),
@@ -96,6 +101,7 @@ impl<H: Host> Installer<H> {
         }
         self.write_units()?;
         self.start_and_check(&record, &release).map_err(|why| not_ready(&why))?;
+        self.revive_address();
         drop(lock);
         Ok(change)
     }

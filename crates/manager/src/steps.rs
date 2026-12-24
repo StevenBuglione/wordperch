@@ -126,6 +126,9 @@ impl<H: Host> Installer<H> {
             .map_err(|error| doing(&error))?;
         record.manager = Some(release.clone());
         self.save(record)?;
+        if record.complete {
+            drop(self.host.server(&crate::secure::renewal(&program, self.place.root())));
+        }
         for entry in std::fs::read_dir(&managers).map_err(|error| doing(&error))? {
             let entry = entry.map_err(|error| doing(&error))?;
             if entry.file_name() != release.name.as_str() && own_folder(&entry.path()) {

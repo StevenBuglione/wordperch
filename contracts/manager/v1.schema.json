@@ -373,6 +373,17 @@
         "address_elsewhere",
         "certificate_refused",
         "certificate_untrusted",
+        "address_exists",
+        "address_not_offered",
+        "address_not_kept",
+        "address_maker_stopped",
+        "tailscale_unreachable",
+        "tailscale_sign_in_ends",
+        "tailscale_sign_in_ended",
+        "tailscale_removed",
+        "certificate_limited",
+        "certificate_not_made",
+        "address_not_found",
         "library_missing",
         "library_silent",
         "sandbox_not_ready",
@@ -634,7 +645,7 @@
             "string",
             "null"
           ],
-          "description": "The link as a QR code in lines of text, for a fixed-width font. Missing when a phone can't use it."
+          "description": "The link as a QR code in lines of text, for a fixed-width font. Missing when a phone can't open it."
         },
         "code": {
           "type": [
@@ -1204,6 +1215,17 @@
           ],
           "description": "The secure address people will use, such as https://books.example.com."
         },
+        "tailscale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tailscale"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Make a secure address with the person's own Tailscale account. Ask them who will use it. Their choice accepts the terms of Let's Encrypt."
+        },
         "books": {
           "type": [
             "string",
@@ -1217,6 +1239,25 @@
           "default": false
         }
       }
+    },
+    "Tailscale": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "myDevices",
+          "description": "Only devices signed in to the same Tailscale account reach the server."
+        },
+        {
+          "type": "string",
+          "const": "family",
+          "description": "Anyone on the internet can reach the sign-in page. Phones need no other app."
+        },
+        {
+          "type": "string",
+          "const": "off",
+          "description": "No address through Tailscale."
+        }
+      ]
     }
   },
   "description": "An Answer is the one document on standard output. Progress, and Asked while setup waits for a person, go to standard error, one document per line. SetupFile is what `wordperch setup --config` reads."

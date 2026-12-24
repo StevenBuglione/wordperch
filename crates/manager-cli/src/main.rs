@@ -165,6 +165,11 @@ fn run(line: Line) -> Result<Said, Problem> {
             Some(run) => return Err(not_started(&host::become_server(&run))),
             None => Said::Nothing,
         },
+        Command::HoldAddress => return Err(not_started(&host::become_server(&manager()?.holding_address()?))),
+        Command::RenewServices => {
+            manager()?.renew_services()?;
+            Said::Nothing
+        }
         Command::Resume => {
             manager()?.resume()?;
             Said::Nothing

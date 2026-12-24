@@ -9,7 +9,7 @@ use crate::install::note;
 use crate::layout::UNPACKING;
 use crate::record::Installation;
 use crate::remove::Found;
-use crate::{Host, Installer, MANAGER_PROGRAM, SERVICE, UPDATER, failed};
+use crate::{ADDRESS_SERVICE, ADDRESS_WATCH, Host, Installer, MANAGER_PROGRAM, SERVICE, UPDATER, failed};
 
 impl<H: Host> Installer<H> {
     fn made_in(&self, release: &Release) -> Result<BTreeSet<PathBuf>, Problem> {
@@ -69,6 +69,14 @@ impl<H: Host> Installer<H> {
         }
         if removal.delete_data {
             self.check_confirmed(removal, &change)?;
+        }
+        if removal.delete_data {
+            change.notes.extend(self.sign_out());
+        }
+        for unit in [ADDRESS_WATCH, ADDRESS_SERVICE] {
+            if self.host.state(unit) != Service::Missing {
+                self.host.stop(unit)?;
+            }
         }
         if self.host.state(SERVICE) != Service::Missing {
             self.host.stop(SERVICE)?;
@@ -183,6 +191,9 @@ impl<H: Host> Installer<H> {
                 .map_err(|error| failed("look at what to delete", &error))?;
         }
         found
+            .address(self.place.root(), &self.place.address())
+            .map_err(|error| failed("look at what to delete", &error))?;
+        found
             .file(&self.place.settings())
             .map_err(|error| failed("look at what to delete", &error))?;
         Ok(found)
@@ -190,7 +201,7 @@ impl<H: Host> Installer<H> {
 
     fn removal_plan(&self, record: &Installation, removal: &Removal, bytes: u64) -> Vec<String> {
         let mut plan = vec![
-            "Stop the server and remove its two services".to_owned(),
+            "Stop the server and remove its services".to_owned(),
             format!("Delete the programs in {}", self.place.shown()),
         ];
         if let Some(command) = &record.command {

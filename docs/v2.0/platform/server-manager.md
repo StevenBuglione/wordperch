@@ -58,7 +58,7 @@ Everything is in one folder, `~/.local/share/wordperch`, readable only by its ow
 
 | Path | What it is |
 | --- | --- |
-| `installation.json` | What the manager made, including the two unit files and the command outside this folder, and which release came before |
+| `installation.json` | What the manager made, including the unit files and the command outside this folder, and which release came before |
 | `operation.json` | The change now running or the last one, with every step |
 | `lock` | Held by whichever change is running |
 | `releases/<name>/`, `current` | Unpacked bundles, and a link to the one that runs |
@@ -66,9 +66,10 @@ Everything is in one folder, `~/.local/share/wordperch`, readable only by its ow
 | `data/` | The database, key, plugins, music and originals |
 | `backups/` | One backup from just before each of the last updates |
 | `kept/` | What was written after a backup that the server went back to |
+| `address/` | The choice of a secure address, its two private sockets and the sealed Tailscale sign-in. It isn't in backups or in the copy an update is tried on |
 | `settings.env` | Optional `WORDPERCH_*` settings, one per line |
 
-Two user units run it: `wordperch.service` is the server, and `wordperch-update.service` carries out a change. Their first line names the installation's folder, and the manager never writes over or removes a unit without it. A user service needs lingering to start with the computer. The manager turns it on. Debian 12 and Ubuntu 24.04 allow that without a password. Fedora 45's cloud image refuses, so the result says so and gives the command for an administrator.
+Four user units run it: `wordperch.service` is the server, `wordperch-update.service` carries out a change, and `wordperch-address.service` holds the secure address. `wordperch-address.path` starts that last one when the server leaves the file `address/wanted`, and stops with the server. Their first line names the installation's folder, and the manager never writes over or removes a unit without it. An update writes the new version's units once it is running. A user service needs lingering to start with the computer. The manager turns it on. Debian 12 and Ubuntu 24.04 allow that without a password. Fedora 45's cloud image refuses, so the result says so and gives the command for an administrator.
 
 ## An update
 
@@ -125,9 +126,9 @@ AI sign-ins live in the person's own Podman volumes. No step touches them, or th
 
 ## Removing things
 
-The manager deletes only what `installation.json` or a release's manifest says it made. Before deleting anything it looks at everything, and refuses the whole request when it finds a link, a file of another owner, another file system, a path outside its folder or, in a release, a file the manifest doesn't name. Links are never followed.
+The manager deletes only what `installation.json` or a release's manifest says it made. Before deleting anything it looks at everything, and refuses the whole request when it finds a link, a file of another owner, another file system, a path outside its folder or, in a release, a file the manifest doesn't name. Links are never followed. The only sockets it deletes are the two in `address/`.
 
-`uninstall` removes the programs, units and command, and keeps `data`, `backups`, `kept` and `settings.env`. Installing again adopts them. `uninstall --delete-data` lists what would go with its size and needs the folder's name typed, or `--confirm` with the same name when there is no terminal.
+`uninstall` removes the programs, units and command, and keeps `data`, `backups`, `kept`, `address` and `settings.env`. Installing again adopts them. `uninstall --delete-data` lists what would go with its size and needs the folder's name typed, or `--confirm` with the same name when there is no terminal. It first signs the server out of the owner's Tailscale account, and says so when it couldn't.
 
 ## Answers for people and programs
 
@@ -156,11 +157,13 @@ A command never waits for typing without a terminal.
 | Part | Done when | How |
 | --- | --- | --- |
 | `server` | It is installed and ready | `install`, or `start` |
-| `address` | People use an `https` address | `--address` writes `WORDPERCH_PUBLIC_ORIGIN` in `settings.env` and restarts the server. If it doesn't start, the file is put back. Setup finishes without one, and says the phone app needs it |
+| `address` | People use an `https` address | `--address` writes `WORDPERCH_PUBLIC_ORIGIN` in `settings.env` and restarts the server. If it doesn't start, the file is put back. `--tailscale` makes one instead. Setup finishes without either, and says the phone app needs it |
 | `books` | A library is connected, or someone chose to add books later | `--books`, `--books-later`, the question in a terminal, or the app |
 | `owner` | The server has an owner with a reading account | Only a person, through the link |
 
 The rules for books and the account are the ones the phone's setup uses, in `crates/accounts/src/household.rs`. The manager asks the installed server for them with `admin setup`, so the two never disagree.
+
+**A secure address.** Without one, setup asks who will use the server: just the owner's devices (chosen unless they pick another), family too, or not now. The question says that with family anyone on the internet can reach the sign-in page, that the certificate means accepting the terms of Let's Encrypt, and that the address is listed publicly. `--tailscale my-devices`, `family` or `off` answers it beforehand, and an agent is never asked: it finds the choice in the skill. Setup then shows Tailscale's own links, follows the steps on its one progress bar and goes on to the account once the address is ready. When Tailscale or Let's Encrypt can't be reached, it says so and goes on with the address on this computer. An address the owner set up is kept, and nothing is asked. Running setup again gives a new sign-in, from 14 days before the old one ends. [How the address works](server-address.md).
 
 **Finding books.** Setup counts books in the folders of the person's home and of their documents folder, whatever those are called. It doesn't follow links or open hidden folders, looks at no more than 60,000 entries and shows the five fullest. A folder with only PDFs isn't offered, because those are usually papers. It also looks for Kavita on this computer and at `kavita` and `kavita.local`, on port 5000. Connecting Kavita needs a key, so a person does that in the app. Setup never picks a folder by itself: everyone who reads on the server can see what is in it.
 

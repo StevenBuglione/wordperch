@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use rusqlite::Connection;
 use wordperch_manager::bundle::{self, Contents, Database, database_versions};
-use wordperch_manager::{Host as _, Installer, Reach, SERVER_PROGRAM, SERVICE, UPDATER};
+use wordperch_manager::{ADDRESS_PROGRAM, Host as _, Installer, Reach, SERVER_PROGRAM, SERVICE, UPDATER};
 use wordperch_manager_api::{Install, Manager as _, Service, Step};
 use wordperch_store::DATABASE_FILE;
 use wordperch_testkit::registry::Registry;
@@ -48,6 +48,11 @@ impl Home {
         fs::set_permissions(tree.join(SERVER_PROGRAM), fs::Permissions::from_mode(0o755)).unwrap();
         fs::write(tree.join("web/index.html"), format!("reader {}", build.number)).unwrap();
         fs::write(tree.join("share/build.json"), serde_json::to_vec(build).unwrap()).unwrap();
+        if self.computer.inner().tailnet.offered {
+            let program = tree.join(ADDRESS_PROGRAM);
+            fs::create_dir_all(program.parent().unwrap()).unwrap();
+            fs::write(&program, "address").unwrap();
+        }
         let manager = self.path("manager-program");
         fs::write(&manager, format!("manager {}", build.number)).unwrap();
         let file = self.path(&format!("bundle-{}.tar", build.number));

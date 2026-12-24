@@ -38,18 +38,34 @@ The answer's `result.parts` says what is done and what isn't. Then:
    wordperch setup --books-later --json --no-wait
    ```
 
-2. If `result.person` is there, show the person its `reason` and `link`, and its `qr` in a fixed-width block if it has one. Each run with `--no-wait` makes a new link and ends the one before, so show the latest.
-3. Wait for them. This ends when they have finished, or when the link stops working after 15 minutes. It is safe to stop and run again.
+2. If the `address` part is `later`, phones can't connect yet. Ask the person which of these they want, and explain what each one means. Don't choose for them.
+
+   - They already have a secure address that leads to this server, such as a reverse proxy's. Use the first line.
+   - Just their own devices. WordPerch makes an address with their Tailscale account, and each device needs the Tailscale app. Use the second line.
+   - Family too. Nobody needs another app, but anyone on the internet can then reach the sign-in page. Use the third line.
+
+   The last two accept the terms of Let's Encrypt (https://letsencrypt.org/repository/), and the address is listed publicly with its certificate, so say so first. The person signs in to Tailscale themselves.
+
+   ```
+   wordperch setup --address <https address> --json --no-wait
+   wordperch setup --tailscale my-devices --json --no-wait
+   wordperch setup --tailscale family --json --no-wait
+   ```
+
+3. If `result.person` is there, show the person its `reason` and `link`, and its `qr` in a fixed-width block if it has one. Each run with `--no-wait` makes a new setup link and ends the one before, so show the latest. A Tailscale link comes before the setup link. There can be up to three, one after another.
+4. Wait for them. This ends when they have finished, or when the link stops working after 15 minutes. It is safe to stop and run again.
 
    ```
    wordperch setup --json
    ```
 
-4. Setup is done when `result.finished` is true.
+5. Setup is done when `result.finished` is true.
 
 Only the person can create their account, sign in to another service and accept terms.
 
-If the address starts with `http://`, the link opens only in a browser on this computer. The phone app needs a secure address. When the person has one that leads to this server, such as a reverse proxy, give it to `wordperch setup --address`.
+If the address starts with `http://`, the link opens only in a browser on this computer. The phone app needs a secure address.
+
+If Tailscale or Let's Encrypt can't be reached, setup says so in `result.notes` and goes on with the address on this computer. Run it again later. `wordperch setup` also gives the person a new Tailscale sign-in when the old one ends, and `wordperch setup --tailscale off` turns that address off.
 
 ## Fix a server
 
@@ -137,6 +153,7 @@ Set WordPerch up from start to finish, and continue where it stopped.
 - `--key <FILE>`: Also trust bundles signed with this cosign public key.
 - `--port <PORT>`: The port it answers on, 8785 unless you choose another.
 - `--address <URL>`: The secure address people use, such as https://books.example.com. The phone app needs one.
+- `--tailscale <WHO>`: Make a secure address with your own Tailscale account, for my-devices or for family too, or turn it off. Making one accepts the terms of Let's Encrypt.
 - `--books <FOLDER>`: A folder on this computer that holds books. WordPerch only reads it.
 - `--books-later`: Set up without books for now.
 - `--config <FILE>`: Read these answers from a JSON file. An option given here wins.

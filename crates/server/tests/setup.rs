@@ -11,7 +11,9 @@ use desk::Desk;
 use wordperch_accounts::owner::{self, Claim, Stay};
 use wordperch_folders::Folders;
 use wordperch_folders_api::{Folders as _, Job};
-use wordperch_manager_api::{Books, Code, Guide, Need, Part, PartState, Progress, Setup, SetupState, Shelves, Watch};
+use wordperch_manager_api::{
+    Books, Code, Guide, Need, Part, PartState, Progress, Setup, SetupState, Shelves, Tailscale, Watch,
+};
 use wordperch_store::{DATABASE_FILE, Store};
 
 const BOOK: &[u8] = include_bytes!("../../../tests/fixtures/ebooks/orchard.epub");
@@ -35,6 +37,10 @@ impl Guide for Person<'_> {
              INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active)
                VALUES('ada-id','native-folders','1','Ada',x'01',1);",
         );
+    }
+
+    fn tailscale(&self) -> Option<Tailscale> {
+        None
     }
 
     fn books(&self, _: &Shelves) -> Option<Books> {

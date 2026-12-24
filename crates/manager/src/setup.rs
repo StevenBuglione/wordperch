@@ -3,11 +3,13 @@ use std::time::Duration;
 
 use wordperch_manager_api::{
     Books, BooksAnswer, Bundle, Code, Guide, Install, Kind, LibraryState, Need, Outcome, Part, PartFound, PartState,
-    Problem, Progress, Service, Setup, SetupFacts, SetupState, Shelves, Start, Step, Watch,
+    Problem, Progress, Service, Setup, SetupFacts, SetupState, Shelves, Start, Step, Tailscale, Watch,
 };
 
 use crate::connect::phone_reads;
 use crate::files::write_whole;
+use crate::install::note;
+use crate::secure::Secured;
 use crate::{Host, Installer, SERVICE, failed, shelves};
 
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
@@ -16,6 +18,7 @@ const ORIGIN: &str = "WORDPERCH_PUBLIC_ORIGIN";
 const ACCOUNT: &str =
     "Create your account on this server. Whoever opens this link first owns the server, so only you should open it.";
 const SIGN_IN: &str = "Open your server and finish creating your account.";
+const WITH_TAILSCALE: &str = " On a phone, first install the Tailscale app and sign in there with the same account.";
 const BOOKS: &str = "Choose your books. Sign in, then add book files, a folder on the server or Kavita.";
 
 struct AsSetup<'a>(&'a dyn Guide);
@@ -88,6 +91,27 @@ impl<H: Host> Installer<H> {
         if let Some(origin) = &wanted {
             guide.told(&Progress::of(Kind::Setup, Step::Address));
             self.answer_at(origin)?;
+        }
+        match self.set_reach(request, guide)? {
+            Secured::Settled => {}
+            Secured::GaveUp(problem) => {
+                let message = format!(
+                    "{} {} Until then the server works on this computer.",
+                    problem.message, problem.cause
+                );
+                state
+                    .notes
+                    .push(note(message, problem.fix.as_deref(), problem.needs_person));
+            }
+            Secured::Needs(need) => {
+                self.describe(&self.facts()?, None, &mut state)?;
+                for part in state.parts.iter_mut().filter(|part| part.part == Part::Address) {
+                    *part = found(Part::Address, PartState::Waiting, need.reason.clone());
+                }
+                state.finished = false;
+                state.person = Some(need);
+                return Ok(state);
+            }
         }
         guide.told(&Progress::of(Kind::Setup, Step::Books));
         let mut facts = self.facts()?;
@@ -181,6 +205,16 @@ impl<H: Host> Installer<H> {
             state
                 .parts
                 .push(found(Part::Address, PartState::Planned, format!("Answer at {origin}.")));
+        }
+        if let Some(reach) = request.tailscale {
+            let message = match reach {
+                Tailscale::MyDevices => "Make a secure address with your Tailscale account, for your own devices.",
+                Tailscale::Family => {
+                    "Make a secure address with your Tailscale account that anyone on the internet can reach."
+                }
+                Tailscale::Off => "Turn off the address made with Tailscale.",
+            };
+            state.parts.push(found(Part::Address, PartState::Planned, message));
         }
         let facts = installed.map(|_| self.facts()).transpose()?;
         let library = facts.as_ref().map_or(LibraryState::Missing, |facts| facts.library);
@@ -289,8 +323,13 @@ impl<H: Host> Installer<H> {
         } else {
             SIGN_IN
         };
+        let on_a_phone = if self.needs_the_tailscale_app(&self.installed()?)? {
+            WITH_TAILSCALE
+        } else {
+            ""
+        };
         Ok(Need {
-            reason: reason.to_owned(),
+            reason: format!("{reason}{on_a_phone}"),
             link: connection.link,
             holds_code: connection.needs_owner,
             expires_at: connection.expires_at,
@@ -359,7 +398,7 @@ impl<H: Host> Installer<H> {
                 found(
                     Part::Address,
                     PartState::Later,
-                    "The server has no secure address yet, so it works in a browser on this computer and not in the phone app. Give it one with wordperch setup --address <https address>.",
+                    "The server has no secure address yet, so it works in a browser on this computer and not in the phone app. Give it one with wordperch setup.",
                 )
             },
             match facts.library {
