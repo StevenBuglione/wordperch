@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use wordperch_core::utf16;
-use wordperch_intelligence_api::providers::task::Citation;
+use wordperch_providers_api::task::Citation;
 
 use super::declaration::{IMAGE_DESCRIPTION, SPEECH, TRANSCRIPTION};
 use super::modality::{

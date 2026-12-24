@@ -29,7 +29,7 @@ fn problem(message: &Value) -> &Value {
 }
 
 async fn rpc(world: &World, tool: &str) -> (u16, Value) {
-    use wordperch_intelligence_api::providers::turns::Turns as _;
+    use wordperch_providers_api::turns::Turns as _;
     let token = world.script.token.lock().unwrap().clone();
     let desk = super::super::super::super::ai_turns::Desk(std::sync::Arc::downgrade(&world.api));
     let message = json!({"jsonrpc": "2.0", "id": 9, "method": "tools/call",
