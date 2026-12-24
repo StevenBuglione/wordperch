@@ -10,6 +10,7 @@ import '../../ui/haptics.dart';
 import '../components.dart';
 import '../display_options.dart';
 import '../focus/palette.dart';
+import '../grown_from.dart';
 import '../library_session.dart';
 import '../listen_controller.dart';
 import '../listen_menu.dart';
@@ -42,7 +43,7 @@ class CornerActs {
   });
   final VoidCallback close, reveal, hide, contents, places, find;
   final VoidCallback? ask, talk, notebook;
-  final ValueChanged<Rect?>? look;
+  final ValueChanged<Growth?>? look;
 }
 
 class CornersHost extends StatelessWidget {

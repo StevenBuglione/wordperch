@@ -202,12 +202,17 @@ class _ReadingCornersState extends State<ReadingCorners>
         child: _aside(away, KeepClear(child: GlassSurface(child: child))),
       );
 
+  static const _unseen = .003;
+
   Widget _aside(bool away, Widget child) => IgnorePointer(
     ignoring: away,
-    child: FadedGlass.towards(
-      away ? 0 : 1,
-      duration: motion(context, 160),
-      child: child,
+    child: ExcludeSemantics(
+      excluding: away,
+      child: FadedGlass.towards(
+        away ? _unseen : 1,
+        duration: motion(context, 160),
+        child: child,
+      ),
     ),
   );
 

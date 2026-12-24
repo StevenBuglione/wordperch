@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/domain/drop_split.dart';
 import 'package:wordperch_playground/reader/contents/sheet.dart';
+import 'package:wordperch_playground/reader/corners/icons.dart';
 import 'package:wordperch_playground/reader/corners/place_pill.dart';
 import 'package:wordperch_playground/reader/corners/room.dart';
 import 'package:wordperch_playground/reader/corners/view_button.dart';
@@ -10,6 +11,7 @@ import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/held_card.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/ui/glass_surface.dart';
 
 import 'support/phone_tour.dart';
 
@@ -124,6 +126,8 @@ void main() {
       await tour.settle(20);
       expect(find.byType(HeldCard), findsOneWidget);
       expect(find.semantics.byLabel('Close book'), findsNothing);
+      final glass = tester.element(find.byType(CornerSymbol).first);
+      expect(GlassFade.of(glass), lessThan(.004));
       await tester.binding.handlePopRoute();
       await tour.settle(20);
       expect(find.byType(HeldCard), findsNothing);
