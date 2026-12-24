@@ -10,6 +10,7 @@ import '../ui/wp_glyph.dart';
 
 import 'display_options.dart';
 import 'i18n/language.dart';
+import 'page_room.dart';
 import 'page_typography.dart';
 import 'reading_session.dart';
 
@@ -87,7 +88,7 @@ class _Controls extends StatelessWidget {
       ReaderSegments<bool>(
         prominent: roomy,
         values: {false: w.readerScroll, true: w.readerPages},
-        selected: look.paged,
+        selected: pagesTurn(context, look),
         choose: (paged) => reader.adjust('layout', paged ? 'pages' : 'scroll'),
       ),
       gap(roomy ? 12 : 6),

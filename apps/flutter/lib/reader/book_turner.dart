@@ -1,11 +1,17 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/haptics.dart';
 import 'components.dart';
 import 'display_options.dart';
+import 'i18n/language.dart';
+import 'kept_place.dart';
 import 'page_layout.dart';
+import 'page_room.dart';
+import 'page_taps.dart';
 import 'page_text.dart';
 import 'page_turner.dart';
 import 'player_pull.dart';
@@ -27,7 +33,7 @@ class BookTurner extends StatefulWidget {
   final ReadingSession r;
   final PageLayout layout;
   final PageWriting writing;
-  final Widget Function(int section) endOf;
+  final Widget? Function(int section) endOf;
   final EdgeInsets margins;
   final bool enabled;
   final VoidCallback started;
@@ -38,31 +44,61 @@ class BookTurner extends StatefulWidget {
 
 class BookTurnerState extends State<BookTurner> {
   final _turner = GlobalKey<PageTurnerState>();
-  final _apart = Expando<bool>();
   ReadingSession get r => widget.r;
 
-  void turn({required bool next}) => _turner.currentState?.turn(next: next);
+  int _steps = 0;
+  bool _stepping = false;
 
-  PageLayout? _layoutOf(int section) =>
-      section == r.section ? widget.layout : r.beside[section];
-
-  bool _endApart(PageLayout layout) => _apart[layout] ??= _measureEnd(layout);
-
-  bool _measureEnd(PageLayout layout) {
-    final page = layout.page(layout.source.length);
-    if (layout.pictures(page.start, page.end).isNotEmpty) return true;
-    final painter = layout.measure(page.start, page.end);
-    final left = layout.size.height - painter.height;
-    painter.dispose();
-    return left < 150 + layout.scaler.scale(60);
+  void turn({required bool next}) {
+    widget.started();
+    _steps += next ? 1 : -1;
+    unawaited(_step());
   }
 
+  Future<void> _step() async {
+    if (_stepping) return;
+    _stepping = true;
+    var waits = 0;
+    while (mounted && _steps != 0) {
+      if (_crossing case final crossing?) await crossing;
+      if (!mounted) return;
+      if (_layoutOf(r.section) == null) {
+        if (++waits > 120) break;
+        await WidgetsBinding.instance.endOfFrame;
+        continue;
+      }
+      waits = 0;
+      _steps += _turner.currentState?.skip() ?? 0;
+      if (_steps == 0) break;
+      final next = _steps > 0;
+      if (!_more(next: next)) {
+        Haptics.limit();
+        break;
+      }
+      _steps -= next ? 1 : -1;
+      if (!await _commit(next: next)) break;
+    }
+    _steps = 0;
+    _stepping = false;
+  }
+
+  PageLayout? _layoutOf(int section) {
+    if (section != r.section) return r.beside[section];
+    for (final layout in [r.pages.current, widget.layout]) {
+      if (layout != null && identical(layout.source, r.text)) return layout;
+    }
+    return null;
+  }
+
+  bool _ends(int section) => widget.endOf(section) != null;
+
   _Leaf get _here {
-    final length = r.text.length;
+    final layout = _layoutOf(r.section) ?? widget.layout;
+    final length = layout.source.length;
     return (
       section: r.section,
-      start: widget.layout.page(r.offset).start,
-      end: length > 0 && r.offset >= length && _endApart(widget.layout),
+      start: layout.page(r.offset).start,
+      end: length > 0 && r.offset >= length && _ends(r.section),
     );
   }
 
@@ -73,7 +109,7 @@ class BookTurnerState extends State<BookTurner> {
     if (!leaf.end && end < layout.source.length) {
       return (section: leaf.section, start: end, end: false);
     }
-    if (!leaf.end && _endApart(layout)) {
+    if (!leaf.end && _ends(leaf.section)) {
       return (section: leaf.section, start: leaf.start, end: true);
     }
     final next = _layoutOf(leaf.section + 1);
@@ -100,7 +136,7 @@ class BookTurnerState extends State<BookTurner> {
     return (
       section: leaf.section - 1,
       start: before.page(before.source.length).start,
-      end: _endApart(before),
+      end: false,
     );
   }
 
@@ -110,18 +146,31 @@ class BookTurnerState extends State<BookTurner> {
     return here.section + 1 < r.edition.chapters.length || _after(here) != null;
   }
 
-  Future<void> _commit({required bool next}) async {
-    final here = _here, leaf = next ? _after(here) : _before(here);
+  Future<bool>? _crossing;
+
+  Future<bool> _commit({required bool next, TurnSheet? to}) =>
+      _crossing = _go(next: next, to: to).whenComplete(() => _crossing = null);
+
+  Future<bool> _go({required bool next, TurnSheet? to}) async {
+    Haptics.selection();
+    final from = r.section;
+    final turned = await _move(next: next, to: to);
+    if (mounted && (r.section != from || _here.end)) {
+      unawaited(keepPlace(context, r));
+    }
+    return turned;
+  }
+
+  Future<bool> _move({required bool next, TurnSheet? to}) async {
+    final leaf = switch (to?.id) {
+      (_, final _Leaf shown) => shown,
+      _ => next ? _after(_here) : _before(_here),
+    };
     try {
       if (next && (leaf == null || leaf.end || leaf.section != r.section)) {
         unawaited(r.complete('page', automatic: true));
       }
-      if (leaf == null) {
-        if (_more(next: next)) {
-          await r.load(r.section + (next ? 1 : -1), next ? 0 : -1);
-        }
-        return;
-      }
+      if (leaf == null) return await _cross(next: next);
       final layout = _layoutOf(leaf.section)!;
       final at = leaf.end ? layout.source.length : leaf.start;
       if (leaf.section == r.section) {
@@ -129,9 +178,25 @@ class BookTurnerState extends State<BookTurner> {
       } else {
         await r.load(leaf.section, at, ready: layout);
       }
+      return true;
     } on Object catch (error) {
       if (mounted) toast(context, humanError(error));
+      return false;
     }
+  }
+
+  Future<bool> _cross({required bool next}) async {
+    final from = r.section, to = from + (next ? 1 : -1);
+    if (to < 0 || to >= r.edition.chapters.length) return false;
+    final layout = await r.numbered.layoutOf(to);
+    if (!mounted || r.section != from) return false;
+    if (layout == null) {
+      await r.load(to, next ? 0 : -1);
+    } else {
+      final at = next ? 0 : layout.page(layout.source.length).start;
+      await r.load(to, at, ready: layout);
+    }
+    return true;
   }
 
   TurnSheet? _beside({required bool next}) {
@@ -146,12 +211,10 @@ class BookTurnerState extends State<BookTurner> {
 
   Widget _content(_Leaf leaf) {
     final layout = _layoutOf(leaf.section)!;
-    if (leaf.end) {
+    final ending = leaf.end ? widget.endOf(leaf.section) : null;
+    if (ending != null) {
       return Center(
-        child: SingleChildScrollView(
-          primary: false,
-          child: widget.endOf(leaf.section),
-        ),
+        child: SingleChildScrollView(primary: false, child: OwnTap(ending)),
       );
     }
     final here = leaf == _here, end = layout.page(leaf.start).end;
@@ -165,40 +228,64 @@ class BookTurnerState extends State<BookTurner> {
         base: leaf.start,
         href: r.edition.chapters[leaf.section],
         writing: here ? widget.writing : null,
+        named: here
+            ? {
+                CustomSemanticsAction(
+                  label: context.words.readerPageNext,
+                ): () =>
+                    turn(next: true),
+                CustomSemanticsAction(
+                  label: context.words.readerPagePrevious,
+                ): () =>
+                    turn(next: false),
+              }
+            : null,
       ),
     );
-    final closes = end == layout.source.length && !_endApart(layout);
     return SingleChildScrollView(
       primary: false,
       physics: const NeverScrollableScrollPhysics(),
-      child: Column(
-        children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: math.max(1, layout.size.height),
-            ),
-            child: text,
-          ),
-          if (closes) widget.endOf(leaf.section),
-        ],
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: math.max(1, layout.size.height)),
+        child: text,
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: r.beside,
-    builder: (context, _) => PageTurner(
-      key: _turner,
-      here: _sheet(_here),
-      beside: _beside,
-      more: _more,
-      commit: _commit,
-      style: r.look.turn,
-      paper: PageTone.of(r).palette(context).background,
-      enabled: widget.enabled,
-      mirrored: widget.layout.direction == TextDirection.rtl,
-      started: widget.started,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final mirrored = widget.layout.direction == TextDirection.rtl;
+    void ahead() => turn(next: true);
+    void behind() => turn(next: false);
+    return Semantics(
+      onScrollLeft: mirrored ? behind : ahead,
+      onScrollRight: mirrored ? ahead : behind,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ListenableBuilder(
+            listenable: r.beside,
+            builder: (context, _) => PageTurner(
+              key: _turner,
+              here: _sheet(_here),
+              beside: _beside,
+              more: _more,
+              commit: _commit,
+              style: pageTurnOf(context, r.look),
+              paper: PageTone.of(r).palette(context).background,
+              enabled: widget.enabled,
+              mirrored: mirrored,
+              started: widget.started,
+            ),
+          ),
+          if (widget.enabled)
+            PageTaps(
+              mirrored: mirrored,
+              moving: () => (_turner.currentState?.position ?? 0) != 0,
+              turn: turn,
+            ),
+        ],
+      ),
+    );
+  }
 }

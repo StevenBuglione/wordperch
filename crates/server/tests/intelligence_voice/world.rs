@@ -15,8 +15,6 @@ use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
 use wordperch_intelligence::Intelligence;
-use wordperch_intelligence::providers::codex::{CodexProvider, Times, Vault, compact};
-use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence::tasks::store::Tasks;
 use wordperch_intelligence::voice::session::{Limits, Reading};
 use wordperch_intelligence::voice::{self, Incoming, Outgoing, Talk, Wire};
@@ -24,6 +22,8 @@ use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::voice::Pages;
 use wordperch_intelligence_api::voice::acts::Floor;
 use wordperch_intelligence_api::voice::session::Ahead;
+use wordperch_providers::codex::{CodexProvider, Times, Vault, compact};
+use wordperch_providers::hosting::Hosting;
 
 #[derive(Debug)]
 pub(crate) struct Socket {
@@ -160,7 +160,8 @@ pub(crate) fn world_on(machine: Machine, dir: tempfile::TempDir, engine: FakeEng
     let vault = Vault::new(
         Arc::clone(&store),
         Arc::new(move || Some(Arc::clone(&aead))),
-        wordperch_intelligence::providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+        wordperch_providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+        wordperch_providers::settings::Settings::of::<Intelligence>(),
     );
     let facts = ImageFacts {
         image: image.clone(),
@@ -172,10 +173,7 @@ pub(crate) fn world_on(machine: Machine, dir: tempfile::TempDir, engine: FakeEng
     };
     let turns = Arc::new(OneTurn::default());
     let hosting = Hosting {
-        desk: wordperch_intelligence::providers::desk::Desk::at(
-            wordperch_testkit::turns::ADDRESS,
-            Arc::<OneTurn>::clone(&turns),
-        ),
+        desk: wordperch_providers::desk::Desk::at(wordperch_testkit::turns::ADDRESS, Arc::<OneTurn>::clone(&turns)),
         runtime: Some(runtime),
         verified: Arc::new(move |_| {
             let facts = facts.clone();

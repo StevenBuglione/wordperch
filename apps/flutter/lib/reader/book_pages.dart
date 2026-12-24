@@ -34,7 +34,7 @@ class BookPages extends ChangeNotifier {
   double _letters = 700;
   int _section = -1, _turn = 0;
   final _timers = <Timer>{};
-  bool _closed = false, _announced = false;
+  bool _closed = false, _announced = false, _ended = false;
 
   String? get format => _format;
   PageNumbers? get numbers => _numbers;
@@ -42,6 +42,11 @@ class BookPages extends ChangeNotifier {
   BookPage? get cameFrom => _jump.from;
   int? get number => _placed((numbers, at) => numbers.numberOf(at));
   int? get leftInChapter => _placed((numbers, at) => numbers.leftIn(at));
+  bool get ending =>
+      r.look.paged &&
+      r.section + 1 == r.edition.chapters.length &&
+      r.text.isNotEmpty &&
+      r.offset >= r.text.length;
   bool get chapterCounted => _counts.containsKey(r.section);
 
   int? _placed(int Function(PageNumbers numbers, BookPage at) read) =>
@@ -88,7 +93,9 @@ class BookPages extends ChangeNotifier {
     final before = _jump.from, moved = place != _place;
     _place = place;
     _jump.see(place, numbers);
-    if (moved || before != _jump.from) _announce();
+    final ended = _ended;
+    _ended = ending;
+    if (moved || before != _jump.from || ended != _ended) _announce();
   }
 
   void _announce() {
@@ -121,14 +128,19 @@ class BookPages extends ChangeNotifier {
     return done.future;
   }
 
-  Future<bool> finish(PageLayout layout, bool Function() current) async {
-    while (!layout.counted) {
+  Future<bool> finish(
+    PageLayout layout,
+    bool Function() current, {
+    bool lines = false,
+  }) async {
+    bool done() => layout.counted && (!lines || layout.geometry.complete);
+    while (!done()) {
       if (SchedulerBinding.instance.transientCallbackCount > 0) {
         await _wait(const Duration(milliseconds: 60));
       } else {
         final watch = Stopwatch()..start();
-        while (!layout.counted && watch.elapsed < _slice) {
-          layout.countPage();
+        while (!done() && watch.elapsed < _slice) {
+          layout.counted ? layout.geometry.extend() : layout.countPage();
         }
         await _wait(_rest);
       }

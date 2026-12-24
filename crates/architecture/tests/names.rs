@@ -28,32 +28,32 @@ const ALLOWED: &[Allowed] = &[
         why: "a log line",
     },
     Allowed {
-        file: "crates/intelligence/src/providers/codex.rs",
+        file: "crates/providers/src/codex.rs",
         text: "Codex's container did not start",
         why: "a log line",
     },
     Allowed {
-        file: "crates/intelligence/src/providers/opencode.rs",
+        file: "crates/providers/src/opencode.rs",
         text: "the key relay refused a completion from OpenCode",
         why: "a log line",
     },
     Allowed {
-        file: "crates/intelligence/src/providers/codex.rs",
+        file: "crates/providers/src/codex.rs",
         text: "pub const DEFAULT_MODEL: &str = \"Codex\";",
         why: "the id of a saved model choice, shown as ChatGPT's choice",
     },
     Allowed {
-        file: "crates/intelligence-api/src/catalog.rs",
+        file: "crates/providers-api/src/catalog.rs",
         text: "\"Codex\" | \"Codex's choice\" => CHATGPT_CHOOSES,",
         why: "reads a saved choice under its new name",
     },
     Allowed {
-        file: "crates/intelligence-api/src/tasks/model.rs",
+        file: "crates/providers-api/src/gate.rs",
         text: "label == \"ChatGPT plan with Codex\"",
         why: "reads a saved answer under its new name",
     },
     Allowed {
-        file: "crates/intelligence-api/src/tasks/model.rs",
+        file: "crates/providers-api/src/gate.rs",
         text: "via != \"OpenCode\"",
         why: "reads a saved answer without the program that carried it",
     },

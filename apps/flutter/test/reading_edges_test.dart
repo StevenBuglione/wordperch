@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/kit.dart';
+import 'package:wordperch_playground/reader/book_scroll.dart';
 import 'package:wordperch_playground/reader/chapter_end.dart';
-import 'package:wordperch_playground/reader/chapter_scroll.dart';
 import 'package:wordperch_playground/reader/corners/room.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/page_controls.dart';
@@ -86,14 +86,17 @@ void main() {
         settings: {_look: 'scroll', _tone: tone},
         (tour) async {
           await _open(tour);
-          final page = _place(find.byType(ChapterScroll));
+          final page = _place(find.byType(BookScroll));
           expect((page.top, page.bottom), (0, screen.height));
           expect(_overThePage(tester), isEmpty);
           final corners = _cornersTop(tester);
           expect(_lines().any((line) => line.bottom > corners), isTrue);
+          final r = tester.widget<PageBody>(find.byType(PageBody)).reader;
+          await r.load(r.edition.chapters.length - 1, 0);
+          await tour.settle(40);
           for (var i = 0; i < 40; i++) {
             await tester.drag(
-              find.byType(ChapterScroll),
+              find.byType(BookScroll),
               const Offset(0, -700),
               warnIfMissed: false,
             );
@@ -102,7 +105,7 @@ void main() {
           await tour.settle();
           expect(_corner, findsNothing);
           expect(_overThePage(tester), isEmpty);
-          final end = _place(find.byType(ChapterEnd));
+          final end = _place(find.byType(ChapterEnd).last);
           expect(end.bottom, lessThanOrEqualTo(corners));
           for (final line in _lines()) {
             expect(line.bottom, lessThanOrEqualTo(corners));

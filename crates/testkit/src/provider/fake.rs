@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use wordperch_core::utf16;
-use wordperch_intelligence_api::providers::task::{Citation, StudyItem, check};
+use wordperch_providers_api::task::{Citation, StudyItem, check};
 
 use super::{
     AccountModel, AccountStatus, Accounts, BoxFuture, Branding, Declaration, Destination, Disclosure, Disconnection,

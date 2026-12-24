@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/reading_settings.dart';
 import 'components.dart';
 import 'corners/room.dart';
 import 'device_style.dart';
@@ -10,6 +11,12 @@ bool pageMeetsEdges(BuildContext context) {
   final d = displayOf(context);
   return d.mobile && !d.short;
 }
+
+PageTurn pageTurnOf(BuildContext context, ReadingSettings look) =>
+    look.turnOn(phone: displayOf(context).mobile);
+
+bool pagesTurn(BuildContext context, ReadingSettings look) =>
+    pageTurnOf(context, look) != PageTurn.scroll;
 
 bool showPageProgress(BuildContext context) =>
     StyleScope.of(

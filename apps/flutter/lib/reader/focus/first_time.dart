@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/floating.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 
@@ -48,12 +49,14 @@ class _FirstTimeState extends State<FirstTime> {
           maxScaleFactor: 2,
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: text(
-              context.words.readerFocusFirstTime,
-              15,
-              align: TextAlign.center,
-              color: Tones.of(context).secondary,
-              phone: PhoneText.second,
+            child: FloatingHere(
+              child: text(
+                context.words.readerFocusFirstTime,
+                15,
+                align: TextAlign.center,
+                color: Tones.of(context).secondary,
+                phone: PhoneText.second,
+              ),
             ),
           ),
         ),

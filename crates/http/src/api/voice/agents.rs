@@ -6,7 +6,7 @@ use axum::response::Response;
 use wordperch_contract::types::{
     OwnerVoice, PluginPayer, SpeechVoice, VoiceAgentChange, VoiceAgentInfo, VoiceAgents, VoiceProblem,
 };
-use wordperch_intelligence_api::providers::accounts::Accounts as _;
+use wordperch_providers_api::accounts::Accounts as _;
 use wordperch_reading_api::account::Account as _;
 use wordperch_store::{Error, now};
 use wordperch_voice_api::{

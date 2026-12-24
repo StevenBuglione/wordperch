@@ -28,6 +28,7 @@ class PagesLeft extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: r.numbered,
     builder: (context, _) => switch (r.numbered.leftInChapter) {
+      _ when r.numbered.ending => const SizedBox.shrink(),
       final int left => QuietCapsule(label(context.words, r.numbered, left)),
       null => const SizedBox.shrink(),
     },
@@ -52,7 +53,9 @@ class PagePlace extends StatelessWidget {
     builder: (context, _) {
       final pages = r.numbered, words = context.words;
       final numbers = pages.numbers, number = pages.number;
-      if (numbers == null || number == null) return const SizedBox.shrink();
+      if (numbers == null || number == null || pages.ending) {
+        return const SizedBox.shrink();
+      }
       if (pages.cameFrom case final from?) {
         return QuietCapsule(
           words.readerPageBack(numbers.numberOf(from)),
