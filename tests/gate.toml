@@ -41,6 +41,10 @@ by = "tools/dev/rust-gate, on a builder with Nix"
 files = ["tests/integration/test_plugin_kit.py", "tests/integration/test_storage_servers.py"]
 
 [[elsewhere]]
+by = "nix build .#wordperch-address-tests in tools/dev/rust-gate"
+files = ["programs/address/**_test.go"]
+
+[[elsewhere]]
 by = "tools/dev/rust-gate large-run"
 files = ["tests/integration/large_library.py"]
 

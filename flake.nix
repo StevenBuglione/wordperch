@@ -454,6 +454,9 @@
           '';
         });
 
+      # The program that makes the secure address (#345). Only bundles carry it.
+      addressProgram = pkgs: import ./programs/address/build.nix { inherit pkgs; version = pkgs.lib.trim (builtins.readFile ./VERSION); };
+
       # pdfium and every library it needs, with the glibc and loader they were built against, in one flat folder. The
       # content helper runs through that loader, so the host's libraries never matter to it.
       bundlePdfium = pkgs: cpu:
@@ -491,6 +494,8 @@
           cp ${bundlePrograms pkgs cpu}/bin/wordperch $out/bin/
           cp ${bundlePrograms pkgs cpu}/libexec/wordperch/wordperch-content-helper $out/libexec/wordperch/
           cp ${agentHelpers pkgs}/libexec/wordperch/agent/*-linux-${engine} $out/libexec/wordperch/agent/
+          cp ${(addressProgram pkgs).program cpu}/libexec/wordperch/wordperch-address $out/libexec/wordperch/
+          cp -r ${(addressProgram pkgs).program cpu}/share/wordperch/licences $out/share/wordperch/
           cp -rL ${bundlePdfium pkgs cpu} $out/lib/pdfium
           cp -rL ${pluginShelf pkgs} $out/share/wordperch/shelf
           cp -rL ${zoneinfo pkgs} $out/share/wordperch/zoneinfo
@@ -552,6 +557,9 @@
         wordperch-bundle-programs-aarch64 = bundlePrograms pkgs "aarch64";
         wordperch-bundle-tree-x86_64 = bundleTree pkgs "x86_64";
         wordperch-bundle-tree-aarch64 = bundleTree pkgs "aarch64";
+        wordperch-address-x86_64 = (addressProgram pkgs).program "x86_64";
+        wordperch-address-aarch64 = (addressProgram pkgs).program "aarch64";
+        wordperch-address-tests = (addressProgram pkgs).tests;
         wordperch-bundle-pdfium-x86_64 = bundlePdfium pkgs "x86_64";
         wordperch-bundle-pdfium-aarch64 = bundlePdfium pkgs "aarch64";
         # Plain nixpkgs, without this flake's overlays: its rustc and LLD are the ones the fixtures were always built with.
