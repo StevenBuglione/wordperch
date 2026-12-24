@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../domain/glass_tone.dart';
 import '../domain/top_veil.dart';
 import 'access_scope.dart';
+import 'full_sheet.dart';
 import 'glass_layer.dart';
 import 'ground.dart';
 import 'ground_sheet.dart';
@@ -117,6 +118,7 @@ class _ClearTopState extends State<ClearTop> {
             page: _page(context),
             ground: GroundSheet.of(context),
             status: ClearTop.status(context) - SystemBlur.room(context),
+            starts: FullSheet.holds(context),
             enabled: widget.enabled && ClearTop.status(context) > 0,
             blurred: !SystemBlur.of(context),
             alone: !ClearTop.canBlur && !SystemBlur.of(context),
@@ -140,6 +142,7 @@ class _Fade extends SingleChildRenderObjectWidget {
     required this.tones,
     required this.page,
     required this.ground,
+    required this.starts,
     required this.enabled,
     required this.blurred,
     required this.alone,
@@ -149,7 +152,7 @@ class _Fade extends SingleChildRenderObjectWidget {
   final ValueNotifier<double> above;
   final Animation<double> shown;
   final double until, status;
-  final bool solid, enabled, blurred, alone;
+  final bool solid, starts, enabled, blurred, alone;
   final Tones tones;
   final Color page;
   final GroundView? ground;
@@ -225,7 +228,9 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     final box = MatrixUtils.transformRect(place, Offset.zero & size);
     final aside = sheet.size.width - box.right;
     var around = _around;
-    if (box.top <= _style.status + 1 && (box.left - aside).abs() < 1) {
+    if (!_style.starts &&
+        box.top <= _style.status + 1 &&
+        (box.left - aside).abs() < 1) {
       around = EdgeInsets.fromLTRB(
         math.max(0, box.left),
         math.max(0, box.top),
@@ -290,6 +295,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
       soft
         ..area = _bar(TopVeil.window).shift(offset)
         ..until = until
+        ..within = _style.starts ? TopVeil.nearBlur * 2 : 0
         ..tone = tone
         ..page = _page
         ..strength = _strength;
@@ -367,7 +373,7 @@ class _SoftLayer extends BackdropShaderLayer {
   late Rect area;
   late TopVeil tone;
   late Color page;
-  double until = 0, strength = 0;
+  double until = 0, strength = 0, within = 0;
 
   @override
   Rect? get window => area;
@@ -376,11 +382,12 @@ class _SoftLayer extends BackdropShaderLayer {
   double get softens => TopVeil.nearBlur;
 
   @override
-  List<Object?> get described => [area, until, tone, page, strength];
+  List<Object?> get described => [area, until, within, tone, page, strength];
 
   @override
   void write(ui.FragmentShader shader, ScreenPlace screen) {
-    final from = screen.at(area.topLeft), to = screen.at(area.bottomRight);
+    final from = screen.at(area.topLeft + Offset(within, within));
+    final to = screen.at(area.bottomRight - Offset(within, 0));
     final values = [
       screen.scale,
       screen.at(Offset(area.left, until)).dy,

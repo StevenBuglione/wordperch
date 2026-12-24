@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/clear_top.dart';
+import '../../ui/full_sheet.dart';
 import '../../ui/riding_title.dart';
 import '../components.dart';
 import '../i18n/language.dart';

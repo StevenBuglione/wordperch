@@ -3,6 +3,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/full_sheet.dart';
 import '../../ui/ground.dart';
 import '../../ui/reader_sheet.dart';
 
@@ -40,16 +41,6 @@ Widget settingsBounds(Widget page) => FullSheet(
     child: page,
   ),
 );
-
-class FullSheet extends InheritedWidget {
-  const FullSheet({required super.child, super.key});
-
-  static bool holds(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<FullSheet>() != null;
-
-  @override
-  bool updateShouldNotify(FullSheet old) => false;
-}
 
 class SettingsDetail<T> extends PageRoute<T>
     with CupertinoRouteTransitionMixin<T> {
