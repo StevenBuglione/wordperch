@@ -93,6 +93,6 @@ impl Supplied {
     }
 }
 
-pub(super) fn plugin_key(key: &str) -> bool {
+pub(crate) fn plugin_key(key: &str) -> bool {
     key.starts_with(KEY)
 }

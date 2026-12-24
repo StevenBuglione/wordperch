@@ -46,11 +46,16 @@ pub(super) async fn get<S: Services>(
         updates::this(api, plugins, &programs, &row, asked).await?;
         return items::one(api, plugins, id).await;
     }
-    plugins
-        .market
-        .get(id, wanted, PluginChangeHow::Owner)
-        .await
-        .map_err(refused)?;
+    let in_place = offer.item.installed.as_deref() == Some(wanted.version.as_str());
+    if !in_place
+        || !offer
+            .program
+            .as_ref()
+            .is_some_and(|program| programs.left_behind(program))
+    {
+        let owner = PluginChangeHow::Owner;
+        plugins.market.get(id, wanted, owner).await.map_err(refused)?;
+    }
     if let Some(program) = connector_of(plugins, id)?.or(offer.program) {
         let programs = if fresh { Programs::read(api).await } else { programs };
         let order = Order {

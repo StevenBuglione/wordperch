@@ -1,5 +1,5 @@
 use serde_json::{Map, Value};
-use wordperch_harness_api::{Failure, reason, setting};
+use wordperch_harness_api::{Failure, of_the_image, reason, setting};
 use wordperch_signals::{Label, Name, Trace, Why, current};
 
 const LONGEST: usize = 40;
@@ -82,6 +82,17 @@ pub(super) fn note(failure: &Failure) {
 
 pub fn supply(trace: &Trace, detail: Option<&str>) {
     trace.otherwise(plain(detail));
+}
+
+pub fn warn_of_the_image(program: &str, detail: Option<&str>) {
+    let reason = reason(detail.unwrap_or_default());
+    if of_the_image(reason) {
+        tracing::warn!(
+            program,
+            reason,
+            "a question was refused because the AI program's image can't be used"
+        );
+    }
 }
 
 #[cfg(test)]

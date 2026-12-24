@@ -9,8 +9,10 @@ import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/access.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/api/calls.g.dart';
-import 'package:wordperch_playground/data/api/models.g.dart' show MusicItemKind;
+import 'package:wordperch_playground/data/api/models.g.dart'
+    show MusicItemKind, PluginFolderChoice;
 import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/data/marketplace.dart';
 import 'package:wordperch_playground/domain/music.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/listen_controller.dart';
@@ -74,16 +76,29 @@ Future<void> _show(String step, [Map<String, Object?> facts = const {}]) async {
 
 Future<void> _offer(Api api, Object? me) async {
   final calls = ApiCalls(api);
-  if ((await calls.getAdminMusic()).folders.isEmpty) {
-    await api.call(Operation.addAdminMusicFolder, body: {'directory': 'Sound'});
+  const files = 'wordperch-music-files';
+  if ((await calls.getAdminMusic()).sources.isEmpty) {
+    final shop = PluginShop(api);
+    final offers = (await shop.browse()).items;
+    await shop.get(offers.singleWhere((item) => item.id == files));
+    await _until(
+      () async => (await calls.getAdminMusic()).sources.isNotEmpty,
+      'music plugin',
+    );
+    await calls.addAdminPluginFolder(
+      id: files,
+      body: const PluginFolderChoice(directory: 'Sound'),
+    );
   }
   await _until(() async {
-    final folder = (await calls.getAdminMusic()).folders.single;
-    return folder.scannedAt != null && folder.waiting == 0;
-  }, 'scanned folder');
+    final folder = (await calls.getAdminPluginFolders(
+      id: files,
+    )).folders.single;
+    return folder.lookedAt != null && folder.waiting == 0;
+  }, 'folder that was read');
   await api.call(
     Operation.setAdminMusicReaders,
-    path: {'source': 'server'},
+    path: {'source': files},
     body: {
       'readers': [me],
     },
