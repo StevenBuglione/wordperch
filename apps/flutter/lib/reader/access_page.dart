@@ -6,6 +6,7 @@ import '../data/catalog.dart';
 import '../data/reader_link.dart';
 import '../data/wordperch_accounts.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'account_enrollment.dart';
 import 'components.dart';
 import 'cover_wall.dart';
@@ -364,7 +365,7 @@ class _AccessPage extends State<AccessPage> {
             TextButton.icon(
               style: secondary,
               onPressed: () => submit(passkey: true),
-              icon: const Icon(Icons.key_rounded),
+              icon: const WpGlyph(Icons.key_rounded),
               label: const Text('Use a passkey'),
             ),
           TextButton(

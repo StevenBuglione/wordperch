@@ -337,12 +337,12 @@ class _BookActions extends State<BookActions> {
           if (widget.session.reader.canAsk && !widget.session.api.isDisplay)
             privacy,
           ListTile(
-            leading: const Icon(Icons.restart_alt),
+            leading: const WpGlyph(Icons.restart_alt),
             title: Text(context.words.libraryMenuStartOver),
             onTap: busy ? null : restart,
           ),
           ListTile(
-            leading: const Icon(Icons.outlined_flag),
+            leading: const WpGlyph(Icons.outlined_flag),
             title: Text(context.words.clientReportABookIssue),
             onTap: busy ? null : report,
           ),

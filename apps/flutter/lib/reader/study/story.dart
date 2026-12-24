@@ -9,6 +9,7 @@ import '../../data/study.dart';
 import '../../domain/reading_models.dart';
 import '../../domain/text_anchor.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -461,7 +462,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                         onPressed: cursor > 0
                             ? () => audio.move(cursor - 1)
                             : null,
-                        icon: const Icon(Icons.skip_previous_rounded),
+                        icon: const WpGlyph(Icons.skip_previous_rounded),
                       ),
                     circle(
                       _playbackLabel(context.words, explain),
@@ -480,7 +481,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                         onPressed: cursor + 1 < parts.length
                             ? () => audio.move(cursor + 1)
                             : null,
-                        icon: const Icon(Icons.skip_next_rounded),
+                        icon: const WpGlyph(Icons.skip_next_rounded),
                       ),
                     action(
                       audio.rate == 1 ? '1×' : '${audio.rate}×',
