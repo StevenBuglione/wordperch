@@ -11,7 +11,10 @@ use base64::Engine as _;
 use futures_util::StreamExt as _;
 use rusqlite::Connection;
 use serde_json::{Value, json};
-use wordperch_core::utf16;
+use wordperch_core::{
+    names::{self, Filed},
+    utf16,
+};
 use wordperch_kavita_api::browse::Filter;
 use wordperch_library_api::catalog::query;
 use wordperch_library_api::catalog::sync::SyncState;
@@ -354,25 +357,30 @@ pub(super) async fn authors<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> 
         Err(failure) => return Err(library_failed(api, reader, failure.0).await),
     };
     let mut seen = HashSet::new();
-    let mut out: Vec<(String, AuthorRow)> = people
+    let mut out: Vec<(Filed, AuthorRow)> = people
         .into_iter()
         .filter_map(|p| {
             let name = utf16::trim(p.name.as_deref()?);
-            name.encode_utf16().any(utf16::unit_is_letter).then(|| AuthorRow {
+            if !name.encode_utf16().any(utf16::unit_is_letter) {
+                return None;
+            }
+            let filed = names::filed(name);
+            let author = AuthorRow {
                 id: p.id,
                 name: name.to_owned(),
+                letter: filed.letter,
                 books: None,
                 series: None,
                 cover: None,
                 read: 0,
                 status: "unread",
                 covers: None,
-            })
+            };
+            Some((filed, author))
         })
-        .filter(|a| seen.insert(a.id.clone()))
-        .map(|a| (a.name.to_lowercase(), a))
+        .filter(|(_, a)| seen.insert(a.id.clone()))
         .collect();
-    out.sort_by(|a, b| utf16::compare(&a.0, &b.0));
+    out.sort_by(|(a, _), (b, _)| a.order().cmp(&b.order()));
     Ok(out.into_iter().map(|(_, a)| a).collect())
 }
 
@@ -385,13 +393,18 @@ pub(super) async fn series<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> R
         Ok(collections) => collections,
         Err(failure) => return Err(library_failed(api, reader, failure.0).await),
     };
-    let mut out: Vec<(String, SeriesGroup)> = collections
+    let mut out: Vec<(Filed, SeriesGroup)> = collections
         .into_iter()
         .filter_map(|c| {
             let title = utf16::trim(c.title.as_deref()?);
-            (!title.is_empty()).then(|| SeriesGroup {
+            if title.is_empty() {
+                return None;
+            }
+            let filed = names::filed_title(title);
+            let series = SeriesGroup {
                 id: c.id,
                 name: title.to_owned(),
+                letter: filed.letter,
                 books: c.item_count.map(i64::from),
                 author: None,
                 cover: None,
@@ -401,11 +414,11 @@ pub(super) async fn series<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> R
                 status: "unread",
                 missing: None,
                 covers: None,
-            })
+            };
+            Some((filed, series))
         })
-        .map(|s| (s.name.to_lowercase(), s))
         .collect();
-    out.sort_by(|a, b| utf16::compare(&a.0, &b.0));
+    out.sort_by(|(a, _), (b, _)| a.order().cmp(&b.order()));
     Ok(out.into_iter().map(|(_, s)| s).collect())
 }
 

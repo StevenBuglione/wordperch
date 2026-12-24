@@ -158,6 +158,7 @@ fn catalog_results<S: Services>(
         .map(|a| AuthorRow {
             id: a.id,
             name: a.name,
+            letter: a.letter,
             books: Some(a.books),
             series: Some(a.series),
             cover: a.cover,

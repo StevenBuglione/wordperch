@@ -125,12 +125,14 @@ pub struct Series {
     pub first_year: Option<i32>,
     pub last_year: Option<i32>,
     pub first_book: Option<String>,
+    pub letter: char,
 }
 
 #[derive(Debug, Clone)]
 pub struct Author {
     pub id: String,
     pub name: String,
+    pub letter: char,
     pub books: i64,
     pub series: i64,
     pub cover: Option<String>,

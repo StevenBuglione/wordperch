@@ -102,3 +102,16 @@ fn folding_never_leaves_a_name_empty() {
     assert_eq!(fold(" !!! "), "!!!");
     assert_eq!(fold("  "), "");
 }
+
+#[test]
+fn titles_are_filed_without_their_article() {
+    let filed = |title: &str| {
+        let found = filed_title(title);
+        (found.letter, found.key)
+    };
+    assert_eq!(filed("The Harbour"), ('H', "harbour".to_owned()));
+    assert_eq!(filed("An Édition"), ('E', "edition".to_owned()));
+    assert_eq!(filed("Another"), ('A', "another".to_owned()));
+    assert_eq!(filed("A"), ('A', "a".to_owned()));
+    assert_eq!(filed("1911"), (OTHER_LETTER, "1911".to_owned()));
+}

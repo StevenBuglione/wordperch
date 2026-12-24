@@ -23,6 +23,7 @@ pub(in crate::api) struct AuthorRow {
     #[serde(serialize_with = "provider_json")]
     pub(in crate::api) id: String,
     pub(in crate::api) name: String,
+    pub(in crate::api) letter: char,
     pub(in crate::api) books: Option<i64>,
     pub(in crate::api) series: Option<i64>,
     pub(in crate::api) cover: Option<String>,
@@ -128,6 +129,7 @@ fn author_row(a: Author, read: &HashMap<String, i64>, reading: &HashSet<String>)
     AuthorRow {
         id: a.id,
         name: a.name,
+        letter: a.letter,
         books: Some(a.books),
         series: Some(a.series),
         cover: a.cover,
@@ -185,23 +187,14 @@ pub(super) async fn author_of<S: Services>(
                 let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
                 let query = Query {
                     author: Some(id.clone()),
-                    sort: "title".into(),
+                    sort: "author-page".into(),
                     limit: 1000,
                     ..Query::default()
                 };
-                let mut rows = S::LibraryCatalogQuery::view_books(&view, db, &query)?.rows;
+                let rows = S::LibraryCatalogQuery::view_books(&view, db, &query)?.rows;
                 let Some(first) = rows.first().cloned() else {
                     return Err(Error::Failure("author_not_found"));
                 };
-                rows.sort_by_cached_key(|b| {
-                    (
-                        b.series_name.is_none(),
-                        b.series_name.as_ref().map(|n| n.to_lowercase()),
-                        b.position,
-                        b.year.unwrap_or(i32::MAX),
-                        b.title.to_lowercase(),
-                    )
-                });
                 let mut books: Vec<ShelfBook> = rows
                     .iter()
                     .map(|b| shelf_book(b, &libraries, states.get(&b.id)))

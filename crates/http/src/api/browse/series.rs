@@ -58,6 +58,7 @@ pub(in crate::api) struct SeriesGroup {
     #[serde(serialize_with = "provider_json")]
     pub(in crate::api) id: String,
     pub(in crate::api) name: String,
+    pub(in crate::api) letter: char,
     pub(in crate::api) books: Option<i64>,
     pub(in crate::api) author: Option<String>,
     pub(in crate::api) cover: Option<String>,
@@ -102,6 +103,7 @@ pub(in crate::api) fn series_groups<S: Services>(
             SeriesGroup {
                 id: s.id,
                 name: s.name,
+                letter: s.letter,
                 books: Some(s.books),
                 author: s.author,
                 cover: current.map(|(book, _)| (*book).clone()).or(s.first_book),

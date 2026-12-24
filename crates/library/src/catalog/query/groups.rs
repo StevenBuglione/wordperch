@@ -3,13 +3,12 @@ use std::collections::HashMap;
 use rusqlite::Connection;
 use wordperch_library_api::catalog::query::scoped;
 
-use super::order::{Direction, Sql, order_of};
+use super::order::{Direction, ON_AN_AUTHORS_PAGE, Sql, order_of};
 use super::{
     Brief, Group, Grouping, JOINED, Key, PREFERENCE, Placed, Query, View, marks, view_condition, view_parsed,
     view_visible,
 };
 
-const ON_AN_AUTHORS_PAGE: &str = "(s.book_count <= 1), CASE WHEN s.book_count > 1 THEN s.sort_name ELSE '' END, CASE WHEN s.book_count > 1 THEN b.position ELSE 0 END, b.sort_title, b.book_id";
 const IN_A_SERIES: &str = "(b.number IS NULL), b.number, b.position, b.book_id";
 
 pub fn view_groups(
@@ -28,9 +27,14 @@ pub fn view_groups(
             ),
             "w.person_id",
             "w.connection_id",
-            ON_AN_AUTHORS_PAGE,
+            ON_AN_AUTHORS_PAGE.join(", "),
         ),
-        Grouping::Series => (JOINED.to_owned(), "b.upstream_series", "b.connection_id", IN_A_SERIES),
+        Grouping::Series => (
+            JOINED.to_owned(),
+            "b.upstream_series",
+            "b.connection_id",
+            IN_A_SERIES.to_owned(),
+        ),
     };
     let expected = if by == Grouping::Series {
         "s.total_count"

@@ -2,6 +2,13 @@ use rusqlite::types::{Value, ValueRef};
 use wordperch_library_api::catalog::query::Key;
 
 pub(super) const COPY: &str = "b.copy_id";
+pub(super) const ON_AN_AUTHORS_PAGE: [&str; 5] = [
+    "(s.book_count <= 1)",
+    "CASE WHEN s.book_count > 1 THEN s.sort_name ELSE '' END",
+    "CASE WHEN s.book_count > 1 THEN b.position ELSE 0 END",
+    "b.sort_title",
+    "b.book_id",
+];
 const PLACE: &str = "b.position";
 const NOW_AT: &str = "COALESCE((SELECT l.position FROM catalog_book l WHERE l.copy_id=? AND l.connection_id=b.connection_id AND l.upstream_series=b.upstream_series), ?-1)";
 
@@ -131,6 +138,11 @@ pub(super) fn order_of(sort: &str, rank: Option<Part>, collection: Option<&str>)
             part("b.connection_id"),
             part("b.upstream_series"),
         ],
+        "author-page" => [
+            ON_AN_AUTHORS_PAGE.map(part).to_vec(),
+            vec![part("b.connection_id")],
+        ]
+        .concat(),
         "shelf" => vec![
             Part {
                 sql: "COALESCE((SELECT k.position FROM reader_shelf_book k WHERE k.shelf_id=? AND k.book_id=b.book_id), 2147483647)".into(),

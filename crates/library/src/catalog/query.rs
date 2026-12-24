@@ -11,14 +11,17 @@ use std::collections::HashMap;
 use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, Row};
-use wordperch_core::utf16;
+use wordperch_core::{
+    names::{self, Filed},
+    utf16,
+};
 
 use super::text;
 pub use groups::{view_briefs, view_groups, view_ids};
 pub use lookup::{book, book_by_copy, series_of, writers_of};
 use order::{COPY, Direction, Part, Sql, key_read, order_of};
 pub use rules::rule_condition;
-pub use terms::{fts_query, search_terms, surname_key};
+pub use terms::{fts_query, search_terms};
 pub use totals::{keep_series_total, series_total};
 pub use visible::{view_allows, view_borrows, view_permits, view_shown, view_visible, view_visible_books};
 pub use wordperch_library_api::catalog::query::{
@@ -312,14 +315,15 @@ pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusql
     } else {
         ""
     };
-    let sql = format ! ("SELECT s.upstream_id, s.name, count(*), min(b.release_year), max(b.release_year), s.added_at, s.first_book, s.author, s.connection_id
+    let sql = format ! ("SELECT s.upstream_id, s.name, count(*), min(b.release_year), max(b.release_year), s.added_at, s.first_book, s.author, s.connection_id, s.sort_name
             FROM catalog_series s JOIN catalog_book b ON b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id
             WHERE s.book_count > 1 AND {}
             {filter}
-            GROUP BY s.connection_id, s.upstream_id ORDER BY s.sort_name, s.connection_id" , view_visible(this)) ;
+            GROUP BY s.connection_id, s.upstream_id ORDER BY s.connection_id" , view_visible(this)) ;
     let mut statement = db.prepare_cached(&sql)?;
     let read = |r: &Row<'_>| {
-        Ok(Series {
+        let filed = names::filed_as(names::fold(r.get_ref(9)?.as_str()?));
+        let series = Series {
             id: scoped(&r.get::<_, String>(8)?, &r.get::<_, String>(0)?),
             name: r.get(1)?,
             books: r.get(2)?,
@@ -327,12 +331,16 @@ pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusql
             first_year: r.get(3)?,
             last_year: r.get(4)?,
             first_book: r.get(6)?,
-        })
+            letter: filed.letter,
+        };
+        Ok((filed, series))
     };
-    match matched {
-        Some(m) => statement.query_map([m], read)?.collect(),
-        None => statement.query_map([], read)?.collect(),
-    }
+    let mut found: Vec<(Filed, Series)> = match matched {
+        Some(m) => statement.query_map([m], read)?.collect::<rusqlite::Result<_>>()?,
+        None => statement.query_map([], read)?.collect::<rusqlite::Result<_>>()?,
+    };
+    found.sort_by(|(a, _), (b, _)| a.order().cmp(&b.order()));
+    Ok(found.into_iter().map(|(_, series)| series).collect())
 }
 
 pub fn view_authors(this: &View, db: &Connection) -> rusqlite::Result<Vec<Author>> {
@@ -365,20 +373,24 @@ pub(super) fn view_authors_of(
         .unwrap_or_default()
         .iter()
         .flat_map(|(from, person)| [from, person]);
-    let mut authors: Vec<Author> = db
+    let mut authors: Vec<(Filed, Author)> = db
         .prepare_cached(&sql)?
         .query_map(rusqlite::params_from_iter(args), |r| {
-            Ok(Author {
-                id: scoped(&r.get::<_, String>(5)?, &r.get::<_, String>(0)?),
-                name: r.get(1)?,
+            let name: String = r.get(1)?;
+            let filed = names::filed(&name);
+            let author = Author {
+                id: scoped(r.get_ref(5)?.as_str()?, r.get_ref(0)?.as_str()?),
+                letter: filed.letter,
+                name,
                 books: r.get(2)?,
                 series: r.get(3)?,
                 cover: r.get(4)?,
-            })
+            };
+            Ok((filed, author))
         })?
         .collect::<rusqlite::Result<_>>()?;
-    authors.sort_by_cached_key(|a| (surname_key(&a.name), a.name.to_lowercase()));
-    Ok(authors)
+    authors.sort_by(|(a, one), (b, other)| (a.order(), &one.name).cmp(&(b.order(), &other.name)));
+    Ok(authors.into_iter().map(|(_, author)| author).collect())
 }
 
 #[cfg(test)]

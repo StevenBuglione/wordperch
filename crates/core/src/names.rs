@@ -167,6 +167,15 @@ pub fn filed_as(key: String) -> Filed {
     Filed { key, letter }
 }
 
+pub fn filed_title(title: &str) -> Filed {
+    let folded = fold(title);
+    let bare = ["the ", "an ", "a "]
+        .iter()
+        .find_map(|article| folded.strip_prefix(article))
+        .map(str::to_owned);
+    filed_as(bare.unwrap_or(folded))
+}
+
 pub fn letter_of(key: &str) -> char {
     key.chars()
         .next()
