@@ -105,6 +105,13 @@ impl Work {
         }
     }
 
+    fn tried(&self) -> Option<(String, i64)> {
+        match self {
+            Self::Trial(trying) => Some((trying.page.id.clone(), trying.page.revision)),
+            Self::Tidy(_) | Self::Whole(_) => None,
+        }
+    }
+
     const fn form(&self) -> &'static str {
         match self {
             Self::Tidy(_) => "tidied_notes",
@@ -236,6 +243,7 @@ pub(super) async fn filed<S: Services>(
         tracing::info!(count, codes, "Some of the model's notes were left out");
     }
     let (user, run) = (reader.to_owned(), run.cloned());
+    let tried = work.tried();
     let done = api
         .db(move |store| {
             store.write(|tx| {
@@ -261,7 +269,10 @@ pub(super) async fn filed<S: Services>(
             api.pages_changed(reader, Some(&applied.change.id), pages.collect());
             Ok(())
         }
-        Tidied::Shown => Ok(()),
+        Tidied::Shown => {
+            api.pages_changed(reader, None, tried.into_iter().collect());
+            Ok(())
+        }
         Tidied::Refused(code) => Err(shown(code)),
     }
 }
