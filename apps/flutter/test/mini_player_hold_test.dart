@@ -106,13 +106,19 @@ void main() {
   );
 
   testWidgets(
-    'letting go outside closes the card',
+    'letting go outside leaves the card open until a tap',
     (tester) => parked(tester, (tour) async {
       final finger = await hold(tour);
+      await finger.moveTo(tester.getCenter(find.text('Contents')));
+      await tester.pump();
       await finger.moveTo(const Offset(200, 860));
       await finger.up();
       await tour.settle(6);
+      expect(card, findsOneWidget);
+      await tester.tapAt(const Offset(200, 120));
+      await tour.settle(6);
       expect(card, findsNothing);
+      expect(find.byType(ContentsSheet), findsNothing);
       expect(find.byType(ReadingPage), findsNothing);
     }),
   );
