@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
+import '../../domain/note_markup.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/cover_lift.dart';
@@ -322,7 +323,8 @@ class NoteMatch extends StatelessWidget {
     final tv = displayOf(context).couch, w = context.words;
     final quote = note['quote'] as String?,
         words = noteWords(note['body'] as String? ?? '');
-    final body = withoutGaps(words.front), answer = withoutGaps(words.back);
+    final body = previewed(withoutGaps(words.front)),
+        answer = previewed(withoutGaps(words.back));
     final chapter = note['chapter']?.toString() ?? '';
     final label = switch (note['kind']) {
       'highlight' => w.librarySearchYourHighlight,
