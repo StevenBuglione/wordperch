@@ -118,12 +118,18 @@ fn status(out: &mut dyn Write, status: &Status) -> io::Result<()> {
 
 fn updates(out: &mut dyn Write, updates: &Updates) -> io::Result<()> {
     let Some(folder) = &updates.folder else {
-        writeln!(out, "New versions come from a file you name. To update from the app, choose a folder:")?;
+        writeln!(
+            out,
+            "New versions come from a file you name. To update from the app, choose a folder:"
+        )?;
         return writeln!(out, "  wordperch updates --from <folder>");
     };
     writeln!(out, "New versions come from {folder}.")?;
     let Some(newer) = &updates.newer else {
-        return writeln!(out, "There is no newer one there that is signed with a key this installation trusts.");
+        return writeln!(
+            out,
+            "There is no newer one there that is signed with a key this installation trusts."
+        );
     };
     writeln!(out, "{} is there. An admin can update in the app.", newer.words())?;
     for line in &updates.whats_new {

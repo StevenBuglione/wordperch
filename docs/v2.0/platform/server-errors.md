@@ -34,6 +34,13 @@ The command, the server's admin pages and this page take their problems from one
 | `server_not_ready` | The server started but didn't become ready. WordPerch can look for the reason. | `wordperch doctor` | Yes | No | 7 |
 | `server_down` | Neither version became ready. Your data and its backups are complete. | `wordperch doctor` | Yes | Yes | 7 |
 | `update_backup_failed` | Your data couldn't be backed up, so nothing was switched. The version before is running. |  | Yes | No | 6 |
+| `version_changed` | A newer version is there, or this one is gone from the place new versions come from. Look at Updates again. | `wordperch updates` | Yes | No | 4 |
+| `version_set_aside` | It didn't work here before, or someone went back from it. An admin can still start it by hand. | `wordperch updates` | No | Yes | 4 |
+| `updates_elsewhere` | This server can't replace itself. Update it the way it was installed. |  | No | Yes | 4 |
+| `manager_unavailable` | The part of WordPerch that replaces the server didn't answer. | `wordperch doctor --fix` | Yes | No | 7 |
+| `request_refused` | A server can only ask for a version by its name. It can't pass a file, an address or a command. |  | No | No | 4 |
+| `source_refused` | Name a folder on this computer that holds WordPerch bundles and is apart from WordPerch's own. | `wordperch updates --from <folder>` | No | No | 4 |
+| `update_failed` | The version before is running, and everyone's books and notes are safe. Open Updates to see why. WordPerch doesn't try that version again by itself. | `wordperch status` | Yes | Yes | 6 |
 | `setting_refused` | Each line of settings.env is a WORDPERCH_ setting, an equals sign and its value. WordPerch sets its own folders and port. Correct the line, then start the server. | `wordperch start` | No | No | 7 |
 | `change_unfinished` | An install, update or rollback stopped before its end, for example because the power went out. WordPerch can finish or undo it. | `wordperch doctor --fix` | Yes | No | 5 |
 | `program_damaged` | Files of the installed version are missing or changed. Your books and data are apart from them, and installing the same bundle again keeps them. | `wordperch uninstall && tar -xf <bundle> wordperch && ./wordperch install --file <bundle>` | No | No | 4 |

@@ -9,8 +9,8 @@ use wordperch_address_api::WANTED_FILE;
 use wordperch_updates_api::REQUEST_FILE;
 
 use crate::{
-    ADDRESS_PROGRAM, ADDRESS_SERVICE, ADDRESS_WATCH, Host, Installer, Outside, Place, REQUEST_SERVICE,
-    REQUEST_WATCH, SERVICE, UPDATER, failed,
+    ADDRESS_PROGRAM, ADDRESS_SERVICE, ADDRESS_WATCH, Host, Installer, Outside, Place, REQUEST_SERVICE, REQUEST_WATCH,
+    SERVICE, UPDATER, failed,
 };
 
 const MARK: &str = "# Made by WordPerch for ";

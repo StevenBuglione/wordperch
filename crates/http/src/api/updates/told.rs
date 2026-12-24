@@ -59,7 +59,10 @@ fn a_server_that_can_shows_only_what_its_manager_offers() {
     let newer = shown(&upkeep(), Some(known()), managed(offer(false), true));
     assert_eq!((newer.latest.as_deref(), newer.newer), (Some("1.2.0"), true));
     assert_eq!(newer.whats_new, ["Words are found faster."]);
-    assert_eq!((newer.automatic, newer.install), (Some(true), t::ServerInstall::Managed));
+    assert_eq!(
+        (newer.automatic, newer.install),
+        (Some(true), t::ServerInstall::Managed)
+    );
     let none = shown(&upkeep(), Some(known()), managed(None, false));
     assert_eq!((none.latest.as_deref(), none.newer), (Some("1.0.0"), false));
     assert_eq!(none.whats_new, ["This one is quiet."]);

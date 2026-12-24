@@ -178,7 +178,9 @@ async fn a_reader_an_old_session_a_key_and_another_site_start_nothing() {
         .execute("UPDATE admin_session SET expiry=?", [now() - 1])
         .unwrap();
     for (method, path) in PATHS {
-        let reply = house.call(method, path, &house.owner, json!({"version": "1.2.0"})).await;
+        let reply = house
+            .call(method, path, &house.owner, json!({"version": "1.2.0"}))
+            .await;
         assert_eq!(reply.status, 403, "{path}");
     }
     assert_eq!(managed.left(), None);

@@ -159,7 +159,9 @@ fn stored<S: Services>(config: &ApiConfig, db: &rusqlite::Connection, now: i64) 
             .map(|(used, total)| used.saturating_mul(100) / total)
             .max(),
         newer: super::updates::worth_telling(&config.upkeep, S::Jobs::release(db)?.as_ref(), &updates),
-        went_wrong: updates.failed_by_itself().map(|change| (change.version.clone(), change.at)),
+        went_wrong: updates
+            .failed_by_itself()
+            .map(|change| (change.version.clone(), change.at)),
         ..Facts::default()
     })
 }

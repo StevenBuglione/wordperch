@@ -3,11 +3,11 @@ impl () : Watch
 impl ()::fn told (& self , _ : & Progress)
 macro manager_contract
 pub use agent :: { Agent , AgentAccess , Call , Connect , Forgotten , ServerReply } ;
-pub use answer :: { Answer , Asked , Change , Connection , KeptWrites , Note , Operation , Outcome , Release , Result as Answered , Service , Status , schema , } ;
+pub use answer :: { Answer , Asked , Change , Connection , KeptWrites , Note , Operation , Outcome , Release , Result as Answered , Service , Status , Updates , schema , } ;
 pub use checkup :: { Before , Check , Checkup , Condition , Entry , Finding , Logs , More } ;
 pub use code :: { Code , Exit , catalogue } ;
 pub use problem :: { Details , Problem } ;
-pub use request :: { Bundle , Install , Removal , Start , Trust } ;
+pub use request :: { Bundle , Install , Removal , Source , Start , Trust } ;
 pub use setup :: { Books , BooksAnswer , BooksFound , Guide , LibraryState , Need , Part , PartFound , PartState , Setup , SetupFacts , SetupFile , SetupState , Shelves , Tailscale , } ;
 pub use step :: { Kind , Progress , Step } ;
 trait Manager
@@ -22,5 +22,6 @@ trait Manager::fn status (& self) -> Result < Status , Problem >
 trait Manager::fn stop (& self , dry_run : bool) -> Result < Change , Problem >
 trait Manager::fn uninstall (& self , removal : & Removal) -> Result < Change , Problem >
 trait Manager::fn update (& self , bundle : & Bundle , watch : & dyn Watch) -> Result < Change , Problem >
+trait Manager::fn updates (& self , choose : Option < & Source >) -> Result < Updates , Problem >
 trait Watch
 trait Watch::fn told (& self , progress : & Progress)

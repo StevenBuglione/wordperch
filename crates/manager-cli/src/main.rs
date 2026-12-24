@@ -18,7 +18,8 @@ use clap::error::ErrorKind;
 use wordperch_manager::bundle::{self, Contents, Database};
 use wordperch_manager::{Installer, Outside, Place, System, host};
 use wordperch_manager_api::{
-    Answer, Answered, Bundle, Code, Exit, Install, Manager as _, Problem, Removal, Source as Origin, Start, Trust, schema,
+    Answer, Answered, Bundle, Code, Exit, Install, Manager as _, Problem, Removal, Source as Origin, Start, Trust,
+    schema,
 };
 
 use crate::args::{Command, Line, Source, Work};
@@ -139,9 +140,10 @@ fn run(line: Line) -> Result<Said, Problem> {
         Command::Update { source } => changed(manager()?.update(&asked(source), &teller)?),
         Command::Rollback { plan } => changed(manager()?.rollback(plan.dry_run, &teller)?),
         Command::Updates { from, by_hand } => {
-            let folder = from.map(std::path::absolute).transpose().map_err(|error| {
-                Problem::new(Code::SourceRefused, format!("That folder can't be named: {error}."))
-            })?;
+            let folder = from
+                .map(std::path::absolute)
+                .transpose()
+                .map_err(|error| Problem::new(Code::SourceRefused, format!("That folder can't be named: {error}.")))?;
             let chosen = folder.map(Origin::Folder).or(by_hand.then_some(Origin::ByHand));
             Said::Answer(Box::new(Answered::Updates(manager()?.updates(chosen.as_ref())?)))
         }
@@ -281,8 +283,15 @@ fn build(work: &Work) -> io::Result<()> {
             whats_new,
             output,
         } => {
-            let news = whats_new.as_ref().map_or_else(|| Ok(String::new()), std::fs::read_to_string)?;
-            let news: Vec<String> = news.lines().map(str::trim).filter(|line| !line.is_empty()).map(str::to_owned).collect();
+            let news = whats_new
+                .as_ref()
+                .map_or_else(|| Ok(String::new()), std::fs::read_to_string)?;
+            let news: Vec<String> = news
+                .lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(str::to_owned)
+                .collect();
             let versions: Vec<u64> = bundle::database_versions();
             let (Some(oldest), Some(newest)) = (versions.first(), versions.last()) else {
                 return Err(io::Error::other("there are no migrations"));

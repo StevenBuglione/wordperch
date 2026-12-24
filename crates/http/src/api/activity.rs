@@ -71,7 +71,10 @@ impl Activity {
         }
         let in_use = self.begin(true);
         let (mut parts, body) = reply.into_parts();
-        if let (Some(size), false) = (body.size_hint().exact(), parts.headers.contains_key(header::CONTENT_LENGTH)) {
+        if let (Some(size), false) = (
+            body.size_hint().exact(),
+            parts.headers.contains_key(header::CONTENT_LENGTH),
+        ) {
             parts.headers.insert(header::CONTENT_LENGTH, size.into());
         }
         let held = body.map_frame(move |frame| {
@@ -89,7 +92,10 @@ mod tests {
     use super::*;
 
     fn reply(kind: &str, body: Body) -> Response {
-        Response::builder().header(header::CONTENT_TYPE, kind).body(body).unwrap()
+        Response::builder()
+            .header(header::CONTENT_TYPE, kind)
+            .body(body)
+            .unwrap()
     }
 
     fn music() -> Body {

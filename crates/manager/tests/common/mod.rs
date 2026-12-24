@@ -17,8 +17,8 @@ use serde::{Deserialize, Serialize};
 use wordperch_address_api::program::{Said, Told};
 use wordperch_address_api::{KEPT_FILE, Kept};
 use wordperch_manager::{
-    ADDRESS_SERVICE, ADDRESS_WATCH, Expected, Host, Installer, Outside, Place, REQUEST_SERVICE, REQUEST_WATCH, Reach, Run, SERVICE,
-    UPDATER,
+    ADDRESS_SERVICE, ADDRESS_WATCH, Expected, Host, Installer, Outside, Place, REQUEST_SERVICE, REQUEST_WATCH, Reach,
+    Run, SERVICE, UPDATER,
 };
 use wordperch_manager_api::{Bundle, Check, Code, Finding, LibraryState, Problem, Service, Step, Trust};
 use wordperch_store::snapshot::{self, Sources};

@@ -198,10 +198,18 @@ impl<H: Host> Installer<H> {
         found
             .address(self.place.root(), &self.place.address())
             .map_err(|error| failed("look at what to delete", &error))?;
-        let left = [REQUEST_FILE, STATE_FILE, AUTOMATIC_FILE].into_iter().map(PathBuf::from);
-        let half = ["request.new", "automatic.new", "state.json.next"].into_iter().map(PathBuf::from);
+        let left = [REQUEST_FILE, STATE_FILE, AUTOMATIC_FILE]
+            .into_iter()
+            .map(PathBuf::from);
+        let half = ["request.new", "automatic.new", "state.json.next"]
+            .into_iter()
+            .map(PathBuf::from);
         found
-            .tree(self.place.root(), &self.place.updates(), Some(&left.chain(half).collect()))
+            .tree(
+                self.place.root(),
+                &self.place.updates(),
+                Some(&left.chain(half).collect()),
+            )
             .map_err(|error| failed("look at what to delete", &error))?;
         found
             .file(&self.place.settings())

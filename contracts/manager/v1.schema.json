@@ -84,6 +84,9 @@
           "$ref": "#/$defs/Logs"
         },
         {
+          "$ref": "#/$defs/Updates"
+        },
+        {
           "$ref": "#/$defs/Change"
         }
       ]
@@ -352,6 +355,13 @@
         "server_not_ready",
         "server_down",
         "update_backup_failed",
+        "version_changed",
+        "version_set_aside",
+        "updates_elsewhere",
+        "manager_unavailable",
+        "request_refused",
+        "source_refused",
+        "update_failed",
         "setting_refused",
         "change_unfinished",
         "program_damaged",
@@ -1054,6 +1064,39 @@
         "at",
         "message",
         "name"
+      ]
+    },
+    "Updates": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The folder new versions come from. Null while someone updates by hand, from a file."
+        },
+        "newer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The newest signed version there that this server can move to."
+        },
+        "whatsNew": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What that version brings, from its own release notes."
+        }
+      },
+      "required": [
+        "whatsNew"
       ]
     },
     "Change": {

@@ -210,7 +210,10 @@ pub(super) fn problem(found: &Finding) -> Problem {
         AlertKind::ApprovalWaiting => (Code::ApprovalWaiting, format!("{name} is waiting for your approval")),
         AlertKind::PluginFailed => (Code::PluginFailed, format!("{name} doesn't work")),
         AlertKind::ServerUpdate => (Code::ServerUpdate, format!("WordPerch {name} is available")),
-        AlertKind::UpdateFailed => (Code::UpdateFailed, format!("The update to WordPerch {name} didn't work")),
+        AlertKind::UpdateFailed => (
+            Code::UpdateFailed,
+            format!("The update to WordPerch {name} didn't work"),
+        ),
         AlertKind::AddressTrouble => (
             Code::parse(name).unwrap_or(Code::AddressMakerStopped),
             "The server can't be reached away from home".to_owned(),

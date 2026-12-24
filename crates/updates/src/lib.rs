@@ -232,7 +232,11 @@ mod tests {
     fn a_request_left_before_a_restart_is_still_shown() {
         let (folder, updates) = server();
         updates.update("0.2.0", true).unwrap();
-        let again = Updates::open(Some(folder.path().to_owned())).view().state.change.unwrap();
+        let again = Updates::open(Some(folder.path().to_owned()))
+            .view()
+            .state
+            .change
+            .unwrap();
         assert_eq!(
             (again.version.as_str(), again.automatic, again.phase),
             ("0.2.0", true, Phase::Asked)

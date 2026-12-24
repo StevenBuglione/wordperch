@@ -14,7 +14,10 @@ use crate::update::Named;
 use crate::{Host, Installer, REQUEST_WATCH, failed};
 
 pub(crate) fn version_changed() -> Problem {
-    Problem::new(Code::VersionChanged, "That isn't the version WordPerch can move to now.")
+    Problem::new(
+        Code::VersionChanged,
+        "That isn't the version WordPerch can move to now.",
+    )
 }
 
 fn refused(why: &str) -> Problem {

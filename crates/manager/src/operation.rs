@@ -124,8 +124,7 @@ impl<H: Host> Installer<H> {
     }
 
     pub(crate) fn note_down(&self, operation: &Operation) -> Result<(), Problem> {
-        write_record(&self.place.operation(), operation)
-            .map_err(|error| failed("write down its progress", &error))?;
+        write_record(&self.place.operation(), operation).map_err(|error| failed("write down its progress", &error))?;
         self.tell_change(operation);
         Ok(())
     }

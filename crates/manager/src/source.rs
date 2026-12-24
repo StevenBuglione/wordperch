@@ -65,9 +65,7 @@ impl<H: Host> Installer<H> {
         let record = self.installed()?;
         let newest = self.newest(&record)?;
         Ok(Updates {
-            folder: record
-                .source
-                .map(|Source::Folder(folder)| folder.display().to_string()),
+            folder: record.source.map(|Source::Folder(folder)| folder.display().to_string()),
             newer: newest.as_ref().map(|offered| offered.manifest.release(false)),
             whats_new: newest.map(|offered| offered.manifest.whats_new).unwrap_or_default(),
         })

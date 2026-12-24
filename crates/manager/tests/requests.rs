@@ -96,7 +96,10 @@ fn a_request_that_is_a_link_or_sits_behind_one_is_refused() {
     symlink(elsewhere.join("request.json"), home.request()).unwrap();
     let problem = home.manager().answer_request().unwrap_err();
     assert_eq!(problem.code, Code::RequestRefused);
-    assert!(fs::symlink_metadata(home.request()).is_err(), "only the link is removed");
+    assert!(
+        fs::symlink_metadata(home.request()).is_err(),
+        "only the link is removed"
+    );
     assert!(elsewhere.join("request.json").exists());
 
     let updates = home.root().join("updates");
@@ -157,8 +160,16 @@ fn without_a_chosen_folder_nothing_can_be_asked_for() {
     assert_eq!((told.source, told.offer), (false, None));
     let problem = home.asks(Asks::Update, Some(&newer), false).unwrap_err();
     assert_eq!(problem.code, Code::VersionChanged);
-    for folder in [home.root(), home.root().join("data"), home.path(""), home.path("missing")] {
-        let problem = home.manager().updates(Some(&Source::Folder(folder.clone()))).unwrap_err();
+    for folder in [
+        home.root(),
+        home.root().join("data"),
+        home.path(""),
+        home.path("missing"),
+    ] {
+        let problem = home
+            .manager()
+            .updates(Some(&Source::Folder(folder.clone())))
+            .unwrap_err();
         assert_eq!(problem.code, Code::SourceRefused, "{}", folder.display());
     }
 }
@@ -243,7 +254,10 @@ fn uninstalling_takes_the_requests_folder_and_refuses_what_it_does_not_know() {
     fs::remove_file(&mine).unwrap();
     home.manager().uninstall(&removal).unwrap();
     assert!(!home.root().exists());
-    assert!(home.shelf().join("signed-2.tar").exists(), "the folder of new versions isn't WordPerch's");
+    assert!(
+        home.shelf().join("signed-2.tar").exists(),
+        "the folder of new versions isn't WordPerch's"
+    );
 }
 
 #[test]

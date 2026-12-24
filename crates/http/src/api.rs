@@ -99,10 +99,10 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
 use table::{admits, segment};
 use wordperch_address_api::Addresses as _;
-use wordperch_updates_api::Updates as _;
 use wordperch_intelligence_api::tasks::store::Tasks as _;
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_store::Store;
+use wordperch_updates_api::Updates as _;
 
 #[derive(Debug)]
 pub struct ApiConfig {
