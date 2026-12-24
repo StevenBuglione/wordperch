@@ -9,6 +9,8 @@ The web reader opens with the WordPerch bird and its golden book while the app l
 
 The app and the scene share one graphics chip. The scene never has more than two unfinished frames waiting there, and its clock stops while it waits, so it goes on from where it was.
 
+One wait remains. When the app first uses its own drawing surface, the browser's graphics process can wait in the driver, and nothing on the page moves until it is back. On a busy computer with an NVIDIA card that took up to about 200 ms. On a quiet laptop with an Intel card the longest standstill was 17 ms in 24 return visits. A first visit in a browser that has just started is the exception there: Home's first picture takes 117 to 133 ms, just as the opening ends, whichever scene played. Flutter's loader caused a second wait by dropping its test canvas; [flutter_bootstrap.js](../../../apps/flutter/web_reader/flutter_bootstrap.js) keeps that canvas.
+
 The page's own picture is used alone:
 
 - when the browser can't draw WebGL in a worker or the scene's script fails
@@ -27,7 +29,15 @@ One engine draws them all ([opening/engine.js](../../../apps/flutter/web_reader/
 
 Every scene lasts 1.5 seconds and ends in the pose, light and place of the sign-in page. The order follows the rule of the sign-in page ([opening_order.dart](../../../apps/flutter/lib/domain/opening_order.dart)): never the same scene twice in a row, and all of them before one returns. The browser keeps the order under `wordperch.openings`. Without storage the choice is random.
 
-To add a scene, write its file, add its name to `SCENES` in `tool/openings.py` and compare its last frame with the sign-in page.
+There are nine, one for each opening of the sign-in page. Coming home, Words take flight and Constellation came first, then Murmuration, One line, Bird of paper, Pop-up book, Peekaboo and First light.
+
+A scene can bring three things of its own:
+
+- `inks` adds shading that only this scene needs, so the others don't compile it
+- `art` draws a sheet of cut-outs once, when the scene is made
+- `stage.hidden` draws behind the book: nothing shows below the pages
+
+To add a scene, write its file and compare its last frame with the sign-in page. Add its name to `SCENES` in `tool/openings.py` once it meets the limits: at most 60 KB compressed and never standing still for more than 100 ms, on a first and a return visit.
 
 ## Handing over to the app
 

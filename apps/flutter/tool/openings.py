@@ -5,7 +5,7 @@ import shutil
 import sys
 
 # The first is the first a new reader sees.
-SCENES = ("land", "words", "stars")
+SCENES = ("land", "words", "stars", "flock", "line", "paper", "popup", "peek", "light")
 PARTS = ("letters.js", "engine.js", "scenes/{}.js", "run.js")
 
 

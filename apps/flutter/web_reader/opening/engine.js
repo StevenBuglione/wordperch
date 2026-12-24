@@ -26,17 +26,19 @@ const NIGHT = {
   hot: 0xffffff, hotHalo: 0xffe2a0, star: 0xffecc4, warm: 0xffb84a, lid: 0xfbfafb, wing: [0xc4c4cc, 0xffffff],
   farWing: [0x77767f, 0xb4b3bb], bird: [[0, '#f7f6f7'], [.34, '#fff'], [.56, '#e7e6e8'], [.73, '#f0eff0'], [.93, '#d9d8db'], [1, '#f8f7f7']],
   glowShare: .34, flashShare: .5, rayShare: .95, moteShare: .85,
+  gull: 0xfff6e2, tip: 0xffe2a0, gold: 0xffd36b, goldEnd: 0xfff6dc, sun: [0xfff3c4, 0xffc95c, 0xe08a2c], paper: [0xbdbcc4, 0xffffff],
 };
 const DAY = {
   dark: false, glow: 0xffc454, heart: 0xffb838, flash: 0xffd278, ray: 0xffb232, letter: 0xa86a12, halo: 0,
   hot: 0x1c1c1e, hotHalo: 0, star: 0xb07016, warm: 0xffc04a, lid: 0x1f1f22, wing: [0x1c1c1e, 0x4a4a52],
   farWing: [0x5a5a62, 0x86868e], bird: [[0, '#2b2b30'], [.45, '#1c1c1e'], [1, '#121214']],
   glowShare: .5, flashShare: .4, rayShare: .6, moteShare: 1,
+  gull: 0x26262a, tip: 0xffba3c, gold: 0xcf8a30, goldEnd: 0xa86a12, sun: [0xfff0bd, 0xffcb60, 0xf2a33a], paper: [0x5a5a62, 0x1c1c1e],
 };
 for (const palette of [NIGHT, DAY]) {
   for (const [name, value] of Object.entries(palette)) {
     if (typeof value === 'number' && value > 1) palette[name] = rgb(value);
-    if (name === 'wing' || name === 'farWing') palette[name] = value.map(rgb);
+    if (typeof value[0] === 'number') palette[name] = value.map(rgb);
   }
 }
 
@@ -64,10 +66,19 @@ void main() {
   gl_Position = vec4((p * view.x + view.yz) / size * vec2(2, -2) + vec2(-1, 1), 0, 1);
   at = q; tint = c; kind = d;
 }`;
-const SPRITE_FRAGMENT = `#version 300 es
+// A scene can add shading of its own under these numbers, in `inks`.
+const TRIANGLE = 8, ART = 9, SUN = 10, GULL = 11, NIB = 12;
+// A bird far away: two wings and hardly a body. kind.y is the beat, from -1 to 1.
+const GULL_INK = `else if (which == ${GULL}) {
+    float w = abs(p.x), line = -kind.y * .55 * w * (1.3 - .3 * w) - .22 * sin(w * 3.1) * (1. - .5 * abs(kind.y)) + .1;
+    float edge = .035 + .16 * (1. - w) * sqrt(max(0., 1. - w)) + .1 * exp(-w * w * 60.) - abs(p.y - line);
+    ink = vec4(tint.rgb, 1.) * clamp(edge / max(fwidth(edge), 1e-4) + .5, 0., 1.) * step(w, .99) * shown;
+  }`;
+const spriteFragment = inks => `#version 300 es
 precision highp float;
 in vec2 at; flat in vec4 tint, kind;
-uniform sampler2D letters, skin, rays;
+uniform sampler2D letters, skin, rays, art;
+uniform vec3 view; uniform vec2 size; uniform float edge[17], behind;
 uniform vec3 halo, hot, hotHalo, warm, wing0, wing1;
 uniform float dark, glints, aura;
 out vec4 ink;
@@ -122,7 +133,7 @@ void main() {
     float light = texture(rays, vec2(t * .5 + .5, 1. - s)).r * shown;
     light = max(0., light + noise() / 255. * step(.002, light));
     ink = vec4(tint.rgb * light, light * (1. - dark));
-  } else {
+  } ${inks} else {
     vec2 uv = vec2(t * .5 + .5, s);
     vec4 plain = texture(skin, uv);
     // Seen from the book: how far the light has climbed, how close it is and which edges face it.
@@ -138,7 +149,29 @@ void main() {
     ink = vec4(lit, plain.a) * shown * (kind.w > .5 ? climb : 1.);
     if (kind.w > .5) ink.rgb += hotHalo * front * plain.a * .5 * shown;
   }
+  if (behind > .5) {
+    // Behind the book: nothing shows below its pages.
+    vec2 place = (vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) - view.yz) / view.x;
+    float along = min(abs(place.x - ${HALF}) / ${360 * LOGO}, .999) * 16.;
+    ink *= clamp((mix(edge[int(along)], edge[int(along) + 1], fract(along)) - place.y) * view.x + .5, 0., 1.);
+  }
 }`;
+// Where the book hides what is behind it: a line inside the thickness of its pages, from the spine outwards.
+const EDGE = (() => {
+  const across = ([x0, y0, x1, y1, x2, y2, x3, y3], far) => {
+    let low = 0, high = 1;
+    const at = (a, b, c, d, u) => { const w = 1 - u; return w * w * w * a + 3 * w * w * u * b + 3 * w * u * u * c + u * u * u * d; };
+    for (let i = 0; i < 24; i++) {
+      const half = (low + high) / 2;
+      if (Math.abs(at(x0, x1, x2, x3, half) - 516) < far) low = half; else high = half;
+    }
+    return at(y0, y1, y2, y3, low);
+  };
+  return Array.from({ length: 17 }, (_, i) => {
+    const [far, near] = [0, 1].map(n => (n ? min : max)(...['left', 'right'].map(side => across(PAGES[side][n], i * 22.5))));
+    return PERCH + (far * .65 + near * .35 - 774) * LOGO;
+  });
+})();
 const PAGE_VERTEX = `#version 300 es
 in vec2 p; in vec4 e; in float f;
 uniform vec3 view; uniform vec2 size;
@@ -171,7 +204,7 @@ class Stage {
     this.leaves = new Float32Array(16 * 46 * 7);
     this.count = this.leaf = 0;
     this.ready = new Set();
-    this.sprite = this.program(SPRITE_VERTEX, SPRITE_FRAGMENT, ['q', 'a', 'b', 'c', 'd']);
+    this.sprite = this.program(SPRITE_VERTEX, spriteFragment(SCENE.inks || ''), ['q', 'a', 'b', 'c', 'd']);
     this.page = this.program(PAGE_VERTEX, PAGE_FRAGMENT, ['p', 'e', 'f']);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -188,6 +221,7 @@ class Stage {
     this.drawLetters();
     this.drawGold();
     this.drawRays();
+    if (SCENE.art) this.texture(4, SCENE.art(palette), true);
   }
 
   program(vertex, fragment, inputs) {
@@ -350,6 +384,8 @@ class Stage {
     gl.uniform1i(places.letters, 0);
     gl.uniform1i(places.skin, 1);
     gl.uniform1i(places.rays, 2);
+    if (places.art) gl.uniform1i(places.art, 4);
+    gl.uniform1fv(places['edge[0]'], EDGE);
     gl.uniform1f(places.glints, palette.dark ? 1 : .38);
     for (const name of ['halo', 'hot', 'hotHalo']) gl.uniform3fv(places[name], palette[name] || [0, 0, 0]);
     this.places = places;
@@ -369,6 +405,7 @@ class Stage {
       this.use(this.sprite);
       const wing = this.wingOf || this.palette.wing;
       gl.uniform1f(this.places.aura, this.auraOf ?? .42);
+      gl.uniform1f(this.places.behind, this.behind ? 1 : 0);
       gl.uniform3fv(this.places.wing0, wing[0]);
       gl.uniform3fv(this.places.wing1, wing[1]);
       gl.bindVertexArray(this.strip);
@@ -409,6 +446,31 @@ class Stage {
   line(x0, y0, x1, y1, wide, colour, shown, tail = 1) {
     const dx = x1 - x0, dy = y1 - y0, long = hypot(dx, dy) || 1;
     this.add(x0, y0, dx, dy, -dy / long * wide, dx / long * wide, 0, 0, ...colour, shown, LINE, tail);
+  }
+
+  // A picture from the scene's own sheet, lying between three corners: top left, top right and bottom left.
+  // cell is [x, y, wide, tall] in the sheet's eighths.
+  art(cell, [x0, y0], [x1, y1], [x2, y2], light, shown) {
+    this.add((x0 + x1) / 2, (y0 + y1) / 2, x2 - x0, y2 - y0, (x1 - x0) / 2, (y1 - y0) / 2, 0, 0, ...cell.slice(0, 3), within(shown), ART, cell[3], light);
+  }
+
+  // Laid on its longest side, and a dot larger all round, so no gap shows between two triangles.
+  triangle(p, q, r, colour, shown, crease = 0) {
+    const far = (a, b) => hypot(a[0] - b[0], a[1] - b[1]);
+    if (far(p, q) > far(q, r) && far(p, q) >= far(p, r)) [p, q, r] = [r, p, q]; else if (far(p, r) > far(q, r)) [p, q, r] = [q, r, p];
+    const long = far(q, r) || .01, x = (r[0] - q[0]) / long, y = (r[1] - q[1]) / long, along = (p[0] - q[0]) * x + (p[1] - q[1]) * y;
+    const over = (p[1] - q[1]) * x - (p[0] - q[0]) * y, side = over < 0 ? -1 : 1, k = this.view[0], dot = 1.5 / k, up = [-y * side, x * side], tall = Math.abs(over) + 2 * dot, half = long / 2 + dot;
+    this.add((q[0] + r[0]) / 2 - up[0] * dot, (q[1] + r[1]) / 2 - up[1] * dot, up[0] * tall, up[1] * tall, x * half, y * half, 0, 0,
+      ...colour, within(shown), TRIANGLE + crease, long * k, Math.abs(over) * k, along * k);
+  }
+
+  // Draws behind the book: the pages hide it.
+  hidden(draw) {
+    this.flush();
+    this.behind = true;
+    draw();
+    this.flush();
+    this.behind = false;
   }
 
   // turn(u, dx, dy) places a point at u from the spine to the outer corner, so a page can bend as it rises.
@@ -527,14 +589,19 @@ class Performance {
     const pose = { ...REST, ...(playing && scene.pose ? scene.pose(t) : null) };
     const book = playing ? { ...unfold(opened), ...scene.book?.(t) } : null;
     const lamp = { glow: 1, heart: 1, rays: 1, reach: 1, flash: 0, motes: 1, ...(playing && scene.lamp ? scene.lamp(t) : null) };
+    // What still glows from the scene is gone when it ends.
+    const last = 1 - smooth(seg(t, 1.36, END));
+    pose.light *= last;
+    lamp.flash *= last;
     // A scene that joins once the page's own bird has landed brings up its light gently.
     this.lit = this.joined === null ? 1 : smooth(seg(t, this.joined, this.joined + .7));
     stage.begin();
     this.light(clock, lamp);
     if (playing) scene.behind?.(stage, t, this);
+    if (pose.behind) stage.hidden(() => this.bird(t, clock, pose));
     this.book(t, book, pose.dip || 0);
     if (playing) scene.between?.(stage, t, this);
-    this.bird(t, clock, pose);
+    if (!pose.behind) this.bird(t, clock, pose);
     if (this.joined === null) scene.front?.(stage, t, this);
     if (lamp.flash > .02) stage.glow(HALF + 8, PERCH - 105, 175, 170, palette.flash, lamp.flash * palette.flashShare, true);
     stage.flush();
@@ -574,9 +641,9 @@ class Performance {
     const { stage } = this, { palette } = stage, still = t >= END;
     const nod = max(0, sin(clock * .53 + 1)) ** 24 * .05, breath = 1 + .005 * sin(clock * 2.1);
     const a = pose.turn - nod * (still ? 1 : seg(t, 1.2, END)), c = cos(a) * pose.size, s = sin(a) * pose.size, dip = (pose.dip || 0) * 200;
-    const wide = pose.wide ?? 1;
+    const wide = pose.wide ?? 1, tall = breath * (pose.tall ?? 1);
     const place = (x, y) => {
-      const dx = (x - 516) * wide, dy = (y - 749) * breath;
+      const dx = (x - 516) * wide, dy = (y - 749) * tall;
       return onStage(516 + pose.x / LOGO + dx * c - dy * s, 749 + pose.y / LOGO + dip + dx * s + dy * c);
     };
     const wings = pose.wings, share = pose.shown;
@@ -591,7 +658,7 @@ class Performance {
     }
     const o = place(SKIN.x + SKIN.wide / 2, SKIN.y), u = place(SKIN.x + SKIN.wide / 2, SKIN.y + SKIN.tall), v = place(SKIN.x + SKIN.wide, SKIN.y);
     stage.add(o[0], o[1], u[0] - o[0], u[1] - o[1], v[0] - o[0], v[1] - o[1], 0, 0, palette.dark ? pose.dark : 1, 0, 0, share, BODY, pose.climb, pose.light, pose.reveal);
-    const blink = (still ? clock : t) % 5.3, shut = blink < .16 && still ? sin(blink / .16 * PI) : 0;
+    const blink = clock % 5.3, shut = still ? (blink < .16 ? sin(blink / .16 * PI) : 0) : pose.shut || 0;
     if (shut > .02) {
       const top = place(661, 301 + 1), foot = place(661, 301 + 38 * shut), across = place(678, 302);
       stage.add(top[0], top[1], foot[0] - top[0], foot[1] - top[1], across[0] - top[0], across[1] - top[1], 0, 0, ...palette.lid, share, DISC);
