@@ -374,6 +374,7 @@ enum Operation {
   serverBackupEffects('GET', '/api/v2/admin/backups/{name}'),
   deleteServerBackup('DELETE', '/api/v2/admin/backups/{name}'),
   restoreServerBackup('POST', '/api/v2/admin/backups/{name}/restore'),
+  serverGlance('GET', '/api/v2/admin/glance'),
   serverAlerts('GET', '/api/v2/admin/alerts'),
   snoozeServerAlert('POST', '/api/v2/admin/alerts/{id}/snooze'),
   serverUpdate('GET', '/api/v2/admin/server-update'),

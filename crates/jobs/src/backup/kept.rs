@@ -11,6 +11,9 @@ const NIGHT: std::ops::RangeInclusive<i64> = 2..=5;
 const NIGHTLY_AGE: i64 = 20 * HOUR;
 const OVERDUE_AGE: i64 = 36 * HOUR;
 const FIRST_AFTER: i64 = HOUR;
+const DAY: i64 = 24 * HOUR;
+const MINUTE: i64 = 60;
+const MOST_NIGHTS: i64 = 365;
 
 pub(super) const fn suffix(origin: Origin) -> &'static str {
     match origin {
@@ -101,4 +104,29 @@ pub fn due(saved: &[Saved], clock: Clock) -> bool {
             age > OVERDUE_AGE || (night && age > NIGHTLY_AGE)
         }
     }
+}
+
+pub fn next_due(saved: &[Saved], from: Clock, offset: &dyn Fn(i64) -> i64) -> i64 {
+    let at = |now: i64| Clock {
+        now,
+        hour: (now + offset(now)).rem_euclid(DAY) / HOUR,
+        up: from.up + now - from.now,
+    };
+    let latest = from.now + OVERDUE_AGE + HOUR;
+    let mut now = from.now;
+    while now < latest && !due(saved, at(now)) {
+        now = (now.div_euclid(MINUTE) + 1) * MINUTE;
+    }
+    now
+}
+
+pub fn missed_nights(last: i64, now: i64, offset: &dyn Fn(i64) -> i64) -> i64 {
+    let today = (now + offset(now)).div_euclid(DAY);
+    let first = (last + offset(last)).div_euclid(DAY).max(today - MOST_NIGHTS + 1);
+    let missed = (first..=today).filter(|day| {
+        let local = day * DAY + (NIGHT.end() + 1) * HOUR;
+        let over = local - offset(local - offset(local));
+        over <= now && over - last > NIGHTLY_AGE
+    });
+    i64::try_from(missed.count()).unwrap_or(MOST_NIGHTS)
 }

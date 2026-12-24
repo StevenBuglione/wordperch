@@ -7710,6 +7710,20 @@
         }
       }
     },
+    "/api/v2/admin/glance": {
+      "get": {
+        "operationId": "serverGlance",
+        "description": "Everything the first page of a server shows, in one answer: what needs the owner, counts, backups and the server's clock. It names no reader and says nothing about what anyone reads.",
+        "responses": {
+          "200": {
+            "description": "The server at a glance",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerGlance"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/alerts": {
       "get": {
         "operationId": "serverAlerts",
@@ -18857,6 +18871,89 @@
             "oneOf": [{"$ref": "#/components/schemas/TelemetryCollector"}, {"type": "null"}],
             "description": "The owner's own OpenTelemetry collector; null while nothing is sent anywhere"
           }
+        }
+      },
+      "ServerGlance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "alerts",
+          "setAside",
+          "messages",
+          "problems",
+          "people",
+          "invited",
+          "books",
+          "musicFolders",
+          "plugins",
+          "backups",
+          "clock"
+        ],
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ServerAlert"},
+            "description": "What needs the owner now, oldest first, without those put off"
+          },
+          "setAside": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/ServerAlert"},
+            "description": "Problems that still stand but were put off, oldest first"
+          },
+          "messages": {"type": "integer", "description": "Messages from readers that nobody has opened"},
+          "problems": {
+            "type": ["integer", "null"],
+            "description": "Different problems on record, at most 100. Null if the records can't be read"
+          },
+          "people": {"type": "integer", "description": "People who can sign in"},
+          "invited": {
+            "type": "integer",
+            "description": "People with an invitation they haven't used and that still works"
+          },
+          "books": {
+            "type": ["integer", "null"],
+            "description": "How many books the server's libraries hold, without those turned off. Null before a first sync ends"
+          },
+          "musicFolders": {
+            "type": ["integer", "null"],
+            "description": "Folders chosen for music. Null without a music plugin"
+          },
+          "plugins": {"type": "integer"},
+          "backups": {"$ref": "#/components/schemas/ServerGlanceBackups"},
+          "clock": {"$ref": "#/components/schemas/ServerGlanceClock"}
+        }
+      },
+      "ServerGlanceBackups": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["running", "last", "next", "missedNights"],
+        "properties": {
+          "running": {"type": "boolean", "description": "One is waiting or being made"},
+          "last": {
+            "type": ["integer", "null"],
+            "description": "When the newest backup on the server was made, in Unix seconds, without those made before a restore. Null without one"
+          },
+          "next": {
+            "type": ["integer", "null"],
+            "description": "When the next nightly backup is due, in Unix seconds, if the server is on by then. Null with nightly backups off"
+          },
+          "missedNights": {
+            "type": ["integer", "null"],
+            "description": "Nights that ended without a backup since the last one that worked, even if that one was deleted. Null when the server can't know, or with nightly backups off"
+          }
+        }
+      },
+      "ServerGlanceClock": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["now", "zone", "offset"],
+        "properties": {
+          "now": {"type": "integer", "description": "The server's time, in Unix seconds"},
+          "zone": {
+            "type": ["string", "null"],
+            "description": "The server's time zone, such as Europe/Madrid. Null if it has no name"
+          },
+          "offset": {"type": "integer", "description": "Seconds the server's time zone is ahead of UTC now"}
         }
       },
       "ServerHealth": {

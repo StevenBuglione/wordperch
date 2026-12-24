@@ -1811,6 +1811,11 @@ final class ApiCalls {
     return _decode(() => ServerBackups.fromJson(_json(reply) as Json));
   }
 
+  Future<ServerGlance> serverGlance({String? reader}) async {
+    final reply = await api.call(Operation.serverGlance, reader: reader);
+    return _decode(() => ServerGlance.fromJson(_json(reply) as Json));
+  }
+
   Future<ServerAlerts> serverAlerts({String? reader}) async {
     final reply = await api.call(Operation.serverAlerts, reader: reader);
     return _decode(() => ServerAlerts.fromJson(_json(reply) as Json));
@@ -2970,6 +2975,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.serverBackupEffects, 200) => BackupEffects.fromJson(json as Json),
     (Operation.deleteServerBackup, 200) => ServerBackups.fromJson(json as Json),
     (Operation.restoreServerBackup, 202) => ServerBackups.fromJson(json as Json),
+    (Operation.serverGlance, 200) => ServerGlance.fromJson(json as Json),
     (Operation.serverAlerts, 200) => ServerAlerts.fromJson(json as Json),
     (Operation.snoozeServerAlert, 200) => ServerAlerts.fromJson(json as Json),
     (Operation.serverUpdate, 200) => ServerUpdate.fromJson(json as Json),

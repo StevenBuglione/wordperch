@@ -77,21 +77,25 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 }
 
 async fn list<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
+    Ok(ok(&fresh(api).await?))
+}
+
+pub(super) async fn fresh<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<t::ServerAlerts> {
     api.alerts.look_if_stale();
     listed(api).await
 }
 
-async fn listed<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
+async fn listed<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<t::ServerAlerts> {
     let (standing, set_aside) = api
         .db(|store| {
             let now = now();
             store.read(|db| Ok((S::Jobs::standing(db, now)?, S::Jobs::set_aside(db, now)?)))
         })
         .await?;
-    Ok(ok(&t::ServerAlerts {
+    Ok(t::ServerAlerts {
         alerts: standing.into_iter().map(shown).collect(),
         set_aside: set_aside.into_iter().map(shown).collect(),
-    }))
+    })
 }
 
 fn shown(found: Finding) -> t::ServerAlert {
@@ -120,7 +124,11 @@ async fn snooze<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: &str) -> Resu
     if !put_off {
         return Err(missing());
     }
-    listed(api).await
+    Ok(ok(&listed(api).await?))
+}
+
+pub(super) fn age<S: Services>(api: &Api<S>, now: i64) -> i64 {
+    watch::age(&api.config.state, api.started, now)
 }
 
 pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {

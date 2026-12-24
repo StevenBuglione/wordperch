@@ -39,6 +39,12 @@ pub fn list<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
     Ok(List { items })
 }
 
+pub fn unread(db: &Connection) -> rusqlite::Result<i64> {
+    db.query_row_cached("SELECT count(*) FROM reader_feedback WHERE state='new'", [], |r| {
+        r.get(0)
+    })
+}
+
 pub fn mark(db: &Connection, id: &str, state: &str, now: i64) -> Result<()> {
     if !["new", "read", "done"].contains(&state) {
         return Err(Error::Failure("invalid_feedback"));

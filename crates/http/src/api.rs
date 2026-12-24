@@ -36,6 +36,7 @@ mod edition;
 mod export;
 mod failure;
 mod fallback;
+mod glance;
 mod home;
 mod installation_key;
 mod jobs;
