@@ -5792,8 +5792,8 @@
     "es": "Enlazar a una página"
   },
   "pagesDeleteLine": {
-    "en": "Delete this line",
-    "es": "Eliminar esta línea"
+    "en": "Delete line",
+    "es": "Eliminar línea"
   },
   "pagesMoveLine": {
     "en": "Move or change this line",
@@ -5840,8 +5840,8 @@
     "es": "Hablemos de mis notas sobre «%1$s»."
   },
   "pagesDeletePage": {
-    "en": "Delete this page",
-    "es": "Eliminar esta página"
+    "en": "Delete page",
+    "es": "Eliminar página"
   },
   "pagesPageDeleted": {
     "en": "Page deleted",
@@ -6259,22 +6259,6 @@
     "en": "About %1$d of %2$d",
     "es": "Aprox. %1$d de %2$d"
   },
-  "readerPagesLeft": {
-    "en": "%1$d pages left in chapter",
-    "es": "Quedan %1$d páginas del capítulo"
-  },
-  "readerPagesLeftAbout": {
-    "en": "About %1$d pages left in chapter",
-    "es": "Quedan unas %1$d páginas del capítulo"
-  },
-  "readerPageLeft": {
-    "en": "1 page left in chapter",
-    "es": "Queda 1 página del capítulo"
-  },
-  "readerPageLast": {
-    "en": "Last page in chapter",
-    "es": "Última página del capítulo"
-  },
   "readerChapterNamed": {
     "en": "Chapter %1$d, %2$s",
     "es": "Capítulo %1$d, %2$s"
@@ -6282,6 +6266,34 @@
   "readerFinishBook": {
     "en": "Finish the book",
     "es": "Terminar el libro"
+  },
+  "readerPillLastPage": {
+    "en": "Last page",
+    "es": "Última página"
+  },
+  "readerPillOnePage": {
+    "en": "1 page left",
+    "es": "Queda 1 página"
+  },
+  "readerPillPages": {
+    "en": "%1$d pages left",
+    "es": "Quedan %1$d páginas"
+  },
+  "readerPillPagesAbout": {
+    "en": "About %1$d pages left",
+    "es": "Quedan unas %1$d páginas"
+  },
+  "readerPillBookHours": {
+    "en": "%1$d h left in the book",
+    "es": "Quedan %1$d h del libro"
+  },
+  "readerPillBookHoursMinutes": {
+    "en": "%1$d h %2$d min left in the book",
+    "es": "Quedan %1$d h %2$d min del libro"
+  },
+  "readerPillBookMinutes": {
+    "en": "%1$d min left in the book",
+    "es": "Quedan %1$d min del libro"
   },
   "readerPageNext": {
     "en": "Next page",

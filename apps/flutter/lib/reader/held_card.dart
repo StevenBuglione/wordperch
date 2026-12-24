@@ -331,7 +331,9 @@ class _Row extends StatelessWidget {
             WpGlyph(
               _mark(move),
               size: MenuLook.mark * MenuLook.of(context).marks,
-              color: chosen ? GlassSurface.selection(context) : null,
+              color: chosen
+                  ? GlassSurface.selection(context)
+                  : Tones.of(context).ink,
             ),
             Expanded(
               child: text(

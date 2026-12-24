@@ -49,6 +49,7 @@ import 'notebook/doors.dart';
 import 'notebook/stage.dart';
 import 'notebook_views.dart';
 import 'notes/writing.dart';
+import 'over_reader.dart';
 import 'page_proposal.dart';
 import 'player_pull.dart';
 import 'primary_bar.dart';
@@ -735,28 +736,37 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     );
   }
 
-  void open(CatalogBook book) {
+  void open(CatalogBook book, [OverReader? over]) {
     final size = displayOf(context);
     final source = size.mobile && !size.short ? routes?.collection : null;
     final localDock = GlobalKey();
-    final page = ListenableBuilder(
-      listenable: shelfChanges,
-      builder: (context, _) {
-        return CollectionChrome(
-          collectionBar,
-          jacketSource: source,
-          child: BookDetails(
+    final page = over != null
+        ? over.page(
             session,
             book,
-            open,
-            read,
-            listen: (book) => read(book, null, null, true, null, localDock),
-            dock: shelfPlayer(context, key: localDock),
-            navigation: nestedNavigation,
-          ),
-        );
-      },
-    );
+            open: open,
+            read: (book, {href, citation, listen = false}) =>
+                unawaited(read(book, href, citation, listen)),
+          )
+        : ListenableBuilder(
+            listenable: shelfChanges,
+            builder: (context, _) {
+              return CollectionChrome(
+                collectionBar,
+                jacketSource: source,
+                child: BookDetails(
+                  session,
+                  book,
+                  open,
+                  read,
+                  listen: (book) =>
+                      read(book, null, null, true, null, localDock),
+                  dock: shelfPlayer(context, key: localDock),
+                  navigation: nestedNavigation,
+                ),
+              );
+            },
+          );
     final location = ReaderLocation(['book', book.id], book.title);
     if (size.mobile && !size.short) {
       unawaited(
@@ -764,6 +774,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           BookRoute(
             settings: RouteSettings(arguments: location),
             reduced: MediaQuery.disableAnimationsOf(context),
+            from: over?.from,
             builder: (_) => page,
           ),
         ),
@@ -829,6 +840,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       final arrival = resume == null && current == book ? launch : null;
       final fromDetails = routes?.showingBook(reading.id) ?? false;
       var about = false, notebook = false;
+      VoidCallback? next;
       current = await Navigator.of(context).push(
         ReaderRoute<CatalogBook>(
           settings: RouteSettings(
@@ -864,6 +876,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             person: person,
             about: () => about = true,
             notebook: () => notebook = true,
+            look: (over) => open(reading, over),
+            then: (run) => next = run,
           ),
         ),
       );
@@ -882,6 +896,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         return;
       }
       session.refresh();
+      if (next case final run?) return run();
       if (notebook) {
         Navigator.of(context).popUntil((r) => r.isFirst);
         openStudyNote();

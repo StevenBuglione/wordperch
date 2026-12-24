@@ -6,6 +6,7 @@ import 'package:wordperch_playground/reader/corners/corners.dart';
 import 'package:wordperch_playground/reader/corners/room.dart';
 import 'package:wordperch_playground/reader/corners/view_button.dart';
 import 'package:wordperch_playground/reader/listen_passage.dart';
+import 'package:wordperch_playground/reader/passage_shade.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/ui/tones.dart';
 
@@ -77,6 +78,22 @@ void main() {
       await tester.tapAt(empty);
       await tour.settle(40);
       expect(_shown(tester), isTrue);
+    });
+  });
+
+  testWidgets('The glow is shaded only while the words are up', (tester) async {
+    await _listening(tester, (tour, home) async {
+      double shade() => tester
+          .widget<AnimatedOpacity>(
+            find.descendant(
+              of: find.byType(PassageShade),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity;
+      expect(shade(), 0);
+      await _words(tour);
+      expect(shade(), 1);
     });
   });
 

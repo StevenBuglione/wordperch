@@ -209,9 +209,11 @@ Focus, Listen and Page share four glass circles on an upright phone: Close, Book
 - `ViewButton` splits into two more circles. `DropSplit` in `lib/domain` holds the shapes, and one `GlassPane` draws them all so that they join and part as one piece of glass. The names come out only after the circles have parted. The owner approved this timing and order on 2026-12-24, so change them only to fix a fault.
 - The corners take their light or dark glass from the page's theme, and in Focus from the same colours as the canvas.
 - In Focus, tapping plays and pauses, a sideways swipe moves by a sentence, dragging up or down changes the speed, and holding pauses until the finger lifts. Screen readers get the same actions by name.
+- `PlacePill` (`corners/place_pill.dart`) is the glass at the top in all three views. In Focus and Page it says the book's title and, under it, the chapter's number and what is left. A chapter without a number shows its name, and the name shortens before the time does. In Listen the title already stands under the cover, so the pill only says the minutes left. The pill only ever says where the reader is.
+- Tapping the pill opens the book page over the reader, growing out of the pill (`GrownFrom`). `OverReader` saves the place first and pauses Focus, while Listen keeps playing. Going back, or choosing Resume, returns to the same word. Holding the pill opens `HeldBar.below`, the card the mini player also uses, growing downward.
 - `Reach` blocks touches on hidden circles but leaves them to screen readers and switch control.
 
-`test/view_split_test.dart` and `test/reading_controls_test.dart` cover these.
+`test/view_split_test.dart`, `test/reading_controls_test.dart`, `test/place_pill_test.dart` and `test/held_below_test.dart` cover these.
 
 ## The book page on a phone
 

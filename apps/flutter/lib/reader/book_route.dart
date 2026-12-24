@@ -2,15 +2,18 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/faded_glass.dart';
+import 'grown_from.dart';
 
 class BookRoute extends CupertinoPageRoute<void> {
   BookRoute({
     required super.builder,
     required super.settings,
     required this.reduced,
+    this.from,
   }) : super(allowSnapshotting: false);
 
   final bool reduced;
+  final Rect? from;
   Rect? _source, _target;
   @override
   Animation<double> createAnimation() =>
@@ -60,6 +63,9 @@ class BookRoute extends CupertinoPageRoute<void> {
       child,
     );
     if (reduced) return content;
+    if (from case final from?) {
+      return GrownFrom(from, animation, child: content);
+    }
     return AnimatedBuilder(
       animation: animation,
       child: content,

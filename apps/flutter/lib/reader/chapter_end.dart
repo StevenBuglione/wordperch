@@ -110,15 +110,42 @@ class _ChapterEnd extends State<ChapterEnd> {
           ),
         ),
         gap(16),
-        action(
-          context.words.readerFinishBook,
-          null,
-          _finishBook,
-          primary: true,
-        ),
+        _finishButton(context),
       ],
     ),
   );
+
+  Widget _finishButton(BuildContext context) {
+    final name = context.words.readerFinishBook;
+    final (:background, :ink) = PageTone.of(widget.reader).palette(context);
+    final outlined = MediaQuery.highContrastOf(context);
+    return Press(
+      name,
+      _finishBook,
+      feel: true,
+      Container(
+        constraints: const BoxConstraints(minHeight: UiSize.action),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+        decoration: pane(
+          fill: Color.alphaBlend(ink.withValues(alpha: .1), background),
+          line: outlined ? ink : null,
+        ),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: text(
+            name,
+            16,
+            color: ink,
+            weight: FontWeight.w500,
+            phone: PhoneText.body,
+            align: TextAlign.center,
+            lines: 2,
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -199,19 +226,22 @@ class _ChapterEnd extends State<ChapterEnd> {
   }
 }
 
-Future<(String, int)?> showReview(
+typedef ReviewEnd = ({(String, int)? passage});
+
+Future<ReviewEnd?> showReview(
   BuildContext context,
   LibrarySession session,
   CatalogBook book,
   int number,
-) => showPage<(String, int)>(
+) => showPage<ReviewEnd>(
   context,
   Builder(
     builder: (c) => Debrief(
       session,
       book,
       number,
-      (href, offset) => Navigator.pop(c, (href, offset)),
+      (href, offset) => Navigator.pop(c, (passage: (href, offset))),
+      keep: () => Navigator.pop(c, (passage: null)),
     ),
   ),
   location: ReaderLocation(['debrief', book.id, '$number'], 'Chapter $number'),
@@ -230,7 +260,8 @@ Future<void> lookBack(
   ReadingSession r,
   int number,
 ) async {
-  final target = await showReview(context, session, book, number);
+  final end = await showReview(context, session, book, number);
+  final target = end?.passage;
   if (!context.mounted || target == null) return;
   try {
     final index = r.edition.chapters.indexOf(target.$1);

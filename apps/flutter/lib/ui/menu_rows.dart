@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'glass_surface.dart';
 import 'menu_hold.dart';
 import 'menu_item.dart';
 import 'menu_look.dart';
@@ -120,7 +119,7 @@ class MenuRows<T> extends StatelessWidget {
               item.icon,
               symbol: item.symbol,
               size: MenuLook.tile * look.marks,
-              color: look.tone.ink,
+              color: look.ink,
             ),
             const SizedBox(height: 4),
             text(item.label, MenuLook.small, lines: 1, align: TextAlign.center),
@@ -152,8 +151,8 @@ class _Line extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = red ? Theme.of(context).colorScheme.error : look.tone.ink;
-    final quiet = GlassSurface.quiet(context, look.tone.secondary);
+    final ink = red ? look.danger(context) : look.ink;
+    final quiet = look.quiet;
     final side = look.marks;
     final words = text(
       label,
@@ -257,7 +256,7 @@ class _Heading extends StatelessWidget {
         title,
         MenuLook.small,
         weight: FontWeight.w600,
-        color: GlassSurface.quiet(context, look.tone.secondary),
+        color: look.quiet,
       ),
     ),
   );

@@ -98,36 +98,45 @@ class ListeningControls extends StatelessWidget {
     final mini = 1 - expanded;
     Widget surface(Widget child) =>
         d.readerChrome ? GlassSurface(overArtwork: true, child: child) : child;
+    final titles = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        text(
+          title,
+          onPhone(context, 20, portrait ? 20 : 19) - (2 + collapse) * mini,
+          weight: expanded > .5 ? FontWeight.w600 : FontWeight.w500,
+          tracking: -.45 + .15 * mini,
+          height: 1.26 - .11 * mini,
+          lines: 1,
+        ),
+        if (expanded > .5 || MediaQuery.textScalerOf(context).scale(1) < 1.35)
+          text(
+            chapterLine(w, p.r) ?? '',
+            onPhone(context, 17, portrait ? 19 : 18) -
+                (onPhone(context, 0, 2) + collapse) * mini,
+            tracking: -.35,
+            height: 1.26 - .11 * mini,
+            color: Color.lerp(dim, ink, mini)!,
+            lines: 1,
+          ),
+      ],
+    );
     final heading = Row(
       children: [
         if (mini > 0) SizedBox(width: 42 * mini),
         Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              text(
-                title,
-                onPhone(context, 20, portrait ? 20 : 19) -
-                    (2 + collapse) * mini,
-                weight: expanded > .5 ? FontWeight.w600 : FontWeight.w500,
-                tracking: -.45 + .15 * mini,
-                height: 1.26 - .11 * mini,
-                lines: 1,
-              ),
-              if (expanded > .5 ||
-                  MediaQuery.textScalerOf(context).scale(1) < 1.35)
-                text(
-                  chapterLine(w, p.r) ?? '',
-                  onPhone(context, 17, portrait ? 19 : 18) -
-                      (onPhone(context, 0, 2) + collapse) * mini,
-                  tracking: -.35,
-                  height: 1.26 - .11 * mini,
-                  color: Color.lerp(dim, ink, mini)!,
-                  lines: 1,
-                ),
-            ],
-          ),
+          child: switch (contents) {
+            final open? when portrait => Press(
+              '$title, ${chapterLine(w, p.r) ?? ''}. ${w.readerContents}',
+              open,
+              titles,
+              radius: 8,
+              grow: false,
+              feel: true,
+            ),
+            _ => titles,
+          },
         ),
         if (more case final action?)
           surface(

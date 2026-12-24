@@ -26,6 +26,7 @@ import 'corners.dart';
 import 'middle_proposal.dart';
 import 'middles.dart';
 import 'more_menu.dart';
+import 'place_pill.dart';
 
 class CornerActs {
   const CornerActs({
@@ -35,12 +36,14 @@ class CornerActs {
     required this.contents,
     required this.places,
     required this.find,
+    this.look,
     this.ask,
     this.talk,
     this.notebook,
   });
   final VoidCallback close, reveal, hide, contents, places, find;
   final VoidCallback? ask, talk, notebook;
+  final ValueChanged<Rect?>? look;
 }
 
 class CornersHost extends StatelessWidget {
@@ -131,9 +134,9 @@ class CornersHost extends StatelessWidget {
 
   Widget _corners(BuildContext context, bool up, double strength) {
     final (top, bottom) = switch ((way, player)) {
-      (ReadingWay.page, _) => (PagesLeft(r), PagePlace(r)),
-      (ReadingWay.focus, _) => (FocusLeft(r), FocusPaceCapsule(r)),
-      (ReadingWay.listen, final p?) => (ListenLeft(p), ListenRate(p)),
+      (ReadingWay.page, _) => (_pill(), PagePlace(r)),
+      (ReadingWay.focus, _) => (_pill(), FocusPaceCapsule(r)),
+      (ReadingWay.listen, final p?) => (_pill(), ListenRate(p)),
       _ => (null, null),
     };
     final proposed = MiddleProposal.of(context, r);
@@ -150,10 +153,22 @@ class CornersHost extends StatelessWidget {
       mark: () => unawaited(_mark(context)),
       reveal: way == ReadingWay.page ? acts.reveal : null,
       top: proposed.top ?? top,
+      tall: way != ReadingWay.listen,
       bottom: proposed.bottom ?? bottom,
       edge: way == ReadingWay.page ? PageScrubber(r) : null,
     );
   }
+
+  Widget _pill() => PlacePill(
+    session,
+    book,
+    r,
+    way,
+    key: ValueKey((r, way)),
+    player: player,
+    look: acts.look,
+    contents: () => _quiet(acts.contents),
+  );
 
   void _choose(ReadingWay next) {
     switch (next) {
@@ -177,22 +192,22 @@ class CornersHost extends StatelessWidget {
     }
   }
 
+  void _quiet(VoidCallback run) {
+    r.stopVoice?.call();
+    r.pause();
+    run();
+  }
+
   ReadingMenu _menu(BuildContext anchor) {
     final tools = ReadingTools(session, book, r);
     final asks = session.reader.canAsk && !session.offline;
-    void quiet(VoidCallback run) {
-      r.stopVoice?.call();
-      r.pause();
-      run();
-    }
-
     final music = r.music, own = _own(anchor);
     return ReadingMenu(
       ask: acts.ask,
       talk: acts.talk,
-      xray: asks ? () => quiet(() => tools.xray(anchor)) : null,
-      contents: () => quiet(acts.contents),
-      find: () => quiet(acts.find),
+      xray: asks ? () => _quiet(() => tools.xray(anchor)) : null,
+      contents: () => _quiet(acts.contents),
+      find: () => _quiet(acts.find),
       themes: () {
         if (way == ReadingWay.page) acts.hide();
         unawaited(tools.themes(anchor));

@@ -1,0 +1,292 @@
+import 'dart:math' as math;
+
+import 'package:flutter/semantics.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/catalog.dart';
+import '../../data/reading_settings.dart';
+import '../../domain/read_share.dart';
+import '../../domain/reading_pace.dart';
+import '../../kit.dart';
+import '../chapter_name.dart';
+import '../held_bar.dart';
+import '../held_book.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import '../listen_controller.dart';
+import '../reading_session.dart';
+import 'capsule.dart';
+import 'middle_proposal.dart';
+import 'room.dart';
+
+class PillOpened extends Notification {
+  const PillOpened({required this.open});
+  final bool open;
+}
+
+class PlacePill extends StatefulWidget {
+  const PlacePill(
+    this.session,
+    this.book,
+    this.r,
+    this.way, {
+    required this.contents,
+    this.player,
+    this.look,
+    super.key,
+  });
+  final LibrarySession session;
+  final CatalogBook book;
+  final ReadingSession r;
+  final ReadingWay way;
+  final ListenController? player;
+  final ValueChanged<Rect?>? look;
+  final VoidCallback contents;
+
+  @override
+  State<PlacePill> createState() => _PlacePillState();
+}
+
+class _PlacePillState extends State<PlacePill> {
+  static const _titleSize = 14.0, _underSize = 12.5, _line = 1.25;
+  static const _most = 1.35, _side = 16.0;
+  final _face = GlobalKey();
+
+  ReadingSession get r => widget.r;
+  bool get _listens => widget.way == ReadingWay.listen;
+
+  late final Listenable _changes = switch (widget.way) {
+    ReadingWay.page => r.numbered,
+    ReadingWay.listen => widget.player ?? r,
+    ReadingWay.focus => r,
+  };
+
+  @override
+  void dispose() {
+    r.openOver.forget(this);
+    super.dispose();
+  }
+
+  ReadingPace get _pace => switch (widget.way) {
+    ReadingWay.focus => ReadingPace(r.wpm),
+    ReadingWay.listen => ReadingPace(
+      (ListenController.wordsAMinute * (widget.player?.rate ?? 1)).round(),
+    ),
+    ReadingWay.page => r.look.pace,
+  };
+
+  int? get _minutes => switch (widget.way) {
+    ReadingWay.focus => math.max(
+      1,
+      (r.playback.timeLeft().inSeconds / 60).round(),
+    ),
+    ReadingWay.listen => math.max(1, widget.player!.chapterMinutes.round()),
+    ReadingWay.page => _pace.remaining(r.sections, r.href, r.offset).chapter,
+  };
+
+  String? _left(ReaderStrings words) {
+    if (_listens) return words.readerMinutesLeftInChapter(_minutes);
+    if (widget.way == ReadingWay.focus) {
+      return words.readerHoldMinutesLeft(_minutes);
+    }
+    final pages = r.numbered;
+    return switch (pages.leftInChapter) {
+      null => null,
+      final left when !pages.chapterCounted => words.readerPillPagesAbout(
+        math.max(2, left),
+      ),
+      0 => words.readerPillLastPage,
+      1 => words.readerPillOnePage,
+      final left => words.readerPillPages(left),
+    };
+  }
+
+  List<String> _lines(ReaderStrings words) {
+    final minutes = _minutes;
+    final time = _pace.remaining(r.sections, r.href, r.offset);
+    final rest = switch (time) {
+      (:final chapter?, :final book?) => (minutes ?? chapter) + book - chapter,
+      _ => null,
+    };
+    final share = switch (r.bookFraction) {
+      final fraction? => readPercent(fraction),
+      null => widget.book.percent,
+    };
+    return [
+      ?chapterLine(words, r),
+      [
+        words.libraryPercentRead(share),
+        if (minutes != null) words.readerMinutesLeftInChapter(minutes),
+      ].join(' · '),
+      if (rest != null) _bookLeft(words, rest),
+    ];
+  }
+
+  static String _bookLeft(ReaderStrings words, int minutes) =>
+      switch (minutes) {
+        < 60 => words.readerPillBookMinutes(math.max(1, minutes)),
+        _ when minutes % 60 == 0 => words.readerPillBookHours(minutes ~/ 60),
+        _ => words.readerPillBookHoursMinutes(minutes ~/ 60, minutes % 60),
+      };
+
+  void _tapped() {
+    if (widget.look == null) return widget.contents();
+    final box = _face.currentContext?.findRenderObject();
+    widget.look?.call(
+      box is RenderBox && !MediaQuery.disableAnimationsOf(context)
+          ? box.localToGlobal(Offset.zero) & box.size
+          : null,
+    );
+  }
+
+  void _shown(VoidCallback? close) {
+    r.openOver.show(this, open: close != null, close: close ?? () {});
+    PillOpened(open: close != null).dispatch(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _changes,
+    builder: (context, _) {
+      if (widget.way == ReadingWay.page && r.numbered.ending) {
+        return const SizedBox.shrink();
+      }
+      final words = context.words, left = _left(words);
+      final row = _listens ? _one(context, left!) : _two(context, left);
+      if (widget.look == null) {
+        return _button(context, words, left, null, row);
+      }
+      return HeldBar.below(
+        HeldBook.reading(
+          widget.session,
+          widget.book,
+          widget.way,
+          lines: _lines,
+          changes: _changes,
+          catchUp: MiddleProposal.catchUpOf(context),
+        ),
+        row: row,
+        margin: EdgeInsets.symmetric(vertical: _spare(context)),
+        shown: _shown,
+        open: (from) => widget.look?.call(from),
+        choose: (_) => widget.contents(),
+        bar: (show) => _button(context, words, left, show, row),
+      );
+    },
+  );
+
+  double _spare(BuildContext context) {
+    if (!_listens) return 0;
+    final text = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5);
+    final tall = math.max(QuietCapsule.height, text.scale(13) * 1.2 + 6);
+    return math.max(0, (QuietCapsule.reach - tall) / 2);
+  }
+
+  Widget _button(
+    BuildContext context,
+    ReaderStrings words,
+    String? left,
+    VoidCallback? show,
+    Widget row,
+  ) => MergeSemantics(
+    child: Semantics(
+      onTapHint: widget.look == null
+          ? words.readerContents
+          : words.readerAboutBook,
+      customSemanticsActions: {
+        if (widget.look != null)
+          CustomSemanticsAction(label: words.readerAboutBook): _tapped,
+        CustomSemanticsAction(label: words.readerContents): widget.contents,
+      },
+      child: Press(
+        [widget.book.title, ?chapterLine(words, r), ?left].join(', '),
+        _tapped,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: QuietCapsule.reach),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: GlassSurface(key: _face, child: row),
+          ),
+        ),
+        held: show,
+        grow: false,
+        feel: true,
+      ),
+    ),
+  );
+
+  Widget _one(BuildContext context, String left) => QuietCapsule.words(left);
+
+  Widget _two(BuildContext context, String? left) {
+    final chapter = chapterShort(context.words, r);
+    final ink = Tones.of(context).ink;
+    final under = type(
+      _underSize,
+      height: _line,
+      color: QuietCapsule.ink(Tones.of(context)),
+    ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _most,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: QuietCapsule.reach),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: _side, vertical: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                widget.book.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type(
+                  _titleSize,
+                  weight: FontWeight.w600,
+                  height: _line,
+                  tracking: -.1,
+                  color: ink,
+                ),
+              ),
+              if (chapter != null || left != null)
+                _under(context, chapter, left, under),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _under(
+    BuildContext context,
+    String? chapter,
+    String? left,
+    TextStyle style,
+  ) {
+    Widget whole(String line) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(line, maxLines: 1, style: style),
+    );
+    if (chapter == null || left == null || chapterNumber(r) != null) {
+      return whole([?chapter, ?left].join(' · '));
+    }
+    final room = CornerRoom.of(context).topWidth - 2 * _side;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            chapter,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
+        ),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: room * .72),
+          child: whole(' · $left'),
+        ),
+      ],
+    );
+  }
+}

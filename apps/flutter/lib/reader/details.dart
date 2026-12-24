@@ -55,6 +55,7 @@ class BookDetails extends StatefulWidget {
     required this.listen,
     this.navigation,
     this.dock,
+    this.saved,
     super.key,
   });
   final LibrarySession session;
@@ -64,6 +65,7 @@ class BookDetails extends StatefulWidget {
   final BookAction listen;
   final PrimaryBar Function(BuildContext)? navigation;
   final ShelfPlayer? dock;
+  final Future<void>? saved;
   @override
   State<BookDetails> createState() => _BookDetails();
 }
@@ -78,6 +80,7 @@ class _BookDetails extends State<BookDetails> {
   int chapterTries = 0;
   late Future<Details> view = load();
   Future<Details> load() async {
+    await widget.saved;
     final details = Details.fromJson(
       await widget.session.catalog.details(widget.book.id),
     );
