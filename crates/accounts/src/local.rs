@@ -3,6 +3,8 @@ mod new_password;
 mod service;
 pub(crate) mod ways;
 
+use std::sync::LazyLock;
+
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::{password, tokens::verifier};
 use wordperch_store::CachedReads as _;
@@ -142,18 +144,31 @@ pub fn revoke(tx: &Transaction<'_>, token: &str, now: i64) -> Result<String> {
 pub(crate) const LIVE: &str = "(s.verifier IN (SELECT verifier FROM account_session)
      OR s.reader_id NOT IN (SELECT principal_id FROM reader_account))";
 
+static SESSION: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        "SELECT r.id,r.name,s.expiry < ? AND NOT EXISTS (SELECT 1 FROM oidc_sign_in WHERE reader_session=s.verifier),
+            r.key_ciphertext,
+            (SELECT a.connection_id FROM library_active_source a WHERE a.connection_id=r.connection_id AND r.active=1)
+         FROM reader_session s JOIN library_reader r ON r.id=s.reader_id
+         WHERE s.verifier=? AND s.expiry>? AND {LIVE}"
+    )
+});
+
 pub(crate) fn by_digest(db: &Connection, digest: [u8; 32], now: i64) -> Result<Option<Grant>> {
+    Ok(with_active_source(db, digest, now)?.map(|(grant, _)| grant))
+}
+
+pub(crate) fn with_active_source(
+    db: &Connection,
+    digest: [u8; 32],
+    now: i64,
+) -> Result<Option<(Grant, Option<String>)>> {
     Ok(db
         .query_row_cached(
-            &format!(
-                "SELECT r.id,r.name,s.expiry < ? AND NOT EXISTS (SELECT 1 FROM oidc_sign_in WHERE reader_session=s.verifier),
-                    r.key_ciphertext
-                 FROM reader_session s JOIN library_reader r ON r.id=s.reader_id
-                 WHERE s.verifier=? AND s.expiry>? AND {LIVE}"
-            ),
+            &SESSION,
             params![now + reader::SESSION_SECONDS - 86_400, digest.as_slice(), now],
             |r| {
-                Ok(Grant {
+                let grant = Grant {
                     id: r.get(0)?,
                     name: r.get(1)?,
                     digest,
@@ -162,7 +177,8 @@ pub(crate) fn by_digest(db: &Connection, digest: [u8; 32], now: i64) -> Result<O
                     display: false,
                     key: false,
                     key_libraries: None,
-                })
+                };
+                Ok((grant, r.get(4)?))
             },
         )
         .optional()?)

@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +12,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readTvSharedPlayback",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -39,7 +41,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readTvSharedText",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[Parameter {
                 name: "href",
                 location: Location::Query,
@@ -75,7 +77,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "commandTvSharedPlayback",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ChangeOwn),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -114,7 +116,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayReading",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,
             responses: &[
@@ -144,7 +146,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "currentDisplay",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ReadOwn),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -174,7 +176,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "disconnectDisplay",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Nobody("disconnecting a TV twice is not an error"),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -202,7 +204,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "displayHome",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ReadLibrary),
             parameters: &[
                 Parameter {
                     name: "query",

@@ -30,7 +30,7 @@ use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, no_content, ok, owner_session, untrusted};
+use super::account::{Call, Private, Stop, finish, no_content, ok, untrusted};
 use super::admin_access::{confirmed, password_guards};
 use super::sign_in::READER_COOKIE;
 use super::support::{cookie, error, header};
@@ -91,7 +91,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::EndOthers => end_others(api, &mut call).await,
         Route::Test(id) => test(api, &call.parts, id).await,
         Route::Session => session(api, &call.parts).await,
-        Route::Household(reader) => household(api, &call.parts, reader).await,
+        Route::Household(reader) => household(api, reader).await,
         Route::EndHousehold { reader, device } => end_household(api, &call.parts, reader, device).await,
     };
     finish(Private::After, result)
@@ -301,8 +301,7 @@ fn known<S: Services>(db: &Connection, reader: &str) -> wordperch_store::Result<
         .ok_or(Error::Failure("provider_reader_not_found"))
 }
 
-async fn household<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: String) -> Result<Response, Stop> {
-    owner_session(api, parts).await?;
+async fn household<S: Services>(api: &Arc<Api<S>>, reader: String) -> Result<Response, Stop> {
     let devices = api
         .db(move |store| {
             store.read(|db| {
@@ -329,7 +328,6 @@ async fn end_household<S: Services>(
     device: String,
 ) -> Result<Response, Stop> {
     sent_origin(api, parts)?;
-    owner_session(api, parts).await?;
     let id = reader.clone();
     let ended = api
         .db(move |store| {

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use super::routes::{Assisted, Devices, Keys, Library, Linked, Route, Setup, SignIn};
 use super::table::admits;
 use super::{
-    Api, Respelled, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant,
+    Api, access, account, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask, assistant,
     automations, backups, books, catalog, compress, copies, covers, detail, diagnostics, display, home, jobs, keys,
     library_setup, limit, marketplace, mcp, metadata, music, new_password, oidc, opds, owner, plugins, push, readers,
     reading, reading_apps, script_keys, sessions, setup, setup_progress, sign_in, signed_in, speech, study, study_ops,
@@ -23,36 +23,43 @@ fn built<F: Future>(make: impl FnOnce() -> F) -> Pin<Box<F>> {
 }
 
 impl<S: Services> Api<S> {
-    async fn checked(self: &Arc<Self>, request: Request) -> Result<(Request, Option<script_keys::KeyUse>), Response> {
-        let (request, key) = script_keys::check(self, request).await?;
+    async fn admitted(self: &Arc<Self>, request: Request, route: &Route, keyed: bool) -> Result<Request, Response> {
+        let request = if !route.answers_for_itself() {
+            access::admit(self, request, route.manner()).await?
+        } else if keyed {
+            return Err(super::support::error(StatusCode::FORBIDDEN, "api_key_scope"));
+        } else {
+            request
+        };
         if crate::query::Query::of(request.uri()).is_err() {
-            return Err(script_keys::logged(self, key, crate::query::refused()));
+            return Err(crate::query::refused());
         }
-        Ok((request, key))
+        Ok(request)
     }
 
     pub(crate) async fn serve(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
         let Some(route) = self.route(request.method(), request.uri().path()) else {
             return Err(request);
         };
-        let (mut request, key) = match self.checked(request).await {
-            Ok(checked) => checked,
-            Err(refusal) => return Ok(refusal),
-        };
-        if request.extensions().get::<Respelled>().is_some() {
-            let (parts, body) = request.into_parts();
-            if let Err(refusal) = self.permitted(&parts).await {
-                return Ok(script_keys::logged(self, key, refusal));
-            }
-            request = Request::from_parts(parts, body);
-        }
         if !admits(&route, &request) {
             return Err(request);
         }
+        let (request, key) = match script_keys::check(self, request).await {
+            Ok(checked) => checked,
+            Err(refusal) => return Ok(refusal),
+        };
         let bucket = match self.bucket(&route).map(limit::Bucket::spend) {
             Some(limit::Spend::Allowed(headers)) => Some(headers),
             Some(limit::Spend::Refused(reply)) => return Ok(script_keys::logged(self, key, reply)),
             None => None,
+        };
+        let limited = |reply| match &bucket {
+            Some(headers) => limit::with_headers(reply, headers),
+            None => reply,
+        };
+        let request = match self.admitted(request, &route, key.is_some()).await {
+            Ok(request) => request,
+            Err(refusal) => return Ok(limited(script_keys::logged(self, key, refusal))),
         };
         let told = signed_in::Told::of(request.headers());
         if key.is_none() {
@@ -65,11 +72,7 @@ impl<S: Services> Api<S> {
             signed_in::welcome(self, &told, token).await;
         }
         let reply = script_keys::logged(self, key, reply);
-        let reply = compress::reply(reply, shrinks).await;
-        Ok(match bucket {
-            Some(headers) => limit::with_headers(reply, &headers),
-            None => reply,
-        })
+        Ok(limited(compress::reply(reply, shrinks).await))
     }
 
     async fn answered(self: &Arc<Self>, request: Request, route: Route) -> Reply {
@@ -95,7 +98,7 @@ impl<S: Services> Api<S> {
             Setup::Logout => Ok(sessions::logout(self, request).await),
             Setup::Capabilities => Ok(sessions::capabilities(self, request).await),
             Setup::Retired => Ok(super::support::error(StatusCode::GONE, "app_update_required")),
-            Setup::Progress => Ok(setup_progress::show(self, request).await),
+            Setup::Progress => Ok(setup_progress::show(self).await),
             Setup::Change => Ok(setup_progress::change(self, request).await),
         }
     }
@@ -116,7 +119,7 @@ impl<S: Services> Api<S> {
 
     async fn keys(self: &Arc<Self>, request: Request, route: Keys) -> Response {
         match route {
-            Keys::Admin => keys::admin_list(self, request).await,
+            Keys::Admin => keys::admin_list(self).await,
             Keys::AdminCreate => keys::admin_create(self, request).await,
             Keys::AdminRevoke(id) => keys::admin_revoke(self, request, id).await,
             Keys::ReaderCreate => keys::reader_create(self, request).await,
@@ -132,7 +135,7 @@ impl<S: Services> Api<S> {
             SignIn::OidcLogout => oidc::back_channel(self, request).await,
             SignIn::Mine => sign_in::mine(self, request).await,
             SignIn::MyOidcUnlink => sign_in::unlink(self, request).await,
-            SignIn::Admin => sign_in::admin(self, request).await,
+            SignIn::Admin => sign_in::admin(self).await,
             SignIn::AdminSave => sign_in::save(self, request).await,
             SignIn::AdminRemove => sign_in::remove(self, request).await,
             SignIn::AdminGroups => sign_in::groups(self, request).await,
@@ -175,7 +178,7 @@ impl<S: Services> Api<S> {
             Linked::Diagnostics(route) => diagnostics::serve(self, request, route).await,
             Linked::Copies(route) => Box::pin(copies::serve(self, request, route)).await,
             Linked::Alerts(route) => alerts::serve(self, request, route).await,
-            Linked::Update(updates::Route) => updates::serve(self, request).await,
+            Linked::Update(updates::Route) => updates::serve(self).await,
         }
     }
 

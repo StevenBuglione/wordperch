@@ -284,7 +284,7 @@ fn unmoved() -> Reading {
         offset: 0,
         until: None,
         tracked: false,
-        signed_in: Arc::new(|| true),
+        lost: Arc::new(|| None),
     }
 }
 

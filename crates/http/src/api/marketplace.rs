@@ -17,9 +17,9 @@ use wordperch_plugins_api::market::Market as _;
 use wordperch_store::Error;
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish};
+use super::account::{Call, Private, Stop, finish, sent_from_here};
 use super::plugins::registries::refused;
-use super::plugins::{Plugins, owner_only, source_owner, source_request};
+use super::plugins::{Plugins, source_request};
 use super::support::{error, private, private_json, query};
 use crate::Services;
 
@@ -103,7 +103,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 }
 
 async fn dispatch<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -> Result<Response, Stop> {
-    allowed(api, &call.parts, &route).await?;
+    allowed(api, &call.parts, &route)?;
     let Some(plugins) = api.running_plugins().await else {
         return Err(problem(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -123,9 +123,9 @@ async fn dispatch<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route)
     }
 }
 
-async fn allowed<S: Services>(api: &Arc<Api<S>>, parts: &Parts, route: &Route) -> Result<(), Stop> {
+fn allowed<S: Services>(api: &Arc<Api<S>>, parts: &Parts, route: &Route) -> Result<(), Stop> {
     match route {
-        Route::List | Route::Updates => owner_only(api, parts).await,
+        Route::List | Route::Updates => Ok(()),
         Route::Remove(_)
         | Route::Get(_)
         | Route::Cancel(_)
@@ -134,7 +134,7 @@ async fn allowed<S: Services>(api: &Arc<Api<S>>, parts: &Parts, route: &Route) -
         | Route::Update(..)
         | Route::Later(..)
         | Route::Back(..)
-        | Route::NoSuchKind => source_owner(api, parts).await,
+        | Route::NoSuchKind => sent_from_here(api, parts),
     }
 }
 

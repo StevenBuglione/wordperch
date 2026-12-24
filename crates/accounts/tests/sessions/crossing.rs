@@ -162,7 +162,7 @@ fn an_admin_with_only_the_server_computer_gets_back_in() {
     store
         .write(|tx| {
             tx.execute(
-                "INSERT INTO admin_account(singleton,principal_id,linked_at) VALUES(1,'r1',?)",
+                "INSERT INTO admin_account(principal_id,linked_at) VALUES('r1',?)",
                 [NOW],
             )?;
             Ok::<_, Error>(())

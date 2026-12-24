@@ -21,11 +21,11 @@ const ADA: &str = "5eef4000-0000-4000-8000-00000000000a";
 const BEA: &str = "5eef4000-0000-4000-8000-00000000000b";
 
 fn ada() -> Caller {
-    Caller::Reader(ADA.into())
+    Caller::person(ADA)
 }
 
 fn bea() -> Caller {
-    Caller::Reader(BEA.into())
+    Caller::person(BEA)
 }
 
 fn strings(list: &[&str]) -> Vec<String> {
@@ -92,7 +92,7 @@ async fn the_greeter_greets_counts_and_keeps_its_storage_across_an_upgrade() {
         );
     }
     assert_eq!(
-        render(&v1, &Caller::Owner, "greeting").await.as_deref(),
+        render(&v1, &Caller::ServerCode, "greeting").await.as_deref(),
         Some(
             r#"{"type":"section","title":"Greeter","children":[{"type":"text","text":"Hello from version 1","style":"BODY"}],"footnote":null}"#
         )
@@ -297,8 +297,11 @@ async fn the_view_labs_views_answer_as_the_jars() {
         Some(r#"{"type":"link","label":"Plain address","url":"http://example.test/"}"#)
     );
     let for_owner = Some(r#"{"type":"text","text":"For the owner","style":"BODY"}"#);
-    assert_eq!(render(&views, &Caller::Owner, "owner").await.as_deref(), for_owner);
-    assert_eq!(act(&views, &Caller::Owner, "owner", "go").await.as_deref(), for_owner);
+    assert_eq!(render(&views, &Caller::ServerCode, "owner").await.as_deref(), for_owner);
+    assert_eq!(
+        act(&views, &Caller::ServerCode, "owner", "go").await.as_deref(),
+        for_owner
+    );
 
     let shown = views
         .render(
@@ -369,7 +372,7 @@ async fn the_boundary_lab_gets_only_what_the_owner_granted() {
     );
     assert_eq!(lab.http.unrecorded(), Vec::<String>::new());
     assert_eq!(
-        get(&boundary, &Caller::Owner, "owner", &[], &[]).await.unwrap(),
+        get(&boundary, &Caller::ServerCode, "owner", &[], &[]).await.unwrap(),
         r#"200 "for the owner""#
     );
 }

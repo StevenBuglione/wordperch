@@ -1,4 +1,4 @@
-use super::{Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use super::{Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Schema, error, reply};
 use crate::types as t;
 
 pub(super) const PATHS: &[PathItem] = &[PathItem {
@@ -9,7 +9,7 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
         id: "capabilities",
         summary: None,
         description: None,
-        public: false,
+        needs: Needs::Nobody("an app asks before it signs in"),
         parameters: &[Parameter {
             name: "displayMajor",
             location: Location::Query,

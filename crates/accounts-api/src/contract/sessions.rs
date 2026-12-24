@@ -12,6 +12,8 @@ use crate::local::Local;
 use crate::outside::OutsideIdentity;
 use crate::owner::{Claim, Owner, SESSION_SECONDS, Stay};
 use crate::reader::Reader;
+use crate::standing::{Caller, Standing};
+use wordperch_permissions_api::{Administration, Role, Switches};
 
 fn reader_key(libraries: Option<&[&str]>) -> Input {
     Input {
@@ -139,7 +141,11 @@ where
         "owner access",
         <A as Keys<D>>::authenticate(db, &owner.secret, None, NOW, false),
     )?;
-    assert!(some("owner access", owner_access)?.owner());
+    let owner_access = some("owner access", owner_access)?;
+    assert_eq!(
+        (owner_access.principal, owner_access.scopes),
+        (None, vec!["admin".to_owned()])
+    );
     refused(
         "grant of an owner key",
         <A as Reader<D>>::grant(db, Some(&owner.secret), SOURCE, NOW),
@@ -184,8 +190,6 @@ where
     assert!(!<A as Common<D>>::token_shaped(&created.secret));
     let header = format!("Bearer {}", created.secret);
     assert_eq!(<A as Keys<D>>::bearer(&header), Some(created.secret.as_str()));
-    assert_eq!(<A as Keys<D>>::scope_for("GET", "/api/v2/books"), Some("library:read"));
-    assert_eq!(<A as Keys<D>>::scope_for("GET", "/api/v2/me/keys"), None);
     let admin = Input {
         scopes: vec!["admin".to_owned()],
         ..reader_key(None)
@@ -204,14 +208,7 @@ where
         )?,
     )?;
     assert_eq!(access.principal.as_deref(), Some(READER));
-    assert_eq!(
-        (
-            access.may(Some("notes:read")),
-            access.may(Some("notes:write")),
-            access.owner()
-        ),
-        (true, false, false)
-    );
+    assert_eq!(access.scopes, ["library:read", "notes:read"]);
     assert!(
         held(
             "without a connection",
@@ -250,12 +247,38 @@ where
     Ok(())
 }
 
+pub fn a_person_is_known_by_their_session_until_it_ends<'c, D, A>(tx: &D::Tx<'c>) -> Result<(), String>
+where
+    D: Db,
+    D::Tx<'c>: Deref<Target = D::Conn>,
+    D::Failure: Debug,
+    A: OutsideIdentity<D> + Reader<D> + Standing<D>,
+{
+    let db: &D::Conn = tx;
+    let token = reader_session::<D, A>(tx, READER)?;
+    let person = |caller: Caller<'_>, now: i64| held("person", <A as Standing<D>>::person(db, caller, now));
+    let known = some("the reader", person(Caller::App(&token), NOW)?)?;
+    assert_eq!(known.id, READER);
+    assert_eq!(known.role, Role::Reader);
+    assert_eq!(known.switches, Switches::ON);
+    assert_eq!(known.libraries, None);
+    assert_eq!(Some(known), person(Caller::Known(READER), NOW)?);
+    assert_eq!(person(Caller::Tv(&token), NOW)?, None, "a phone's session is no TV");
+    assert_eq!(person(Caller::App(&token), i64::MAX)?, None, "an expired session");
+    assert_eq!(person(Caller::App(""), NOW)?, None);
+    assert_eq!(person(Caller::App(&"w".repeat(43)), NOW)?, None);
+    assert_eq!(person(Caller::Known("nobody"), NOW)?, None);
+    held("sign out", <A as Reader<D>>::sign_out(tx, &token))?;
+    assert_eq!(person(Caller::App(&token), NOW)?, None, "a session that was signed out");
+    Ok(())
+}
+
 pub fn an_invitation_needs_an_owner_session<'c, D, A>(tx: &D::Tx<'c>) -> Result<(), String>
 where
     D: Db,
     D::Tx<'c>: Deref<Target = D::Conn>,
     D::Failure: Debug,
-    A: Owner<D> + Common<D> + Local<D>,
+    A: Owner<D> + Common<D> + Local<D> + Standing<D>,
 {
     let db: &D::Conn = tx;
     assert_eq!(held("owner", <A as Owner<D>>::name(db))?.as_deref(), Some(OWNER));
@@ -277,13 +300,16 @@ where
         Claim::Invalid
     );
     let session = owner_session::<D, A>(tx)?;
-    let owner = |now: i64| held("owner", <A as Owner<D>>::for_session(db, Some(&session), now));
-    assert_eq!(owner(NOW)?.as_deref(), Some(OWNER));
-    assert_eq!(owner(NOW + SESSION_SECONDS)?, None);
-    assert_eq!(
-        held("no owner session", <A as Owner<D>>::for_session(db, None, NOW))?,
-        None
-    );
+    let opened = |token: Option<&str>, now: i64| {
+        held(
+            "administration",
+            <A as Standing<D>>::administration(db, token, None, now),
+        )
+    };
+    assert_eq!(opened(Some(&session), NOW)?, Administration::ServerCode);
+    assert_eq!(opened(Some(&session), NOW + SESSION_SECONDS)?, Administration::Closed);
+    assert_eq!(opened(None, NOW)?, Administration::Closed);
+    assert_eq!(opened(Some(&"w".repeat(43)), NOW)?, Administration::Closed);
     let invite =
         |name: Option<&str>, reader: Option<&str>| <A as Local<D>>::invite(tx, Some(&session), name, reader, NOW);
     let first = held("invite", invite(Some("Newcomer"), None))?;

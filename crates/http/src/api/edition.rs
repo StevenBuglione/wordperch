@@ -1,25 +1,17 @@
 use std::sync::Arc;
-use wordperch_accounts_api::Common as _;
-use wordperch_accounts_api::display::Display as _;
-use wordperch_accounts_api::permissions::Permissions as _;
-use wordperch_accounts_api::reader::Reader as _;
 use wordperch_reading_api::edition::Edition as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
-use axum::http::{HeaderValue, Method, StatusCode, header};
+use axum::http::{HeaderValue, Method, header};
 use axum::response::Response;
-use rusqlite::Connection;
-use wordperch_accounts_api::permissions;
-use wordperch_crypto::tokens::verifier;
 use wordperch_reading_api::edition::Metadata;
-use wordperch_store::{Error, now};
+use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Call, Private, Stop, early, finish, ok, token};
 use super::book::{checked_edition, in_edition};
 use super::reading::{href, private_no_content, signed_in};
-use super::support::{cookie, error};
 use crate::Services;
 
 #[derive(Debug, Clone)]
@@ -85,9 +77,6 @@ async fn publication<S: Services>(
     edition: String,
     export: bool,
 ) -> Result<Response, Stop> {
-    if export {
-        permitted(api, parts, |p| p.download).await?;
-    }
     let reader = signed_in(api, parts, false, false).await?;
     checked_edition(api, &reader, &edition, false).await?;
     let found = in_edition(api, &reader, move |db, _, _| {
@@ -107,63 +96,6 @@ async fn publication<S: Services>(
         HeaderValue::from_static("attachment; filename=wordperch-publication.json"),
     );
     Ok(reply)
-}
-
-const READER_COOKIE: &str = "wordperch-reader";
-const DISPLAY_COOKIE: &str = "wordperch-display";
-
-pub(super) async fn permitted<S: Services>(
-    api: &Arc<Api<S>>,
-    parts: &Parts,
-    allows: fn(&permissions::ReaderPermissions) -> bool,
-) -> Result<(), Stop> {
-    if parts.extensions.get::<super::Respelled>().is_some() {
-        return Ok(());
-    }
-    checked(api, parts, allows).await
-}
-
-pub(super) async fn checked<S: Services>(
-    api: &Arc<Api<S>>,
-    parts: &Parts,
-    allows: fn(&permissions::ReaderPermissions) -> bool,
-) -> Result<(), Stop> {
-    let keyed = super::script_keys::of(parts).map(super::script_keys::KeyUse::principal);
-    let reader = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
-    let display = cookie(&parts.headers, DISPLAY_COOKIE).map(str::to_owned);
-    api.db(move |store| {
-        store.read(|db| {
-            let now = now();
-            let principal = if let Some(keyed) = keyed {
-                keyed
-            } else if let Some(p) = principal::<S>(db, false, reader.as_deref(), now)? {
-                Some(p)
-            } else {
-                principal::<S>(db, true, display.as_deref(), now)?
-            };
-            principal.map_or(Ok(true), |p| Ok(allows(&S::AccountsPermissions::read(db, &p)?)))
-        })
-    })
-    .await?
-    .then_some(())
-    .ok_or_else(|| Stop::Reply(error(StatusCode::FORBIDDEN, "permission_denied")))
-}
-
-fn principal<S: Services>(
-    db: &Connection,
-    display: bool,
-    token: Option<&str>,
-    now: i64,
-) -> wordperch_store::Result<Option<String>> {
-    let Some(token) = token.filter(|t| S::Accounts::token_shaped(t)) else {
-        return Ok(None);
-    };
-    let digest = verifier(token);
-    if display {
-        S::AccountsDisplay::device_principal(db, digest.as_slice(), now)
-    } else {
-        S::AccountsReader::session_principal(db, digest.as_slice(), now)
-    }
 }
 
 async fn section<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {

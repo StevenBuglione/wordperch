@@ -385,6 +385,7 @@ enum Operation {
   adminReaderPermissions('GET', '/api/v2/admin/readers/{id}/permissions'),
   changeAdminReaderPermissions('PUT', '/api/v2/admin/readers/{id}/permissions'),
   useGroupPermissions('DELETE', '/api/v2/admin/readers/{id}/permissions'),
+  changeReaderRole('PUT', '/api/v2/admin/readers/{id}/role'),
   unlinkReaderProviderAccount('DELETE', '/api/v2/admin/readers/{id}/sign-in/oidc'),
   adminSignIn('GET', '/api/v2/admin/sign-in'),
   setAdminSignIn('PUT', '/api/v2/admin/sign-in'),
@@ -550,7 +551,10 @@ Operation forDisplay(Operation operation) {
     Operation.release ||
     Operation.pluginViews ||
     Operation.pluginViewAction ||
-    Operation.pluginEndpointPost => operation,
+    Operation.pluginEndpointGet ||
+    Operation.pluginEndpointPost ||
+    Operation.pluginEndpointPut ||
+    Operation.pluginEndpointDelete => operation,
     Operation.readerIntelligence => Operation.displayIntelligence,
     Operation.listReaderAiTasks => Operation.listDisplayAiTasks,
     Operation.followReaderAiTasks => Operation.followDisplayAiTasks,

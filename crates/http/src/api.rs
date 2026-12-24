@@ -3,6 +3,7 @@
     reason = "a handler hands an unclaimed request back to the fallback router by value; boxing it would allocate on every pass"
 )]
 
+mod access;
 mod account;
 mod admin_access;
 mod agents;
@@ -132,6 +133,11 @@ pub struct Intelligence {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Startup {
     pub ai_swept: bool,
+}
+
+pub fn permissions_ready<S: Services>() -> Result<(), String> {
+    use wordperch_permissions_api::Permissions as _;
+    S::Permissions::ready().map_err(|problem| format!("the permission policies can't be used: {problem}"))
 }
 
 impl Startup {
@@ -301,7 +307,9 @@ impl<S: Services> Api<S> {
         if !Self::keyed(&request) {
             return Ok(request);
         }
-        script_keys::check(self, request).await.map(|(request, _)| request)
+        let (_, key) = script_keys::check(self, request).await?;
+        let refusal = support::error(crate::StatusCode::FORBIDDEN, "api_key_scope");
+        Err(script_keys::logged(self, key, refusal))
     }
 
     pub(crate) fn keyed(request: &Request) -> bool {

@@ -65,6 +65,8 @@ health
               (method:GET) *
               (method:PUT) *
               (method:DELETE) *
+            role
+              (method:PUT) *
             sign-in
               (method:PUT) *
               oidc

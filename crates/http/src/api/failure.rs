@@ -60,7 +60,6 @@ fn refusals(code: &str) -> Option<u16> {
         | "agent_changes_off"
         | "passage_not_read"
         | "voice_owner_only"
-        | "ai_sign_in_on_tv"
         | "intelligence_book_private" => 403,
         _ => return None,
     })
@@ -206,7 +205,8 @@ fn admin_conflicts(code: &str) -> Option<u16> {
     matches!(
         code,
         "admin_linked_elsewhere"
-            | "admin_account_protected"
+            | "last_admin"
+            | "role_needs_sign_in"
             | "admin_needs_password"
             | "admin_code_needed"
             | "admin_not_appointed"

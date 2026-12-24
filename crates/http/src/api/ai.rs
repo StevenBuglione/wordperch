@@ -18,6 +18,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, id_in, token, trusted, untrusted};
 use super::support::private;
 use crate::Services;
+use crate::api::access::Token;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -154,7 +155,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Send { id, display } => send_route(api, &mut call, id, display).await,
         Route::Space(route) => serve_space(api, &mut call, route).await,
         Route::Admin => {
-            let listed = admin_route(api, &call.parts).await;
+            let listed = admin_route(api).await;
             return Ok(finish(Private::After, listed));
         }
         Route::AdminCancel { id } => admin_cancel_route(api, &call.parts, id).await,
@@ -243,7 +244,7 @@ async fn reader_id<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
     display: bool,
-) -> Result<(String, Option<String>), Stop> {
+) -> Result<(String, Option<Token>), Stop> {
     let token = token(api, parts, display).await?;
     let id = act(api, token.clone(), display, false, |_, grant, _| Ok(grant.id.clone())).await?;
     Ok((id, token))
@@ -253,7 +254,7 @@ async fn early_reader<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
     display: bool,
-) -> Result<(String, Option<String>), Stop> {
+) -> Result<(String, Option<Token>), Stop> {
     early(reader_id(api, parts, display).await)
 }
 
@@ -447,15 +448,13 @@ async fn favorites_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, displa
     Ok(reply(&input))
 }
 
-async fn admin_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    super::account::owner(api, parts).await?;
+async fn admin_route<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     let tasks = on_threads(api, |t| t.tasks().admin()).await?;
     Ok(reply(&tasks))
 }
 
 async fn admin_cancel_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     trust(api, parts)?;
-    super::account::owner(api, parts).await.map_err(again)?;
     id_in(&id, 1..=64, "ai_task_not_found")?;
     let task = on_threads(api, move |t| t.tasks().cancel_background(&id)).await?;
     Ok(reply(&task))

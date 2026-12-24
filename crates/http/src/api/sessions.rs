@@ -9,10 +9,11 @@ use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde::Serialize;
 use wordperch_accounts_api::reader;
+use wordperch_permissions_api::Permission;
 use wordperch_store::Store;
 
-use super::Api;
 use super::support::{Cookie, cookie, cookie_first, error, failure, failure_after_private, private_json, query};
+use super::{Api, access};
 use crate::Services;
 
 const READER_COOKIE_SECONDS: i64 = reader::COOKIE_SECONDS;
@@ -26,7 +27,10 @@ enum Me {
 
 pub(super) async fn me<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let reader = cookie(request.headers(), "wordperch-reader").map(str::to_owned);
-    let owner = cookie(request.headers(), "wordperch-owner").map(str::to_owned);
+    let administers = match access::of_request(&request) {
+        Ok(admitted) => admitted.may::<S>(Permission::ManageServer),
+        Err(e) => return failure(&e),
+    };
     let answer = api
         .db(move |store| {
             let now = wordperch_store::now();
@@ -34,9 +38,12 @@ pub(super) async fn me<S: Services>(api: &Arc<Api<S>>, request: Request) -> Resp
                 let profile = reader_profile::<S>(store, &token, now);
                 return Ok(profile.map_or_else(Me::ReaderFailed, Me::Reader));
             }
-            Ok(store
-                .read(|db| S::AccountsOwner::for_session(db, owner.as_deref(), now))?
-                .map_or(Me::Nobody, Me::Owner))
+            let name = if administers {
+                store.read(S::AccountsOwner::name)?
+            } else {
+                None
+            };
+            Ok(name.map_or(Me::Nobody, Me::Owner))
         })
         .await;
     match answer {

@@ -1100,6 +1100,7 @@ final class AdminReader {
     this.oidcLinked,
     this.wordPerchAccount,
     this.credentials,
+    this.role,
   });
 
   factory AdminReader.fromJson(Json json) => AdminReader(
@@ -1111,6 +1112,7 @@ final class AdminReader {
     oidcLinked: switch (json['oidcLinked']) { null => null, final v => v as bool },
     wordPerchAccount: switch (json['wordPerchAccount']) { null => null, final v => v as bool },
     credentials: switch (json['credentials']) { null => null, final v => [for (final e in v as List) AdminCredential.fromJson(e as Json)] },
+    role: switch (json['role']) { null => null, final v => PersonRole.fromJson(v) },
   );
 
   final String id;
@@ -1121,6 +1123,7 @@ final class AdminReader {
   final bool? oidcLinked;
   final bool? wordPerchAccount;
   final List<AdminCredential>? credentials;
+  final PersonRole? role;
 
   Json toJson() => {
     'id': id,
@@ -1131,6 +1134,7 @@ final class AdminReader {
     if (oidcLinked != null) 'oidcLinked': oidcLinked!,
     if (wordPerchAccount != null) 'wordPerchAccount': wordPerchAccount!,
     if (credentials != null) 'credentials': [for (final e in credentials!) e.toJson()],
+    if (role != null) 'role': role!.toJson(),
   };
 }
 
@@ -1147,6 +1151,22 @@ final class AdminReaders {
 
   Json toJson() => {
     'readers': [for (final e in readers) e.toJson()],
+  };
+}
+
+final class AdminRoleChange {
+  const AdminRoleChange({
+    required this.role,
+  });
+
+  factory AdminRoleChange.fromJson(Json json) => AdminRoleChange(
+    role: switch (json['role']) { final v? => PersonRole.fromJson(v), _ => throw const FormatException('role') },
+  );
+
+  final PersonRole role;
+
+  Json toJson() => {
+    'role': role.toJson(),
   };
 }
 
@@ -12027,6 +12047,21 @@ final class PersonResult {
     'mentions': mentions,
     'firstChapter': firstChapter,
   };
+}
+
+enum PersonRole {
+  admin('admin'),
+  reader('reader');
+
+  const PersonRole(this.wire);
+  final String wire;
+
+  static PersonRole fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown PersonRole: $value'),
+  );
+
+  String toJson() => wire;
 }
 
 final class PluginChange {

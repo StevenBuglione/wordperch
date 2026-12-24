@@ -53,7 +53,7 @@ On `SIGTERM` the server stops accepting connections, drains them for up to ten s
 
 Every request goes through the same steps before its route (`crates/http/src/api`):
 
-- **Script keys** (`script_keys.rs`). A first `Authorization` that is an API key (`Bearer wpk_…`) is authenticated in one write transaction. A key that isn't live gets 401 `api_key_invalid`; one without the route's scope gets 403 `api_key_scope`. Every request a live key makes is logged to `api_key_use` with its path and status. Any other `Authorization` is left to the route. A reader's key in the reader cookie acts as that reader, limited to the key's libraries, and is never logged.
+- **Script keys** (`script_keys.rs`). A first `Authorization` that is an API key (`Bearer wpk_…`) is authenticated in one write transaction. A key that isn't live gets 401 `api_key_invalid`; one without the route's scope gets 403 `api_key_scope`. Every request a live key makes is logged to `api_key_use` with its path and status. Any other `Authorization` is left to the route. A key belongs in that header only. In the reader cookie it signs nobody in, because that way it skipped its scopes and the log ([API keys](api-keys.md)).
 - **Reader permissions** (`fallback/permission.rs`): 403 `permission_denied` before routing.
 - **Routing** (`fallback/`). The route tree is `api/fallback/routes.txt`. Empty segments are dropped and each segment is decoded on its own, so `/api/v2//me` and `/api/v2/m%65` reach `GET /me`. A path with a malformed escape is a plain-text 400 `Url decode failed for …`. A miss is an empty 404, a known path with another method an empty 405 with no `Allow`, and the voice socket without its upgrade headers an empty 400. `{base}` and `{base}/reader` redirect with an empty 302 to `{base}/reader/`.
 - **Queries** (`crate::query`). A name without `=` has an empty value, `+` is a space, and bytes that aren't UTF-8 decode leniently. An escape that can't be decoded is a plain-text 400 `Unable to decode query parameters`. Numbers accept digits of any script.
@@ -390,7 +390,7 @@ This answers [#98](https://github.com/StevenBuglione/wordperch/issues/98):
   7. The installation row is written if there is none.
 
   The history table is `flyway_schema_history`, the name existing databases already have, with its CRC32 checksums, an empty `installed_by` and `success` 1. `tests/fixtures/store/flyway-table.json` and `schema.json` fix its shape and the schema after every step.
-- **Checking SQL.** `cargo xtask sql-check` prepares every SQL statement in the server crates against a fully migrated database. Statements built from run-time values are listed with a reason in `xtask/src/sql/allowed.rs`.
+- **Checking SQL.** `cargo xtask sql-check` prepares every SQL statement in the server crates against a fully migrated database. Statements built from run-time values are listed with a reason in `xtask/src/sql/allowed.rs`. A statement shared by one file may be a `static` that a `LazyLock` formats once; it is checked where it is written.
 - **Search** uses SQLite FTS5. Search words are written as quoted prefix terms, so `OR`, `AND` and `NOT` are searched for, never read as syntax ([#272](https://github.com/StevenBuglione/wordperch/issues/272)).
 
 ### Encryption reads existing keys

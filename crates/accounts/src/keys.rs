@@ -194,77 +194,6 @@ pub fn bearer(header: &str) -> Option<&str> {
     (utf16::utf16_len(header) <= 200 && token_shaped(token)).then_some(token)
 }
 
-const ROUTES: &[(&str, &str, &str)] = &[
-    ("GET", "/api/v2/home", "library:read"),
-    ("GET", "/api/v2/books", "library:read"),
-    ("GET", "/api/v2/books/{id}", "library:read"),
-    ("GET", "/api/v2/books/{id}/cover", "library:read"),
-    ("GET", "/api/v2/books/{id}/detail", "library:read"),
-    ("GET", "/api/v2/books/{id}/next-issue", "library:read"),
-    ("GET", "/api/v2/series", "library:read"),
-    ("GET", "/api/v2/series/{id}", "library:read"),
-    ("GET", "/api/v2/authors", "library:read"),
-    ("GET", "/api/v2/authors/{id}", "library:read"),
-    ("GET", "/api/v2/search", "library:read"),
-    ("GET", "/api/v2/books/{id}/notes", "notes:read"),
-    ("GET", "/api/v2/books/{id}/bookmarks", "notes:read"),
-    ("GET", "/api/v2/notebook", "notes:read"),
-    ("GET", "/api/v2/notes/search", "notes:read"),
-    ("GET", "/api/v2/highlights", "notes:read"),
-    ("GET", "/api/v2/highlights/export", "notes:read"),
-    ("GET", "/api/v2/notes/{note}/revisions", "notes:read"),
-    ("POST", "/api/v2/books/{id}/notes", "notes:write"),
-    ("PATCH", "/api/v2/notes/{note}", "notes:write"),
-    ("DELETE", "/api/v2/notes/{note}", "notes:write"),
-    ("POST", "/api/v2/books/{id}/bookmarks", "notes:write"),
-    ("DELETE", "/api/v2/bookmarks/{bookmark}", "notes:write"),
-    ("GET", "/api/v2/editions/{edition}/progress", "progress:read"),
-    ("GET", "/api/v2/me/stats", "progress:read"),
-    ("GET", "/api/v2/admin/overview", "admin"),
-    ("GET", "/api/v2/admin/readers", "admin"),
-    ("GET", "/api/v2/admin/readers/{id}/permissions", "admin"),
-    ("GET", "/api/v2/admin/settings", "admin"),
-    ("GET", "/api/v2/admin/feedback", "admin"),
-    ("GET", "/api/v2/admin/jobs", "admin"),
-    ("GET", "/api/v2/admin/backups", "admin"),
-    ("GET", "/api/v2/admin/alerts", "admin"),
-    ("GET", "/api/v2/admin/server-update", "admin"),
-    ("GET", "/api/v2/admin/libraries", "admin"),
-    ("GET", "/api/v2/admin/intelligence", "admin"),
-    ("GET", "/api/v2/admin/intelligence/usage", "admin"),
-    ("GET", "/api/v2/admin/home", "admin"),
-    ("GET", "/api/v2/admin/agent-runtime", "admin"),
-    ("PUT", "/api/v2/admin/readers/{id}/permissions", "admin"),
-    ("PUT", "/api/v2/admin/settings", "admin"),
-    ("PUT", "/api/v2/admin/home", "admin"),
-    ("PUT", "/api/v2/admin/libraries/order", "admin"),
-    ("PUT", "/api/v2/admin/libraries/{id}", "admin"),
-    ("PATCH", "/api/v2/admin/feedback/{id}", "admin"),
-    ("POST", "/api/v2/admin/feedback/{id}/reply", "admin"),
-    ("POST", "/api/v2/admin/jobs/backup", "admin"),
-    ("POST", "/api/v2/admin/jobs/{id}/{action}", "admin"),
-    ("POST", "/api/v2/admin/home/dates", "admin"),
-    ("DELETE", "/api/v2/admin/home/dates/{id}", "admin"),
-];
-
-pub fn scope_for(method: &str, path: &str) -> Option<&'static str> {
-    let matches = |pattern: &str| {
-        let (mut want, mut got) = (pattern.split('/'), path.split('/'));
-        loop {
-            match (want.next(), got.next()) {
-                (None, None) => return true,
-                (Some(w), Some(g)) if w.starts_with('{') && !g.is_empty() => {}
-                (Some(w), Some(g)) if w == g => {}
-                _ => return false,
-            }
-        }
-    };
-    ROUTES
-        .iter()
-        .find(|(m, pattern, _)| (*m == method || (method == "HEAD" && *m == "GET")) && matches(pattern))
-        .map(|(_, _, scope)| *scope)
-}
-
 pub fn authenticate(
     db: &Connection,
     token: &str,
@@ -355,32 +284,5 @@ mod tests {
         assert_eq!(bearer("Bear"), None);
         assert!(token_shaped(&key));
         assert!(!token_shaped(&"A".repeat(43)));
-    }
-
-    #[test]
-    fn a_route_needs_its_listed_scope() {
-        assert_eq!(scope_for("GET", "/api/v2/books"), Some("library:read"));
-        assert_eq!(scope_for("HEAD", "/api/v2/books/b-1/cover"), Some("library:read"));
-        assert_eq!(scope_for("GET", "/api/v2/books/%2F/notes"), Some("notes:read"));
-        assert_eq!(scope_for("POST", "/api/v2/books/b/notes"), Some("notes:write"));
-        assert_eq!(scope_for("PATCH", "/api/v2/admin/feedback/f"), Some("admin"));
-        assert_eq!(scope_for("POST", "/api/v2/admin/jobs/j/cancel"), Some("admin"));
-        assert_eq!(scope_for("POST", "/api/v2/admin/jobs/backup"), Some("admin"));
-        assert_eq!(scope_for("GET", "/api/v2/admin/backups"), Some("admin"));
-        assert_eq!(scope_for("DELETE", "/api/v2/admin/backups/b"), None);
-        assert_eq!(scope_for("POST", "/api/v2/admin/backups/b/restore"), None);
-        assert_eq!(scope_for("GET", "/api/v2/books/"), None);
-        assert_eq!(scope_for("GET", "/api/v2/books//cover"), None);
-        assert_eq!(scope_for("GET", "/api/v2/me/keys"), None);
-        assert_eq!(scope_for("get", "/api/v2/books"), None);
-        assert_eq!(scope_for("POST", "/api/v2/books"), None);
-        assert_eq!(scope_for("GET", "/health/live"), None);
-        let owner = Access {
-            id: "k".into(),
-            principal: None,
-            scopes: vec!["admin".into()],
-            libraries: None,
-        };
-        assert!(owner.owner() && owner.may(Some("admin")) && !owner.may(Some("library:read")) && !owner.may(None));
     }
 }

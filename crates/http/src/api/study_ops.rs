@@ -26,7 +26,6 @@ use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, token, trusted, untrusted};
 use super::book::with_book;
 use super::catalog::{Reader, reader};
-use super::edition::permitted;
 use super::support::{json, private};
 use crate::{Ports, Services};
 
@@ -357,7 +356,6 @@ async fn run<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
 }
 
 async fn study<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
-    permitted(api, &call.parts, |p| p.intelligence).await?;
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }

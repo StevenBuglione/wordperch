@@ -95,8 +95,35 @@ impl Server {
     fn facts(&self) -> std::collections::BTreeMap<&'static str, Rows> {
         let db = Connection::open(self.state().join(DATABASE_FILE)).unwrap();
         db.busy_timeout(PATIENCE).unwrap();
-        readers::read(&db, u64::MAX)
+        let mut facts = readers::read(&db, u64::MAX);
+        forget_the_last_folder_scan(&mut facts);
+        facts
     }
+}
+
+fn forget_the_last_folder_scan(facts: &mut std::collections::BTreeMap<&'static str, Rows>) {
+    for row in facts.get_mut("folder libraries").unwrap() {
+        let [_, directory, writable, device, scanned_at, failure] = row.as_mut_slice() else {
+            panic!("a folder library has six columns");
+        };
+        assert!([directory, writable, device].iter().all(|kept| kept.is_some()));
+        (*scanned_at, *failure) = (None, None);
+    }
+}
+
+#[test]
+fn only_the_last_scan_of_a_folder_library_is_left_out_of_the_comparison() {
+    let library = |directory: &str, scanned: Option<&str>, failure: Option<&str>| {
+        let kept = ["native", directory, "1", "7"].map(|value| Some(value.to_owned()));
+        let scan = [scanned, failure].map(|value| value.map(str::to_owned));
+        let row: Vec<_> = kept.into_iter().chain(scan).collect();
+        let mut facts = std::collections::BTreeMap::from([("folder libraries", vec![row])]);
+        forget_the_last_folder_scan(&mut facts);
+        facts
+    };
+    let restored = library("/books", None, None);
+    assert_eq!(restored, library("/books", Some("12"), Some("folder_unavailable")));
+    assert_ne!(restored, library("/other", None, None));
 }
 
 fn lived_in(server: &Server) {

@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 pub(in crate::operations) const PATHS: &[PathItem] = &[
     PathItem {
@@ -9,7 +11,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "adminFolders",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[],
             body: None,
             responses: &[
@@ -42,7 +44,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "folderInbox",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageLibraries),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -70,7 +72,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "folderUpload",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageLibraries),
                 parameters: &[Parameter {
                     name: "name",
                     location: Location::Query,
@@ -123,7 +125,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "folderFile",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -168,7 +170,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "folderScan",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[],
             body: None,
             responses: &[
@@ -207,7 +209,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "folderEntries",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[],
             body: None,
             responses: &[
@@ -256,7 +258,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "folderCorrect",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[],
             body: Some(Body {
                 required: true,

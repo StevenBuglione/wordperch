@@ -105,7 +105,7 @@ impl Running {
         let music = self.music.as_ref()?;
         (!self.closing()).then(|| PluginMusic {
             running: Arc::clone(self),
-            caller: Caller::Reader(reader.to_owned()),
+            caller: Caller::person(reader.to_owned()),
             can: capabilities(&music.spec),
         })
     }

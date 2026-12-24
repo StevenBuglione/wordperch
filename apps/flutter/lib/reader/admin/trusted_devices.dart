@@ -12,7 +12,6 @@ import '../devices/approval_prompt.dart';
 import '../devices/words.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
-import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 import 'decision.dart';
 
@@ -245,21 +244,6 @@ class _TrustedDevicesPage extends State<TrustedDevicesPage> {
                   ? w.adminTrustedNoneNote
                   : w.adminTrustedNote(account),
             ),
-            if (account != null)
-              PhoneGroup([
-                SettingsItem(
-                  w.adminUnlinkAccount,
-                  action: SettingAction.destructive,
-                  onTap: busy
-                      ? null
-                      : () => change(
-                          w.adminUnlinkAsk(account),
-                          w.adminUnlinkNote,
-                          w.adminUnlinkAccount,
-                          door.unlink,
-                        ),
-                ),
-              ], footer: w.adminUnlinkNote),
           ],
         );
       }, retry: refresh),

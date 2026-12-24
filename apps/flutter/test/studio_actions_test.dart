@@ -87,7 +87,7 @@ void main() {
         body: {'username': 'sample'},
       );
       expect(invitation['code'], startsWith('STUDIO-'));
-      expect((await api.get(Operation.adminReaders))['readers'], hasLength(3));
+      expect((await api.get(Operation.adminReaders))['readers'], hasLength(4));
       final secret = await api.get(
         Operation.adminApiKeyCreate,
         body: {'label': 'Demo', 'expiresInDays': 30},

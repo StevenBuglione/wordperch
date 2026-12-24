@@ -1,4 +1,6 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -13,7 +15,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "The reader's API keys for scripts (#149): live ones first, each with its scopes, libraries, expiry and latest requests, and the libraries a new key can be limited to. Reader sessions only; a key can't list keys.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -37,7 +39,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Makes a key that acts as the reader through `Authorization: Bearer wpk_…`, within the scopes and libraries chosen. The secret is returned this once and stored only as a digest.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -82,7 +84,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Revokes the key: its next request gets 401 api_key_invalid. It stays listed with its log.",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[
@@ -106,7 +108,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "The reader's tokens for their own AI agents over MCP (#109), with what each one did lately. Reader sessions only.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -130,7 +132,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Makes a token for one agent. The secret is returned this once and stored only as a digest. It opens only /mcp.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::UseAi),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -177,7 +179,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "agentTokenChange",
                 summary: None,
                 description: Some("Turns Allow changes on or off for the token, from the agent's next call."),
-                public: false,
+                needs: Needs::Permission(Permission::UseAi),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -211,7 +213,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Revokes the token: the next call with it is refused. It stays listed with what it did.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -243,7 +245,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Registers this device for alerts while WordPerch is closed. Tied to the current sign-in: signing out, or a month unused, ends it.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -270,7 +272,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "pushRemove",
                 summary: None,
                 description: None,
-                public: false,
+                needs: Needs::Permission(Permission::ManageAccount),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -299,7 +301,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "pushTest",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
             body: None,
             responses: &[
@@ -327,7 +329,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "postMeImport",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::Upload),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -365,7 +367,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Plugins from a registry the owner approved, with whether this reader turned each on (#95).",
             ),
-            public: false,
+            needs: Needs::Permission(Permission::UsePlugins),
             parameters: &[],
             body: None,
             responses: &[
@@ -398,7 +400,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "readerPluginChoose",
             summary: None,
             description: Some("Turns an approved registry plugin on or off for this reader, from their next request."),
-            public: false,
+            needs: Needs::Permission(Permission::UsePlugins),
             parameters: &[],
             body: Some(Body {
                 required: true,

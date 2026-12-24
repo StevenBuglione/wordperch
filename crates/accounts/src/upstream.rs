@@ -188,19 +188,20 @@ fn audit(tx: &Transaction<'_>, principal: &str, handle: &str, slot: Slot, now: i
 }
 
 pub fn allowed_sections(db: &Connection, principal: &str, sections: &[String]) -> Result<Vec<String>> {
-    let permissions = crate::permissions::read_stored(db, principal)?;
-    Ok(sections
+    let libraries = crate::permissions::read_stored(db, principal)?.libraries;
+    Ok(libraries.map_or_else(|| sections.to_vec(), |allowed| within(&allowed, sections)))
+}
+
+fn within(allowed: &[String], sections: &[String]) -> Vec<String> {
+    sections
         .iter()
         .filter(|id| {
-            permissions.libraries.as_ref().is_none_or(|allowed| {
-                let qualified = if id.starts_with('@') {
-                    format!("@/{id}")
-                } else {
-                    (*id).clone()
-                };
-                allowed.contains(&qualified)
-            })
+            if id.starts_with('@') {
+                allowed.contains(&format!("@/{id}"))
+            } else {
+                allowed.contains(id)
+            }
         })
         .cloned()
-        .collect())
+        .collect()
 }

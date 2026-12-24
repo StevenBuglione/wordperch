@@ -1866,6 +1866,11 @@ final class ApiCalls {
     return _decode(() => ReaderPermissionsPage.fromJson(_json(reply) as Json));
   }
 
+  Future<AdminReaders> changeReaderRole({required String id, required AdminRoleChange body, String? reader}) async {
+    final reply = await api.call(Operation.changeReaderRole, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => AdminReaders.fromJson(_json(reply) as Json));
+  }
+
   Future<ReaderPermissionsPage> unlinkReaderProviderAccount({required String id, String? reader}) async {
     final reply = await api.call(Operation.unlinkReaderProviderAccount, path: {'id': id}, reader: reader);
     return _decode(() => ReaderPermissionsPage.fromJson(_json(reply) as Json));
@@ -2836,6 +2841,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminReaderPermissions, 200) => ReaderPermissionsPage.fromJson(json as Json),
     (Operation.changeAdminReaderPermissions, 200) => ReaderPermissionsPage.fromJson(json as Json),
     (Operation.useGroupPermissions, 200) => ReaderPermissionsPage.fromJson(json as Json),
+    (Operation.changeReaderRole, 200) => AdminReaders.fromJson(json as Json),
     (Operation.unlinkReaderProviderAccount, 200) => ReaderPermissionsPage.fromJson(json as Json),
     (Operation.adminSignIn, 200) => IdentitySetup.fromJson(json as Json),
     (Operation.setAdminSignIn, 200) => IdentitySetup.fromJson(json as Json),

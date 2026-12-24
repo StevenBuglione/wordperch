@@ -103,9 +103,23 @@ A single test that never stops asking for memory once made a builder unreachable
 - **All WordPerch jobs together** get at most 85%, so the machine always keeps enough to answer you.
 - **Time.** A job is stopped after three hours. Set `job_minutes` to change it.
 
-At the memory limit, the kernel stops the largest process, which is normally the runaway test. That can take a few minutes, and `tools/dev/cargo` then tries the test once more with the standard compiler. The rest of the job carries on, that test fails, and the output ends with `Stopped at the memory limit`. A machine that can't set these limits refuses the job. It needs systemd 253 or later and a user session. A Mac has no systemd, so its jobs run without them.
+On a builder with plenty of memory, set `memory_tmp = true`. Each job then keeps its temporary files in memory, where they count towards its limit, and tests that create databases don't wait for the disk. On a busy builder, creating one database took 15 to 21 seconds on disk and 0.1 seconds in memory.
 
-A run on your own computer doesn't go through `remote`. Limit a test you don't trust yet yourself:
+With `--no-wait`, `tools/dev/remote run` exits with 75 when every place on that machine is taken, so a script can try another machine.
+
+At the memory limit, the kernel stops the largest process, which is normally the runaway test. That can take a few minutes, and `tools/dev/cargo` then tries the test once more with the standard compiler. The rest of the job carries on, that test fails, and the output ends with `Stopped at the memory limit`. A machine that can't set these limits refuses the job. It needs systemd 254 or later and a user session. A Mac has no systemd, so its jobs run without them.
+
+### Keep the Mac for iPhone and iPad builds
+
+A Mac is the only machine that can build the iPhone and iPad app, so give it the `ios` role and not `build`. `tools/dev/remote` then refuses to send it server, plugin, web or Android builds. Build those on another machine, and copy a finished web reader or server to the Mac if a test there needs one.
+
+### Build on your own computer too
+
+List this computer in the inventory with `local = true`, and `tools/dev/remote run here -- COMMAND` queues jobs on it like on any builder. Each job runs in a copy of the worktree under `dir`, so put that on a disk with plenty of room. `slots`, `job_cpus` and `job_memory` keep the rest of the machine free, and the jobs give way to your own programs whenever the processor is busy.
+
+The jobs run in Bubblewrap without your session, Podman, Docker or the folders you list in `hide`. That matters if you also read with WordPerch here: a server started by a test removes its user's WordPerch containers, and without the sandbox that includes your own server's. Work that needs containers or `systemd-run` goes to another builder. Their `/tmp` is a folder under `dir` too, so a job can't read files you left in the real one.
+
+Anything you start without `remote` has none of this. Limit a test you don't trust yet yourself:
 
 ```bash
 systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 timeout 150 tools/dev/cargo test -p <crate>

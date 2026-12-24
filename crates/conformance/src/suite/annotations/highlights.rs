@@ -3,7 +3,7 @@ use reqwest::Method;
 use serde_json::json;
 
 use super::{FAR, MISSING, delete_note, note, signed_out, tv, untrusted};
-use crate::client::{As, Reply};
+use crate::client::{As, NO_ORIGIN, Reply};
 use crate::json::Lookup as _;
 use crate::suite::settings::{body_refusals, next_second, send};
 use crate::suite::{Context, refused, text};
@@ -143,7 +143,11 @@ pub(super) fn bookmarks(cx: &Context<'_>) -> anyhow::Result<()> {
         let mark = json!({"href": href, "offset": 3 + n, "excerpt": "The lantern"});
         let id = text(cx.client.post(cx.reader(), &made, &mark)?.expect(201)?.json()?, "id")?;
         let path = format!("{base}/{id}");
-        untrusted(cx, Method::DELETE, &path, None)?;
+        refused(
+            &cx.client.send(Method::DELETE, who, &path, None, &[NO_ORIGIN])?,
+            403,
+            "untrusted_origin",
+        )?;
         signed_out(cx, &Method::DELETE, &path, None)?;
         if n == 1 {
             for who in [As::Nobody, As::Cookie("wordperch-display=forged")] {

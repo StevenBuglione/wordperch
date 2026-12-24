@@ -21,5 +21,6 @@ serde.workspace = true
 serde_json.workspace = true
 wordperch-core = { path = "../core" }
 wordperch-crypto = { path = "../crypto" }
+wordperch-permissions-api = { path = "../permissions-api" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 zeroize = "1.9"

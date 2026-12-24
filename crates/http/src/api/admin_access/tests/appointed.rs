@@ -129,7 +129,12 @@ async fn an_appointed_phone_becomes_the_admin_with_only_a_new_password() {
         assert_eq!(opened.status, 200, "{}", opened.body);
         let readers = home
             .house
-            .call("GET", "admin/readers", &opened.cookie, Value::Null)
+            .call(
+                "GET",
+                "admin/readers",
+                &format!("{}; {}", home.phone, opened.cookie),
+                Value::Null,
+            )
             .await;
         assert_eq!(readers.status, 200);
     }
@@ -295,16 +300,7 @@ async fn an_appointment_ends_by_time_use_sign_out_or_another_admin() {
     assert_eq!(used.start(&used.phone, wanted(PASSWORD)).await.status, 200);
     let again = used.start(&used.phone, wanted(PASSWORD)).await;
     assert_eq!(again.body["code"], "admin_not_appointed");
-    let owner = used
-        .house
-        .call("POST", "me/admin/open", &used.phone, json!({ "password": PASSWORD }))
-        .await
-        .cookie;
-    let unlinked = used
-        .house
-        .call("DELETE", "admin/link", &both(&used.phone, &owner), Value::Null)
-        .await;
-    assert_eq!(unlinked.status, 204);
+    used.house.db.execute_batch("DELETE FROM admin_account").unwrap();
     let later = used.start(&used.phone, wanted(PASSWORD)).await;
     assert_eq!(later.body["code"], "admin_not_appointed");
 

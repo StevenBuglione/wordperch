@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::assistant::history::HistoryCalls as _;
 use wordperch_library_api::notes::Notes as _;
@@ -85,9 +86,14 @@ async fn delete_profile<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result
     if !trusted(api, parts) {
         return Err(untrusted());
     }
-    let reader = personal(api, parts, false, false, |_, grant, _| Ok(grant.id.clone())).await?;
+    let reader = personal(api, parts, false, false, |db, grant, _| {
+        S::AccountsAdminTrust::may_leave(db, &grant.id)?;
+        Ok(grant.id.clone())
+    })
+    .await?;
     forget_study(api, &reader, None).await?;
     personal(api, parts, false, true, |db, grant, _| {
+        S::AccountsAdminTrust::may_leave(db, &grant.id)?;
         S::ReadingForget::delete_profile(db, &grant.id)
     })
     .await?;

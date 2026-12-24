@@ -1,4 +1,7 @@
-use crate::operations::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::operations::{
+    Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, Scope, error,
+    reply,
+};
 use crate::types as t;
 
 pub(in crate::operations) const PATHS: &[PathItem] = &[
@@ -10,7 +13,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "adminIntelligence",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[
@@ -35,7 +38,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "listProviderGrants",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManagePeople),
             parameters: &[Parameter {
                 name: "model",
                 location: Location::Query,
@@ -69,7 +72,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "changeProviderGrant",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManagePeople),
             parameters: &[
                 Parameter {
                     name: "model",
@@ -122,7 +125,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "previewSourceReplacement",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -161,7 +164,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "activateSourceReplacement",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -201,7 +204,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 id: "setupProgress",
                 summary: None,
                 description: Some("Where the household's first-run setup stands (#76), for the owner."),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -224,7 +227,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Skip a step, mark Preview done, take a skipped step back up, or say setup is finished. Connecting an AI can be skipped too.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -258,7 +261,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "connectKavita",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Permission(Permission::ManageLibraries),
             parameters: &[],
             body: Some(Body {
                 required: true,
@@ -299,7 +302,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "The owner's API keys (#149), which carry the admin scope and reach the everyday parts of Admin. Owner sessions only; a key can't list keys.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: None,
                 responses: &[
@@ -323,7 +326,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 description: Some(
                     "Makes an owner's key with the admin scope. The secret is returned this once and stored only as a digest.",
                 ),
-                public: false,
+                needs: Needs::Permission(Permission::ManageServer),
                 parameters: &[],
                 body: Some(Body {
                     required: true,
@@ -365,7 +368,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "adminApiKeyRevoke",
             summary: None,
             description: Some("Revokes one of the owner's keys."),
-            public: false,
+            needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
             responses: &[reply("204", "Revoked", &[]), error("403"), error("404"), error("503")],
@@ -380,7 +383,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "adminJobs",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
             parameters: &[],
             body: None,
             responses: &[
@@ -408,7 +411,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             description: Some(
                 "Queues a backup of the database and originals to a new folder in the server's backup directory, unless one is already waiting or running.",
             ),
-            public: false,
+            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
             parameters: &[],
             body: None,
             responses: &[
@@ -434,7 +437,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "controlJob",
             summary: None,
             description: None,
-            public: false,
+            needs: Needs::Scoped(Permission::ManageServer, Scope::Admin),
             parameters: &[
                 Parameter {
                     name: "id",

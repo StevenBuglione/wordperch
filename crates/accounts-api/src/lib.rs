@@ -22,6 +22,7 @@ pub mod provider_sessions;
 pub mod reader;
 pub mod reading_apps;
 pub mod redeemed;
+pub mod standing;
 pub mod upstream;
 pub mod vault;
 

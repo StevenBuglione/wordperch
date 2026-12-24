@@ -5,6 +5,7 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_permissions_api::Permission;
 use wordperch_contract::types::{OwnerVoice, OwnerVoiceChange};
 use wordperch_intelligence_api::providers::accounts::{Accounts as _, OwnerVoice as Voice};
 use wordperch_store::now;
@@ -12,7 +13,8 @@ use wordperch_store::now;
 use super::{READER_COOKIE, owner};
 use crate::Services;
 use crate::api::Api;
-use crate::api::account::{Call, Stop, owner_session, trusted, untrusted};
+use crate::api::access;
+use crate::api::account::{Call, Stop, sent_from_here};
 use crate::api::support::{cookie, error};
 
 async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Option<String> {
@@ -50,7 +52,7 @@ fn told(voice: Voice, reader: Option<&str>) -> OwnerVoice {
 }
 
 pub(in crate::api) async fn owns<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &str) -> Result<bool, Stop> {
-    if owner_session(api, parts).await.is_ok() {
+    if access::of(parts)?.may::<S>(Permission::ManageServer) {
         return Ok(true);
     }
     let reader = reader.to_owned();
@@ -73,10 +75,7 @@ pub(super) async fn waiting<S: Services>(
 }
 
 pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    owner_session(api, &call.parts).await?;
+    sent_from_here(api, &call.parts)?;
     let change: OwnerVoiceChange = call.json(2048, "invalid_voice_request").await?;
     let accounts = crate::api::ai_accounts::accounts(api).await?;
     if change.on {

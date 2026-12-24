@@ -50,8 +50,15 @@ Object ownerData(String name) => switch (name) {
   },
   'admin/readers' => <String, dynamic>{
     'readers': <Json>[
-      {'id': 'user', 'name': 'A reader', 'active': true},
-      {'id': 'sam', 'name': 'Sam', 'active': true, 'wordPerchAccount': true},
+      {'id': 'owner', 'name': 'Alex', 'active': true, 'role': 'admin'},
+      {'id': 'user', 'name': 'A reader', 'active': true, 'role': 'reader'},
+      {
+        'id': 'sam',
+        'name': 'Sam',
+        'active': true,
+        'role': 'reader',
+        'wordPerchAccount': true,
+      },
     ],
   },
   'admin/readers/user/permissions' => <String, dynamic>{
@@ -227,6 +234,7 @@ class SampleOwner {
           'id': 'sample-${++_number}',
           'active': true,
           'wordPerchAccount': true,
+          'role': 'reader',
         });
       }
       return {
@@ -285,6 +293,21 @@ class SampleOwner {
       if (method == 'DELETE') return _page(path)..remove('permissions');
       if (method != 'PUT') return null;
       return _page(path)..['permissions'] = input;
+    }
+    if (path.startsWith('admin/readers/') &&
+        path.endsWith('/role') &&
+        method == 'PUT') {
+      final page = _page('admin/readers');
+      final readers = (page['readers'] as List).cast<Json>();
+      final person = readers
+          .where((r) => r['id'] == path.split('/')[2])
+          .firstOrNull;
+      final others = readers.where((r) => r != person && r['role'] == 'admin');
+      if (person == null || input['role'] == 'reader' && others.isEmpty) {
+        return null;
+      }
+      person['role'] = input['role'];
+      return page;
     }
     if (path == 'admin/feedback/f' && method == 'PATCH' ||
         path == 'admin/feedback/f/reply' && method == 'POST') {

@@ -220,6 +220,65 @@ fn reader_with_session(store: &Store, token: &str, expiry: i64) {
 }
 
 #[test]
+fn reading_needs_a_live_session_with_a_library_and_moves_its_end_even_when_the_read_fails() {
+    let (_dir, store) = store();
+    let token = "t".repeat(43);
+    let now = 2_000_000;
+    let reading = |at: i64, asked: &str| {
+        let mut ran = false;
+        let found = reader::reading(&store, Some(asked), false, at, |_, grant, source| {
+            ran = true;
+            Ok((grant.id.clone(), source))
+        });
+        (ran, found.map(|(_, found)| found))
+    };
+    let refused = |at: i64, asked: &str| {
+        let (ran, found) = reading(at, asked);
+        !ran && matches!(found, Err(wordperch_accounts::Error::Failure("sign_in_required")))
+    };
+    let expiry = || -> i64 {
+        store
+            .read(|db| {
+                Ok::<_, wordperch_accounts::Error>(db.query_row("SELECT expiry FROM reader_session", [], |r| r.get(0))?)
+            })
+            .unwrap()
+    };
+    reader_with_session(&store, &token, now + reader::SESSION_SECONDS);
+    let (ran, found) = reading(now, &token);
+    assert!(ran);
+    assert_eq!(found.unwrap(), ("r1".to_owned(), "c1".to_owned()));
+    assert!(refused(now, &"u".repeat(43)));
+    assert!(refused(now + reader::SESSION_SECONDS, &token));
+    let active = |change: &'static str| {
+        store
+            .write(|tx| Ok::<_, wordperch_accounts::Error>(tx.execute_batch(change)?))
+            .unwrap();
+    };
+    active("CREATE TEMP TABLE was AS SELECT * FROM library_active_source; DELETE FROM library_active_source;");
+    assert!(refused(now, &token));
+    active("INSERT INTO library_active_source SELECT * FROM was;");
+    assert!(reading(now, &token).0);
+
+    let later = now + 86_401;
+    let failed: Result<(_, ()), _> = reader::reading(&store, Some(&token), false, later, |_, _, _| {
+        Err(wordperch_accounts::Error::Failure("book_not_found"))
+    });
+    assert!(matches!(
+        failed,
+        Err(wordperch_accounts::Error::Failure("book_not_found"))
+    ));
+    assert_eq!(expiry(), later + reader::SESSION_SECONDS);
+
+    store
+        .write(|tx| {
+            tx.execute("UPDATE library_reader SET active=0", [])?;
+            Ok::<_, wordperch_accounts::Error>(())
+        })
+        .unwrap();
+    assert!(refused(later, &token));
+}
+
+#[test]
 fn a_used_session_moves_its_end_at_most_daily() {
     let (_dir, store) = store();
     let token = "t".repeat(43);
