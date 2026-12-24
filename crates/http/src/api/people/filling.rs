@@ -21,7 +21,9 @@ const NOT_FOUND: &str = "upstream_not_found";
 #[derive(Debug, Default)]
 pub(in crate::api) struct State {
     pub(super) asked: Mutex<HashMap<(String, String), Instant>>,
-    filling: tokio::sync::Mutex<()>,
+    pub(super) filling: tokio::sync::Mutex<()>,
+    pub(super) arranging: tokio::sync::Mutex<()>,
+    pub(super) agreed: Arc<tokio::sync::Notify>,
 }
 
 impl State {

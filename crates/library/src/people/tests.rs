@@ -1,4 +1,4 @@
-use wordperch_library_api::people::PortraitFiles as _;
+use wordperch_library_api::people::{PortraitFiles as _, SourceCredit, SourceSaid, SourceText};
 
 use super::*;
 
@@ -179,4 +179,127 @@ fn portrait_files_are_written_whole_and_the_unused_ones_go() {
         assert!(!files.has(bad), "{bad:?}");
         assert_eq!(files.read(bad, Size::Large).unwrap(), None);
     }
+}
+
+const SHELF: &str = "
+    INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active) VALUES('ann','kavita',1,'Ann',x'00',1);
+    INSERT INTO library_series(id) VALUES('w1'),('w2'),('w3'),('w4');
+    INSERT INTO library_copy(id, work_id, connection_id, upstream_series, upstream_chapter, link, linked_at) VALUES
+        ('c1','w1','member-a','1','1','origin',1),('c2','w2','member-a','1','2','origin',1),('c3','w3','member-a','1','3','origin',1),('c4','w4','member-a','1','4','origin',1);
+    INSERT INTO catalog_series(connection_id, upstream_id, library_id, name, sort_name, added_at, changed_at, seen)
+        VALUES('member-a','1','1','Shelf','shelf','2026','2026',1);
+    INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, copy_id, book_id, position, title, sort_title, isbn, added_at)
+        VALUES('member-a','1','1','c1','w1',1,'Rivers','rivers',NULL,'2026'),
+        ('member-a','1','2','c2','w2',2,'Roads','roads','0-306-40615-2','2026'),
+        ('member-a','1','3','c3','w3',3,'Bridges','bridges',NULL,'2026'),
+        ('member-a','1','4','c4','w4',4,'Secrets','secrets',NULL,'2026');
+    INSERT INTO catalog_writer(connection_id, upstream_series, upstream_chapter, person_id, name, position) VALUES
+        ('member-a','1','1','7','Much Written',0),('member-a','1','2','7','Much Written',0),
+        ('member-a','1','3','8','Read Now',0),('member-a','1','4','9','Kept Private',0),('member-a','1','4','7','Much Written',1);
+    INSERT INTO ai_book_policy(principal_id, book_id, private, revision) VALUES('ann','w4',1,1);";
+
+fn names(db: &Connection) -> Vec<String> {
+    writers(db, 1_000_000_000)
+        .unwrap()
+        .into_iter()
+        .map(|one| one.name)
+        .collect()
+}
+
+#[test]
+fn the_writers_being_read_come_first_then_those_with_most_books_and_a_private_book_counts_for_nobody() {
+    let (_dir, db) = library();
+    db.execute_batch(SHELF).unwrap();
+    assert_eq!(names(&db), ["Much Written", "Read Now"]);
+    let books = writer_books(&db, HER).unwrap();
+    let books: Vec<(&str, Option<&str>)> = books.iter().map(|b| (b.title.as_str(), b.isbn.as_deref())).collect();
+    assert_eq!(books, [("Roads", Some("9780306406157")), ("Rivers", None)]);
+    db.execute_batch(
+        "INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES('e','w3','s','t');
+         INSERT INTO reading_checkpoint(principal_id, edition_id, href, utf16_offset, revision, saved_at)
+            VALUES('ann','e','a.xhtml',0,1,999999999);",
+    )
+    .unwrap();
+    assert_eq!(names(&db), ["Read Now", "Much Written"]);
+    db.execute("UPDATE library_member SET enabled=0", []).unwrap();
+    assert_eq!(names(&db).len(), 0);
+}
+
+#[test]
+fn a_writer_with_a_portrait_of_the_librarys_own_is_marked() {
+    let (_dir, db) = library();
+    db.execute_batch(SHELF).unwrap();
+    let pictured = |db: &Connection| writers(db, 0).unwrap().iter().find(|w| w.id == "7").unwrap().pictured;
+    from_a_source(&db, "source:a", "portrait", None, Some("cc"));
+    keep_library_portrait(&db, HER, None, 1).unwrap();
+    assert!(!pictured(&db));
+    show_nothing(&db, HER, Field::Portrait, 1).unwrap();
+    assert!(pictured(&db));
+}
+
+fn says(source: &str) -> SourceSaid {
+    let credit = SourceCredit {
+        name: format!("The {source}"),
+        licence: Some("CC0".to_owned()),
+        ..SourceCredit::default()
+    };
+    SourceSaid {
+        source: source.to_owned(),
+        biography: Some(SourceText {
+            text: format!("From {source}"),
+            language: Some("en".to_owned()),
+            credit: credit.clone(),
+        }),
+        credit,
+        born: Some(1775),
+        died: None,
+        sort_name: Some("Reed, Ann".to_owned()),
+        pictured: true,
+    }
+}
+
+#[test]
+fn the_first_source_with_a_value_is_shown_and_the_next_takes_over_when_it_goes() {
+    let (_dir, db) = library();
+    for (source, version) in [("b", "bb"), ("a", "aa")] {
+        keep_source_portrait(&db, HER, source, &says(source).credit, &picture(version), 1).unwrap();
+    }
+    sources_said(&db, HER, &[says("b"), says("a")], 1).unwrap();
+    let shown = |db: &Connection| {
+        let found = details(db, HER).unwrap();
+        (
+            found.biography.unwrap().text,
+            found.portrait.unwrap().version,
+            found.years.unwrap().origin.name,
+        )
+    };
+    assert_eq!(shown(&db), ("From b".to_owned(), "bb".to_owned(), "The b".to_owned()));
+    sources_said(&db, HER, &[says("a"), says("b")], 2).unwrap();
+    assert_eq!(shown(&db), ("From a".to_owned(), "aa".to_owned(), "The a".to_owned()));
+    sources_said(&db, HER, &[says("b")], 3).unwrap();
+    assert_eq!(shown(&db), ("From b".to_owned(), "bb".to_owned(), "The b".to_owned()));
+    let kept = source_portraits(&db).unwrap();
+    assert_eq!(kept.len(), 1);
+    assert_eq!((kept[0].source.as_str(), kept[0].version.as_str()), ("b", "bb"));
+    forget_source_portrait(&db, HER, "b").unwrap();
+    assert_eq!(source_portraits(&db).unwrap().len(), 0);
+}
+
+#[test]
+fn sources_never_touch_what_the_library_or_an_admin_said() {
+    let (_dir, db) = library();
+    library_said(&db, "member-a", &[said("7", Some("From the library"), false)], 1).unwrap();
+    show_nothing(&db, HER, Field::Portrait, 1).unwrap();
+    sources_said(&db, HER, &[says("a")], 2).unwrap();
+    keep_source_portrait(&db, HER, "a", &says("a").credit, &picture("aa"), 2).unwrap();
+    let found = details(&db, HER).unwrap();
+    assert_eq!(
+        (found.biography.unwrap().text.as_str(), found.portrait),
+        ("From the library", None)
+    );
+    assert_eq!(found.years.unwrap().born, Some(1775));
+    sources_said(&db, HER, &[], 3).unwrap();
+    assert_eq!(shown_text(&db).as_deref(), Some("From the library"));
+    assert_eq!(choice(&db, HER, Field::Portrait).unwrap(), Choice::Nothing);
+    assert_eq!(details(&db, HER).unwrap().years, None);
 }

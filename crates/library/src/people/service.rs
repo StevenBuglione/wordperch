@@ -1,7 +1,10 @@
 use std::collections::HashMap;
 
 use rusqlite::{Connection, Result};
-use wordperch_library_api::people::{Choice, Details, Field, Kept, People, Person, Picture, Size};
+use wordperch_library_api::people::{
+    Choice, Details, Field, Kept, People, Person, Picture, Size, SourceCredit, SourcePortrait, SourceSaid, Writer,
+    WriterBook,
+};
 use wordperch_library_provider_api::PersonDetail;
 use wordperch_store::Sqlite;
 
@@ -85,5 +88,47 @@ impl People<Sqlite> for crate::Library {
     #[inline]
     fn show_found(db: &Connection, person: Person<'_>, field: Field) -> Result<()> {
         super::show_found(db, person, field)
+    }
+
+    #[inline]
+    fn writers(db: &Connection, now: i64) -> Result<Vec<Writer>> {
+        super::writers(db, now)
+    }
+
+    #[inline]
+    fn writer_books(db: &Connection, person: Person<'_>) -> Result<Vec<WriterBook>> {
+        super::writer_books(db, person)
+    }
+
+    #[inline]
+    fn sources_said(db: &Connection, person: Person<'_>, said: &[SourceSaid], now: i64) -> Result<()> {
+        super::sources_said(db, person, said, now)
+    }
+
+    #[inline]
+    fn keep_source_portrait(
+        db: &Connection,
+        person: Person<'_>,
+        source: &str,
+        credit: &SourceCredit,
+        picture: &Picture,
+        now: i64,
+    ) -> Result<()> {
+        super::keep_source_portrait(db, person, source, credit, picture, now)
+    }
+
+    #[inline]
+    fn source_values(db: &Connection) -> Result<Vec<(String, String)>> {
+        super::source_values(db)
+    }
+
+    #[inline]
+    fn source_portraits(db: &Connection) -> Result<Vec<SourcePortrait>> {
+        super::source_portraits(db)
+    }
+
+    #[inline]
+    fn forget_source_portrait(db: &Connection, person: Person<'_>, source: &str) -> Result<()> {
+        super::forget_source_portrait(db, person, source)
     }
 }

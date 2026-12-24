@@ -320,7 +320,7 @@ fn refused_input(code: &str) -> Option<u16> {
 
 fn music(code: &str) -> Option<u16> {
     Some(match code {
-        "music_source_not_found" | "plugin_folder_not_found" => 404,
+        "music_source_not_found" | "plugin_folder_not_found" | "source_not_found" => 404,
         "plugin_folder_overlaps" | "too_many_plugin_folders" => 409,
         "plugin_folder_unavailable" | "invalid_music_choice" | "invalid_music_request" => 422,
         _ => return None,
@@ -377,6 +377,8 @@ fn refused_requests(code: &str) -> Option<u16> {
         | "font_collection"
         | "invalid_font_name"
         | "invalid_portrait"
+        | "invalid_source_order"
+        | "invalid_source_switch"
         | "invalid_shelf"
         | "invalid_shelf_order"
         | "invalid_automation"

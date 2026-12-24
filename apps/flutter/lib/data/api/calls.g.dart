@@ -2074,6 +2074,21 @@ final class ApiCalls {
     return _decode(() => AdminAuthor.fromJson(_json(reply) as Json));
   }
 
+  Future<OutsideSources> adminSources({String? reader}) async {
+    final reply = await api.call(Operation.adminSources, reader: reader);
+    return _decode(() => OutsideSources.fromJson(_json(reply) as Json));
+  }
+
+  Future<OutsideSources> adminSourceSwitch({required String id, required OutsideSourceSwitch body, String? reader}) async {
+    final reply = await api.call(Operation.adminSourceSwitch, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => OutsideSources.fromJson(_json(reply) as Json));
+  }
+
+  Future<OutsideSources> adminSourcesOrder({required String subject, required OutsideSourceOrder body, String? reader}) async {
+    final reply = await api.call(Operation.adminSourcesOrder, path: {'subject': subject}, body: body.toJson(), reader: reader);
+    return _decode(() => OutsideSources.fromJson(_json(reply) as Json));
+  }
+
   Future<AdminAiTasks> listAdminAiTasks({String? reader}) async {
     final reply = await api.call(Operation.listAdminAiTasks, reader: reader);
     return _decode(() => AdminAiTasks.fromJson(_json(reply) as Json));
@@ -3022,6 +3037,9 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminAuthorPortraitReplace, 200) => AdminAuthor.fromJson(json as Json),
     (Operation.adminAuthorPortraitRemove, 200) => AdminAuthor.fromJson(json as Json),
     (Operation.adminAuthorPortraitFound, 200) => AdminAuthor.fromJson(json as Json),
+    (Operation.adminSources, 200) => OutsideSources.fromJson(json as Json),
+    (Operation.adminSourceSwitch, 200) => OutsideSources.fromJson(json as Json),
+    (Operation.adminSourcesOrder, 200) => OutsideSources.fromJson(json as Json),
     (Operation.listAdminAiTasks, 200) => AdminAiTasks.fromJson(json as Json),
     (Operation.cancelAdminAiTask, 200) => AiTask.fromJson(json as Json),
     (Operation.adminFeedback, 200) => FeedbackList.fromJson(json as Json),

@@ -82,7 +82,7 @@ The server keeps one row for each field (biography, portrait, years) and each pl
 
 1. **An admin's own choice.** Removing a biography or portrait is a choice too, and nothing found later brings it back until an admin asks for what was found.
 2. **The reader's library.**
-3. **Outside sources**, in their order. Nothing asks one yet ([#372](https://github.com/StevenBuglione/wordperch/issues/372)).
+3. **[Outside sources](outside-sources.md)**, in their order, once an admin has turned one on.
 
 After a reader's catalog sync, the server asks the library what it knows about its writers, at most once an hour for each reader. It then fetches missing portraits one at a time. A portrait is read again after seven days, because libraries don't say when a picture changed. An interrupted run goes on after the next sync.
 

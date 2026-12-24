@@ -22,6 +22,7 @@ use crate::Services;
 pub(super) enum Route {
     Matches,
     Author(super::people::admin::Action),
+    Sources(super::people::order::Action),
     Split { work: String, copy: String },
     Decide,
     Reverse { a: String, b: String },
@@ -36,6 +37,9 @@ pub(super) enum Route {
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if let Some(action) = super::people::admin::route(method, local) {
         return Some(Route::Author(action));
+    }
+    if let Some(action) = super::people::order::route(method, local) {
+        return Some(Route::Sources(action));
     }
     if let Some(action) = folders::route(method, local) {
         return Some(Route::Folder(action));
@@ -77,6 +81,10 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Author(action) => (
             Private::Before,
             super::people::admin::serve(api, &mut call, action).await,
+        ),
+        Route::Sources(action) => (
+            Private::Before,
+            super::people::order::serve(api, &mut call, action).await,
         ),
         Route::Matches => (Private::Before, matches(api).await),
         Route::Split { work, copy } => (Private::After, split(api, &call.parts, work, copy).await),

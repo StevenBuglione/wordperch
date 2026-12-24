@@ -293,6 +293,7 @@ mod tests {
             "wordperch-codex",
             "wordperch-opencode",
             "wordperch-stump",
+            "wikipedia",
             "wordperch-music-files",
             "wordperch-kavita",
             "s3-storage",

@@ -4,6 +4,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 pub mod background_music;
 pub mod backup_storage;
+pub mod facts;
 pub mod reading_aloud;
 pub mod reading_assistant;
 
@@ -28,7 +29,7 @@ pub struct Shipped {
     pub example: &'static str,
 }
 
-pub const SHIPPED: [Shipped; 7] = [
+pub const SHIPPED: [Shipped; 8] = [
     Shipped {
         contract: crate::manifest::declared::LIBRARY,
         module: "library_contract",
@@ -64,6 +65,12 @@ pub const SHIPPED: [Shipped; 7] = [
         module: "backup_storage_contract",
         call: "wordperch_plugin::backup_storage_contract!(host);",
         example: "The template `wordperch-plugin new backup-storage <name>` makes",
+    },
+    Shipped {
+        contract: crate::manifest::FACTS,
+        module: "facts_contract",
+        call: "wordperch_plugin::facts_contract!(host, question);",
+        example: "The sample plugins/samples/hello-facts",
     },
     Shipped {
         contract: reading_assistant::NAME,

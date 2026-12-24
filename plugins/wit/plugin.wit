@@ -1,4 +1,4 @@
-// WordPerch plugin API 2.4 (#269, #309, #113, #326, #337): the contract between the server's plugin host (crates/plugins, wasmtime)
+// WordPerch plugin API 2.8 (#269, #309, #113, #326, #337, #372): the contract between the server's plugin host (crates/plugins, wasmtime)
 // and a plugin, a WebAssembly component built for wasm32-unknown-unknown with the wordperch-plugin SDK. This folder is
 // the source of truth: the host's and the SDK's bindings are generated from it, and nothing else defines the ABI.
 //
@@ -801,6 +801,127 @@ interface backup-storage {
     delete: func(name: string) -> result<_, storage-failure>;
 }
 
+/// The types `facts` uses (API 2.8). None of these changes: something new is a new interface.
+interface fact-types {
+    use types.{pairs, multimap};
+
+    /// An identifier of any kind, such as `isbn`, `wikidata` or a source's own `openlibrary-author`. Kinds are lower-case
+    /// words joined by dashes. A source that reads another's kind can go on from what the other found.
+    record identifier { kind: string, value: string }
+
+    /// Whether a book's identifier names the work or one edition of it.
+    enum level { work, edition }
+    record book-identifier { kind: string, value: string, level: level }
+
+    /// Where one value is from and on what terms. `link` is a page people can open. `licence` is its usual short name, such
+    /// as `CC BY-SA 4.0`, `CC0` or `Public domain`, as the source's own data says it, never a guess.
+    record credit {
+        link: option<string>,
+        licence: option<string>,
+        licence-link: option<string>,
+        creator: option<string>,
+    }
+
+    record credited-text { text: string, language: option<string>, credit: credit }
+
+    /// The server fetches `address`, which must be on one of the hosts in the manifest.
+    record picture { address: string, width: option<u32>, height: option<u32>, credit: credit }
+
+    variant fact-value { text(string), number(f64), date(string), link(string) }
+
+    /// Something the server has no field for. It is kept and shown under this label, as this source's.
+    record fact { label: string, values: list<fact-value> }
+
+    record known-work { title: string, identifiers: list<identifier> }
+
+    /// A person. Dates are as precise as they are known: `1775-12-16`, `1775-12` or `1775`.
+    record person {
+        id: string,
+        /// Every name the source has for this person, the usual one first, pen names included.
+        names: list<string>,
+        sort-name: option<string>,
+        link: option<string>,
+        identifiers: list<identifier>,
+        /// Books the source says this person wrote. The server uses them to tell people of the same name apart.
+        works: list<known-work>,
+        born: option<string>,
+        died: option<string>,
+        biography: option<credited-text>,
+        portrait: option<picture>,
+        facts: list<fact>,
+    }
+
+    record contributor { name: string, role: option<string>, identifiers: list<identifier> }
+    record series-place { name: string, number: option<string>, identifiers: list<identifier> }
+
+    record book {
+        id: string,
+        title: option<string>,
+        subtitle: option<string>,
+        link: option<string>,
+        credit: credit,
+        identifiers: list<book-identifier>,
+        authors: list<contributor>,
+        series: list<series-place>,
+        description: option<credited-text>,
+        published: option<string>,
+        first-published: option<s32>,
+        language: option<string>,
+        publisher: option<string>,
+        pages: option<u32>,
+        subjects: list<string>,
+        covers: list<picture>,
+        facts: list<fact>,
+    }
+
+    record person-query { names: list<string>, works: list<known-work> }
+    record book-query {
+        title: string,
+        authors: list<string>,
+        language: option<string>,
+        published: option<string>,
+        series: option<string>,
+    }
+
+    /// `read-*` asks for the one record with this identifier. `find-*` asks for up to ten candidates, each with its
+    /// identifiers. The server chooses between them, so never drop one because another looks better.
+    variant question {
+        read-person(identifier),
+        find-people(person-query),
+        read-book(identifier),
+        find-books(book-query),
+    }
+
+    /// Something for the server to ask. With `body` it is sent as a POST with that content type, otherwise as a GET.
+    record request { address: string, headers: pairs, body: option<tuple<string, string>> }
+    record reply { status: u16, headers: multimap, body: string }
+
+    /// `note` comes back with the reply. Keep in it what the next step needs, because nothing else is remembered.
+    record ask { request: request, note: string }
+
+    variant step {
+        ask(ask),
+        people(list<person>),
+        books(list<book>),
+        /// The source answered and has nothing for this question.
+        nothing,
+        /// The source wants fewer requests. The number is how many seconds to wait, when it says so.
+        busy(option<u32>),
+        /// The source failed or its answer makes no sense. It is asked again another day.
+        failed(string),
+    }
+}
+
+/// Facts about people and books from an outside source, version 1 (API 2.8). The server sends every request, keeps to the
+/// pace in the manifest, adds the owner's key, decides which record is the right one, checks licences, cleans text and keeps
+/// the results. The plugin only says what to ask next and reads the replies.
+interface facts {
+    use fact-types.{question, reply, step};
+
+    begin: func(question: question) -> step;
+    next: func(question: question, note: string, reply: reply) -> step;
+}
+
 /// A WordPerch plugin. Every export is required; the SDK supplies empty ones for what a plugin doesn't contribute.
 world wordperch-plugin {
     import log;
@@ -914,6 +1035,16 @@ world backup-storage-host {
     import service;
     import storage-service;
     export backup-storage;
+}
+
+/// What a plugin that provides `facts` adds to `sdk`.
+world facts-plugin {
+    export facts;
+}
+
+/// What the host adds for a plugin that provides `facts`, next to `wordperch-plugin`.
+world facts-host {
+    export facts;
 }
 
 /// A plugin with `testing`, for the server's own fixtures.

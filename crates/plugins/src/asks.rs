@@ -2,7 +2,8 @@ use std::collections::BTreeSet;
 
 use crate::manifest::declared::{DataUse, Payer};
 use crate::manifest::{
-    EVENTS_PREFIX, FOLDERS, LIBRARY_READ, MODIFY, Manifest, PROVIDE, SERVICE, STORAGE, TEXT_READ, network_host,
+    EVENTS_PREFIX, FOLDERS, FactsAbout, FactsSpec, LIBRARY_READ, MODIFY, Manifest, PROVIDE, SERVICE, STORAGE,
+    TEXT_READ, network_host,
 };
 
 pub(crate) struct Now<'a> {
@@ -46,6 +47,49 @@ fn data(old: Option<&DataUse>, new: &DataUse) -> Vec<String> {
     out
 }
 
+fn field(name: &str) -> &str {
+    match name {
+        "sortName" => "names to sort by",
+        "firstPublished" => "first years of publication",
+        "published" => "dates of publication",
+        "facts" => "other details",
+        "years" => "years of birth and death",
+        "language" => "languages",
+        "biography" => "biographies",
+        "portrait" => "portraits",
+        "title" => "titles",
+        "subtitle" => "subtitles",
+        "description" => "descriptions",
+        "publisher" => "publishers",
+        "pages" => "page counts",
+        other => other,
+    }
+}
+
+fn supplies(old: Option<&FactsSpec>, new: Option<&FactsSpec>) -> Vec<String> {
+    let listed = |about: Option<&FactsAbout>| about.map_or_else(Vec::new, |about| about.supplies.clone());
+    let Some(new) = new else {
+        return Vec::new();
+    };
+    let subjects = [
+        ("authors", old.and_then(|old| old.people.as_ref()), new.people.as_ref()),
+        ("books", old.and_then(|old| old.books.as_ref()), new.books.as_ref()),
+    ];
+    subjects
+        .into_iter()
+        .filter_map(|(subject, old, new)| {
+            let known = listed(old);
+            let added: Vec<&str> = new?
+                .supplies
+                .iter()
+                .filter(|one| !known.contains(one))
+                .map(|one| field(one))
+                .collect();
+            (!added.is_empty()).then(|| format!("Fill in details about {subject}: {}", added.join(", ")))
+        })
+        .collect()
+}
+
 fn program(old: Option<&Manifest>, new: &Manifest) -> Vec<String> {
     let Some(spec) = &new.harness else {
         return Vec::new();
@@ -86,6 +130,7 @@ pub(crate) fn asks(now: &Now<'_>, new: &Manifest) -> Vec<String> {
         out.extend(data(now.manifest.data.as_ref(), used));
     }
     out.extend(program(Some(now.manifest), new));
+    out.extend(supplies(now.manifest.facts.as_ref(), new.facts.as_ref()));
     out.extend(
         new.settings
             .iter()
@@ -142,6 +187,13 @@ mod tests {
         assert_eq!(
             asked(|new| new["data"]["to"] = "Another Company".into()),
             ["Send what it uses to Another Company"]
+        );
+        assert_eq!(
+            asked(|new| {
+                new["facts"] =
+                    serde_json::json!({"perMinute": 1, "people": {"finds": true, "supplies": ["portrait", "years"]}});
+            }),
+            ["Fill in details about authors: portraits, years of birth and death"]
         );
         assert_eq!(
             asked(|new| new["data"]["paidBy"] = "OWNER".into()),
