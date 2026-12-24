@@ -120,6 +120,7 @@ class ReadingFrame extends StatelessWidget {
                 builder: (_, child) => MobileFocusCanvas(
                   session,
                   book,
+                  r,
                   playing: r.playing || r.turns.dark,
                   turning: r.turns.active,
                   child: child!,

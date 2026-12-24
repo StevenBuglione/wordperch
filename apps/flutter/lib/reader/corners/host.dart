@@ -110,7 +110,8 @@ class CornersHost extends StatelessWidget {
         final paper = PageTone.of(r).palette(context).background;
         return (pageControlsTone(context, paper), 1);
       case ReadingWay.listen:
-        return (dark, 1);
+        final paper = PageTone.from(r.look).palette(context).background;
+        return (pageControlsTone(context, paper), 1);
       case ReadingWay.focus:
         final profile = session.focusProfile;
         if (!profile.loaded) return (dark, 1);
@@ -142,7 +143,7 @@ class CornersHost extends StatelessWidget {
       strength: strength,
       close: acts.close,
       choose: _choose,
-      more: (anchor) => unawaited(_menu(anchor).open(anchor)),
+      more: (anchor) => _menu(anchor).open(anchor),
       places: places,
       openPlaces: acts.places,
       mark: () => unawaited(_mark(context)),

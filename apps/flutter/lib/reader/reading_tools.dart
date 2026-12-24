@@ -6,12 +6,12 @@ import '../ui/reading_tray.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'display_options.dart';
-import 'focus/appearance.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'page_display.dart';
 import 'page_toned.dart';
 import 'reading_session.dart';
+import 'themes/sheet.dart';
 import 'xray.dart';
 
 class ReadingTools {
@@ -66,16 +66,7 @@ class ReadingTools {
     return sheet(context, context.words.settingsDisplay, DisplayOptions(r));
   }
 
-  Future<void> themes(BuildContext context) {
-    if (!r.focus) return display(context);
-    r.pause();
-    return showFocusAppearance(
-      context,
-      session.focusProfile,
-      r.look,
-      reader: r,
-    );
-  }
+  Future<void> themes(BuildContext context) => showThemes(context, session, r);
 
   void xray(BuildContext context) => openXray(context, session, book, r);
 }

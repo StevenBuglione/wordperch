@@ -166,6 +166,7 @@ class _ReadingStill extends State<ReadingStill> {
                   ? MobileFocusCanvas(
                       session,
                       spot.book,
+                      r,
                       playing: false,
                       child: r == null
                           ? const SizedBox.expand()

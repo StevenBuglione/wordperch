@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import '../domain/home_rows.dart';
 import '../domain/home_shape.dart';
+import '../domain/page_theme.dart';
 import '../domain/personalization.dart';
 import '../domain/reading_pace.dart';
 import 'device_storage.dart';
@@ -73,7 +75,10 @@ class ReadingSettings {
     'dropCaps',
     'letters',
     'words',
+    'shade',
+    'bold',
   };
+  static const _themes = 'reader.themes';
   static const focus = {
     'focusWpm',
     'focusTop',
@@ -114,6 +119,7 @@ class ReadingSettings {
           'listen.rate',
           'music.volume',
           'reader.translateTo',
+          _themes,
           if (book != null) ...['reader.pdfView.$book', 'reader.pages@$book'],
           if (series != null) ...[
             'comic.layout@$series',
@@ -273,6 +279,87 @@ class ReadingSettings {
     _apply(changes);
   }
 
+  PageTheme get theme => PageTheme.read(get('theme')).$1;
+  PageShade get shade =>
+      PageTheme.read(get('theme')).$2 ??
+      PageShade.parse(get('shade')) ??
+      PageShade.dark;
+  String get font => get('font') ?? theme.font;
+  bool get bold => switch (get('bold')) {
+    'on' => true,
+    'off' => false,
+    _ => theme.bold,
+  };
+
+  Changes _everywhere(Changes values) => {
+    for (final MapEntry(key: k, :value) in values.entries) ...{
+      'reader.$k': value,
+      if (book != null && page.contains(k)) key(k): null,
+    },
+  };
+
+  void choose(String k, String? value) => _apply(_everywhere({k: value}));
+
+  void chooseShade(PageShade next) =>
+      _apply(_everywhere({'theme': theme.name, 'shade': next.name}));
+
+  Map<String, SettingMap> get _kept {
+    try {
+      return {
+        if (jsonDecode(_values[_themes] ?? '{}')
+            case final Map<String, Object?> saved)
+          for (final MapEntry(:key, :value) in saved.entries)
+            if (value is Map<String, Object?>)
+              key: {
+                for (final k in PageTheme.adjustments)
+                  if (value[k] case final String own) k: own,
+              },
+      };
+    } on FormatException {
+      return {};
+    }
+  }
+
+  SettingMap adjustments(PageTheme of) => of == theme
+      ? {for (final k in PageTheme.adjustments) k: ?get(k)}
+      : _kept[of.name] ?? const {};
+
+  void chooseTheme(PageTheme next) {
+    if (next == theme) return;
+    final leaving = adjustments(theme), arriving = adjustments(next);
+    final kept = _kept..remove(next.name);
+    if (leaving.isEmpty) {
+      kept.remove(theme.name);
+    } else {
+      kept[theme.name] = leaving;
+    }
+    _apply({
+      ..._everywhere({
+        'theme': next.name,
+        'shade': shade.name,
+        for (final k in PageTheme.adjustments) k: arriving[k],
+      }),
+      'reader.focusFont': null,
+      _themes: kept.isEmpty ? null : jsonEncode(kept),
+    });
+  }
+
+  void resetTheme() =>
+      _apply(_everywhere({for (final k in PageTheme.adjustments) k: null}));
+
+  void catchUp(ReadingSettings other) {
+    for (final k in [
+      for (final k in {...page, ...focus}) 'reader.$k',
+      _themes,
+    ]) {
+      if (other._values[k] case final value?) {
+        _values[k] = value;
+      } else {
+        _values.remove(k);
+      }
+    }
+  }
+
   void _apply(Changes delta) {
     for (final entry in delta.entries) {
       final v = entry.value;
@@ -348,7 +435,7 @@ class ReadingSettings {
   int get speed => _number('focusWpm', 150, 1200, 350).clamp(150, top);
   int get words => _number('focusWords', 1, 3, 1);
   bool get linger => get('focusPause') != 'off';
-  bool get serif => get('font') != 'inter';
+  bool get serif => font != 'inter';
   bool get focusVoice => get('focusVoice') == 'on';
   bool get focusSerif => get('focusFont') == 'serif';
   bool get dropCaps => get('dropCaps') != 'off';
@@ -397,7 +484,7 @@ class ReadingSettings {
     'compact' => .88,
     'relaxed' => 1.14,
     'airy' => 1.30,
-    _ => _decimal('spacing', .8, 1.8, 1),
+    _ => _decimal('spacing', .8, 1.8, theme.spacing),
   };
   double inset(double normal) => switch (get('margins')) {
     'narrow' => normal * .56,

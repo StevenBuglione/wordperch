@@ -383,18 +383,7 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
               label: words.clientReadingMode,
               value: widget.way.named(words),
               run: _open ? close : _show,
-              child: AnimatedSwitcher(
-                duration: motion(context, 200),
-                transitionBuilder: (child, shown) => ScaleTransition(
-                  scale: Tween(begin: .6, end: 1.0).animate(shown),
-                  child: FadeTransition(opacity: shown, child: child),
-                ),
-                child: CornerMark(
-                  _face.mark,
-                  key: ValueKey(_face),
-                  color: Tones.of(context).ink,
-                ),
-              ),
+              child: CornerSymbol(_face.mark),
             ),
           ),
           if (_open || _drops.any((drop) => drop.out.value > .2 && !_still))
@@ -446,7 +435,7 @@ class ViewButtonState extends State<ViewButton> with TickerProviderStateMixin {
           child: _target(
             label: name,
             run: () => _choose(drop),
-            child: CornerMark(drop.way.mark, color: Tones.of(context).ink),
+            child: CornerSymbol(drop.way.mark),
           ),
         ),
       ),

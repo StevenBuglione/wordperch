@@ -27,6 +27,7 @@ Future<T?> showReaderSheet<T>({
   SheetMotion timing = SheetMotion.panel,
   bool rounded = false,
   bool edgeToEdge = false,
+  bool showsBehind = false,
   AnimationStyle? sheetAnimationStyle,
 }) {
   final phone = displayOf(context).mobile;
@@ -51,7 +52,9 @@ Future<T?> showReaderSheet<T>({
           )
         : null,
     clipBehavior: rounded ? Clip.antiAlias : Clip.none,
-    barrierColor: AccessScope.opaque(context)
+    barrierColor: showsBehind
+        ? Colors.transparent
+        : AccessScope.opaque(context)
         ? tones.canvas.withValues(alpha: .94)
         : barrierColor ?? sheetBarrier,
     backgroundColor: backgroundColor,

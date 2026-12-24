@@ -208,7 +208,7 @@ class ReadingSession extends ChangeNotifier {
     final turn = ++_fontEpoch;
     pageFamily = null;
     try {
-      final loaded = await fonts?.load(look.get('font') ?? 'newsreader');
+      final loaded = await fonts?.load(look.font);
       if (!_closed && turn == _fontEpoch && loaded != null) {
         pageFamily = loaded;
         notifyListeners();
@@ -608,6 +608,14 @@ class ReadingSession extends ChangeNotifier {
       key == 'font' ? fonts?.catalog?.stamp(value) ?? value : value,
     );
     if (key == 'font') unawaited(_loadFont());
+    _refreshLook();
+    notifyListeners();
+  }
+
+  void restyle(void Function(ReadingSettings look) edit) {
+    final before = look.font;
+    edit(look);
+    if (look.font != before) unawaited(_loadFont());
     _refreshLook();
     notifyListeners();
   }

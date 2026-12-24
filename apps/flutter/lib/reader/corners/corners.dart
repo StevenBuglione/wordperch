@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/reading_settings.dart';
 import '../../kit.dart';
 import '../../ui/faded_glass.dart';
+import '../../ui/symbol_view.dart';
 import '../chat/phone_passage.dart';
 import '../i18n/language.dart';
 import '../live/clear.dart';
@@ -40,7 +41,7 @@ class ReadingCorners extends StatefulWidget {
   final VoidCallback close, openPlaces;
   final VoidCallback? mark, reveal;
   final ValueChanged<ReadingWay> choose;
-  final ValueChanged<BuildContext> more;
+  final Future<void> Function(BuildContext anchor) more;
   final Places? places;
   final Widget? top, bottom, edge;
 
@@ -61,6 +62,17 @@ class _ReadingCornersState extends State<ReadingCorners>
     reverseCurve: Curves.easeInCubic,
   );
   final _views = GlobalKey<ViewButtonState>();
+  bool _menuOpen = false;
+
+  Future<void> _more(BuildContext anchor) async {
+    if (_menuOpen) return;
+    setState(() => _menuOpen = true);
+    try {
+      await widget.more(anchor);
+    } finally {
+      if (mounted) setState(() => _menuOpen = false);
+    }
+  }
 
   @override
   void didUpdateWidget(ReadingCorners oldWidget) {
@@ -116,13 +128,17 @@ class _ReadingCornersState extends State<ReadingCorners>
           room.topMiddle,
           PhoneQuestionSlot.of(context) ?? widget.top,
         ),
-        _middle(room, room.bottomMiddle, widget.bottom),
+        FadedGlass.towards(
+          _menuOpen ? 0 : 1,
+          duration: motion(context, 160),
+          child: _middle(room, room.bottomMiddle, widget.bottom),
+        ),
         _corner(
           room.close,
           Press(
             words.clientCloseBook,
             widget.close,
-            CornerMark(CornerIcons.close, color: Tones.of(context).ink),
+            const CornerSymbol(WpSymbol.close),
             feel: true,
           ),
         ),
@@ -132,9 +148,9 @@ class _ReadingCornersState extends State<ReadingCorners>
           Builder(
             builder: (anchor) => Press(
               words.readerChromeMore,
-              () => widget.more(anchor),
-              onLongPress: () => widget.more(anchor),
-              CornerMark(CornerIcons.more, color: Tones.of(context).ink),
+              () => unawaited(_more(anchor)),
+              onLongPress: () => unawaited(_more(anchor)),
+              const CornerSymbol(WpSymbol.more),
             ),
           ),
         ),
