@@ -9,7 +9,7 @@ class QuietCapsule extends StatelessWidget {
   final VoidCallback? tap;
 
   static const height = 26.0, reach = 44.0;
-  static const _day = Color(0x993c3c43), _night = Color(0x99ebebf5);
+  static const _day = Color(0xc73c3c43), _night = Color(0xe0ebebf5);
 
   static Color _ink(Tones tones) => switch (tones) {
     Tones.contrast => tones.ink,
