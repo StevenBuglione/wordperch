@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
 import '../ui/cover_layout.dart';
+import '../ui/cover_lift.dart';
 import '../ui/scroll_value.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
@@ -50,7 +51,7 @@ class HomeHero extends StatelessWidget {
     );
     final art = d.couch
         ? cover
-        : CoverPress(session, book, book.title, details, cover);
+        : CoverPress(session, book, book.title, details, CoverLift(cover));
     final stage = CoverStage(
       progress: d.mobile && !d.short
           ? ValueListenableBuilder(
