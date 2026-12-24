@@ -30,9 +30,7 @@ class QuietWarmUp extends StatefulWidget {
 }
 
 class _QuietWarmUpState extends State<QuietWarmUp> {
-  late final List<WarmStep> _left = [
-    if (!widget.opening.plain) ...widget.steps,
-  ];
+  late final List<WarmStep> _left = [if (widget.opening.warms) ...widget.steps];
   Timer? _rest;
   int _turn = 0;
   bool _begun = false;

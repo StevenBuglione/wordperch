@@ -41,6 +41,8 @@ On the sign-in page the scene first hurries to its end, because the bird stays w
 
 Nothing is warmed up under the opening. [QuietWarmUp](../../../apps/flutter/lib/reader/quiet_warm_up.dart) starts once Home, or the page a link leads to, is there and nothing has moved for 800 ms. It takes the steps of [warm_up.dart](../../../apps/flutter/lib/reader/warm_up.dart) one at a time. A step does a small piece of its work each time, until nothing is left of it. A touch, a key or a scroll stops it at once, and it goes on after three quiet seconds. A step that fails or takes longer than 250 ms is skipped.
 
+Nothing is warmed up in WebKit. In WebKit 27.2 the menu's shaders, drawn out of sight, left the page blank (Playwright's build on Linux; not yet tried in Safari).
+
 A step stays in the list only if the first real use is faster with it, measured with and without it on the same quiet computer. Measured on 24 December 2026 with six first uses each, in Chromium 156 on an Intel UHD card at a load below 2, as the longest gap between two frames:
 
 | Step | First use without | First use with | |

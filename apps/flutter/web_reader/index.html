@@ -382,6 +382,8 @@
         held: false,
         // Drawn without the graphics chip, where every moving picture takes time from the reader.
         plain,
+        // In WebKit 27.2 the menu's shaders, drawn out of sight, leave the page blank. They are made at their first use there.
+        warms: !plain && !(navigator.vendor === 'Apple Computer, Inc.' || (/AppleWebKit/.test(navigator.userAgent) && !/(Chrome|Chromium|Edg)\//.test(navigator.userAgent))),
         hold() { this.held = true; },
         warmed(step, ms) { steps.push([step, ms]); },
         // Lets the page through at once, wherever the scene is, and the reader can be used from the first moment.
