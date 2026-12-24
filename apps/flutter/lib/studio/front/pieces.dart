@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import 'books.dart';
+import 'cover_menu.dart';
 import 'jackets.dart';
 
 const pageEdge = 20.0;
@@ -18,7 +19,14 @@ Color quietOnTint(BuildContext context) =>
     Tones.of(context).ink.withValues(alpha: .7);
 
 class Heading extends StatelessWidget {
-  const Heading(this.title, {this.why, this.more = false, super.key});
+  const Heading(
+    this.title, {
+    this.why,
+    this.more = false,
+    this.trailing,
+    super.key,
+  });
+  final Widget? trailing;
   final String title;
   final String? why;
   final bool more;
@@ -45,6 +53,7 @@ class Heading extends StatelessWidget {
               ),
               if (more)
                 WpGlyph(Icons.chevron_right, size: 19, color: quiet(context)),
+              if (trailing case final control?) ...[const Spacer(), control],
             ],
           ),
         ),
@@ -175,6 +184,7 @@ class CoverButton extends StatelessWidget {
     _nothing,
     SeatedCover(book, height, widest: widest),
     radius: 8,
+    onLongPress: () => showCoverMenu(context, book),
   );
 }
 

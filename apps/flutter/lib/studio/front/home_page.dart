@@ -6,6 +6,7 @@ import '../../reader/page_top.dart';
 import '../../reader/phone_chrome.dart';
 import '../../ui/adaptive.dart';
 import 'books.dart';
+import 'empty_shelf.dart';
 import 'home_sections.dart';
 import 'jackets.dart';
 import 'living_card.dart';
@@ -17,19 +18,20 @@ enum LibrarySize { usual, tiny, empty }
 class FrontHome extends StatelessWidget {
   const FrontHome({
     this.size = LibrarySize.usual,
-    this.moment = CatchUpMoment.away,
+    this.away = false,
     this.scroll,
     this.barStays = false,
     this.second = false,
+    this.admin = true,
     super.key,
   });
-  final bool barStays, second;
+  final bool barStays, second, admin;
   final LibrarySize size;
-  final CatchUpMoment moment;
+  final bool away;
   final ScrollController? scroll;
 
   List<Widget> get _sections => switch (size) {
-    LibrarySize.empty => const [EmptyShelf()],
+    LibrarySize.empty => [EmptyShelf(admin: admin)],
     LibrarySize.tiny => const [
       HomeOpening(riverGate, starting: true),
       SizedBox(height: 34),
@@ -37,9 +39,14 @@ class FrontHome extends StatelessWidget {
     ],
     LibrarySize.usual => [
       HomeOpening(riverGate, barStays: barStays, second: second),
-      SizedBox(height: barStays ? 20 : 30),
-      LivingCard(moment),
-      const SizedBox(height: 46),
+      SizedBox(
+        height: !away
+            ? 44
+            : barStays
+            ? 20
+            : 30,
+      ),
+      if (away) ...const [ReturnCard(), SizedBox(height: 46)],
       const NextInSeries(),
       const SizedBox(height: 46),
       const FinishTonight(),
@@ -164,54 +171,4 @@ class SeatedPair extends StatelessWidget {
         ),
     ],
   );
-}
-
-class EmptyShelf extends StatelessWidget {
-  const EmptyShelf({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final line = Tones.of(context).ink.withValues(alpha: .22);
-    return Column(
-      children: [
-        gap(150),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: 12,
-          children: [
-            for (final (width, height) in const [
-              (62.0, 94.0),
-              (82.0, 126.0),
-              (70.0, 104.0),
-            ])
-              Container(
-                width: width,
-                height: height,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: line, width: 1.2),
-                ),
-              ),
-          ],
-        ),
-        Container(width: 262, height: 1.2, color: line),
-        gap(28),
-        text('Your shelf is ready', 28, weight: FontWeight.w700, tracking: -.8),
-        gap(6),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 44),
-          child: text(
-            'Books you add on your server appear here by themselves.',
-            17,
-            align: TextAlign.center,
-            color: quiet(context),
-            tracking: -.3,
-          ),
-        ),
-        gap(24),
-        const ResumeButton('How to add books', icon: null),
-      ],
-    );
-  }
 }

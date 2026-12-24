@@ -22,9 +22,9 @@ class NextInSeries extends StatelessWidget {
             : CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
         spacing: 18,
-        children: const [
-          SeatedCover(nightOrchard, 186),
-          Flexible(child: _SeriesWords()),
+        children: [
+          SeatedCover(nightOrchard, largeText(context) ? 128 : 186),
+          const Flexible(child: _SeriesWords()),
         ],
       ),
     ),

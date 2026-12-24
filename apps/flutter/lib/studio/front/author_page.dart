@@ -8,6 +8,7 @@ import 'books.dart';
 import 'group_parts.dart';
 import 'groups.dart';
 import 'jackets.dart';
+import 'long_shelf.dart';
 import 'pieces.dart';
 import 'resume_ways.dart';
 
@@ -31,15 +32,16 @@ class FrontAuthorPage extends StatelessWidget {
         SeriesStacks(author.series),
       ],
       if (rest.isNotEmpty) ...[
-        gap(38),
-        Heading(
+        if (next != null || author.series.isNotEmpty) gap(38),
+        LongShelf(
           author.series.isEmpty && next == null
               ? 'Books'
               : author.series.isEmpty
               ? 'The other ${rest.length}'
               : 'Not in a series',
+          rest,
+          notes: author.shared,
         ),
-        TitledGrid(rest, notes: author.shared),
       ],
     ];
   }
@@ -65,8 +67,8 @@ class FrontAuthorPage extends StatelessWidget {
                 LargeTitle(
                   MediaQuery.withClampedTextScaling(
                     maxScaleFactor: 1.35,
-                    child: PersonName(
-                      author,
+                    child: WriterName(
+                      author.filed,
                       author.name.length > 22 ? 36 : 42,
                     ),
                   ),
@@ -279,6 +281,10 @@ class TitledGrid extends StatelessWidget {
     ),
   );
 
+  String _note(FrontBook book) =>
+      notes[book] ??
+      (book.state == Shelved.finished ? 'Finished' : spell(book.minutes));
+
   Widget _cell(BuildContext context, FrontBook book, double cell) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -291,13 +297,10 @@ class TitledGrid extends StatelessWidget {
       ),
       gap(9),
       text(book.title, 15, lines: 3, tracking: -.2, height: 1.2),
-      gap(2),
-      text(
-        notes[book] ??
-            (book.state == Shelved.finished ? 'Finished' : spell(book.minutes)),
-        13,
-        color: quiet(context),
-      ),
+      if (_note(book) case final note when note.isNotEmpty) ...[
+        gap(2),
+        text(note, 13, color: quiet(context)),
+      ],
     ],
   );
 }

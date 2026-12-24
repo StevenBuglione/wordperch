@@ -8,6 +8,7 @@ import '../../ui/menu_button.dart';
 import '../../ui/top_row.dart';
 import '../../ui/wp_glyph.dart';
 import 'books.dart';
+import 'empty_shelf.dart';
 import 'home_page.dart';
 
 import 'library_parts.dart';

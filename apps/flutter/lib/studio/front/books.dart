@@ -20,9 +20,15 @@ class FrontBook {
   final int minutes, percent;
   final int? left;
   final Shelved state;
+  bool get timed => minutes > 0;
 }
 
-String spell(int minutes) => minutes < 60
+String titleOrder(String title) =>
+    title.replaceFirst(RegExp('^(The|An|A) '), '');
+
+String spell(int minutes) => minutes == 0
+    ? ''
+    : minutes < 60
     ? '$minutes min'
     : minutes % 60 == 0
     ? '${minutes ~/ 60} hr'
@@ -282,4 +288,10 @@ const frontBooks = [
   gatsby,
   awakening,
   dorian,
+];
+
+const borrowers = [
+  FrontBook('Meditations', 'Marcus Aurelius', jacket: Jacket.clipArt),
+  FrontBook('The Prince', 'Niccolò Machiavelli', jacket: Jacket.clipArt),
+  FrontBook('Candide', 'Voltaire', jacket: Jacket.clipArt),
 ];

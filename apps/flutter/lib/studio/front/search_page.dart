@@ -4,6 +4,7 @@ import '../../kit.dart';
 import '../../reader/phone_chrome.dart';
 import '../../reader/search/phone_header.dart';
 import 'books.dart';
+import 'empty_shelf.dart';
 import 'home_page.dart';
 import 'jackets.dart';
 import 'pieces.dart';
@@ -13,8 +14,10 @@ class FrontSearch extends StatefulWidget {
   const FrontSearch({
     this.query = '',
     this.size = LibrarySize.usual,
+    this.authors = false,
     super.key,
   });
+  final bool authors;
   final String query;
   final LibrarySize size;
 
@@ -38,6 +41,7 @@ class _FrontSearchState extends State<FrontSearch> {
       callWild,
       wallpaper,
     ], title: 'On your shelf'),
+    _ when widget.authors => AuthorsFound(widget.query),
     (_, '') => const _Start(),
     (_, 'orchard') => const OrchardResults(),
     _ => const PlainAnswer(),

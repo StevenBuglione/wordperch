@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import 'authors_page.dart';
 import 'books.dart';
+import 'groups.dart';
 import 'jackets.dart';
 import 'pieces.dart';
 
@@ -136,7 +138,7 @@ class PlainAnswer extends StatelessWidget {
           runSpacing: 8,
           children: [
             for (final part in const ['Unread', 'Under 3 hours'])
-              _Understood(part),
+              Understood(part),
           ],
         ),
       ),
@@ -149,8 +151,8 @@ class PlainAnswer extends StatelessWidget {
   );
 }
 
-class _Understood extends StatelessWidget {
-  const _Understood(this.part);
+class Understood extends StatelessWidget {
+  const Understood(this.part, {super.key});
   final String part;
 
   @override
@@ -174,4 +176,48 @@ class _Understood extends StatelessWidget {
       ),
     ),
   );
+}
+
+class AuthorsFound extends StatelessWidget {
+  const AuthorsFound(this.query, {super.key});
+  final String query;
+
+  static bool _matches(FrontAuthor author, String words) => author.name
+      .toLowerCase()
+      .split(' ')
+      .any((part) => part.startsWith(words));
+
+  @override
+  Widget build(BuildContext context) {
+    final words = query.toLowerCase();
+    final found = words.isEmpty
+        ? [linden, hardy, austen]
+        : [
+            for (final author in shelfAuthors)
+              if (_matches(author, words)) author,
+          ];
+    final books = [
+      if (words.isNotEmpty)
+        for (final book in {...frontBooks, ...groupBooks})
+          if (titleOrder(book.title).toLowerCase().startsWith(words)) book,
+    ].take(3).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: pageEdge),
+          child: Understood('Authors'),
+        ),
+        gap(20),
+        if (words.isEmpty) const Heading('Recent'),
+        for (final author in found)
+          WriterRow(author, last: author == found.last),
+        if (books.isNotEmpty) ...[
+          gap(34),
+          const Heading('Books'),
+          for (final book in books) BookRowTile(book, last: book == books.last),
+        ],
+      ],
+    );
+  }
 }

@@ -9,11 +9,11 @@ class FrontCovers extends StatelessWidget {
   const FrontCovers({super.key});
 
   static const _pairs = [
-    (wallpaper, 'First page of the book'),
-    (aeneid, 'Same picture on many books'),
-    (middlemarch, 'Title page, no colour'),
-    (crusoe, 'No cover at all'),
-    (lemon, 'Square'),
+    (wallpaper, 'A page of the book: replaced'),
+    (aeneid, 'Same picture on four unrelated books: replaced'),
+    (middlemarch, 'Title page: might be the cover, so it stays'),
+    (crusoe, 'No cover: designed'),
+    (lemon, 'Square: shown whole'),
   ];
 
   @override

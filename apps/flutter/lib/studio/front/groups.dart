@@ -1,3 +1,4 @@
+import '../../domain/person_name.dart';
 import 'books.dart';
 
 class Volume {
@@ -57,13 +58,23 @@ class FrontAuthor {
     this.books, {
     this.series = const [],
     this.shared = const {},
+    this.sort,
   });
+  const FrontAuthor.as(this.last, this.books, {this.sort})
+    : first = '',
+      series = const [],
+      shared = const {};
   final String first, last;
+  final String? sort;
   final List<FrontBook> books;
   final List<FrontSeries> series;
   final Map<FrontBook, String> shared;
 
   String get name => first.isEmpty ? last : '$first $last';
+  PersonName get filed => PersonName.of(
+    name,
+    sort: sort ?? (first.isEmpty ? null : '$last, $first'),
+  );
   int get read => books.where((b) => b.state == Shelved.finished).length;
   FrontBook? get reading =>
       books.where((b) => b.state == Shelved.reading).firstOrNull;
@@ -88,18 +99,10 @@ class FrontAuthor {
         volume.book!,
       );
     }
-    final unread = books.where((b) => b.state == Shelved.unread).toList()
-      ..sort((a, b) => a.minutes.compareTo(b.minutes));
-    return unread.isEmpty
-        ? null
-        : (
-            unread.length == 1
-                ? 'The one you haven’t read'
-                : read == 0
-                ? 'A short one to start with'
-                : 'The shortest you haven’t read',
-            unread.first,
-          );
+    final unread = books.where((b) => b.state == Shelved.unread).toList();
+    if (unread.isEmpty || !unread.every((b) => b.timed)) return null;
+    unread.sort((a, b) => a.minutes.compareTo(b.minutes));
+    return ('The shortest you haven’t read', unread.first);
   }
 }
 
@@ -280,6 +283,10 @@ final longName = FrontAuthor('Harriet Elizabeth', 'Beecher Stowe', [
   _plain('Oldtown Folks', 'Harriet Elizabeth Beecher Stowe', 900),
 ]);
 
+final untimed = FrontAuthor('Thomas', 'Hardy', [
+  for (final book in hardy.books) _plain(book.title, book.author, 0),
+]);
+
 FrontAuthor _one(String first, String last, String title) =>
     FrontAuthor(first, last, [_plain(title, '$first $last')]);
 
@@ -306,8 +313,30 @@ final shelfAuthors = [
   hardy,
   const FrontAuthor('Inez', 'Hart', [orchid]),
   linden,
-  const FrontAuthor('', 'Virgil', [aeneid]),
+  _one('Booth', 'Tarkington', 'The Magnificent Ambersons'),
+  _one('Sara', 'Teasdale', 'Flame and Shadow'),
+  _one('Alfred', 'Tennyson', 'Idylls of the King'),
+  _one('William Makepeace', 'Thackeray', 'Vanity Fair'),
+  _one('Henry David', 'Thoreau', 'Walden'),
+  FrontAuthor.as('Thucydides', [
+    _plain('The Peloponnesian War', 'Thucydides', 1190),
+  ]),
+  FrontAuthor('Leo', 'Tolstoy', [
+    _plain('Anna Karenina', 'Leo Tolstoy', 2090),
+    _plain('War and Peace', 'Leo Tolstoy', 3500),
+    _plain('Hadji Murat', 'Leo Tolstoy', 300),
+  ]),
+  _one('Jean', 'Toomer', 'Cane'),
+  trollope,
+  _one('Ivan', 'Turgenev', 'Fathers and Sons'),
+  _one('Mark', 'Twain', 'Life on the Mississippi'),
+  _one('Jules', 'Verne', 'Around the World in Eighty Days'),
+  const FrontAuthor.as('Virgil', [aeneid]),
+  _one('Edith', 'Wharton', 'The Custom of the Country'),
+  _one('Walt', 'Whitman', 'Leaves of Grass'),
   wren,
+  _one('William Butler', 'Yeats', 'The Tower'),
+  _one('Émile', 'Zola', 'Germinal'),
 ];
 
 final shelfSeries = [
@@ -334,6 +363,7 @@ final groupBooks = <FrontBook>{
     ...readingAuthors,
     ...shelfAuthors,
     longName,
+    untimed,
   ])
     ...author.books,
   for (final series in [...openSeries, ...shelfSeries, lantern])

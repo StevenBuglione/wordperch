@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/person_name.dart';
 import '../../kit.dart';
 import '../../reader/phone_chrome.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/menu_button.dart';
 import '../../ui/riding_title.dart';
-import '../../ui/scroll_value.dart';
 import '../../ui/small_title.dart';
 import '../../ui/top_row.dart';
 import '../../ui/wp_glyph.dart';
@@ -91,15 +91,15 @@ class GroupWash extends StatelessWidget {
   }
 }
 
-class PersonName extends StatelessWidget {
-  const PersonName(
-    this.author,
+class WriterName extends StatelessWidget {
+  const WriterName(
+    this.name,
     this.size, {
     this.lines,
     this.strong = FontWeight.w600,
     super.key,
   });
-  final FrontAuthor author;
+  final PersonName name;
   final double size;
   final int? lines;
   final FontWeight strong;
@@ -115,12 +115,13 @@ class PersonName extends StatelessWidget {
       tracking: -size * .014,
       color: Tones.of(context).ink,
     );
+    final usual = style(FontWeight.w400);
     return Text.rich(
       TextSpan(
         children: [
-          if (author.first.isNotEmpty)
-            TextSpan(text: '${author.first} ', style: style(FontWeight.w400)),
-          TextSpan(text: author.last, style: style(strong)),
+          TextSpan(text: name.before, style: usual),
+          TextSpan(text: name.key, style: name.sure ? style(strong) : usual),
+          TextSpan(text: name.after, style: usual),
         ],
       ),
       maxLines: lines,
@@ -177,65 +178,6 @@ class OrderLine extends StatelessWidget {
       ],
     );
   }
-}
-
-class ArrivingRail extends StatelessWidget {
-  const ArrivingRail(this.scroll, {required this.after, super.key});
-  final ScrollController? scroll;
-  final double after;
-
-  @override
-  Widget build(BuildContext context) {
-    final moving = scroll;
-    if (moving == null) return const LetterRail();
-    return ScrollValue<bool>(
-      source: moving,
-      read: () => moving.positions.length == 1 && moving.offset > after,
-      child: const LetterRail(),
-      builder: (_, here, child) => IgnorePointer(
-        ignoring: !here,
-        child: AnimatedOpacity(
-          opacity: here ? 1 : 0,
-          duration: motion(context, 180),
-          child: child,
-        ),
-      ),
-    );
-  }
-}
-
-class LetterRail extends StatelessWidget {
-  const LetterRail({super.key});
-
-  @override
-  Widget build(BuildContext context) => MediaQuery.withNoTextScaling(
-    child: Column(
-      children: [
-        for (final letter in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split(''))
-          text(
-            letter,
-            11,
-            weight: FontWeight.w600,
-            color: Tones.of(context).accent,
-            height: 1.36,
-          ),
-      ],
-    ),
-  );
-}
-
-class Letter extends StatelessWidget {
-  const Letter(this.letter, {super.key});
-  final String letter;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(pageEdge, 18, pageEdge, 2),
-    child: Semantics(
-      header: true,
-      child: text(letter, 20, weight: FontWeight.w700, color: quiet(context)),
-    ),
-  );
 }
 
 class ListTitle extends StatelessWidget {

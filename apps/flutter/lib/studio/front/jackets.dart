@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/cloth_run.dart';
 import '../../domain/cover_check.dart';
 import '../../domain/cover_title.dart';
+import '../../domain/cover_twins.dart';
 import '../../kit.dart';
 import '../../reader/artwork.dart';
 import '../../ui/book_cloth.dart';
@@ -15,6 +16,8 @@ import 'books.dart';
 import 'groups.dart';
 import 'poor_jackets.dart';
 
+enum CoverChoice { original, designed }
+
 class JacketFace {
   const JacketFace(
     this.image,
@@ -22,28 +25,59 @@ class JacketFace {
     this.check, {
     this.shared = false,
     this.cloth,
+    this.chosen,
   });
+  final CoverChoice? chosen;
   final int? cloth;
   final ui.Image? image;
   final CoverColors? colors;
   final CoverCheck? check;
   final bool shared;
 
-  bool get redrawn =>
-      image == null ||
+  bool get _poor =>
       shared ||
       switch (check?.verdict) {
         CoverVerdict.blank || CoverVerdict.printedPage || null => true,
         CoverVerdict.cover || CoverVerdict.plain => false,
       };
+
+  bool get redrawn =>
+      image == null ||
+      switch (chosen) {
+        CoverChoice.original => false,
+        CoverChoice.designed => true,
+        null => _poor,
+      };
+
+  CoverChoice? get other {
+    if (image == null || check?.verdict == CoverVerdict.blank) return null;
+    if (redrawn) return CoverChoice.original;
+    final doubtful = _poor || check?.verdict == CoverVerdict.plain;
+    return doubtful ? CoverChoice.designed : null;
+  }
+
+  JacketFace choosing(CoverChoice? choice) => JacketFace(
+    image,
+    colors,
+    check,
+    shared: shared,
+    cloth: cloth,
+    chosen: choice,
+  );
   double get shape =>
       redrawn ? 2 / 3 : (image!.width / image!.height).clamp(.5, 1.6);
 }
 
-class Jackets {
+class Jackets extends ChangeNotifier {
   Jackets._(this._faces);
   final Map<FrontBook, JacketFace> _faces;
-  JacketFace of(FrontBook book) => _faces[book]!;
+  JacketFace of(FrontBook book) =>
+      _faces[book] ?? const JacketFace(null, null, null);
+
+  void choose(FrontBook book, CoverChoice choice) {
+    _faces[book] = of(book).choosing(choice);
+    notifyListeners();
+  }
 
   static Future<Jackets> load() async {
     final sheets = <String, ui.Image>{};
@@ -56,13 +90,33 @@ class Jackets {
           return (await codec.getNextFrame()).image;
         }();
     final faces = <FrontBook, JacketFace>{};
-    for (final book in {...frontBooks, ...groupBooks}) {
+    final owners = <FrontBook, CoverOwner>{};
+    for (final book in {...frontBooks, ...groupBooks, ...borrowers}) {
       final image = await _picture(book, asset);
+      if (image == null) {
+        faces[book] = const JacketFace(null, null, null);
+        continue;
+      }
+      final pixels = await _small(image);
       faces[book] = JacketFace(
         image,
-        image == null ? null : await CoverColors.resolve(image, image),
-        image == null ? null : await _check(image),
-        shared: book.jacket == Jacket.clipArt,
+        await CoverColors.resolve(image, image),
+        CoverCheck.read(pixels, 192),
+      );
+      owners[book] = (
+        print: CoverPrint.read(pixels, 192),
+        author: book.author,
+        series: null,
+      );
+    }
+    final books = owners.keys.toList();
+    for (final i in borrowedCovers(owners.values.toList())) {
+      final face = faces[books[i]]!;
+      faces[books[i]] = JacketFace(
+        face.image,
+        face.colors,
+        face.check,
+        shared: true,
       );
     }
     final drawnTitles = [
@@ -156,7 +210,7 @@ class Jackets {
     return image;
   }
 
-  static Future<CoverCheck> _check(ui.Image image) async {
+  static Future<ByteData> _small(ui.Image image) async {
     final small = await drawn(
       const Size(192, 288),
       (canvas, size) => canvas.drawImageRect(
@@ -170,17 +224,19 @@ class Jackets {
       format: ui.ImageByteFormat.rawStraightRgba,
     );
     small.dispose();
-    return CoverCheck.read(pixels!, 192);
+    return pixels!;
   }
 }
 
-class JacketScope extends InheritedWidget {
-  const JacketScope(this.jackets, {required super.child, super.key});
-  final Jackets jackets;
-  static JacketFace face(BuildContext context, FrontBook book) => context
-      .dependOnInheritedWidgetOfExactType<JacketScope>()!
-      .jackets
-      .of(book);
+class JacketScope extends InheritedNotifier<Jackets> {
+  const JacketScope(Jackets jackets, {required super.child, super.key})
+    : super(notifier: jackets);
+
+  static Jackets of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<JacketScope>()!.notifier!;
+
+  static JacketFace face(BuildContext context, FrontBook book) =>
+      of(context).of(book);
 
   static Color tint(BuildContext context, FrontBook book) {
     final paper = Tones.of(context) == Tones.paper;
@@ -205,9 +261,6 @@ class JacketScope extends InheritedWidget {
               .withLightness(.2)
               .toColor();
   }
-
-  @override
-  bool updateShouldNotify(JacketScope old) => old.jackets != jackets;
 }
 
 class SeatedCover extends StatelessWidget {

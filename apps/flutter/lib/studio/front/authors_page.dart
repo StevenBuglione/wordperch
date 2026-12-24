@@ -1,63 +1,61 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../reader/page_top.dart';
-import '../../reader/phone_chrome.dart';
 import 'group_parts.dart';
 import 'groups.dart';
 import 'jackets.dart';
+import 'letter_rail.dart';
 import 'pieces.dart';
 
 class FrontAuthors extends StatelessWidget {
-  const FrontAuthors({this.scroll, super.key});
+  const FrontAuthors({this.scroll, this.people, super.key});
   final ScrollController? scroll;
+  final List<FrontAuthor>? people;
 
-  static Map<String, List<FrontAuthor>> get _letters {
+  Map<String, List<Widget>> get _letters {
+    final all = [...people ?? shelfAuthors]
+      ..sort(
+        (a, b) =>
+            a.filed.filed.toLowerCase().compareTo(b.filed.filed.toLowerCase()),
+      );
     final found = <String, List<FrontAuthor>>{};
-    for (final author in shelfAuthors) {
-      (found[author.last[0]] ??= []).add(author);
+    for (final author in all) {
+      (found[author.filed.letter] ??= []).add(author);
     }
-    return found;
+    return {
+      for (final letter in found.keys.toList()..sort(_lettersFirst))
+        letter: [
+          for (final author in found[letter]!)
+            WriterRow(author, last: author == found[letter]!.last),
+        ],
+    };
   }
+
+  static int _lettersFirst(String a, String b) => a == '#'
+      ? 1
+      : b == '#'
+      ? -1
+      : a.compareTo(b);
 
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Tones.of(context).canvas,
-    child: Stack(
-      children: [
-        ReachTop(
-          heading: const GroupTop(
-            'Authors',
-            sorts: ['Last name', 'First name', 'Most books'],
-          ),
-          (context, status) => ListView(
-            controller: scroll,
-            clipBehavior: Clip.none,
-            padding: EdgeInsets.only(
-              top: status,
-              bottom: PhoneChrome.clearanceOf(context) + 24,
-            ),
-            children: [
-              const ListTitle('Authors', '2,358 on your shelf'),
-              const Heading('You’re reading'),
-              const _Reading(),
-              gap(38),
-              const Heading('Most on your shelf'),
-              TilePairs([for (final author in mostRead) _Many(author)]),
-              gap(22),
-              for (final MapEntry(:key, :value) in _letters.entries) ...[
-                Letter(key),
-                for (final (i, author) in value.indexed)
-                  _Person(author, last: i == value.length - 1),
-              ],
-            ],
-          ),
-        ),
-        PositionedDirectional(
-          end: 3,
-          top: 190,
-          child: ArrivingRail(scroll, after: 300),
-        ),
+    child: LetteredList(
+      heading: const GroupTop(
+        'Authors',
+        sorts: ['Last name', 'First name', 'Most books'],
+      ),
+      scroll: scroll,
+      railAfter: 300,
+      groups: _letters,
+      lead: [
+        const ListTitle('Authors', '2,358 on your shelf'),
+        const Heading('You’re reading'),
+        const _Reading(),
+        gap(38),
+        const Heading('Most on your shelf'),
+        TilePairs([for (final author in mostRead) _Many(author)]),
+        gap(22),
       ],
     ),
   );
@@ -109,7 +107,7 @@ class _Now extends StatelessWidget {
               ],
             ),
             gap(16),
-            PersonName(author, 26),
+            WriterName(author.filed, 26),
             gap(5),
             text(
               author.books.length > 1
@@ -143,7 +141,7 @@ class _Many extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PersonName(author, 20, lines: 2),
+              WriterName(author.filed, 20, lines: 2),
               gap(2),
               text(
                 plural(author.books.length, 'book'),
@@ -164,8 +162,8 @@ class _Many extends StatelessWidget {
   );
 }
 
-class _Person extends StatelessWidget {
-  const _Person(this.author, {required this.last});
+class WriterRow extends StatelessWidget {
+  const WriterRow(this.author, {this.last = false, super.key});
   final FrontAuthor author;
   final bool last;
 
@@ -196,7 +194,7 @@ class _Person extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  PersonName(author, 20, lines: 2),
+                  WriterName(author.filed, 20, lines: 2),
                   text(
                     only?.title ?? _standing(author),
                     15,
