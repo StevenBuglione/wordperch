@@ -137,17 +137,23 @@ void main() {
 
   Future<void> rest() => Future<void>.delayed(const Duration(milliseconds: 20));
 
-  Future<ChatDesk> start({bool resumes = true, CatalogBook? within}) async {
+  Future<ChatDesk> start({
+    bool resumes = true,
+    CatalogBook? within,
+    LibrarySession? beside,
+  }) async {
     final api = Api(_server, client: MockClient(server.call));
-    final session = LibrarySession(
-      Access(api, browser: false),
-      ReaderIdentity.fromJson({
-        'id': 'r',
-        'name': 'Reader',
-        'role': 'reader',
-        'permissions': {'intelligence': false},
-      }),
-    );
+    final session =
+        beside ??
+        LibrarySession(
+          Access(api, browser: false),
+          ReaderIdentity.fromJson({
+            'id': 'r',
+            'name': 'Reader',
+            'role': 'reader',
+            'permissions': {'intelligence': false},
+          }),
+        );
     final desk = ChatDesk(
       session,
       consent: () async => true,
@@ -239,6 +245,71 @@ void main() {
       await rest();
       expect(server.asked, ['a: And then?']);
       expect(desk.queue, isEmpty);
+    });
+  });
+
+  group('the Chats tab and the chat inside a book', () {
+    test('a question sent inside the book is no longer waiting', () async {
+      final tab = await start();
+      final inside = await start(within: _book('x'), beside: tab.session);
+      type(inside, 'Who is at the gate?');
+      await rest();
+      tab.begin();
+      await rest();
+      expect(tab.begun.values.single.text, 'Who is at the gate?');
+      await inside.send();
+      await rest();
+      expect(server.asked, ['new: Who is at the gate?']);
+      expect(tab.begun, isEmpty);
+      expect(tab.draftOf('new'), isNull);
+    });
+
+    test('words on show in the tab go when the book sends them', () async {
+      server.threads['a']!['book'] = 'x';
+      final tab = await start();
+      await tab.open('a');
+      type(tab, 'Why did she leave?');
+      await rest();
+      final inside = await start(within: _book('x'), beside: tab.session);
+      expect(inside.draft.text, 'Why did she leave?');
+      await inside.send();
+      await rest();
+      expect(server.asked, ['a: Why did she leave?']);
+      expect(tab.draft.text, isEmpty);
+      tab.rest(40);
+      await tab.open('b');
+      await rest();
+      expect(tab.draftOf('a'), isNull);
+      expect(store.data['chat.drafts'] ?? '', isNot(contains('she leave')));
+    });
+
+    test('words left behind in the tab go too', () async {
+      server.threads['a']!['book'] = 'x';
+      final tab = await start();
+      await tab.open('a');
+      type(tab, 'Why did she leave?');
+      await tab.open('b');
+      await rest();
+      final inside = await start(within: _book('x'), beside: tab.session);
+      await inside.send();
+      await rest();
+      await tab.back('a');
+      expect(tab.draft.text, isEmpty);
+    });
+
+    test('words changed inside the book are the ones the tab has', () async {
+      server.threads['a']!['book'] = 'x';
+      final tab = await start();
+      await tab.open('a');
+      type(tab, 'Why');
+      await rest();
+      final inside = await start(within: _book('x'), beside: tab.session);
+      type(inside, 'Why did she leave?');
+      await rest();
+      expect(tab.draft.text, 'Why did she leave?');
+      type(tab, 'Where did she go?');
+      await rest();
+      expect(inside.draft.text, 'Where did she go?');
     });
   });
 

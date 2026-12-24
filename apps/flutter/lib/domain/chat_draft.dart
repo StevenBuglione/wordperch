@@ -55,6 +55,16 @@ class ChatDraft {
   bool get empty =>
       !unsent && queue.isEmpty && book == null && model == null && spot <= 0;
 
+  bool saysTheSameAs(ChatDraft? other) =>
+      text == (other?.text ?? '') &&
+      '${_carried()}' ==
+          '${other?._carried() ?? const ChatDraft('', [])._carried()}';
+
+  List<Json> _carried() => [
+    for (final item in attachments) item.toJson(),
+    for (final item in queue) item.toJson(),
+  ];
+
   String get line {
     final words = text.trim().replaceAll(RegExp(r'\s+'), ' ');
     return words.isNotEmpty ? words : attachments.firstOrNull?.title ?? '';
