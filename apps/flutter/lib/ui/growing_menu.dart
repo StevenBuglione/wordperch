@@ -279,8 +279,8 @@ class _GrowingMenuState extends State<GrowingMenu>
     _copy();
   }
 
-  void _copy() =>
-      _sheet.allowSnapshotting = _moves && (_motion?.writes ?? true);
+  void _copy() => _sheet.allowSnapshotting =
+      _moves && _frame >= _fills && (_motion?.writes ?? true);
 
   void _turned(AnimationStatus status) {
     if (status == AnimationStatus.completed && !_spoken) {

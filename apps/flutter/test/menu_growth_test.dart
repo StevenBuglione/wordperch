@@ -113,6 +113,34 @@ void main() {
     });
   });
 
+  testWidgets('a slow first frame never copies the menu before its words', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.steps(['Library', 'Books']);
+      await tester.tap(
+        find.bySemanticsLabel(RegExp('^More filters')).hitTestable().first,
+      );
+      await tester.pump();
+      final sheet = find.descendant(
+        of: find.byType(GrowingGlass),
+        matching: find.byType(SnapshotWidget),
+      );
+      final copied = <bool>[];
+      for (final late in [120, 16, 16]) {
+        await tester.pump(Duration(milliseconds: late));
+        final copies = tester
+            .widget<SnapshotWidget>(sheet)
+            .controller
+            .allowSnapshotting;
+        if (copies) expect(find.text('Author'), findsOneWidget);
+        copied.add(copies);
+      }
+      expect(copied.last, isTrue);
+      await tour.settle();
+    });
+  });
+
   testWidgets('the choices are built after a light frame', (tester) async {
     await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
       await tour.steps(['Library', 'Books']);
