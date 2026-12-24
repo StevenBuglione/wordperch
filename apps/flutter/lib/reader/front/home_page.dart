@@ -290,15 +290,12 @@ class _FrontHomeState extends State<FrontHome> {
     if (book == null || returning == null || !home.canRead) return null;
     if (session.offline || !returning.showsAt(DateTime.now())) return null;
     final talk = widget.talk;
-    return Padding(
-      padding: const EdgeInsets.only(top: 30),
-      child: ReturnCard(
-        session,
-        book,
-        returning,
-        read: () => widget.read(book),
-        talk: talk == null ? null : (reason) => talk(book, reason),
-      ),
+    return ReturnCard(
+      session,
+      book,
+      returning,
+      read: () => widget.read(book),
+      talk: talk == null ? null : (reason) => talk(book, reason),
     );
   }
 

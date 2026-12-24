@@ -123,7 +123,15 @@ class ReturnVisit extends ChangeNotifier {
     } on Object catch (_) {
     } finally {
       _asking = false;
+      _settle();
     }
+  }
+
+  void _settle() {
+    final found = _found;
+    if (_closed || found?.answer != CatchUpAnswer.making) return;
+    _found = found!.unanswered;
+    notifyListeners();
   }
 
   @override

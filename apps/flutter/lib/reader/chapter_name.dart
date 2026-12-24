@@ -26,7 +26,10 @@ String? chapterShort(ReaderStrings words, ReadingSession r) =>
 
 String? chapterLine(ReaderStrings words, ReadingSession r) {
   final (:number, :name) = _chapter(r);
-  if (name.isEmpty) return number == null ? null : words.libraryChapter(number);
+  if (number != null && (name.isEmpty || onlyItsNumber(name, number))) {
+    return words.libraryChapter(number);
+  }
+  if (name.isEmpty) return null;
   return number == null || saysItsNumber(name, number)
       ? name
       : words.readerChapterNamed(number, name);

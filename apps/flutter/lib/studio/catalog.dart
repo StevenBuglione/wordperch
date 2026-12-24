@@ -104,6 +104,7 @@ const states = {
   'offline': 'Library offline',
   'long': 'Long title',
   'missing': 'No cover art',
+  'returning': 'Six weeks since the last page',
   'edition': 'Another edition of a book',
   'editionStart': 'Another edition without the chapter',
   'owner': 'Sample owner',

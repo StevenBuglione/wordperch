@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/returning.dart';
 import 'package:wordperch_playground/reader/live/talk.dart' show TalkReason;
+import 'package:wordperch_playground/reader/reading_spot.dart';
 import 'package:wordperch_playground/reader/returning/home_card.dart';
 
 import 'support/phone_tour.dart';
@@ -73,6 +75,24 @@ void main() {
       read,
     ) async {
       expect(find.text('Mara has the second map.'), findsOneWidget);
+      expect(find.text('Six weeks ago'), findsNothing);
+    });
+  });
+
+  testWidgets('it goes away once the reader has read on', (tester) async {
+    await card(tester, _after(43), (tour, said, read) async {
+      ReadingSpot at(int offset) => ReadingSpot(
+        tour.book,
+        ReadingWay.page,
+        23,
+        50,
+        left: (href: 'h', offset: offset),
+      );
+      tour.session.readingSpot.value = at(40);
+      await tour.settle(5);
+      expect(find.text('Six weeks ago'), findsOneWidget);
+      tour.session.readingSpot.value = at(900);
+      await tour.settle(5);
       expect(find.text('Six weeks ago'), findsNothing);
     });
   });

@@ -27,6 +27,7 @@ import 'sample_devices.dart';
 import 'sample_diagnostics.dart';
 import 'sample_novel.dart';
 import 'sample_pages.dart';
+import 'sample_return.dart';
 import 'sample_talk.dart';
 import 'study.dart';
 
@@ -47,12 +48,17 @@ class StudioLibrary {
     bool signedOut = false,
     bool paired = false,
     this.music,
-    this.novel,
-  }) : _signedOut = signedOut,
+    SampleNovel? novel,
+    SampleReturn? returns,
+  }) : returns = returns ?? (state == 'returning' ? SampleReturn() : null),
+       _given = novel,
+       _signedOut = signedOut,
        _display = SampleDisplay(paired);
   final SampleDisplay _display;
   final SampleMusic? music;
-  final SampleNovel? novel;
+  final SampleReturn? returns;
+  final SampleNovel? _given;
+  late final novel = _given ?? returns?.novel;
   final String? layout;
   final bool focusPractice, antigravity;
   final printed = PrintedSamples();
@@ -697,7 +703,8 @@ class StudioLibrary {
         'books': visible,
         'upNext': visible.where(_organize.queued).toList(),
         'reading': visible.where((b) => b['status'] == 'reading').toList(),
-        'featured': ?visible.firstOrNull,
+        if (visible.firstOrNull case final first?)
+          'featured': {...first, 'returning': ?returns?.home},
         if (state == 'offline') 'libraryOffline': true,
         if (state == 'unshared') 'noLibrary': true,
       });
@@ -769,6 +776,9 @@ class StudioLibrary {
       final i = index(parts[1]);
       if (i < 0 || i >= books.length) return http.Response('', 404);
       final book = books[i], b = sampleBooks[i];
+      if (path == 'books/test/catch-up' && returns != null) {
+        return returns!.reply(r.method, body);
+      }
       if (path.contains('/intelligence/') ||
           path.endsWith('/study') ||
           path.endsWith('/recap-scopes')) {

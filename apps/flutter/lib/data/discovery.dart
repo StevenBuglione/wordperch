@@ -5,6 +5,7 @@ import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
 import 'arrival.dart';
 import 'catalog.dart';
+import 'catch_ups.dart';
 
 export '../domain/wire_values.dart' show items;
 
@@ -37,6 +38,7 @@ class Discovery {
     titles = books(result.books);
     final hero = result.featured;
     featured = hero == null ? null : CatalogBook.home(hero);
+    returning = homeReturn(hero?.returning);
     final percent = featured?.percent ?? 0;
     askBook = percent > 0 && percent < 100 ? featured : reading.firstOrNull;
     final shelves = result.shelves ?? const <wire.HomeShelf>[];
@@ -93,7 +95,7 @@ class Discovery {
   final int? passageChapter;
   late final List<CatalogBook> upNext, titles, reading;
   late final CatalogBook? featured, askBook;
-  HomeReturn? returning;
+  late final HomeReturn? returning;
   final groups = <String, List<BookRow>>{};
 
   static Future<Discovery> load(Api api) async => Discovery(

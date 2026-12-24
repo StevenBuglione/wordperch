@@ -12,6 +12,7 @@ import '../front/cover_faces.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../live/talk.dart' show TalkReason;
+import '../reading_spot.dart';
 import 'talk.dart';
 import 'voices.dart';
 import 'words.dart';
@@ -88,12 +89,24 @@ class _ReturnCardState extends State<ReturnCard> {
     };
   }
 
+  bool _readOn(ReadingSpot? spot) {
+    final (:href, :offset, chapter: _) = widget.returning.stopped;
+    final left = spot?.book.id == widget.book.id ? spot?.left : null;
+    return left != null && left != (href: href, offset: offset);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: widget.session.readingSpot,
+    builder: (context, spot, _) =>
+        _readOn(spot) ? const SizedBox.shrink() : _card(context),
+  );
+
+  Widget _card(BuildContext context) {
     final talks = _purposes.contains(VoicePurpose.catchUp);
     final (now, ago) = _said(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+      padding: const EdgeInsets.fromLTRB(UiEdge.page, 30, UiEdge.page, 0),
       child: ValueListenableBuilder(
         valueListenable: CoverFaces.of(
           widget.session,

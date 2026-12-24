@@ -27,6 +27,14 @@ class BookReturn {
     opening: again ? BookOpening.reread : BookOpening.resumed,
   ).size;
 
+  BookReturn get unanswered => BookReturn(
+    story: story,
+    answer: CatchUpAnswer.failed,
+    lastRead: lastRead,
+    read: read,
+    again: again,
+  );
+
   bool get askable =>
       answer == CatchUpAnswer.unasked || answer == CatchUpAnswer.failed;
 }

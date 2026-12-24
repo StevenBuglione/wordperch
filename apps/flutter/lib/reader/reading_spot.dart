@@ -13,12 +13,14 @@ class ReadingSpot {
     this.percent, {
     this.wpm,
     this.ready,
+    this.left,
   });
   final CatalogBook book;
   final ReadingWay way;
   final int? chapter, wpm;
   final int percent;
   final ReadyChapter? ready;
+  final ({String href, int offset})? left;
 
   factory ReadingSpot.saved(CatalogBook book, ReadingSession r) {
     final fraction = r.placeFraction, place = r.place;
@@ -32,6 +34,7 @@ class ReadingSpot {
       place.chapter + 1,
       fraction == null ? book.percent : readPercent(fraction),
       wpm: r.focus ? r.wpm : null,
+      left: (href: r.edition.chapters[place.chapter], offset: place.offset),
       ready:
           r.playback.mobilePace &&
               book.loan == null &&
