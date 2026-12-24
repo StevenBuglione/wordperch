@@ -467,9 +467,10 @@ async fn a_restart_after_filing_files_nothing_more() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn it_is_off_until_the_server_is_told_otherwise() {
+async fn it_keeps_a_readers_notes_unless_they_turned_it_off() {
     for on in [false, true] {
-        let session = Session::on(World::set_up(|server| server.config.intelligence.tidying = on));
+        let session = Session::new();
+        keep_notes(&session, on);
         session.will(vec![Step::Fill(answer())]);
         jobs::spawn(&session.world.api);
         spawn(&session.world.api);
@@ -539,13 +540,9 @@ async fn ended(session: &Session, id: &str) -> Value {
     panic!("the task never ended");
 }
 
-fn with_tidying() -> Session {
-    Session::on(World::set_up(|server| server.config.intelligence.tidying = true))
-}
-
 #[tokio::test]
 async fn a_failed_tidying_says_why_and_can_be_tried_again_once_per_try() {
-    let session = with_tidying();
+    let session = Session::new();
     let mut ahead = answer();
     ahead["story"]["text"] = json!("It ends badly for Corvane.");
     session.will(vec![Step::Fill(ahead)]);
@@ -571,7 +568,7 @@ async fn a_failed_tidying_says_why_and_can_be_tried_again_once_per_try() {
 
 #[tokio::test]
 async fn only_the_readers_own_failed_tidying_can_be_tried_again() {
-    let session = with_tidying();
+    let session = Session::new();
     session.will(vec![Step::Fill(answer())]);
     session.passes(0).await;
     let done = newest(&session).await["id"].as_str().unwrap().to_owned();
@@ -583,7 +580,7 @@ async fn only_the_readers_own_failed_tidying_can_be_tried_again() {
 
 #[tokio::test]
 async fn trying_again_after_the_book_was_made_private_sends_nothing() {
-    let session = with_tidying();
+    let session = Session::new();
     session.will(vec![say(&["I would rather not."])]);
     session.passes(0).await;
     let failed = newest(&session).await["id"].as_str().unwrap().to_owned();

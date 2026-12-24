@@ -133,7 +133,6 @@ pub struct Plugins {
 pub struct Intelligence {
     pub ai_providers: bool,
     pub comparisons: bool,
-    pub tidying: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default)]

@@ -45,9 +45,6 @@ const PRIVATE: &str = "intelligence_book_private";
 const CHANGED: &str = "intelligence_conflict";
 
 pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
-    if !api.config.intelligence.tidying {
-        return;
-    }
     let api = Arc::clone(api);
     tokio::spawn(async move {
         api.queue.started().await;
@@ -330,7 +327,7 @@ pub(super) async fn again<S: Services>(api: &Arc<Api<S>>, reader: &str, id: Stri
     let refused = Stop::Fail(Error::Failure("ai_task_not_retryable"));
     let Some(book) = failed
         .book
-        .filter(|_| failed.kind == TaskKind::Tidy && failed.retryable && api.config.intelligence.tidying)
+        .filter(|_| failed.kind == TaskKind::Tidy && failed.retryable)
     else {
         return Err(refused);
     };

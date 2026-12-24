@@ -104,9 +104,7 @@ Alternatives considered:
 
 ## Tidying
 
-[#330](https://github.com/StevenBuglione/wordperch/issues/330) turns a session's scraps into notes. It is **off** until the owner has seen what it costs. `WORDPERCH_NOTEBOOK_TIDYING=on` turns it on for a whole server. No screen shows this setting.
-
-Each reader also has their own choice, `keepNotes` in their AI preferences. It is on unless they turn it off, and a save from an older app that doesn't know it leaves it as it was. With it off nothing is sent, their scraps still collect, and Try again in Activity still works, because that is asked for by hand. Any change to the AI settings while a model writes stops that tidying, this one included.
+[#330](https://github.com/StevenBuglione/wordperch/issues/330) turns a session's scraps into notes. Each reader chooses it in **Settings > AI & voice** on the phone, as **Keep my notes for me** (`keepNotes` in their AI preferences). It is on unless they turn it off, and a save from an older app that doesn't know it leaves it as it was. With it off nothing is sent, their scraps still collect, and Try again in Activity still works, because that is asked for by hand. Any change to the AI settings while a model writes stops that tidying, this one included.
 
 ### When it runs
 
