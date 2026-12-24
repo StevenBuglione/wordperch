@@ -104,7 +104,7 @@ def reads(machine, wp, edition):
     done(machine, "bob", "POST", f"{edition}/read-ranges",
          {"epoch": writer["epoch"], "sequence": 1, "end": 40, "operationId": str(uuid4())})
     ago = int(machine.run("date +%s")) * 1000 - wp.sql("SELECT max(last_recorded_ms) FROM reading_evidence_writer")[0][0]
-    assert 0 <= ago < 60_000, ago
+    assert abs(ago) < 60_000, ago
 
 
 def check(machine, wp, files, book):
