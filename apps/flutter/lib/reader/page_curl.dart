@@ -81,7 +81,7 @@ class PageCurl extends SnapshotPainter {
       shape.radius,
       if (mirrored) 1.0 else 0.0,
       1 / pixelRatio,
-      if (dark) 1.0 else .72,
+      shape.shade * (dark ? 1 : .72),
       back.r,
       back.g,
       back.b,
