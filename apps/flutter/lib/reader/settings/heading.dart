@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -5,6 +7,7 @@ import '../../ui/clear_top.dart';
 import '../../ui/riding_title.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../phone_chrome.dart';
 import 'route.dart';
 
 Future<T?> openPreference<T>(
@@ -128,7 +131,10 @@ class _UnderFloatingState extends State<UnderFloating> {
         ],
       );
     }
-    final status = MediaQuery.paddingOf(context).top;
+    final status = math.max(
+      MediaQuery.paddingOf(context).top,
+      PhoneChrome.statusOf(context),
+    );
     return RidingTitles(
       child: Scaffold(
         primary: false,

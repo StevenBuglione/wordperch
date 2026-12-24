@@ -6,9 +6,16 @@ import '../ui/riding_title.dart';
 import 'phone_chrome.dart';
 
 class ReachTop extends StatefulWidget {
-  const ReachTop(this.builder, {this.heading, this.held, super.key});
+  const ReachTop(
+    this.builder, {
+    this.heading,
+    this.held,
+    this.fades = true,
+    super.key,
+  });
   final Widget Function(BuildContext context, double status) builder;
   final Widget? heading, held;
+  final bool fades;
 
   @override
   State<ReachTop> createState() => _ReachTopState();
@@ -25,7 +32,8 @@ class _ReachTopState extends State<ReachTop> {
     final status = PhoneChrome.statusOf(context);
     final page = switch (widget.heading) {
       final title? => _Headed(status, title, widget.held, _content),
-      _ => ClearTop(clock: status, child: _content(status)),
+      _ when widget.fades => ClearTop(clock: status, child: _content(status)),
+      _ => _content(status),
     };
     if (status == 0) return page;
     return LayoutBuilder(

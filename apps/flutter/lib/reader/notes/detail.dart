@@ -121,6 +121,7 @@ class NoteDetail extends StatelessWidget {
           ? t.navigationCanvas
           : t.canvas,
       child: ReachTop(
+        fades: !d.mobile,
         (context, status) => LayoutBuilder(
           builder: (context, box) {
             final tiny = box.maxHeight < 120;
