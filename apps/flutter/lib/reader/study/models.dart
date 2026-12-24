@@ -6,6 +6,7 @@ import '../../data/reading_models.dart';
 import '../../data/study.dart';
 import '../../kit.dart';
 import '../../ui/glass_menu.dart';
+import '../../ui/menu_look.dart';
 import '../../ui/phone_composer.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
@@ -209,7 +210,7 @@ class _StudyModelsState extends State<StudyModels> {
                 origin: widget.inComposer
                     ? AlignmentDirectional.bottomStart
                     : AlignmentDirectional.topEnd,
-                width: 288,
+                width: MenuLook.widthOf(anchor),
                 builder: (panel) => Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -6414,5 +6414,21 @@
   "readerHighlightDeleted": {
     "en": "Highlight deleted",
     "es": "Resaltado eliminado"
+  },
+  "libraryMenuKeepPrivate": {
+    "en": "Keep private",
+    "es": "Mantener privado"
+  },
+  "notesHighlightsBook": {
+    "en": "Book",
+    "es": "Libro"
+  },
+  "notesHighlightsTag": {
+    "en": "Tag",
+    "es": "Etiqueta"
+  },
+  "notesHighlightsWhen": {
+    "en": "When",
+    "es": "Cuándo"
   }
 }
