@@ -3,6 +3,7 @@ use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
+use wordperch_library_api::offline::PLUGIN_OFF;
 use wordperch_store::Error;
 
 use super::failure::failure_status;
@@ -41,6 +42,12 @@ pub(crate) fn library_failure(code: &'static str) -> Response {
         "upstream_access_denied" => StatusCode::FORBIDDEN,
         _ => StatusCode::SERVICE_UNAVAILABLE,
     };
+    if code == PLUGIN_OFF {
+        return private_json(
+            status,
+            &serde_json::json!({ "code": "upstream_unavailable", "because": code }),
+        );
+    }
     error(status, code)
 }
 

@@ -206,7 +206,12 @@ async fn a_library_whose_plugin_is_away_says_so_and_opens_again_once_it_is_back(
         assert_eq!(library["state"], "unavailable");
         assert_eq!(library["location"], house.kavita.base().trim_end_matches('/'));
         let (status, refused) = house.reads(&server).await;
-        assert_eq!((status, &refused["code"]), (503, &json!("library_plugin_off")));
+        assert_eq!(status, 503);
+        assert_eq!(
+            refused,
+            json!({"code": "upstream_unavailable", "because": "library_plugin_off"}),
+            "apps from before #349 say that the library is offline"
+        );
 
         let (status, answer) = send(&server, "POST", &back, &house.home.owner, asked.clone()).await;
         assert!([200, 202].contains(&status), "{answer}");

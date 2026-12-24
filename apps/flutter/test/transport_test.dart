@@ -37,6 +37,19 @@ Matcher fails(String reason) =>
     throwsA(isA<ApiFailure>().having((e) => e.code, 'code', reason));
 
 void main() {
+  test('an answer names its closer reason beside the one older apps know', () {
+    Future<void> asks(Map<String, Object> answer) => expectLater(
+      apiWith(
+        (_) async => http.Response(jsonEncode(answer), 503),
+      ).call(Operation.getMarketplace),
+      fails(answer['because'] as String? ?? 'upstream_unavailable'),
+    );
+    return Future.wait([
+      asks({'code': 'upstream_unavailable'}),
+      asks({'code': 'upstream_unavailable', 'because': 'library_plugin_off'}),
+    ]);
+  });
+
   test(
     'origin, exact path boundary, expiry and logout survive restart',
     () async {

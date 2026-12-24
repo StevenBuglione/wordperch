@@ -2,7 +2,7 @@
 
 Kavita is an ordinary plugin, [`plugins/kavita`](../../../plugins/kavita). It comes with the server on the [shelf](plugin-marketplace.md#the-shelf) and runs only while it is installed and turned on under Plugins ([#349](https://github.com/StevenBuglione/wordperch/issues/349)). The server compiles it once per host, and checks the library contract version again before use. A server that already used Kavita when it was upgraded got the plugin [by itself](plugin-marketplace.md#what-was-part-of-the-server-before).
 
-**Turned off or removed**, its books don't open, except copies already saved on this server. The library stays in the list and says that Kavita is turned off or isn't installed, with a button that puts that right. Its address, accounts, reading progress, notes and grants stay, and everything works again once the plugin is back. Requests that need it answer `library_plugin_off`.
+**Turned off or removed**, its books don't open, except copies already saved on this server. The library stays in the list and says that Kavita is turned off or isn't installed, with a button that puts that right. Its address, accounts, reading progress, notes and grants stay, and everything works again once the plugin is back. Requests for its books answer 503 with `{"code": "upstream_unavailable", "because": "library_plugin_off"}`: an app from before #349 knows only the first, and says the library is offline. Connecting or replacing a Kavita server answers 409 `library_plugin_off`.
 
 **What isn't in the plugin.** Signing in with a Kavita account, checking a Kavita server's address and version when it is connected or replaced, and the password exchange use WordPerch's own Kavita client in [`crates/kavita`](../../../crates/kavita). No password reaches the plugin.
 
