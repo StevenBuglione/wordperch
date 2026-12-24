@@ -24,6 +24,7 @@ use wordperch_folders_api::adding::{
 };
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::members::Members as _;
+use wordperch_library_api::showcase::Covers as _;
 use wordperch_permissions_api::Permission;
 use wordperch_store::{Error, now};
 
@@ -287,7 +288,16 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> R
     })
     .await?;
     api.added_changed();
-    Ok(ok(&shown::one(api, &call.parts, id).await?))
+    let shown = shown::one(api, &call.parts, id).await?;
+    if let (Audience::Private, Some(book)) = (wanted, &shown.book) {
+        let (assets, book) = (api.config.assets.clone(), book.id.clone());
+        api.db(move |_| {
+            S::LibraryShowcase::forget(&assets, &book)
+                .map_err(|_| Error::Internal("a private book's cover could not be taken off the sign-in page"))
+        })
+        .await?;
+    }
+    Ok(ok(&shown))
 }
 
 async fn remove<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {

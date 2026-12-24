@@ -76,7 +76,7 @@ pub(super) fn undo(db: &Connection, a: &str, b: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
-fn private(db: &Connection, work: &str) -> rusqlite::Result<bool> {
+pub(crate) fn private(db: &Connection, work: &str) -> rusqlite::Result<bool> {
     db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM private_copy WHERE work_id=?)",
         [work],

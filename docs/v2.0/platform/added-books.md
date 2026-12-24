@@ -33,7 +33,7 @@ An item is `uploading`, `checking`, `added`, `already_there` or `failed`. The AP
 
 Details are worked out from the stored records every time: a person's change first, then the names the library already uses, then the file, then the sources that look books up. Taking a change or a source away brings back the next best value. An identifier is a kind and a value, so a source can bring kinds WordPerch has never heard of.
 
-The offline cache never deletes the file of an added book and doesn't count it. After a book is removed, its file goes at once, unless someone else still has it. The same file added again brings back the same book with its progress, notes and changes.
+The offline cache never deletes the file of an added book and doesn't count it. When the last person who has a book removes it, its file goes at once, with the prepared text, pages, converted copy and cover kept from it. If that is interrupted, the hourly tidying finishes it. Progress, notes and changes stay, so the same file added again brings back the same book. A cover of a book that only one person sees is never kept for the sign-in page.
 
 ## Fitting a book in
 

@@ -4,7 +4,7 @@ use wordperch_folders_api::adding::{Added, At, Check, Reason, State, There};
 use wordperch_store::{Error, Result, Sqlite, Store};
 
 use super::files;
-use super::{details, items, library};
+use super::{details, items, library, tidy};
 use crate::metadata::{self, Refusal};
 
 const TRIES: i64 = 3;
@@ -71,7 +71,10 @@ pub(super) fn run(store: &Store, at: At<'_>, id: &str, how: &Check<'_, Sqlite>) 
     } else {
         match metadata::read(&file, &item.name) {
             Err(refusal) => return give_up(reason(refusal)),
-            Ok(read) => store.write(|tx| place(tx, at, &item, how, &digest, &read)),
+            Ok(read) => {
+                store.write(|tx| tidy::owe(tx, &digest, at.now))?;
+                store.write(|tx| place(tx, at, &item, how, &digest, &read))
+            }
         }
     };
     match settled {

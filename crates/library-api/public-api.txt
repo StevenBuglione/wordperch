@@ -133,19 +133,7 @@ copies::trait Copies< D : Db >::fn first_of (db : & D :: Conn , connection : & s
 copies::trait Copies< D : Db >::fn listed (db : & D :: Conn , connection : & str , chapter : & str) -> Result < Option < (String , String) > , D :: Error >
 copies::trait Copies< D : Db >::fn of (db : & D :: Conn , connection : & str , work : & str) -> Result < Option < Copy > , D :: Error >
 copies::trait Copies< D : Db >::fn open_to_all (db : & D :: Conn , book : & str) -> Result < Option < String > , D :: Error >
-cover_checks::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum CoverState { None , Replaced , Original , }
-cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Due { pub copy : String , pub series : String , pub chapter : String , pub changed : String , }
-cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Seen { pub digest : Vec < u8 > , pub checked : Option < Checked > , }
-cover_checks::impl CoverState::const fn name (self) -> & 'static str
-cover_checks::trait CoverChecks< D : Db >
-cover_checks::trait CoverChecks< D : Db >::fn choose_cover (db : & D :: Conn , principal : & str , book : & str , original : bool , now : i64) -> Result < () , D :: Error >
-cover_checks::trait CoverChecks< D : Db >::fn cover_states (db : & D :: Conn , principal : & str , books : & [& str]) -> Result < HashMap < String , CoverState > , D :: Error >
-cover_checks::trait CoverChecks< D : Db >::fn due (db : & D :: Conn , view : & View , after : Option < & str > , limit : usize , now : i64) -> Result < Vec < Due > , D :: Error >
-cover_checks::trait CoverChecks< D : Db >::fn due_count (db : & D :: Conn , view : & View , now : i64) -> Result < usize , D :: Error >
-cover_checks::trait CoverChecks< D : Db >::fn ever_seen (db : & D :: Conn , view : & View) -> Result < bool , D :: Error >
-cover_checks::trait CoverChecks< D : Db >::fn find_borrowed (db : & D :: Conn) -> Result < usize , D :: Error >
-cover_checks::trait CoverChecks< D : Db >::fn keep (db : & D :: Conn , book : & Due , seen : Option < & Seen > , now : i64) -> Result < () , D :: Error >
-cover_checks::trait CoverChecks< D : Db >::fn replaced_file (db : & D :: Conn , copy : & str , digest : & [u8]) -> Result < Option < Due > , D :: Error >
+copies::trait Copies< D : Db >::fn private (db : & D :: Conn , work : & str) -> Result < bool , D :: Error >
 events::# [derive (Debug , Clone , Copy)] pub struct Event < 'a > { pub principal : & 'a str , pub kind : & 'a str , pub subject : & 'a str , pub book : & 'a str , pub data : & 'a str , }
 events::const BOOK_FINISHED: & str
 events::const CHAPTER_COMPLETED: & str
@@ -494,6 +482,7 @@ shelves::trait Shelves< D : Db >::fn rules_valid (this : & Rules) -> bool
 shelves::trait Shelves< D : Db >::fn update (db : & D :: Conn , principal : & str , id : & str , input : & Input , now : i64) -> Result < Shelf , D :: Failure >
 showcase::trait Covers
 showcase::trait Covers::fn cover (& self , slot : i32) -> Result < Option < (String , Vec < u8 >) > , String >
+showcase::trait Covers::fn forget (assets : & Path , book : & str) -> std :: io :: Result < () >
 showcase::trait Covers::fn new (assets : & Path , connection : & str) -> Self
 showcase::trait Covers::fn remember (& self , book : & str , content_type : & str , bytes : & [u8]) -> std :: io :: Result < () >
 showcase::trait Covers::fn slots (& self) -> Vec < i32 >

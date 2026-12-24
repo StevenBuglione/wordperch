@@ -2,8 +2,8 @@ use std::collections::HashSet;
 use std::time::{Duration, SystemTime};
 
 use rusqlite::{Connection, params};
-use wordperch_folders_api::adding::{At, Forgotten, Places, State};
-use wordperch_store::{Error, Result, Store};
+use wordperch_folders_api::adding::{At, Clear, Forgotten, Leaving, Places, State};
+use wordperch_store::{Error, Result, Sqlite, Store};
 
 use super::items::MISSING;
 use super::{details, files, items, library};
@@ -76,7 +76,7 @@ pub(super) fn kept(db: &Connection) -> Result<HashSet<String>> {
         .collect::<rusqlite::Result<_>>()?)
 }
 
-pub(super) fn run(store: &Store, places: &Places, now: i64) -> Result<usize> {
+pub(super) fn run(store: &Store, places: &Places, now: i64, clear: &Clear<'_, Sqlite>) -> Result<usize> {
     let left = store.write(|tx| -> Result<Vec<String>> {
         let ended = tx
             .prepare_cached(
@@ -91,16 +91,20 @@ pub(super) fn run(store: &Store, places: &Places, now: i64) -> Result<usize> {
             files::discard(places, id);
         }
         strays(tx, places)?;
+        still_kept(tx, now)?;
         Ok(tx
             .prepare_cached("SELECT sha256 FROM added_leftover WHERE due_at<=? ORDER BY due_at")?
             .query_map([now], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?)
     })?;
-    let mut gone = 0;
+    let (mut gone, mut stuck) = (0, None);
     for digest in left {
-        gone += usize::from(store.write(|tx| let_go(tx, places, &digest, now))?);
+        match store.write(|tx| let_go(tx, places, &digest, now, clear)) {
+            Ok(done) => gone += usize::from(done),
+            Err(error) => stuck = Some(error),
+        }
     }
-    Ok(gone)
+    stuck.map_or(Ok(gone), Err)
 }
 
 fn strays(db: &Connection, places: &Places) -> Result<()> {
@@ -123,14 +127,52 @@ fn strays(db: &Connection, places: &Places) -> Result<()> {
     Ok(())
 }
 
-fn let_go(db: &Connection, places: &Places, digest: &str, now: i64) -> Result<bool> {
-    let (added, listed): (bool, bool) = db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM folder_entry JOIN added_library USING(connection_id)
-                    WHERE digest=?1 AND missing_since IS NULL),
-                EXISTS(SELECT 1 FROM reading_edition e JOIN catalog_book b ON b.book_id=e.series_id
-                    WHERE e.source_sha256=?1)",
+pub(super) fn owe(db: &Connection, digest: &str, now: i64) -> Result<()> {
+    db.execute(
+        "INSERT INTO added_leftover(sha256,due_at) VALUES(?,?) ON CONFLICT(sha256) DO UPDATE SET due_at=excluded.due_at",
+        params![digest, now],
+    )?;
+    Ok(())
+}
+
+fn still_kept(db: &Connection, now: i64) -> Result<()> {
+    db.execute(
+        "INSERT OR IGNORE INTO added_leftover(sha256,due_at)
+         SELECT DISTINCT f.digest,?1 FROM folder_entry f JOIN added_library USING(connection_id)
+         JOIN offline_original o ON o.sha256=f.digest
+         WHERE f.missing_since IS NOT NULL AND o.evicted_at IS NULL",
+        [now],
+    )?;
+    Ok(())
+}
+
+const REMOVED: &str = "SELECT c.id,c.work_id FROM library_copy c JOIN folder_entry f ON f.id=c.upstream_chapter
+    JOIN added_library a ON a.connection_id=f.connection_id
+    WHERE c.connection_id='native-folders' AND f.digest=?1 AND f.missing_since IS NOT NULL";
+
+fn removed_books(db: &Connection, digest: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare_cached(&format!(
+            "SELECT DISTINCT r.work_id FROM ({REMOVED}) r
+             WHERE NOT EXISTS (SELECT 1 FROM catalog_book b WHERE b.book_id=r.work_id)"
+        ))?
+        .query_map([digest], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+fn let_go(db: &Connection, places: &Places, digest: &str, now: i64, clear: &Clear<'_, Sqlite>) -> Result<bool> {
+    let (added, listed, elsewhere): (bool, bool, bool) = db.query_row(
+        &format!(
+            "WITH removed AS ({REMOVED})
+             SELECT EXISTS(SELECT 1 FROM folder_entry JOIN added_library USING(connection_id)
+                        WHERE digest=?1 AND missing_since IS NULL),
+                    EXISTS(SELECT 1 FROM catalog_book b JOIN removed r ON r.id=b.copy_id),
+                    EXISTS(SELECT 1 FROM reading_edition e LEFT JOIN work_alias w ON w.alias=e.series_id
+                        JOIN catalog_book b ON b.book_id=COALESCE(w.work_id,e.series_id)
+                        WHERE e.source_sha256=?1 AND b.book_id NOT IN (SELECT work_id FROM removed))"
+        ),
         [digest],
-        |r| Ok((r.get(0)?, r.get(1)?)),
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;
     if listed && !added {
         return Ok(false);
@@ -139,10 +181,27 @@ fn let_go(db: &Connection, places: &Places, digest: &str, now: i64) -> Result<bo
     if added || !items::is_digest(digest) {
         return Ok(false);
     }
-    db.execute(
-        "UPDATE offline_original SET evicted_at=? WHERE sha256=? AND evicted_at IS NULL",
-        params![now, digest],
+    let books = removed_books(db, digest)?;
+    clear(
+        db,
+        Leaving {
+            digest,
+            books: &books,
+            file: !elsewhere,
+        },
     )?;
-    drop(std::fs::remove_file(files::original(places, digest)));
-    Ok(true)
+    if elsewhere {
+        return Ok(false);
+    }
+    db.execute(
+        "INSERT INTO offline_original(sha256,bytes,last_read_at,evicted_at) VALUES(?1,0,?2,?2)
+         ON CONFLICT(sha256) DO UPDATE SET evicted_at=COALESCE(evicted_at,excluded.evicted_at)",
+        params![digest, now],
+    )?;
+    match std::fs::remove_file(files::original(places, digest)) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            Err(Error::Internal("the file of a removed book could not be deleted"))
+        }
+        Ok(()) | Err(_) => Ok(true),
+    }
 }

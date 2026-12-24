@@ -16,6 +16,7 @@ pub trait Copies<D: Db> {
     fn listed(db: &D::Conn, connection: &str, chapter: &str) -> Result<Option<(String, String)>, D::Error>;
     fn open_to_all(db: &D::Conn, book: &str) -> Result<Option<String>, D::Error>;
     fn added(db: &D::Conn, book: &str) -> Result<Option<(String, bool)>, D::Error>;
+    fn private(db: &D::Conn, work: &str) -> Result<bool, D::Error>;
     fn alone(db: &D::Conn, connection: &str, chapter: &str) -> Result<bool, D::Error>;
     fn first_of(db: &D::Conn, connection: &str, series: &str) -> Result<Option<Copy>, D::Error>;
     fn find_or_create(

@@ -9,6 +9,7 @@ use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::Connection;
 use wordperch_kavita_api::cover::COVER_TYPES;
+use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::showcase::Covers as _;
 use wordperch_store::Error;
 
@@ -103,7 +104,7 @@ async fn show_on_wall<S: Services>(
     let kept = api
         .db(move |store| {
             let connection = store.read(|db| -> wordperch_store::Result<Option<String>> {
-                if !wall_on::<S>(db)? {
+                if !wall_on::<S>(db)? || S::LibraryCopies::private(db, &b)? {
                     return Ok(None);
                 }
                 Ok(match connection {
