@@ -290,10 +290,7 @@ mod tests {
         assert_eq!(once("index.html"), "no-cache");
         assert_eq!(once("main.dart.wasm"), "no-cache");
         assert_eq!(once("manifest.webmanifest"), "max-age=86400, public");
-        assert_eq!(
-            once("6c56c39d16176f79727d.wasm"),
-            "max-age=31536000, public, immutable"
-        );
+        assert_eq!(once("6c56c39d16176f79727d.wasm"), "max-age=31536000, public, immutable");
         assert_eq!(content_type("NOTICES"), "application/octet-stream");
         assert_eq!(content_type("main.dart.wasm"), "application/wasm");
         assert_eq!(content_type("style.css"), "text/css; charset=UTF-8");

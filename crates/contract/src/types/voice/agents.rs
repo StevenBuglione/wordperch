@@ -34,6 +34,7 @@ pub enum VoiceProblem {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 #[wire(description = "One live voice and what it can do. An app offers only what is listed here.")]
+#[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
 pub struct VoiceAgentInfo {
     pub id: String,
     pub name: String,

@@ -332,12 +332,12 @@ mod tests {
     use super::super::ready::tests::found;
     use super::*;
 
-    fn refused(obstacle: Obstacle, code: &'static str) -> Option<Refusal> {
-        Some(Refusal {
+    fn refused(obstacle: Obstacle, code: &'static str) -> Refusal {
+        Refusal {
             obstacle,
             code,
             words: "Not now.".into(),
-        })
+        }
     }
 
     fn waiting(id: &str) -> OwnerVoice {
@@ -357,7 +357,7 @@ mod tests {
     fn a_voice_that_is_off_is_listed_only_for_the_owner_who_can_turn_it_on() {
         let listed = Listed {
             found: vec![found("near", None).0],
-            withheld: vec![found("far", refused(Obstacle::Off, "off")).0],
+            withheld: vec![found("far", Some(refused(Obstacle::Off, "off"))).0],
             chosen: None,
             first: None,
             off: false,
@@ -381,7 +381,7 @@ mod tests {
 
     #[test]
     fn a_providers_question_is_told_apart_from_a_missing_sign_in() {
-        let question = |code| told(&found("far", refused(Obstacle::SignedOut, code)).0, None).question;
+        let question = |code| told(&found("far", Some(refused(Obstacle::SignedOut, code))).0, None).question;
         assert!(question(QUESTION_WAITING));
         assert!(!question("signed_out"));
         assert!(!told(&found("near", None).0, None).question);
