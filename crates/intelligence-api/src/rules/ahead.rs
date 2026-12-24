@@ -5,6 +5,7 @@ use std::sync::Arc;
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 use wordperch_core::utf16;
 
+use super::forms::Forms;
 use chapters::chapters;
 use scripts::{han, kana, signs, unspaced};
 
@@ -90,6 +91,7 @@ pub struct Ahead {
     pub capital_nouns: bool,
     pub runs: Arc<HashSet<u64>>,
     pub writing: Writing,
+    forms: Arc<Forms>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -97,6 +99,7 @@ pub struct Met {
     words: HashSet<String>,
     aside: HashSet<String>,
     runs: HashSet<u64>,
+    forms: Arc<Forms>,
     up_to: i32,
 }
 
@@ -107,6 +110,7 @@ pub enum Past {
     Name(String),
     Script(Option<String>),
     Unsure(Option<String>),
+    Form(String),
     Stranger(String),
 }
 
@@ -142,7 +146,7 @@ impl Writing {
 impl Past {
     pub fn word(&self) -> Option<&str> {
         match self {
-            Self::Name(word) | Self::Stranger(word) => Some(word),
+            Self::Name(word) | Self::Form(word) | Self::Stranger(word) => Some(word),
             Self::Script(word) | Self::Unsure(word) => word.as_deref(),
             Self::Chapter(_) | Self::Words => None,
         }
@@ -293,6 +297,7 @@ impl Ahead {
             capital_nouns: counted >= LEAST_WORDS && capitals * NOUNS_IN >= counted,
             runs: Arc::new(unread),
             writing,
+            forms: Arc::new(Forms::new(ahead.iter().copied())),
         }
     }
 
@@ -321,6 +326,12 @@ impl Ahead {
             && let Some(name) = signs(text).find(unmet)
         {
             return Err(Past::Name(name.to_owned()));
+        }
+        if self.writing != Writing::Nothing
+            && let Some(form) = met.forms.unmet(text, self.capital_nouns)
+        {
+            let past = if self.forms.has(&form) { Past::Name } else { Past::Form };
+            return Err(past(form.join(" ")));
         }
         let stranger = capitals()
             .find(|(part, opens)| !opens && !self.capital_nouns && !met.aside(part))
@@ -356,6 +367,7 @@ impl Met {
             words: words.chain(signs).collect(),
             aside: HashSet::new(),
             runs: lengths.into_iter().flat_map(runs).collect(),
+            forms: Arc::new(Forms::new(read.iter().chain(said).copied())),
             up_to: up_to.unwrap_or(0),
         }
     }

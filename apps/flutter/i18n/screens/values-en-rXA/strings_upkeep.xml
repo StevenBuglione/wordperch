@@ -90,7 +90,7 @@
         <item quantity="other">⟦Ɓîŕđš šîţ šîđé ƀý šîđé öñ å ļîñé. ŏñé ţŵŏ ţĥ⟧</item>
     </plurals>
     <plurals name="server_backups_picture">
-        <item quantity="one">⟦Öñé ƀåçķûþ öñ å šĥéļƒ. ŏñé ţŵŏ⟧</item>
+        <item quantity="one">⟦%1$s ƀåçķûþ öñ å šĥéļƒ. ŏñé ţŵ⟧</item>
         <item quantity="other">⟦%1$s ƀåçķûþš öñ å šĥéļƒ. ŏñé ţŵ⟧</item>
     </plurals>
     <plurals name="server_plugins_count">

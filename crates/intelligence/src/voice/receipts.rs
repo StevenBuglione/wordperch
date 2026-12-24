@@ -94,7 +94,7 @@ pub fn undo<C: crate::Config>(db: &Connection, reader: &str, id: &str, now: i64)
         if note.revision != 1 || note.updated_at != note.created_at {
             return Err(Error::Failure("voice_action_changed"));
         }
-        C::Notes::delete(db, reader, &receipt.target)?;
+        C::Notes::delete(db, reader, &receipt.target, Some(note.revision))?;
     } else {
         match C::Bookmarks::delete(db, reader, &receipt.target) {
             Err(Error::Failure("bookmark_not_found")) => return Err(Error::Failure("voice_action_changed")),

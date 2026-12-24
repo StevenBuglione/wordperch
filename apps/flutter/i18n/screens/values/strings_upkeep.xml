@@ -90,7 +90,7 @@
         <item quantity="other">Birds sit side by side on a line.</item>
     </plurals>
     <plurals name="server_backups_picture">
-        <item quantity="one">One backup on a shelf.</item>
+        <item quantity="one">%1$s backup on a shelf.</item>
         <item quantity="other">%1$s backups on a shelf.</item>
     </plurals>
     <plurals name="server_plugins_count">

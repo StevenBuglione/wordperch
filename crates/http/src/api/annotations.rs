@@ -1,4 +1,7 @@
 mod gate;
+#[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
+mod tests;
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -193,6 +196,15 @@ impl Query {
         }
     }
 
+    fn revision(&self) -> Result<Option<i32>, Stop> {
+        let wrong = || Stop::Fail(Error::Failure("invalid_note"));
+        match self.number("expectedRevision") {
+            Number::Absent => Ok(None),
+            Number::Invalid => Err(wrong()),
+            Number::Is(n) => i32::try_from(n).map(Some).map_err(|_| wrong()),
+        }
+    }
+
     fn filter(&self) -> Result<Filter, Stop> {
         let seconds = |name| match self.number(name) {
             Number::Invalid => Err(Stop::Fail(Error::Failure("invalid_highlight_query"))),
@@ -239,6 +251,7 @@ async fn change_note<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String
 async fn delete_note<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     write_allowed(api, parts).await?;
     id_in(&id, 36..=36, "note_not_found")?;
+    let revision = Query::of(parts).revision()?;
     let token = token(api, parts, false).await?;
     let gate = Gate {
         expected: expected(parts, "X-WordPerch-Reader"),
@@ -251,7 +264,7 @@ async fn delete_note<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) 
             let kept = S::LibraryNotes::revisions(db, &g.id, &id)?.revisions;
             wordings.extend(kept.into_iter().map(|revision| revision.body));
         }
-        S::LibraryNotes::delete(db, &g.id, &id)?;
+        S::LibraryNotes::delete(db, &g.id, &id, revision)?;
         Ok((g.id.clone(), note, wordings))
     })
     .await?;
