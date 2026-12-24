@@ -299,6 +299,18 @@ async fn a_revoked_or_signed_out_account_asks_for_a_sign_in() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn each_part_of_the_wait_for_an_answer_is_timed() {
+    let agy = Antigravity::signed_in().await;
+    let trace = wordperch_signals::Trace::fresh();
+    let begun = std::time::Instant::now();
+    trace.clone().scope(agy.provider.run(question())).await.unwrap();
+    let pace = trace.pace();
+    let parts = [pace.checks, pace.container, pace.program, pace.session, pace.model];
+    let parts = parts.into_iter().map(Option::unwrap);
+    assert!(parts.sum::<Duration>() <= begun.elapsed(), "{pace:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn stopping_an_answer_ends_the_container() {
     let agy = Antigravity::signed_in().await;
     let before = agy.world.engine.containers();
