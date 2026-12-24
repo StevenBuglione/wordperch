@@ -466,3 +466,71 @@ fn trust_ends_only_for_the_person_who_stops_being_an_admin() {
     }
     sound(&db);
 }
+
+const MUSIC: &str = "INSERT INTO library_connection(id, generation, base_url) VALUES('fixture', 1, 'https://fixture.test');
+         INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('ada','fixture',1,'Ada',X'00',1);
+         INSERT INTO music_folder VALUES('f1','Sample',5,6,0,NULL);
+         INSERT INTO music_track(id,folder_id,path,stamp,state,title,words) VALUES('t-1','f1','tide.flac','1:2:3','ready','Tide','tide'),
+             ('t-2','f1','torn.mp3','4:5:6','unplayable','torn','torn');
+         INSERT INTO music_playlist VALUES('p-1','f1','Evening.m3u','7:8:9','Evening');
+         INSERT INTO music_access VALUES('ada','server',7),('ada','hello-remote',8);
+         INSERT INTO reader_music VALUES('ada','harbor','','','playlist','server','p-1','Evening',9),
+             ('ada','harbor','harbor-e','c1.xhtml','none','','','',9),('ada','lantern','','','album','hello-remote','a','A',9);
+         INSERT INTO reader_music_book VALUES('ada','harbor',1,9);";
+
+#[test]
+fn a_music_folder_moves_to_the_music_files_plugin_with_who_may_listen_and_what_they_chose() {
+    let (_dir, db) = upgraded("110", MUSIC);
+    let files = "wordperch-music-files";
+    let adopt = "SELECT name, value FROM server_setting WHERE name LIKE 'plugins.adopt.%'";
+    assert_eq!(
+        rows(&db, adopt),
+        [[t("plugins.adopt.wordperch-music-files"), t("waiting")]]
+    );
+    let folders = "SELECT id, plugin_id, directory, added_at, asked_at, looked_at, ready FROM plugin_folder";
+    let folder = [t("f1"), t(files), t("Sample"), i(5), i(5), Value::Null, i(0)];
+    assert_eq!(rows(&db, folders), [folder]);
+    assert_eq!(
+        rows(&db, "SELECT source, given_at FROM music_access ORDER BY source"),
+        [[t("hello-remote"), i(8)], [t(files), i(7)]]
+    );
+    let chosen = "SELECT book_id, kind, source, item, title FROM reader_music ORDER BY book_id, href";
+    let nothing = [t("harbor"), t("none"), t(""), t(""), t("")];
+    let evening = [t("harbor"), t("playlist"), t(files), t("p-1"), t("Evening")];
+    let elsewhere = [t("lantern"), t("album"), t("hello-remote"), t("a"), t("A")];
+    assert_eq!(rows(&db, chosen), [evening, nothing, elsewhere]);
+    let known = "SELECT id, position, value FROM plugin_record WHERE list='waiting' ORDER BY id";
+    let waiting = [
+        [t("p-1"), t("f1/Evening.m3u"), t("new\n7:8:9")],
+        [t("t-1"), t("f1/tide.flac"), t("new\n1:2:3")],
+        [t("t-2"), t("f1/torn.mp3"), t("new\n4:5:6")],
+    ];
+    assert_eq!(rows(&db, known), waiting);
+    sound(&db);
+}
+
+#[test]
+fn what_the_server_knew_of_a_music_folder_goes_only_once_the_plugin_has_read_it_all() {
+    let (_dir, db) = upgraded("110", MUSIC);
+    let kept = "SELECT (SELECT count(*) FROM music_folder), (SELECT count(*) FROM music_track)";
+    let tell = |report: &str| {
+        db.execute_batch(&format!("UPDATE plugin_folder SET {report}")).unwrap();
+        rows(&db, kept)
+    };
+    assert_eq!(tell("looked_at=10, waiting=2, problem=NULL"), [[i(1), i(2)]]);
+    assert_eq!(
+        tell("looked_at=11, waiting=0, problem='folder_unavailable'"),
+        [[i(1), i(2)]]
+    );
+    assert_eq!(tell("looked_at=12, waiting=0, problem=NULL"), [[i(0), i(0)]]);
+    sound(&db);
+}
+
+#[test]
+fn a_server_without_a_music_folder_gets_no_plugin() {
+    let (_dir, db) = upgraded("110", "");
+    for table in ["server_setting", "plugin_folder", "plugin_record", "plugin_storage"] {
+        let found = rows(&db, &format!("SELECT * FROM {table}"));
+        assert_eq!(found, Vec::<Vec<Value>>::new(), "{table}");
+    }
+}

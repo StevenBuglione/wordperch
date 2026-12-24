@@ -97,7 +97,7 @@ async fn running(lab: &Lab) -> Arc<Running> {
         .unwrap();
     assert_eq!(
         (info.file.as_str(), info.version.as_str()),
-        ("openlibrary.wasm", "2.0.0")
+        ("openlibrary.wasm", "2.0.1")
     );
     let permissions: Vec<String> = PERMISSIONS.iter().map(|p| (*p).to_owned()).collect();
     let info = lab.host.approve(ID, &permissions).await.unwrap();

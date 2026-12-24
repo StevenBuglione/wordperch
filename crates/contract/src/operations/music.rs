@@ -41,15 +41,6 @@ const ITEM: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 500}"#),
 };
 
-const FOLDER: Parameter = Parameter {
-    name: "folder",
-    location: Location::Path,
-    required: Some(true),
-    description: None,
-    deprecated: false,
-    schema: Schema::Json(r#"{"type": "string", "minLength": 1, "maxLength": 64}"#),
-};
-
 const BOOK: Parameter = Parameter {
     name: "book",
     location: Location::Path,
@@ -139,7 +130,7 @@ pub(super) const PATHS: &[PathItem] = &[
             method: Method::Get,
             id: "getAdminMusic",
             summary: None,
-            description: Some("The folders WordPerch plays music from, and who may listen to each source."),
+            description: Some("The plugins that play music, who may listen to each, and the folders they read."),
             needs: Needs::Permission(Permission::ManageServer),
             parameters: &[],
             body: None,
@@ -148,65 +139,6 @@ pub(super) const PATHS: &[PathItem] = &[
                 error("401"),
                 error("403"),
             ],
-            display: Display::No,
-        }],
-    },
-    PathItem {
-        path: "/api/v2/admin/music/folders",
-        parameters: &[],
-        operations: &[Operation {
-            method: Method::Post,
-            id: "addAdminMusicFolder",
-            summary: None,
-            description: Some(
-                "Chooses a folder inside the music folder. Nothing in it is ever changed. It is read in the background.",
-            ),
-            needs: Needs::Permission(Permission::ManageServer),
-            parameters: &[],
-            body: body!(t::MusicFolderChoice),
-            responses: &[
-                reply("200", "The owner's music", json!(t::AdminMusic)),
-                error("400"),
-                error("401"),
-                error("403"),
-                error("409"),
-                error("422"),
-            ],
-            display: Display::No,
-        }],
-    },
-    PathItem {
-        path: "/api/v2/admin/music/folders/{folder}",
-        parameters: &[FOLDER],
-        operations: &[Operation {
-            method: Method::Delete,
-            id: "removeAdminMusicFolder",
-            summary: None,
-            description: Some("Forgets the folder. The files and what readers chose are kept."),
-            needs: Needs::Permission(Permission::ManageServer),
-            parameters: &[],
-            body: None,
-            responses: &[
-                reply("200", "The owner's music", json!(t::AdminMusic)),
-                error("401"),
-                error("403"),
-                error("404"),
-            ],
-            display: Display::No,
-        }],
-    },
-    PathItem {
-        path: "/api/v2/admin/music/scan",
-        parameters: &[],
-        operations: &[Operation {
-            method: Method::Post,
-            id: "scanAdminMusic",
-            summary: None,
-            description: Some("Looks for changes now instead of within a minute."),
-            needs: Needs::Permission(Permission::ManageServer),
-            parameters: &[],
-            body: None,
-            responses: &[reply("202", "The scan starts", &[]), error("401"), error("403")],
             display: Display::No,
         }],
     },

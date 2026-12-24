@@ -17,6 +17,7 @@ use crate::api::served::tests::{api, migrated};
 pub(super) const BOOK: &str = "work-lantern";
 pub(super) const ANN: &str = "ann";
 pub(super) const BOB: &str = "bob";
+pub(super) const FILES: &str = "wordperch-music-files";
 const ORIGIN: &str = "https://books.test";
 
 pub(super) struct World {
@@ -113,6 +114,18 @@ impl World {
         ];
         host.configure(sample, &settings).await.unwrap();
         host.approve(sample, &["network:service".to_owned()]).await.unwrap();
+    }
+
+    pub(super) async fn with_files() -> Self {
+        let world = Self::new().await;
+        let package =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/music-files/wordperch-music-files.wasm");
+        let host = world.api.plugin_host().await.unwrap();
+        host.set_developer(true).await.unwrap();
+        host.install(std::fs::read(package).unwrap().into()).await.unwrap();
+        let asked = ["folders:read".to_owned(), "storage".to_owned()];
+        host.approve(FILES, &asked).await.unwrap();
+        world
     }
 
     pub(super) async fn reply(

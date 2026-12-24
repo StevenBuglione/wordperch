@@ -1,4 +1,5 @@
 import '../data/api.dart';
+import 'music/folders.dart';
 import 'sample_folders.dart';
 import 'sample_market.dart';
 import 'sample_plugins.dart';
@@ -145,6 +146,7 @@ class SampleOwner {
   final plugins = SamplePlugins();
   final market = SampleMarket();
   final folders = SampleFolders();
+  final musicFolders = SampleMusicFolders();
   final upkeep = SampleUpkeep();
   String? _match;
   final _keys = <Json>[];
@@ -198,6 +200,7 @@ class SampleOwner {
         path.startsWith('admin/plugin-updates')) {
       return market.reply(method, path, input);
     }
+    if (musicFolders.reply(method, path, input) case final given?) return given;
     if (path.startsWith('admin/plugins') ||
         path == 'admin/plugin-developer' ||
         path.startsWith('admin/plugin-registries')) {

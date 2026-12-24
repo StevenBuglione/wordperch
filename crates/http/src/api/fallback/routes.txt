@@ -22,12 +22,6 @@ health
             (method:DELETE) *
         music
           (method:GET) *
-          folders
-            (method:POST) *
-            {folder}
-              (method:DELETE) *
-          scan
-            (method:POST) *
           sources
             {source}
               readers
@@ -163,6 +157,13 @@ health
               (method:POST) *
             settings
               (method:PUT) *
+            folders
+              (method:GET) *
+              (method:POST) *
+              {folder}
+                (method:DELETE) *
+            look
+              (method:POST) *
             (method:DELETE) *
         overview
           (method:GET) *

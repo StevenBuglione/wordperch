@@ -115,7 +115,6 @@ fn work(job: &str) -> &'static str {
         "sign_in_provider" => "Checking the sign-in service",
         "home_edition" => "Preparing Home",
         "push" => "Sending notifications",
-        "music_scan" => "Looking for music",
         "study_sweep" => "Tidying up study cards",
         "automations" => "Running automations",
         _ => "Work in the background",

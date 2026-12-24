@@ -72,6 +72,11 @@ impl Agents {
         Self(tokio::sync::OnceCell::new_with(Some(host)))
     }
 
+    #[cfg(test)]
+    pub(super) fn hold(&self, host: Arc<AgentHost>) {
+        assert!(self.0.set(host).is_ok(), "the server already has its agent host");
+    }
+
     pub(super) async fn close(&self) {
         if let Some(host) = self.0.get()
             && tokio::time::timeout(Duration::from_secs(20), host.close())
@@ -127,6 +132,10 @@ pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
     tokio::spawn(async move {
         drop(api.agent_host.host(&api).await);
     });
+}
+
+pub(super) async fn started<S: Services>(api: &Arc<Api<S>>) -> Option<Arc<AgentHost>> {
+    api.agent_host.host(api).await
 }
 
 pub(super) async fn serve<S: Services>(

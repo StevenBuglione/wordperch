@@ -331,6 +331,6 @@ Open the reader build with one of these scenes and a `step`, for example `flutte
 | --- | --- |
 | `musicBook` | The row in the book's panel |
 | `music` | `picker`, `search`, `nothing`, `album`, `chapters`, `select`, `choose`, `reading`, `card`, `speaker`, `places`, `bare`, `gone`, `emptyReader`, `emptyOwner` |
-| `musicFolders` | The owner's page, or `add` to choose a folder |
+| `musicFolders` | The owner's page, `add` to choose a folder, or `noPlugin` before a music plugin is installed |
 
 `bare` is a source with no pictures, artist, next track, volume or speakers. `gone` is a speaker that stopped answering.

@@ -1,14 +1,17 @@
 mod admin;
 mod endpoints;
+mod folders;
 pub(super) mod library;
 mod providers;
 pub(super) mod registries;
 mod suggestions;
+mod supplied;
 mod views;
 
 pub(super) use admin::host_failure;
 use std::sync::Arc;
 use std::time::Duration;
+pub(super) use supplied::{music, speakers, voice_format, voices};
 
 use axum::body::{Body, to_bytes};
 use axum::extract::Request;
@@ -17,6 +20,7 @@ use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::de::DeserializeOwned;
 use wordperch_permissions_api::Permission;
+use wordperch_plugins_api::folders::Lent;
 use wordperch_plugins_api::host::{Host as _, HostError};
 use wordperch_plugins_api::library::{Caller, Library};
 use wordperch_plugins_api::market::Market as _;
@@ -27,7 +31,7 @@ use wordperch_store::Error;
 use super::account::{Call, Private, Stop, finish};
 use super::catalog::Reader;
 use super::support::{cookie, error, internal, is_json};
-use super::{Api, access};
+use super::{Api, ApiConfig, access};
 use crate::Services;
 
 const READER_COOKIE: &str = "wordperch-reader";
@@ -91,11 +95,24 @@ impl<S: Services> Api<S> {
     }
 }
 
+pub(super) fn lent(config: &ApiConfig) -> Lent {
+    let mut never = vec![
+        config.state.clone(),
+        config.backups.clone(),
+        config.plugins.folder.clone(),
+    ];
+    never.extend(config.key_file.clone());
+    Lent {
+        root: config.shared.clone(),
+        never,
+    }
+}
+
 async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
     let store = api.store().map_err(|e| e.to_string())?;
     let books = Arc::new(library::Books::new::<S>(Arc::clone(&store)));
     let library: Arc<dyn Library> = Arc::<library::Books>::clone(&books);
-    let services = S::PluginHost::services(Arc::clone(&store), Some(library))?;
+    let services = S::PluginHost::services(Arc::clone(&store), Some(library), lent(&api.config))?;
     let registries = S::PluginRegistries::new(Arc::clone(&store)).map_err(|failure| failure.detail)?;
     let folder = api.config.plugins.folder.clone();
     let host = tokio::task::spawn_blocking(move || S::PluginHost::open(folder, services))
@@ -117,60 +134,24 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
     })
 }
 
-pub(super) async fn speakers<S: Services>(
+pub(super) async fn folders<S: Services>(
     api: &Arc<Api<S>>,
-    reader: &str,
-) -> Result<Vec<wordperch_plugins_api::host::PluginSpeaker>, Stop> {
-    let Some(plugins) = api.running_plugins().await else {
-        return Ok(Vec::new());
-    };
-    let (registries, reader) = (plugins.registries.clone(), reader.to_owned());
-    let gate = blocking(move || registries.gate(false, Some(&reader))).await?;
-    let mut speakers = plugins.host.speakers();
-    speakers.retain(|speaker| gate.serves(&speaker.id));
-    Ok(speakers)
-}
-
-pub(super) async fn music<S: Services>(
-    api: &Arc<Api<S>>,
-    reader: Option<&str>,
-) -> Result<Vec<wordperch_plugins_api::host::PluginPlayer>, Stop> {
-    let Some(plugins) = api.running_plugins().await else {
-        return Ok(Vec::new());
-    };
-    let mut players = plugins.host.music(reader.unwrap_or_default());
-    let (registries, reader) = (plugins.registries.clone(), reader.map(str::to_owned));
-    let gate = blocking(move || registries.gate(reader.is_none(), reader.as_deref())).await?;
-    players.retain(|player| gate.serves(&player.id));
-    Ok(players)
-}
-
-pub(super) async fn voices<S: Services>(
-    api: &Arc<Api<S>>,
-    reader: Option<&str>,
-) -> Result<Vec<wordperch_plugins_api::host::Plugged>, Stop> {
-    let Some(plugins) = api.running_plugins().await else {
-        return Ok(Vec::new());
-    };
-    let (registries, reader) = (plugins.registries.clone(), reader.map(str::to_owned));
-    let gate = blocking(move || registries.gate(reader.is_none(), reader.as_deref())).await?;
-    let mut voices = plugins.host.voices();
-    voices.retain(|voice| gate.serves(&voice.plugin));
-    Ok(voices)
-}
-
-pub(super) async fn voice_format<S: Services>(api: &Arc<Api<S>>) -> Option<wordperch_plugins_api::host::VoiceFormat> {
-    api.running_plugins().await?.host.voice_format().await
+    id: &str,
+) -> Result<Option<wordperch_contract::types::PluginFolders>, Stop> {
+    match api.running_plugins().await {
+        Some(plugins) => folders::of(&plugins, id).await,
+        None => Ok(None),
+    }
 }
 
 pub async fn install_stopped<S: Services>(
-    config: &super::ApiConfig,
+    config: &ApiConfig,
     bytes: Vec<u8>,
     grants: &[String],
 ) -> Result<String, String> {
     let store = wordperch_store::Store::open(config.state.join(wordperch_store::DATABASE_FILE))
         .map_err(|e| format!("the database: {e}"))?;
-    let services = S::PluginHost::services(Arc::new(store), None)?;
+    let services = S::PluginHost::services(Arc::new(store), None, lent(config))?;
     let folder = config.plugins.folder.clone();
     let host = tokio::task::spawn_blocking(move || S::PluginHost::open(folder, services))
         .await
@@ -235,6 +216,7 @@ pub(super) enum Route {
     Disable(String),
     Settings(String),
     Uninstall(String),
+    Folders(String, folders::Ask),
     Registries,
     AddRegistry,
     RemoveRegistry(String),
@@ -297,6 +279,13 @@ fn admin_route(method: &Method, rest: &str) -> Option<Route> {
         (&Method::POST, "enable") => Route::Enable(id),
         (&Method::POST, "disable") => Route::Disable(id),
         (&Method::PUT, "settings") => Route::Settings(id),
+        (&Method::GET, "folders") => Route::Folders(id, folders::Ask::List),
+        (&Method::POST, "folders") => Route::Folders(id, folders::Ask::Add),
+        (&Method::POST, "look") => Route::Folders(id, folders::Ask::Look),
+        (&Method::DELETE, folder) => {
+            let folder = super::segment(folder.strip_prefix("folders/")?)?;
+            Route::Folders(id, folders::Ask::Remove(folder))
+        }
         _ => return None,
     })
 }
@@ -361,6 +350,7 @@ async fn dispatch<S: Services>(
         Route::Disable(id) => admin::enable(api, plugins, &call.parts, id, false).await,
         Route::Settings(id) => admin::settings(api, plugins, call, id).await,
         Route::Uninstall(id) => admin::uninstall(api, plugins, &call.parts, id).await,
+        Route::Folders(id, ask) => folders::serve(api, plugins, call, id, ask).await,
         Route::Registries => registries::list(plugins).await,
         Route::AddRegistry => registries::add(api, plugins, call).await,
         Route::RemoveRegistry(id) => registries::remove(api, plugins, &call.parts, id).await,
@@ -394,6 +384,7 @@ async fn extension<S: Services>(
         | Route::Disable(_)
         | Route::Settings(_)
         | Route::Uninstall(_)
+        | Route::Folders(..)
         | Route::Registries
         | Route::AddRegistry
         | Route::RemoveRegistry(_)

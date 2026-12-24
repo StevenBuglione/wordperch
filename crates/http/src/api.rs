@@ -112,7 +112,7 @@ pub struct ApiConfig {
     pub ai: wordperch_intelligence_api::settings::AiOptions,
     pub intelligence: Intelligence,
     pub plugins: Plugins,
-    pub music: PathBuf,
+    pub shared: PathBuf,
     pub upkeep: Upkeep,
     pub development_mode: bool,
 }
@@ -294,7 +294,6 @@ impl<S: Services> Api<S> {
         marketplace::start(self);
         home::spawn(self);
         catalog::native::start(self);
-        music::start(self);
     }
 
     pub(crate) fn owns(&self, request: &Request) -> bool {
