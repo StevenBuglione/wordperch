@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use crate::manifest::declared::{DataUse, Payer};
 use crate::manifest::{
-    EVENTS_PREFIX, LIBRARY_READ, MODIFY, Manifest, PROVIDE, SERVICE, STORAGE, TEXT_READ, network_host,
+    EVENTS_PREFIX, FOLDERS, LIBRARY_READ, MODIFY, Manifest, PROVIDE, SERVICE, STORAGE, TEXT_READ, network_host,
 };
 
 pub(crate) struct Now<'a> {
@@ -23,6 +23,7 @@ fn permission(asked: &str) -> String {
         TEXT_READ => "Read the text of your books".into(),
         PROVIDE => "Add a library".into(),
         MODIFY => "Change books and details in a library".into(),
+        FOLDERS => "Read the folders you choose on your server".into(),
         SERVICE => "Use a service you give it the address of".into(),
         other => format!("Use {other}"),
     }

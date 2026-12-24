@@ -115,5 +115,7 @@ pub trait Market<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static
 
     fn refresh_blocks(&self) -> impl Future<Output = Result<(), Error<D::Failure>>> + Send;
 
+    fn adopt_waiting(&self) -> impl Future<Output = Result<Vec<String>, Error<D::Failure>>> + Send;
+
     fn adopt(&self, programs: &[String]) -> impl Future<Output = Result<Vec<String>, Error<D::Failure>>> + Send;
 }

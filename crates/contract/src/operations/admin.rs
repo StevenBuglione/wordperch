@@ -4,6 +4,7 @@ pub(super) mod folders;
 pub(super) mod libraries;
 pub(super) mod marketplace;
 pub(super) mod overview;
+pub(super) mod plugin_folders;
 pub(super) mod plugins;
 pub(super) mod readers;
 pub(super) mod recipes;

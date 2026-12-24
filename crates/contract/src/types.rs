@@ -51,20 +51,20 @@ pub use admin::{
     LocalProviderGrant, LocalProviderGrantUpdate, Marketplace, MarketplaceCategory, MarketplaceGet, MarketplaceItem,
     MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep, MarketplaceStepName,
     MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PasswordSignInChange, PluginChange,
-    PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange, PluginInfo,
-    PluginList, PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry,
-    PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList,
-    PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate, PluginUpdateFailure, PluginUpdateKind,
-    PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted, ProviderId, ReaderInvitation,
-    ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderSignInEmail, ReaderUsage,
-    RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState, SavedBackup, SentCopy, ServerAlert, ServerAlerts,
-    ServerBackups, ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs,
-    ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate, SettingInfo, SettingSpec, SettingType, SettingsChange,
-    SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput, SourceReplacementPreview,
-    SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice, TrustedAdminDevices, UsageSpend,
-    UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches, WorkMatchesDecisionsItem,
-    WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink, WorkMatchesSuggestionsItem,
-    WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
+    PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper, PluginDeveloperChange,
+    PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginPayer, PluginProblem, PluginProgram,
+    PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall,
+    PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate,
+    PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted,
+    ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem,
+    ReaderSignInEmail, ReaderUsage, RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState, SavedBackup, SentCopy,
+    ServerAlert, ServerAlerts, ServerBackups, ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem,
+    ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate, SettingInfo, SettingSpec,
+    SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
+    SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice,
+    TrustedAdminDevices, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches,
+    WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
+    WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
 };
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
@@ -155,8 +155,8 @@ pub use metadata::{
 pub use music::{
     AdminMusic, AdminMusicSource, BookMusic, BookMusicChange, BookMusicSet, ChapterMusic, MusicAction,
     MusicCapabilities, MusicChapterChange, MusicChoice, MusicChoiceKind, MusicCommand, MusicDestination,
-    MusicDestinationChoice, MusicDestinations, MusicDetails, MusicFolder, MusicFolderChoice, MusicFollowed, MusicItem,
-    MusicItemKind, MusicPage, MusicPlaying, MusicReaders, MusicRepeat, MusicSource, MusicSources,
+    MusicDestinationChoice, MusicDestinations, MusicDetails, MusicFollowed, MusicItem, MusicItemKind, MusicPage,
+    MusicPlaying, MusicReaders, MusicRepeat, MusicSource, MusicSources,
 };
 pub use note_drafts::NoteDrafts;
 pub use notebook::{CardGrade, CardReview, DisplayCinemaNote, NotebookPage};
@@ -412,6 +412,9 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PasswordSignInChange>();
     registry.include::<PersonResult>();
     registry.include::<PluginInfo>();
+    registry.include::<PluginFolder>();
+    registry.include::<PluginFolderChoice>();
+    registry.include::<PluginFolders>();
     registry.include::<PluginList>();
     registry.include::<PluginDeveloper>();
     registry.include::<PluginContract>();

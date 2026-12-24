@@ -72,7 +72,7 @@ void main() {
         },
       );
     });
-    final part = await music.part('server', 'song', 2000, 2999);
+    final part = await music.part('wordperch-music-files', 'song', 2000, 2999);
     expect(range, 'bytes=2000-2999');
     expect(part.bytes, Uint8List.sublistView(sound, 2000, 3000));
     expect(
@@ -90,7 +90,7 @@ void main() {
         (_) async => http.Response.bytes([1, 2], 206, headers: headers),
       );
       await expectLater(
-        music.part('server', 'song', 0, 9),
+        music.part('wordperch-music-files', 'song', 0, 9),
         throwsA(isA<ApiFailure>()),
       );
     }
@@ -105,9 +105,9 @@ void main() {
         if (asked == 1) throw http.ClientException('lost');
         return http.Response.bytes([1, 2, 3], 200);
       });
-      expect(await music.cover('server', 'a', 128), isNull);
-      expect(await music.cover('server', 'a', 128), [1, 2, 3]);
-      expect(await music.cover('server', 'a', 128), [1, 2, 3]);
+      expect(await music.cover('wordperch-music-files', 'a', 128), isNull);
+      expect(await music.cover('wordperch-music-files', 'a', 128), [1, 2, 3]);
+      expect(await music.cover('wordperch-music-files', 'a', 128), [1, 2, 3]);
       expect(asked, 2);
     },
   );

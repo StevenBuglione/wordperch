@@ -39,16 +39,29 @@ pub(crate) const PLUGIN_FACTS: &[Fact] = &[
     Fact {
         name: "who may listen to which music",
         since: 110,
-        sql: Sql::Same("SELECT * FROM music_access ORDER BY principal_id, source"),
+        sql: Sql::Changed {
+            at: 124,
+            before: "SELECT principal_id, replace(source, 'server', 'wordperch-music-files'), given_at FROM music_access ORDER BY 1, 2",
+            after: "SELECT principal_id, source, given_at FROM music_access ORDER BY 1, 2",
+        },
     },
     Fact {
         name: "the music a reader chose for a book and its chapters",
         since: 110,
-        sql: Sql::Same("SELECT * FROM reader_music ORDER BY 1, 2, 3, 4"),
+        sql: Sql::Changed {
+            at: 124,
+            before: "SELECT principal_id, book_id, edition_id, href, kind, replace(source, 'server', 'wordperch-music-files'), item, title, updated_at FROM reader_music ORDER BY 1, 2, 3, 4",
+            after: "SELECT principal_id, book_id, edition_id, href, kind, source, item, title, updated_at FROM reader_music ORDER BY 1, 2, 3, 4",
+        },
     },
     Fact {
         name: "the books with music switched on",
         since: 110,
         sql: Sql::Same("SELECT * FROM reader_music_book ORDER BY 1, 2"),
+    },
+    Fact {
+        name: "the folders the owner lets a plugin read",
+        since: 124,
+        sql: Sql::Same("SELECT * FROM plugin_folder ORDER BY id"),
     },
 ];

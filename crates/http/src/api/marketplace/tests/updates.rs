@@ -307,7 +307,7 @@ async fn a_reviewed_plugin_updates_itself_at_night_and_going_back_lasts() {
     assert_eq!(installed().await, "1.9.0");
     world.turn_on().await;
     assert!(world.sleep_through(night(1)).await);
-    assert_eq!(installed().await, "2.0.0");
+    assert_eq!(installed().await, "2.0.1");
     let change = world.updates().await["recent"][0].clone();
     assert_eq!((&change["id"], &change["how"]), (&json!(DETAILS), &json!("AUTOMATIC")));
 

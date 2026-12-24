@@ -1,6 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use tokio::task::JoinHandle;
@@ -22,6 +22,7 @@ use wordperch_signals::{Label, Name};
 mod aloud;
 mod backups;
 mod music;
+mod schedules;
 
 pub use aloud::Aloud;
 pub use backups::{Content, PluginStorage, Receiver};
@@ -77,6 +78,7 @@ pub struct Running {
     pool: Mutex<HashMap<Caller, Slot>>,
     closing: AtomicBool,
     stopping: tokio::sync::watch::Sender<bool>,
+    nudged: tokio::sync::watch::Sender<()>,
     schedules: Mutex<Vec<JoinHandle<()>>>,
     aloud: Option<ReadsAloud>,
     readings: Arc<tokio::sync::Semaphore>,
@@ -167,6 +169,7 @@ impl Running {
             pool: Mutex::new(HashMap::new()),
             closing: AtomicBool::new(false),
             stopping: tokio::sync::watch::Sender::new(false),
+            nudged: tokio::sync::watch::Sender::new(()),
             schedules: Mutex::new(Vec::new()),
             aloud,
             readings: Arc::new(tokio::sync::Semaphore::new(READINGS)),
@@ -455,17 +458,6 @@ impl Running {
         }
     }
 
-    fn schedule(self: &Arc<Self>) {
-        let mut handles = lock(&self.schedules);
-        for schedule in &self.contributions.schedules {
-            let every = Duration::from_secs(u64::from(schedule.every_seconds));
-            let name = schedule.name.clone();
-            let weak: Weak<Self> = Arc::downgrade(self);
-            let stopping = self.stopping.subscribe();
-            handles.push(tokio::spawn(repeat(weak, name, every, stopping)));
-        }
-    }
-
     pub(crate) async fn unload(&self) {
         self.closing.store(true, Ordering::Release);
         self.stopping.send_replace(true);
@@ -484,25 +476,6 @@ impl Drop for Running {
     fn drop(&mut self) {
         for handle in lock(&self.schedules).drain(..) {
             handle.abort();
-        }
-    }
-}
-
-async fn repeat(weak: Weak<Running>, name: String, every: Duration, mut stopping: tokio::sync::watch::Receiver<bool>) {
-    loop {
-        tokio::select! {
-            () = tokio::time::sleep(every) => {}
-            _ = stopping.wait_for(|stop| *stop) => return,
-        }
-        let Some(running) = weak.upgrade() else { return };
-        if running.closing() {
-            return;
-        }
-        if let Err(error) = running.tick(&name).await {
-            (running.env.services.log)(&format!(
-                "plugin {} warning: scheduled task '{name}' failed ({error})",
-                running.env.id
-            ));
         }
     }
 }

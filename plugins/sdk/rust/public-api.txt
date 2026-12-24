@@ -1,5 +1,11 @@
 # [cfg (feature = "fixture")] pub use imports :: testing ;
 __private::pub use crate :: plugin :: Exports ;
+audio_files::const MOST_AT_ONCE: usize
+audio_files::fn cover (folder : & str , path : & str , stamp : & str , size : u32) -> Result < Option < Vec < u8 > > , FolderFailure >
+audio_files::fn describe (folder : & str , paths : & [String]) -> Result < Vec < Option < AudioFile > > , FolderFailure >
+audio_files::impl AudioFormat : From < FileFormat >
+audio_files::impl AudioFormat::fn from (format : FileFormat) -> Self
+audio_files::pub use crate :: folders :: bindings :: wordperch :: plugin :: audio_files :: { AudioFile , FileFormat , Tags } ;
 backup_storage::# [derive (Debug)] pub struct Content < 'a > (pub (crate) & 'a host :: Content) ;
 backup_storage::# [derive (Debug)] pub struct Receiver < 'a > (pub (crate) & 'a host :: Receiver) ;
 backup_storage::const LONGEST_NAME: usize
@@ -92,6 +98,21 @@ contract::reading_assistant::fn an_unknown_assistant_is_refused < P : Plugin + D
 contract::reading_assistant::fn questions_quote_the_passage < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::reading_assistant::fn summaries_quote_the_passage < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::reading_assistant::fn the_passage_is_never_kept < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+folders::# [derive (Debug)] pub struct Opened (host :: Opened) ;
+folders::# [derive (Debug)] pub struct Walk (host :: Listing) ;
+folders::fn chosen () -> Vec < Folder >
+folders::fn open (folder : & str , path : & str , stamp : & str , offset : u64) -> Result < Opened , FolderFailure >
+folders::fn report (folder : & str , progress : Progress)
+folders::fn stat (folder : & str , path : & str) -> Result < Entry , FolderFailure >
+folders::fn walk (folder : & str , endings : & [& str]) -> Result < Walk , FolderFailure >
+folders::impl MusicFailure : From < FolderFailure >
+folders::impl MusicFailure::fn from (failure : FolderFailure) -> Self
+folders::impl Opened::fn all (& mut self , limit : usize) -> Result < Vec < u8 > , FolderFailure >
+folders::impl Opened::fn read (& mut self) -> Result < Option < Vec < u8 > > , FolderFailure >
+folders::impl Opened::fn size (& self) -> u64
+folders::impl Walk::fn next_files (& mut self) -> Result < Vec < Entry > , FolderFailure >
+folders::impl Walk::fn skipped (& self) -> u32
+folders::pub use bindings :: wordperch :: plugin :: folders :: { Entry , Folder , FolderFailure , Problem , Progress } ;
 macro __background_music_part
 macro __contract_tests
 macro __export_music
@@ -103,12 +124,12 @@ macro reading_assistant_contract
 manifest::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "UPPERCASE")] pub enum SettingType { # [default] Text , Secret , Boolean , }
 manifest::# [derive (Clone , Debug , Default , PartialEq , Eq)] pub struct Report { pub problems : Vec < String > , pub advice : Vec < String > , }
 manifest::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct SettingSpec { pub key : String , pub label : String , # [serde (default , rename = "type" , skip_serializing_if = "is_default")] pub kind : SettingType , # [serde (default , skip_serializing_if = "std::ops::Not::not")] pub required : bool , # [serde (default , skip_serializing_if = "String::is_empty")] pub help : String , }
-manifest::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Manifest { pub id : String , pub name : String , pub version : String , pub api : i32 , # [serde (default , skip_serializing_if = "is_default")] pub api_minor : i32 , # [serde (default , skip_serializing_if = "String::is_empty")] pub description : String , # [serde (default , skip_serializing_if = "String::is_empty")] pub author : String , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub permissions : Vec < String > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub settings : Vec < SettingSpec > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub provides : Vec < Provided > , # [serde (default , skip_serializing_if = "Option::is_none")] pub service : Option < ServiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub data : Option < DataUse > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub reads : Vec < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub harness : Option < HarnessSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub voice : Option < VoiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub music : Option < MusicSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub backup_storage : Option < BackupStorageSpec > , }
+manifest::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Manifest { pub id : String , pub name : String , pub version : String , pub api : i32 , # [serde (default , skip_serializing_if = "is_default")] pub api_minor : i32 , # [serde (default , skip_serializing_if = "String::is_empty")] pub description : String , # [serde (default , skip_serializing_if = "String::is_empty")] pub author : String , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub permissions : Vec < String > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub settings : Vec < SettingSpec > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub provides : Vec < Provided > , # [serde (default , skip_serializing_if = "Option::is_none")] pub service : Option < ServiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub data : Option < DataUse > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub reads : Vec < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub harness : Option < HarnessSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub voice : Option < VoiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub music : Option < MusicSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub folders : Option < FoldersSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub backup_storage : Option < BackupStorageSpec > , }
 manifest::const API_MAJOR: i32
 manifest::const API_MINOR: i32
 manifest::const EVENTS_PREFIX: & str
 manifest::const EVENT_KINDS: [& str ; 6]
-manifest::const FIELDS: [& str ; 17]
+manifest::const FIELDS: [& str ; 18]
 manifest::const LIBRARY_READ: & str
 manifest::const NETWORK_PREFIX: & str
 manifest::const STORAGE: & str
@@ -117,7 +138,8 @@ manifest::declared::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq ,
 manifest::declared::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "SCREAMING_SNAKE_CASE")] pub enum KeyUse { # [default] Optional , Required , None , }
 manifest::declared::# [derive (Clone , Copy , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "SCREAMING_SNAKE_CASE")] pub enum Payer { Nobody , Owner , Reader , }
 manifest::declared::# [derive (Clone , Copy , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "SCREAMING_SNAKE_CASE")] pub enum SignIn { None , OwnerKey , Reader , }
-manifest::declared::# [derive (Clone , Copy , Debug)] pub struct Declared < 'a > { pub api_minor : i32 , pub permissions : & 'a [String] , pub provides : & 'a [Provided] , pub service : Option < & 'a ServiceSpec > , pub data : Option < & 'a DataUse > , pub reads : & 'a [String] , pub harness : Option < & 'a HarnessSpec > , pub voice : Option < & 'a VoiceSpec > , pub music : Option < & 'a MusicSpec > , pub backup_storage : Option < & 'a BackupStorageSpec > , pub settings : & 'a [& 'a str] , }
+manifest::declared::# [derive (Clone , Copy , Debug)] pub struct Declared < 'a > { pub api_minor : i32 , pub permissions : & 'a [String] , pub provides : & 'a [Provided] , pub service : Option < & 'a ServiceSpec > , pub data : Option < & 'a DataUse > , pub reads : & 'a [String] , pub harness : Option < & 'a HarnessSpec > , pub voice : Option < & 'a VoiceSpec > , pub music : Option < & 'a MusicSpec > , pub folders : Option < & 'a FoldersSpec > , pub backup_storage : Option < & 'a BackupStorageSpec > , pub settings : & 'a [& 'a str] , }
+manifest::declared::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct FoldersSpec { pub label : String , # [serde (default , skip_serializing_if = "String::is_empty")] pub help : String , }
 manifest::declared::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct Provided { pub contract : String , pub version : u32 , }
 manifest::declared::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct DataUse { pub sends : String , pub to : String , pub kept : String , pub paid_by : Payer , pub sign_in : SignIn , }
 manifest::declared::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct ServiceSpec { pub label : String , # [serde (default)] pub help : String , # [serde (default)] pub key : KeyUse , # [serde (default)] pub key_header : KeyHeader , pub paths : Vec < String > , }
@@ -125,6 +147,7 @@ manifest::declared::const AGENT_HARNESS: & str
 manifest::declared::const BACKGROUND_MUSIC: & str
 manifest::declared::const BACKUP_STORAGE: & str
 manifest::declared::const CONTRACTS: [(& str , u32) ; 6]
+manifest::declared::const FOLDERS: & str
 manifest::declared::const LIBRARY: & str
 manifest::declared::const READING_ALOUD: & str
 manifest::declared::const SERVICE: & str
@@ -147,7 +170,7 @@ manifest::impl Manifest::fn to_json (& self) -> String
 manifest::impl Report::fn ok (& self) -> bool
 manifest::impl SettingSpec::fn problems (& self) -> Vec < String >
 manifest::pub use backup :: { BackupStorageSpec , FOLDER as BACKUP_FOLDER , StorageSigning , Turn } ;
-manifest::pub use declared :: { BACKGROUND_MUSIC , BACKUP_STORAGE , CONTRACTS , DataUse , Declared , KeyHeader , KeyUse , Payer , Provided , READING_ALOUD , SERVICE , ServiceSpec , SignIn , VOICE_AGENT , } ;
+manifest::pub use declared :: { BACKGROUND_MUSIC , BACKUP_STORAGE , CONTRACTS , DataUse , Declared , FOLDERS , FoldersSpec , KeyHeader , KeyUse , Payer , Provided , READING_ALOUD , SERVICE , ServiceSpec , SignIn , VOICE_AGENT , } ;
 manifest::pub use harness :: { Argument , HarnessSpec , Launch , ToolServer , Values } ;
 manifest::pub use music :: { MusicCapability , MusicControl , MusicList , MusicPlays , MusicSpec } ;
 manifest::pub use pages :: { Checkbox , Page , VendorChoice , VendorLink , VendorQuestion } ;
@@ -243,6 +266,18 @@ pub use router :: { Handler , Router , match_path } ;
 pub use speech :: { Audio , MOST_TEXT , Reading , SpeechFailure , SpeechRequest , Voice } ;
 pub use text :: java_double ;
 pub use view :: { ButtonStyle , ChoiceOption , TextStyle , ViewNode , limits as view_limits } ;
+records::const LONGEST_PAGE: u32
+records::const MOST_CHANGES: usize
+records::const MOST_IDS: usize
+records::fn clear (list : & str , prefix : & str) -> Change
+records::fn delete (list : & str , id : & str) -> Change
+records::fn get (list : & str , ids : & [String]) -> Vec < Entry >
+records::fn page (list : & str , prefix : & str , after : Option < & Position > , limit : u32) -> Vec < Entry >
+records::fn put (list : & str , entry : Entry) -> Change
+records::fn search (list : & str , words : & str , skip : u32 , limit : u32) -> Vec < Entry >
+records::fn write (changes : & [Change]) -> Result < () , String >
+records::impl Entry::fn position (& self) -> Position
+records::pub use crate :: folders :: bindings :: wordperch :: plugin :: records :: { Change , Entry , Position } ;
 service::# [derive (Debug)] pub struct Incoming (pub (crate) host :: Incoming) ;
 service::# [derive (Debug)] pub struct Session (host :: Session) ;
 service::fn connect (path : & str) -> Result < Session , ServiceError >
@@ -278,13 +313,17 @@ test_host::impl < P : Plugin + Default >TestHost < P >::fn lookup (& self , sour
 test_host::impl < P : Plugin + Default >TestHost < P >::fn manifest (& self) -> Manifest
 test_host::impl < P : Plugin + Default >TestHost < P >::fn new (manifest : & str) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn problems (& self , view : & str , node : & ViewNode) -> Vec < String >
+test_host::impl < P : Plugin + Default >TestHost < P >::fn progress (& self , folder : & str) -> Option < Progress >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn record (& self , answer : Recorded)
+test_host::impl < P : Plugin + Default >TestHost < P >::fn records (& self , list : & str) -> Vec < Entry >
+test_host::impl < P : Plugin + Default >TestHost < P >::fn remove_folder (& self , id : & str)
 test_host::impl < P : Plugin + Default >TestHost < P >::fn render (& self , view : & str , request : ViewRequest) -> Result < Option < ViewNode > , String >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn restart (& self)
 test_host::impl < P : Plugin + Default >TestHost < P >::fn run < R > (& self , caller : Option < & Caller > , body : impl FnOnce () -> R) -> R
 test_host::impl < P : Plugin + Default >TestHost < P >::fn sent (& self) -> Vec < Sent >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn service_sent (& self) -> Vec < ServiceSent >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn set_clock (& self , seconds : i64)
+test_host::impl < P : Plugin + Default >TestHost < P >::fn set_folder (& self , folder : TestFolder)
 test_host::impl < P : Plugin + Default >TestHost < P >::fn set_setting (& self , key : & str , value : Option < & str >)
 test_host::impl < P : Plugin + Default >TestHost < P >::fn sleeps (& self) -> Vec < u32 >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn speak (& self , request : SpeechRequest) -> Result < (Audio , Vec < Vec < u8 > >) , SpeechFailure >
@@ -296,6 +335,7 @@ test_host::impl < P : Plugin + Default >TestHost < P >::fn voices (& self) -> Re
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_answer (self , answer : Recorded) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_book (self , book : BookFacts) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_destination (self , id : & str) -> Self
+test_host::impl < P : Plugin + Default >TestHost < P >::fn with_folder (self , folder : TestFolder) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_service_answer (self , answer : ServiceAnswer) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_service_fault (self , fault : ServiceFault) -> Self
 test_host::impl < P : Plugin + Default >TestHost < P >::fn with_service_session (self , session : ServiceSession) -> Self
@@ -307,6 +347,7 @@ test_host::impl Restore : Drop
 test_host::impl Restore::fn drop (& mut self)
 test_host::pub struct TestHost < P > { state : Rc < RefCell < State > > , instances : RefCell < BTreeMap < String , Rc < Started < P > > > > , }
 test_host::pub use backups :: { Keeper , StandIn } ;
+test_host::pub use folders :: TestFolder ;
 test_host::pub use http :: { Recorded , Sent } ;
 test_host::pub use music :: Listener ;
 test_host::pub use service :: { ServiceAnswer , ServiceFault , ServiceSent , ServiceSession } ;
