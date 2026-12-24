@@ -56,7 +56,7 @@ fn signing_in() -> Value {
 pub(super) fn started(description: &str, first: First) -> Transcript {
     let told: Value = serde_json::from_str(description).unwrap();
     assert_eq!(told["version"], "1.5.29");
-    assert_eq!(told["keys"], json!({"start": "/voice live\r", "stop": "/voice stop\r"}));
+    assert_eq!(told["keys"], json!({"start": "/voice live\r", "stop": "\u{1b}"}));
     assert_eq!(told["pages"][1]["name"], "terms");
     let box_of_terms = &told["pages"][1]["box"];
     assert_eq!(

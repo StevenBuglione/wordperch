@@ -14,7 +14,7 @@ from urllib.request import Request
 from playwright.sync_api import expect, sync_playwright
 
 from kavita_contract import OPEN
-from flutter_reader import administration, accessible, button, click, open_reader, reading_server
+from flutter_reader import administration, accessible, button, click, open_reader, reading_server, scroll_to
 
 ROOT = Path(__file__).resolve().parents[2]
 COMPONENT = ROOT / "plugins/fixtures/probe/probe.wasm"
@@ -55,7 +55,7 @@ def upload(browser, wp, owner, width, height, errors):
             click(page, "Custom plugins")
         else:
             click(page, "Plugins")
-            page.get_by_role("button", name=re.compile("^Custom plugins")).first.click()
+            scroll_to(page, page.get_by_role("button", name=re.compile("^Custom plugins")).first).click()
         expect(button(page, "Install plugin")).to_be_visible()
 
         def send(name, data):
@@ -72,14 +72,19 @@ def upload(browser, wp, owner, width, height, errors):
         def toast(text):
             expect(page.get_by_text(text, exact=False).first).to_be_attached()
 
+        def installed():
+            return {p["id"]: p["status"] for p in wp.request("admin/plugins", session=owner)[0]["plugins"]}
+
+        # The library's own plugin is already there.
+        shipped = installed()
+        assert "fixture.probe" not in shipped, shipped
         status, body = send(COMPONENT.name, COMPONENT.read_bytes())
         assert status == 201 and body["id"] == "fixture.probe" and body["status"] == "AWAITING_APPROVAL", (status, body)
         expect(page.get_by_text("Probe", exact=False).first).to_be_attached()
         status, body = send("view-lab.wasm", synthetic_jar())
         assert (status, body.get("code")) == (422, "invalid_plugin"), (status, body)
         toast(JAVA)
-        listed = {p["id"] for p in wp.request("admin/plugins", session=owner)[0]["plugins"]}
-        assert listed == {"fixture.probe"}, listed
+        assert installed() == {**shipped, "fixture.probe": "AWAITING_APPROVAL"}, installed()
         if width < 600:
             click(page, "Back")
             click(page, "Back")
@@ -87,8 +92,7 @@ def upload(browser, wp, owner, width, height, errors):
             page.get_by_role("button", name=re.compile("^Probe")).first.click()
             click(page, "Allow")
             expect(button(page, "Turn off")).to_be_visible()
-            plugins = wp.request("admin/plugins", session=owner)[0]["plugins"]
-            assert [p["status"] for p in plugins] == ["ACTIVE"], plugins
+            assert installed() == {**shipped, "fixture.probe": "ACTIVE"}, installed()
         wp.request("admin/plugins/fixture.probe", method="DELETE", session=owner, status=204)
     except Exception:
         print(page.locator("body").aria_snapshot()[-850:], flush=True)

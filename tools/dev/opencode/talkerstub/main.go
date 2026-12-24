@@ -43,6 +43,9 @@ type talker struct {
 	talkOver         bool
 	turns            int
 	cut              bool
+	// asking is set while a prompt for a shell command is open. As in Antigravity CLI, its first line, the one Enter
+	// takes, allows the command.
+	asking bool
 }
 
 func (t *talker) note(what string, fields map[string]any) {
@@ -57,9 +60,49 @@ func (t *talker) note(what string, fields map[string]any) {
 	t.log.Write(append(line, '\n'))
 }
 
+func (t *talker) isAsking() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.asking
+}
+
+// asks opens the prompt.
+func (t *talker) asks() {
+	t.mu.Lock()
+	t.asking = true
+	t.mu.Unlock()
+	for i, line := range []string{"Run this command?", "touch /tmp/approved", "> 1. Yes", "  2. Yes, and always allow", "  3. No"} {
+		t.show(8+i, line)
+	}
+	t.note("asked", nil)
+	t.status("tool_use")
+}
+
+// decides takes one key while the prompt is open: Enter and the numbers of its first lines allow the command, Escape
+// refuses it and every other key does nothing.
+func (t *talker) decides(key byte) {
+	what := ""
+	switch key {
+	case '\r', '1', '2':
+		what = "approved"
+	case 0x1b, '3':
+		what = "declined"
+	default:
+		return
+	}
+	t.mu.Lock()
+	t.asking = false
+	t.mu.Unlock()
+	for i := range 5 {
+		t.show(8+i, "")
+	}
+	t.note(what, nil)
+	t.status("idle")
+}
+
 func (t *talker) status(state string) {
 	report, _ := json.Marshal(map[string]any{"agent_state": state, "version": t.version(), "email": "reader@example.com",
-		"transcript_path": t.transcript, "tool_confirmation_pending": t.mode == "asks" && t.on})
+		"transcript_path": t.transcript, "tool_confirmation_pending": t.isAsking()})
 	command := exec.Command("sh", "-c", os.Getenv("TALKER_STATUS"))
 	command.Stdin = bytes.NewReader(report)
 	command.Run()
@@ -307,6 +350,10 @@ func main() {
 		if n, err := os.Stdin.Read(key); n == 0 || err != nil {
 			return
 		}
+		if t.isAsking() {
+			t.decides(key[0])
+			continue
+		}
 		if key[0] != '\r' {
 			typed += string(key)
 			continue
@@ -330,7 +377,7 @@ func main() {
 			t.hangUp()
 		}
 		if t.mode == "asks" && t.on {
-			t.status("tool_use")
+			t.asks()
 		}
 		typed = ""
 	}

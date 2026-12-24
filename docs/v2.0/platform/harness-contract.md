@@ -123,7 +123,7 @@ unmodified program a terminal and a sound device, and exchanges JSON lines with 
 
 | Field | Meaning |
 | --- | --- |
-| `keys` | The only text that can be typed, by name. `start` and `stop` are required. No message can carry other text. |
+| `keys` | The only text that can be typed, by name. `start` and `stop` are required. No message can carry other text. Only `start` may hold Enter: WordPerch types Escape for `stop` and drops any other key with Enter, because Enter can approve a prompt. |
 | `status` | The command the program runs when its state changes, and where that JSON has the state, version, permission question and transcript path. Nothing else in it leaves the container. |
 | `phrases` | Exact words on the screen, only for what the status doesn't say: voice started, stopped or refused |
 | `pages` | Screens the program may show before it's ready, such as a welcome page, with their exact words and the one key that ends each. At most one has a `box`, which belongs to [`supply.question`](#a-question-the-vendor-asks). |
