@@ -175,6 +175,21 @@ The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dar
 
 `test/domain/menu_drop_test.dart` compares the drop with Apple's recorded frames. `test/menu_growth_test.dart` checks that a menu starts at its button, fits its choices, taps once and only fades with Reduce Motion. `test/dock_squeeze_test.dart` covers the bar shrinking before it folds.
 
+## The book page on a phone
+
+The Page view is measured from Apple Books on iOS 27.2 at 402 by 874 points. Tablet, desktop web and TV keep their own page.
+
+- `PageShape` (`lib/reader/page_shape.dart`) turns the marks in `TextBlocks` into spacing, indents and hyphens. The page numbers, the place in the book and the drawn text all come from the same `PageLayout`. A heading shrinks until its longest word fits the column, and a long word in the text breaks with a hyphen, even with hyphenation off.
+- `BookPages` (`lib/reader/book_pages.dart`) counts every chapter's pages in short slices while nothing moves. Until it has counted them all, the total is an estimate and says "about". The counts are kept per book and text size under `reader.pages`. `pageOf` returns null rather than an estimate.
+- `BookTurner` (`lib/reader/book_turner.dart`) decides which page comes next, across chapters too. `PagesBeside` keeps the neighbouring chapters laid out, and `ReadingSession.load` takes such a layout as `ready`, so the page that arrives is the one that was already on screen.
+- `PageTurner` (`lib/reader/page_turner.dart`) moves the pages. One number says where the turn is: 0 at rest, up to 1 toward the next page and down to -1 toward the one before. The reading place changes as soon as the finger lets go, and the number is shifted by one page while the spring finishes. A touch can therefore catch any turn, and a second flick turns one page more. `TurnMotion` holds the rule for letting go.
+- Curl is `shaders/curl.frag`, drawn on a picture of the page that is taken once per turn. `CurlShape` works out the fold so that the paper's edge stays under the finger. The shader is drawn once out of sight before it is needed, as the menus' shader is. Its speed on an iPhone hasn't been measured yet.
+- With Reduce Motion every turn is a fade.
+- `WritingDirection` reads the direction from the text, because an edition doesn't record it. A book in Hebrew or Arabic turns the other way, by finger and by tapping an edge.
+- Turning past the end of a chapter asks the server to count it as read, as Focus and Listen do. The server checks the reading record, so a jump or a quick flick through doesn't count.
+
+`test/page_turn_test.dart`, `test/page_selection_test.dart`, `test/page_whole_lines_test.dart`, `test/page_shape_test.dart` and `test/book_pages_test.dart` cover these.
+
 ## Screen readers behind a sheet
 
 Flutter 3.50.3 and 3.50.4 can throw `Null check operator used on a null value` in `PipelineOwner.flushSemantics` when a sheet, dialog or menu covers a page. It involves a button scrolled out of sight on the covered page, and depends on what else on that page changes in the same frames, so it comes and goes with timing. Only a phone with a screen reader or another accessibility service on runs that code. That frame's news for the screen reader is then lost. Flutter fixed it in [flutter/flutter#192724](https://github.com/flutter/flutter/pull/192724), which isn't in a stable release yet.
