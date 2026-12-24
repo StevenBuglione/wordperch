@@ -111,6 +111,47 @@ class Home {
 }
 
 void main() {
+  test('a page turn is a part of reader, and Focus is a screen', () async {
+    final home = Home();
+    await home.open();
+    var focus = false;
+    void shown(int frame, int raster) => home.reports.framed(
+      build: const Duration(milliseconds: 2),
+      raster: Duration(milliseconds: raster),
+      total: Duration(milliseconds: raster + 2),
+      frame: frame,
+    );
+    home.reports
+      ..shows('reader')
+      ..focusing = (() => focus)
+      ..turns.note(11, 'page_curl')
+      ..turns.note(12, 'page_curl')
+      ..turns.note(14, 'page_scroll');
+    shown(10, 3);
+    shown(11, 30);
+    shown(12, 3);
+    shown(13, 3);
+    focus = true;
+    shown(14, 3);
+    shown(15, 40);
+    home.reports.shows('library');
+    shown(16, 3);
+    await home.send();
+    expect(
+      {
+        for (final entry in home.of('frames'))
+          entry['screen']: (entry['shown'], entry['slow']),
+      },
+      {
+        'reader': (5, 1),
+        'page_curl': (2, 1),
+        'page_scroll': (1, 0),
+        'focus': (1, 1),
+        'library': (1, 0),
+      },
+    );
+  });
+
   test('what a phone sends every day holds no words', () async {
     final home = Home();
     await home.reports.findLastRun();
