@@ -15,3 +15,6 @@ CREATE TABLE reading_page (
     utf16_offset INTEGER NOT NULL CHECK (utf16_offset >= 0),
     PRIMARY KEY (edition_id, page)
 ) STRICT, WITHOUT ROWID;
+
+-- The other IDs of a merged book, found for every book on Home.
+CREATE INDEX work_alias_work ON work_alias(work_id);

@@ -104,6 +104,7 @@
     {"type":"index","name":"voice_action_reader","tbl_name":"voice_action","sql":"CREATE INDEX voice_action_reader ON voice_action(principal_id, saved_at)"},
     {"type":"index","name":"voice_turn_expiry","tbl_name":"voice_bookmark_turn","sql":"CREATE INDEX voice_turn_expiry ON voice_bookmark_turn(expires_at)"},
     {"type":"index","name":"voice_turn_session","tbl_name":"voice_bookmark_turn","sql":"CREATE INDEX voice_turn_session ON voice_bookmark_turn(owner_session)"},
+    {"type":"index","name":"work_alias_work","tbl_name":"work_alias","sql":"CREATE INDEX work_alias_work ON work_alias(work_id)"},
     {"type":"table","name":"account_invitation","tbl_name":"account_invitation","sql":"CREATE TABLE account_invitation (\n    verifier BLOB PRIMARY KEY NOT NULL CHECK (length(verifier) = 32),\n    username TEXT NOT NULL COLLATE NOCASE UNIQUE,\n    existing_reader TEXT UNIQUE REFERENCES library_reader(id) ON DELETE CASCADE,\n    expires_at INTEGER NOT NULL\n)"},
     {"type":"table","name":"account_session","tbl_name":"account_session","sql":"CREATE TABLE account_session (\n    verifier BLOB PRIMARY KEY NOT NULL REFERENCES reader_session(verifier) ON DELETE CASCADE\n)"},
     {"type":"table","name":"admin_account","tbl_name":"admin_account","sql":"CREATE TABLE \"admin_account\" (\n    principal_id TEXT PRIMARY KEY NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,\n    linked_at INTEGER NOT NULL\n) STRICT"},
@@ -468,6 +469,6 @@
     {"version":"125","sha256":"474225b7dbd9d977b4a8b9e1337327bc9088d29270fb05020b583f23191fc3f1"},
     {"version":"126","sha256":"89d0430a86d248efaa6dfa700925842b1c1eb114d3a41063ac463e47e697cf59"},
     {"version":"127","sha256":"fd91eca71ea8130347b205c8fd21b6e4fe57b29aab51e85c8dd15ab620399b60"},
-    {"version":"134","sha256":"f25c5a242481fda6f0ce90323e93b254a47fc6f3d34311c8f1692116bf082b5d"}
+    {"version":"134","sha256":"b9c2fbfd0d43f6987d881cae2bf33ab379ffe938f51267d4d15642555b0dc9a5"}
   ]
 }

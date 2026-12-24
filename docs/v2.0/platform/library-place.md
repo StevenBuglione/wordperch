@@ -27,7 +27,7 @@ The percentage is the share of the text before the opening place, exactly as for
 | A place is saved here | It opens there. The library never replaces it. |
 | A place is saved here, and the library has a newer one further away | It opens at the place saved here. `library` in the progress reply has the other place, its percentage, its chapter's name and the library's name. |
 
-While it opens a book, the server asks the library for the reader's current page and paragraph. It waits at most 4 seconds. If the library doesn't answer, the place from the last sync is used.
+While it opens a book, the server asks the library for the reader's current page and paragraph. It waits at most 4 seconds. If the library doesn't answer, the place from the last sync is used. This is one request more for each opening, 7 instead of 6 in the [large-library check](large-libraries.md).
 
 A newer place is offered only when it is further away than it could be wrong by: the length of its file or page, or 2,000 characters when the library names a paragraph. Reading on here saves a newer place, which ends the offer. Nothing has to record that it was shown.
 
