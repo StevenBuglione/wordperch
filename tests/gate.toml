@@ -66,7 +66,9 @@ files = [
   "tests/integration/router.py",
   "tests/integration/seed_managed_kavita.py",
   "tests/integration/serve.py",
+  "tests/integration/server_doctor.py",
   "tests/integration/server_image.py",
+  "tests/integration/server_setup.py",
   "tests/integration/servers.py",
   "tests/integration/study_fixture.py",
   "tests/integration/tv_study.py",
@@ -190,3 +192,7 @@ files = ["apps/flutter/tool/playground_semantics_test.dart"]
 [[by_hand]]
 why = "checks the WordPerch Preview install, which holds a real library, from tools/release/preview"
 files = ["tests/integration/preview_checks.py"]
+
+[[by_hand]]
+why = "needs QEMU, two built bundles and the cloud images of Debian, Ubuntu and Fedora"
+files = ["tests/integration/server_manager.py"]
