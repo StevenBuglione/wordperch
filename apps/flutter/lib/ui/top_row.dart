@@ -29,39 +29,97 @@ class TopRow extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext context) => CustomMultiChildLayout(
-    delegate: _TopRowLayout(
-      height(context, landscape: landscape),
-      gap,
-      Directionality.of(context),
-    ),
-    children: [
-      LayoutId(
-        id: _Part.large,
-        child: RidingTitle(
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Semantics(
-              header: true,
-              child: PhoneTitle(title, landscape: landscape),
-            ),
-          ),
+  Widget build(BuildContext context) => BarRow(
+    height: height(context, landscape: landscape),
+    gap: gap,
+    leading: leading,
+    trailing: trailing,
+    large: RidingTitle(
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Semantics(
+          header: true,
+          child: PhoneTitle(title, landscape: landscape),
         ),
       ),
-      LayoutId(
-        id: _Part.small,
-        child: WholeOrHidden(child: SettledTitle(TitleCapsule(title))),
-      ),
+    ),
+    title: SettledTitle(TitleCapsule(title, shrinks: true)),
+  );
+}
+
+class BarRow extends StatelessWidget {
+  const BarRow({
+    required this.title,
+    this.leading,
+    this.trailing,
+    this.large,
+    this.height = TopRow.least,
+    this.gap = 10,
+    super.key,
+  });
+  final Widget title;
+  final Widget? leading, trailing, large;
+  final double height, gap;
+
+  @override
+  Widget build(BuildContext context) => CustomMultiChildLayout(
+    delegate: _BarRowLayout(height, gap, Directionality.of(context)),
+    children: [
+      if (large case final large?) LayoutId(id: _Part.large, child: large),
+      LayoutId(id: _Part.title, child: title),
       if (leading case final first?) LayoutId(id: _Part.leading, child: first),
       if (trailing case final last?) LayoutId(id: _Part.trailing, child: last),
     ],
   );
 }
 
-enum _Part { leading, large, small, trailing }
+class PlacedTitle extends StatelessWidget {
+  const PlacedTitle(this.title, {this.start = 0, this.end = 0, super.key});
+  final Widget title;
+  final double start, end;
 
-class _TopRowLayout extends MultiChildLayoutDelegate {
-  _TopRowLayout(this.height, this.gap, this.direction);
+  @override
+  Widget build(BuildContext context) => CustomSingleChildLayout(
+    delegate: _PlacedTitleLayout(start, end, Directionality.of(context)),
+    child: title,
+  );
+}
+
+double titleStart(double width, double start, double end, double title) {
+  final centred = (width - title) / 2;
+  return centred >= math.max(start, end) ? centred : start;
+}
+
+class _PlacedTitleLayout extends SingleChildLayoutDelegate {
+  _PlacedTitleLayout(this.start, this.end, this.direction);
+  final double start, end;
+  final TextDirection direction;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints(
+        maxWidth: math.max(0, constraints.maxWidth - start - end),
+        maxHeight: constraints.maxHeight,
+      );
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    final left = titleStart(size.width, start, end, child.width);
+    return Offset(
+      direction == TextDirection.ltr ? left : size.width - left - child.width,
+      (size.height - child.height) / 2,
+    );
+  }
+
+  @override
+  bool shouldRelayout(_PlacedTitleLayout old) =>
+      old.start != start || old.end != end || old.direction != direction;
+}
+
+enum _Part { leading, large, title, trailing }
+
+class _BarRowLayout extends MultiChildLayoutDelegate {
+  _BarRowLayout(this.height, this.gap, this.direction);
   final double height, gap;
   final TextDirection direction;
 
@@ -99,23 +157,26 @@ class _TopRowLayout extends MultiChildLayoutDelegate {
         within(trailing),
       );
     }
-    final large = layoutChild(
-      _Part.large,
-      BoxConstraints.tightFor(width: room, height: size.height),
+    if (hasChild(_Part.large)) {
+      final large = layoutChild(
+        _Part.large,
+        BoxConstraints.tightFor(width: room, height: size.height),
+      );
+      place(_Part.large, start, large, 0);
+    }
+    final title = layoutChild(
+      _Part.title,
+      BoxConstraints(maxWidth: room, maxHeight: size.height),
     );
-    place(_Part.large, start, large, 0);
-    final beside = math.max(start, end);
-    final small = layoutChild(
-      _Part.small,
-      BoxConstraints(
-        maxWidth: math.max(0, size.width - 2 * beside),
-        maxHeight: size.height,
-      ),
+    place(
+      _Part.title,
+      titleStart(size.width, start, end, title.width),
+      title,
+      within(title),
     );
-    place(_Part.small, (size.width - small.width) / 2, small, within(small));
   }
 
   @override
-  bool shouldRelayout(_TopRowLayout old) =>
+  bool shouldRelayout(_BarRowLayout old) =>
       old.height != height || old.gap != gap || old.direction != direction;
 }

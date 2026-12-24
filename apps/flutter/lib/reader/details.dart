@@ -13,6 +13,7 @@ import '../ui/clear_top.dart';
 import '../ui/glass_menu.dart';
 import '../ui/riding_title.dart';
 import '../ui/title_capsule.dart';
+import '../ui/top_row.dart';
 import 'artwork.dart';
 import 'book_actions.dart';
 import 'book_header.dart';
@@ -323,47 +324,33 @@ class _BookDetails extends State<BookDetails> {
                       left: 16,
                       right: 16,
                       height: kToolbarHeight,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          BookRoute.tools(
-                            context,
-                            GlassSurface(
-                              overArtwork: true,
-                              child: circle(
-                                context.words.commonBack,
-                                Icons.arrow_back_ios_new,
-                                () => Navigator.pop(context),
-                                flat: true,
-                              ),
+                      child: BarRow(
+                        height: kToolbarHeight,
+                        leading: BookRoute.tools(
+                          context,
+                          GlassSurface(
+                            overArtwork: true,
+                            child: circle(
+                              context.words.commonBack,
+                              Icons.arrow_back_ios_new,
+                              () => Navigator.pop(context),
+                              flat: true,
                             ),
                           ),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                              ),
-                              child: Center(
-                                child: BookRoute.tools(
-                                  context,
-                                  ArrivingTitle(
-                                    under:
-                                        ClearTop.status(context) +
-                                        kToolbarHeight,
-                                    TitleCapsule(widget.book.title),
-                                  ),
-                                ),
-                              ),
-                            ),
+                        ),
+                        title: BookRoute.tools(
+                          context,
+                          ArrivingTitle(
+                            under: ClearTop.status(context) + kToolbarHeight,
+                            TitleCapsule(widget.book.title),
                           ),
-                          if (tab == 0)
-                            BookRoute.tools(
-                              context,
-                              PhoneBookTools(menu, () => select(2)),
-                            )
-                          else
-                            moreButton(),
-                        ],
+                        ),
+                        trailing: tab == 0
+                            ? BookRoute.tools(
+                                context,
+                                PhoneBookTools(menu, () => select(2)),
+                              )
+                            : moreButton(),
                       ),
                     ),
                   if (topNavigation)
