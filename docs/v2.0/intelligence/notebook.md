@@ -194,7 +194,31 @@ A question the reader wrote is answered underneath and their words stay as they 
 
 The request includes the form the model fills in. Tokens are estimated at four bytes each, because no provider's counter was used. The numbers leave out what an account's own program adds around a request and what a model spends thinking. A live trial has to measure both.
 
-The tool also judges the notes: what each session must mention, what it must not say because it is invented or not read yet, and which pages must be linked. It can write the requests out and judge the answers a model gave. A live trial with Claude or ChatGPT needs the owner's approval each time, and none has been run.
+The tool also judges the notes: what each session must mention, what it must not say because it is invented or not read yet, and which pages must be linked. It can write the requests out and judge the answers a model gave. A live trial with Claude or ChatGPT needs the owner's approval each time.
+
+### The live trial
+
+On December 23 and 24, 2026, the [notes trial](provider-lab.md#notes-trial) sent the made-up sessions to both accounts: 19 of the 20 approved requests, 10 to ChatGPT and 9 to Claude (Haiku, WordPerch's choice for this task). The last was left, because Claude sometimes makes a second call that shows only once it has begun.
+
+| | ChatGPT | Claude |
+| --- | --- | --- |
+| Tokens in, for each session | 9,800 to 12,400 | 3,100 to 21,400 |
+| Tokens out | 360 to 2,400 | 1,600 to 10,900 |
+| Time | 10 to 51 s | 8 to 43 s |
+
+ChatGPT's program may make more calls inside one start than it shows. Its tokens are what it reported.
+
+**First instructions.** 8 of 13 sessions were filed. Five were refused whole because of one unusable note: three times it replaced a line that wasn't the notes' own, twice it named a scrap that doesn't exist. Notes said "the reader", or spoke as "I". One session got 26 notes.
+
+**Second instructions.** One unusable note no longer costs the rest, the notes speak to "you", and there is a most for each session. The three longer refused sessions were sent once more, from the same notebook, and all three were filed:
+
+| Session | Notes before | Notes after | Left out after |
+| --- | --- | --- | --- |
+| ChatGPT, chapters 2 and 3 | 10 | 6 | an answer that named a scrap instead of a question |
+| ChatGPT, chapters 4 and 5 | 26 | 8 | nothing |
+| Claude, chapters 4 and 5 | 11 | 8 | a link to a page that doesn't exist |
+
+Every new line was read against the book. None was invented and none came from later chapters. Three sessions are a small sample, and one novel. What is still weak: ChatGPT rewrote one of the reader's own questions and once cut a passage in the middle of its quotation marks, and neither program linked the two pairs of pages the fixtures ask for.
 
 ## API
 
