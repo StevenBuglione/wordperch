@@ -69,7 +69,7 @@ rsync -a --checksum pubspec.yaml pubspec.lock "$cache_root/"
   fi
   flutter build web --release --no-pub --no-web-resources-cdn -O1 "${options[@]}" --target="lib/$entry.dart" \
     --dart-define="WORDPERCH_VERSION=$version" --dart-define="WORDPERCH_BUILD=$number"
-  for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/AssetManifest.bin.json assets/shaders/tab_ink.frag; do
+  for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/AssetManifest.bin.json assets/shaders/glass.frag; do
     test -s "build/web/$file"
   done
   grep -Fq "wordperch-flutter-$output" build/web/index.html
