@@ -82,14 +82,15 @@ class AccessibleInterface extends StatelessWidget {
     final look = StyleScope.of(context)?.settings;
     if (look == null) return child;
     final data = MediaQuery.of(context);
+    final still = data.disableAnimations || data.reduceMotion;
     return AccessScope(
       solid: look.enabled('solid'),
       boldRing: look.enabled('ring'),
-      platformMotion: data.disableAnimations,
+      platformMotion: still,
       child: MediaQuery(
         data: data.copyWith(
           boldText: data.boldText || look.enabled('bold'),
-          disableAnimations: data.disableAnimations || look.enabled('motion'),
+          disableAnimations: still || look.enabled('motion'),
         ),
         child: child,
       ),

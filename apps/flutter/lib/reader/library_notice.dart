@@ -5,6 +5,7 @@ import '../domain/home_shape.dart';
 import '../domain/owner_place.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/top_row.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart' show ReaderLocation, showPage;
 import 'device_style.dart';
@@ -28,27 +29,10 @@ class PhoneHomeTitle extends StatelessWidget {
         18,
         d.short ? 0 : 3,
       ),
-      child: Row(
-        spacing: 8,
-        children: [
-          Expanded(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: d.short ? 0 : 44),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                heightFactor: 1,
-                child: Semantics(
-                  header: true,
-                  child: PhoneTitle(
-                    context.words.appTabHome,
-                    landscape: d.short,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          ?PhoneChrome.homeActionsOf(context),
-        ],
+      child: TopRow(
+        context.words.appTabHome,
+        landscape: d.short,
+        trailing: PhoneChrome.homeActionsOf(context),
       ),
     );
   }

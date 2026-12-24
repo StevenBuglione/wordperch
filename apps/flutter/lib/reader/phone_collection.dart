@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/riding_title.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'components.dart';
@@ -129,19 +130,21 @@ class PhoneCollectionHeading extends StatelessWidget {
         if (!byline)
           Semantics(
             header: true,
-            child: text(
-              group.name,
-              roomy
-                  ? 32
-                  : across
-                  ? 27
-                  : series
-                  ? 28
-                  : 34,
-              book: portrait,
-              weight: FontWeight.w700,
-              tracking: portrait ? -.4 : -.95,
-              align: alignment,
+            child: LargeTitle(
+              text(
+                group.name,
+                roomy
+                    ? 32
+                    : across
+                    ? 27
+                    : series
+                    ? 28
+                    : 34,
+                book: portrait,
+                weight: FontWeight.w700,
+                tracking: portrait ? -.4 : -.95,
+                align: alignment,
+              ),
             ),
           ),
         if (group.author case final String writer)

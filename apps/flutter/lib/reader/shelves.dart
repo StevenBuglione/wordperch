@@ -80,6 +80,7 @@ class DiscoveryView extends StatelessWidget {
           );
         }
         return ReachTop(
+          heading: d.mobile && !d.short ? const PhoneHomeTitle() : null,
           (context, status) => RefreshIndicator(
             edgeOffset: status,
             onRefresh: () async {
@@ -95,7 +96,7 @@ class DiscoveryView extends StatelessWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 if (status > 0) SizedBox(height: status),
-                if (d.mobile) const PhoneHomeTitle(),
+                if (d.mobile && d.short) const PhoneHomeTitle(),
                 if (home.offline)
                   ListTile(
                     leading: const WpGlyph(Icons.cloud_off),

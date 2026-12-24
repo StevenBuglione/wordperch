@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/clear_top.dart';
 import '../ui/ground.dart';
 import '../ui/phone_clock.dart';
 import 'components.dart';
@@ -159,7 +160,10 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
         }
       },
       child: flowing
-          ? PageRoom.behindBars(context, child: widget.child)
+          ? TopBarShown(
+              _level,
+              child: PageRoom.behindBars(context, child: widget.child),
+            )
           : Padding(
               padding: EdgeInsets.only(
                 top: safe.top + pageHeadingHeight(context),
@@ -243,40 +247,42 @@ class _PhoneReadingPageState extends State<PhoneReadingPage>
       ),
       child: SizedBox(
         height: 44,
-        child: NavigationToolbar(
-          middleSpacing: 10,
-          leading: GlassSurface(
-            child: pageButton(
-              words.clientCloseBook,
-              PageIcon.chevronLeft,
-              widget.back,
-              tint: ink,
-            ),
-          ),
-          middle: LayoutBuilder(
-            builder: (context, room) => ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: math.max(0, room.maxWidth - _oneMore),
+        child: GlassGroup(
+          child: NavigationToolbar(
+            middleSpacing: 10,
+            leading: GlassSurface(
+              child: pageButton(
+                words.clientCloseBook,
+                PageIcon.chevronLeft,
+                widget.back,
+                tint: ink,
               ),
-              child: PageTitle(widget.title),
             ),
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GlassSurface(child: widget.bookmark),
-              gap(8),
-              Builder(
-                builder: (anchor) => GlassSurface(
-                  child: pageButton(
-                    words.readerChromeMore,
-                    PageIcon.ellipsis,
-                    () => widget.more(anchor),
-                    tint: ink,
+            middle: LayoutBuilder(
+              builder: (context, room) => ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: math.max(0, room.maxWidth - _oneMore),
+                ),
+                child: PageTitle(widget.title),
+              ),
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GlassSurface(child: widget.bookmark),
+                gap(8),
+                Builder(
+                  builder: (anchor) => GlassSurface(
+                    child: pageButton(
+                      words.readerChromeMore,
+                      PageIcon.ellipsis,
+                      () => widget.more(anchor),
+                      tint: ink,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

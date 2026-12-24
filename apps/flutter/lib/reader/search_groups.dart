@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/browse.dart';
 import '../kit.dart';
+import '../ui/top_row.dart';
 import '../ui/wp_glyph.dart';
 import 'collection_chrome.dart';
 import 'collection_page.dart';
@@ -109,27 +110,8 @@ class _GroupIndex extends State<GroupIndex> {
             return CustomScrollView(
               slivers: [
                 const SliverToBoxAdapter(child: HeadingRoom()),
-                if (status > 0) StatusRoom(status),
-                if (heading)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 7, 20, 0),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Semantics(
-                              header: true,
-                              child: PhoneTitle(
-                                title,
-                                landscape: displayOf(context).short,
-                              ),
-                            ),
-                          ),
-                          ?PhoneChrome.accountOf(context),
-                        ],
-                      ),
-                    ),
-                  ),
+                if (status > 0)
+                  SliverToBoxAdapter(child: SizedBox(height: status)),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: phone
@@ -184,7 +166,21 @@ class _GroupIndex extends State<GroupIndex> {
         ),
       ),
     );
-    if (widget.tab) return ReachTop(body);
+    if (widget.tab) {
+      return ReachTop(
+        body,
+        heading: heading
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(20, 7, 20, 6),
+                child: TopRow(
+                  title,
+                  landscape: displayOf(context).short,
+                  trailing: PhoneChrome.accountOf(context),
+                ),
+              )
+            : null,
+      );
+    }
     return Subpage.flowing(title, (context) => LibraryGround(body(context, 0)));
   }
 }

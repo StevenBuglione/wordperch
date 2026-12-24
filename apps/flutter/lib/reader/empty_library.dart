@@ -6,6 +6,7 @@ import '../data/vault.dart';
 import '../data/wordperch_accounts.dart';
 import '../domain/owner_place.dart';
 import '../kit.dart';
+import '../ui/top_row.dart';
 import 'components.dart';
 import 'connections/credentials.dart';
 import 'i18n/language.dart';
@@ -259,27 +260,18 @@ class _OwnNotebook extends StatelessWidget {
           child: PageTop(
             heading: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                spacing: 12,
-                children: [
-                  GlassSurface(
-                    child: circle(
-                      context.words.commonBack,
-                      Icons.arrow_back_ios_new,
-                      () => Navigator.maybePop(context),
-                      flat: true,
-                    ),
+              child: TopRow(
+                context.words.appTabNotes,
+                landscape: displayOf(context).short,
+                gap: 12,
+                leading: GlassSurface(
+                  child: circle(
+                    context.words.commonBack,
+                    Icons.arrow_back_ios_new,
+                    () => Navigator.maybePop(context),
+                    flat: true,
                   ),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: PhoneTitle(
-                        context.words.appTabNotes,
-                        landscape: displayOf(context).short,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
             child: NotebookPage(session),

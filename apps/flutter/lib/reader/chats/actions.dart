@@ -50,7 +50,6 @@ class ChatActions extends StatelessWidget {
   }
 
   Future<void> menu(BuildContext context) async {
-    Haptics.press();
     final w = context.words;
     final choice = await showLiftedMenu<ChatChange>(
       context,

@@ -102,18 +102,22 @@ class PhoneTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = landscape ? 27.0 : 36.0;
-    return text(
-      label,
-      size,
-      height: 1.15,
-      lines: 1,
-      weight: FontWeight.w700,
-      tracking: _nativeApple
-          ? 0
-          : landscape
-          ? -.45
-          : -.95,
-      optical: true,
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: text(
+        label,
+        size,
+        height: 1.15,
+        lines: 1,
+        weight: FontWeight.w700,
+        tracking: _nativeApple
+            ? 0
+            : landscape
+            ? -.45
+            : -.95,
+        optical: true,
+      ),
     );
   }
 }

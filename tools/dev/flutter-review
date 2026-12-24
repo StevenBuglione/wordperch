@@ -33,7 +33,7 @@ PY
 }
 case "${1:-help}" in
   prepare) prepare ;;
-  check) prepare; python3 "$root/tools/i18n/flutter_catalog.py" --check; dart format --output=none --set-exit-if-changed $(find lib tool test -name '*.dart' ! -name '*.g.dart'); python3 "$root/tools/dev/dart-lints"; dart run tool/layers.dart; flutter test --no-pub ;;
+  check) prepare; python3 "$root/tools/i18n/flutter_catalog.py" --check; dart format --output=none --set-exit-if-changed $(find lib tool test -name '*.dart' ! -name '*.g.dart'); python3 "$root/tools/dev/dart-lints"; dart run tool/layers.dart; dart run tool/glass.dart; flutter test --no-pub ;;
   dev)
     prepare
     export CHROME_EXECUTABLE="${CHROME_EXECUTABLE:-$(command -v chromium || command -v google-chrome || true)}"

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/browse_layout.dart';
+import '../ui/top_row.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'page_top.dart';
@@ -28,7 +29,7 @@ class NotebookViews extends StatelessWidget {
     final tv = d.couch;
     if (d.mobile && !d.short && !inspect) {
       return PageTop(
-        heading: _PhoneTitle(highlights, switchTo, null, inset: false),
+        heading: _PhoneTitle(highlights, switchTo, create, inset: false),
         child: _PhoneContent(highlights: highlights, child: child),
       );
     }
@@ -171,59 +172,50 @@ class _PhoneTitle extends StatelessWidget {
         : 20.0;
     return Padding(
       padding: EdgeInsets.fromLTRB(side, short ? 6 : 8, side, short ? 0 : 8),
-      child: Row(
-        spacing: 10,
-        children: [
-          if (highlights)
-            GlassSurface(
-              child: circle(
-                w.notesKindNotes,
-                Icons.chevron_left,
-                () => switchTo(false),
-                flat: true,
-              ),
-            ),
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: PhoneTitle(
-                    highlights ? w.notesKindHighlights : w.appTabNotes,
-                    landscape: d.short,
-                  ),
+      child: TopRow(
+        highlights ? w.notesKindHighlights : w.appTabNotes,
+        landscape: d.short,
+        leading: highlights
+            ? GlassSurface(
+                child: circle(
+                  w.notesKindNotes,
+                  Icons.chevron_left,
+                  () => switchTo(false),
+                  flat: true,
+                ),
+              )
+            : null,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 10,
+          children: [
+            if (!highlights)
+              GlassSurface(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Tooltip(
+                      message: w.notesKindHighlights,
+                      child: circle(
+                        w.notesKindHighlights,
+                        Icons.highlight_outlined,
+                        () => switchTo(true),
+                        flat: true,
+                      ),
+                    ),
+                    if (create != null)
+                      circle(
+                        w.notesNewNote,
+                        Icons.edit_square,
+                        create!,
+                        flat: true,
+                      ),
+                  ],
                 ),
               ),
-            ),
-          ),
-          if (!highlights)
-            GlassSurface(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Tooltip(
-                    message: w.notesKindHighlights,
-                    child: circle(
-                      w.notesKindHighlights,
-                      Icons.highlight_outlined,
-                      () => switchTo(true),
-                      flat: true,
-                    ),
-                  ),
-                  if (create != null)
-                    circle(
-                      w.notesNewNote,
-                      Icons.edit_square,
-                      create!,
-                      flat: true,
-                    ),
-                ],
-              ),
-            ),
-          ?PhoneChrome.accountOf(context),
-        ],
+            ?PhoneChrome.accountOf(context),
+          ],
+        ),
       ),
     );
   }

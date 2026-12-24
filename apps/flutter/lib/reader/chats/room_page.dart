@@ -6,10 +6,13 @@ import '../../domain/chat_attachment.dart';
 import '../../domain/chat_memory.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
+import '../../ui/riding_title.dart';
+import '../../ui/title_capsule.dart';
 import '../../ui/wp_glyph.dart';
 import '../composer/panels.dart' show pickHighlight;
 import '../i18n/language.dart';
 import '../page_top.dart';
+import '../phone_chrome.dart';
 import 'actions.dart';
 import 'cards.dart';
 import 'cover.dart';
@@ -95,68 +98,82 @@ class RoomPageState extends State<RoomPage> {
       final now = DateTime.now();
       final chats = this.chats;
       final known = this.known;
-      return Stack(
-        fit: StackFit.expand,
-        clipBehavior: Clip.none,
-        children: [
-          RoomLight(session, books.firstOrNull?.id, reach: .62),
-          NotificationListener<ScrollStartNotification>(
-            onNotification: (_) {
-              opened.value = null;
-              return false;
-            },
-            child: ReachTop(
-              (context, status) => CustomScrollView(
-                controller: scroll,
-                clipBehavior: Clip.none,
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  SliverToBoxAdapter(child: SizedBox(height: status)),
-                  SliverToBoxAdapter(child: _subject(context)),
-                  if (widget.room is BookRoom)
-                    SliverToBoxAdapter(child: _tools(context)),
-                  SliverToBoxAdapter(child: _state(context)),
-                  SliverToBoxAdapter(
-                    child: AnimatedSize(
-                      duration: motion(context, 260),
-                      curve: curve,
-                      alignment: Alignment.topCenter,
-                      child: KnownPassage(
-                        known,
-                        showWhatIsKnown,
-                        later: ai && (space?.knownLater ?? false),
+      return RidingTitles(
+        child: Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.none,
+          children: [
+            RoomLight(session, books.firstOrNull?.id, reach: .62),
+            NotificationListener<ScrollStartNotification>(
+              onNotification: (_) {
+                opened.value = null;
+                return false;
+              },
+              child: ReachTop(
+                (context, status) => CustomScrollView(
+                  controller: scroll,
+                  clipBehavior: Clip.none,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  slivers: [
+                    SliverToBoxAdapter(child: SizedBox(height: status)),
+                    SliverToBoxAdapter(child: _subject(context)),
+                    if (widget.room is BookRoom)
+                      SliverToBoxAdapter(child: _tools(context)),
+                    SliverToBoxAdapter(child: _state(context)),
+                    SliverToBoxAdapter(
+                      child: AnimatedSize(
+                        duration: motion(context, 260),
+                        curve: curve,
+                        alignment: Alignment.topCenter,
+                        child: KnownPassage(
+                          known,
+                          showWhatIsKnown,
+                          later: ai && (space?.knownLater ?? false),
+                        ),
                       ),
                     ),
-                  ),
-                  if (!ai || rooms.chats == null && rooms.problem != null)
-                    const SliverToBoxAdapter()
-                  else if (rooms.chats == null)
-                    const SliverPadding(
-                      padding: EdgeInsets.only(top: 34),
-                      sliver: WaitingChats(),
-                    )
-                  else if (chats.isEmpty)
-                    SliverToBoxAdapter(child: _none(context))
-                  else
-                    ..._list(context, chats, now),
-                  if (space case final found? when found.kept.isNotEmpty)
-                    SliverToBoxAdapter(child: _marks(context, found)),
-                  SliverToBoxAdapter(
-                    child: DockRoom(
-                      (_, top) => SizedBox(height: top + DockRoom.rest),
+                    if (!ai || rooms.chats == null && rooms.problem != null)
+                      const SliverToBoxAdapter()
+                    else if (rooms.chats == null)
+                      const SliverPadding(
+                        padding: EdgeInsets.only(top: 34),
+                        sliver: WaitingChats(),
+                      )
+                    else if (chats.isEmpty)
+                      SliverToBoxAdapter(child: _none(context))
+                    else
+                      ..._list(context, chats, now),
+                    if (space case final found? when found.kept.isNotEmpty)
+                      SliverToBoxAdapter(child: _marks(context, found)),
+                    SliverToBoxAdapter(
+                      child: DockRoom(
+                        (_, top) => SizedBox(height: top + DockRoom.rest),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          PositionedDirectional(top: 6, start: 20, child: _back(context)),
-          UndoBar(rooms),
-        ],
+            PositionedDirectional(top: 6, start: 20, child: _back(context)),
+            Positioned(
+              top: 6,
+              left: 76,
+              right: 76,
+              height: 46,
+              child: Center(
+                child: ArrivingTitle(
+                  under: PhoneChrome.statusOf(context) + 52,
+                  TitleCapsule(widget.room.name),
+                ),
+              ),
+            ),
+            UndoBar(rooms),
+          ],
+        ),
       );
     },
   );
@@ -283,14 +300,16 @@ class RoomPageState extends State<RoomPage> {
           gap(20),
           Semantics(
             header: true,
-            child: text(
-              widget.room.name,
-              25,
-              weight: FontWeight.w700,
-              tracking: -.6,
-              height: 1.16,
-              lines: 3,
-              align: TextAlign.center,
+            child: LargeTitle(
+              text(
+                widget.room.name,
+                25,
+                weight: FontWeight.w700,
+                tracking: -.6,
+                height: 1.16,
+                lines: 3,
+                align: TextAlign.center,
+              ),
             ),
           ),
           if (goal ?? _place(context) case final line?) ...[

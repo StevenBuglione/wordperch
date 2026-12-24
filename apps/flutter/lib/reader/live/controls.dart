@@ -42,7 +42,6 @@ class LiveControls extends StatefulWidget {
     required this.choose,
     required this.write,
     required this.foldable,
-    required this.ground,
     super.key,
   });
   final LiveTalk talk;
@@ -56,7 +55,6 @@ class LiveControls extends StatefulWidget {
   final VoidCallback? choose;
   final VoidCallback write;
   final bool foldable;
-  final GlobalKey ground;
 
   @override
   State<LiveControls> createState() => LiveControlsState();
@@ -72,14 +70,13 @@ class LiveControlsState extends State<LiveControls>
   );
   late final seen = AnimationMin(unfold.drive(PanelFold.seen), _raised);
   late final calm = AnimationMin(unfold, _raised);
-  StillBackdrop? backdrop;
   PanelPlan? _plan;
   Object? _drawn;
   List<Widget> _faces = const [];
   Timer? folding;
   bool open = false, held = false, moving = false;
   bool _asked = false, _stayed = false, _covers = false, _still = false;
-  bool _dark = false, _rose = false;
+  bool _rose = false;
   int _aims = 0;
 
   static final _unfolding = SpringDescription.withDurationAndBounce(
@@ -155,7 +152,6 @@ class LiveControlsState extends State<LiveControls>
     widget.lift.removeListener(_risen);
     unfold.dispose();
     glide.dispose();
-    backdrop?.dispose();
     super.dispose();
   }
 
@@ -177,9 +173,6 @@ class LiveControlsState extends State<LiveControls>
       open = to == 1;
       moving = true;
     });
-    if (backdrop == null || _dark != (Tones.of(context) == Tones.phoneDark)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _copyGround());
-    }
     final done = _still
         ? unfold.animateTo(to, duration: const Duration(milliseconds: 180))
         : unfold.animateWith(
@@ -199,27 +192,7 @@ class LiveControlsState extends State<LiveControls>
     );
   }
 
-  void _copyGround() {
-    if (!mounted || !moving || !clearGlass(context)) return;
-    final dark = Tones.of(context) == Tones.phoneDark;
-    final copied = StillBackdrop.behind(widget.ground, dark: dark);
-    if (copied == null) return;
-    final old = backdrop;
-    setState(() {
-      backdrop = copied;
-      _dark = dark;
-    });
-    old?.dispose();
-  }
-
-  void _arrive() {
-    final old = open ? null : backdrop;
-    setState(() {
-      moving = false;
-      if (!open) backdrop = null;
-    });
-    old?.dispose();
-  }
+  void _arrive() => setState(() => moving = false);
 
   void _wait() {
     folding?.cancel();
@@ -452,7 +425,6 @@ class LiveControlsState extends State<LiveControls>
               child: GrowingGlass(
                 motion: way,
                 shape: () => _fold?.shape ?? RRect.zero,
-                backdrop: moving ? backdrop : null,
                 child: Flow(
                   delegate: _Contents(way, () => _fold!, plan),
                   children: _kept(context, controls, said, label, headline),

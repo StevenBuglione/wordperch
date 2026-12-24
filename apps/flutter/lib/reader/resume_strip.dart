@@ -75,107 +75,114 @@ class ResumeStrip extends ShelfPlayer {
       preview: ReadingStill(session, spot, key: ObjectKey(spot)),
       dismiss: dismiss,
       child: GlassSurface.dock(
-        child: SizedBox(
-          height: PortraitDock.height,
-          child: Row(
-            children: [
-              Expanded(
-                child: Press(
-                  '${w.appResumeBook(book.title)}, $mode, $description',
-                  expand,
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: 12,
-                      end: 14,
-                    ),
-                    child: Row(
-                      spacing: 10,
-                      children: [
-                        BookCover(session, book, 35),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Flexible(
-                                child: text(
-                                  book.title,
-                                  17 - collapse,
-                                  weight: FontWeight.w600,
-                                  lines: 1,
-                                  height: 1.15,
-                                  tracking: -.32,
-                                ),
-                              ),
-                              if (MediaQuery.textScalerOf(context).scale(1) <
-                                  1.35)
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.35,
+          child: SizedBox(
+            height: PortraitDock.height,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Press(
+                    '${w.appResumeBook(book.title)}, $mode, $description',
+                    expand,
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: 12,
+                        end: 14,
+                      ),
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          BookCover(session, book, 35),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Flexible(
                                   child: text(
-                                    description,
-                                    14,
+                                    book.title,
+                                    17 - collapse,
+                                    weight: FontWeight.w600,
                                     lines: 1,
-                                    height: 1.16,
-                                    color: Tones.of(context).coverCaption,
+                                    height: 1.15,
+                                    tracking: -.32,
                                   ),
                                 ),
-                            ],
-                          ),
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (collapse < 1 &&
-                                MediaQuery.textScalerOf(context).scale(1) <
+                                if (MediaQuery.textScalerOf(context).scale(1) <
                                     1.35)
-                              ClipRect(
-                                child: Align(
-                                  alignment: AlignmentDirectional.centerEnd,
-                                  widthFactor: 1 - collapse,
-                                  child: Opacity(
-                                    opacity: (1 - 2 * collapse).clamp(0, 1),
-                                    child: Padding(
-                                      padding: const EdgeInsetsDirectional.only(
-                                        end: 8,
+                                  Flexible(
+                                    child: text(
+                                      description,
+                                      14,
+                                      lines: 1,
+                                      height: 1.16,
+                                      color: GlassSurface.quiet(
+                                        context,
+                                        Tones.of(context).coverCaption,
                                       ),
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          maxWidth: 64,
-                                        ),
-                                        child: text(
-                                          mode,
-                                          14,
-                                          lines: 1,
-                                          weight: FontWeight.w600,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (collapse < 1 &&
+                                  MediaQuery.textScalerOf(context).scale(1) <
+                                      1.35)
+                                ClipRect(
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    widthFactor: 1 - collapse,
+                                    child: Opacity(
+                                      opacity: (1 - 2 * collapse).clamp(0, 1),
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsetsDirectional.only(
+                                              end: 8,
+                                            ),
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 64,
+                                          ),
+                                          child: text(
+                                            mode,
+                                            14,
+                                            lines: 1,
+                                            weight: FontWeight.w600,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
+                              WpGlyph(
+                                Icons.keyboard_arrow_up,
+                                color: Tones.of(context).ink,
+                                size: 24,
                               ),
-                            WpGlyph(
-                              Icons.keyboard_arrow_up,
-                              color: Tones.of(context).ink,
-                              size: 24,
-                            ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  grow: false,
-                ),
-              ),
-              if (extra != null && collapse < 1)
-                IgnorePointer(
-                  ignoring: collapse > 0,
-                  child: ClipRect(
-                    child: Align(
-                      widthFactor: 1 - collapse,
-                      child: NavigationAsk(extra, book: book),
-                    ),
+                    grow: false,
                   ),
                 ),
-            ],
+                if (extra != null && collapse < 1)
+                  IgnorePointer(
+                    ignoring: collapse > 0,
+                    child: ClipRect(
+                      child: Align(
+                        widthFactor: 1 - collapse,
+                        child: NavigationAsk(extra, book: book),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

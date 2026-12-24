@@ -13,7 +13,7 @@ import 'package:wordperch_playground/studio/library.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
 
 const _screen = Size(402, 874);
-const _dock = 152.0, _header = 123.0, _margin = 16.0;
+const _dock = 139.0, _header = 123.0, _margin = 16.0;
 
 bool _paints(Widget widget) => switch (widget) {
   ColoredBox(:final color) => color.a > 0,
@@ -177,7 +177,7 @@ void main() {
           await back();
           await back();
           await visit('Notebook', find.text('Notebook'));
-          await visit('Search', find.text('Search'));
+          await visit('Search', find.bySemanticsLabel('Search'));
           await tester.tap(find.text('Chats').hitTestable().first);
           await settle();
           await visit('All chats', find.bySemanticsLabel('All chats'));

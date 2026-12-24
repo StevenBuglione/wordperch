@@ -1,6 +1,59 @@
+import 'dart:async';
+
+import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'tokens.dart';
+
+export 'tokens.dart' show UiSpring;
 
 const curve = Curves.easeOutCubic;
 Duration motion(BuildContext c, int ms) => MediaQuery.disableAnimationsOf(c)
     ? Duration.zero
     : Duration(milliseconds: ms);
+
+const crossfade = Duration(milliseconds: 160);
+
+class SpringCurve extends Curve {
+  SpringCurve(SpringDescription feel) : _way = SpringSimulation(feel, 0, 1, 0);
+  final SpringSimulation _way;
+
+  static final grow = SpringCurve(UiSpring.grow);
+  static final shrink = SpringCurve(UiSpring.shrink);
+  static final sheet = SpringCurve(UiSpring.sheet);
+
+  late final Duration time = _settles();
+
+  Duration _settles() {
+    var frame = 1;
+    while (frame < 240 &&
+        ((_way.x(frame / 120) - 1).abs() > .001 ||
+            _way.dx(frame / 120).abs() > .03)) {
+      frame++;
+    }
+    return Duration(microseconds: frame * 1000000 ~/ 120);
+  }
+
+  @override
+  double transformInternal(double t) =>
+      _way.x(t * time.inMicroseconds / Duration.microsecondsPerSecond);
+}
+
+extension SpringTo on AnimationController {
+  void spring(
+    double to,
+    SpringDescription feel, {
+    required bool still,
+    double? speed,
+  }) {
+    if (still) {
+      value = to;
+      return;
+    }
+    unawaited(
+      animateWith(
+        SpringSimulation(feel, value, to, speed ?? velocity, snapToEnd: true),
+      ),
+    );
+  }
+}
