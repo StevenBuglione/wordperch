@@ -14,7 +14,7 @@ class PageCurl extends SnapshotPainter {
   static final paper = ShaderSource(
     'shaders/curl.frag',
     canvas: true,
-    rehearse: _drawOnce,
+    rehearse: (program) async => [() => _drawOnce(program)],
   );
 
   final Listenable motion;
