@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/domain/server_updates.dart';
 
 import 'support/phone_tour.dart';
@@ -61,7 +60,10 @@ void main() {
       'install': 'other',
     });
     expect((update.managed, update.automatic), (false, null));
-    expect((update.whatsNew, update.back, update.change), (<String>[], null, null));
+    expect(
+      (update.whatsNew, update.back, update.change),
+      (<String>[], null, null),
+    );
   });
 
   test('a version that failed stops being news once a later one is out', () {
@@ -71,7 +73,7 @@ void main() {
   });
 
   test('a server that stays away is not waited for without a word', () {
-    final start = DateTime(2026, 1, 1);
+    final start = DateTime(2026);
     final absence = Absence()..missed(start);
     expect(absence.tooLong(start.add(const Duration(minutes: 9))), isFalse);
     absence.missed(start.add(const Duration(minutes: 5)));
@@ -125,7 +127,10 @@ void main() {
   ) async {
     await _on(tester, FakeUpdates(updateFailed), (tour) async {
       expect(find.text('WordPerch 0.2.0 didn’t work'), findsOneWidget);
-      expect(find.textContaining('went back to 0.1.0 by itself'), findsOneWidget);
+      expect(
+        find.textContaining('went back to 0.1.0 by itself'),
+        findsOneWidget,
+      );
       expect(find.textContaining('didn’t answer'), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
       expect(find.text('Update now'), findsNothing);
@@ -196,7 +201,10 @@ void main() {
       );
     await _on(tester, server, (tour) async {
       await tour.steps(['Update now', 'Update']);
-      expect(find.textContaining('There’s another version now'), findsOneWidget);
+      expect(
+        find.textContaining('There’s another version now'),
+        findsOneWidget,
+      );
       expect(find.text('Update now'), findsOneWidget);
     });
   });
@@ -220,7 +228,10 @@ void main() {
             expect(tester.takeException(), isNull);
             if (_pictures == null) return;
             await tour.loadPictures();
-            final name = page.name.toLowerCase().replaceAll(',', '').replaceAll(' ', '-');
+            final name = page.name
+                .toLowerCase()
+                .replaceAll(',', '')
+                .replaceAll(' ', '-');
             await tour.photograph('$_pictures/$name-${look.name}.png');
           },
           screen: const Size(402, 874),

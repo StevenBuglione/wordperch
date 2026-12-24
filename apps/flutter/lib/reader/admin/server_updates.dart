@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/server_updates.dart';
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/fresh.dart';
 import '../settings/phone_rows.dart';
@@ -257,8 +258,7 @@ class _ServerUpdatesState extends State<ServerUpdates>
         on,
         _busy
             ? null
-            : (on) =>
-                  _send(Operation.chooseAutomaticUpdates, {'on': on}),
+            : (on) => _send(Operation.chooseAutomaticUpdates, {'on': on}),
       ),
     ], footer: w.updatesAutomaticNote);
   }

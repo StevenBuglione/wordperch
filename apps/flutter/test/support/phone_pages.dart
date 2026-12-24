@@ -44,8 +44,8 @@ import 'backup_pages.dart';
 import 'lock.dart';
 import 'music.dart';
 import 'phone_tour.dart';
-import 'update_pages.dart';
 import 'plugin_pages.dart';
+import 'update_pages.dart';
 
 class PhonePage {
   const PhonePage(

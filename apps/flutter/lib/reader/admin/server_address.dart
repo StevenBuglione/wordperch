@@ -259,7 +259,7 @@ class _SecureAddressState extends State<SecureAddress>
     ];
   }
 
-  List<Widget> _trouble(ServerAddress found, AddressProblem problem) {
+  List<Widget> _trouble(ServerAddress found, ServerFault problem) {
     final w = context.words;
     return [
       PhoneGroup([

@@ -20,7 +20,7 @@ String addressRefusal(ReaderStrings w, Object failure) =>
     (failure is ApiFailure ? addressFault(w, failure.code) : null) ??
     humanError(failure);
 
-bool asksForSignIn(AddressProblem problem) =>
+bool asksForSignIn(ServerFault problem) =>
     {'tailscale_sign_in_ended', 'tailscale_removed'}.contains(problem.code);
 
 ({String title, String note}) addressStep(
