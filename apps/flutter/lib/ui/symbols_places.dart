@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'symbol_pen.dart';
+import 'symbols_reading.dart' show notebook;
 
 const _house = <Corner>[
   (12, 2.9, 1.8),
@@ -63,9 +64,8 @@ void drawChatsFilled(SymbolPen pen) => pen
   ..trace(_nearBubble, ink: SymbolInk.solid);
 
 void drawNotebookFilled(SymbolPen pen) => pen
-  ..box(4.8, 3.2, 19.2, 20.8, 3, ink: SymbolInk.solid)
-  ..add(decodeVector(['M8.8 1.5V22.5']), ink: SymbolInk.gap, weight: .8)
-  ..add(decodeVector(['M12.6 8H15.8M12.6 11.8H15.8']), ink: SymbolInk.gap);
+  ..shape(notebook, ink: SymbolInk.solid)
+  ..add(decodeVector(['M8.9 1.5V22.5']), ink: SymbolInk.gap, weight: .9);
 
 void drawSettings(SymbolPen pen) => pen
   ..shape(_gear)
@@ -161,7 +161,7 @@ void drawMailOpen(SymbolPen pen) => pen
   ..trace('M3.4 9.6L10.4 14.4Q12 15.4 13.6 14.4L20.6 9.6');
 
 void drawGlobe(SymbolPen pen) => pen
-  ..ring(12, 12, 8.8)
+  ..ring(12, 12, 8.3)
   ..trace('M12 3.2C14.6 5.5 15.9 8.6 15.9 12S14.6 18.5 12 20.8')
   ..trace('M12 3.2C9.4 5.5 8.1 8.6 8.1 12S9.4 18.5 12 20.8')
   ..line(3.2, 12, 20.8, 12);
