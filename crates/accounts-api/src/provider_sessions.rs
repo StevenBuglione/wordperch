@@ -10,7 +10,7 @@ pub struct Due {
     pub sealed: Vec<u8>,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct SignIn<'a> {
     pub id: &'a str,
     pub identity: &'a Identity,
@@ -18,6 +18,12 @@ pub struct SignIn<'a> {
     pub principal: &'a str,
     pub token: &'a str,
     pub sealed: Option<&'a [u8]>,
+}
+
+impl std::fmt::Debug for SignIn<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SignIn").finish_non_exhaustive()
+    }
 }
 
 pub trait ProviderSessions<D: Db> {

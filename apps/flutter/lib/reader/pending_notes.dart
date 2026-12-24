@@ -78,7 +78,7 @@ class PendingNotes extends StatelessWidget {
             ),
           if (queue.waiting.isNotEmpty)
             ListTile(
-              leading: const Icon(Icons.cloud_upload_outlined),
+              leading: const WpGlyph(Icons.cloud_upload_outlined),
               title: Text(context.words.settingsWaitingToSend),
               subtitle: Text(waiting),
               trailing: TextButton(

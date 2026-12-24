@@ -136,7 +136,7 @@ class _SpokenWordsState extends State<SpokenWords> {
                                 : .42,
                             child: Padding(
                               padding: EdgeInsets.only(top: i == 0 ? 30 : 20),
-                              child: SettlingText(line, style: look.spoken(35)),
+                              child: SettlingText(line, style: look.said(30)),
                             ),
                           ),
                         if (thinking != null)
@@ -225,7 +225,7 @@ class RunningCaption extends StatelessWidget {
         child: Text(
           lines.isEmpty ? '' : lines.last,
           maxLines: 3,
-          style: look.spoken(20),
+          style: look.said(18),
         ),
       ),
     );

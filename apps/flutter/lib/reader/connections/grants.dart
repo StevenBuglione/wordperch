@@ -194,7 +194,7 @@ class _ActiveGrant extends StatelessWidget {
           ),
       ListTile(
         title: Text('Revoke ${kind.field}'),
-        trailing: const Icon(Icons.link_off),
+        trailing: const WpGlyph(Icons.link_off),
         onTap: () async {
           if (await confirmChange(
             context,
