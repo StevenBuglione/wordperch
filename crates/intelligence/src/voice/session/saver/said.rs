@@ -182,6 +182,8 @@ fn citation(picture: &Value) -> Option<Part> {
         label: format!("Chapter {chapter}"),
         chapter: Some(chapter),
         quote: picture["quote"].as_str().map(str::to_owned),
+        before: None,
+        after: None,
         href: place["href"].as_str().map(str::to_owned),
         start: number(&place["start"]),
         end: number(&place["end"]),

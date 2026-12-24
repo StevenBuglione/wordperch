@@ -22,7 +22,7 @@ class _Page implements PageOpening {
   Future<void> get gone => left.future;
 
   @override
-  bool tries(String step) => true;
+  bool plain = false;
 
   @override
   void warmed(String step, int milliseconds) => steps.add(step);
@@ -50,13 +50,13 @@ Widget _curtain(_Page page, Widget child, {bool signIn = false}) =>
       ),
     );
 
-Widget _warming(_Page page, List<WarmStep> steps, {bool home = true}) =>
+Widget _warming(_Page page, List<WarmStep> steps, {bool library = true}) =>
     Directionality(
       textDirection: TextDirection.ltr,
       child: QuietWarmUp(
         page,
         steps: steps,
-        child: Arrived(home: home, child: const Text('Home')),
+        child: Arrived(library: library, child: const Text('Home')),
       ),
     );
 
@@ -108,14 +108,17 @@ void main() {
   ) async {
     final page = _Page();
     await tester.pumpWidget(
-      _warming(page, const [WarmStep('one', _blank), WarmStep('two', _blank)]),
+      _warming(page, const [
+        WarmStep.draw('one', _blank),
+        WarmStep.draw('two', _blank),
+      ]),
     );
     await _pass(tester, 3000);
     expect(page.steps, isEmpty, reason: 'the opening is still there');
     page.left.complete();
     await _pass(tester, 700);
     expect(page.steps, isEmpty);
-    await _pass(tester, 300);
+    await _pass(tester, 150);
     expect(page.steps, ['one'], reason: 'one step at a time');
     await _pass(tester, 500);
     expect(page.steps, ['one', 'two']);
@@ -127,7 +130,7 @@ void main() {
   ) async {
     final page = _Page()..left.complete();
     await tester.pumpWidget(
-      _warming(page, const [WarmStep('one', _blank, frames: 400)]),
+      _warming(page, const [WarmStep.draw('one', _blank, frames: 400)]),
     );
     await _pass(tester, 850);
     expect(find.text('sample'), findsOneWidget);
@@ -145,13 +148,12 @@ void main() {
     final page = _Page()..left.complete();
     await tester.pumpWidget(
       _warming(page, [
-        const WarmStep('broken', _broken),
-        WarmStep(
+        const WarmStep.draw('broken', _broken),
+        WarmStep.run(
           'endless',
-          _blank,
-          prepare: () => Future<void>.delayed(const Duration(minutes: 1)),
+          () => Future.delayed(const Duration(minutes: 1), () => true),
         ),
-        const WarmStep('last', _blank),
+        const WarmStep.draw('last', _blank),
       ]),
     );
     await _pass(tester, 2500);
@@ -161,10 +163,36 @@ void main() {
     expect(find.text('sample'), findsNothing);
   });
 
-  testWidgets('nothing is warmed before Home is there', (tester) async {
+  testWidgets('a step done in pieces goes on until nothing is left', (
+    tester,
+  ) async {
+    final page = _Page()..left.complete();
+    var left = 4;
+    await tester.pumpWidget(
+      _warming(page, [WarmStep.run('pieces', () async => --left == 0)]),
+    );
+    await _pass(tester, 850);
+    expect(left, 3, reason: 'one piece at a time');
+    await _pass(tester, 1500);
+    expect(left, 0);
+    expect(page.steps, hasLength(4));
+  });
+
+  testWidgets('nothing is warmed without the graphics chip', (tester) async {
+    final page = _Page()
+      ..plain = true
+      ..left.complete();
+    await tester.pumpWidget(
+      _warming(page, const [WarmStep.draw('one', _blank)]),
+    );
+    await _pass(tester, 3000);
+    expect(page.steps, isEmpty);
+  });
+
+  testWidgets('nothing is warmed before the library is there', (tester) async {
     final page = _Page()..left.complete();
     await tester.pumpWidget(
-      _warming(page, const [WarmStep('one', _blank)], home: false),
+      _warming(page, const [WarmStep.draw('one', _blank)], library: false),
     );
     await _pass(tester, 5000);
     expect(page.steps, isEmpty);

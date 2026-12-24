@@ -175,7 +175,10 @@
       const root = document.getElementById('opening'), part = name => root.querySelector(name);
       const stage = part('.stage'), left = part('.left'), right = part('.right'), bird = part('.bird'), canvas = part('canvas'), line = part('.line');
       const stored = name => { try { return localStorage.getItem('wordperch.' + name); } catch (_) { return null; } };
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches || stored('a11y.motion') === 'on';
+      // After a graphics problem the app draws without the graphics chip. The opening leaves it all the time there is.
+      let plain = false;
+      try { plain = sessionStorage.getItem('wordperch.compatible') === '1'; } catch (_) { /* The app decides alone. */ }
+      const still = plain || matchMedia('(prefers-reduced-motion: reduce)').matches || stored('a11y.motion') === 'on';
       const paper = document.documentElement.classList.contains('paper'), rayShare = paper ? .63 : 1, began = performance.timeOrigin + performance.now();
       const END = 1.5, CALM = 3.4, waits = 1, SHORT = .6;
       let off = waits;
@@ -190,9 +193,6 @@
       };
       const quick = past.ready < 1;
       const stuck = !quick && past.still > .1 && (past.without || 0) < 8;
-      // After a graphics problem the app draws without the graphics chip, and so does its opening.
-      let plain = false;
-      try { plain = sessionStorage.getItem('wordperch.compatible') === '1'; } catch (_) { /* The app decides alone. */ }
       let away = document.hidden;
       addEventListener('visibilitychange', () => { away = true; }, { once: true });
       const { min, max, exp, cos, sin, ceil, random } = Math;
@@ -316,7 +316,7 @@
         };
         part('.light').animate([{ opacity: 1 }, { opacity: .84 }, { opacity: 1 }], { duration: 4800, iterations: Infinity });
         try {
-          if (names.length && !quick && !stuck && !plain && canvas.transferControlToOffscreen && new OffscreenCanvas(1, 1).getContext) {
+          if (names.length && !quick && !stuck && canvas.transferControlToOffscreen && new OffscreenCanvas(1, 1).getContext) {
             played = choose();
             const ground = getComputedStyle(root).backgroundColor.match(/[\d.]+/g).slice(0, 3).map(v => v / 255);
             worker = new Worker('opening/' + played + '.js');
@@ -380,6 +380,8 @@
         clock: () => still ? CALM : max(0, CALM + elapsed() - ending()),
         // The app says at its start that it will end the opening itself.
         held: false,
+        // Drawn without the graphics chip, where every moving picture takes time from the reader.
+        plain,
         hold() { this.held = true; },
         warmed(step, ms) { steps.push([step, ms]); },
         // Lets the page through at once, wherever the scene is, and the reader can be used from the first moment.
@@ -391,7 +393,7 @@
           clearTimeout(slow);
           window.fetch = fetched;
           if (!away) remember({ ready: elapsed(), without: played ? 0 : (past.without || 0) + 1 });
-          const fade = still ? 120 : 200, left = still || !whole ? 0 : max(0, ending() - elapsed());
+          const fade = still ? 80 : 120, left = still || !whole ? 0 : max(0, ending() - elapsed());
           hurry(whole ? .3 : fade / 1000);
           return new Promise(settled => {
             const end = () => {

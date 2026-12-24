@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../motion.dart';
 import '../typography.dart';
+import '../wp_glyph.dart';
 
 class BookTint {
   const BookTint({
@@ -393,7 +394,7 @@ class Pill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 5,
         children: [
-          if (icon != null) Icon(icon, size: 13, color: tone),
+          if (icon != null) WpGlyph(icon, size: 13, color: tone),
           Text(
             label,
             style: type(

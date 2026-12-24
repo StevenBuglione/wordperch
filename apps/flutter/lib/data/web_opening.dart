@@ -4,6 +4,7 @@ import 'dart:js_interop_unsafe';
 import 'page_opening.dart';
 
 extension type _Opening(JSObject _) implements JSObject {
+  external bool get plain;
   external double clock();
   external void hold();
   external void warmed(String step, int milliseconds);
@@ -21,10 +22,7 @@ class WebOpening implements PageOpening {
   };
 
   @override
-  bool tries(String step) => switch (globalContext['wpWarm']) {
-    final JSString only => only.toDart.split(',').contains(step),
-    _ => true,
-  };
+  bool get plain => _page.plain;
 
   @override
   double get clock => _page.clock();

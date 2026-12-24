@@ -153,6 +153,8 @@ fn parts() -> Vec<Part> {
         label: "Chapter 2".into(),
         chapter: full.then_some(2),
         quote: full.then(|| "the key".into()),
+        before: None,
+        after: None,
         href: full.then(|| "/read/b1#c2".into()),
         start: full.then_some(10),
         end: full.then_some(20),

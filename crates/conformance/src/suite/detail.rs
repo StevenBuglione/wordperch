@@ -164,6 +164,16 @@ fn pages(cx: &Context<'_>) -> anyhow::Result<()> {
         "the prepared book's sections: {}",
         mine.json()?
     );
+    ensure!(
+        mine.json()?.at("contents").is_null()
+            && mine
+                .json()?
+                .at("sections")
+                .as_array()
+                .is_some_and(|sections| sections.iter().all(|s| s.at("title").is_null())),
+        "a book without a table of contents gets no names: {}",
+        mine.json()?
+    );
     let tv = reader_tv(cx)?;
     let shown = cx
         .client

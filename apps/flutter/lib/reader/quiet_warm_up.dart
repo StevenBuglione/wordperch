@@ -22,7 +22,7 @@ class QuietWarmUp extends StatefulWidget {
 
   static const firstRest = Duration(milliseconds: 800);
   static const afterTouch = Duration(seconds: 3);
-  static const between = Duration(milliseconds: 250);
+  static const between = Duration(milliseconds: 120);
   static const stepLimit = Duration(milliseconds: 250);
 
   @override
@@ -31,13 +31,12 @@ class QuietWarmUp extends StatefulWidget {
 
 class _QuietWarmUpState extends State<QuietWarmUp> {
   late final List<WarmStep> _left = [
-    for (final step in widget.steps)
-      if (widget.opening.tries(step.name)) step,
+    if (!widget.opening.plain) ...widget.steps,
   ];
   Widget? _sample;
   Timer? _rest;
   int _turn = 0;
-  bool _home = false;
+  bool _begun = false;
 
   @override
   void initState() {
@@ -71,8 +70,8 @@ class _QuietWarmUpState extends State<QuietWarmUp> {
   }
 
   bool _arrived(PageArrived page) {
-    if (page.home && !_home) {
-      _home = true;
+    if (page.library && !_begun) {
+      _begun = true;
       unawaited(widget.opening.gone.then((_) => _after(QuietWarmUp.firstRest)));
     }
     return false;
@@ -85,26 +84,29 @@ class _QuietWarmUpState extends State<QuietWarmUp> {
     if (_moving) return _after(QuietWarmUp.between);
     final step = _left.first, turn = ++_turn;
     final spent = Stopwatch()..start();
+    var done = true;
     try {
-      await _draw(step, turn).timeout(QuietWarmUp.stepLimit);
+      done = await _draw(step, turn).timeout(QuietWarmUp.stepLimit);
     } on Object catch (error) {
       debugPrint('Getting ${step.name} ready was skipped. $error');
     }
     if (!mounted || turn != _turn) return;
     _turn++;
-    _left.remove(step);
+    if (done) _left.remove(step);
     widget.opening.warmed(step.name, spent.elapsedMilliseconds);
     setState(() => _sample = null);
     _after(QuietWarmUp.between);
   }
 
-  Future<void> _draw(WarmStep step, int turn) async {
-    await step.prepare?.call();
+  Future<bool> _draw(WarmStep step, int turn) async {
+    final sample = step.sample;
+    if (sample == null) return step.ready!();
     for (var frame = 1; frame <= step.frames; frame++) {
-      if (!mounted || turn != _turn) return;
-      setState(() => _sample = step.draw(context, frame / step.frames));
+      if (!mounted || turn != _turn) return false;
+      setState(() => _sample = sample(context, frame / step.frames));
       await WidgetsBinding.instance.endOfFrame;
     }
+    return true;
   }
 
   @override

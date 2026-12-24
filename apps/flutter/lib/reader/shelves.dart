@@ -66,7 +66,7 @@ class DiscoveryView extends StatelessWidget {
           StyleScope.of(context)?.settings.rememberHome(
             const HomeShape(book: false, catchUp: false, shelves: 0),
           );
-          return Arrived(home: true, child: HomeStatus(session, home: home));
+          return Arrived(library: true, child: HomeStatus(session, home: home));
         }
         final style = StyleScope.of(context);
         if (portrait && style != null) {
@@ -81,7 +81,7 @@ class DiscoveryView extends StatelessWidget {
           );
         }
         return Arrived(
-          home: true,
+          library: true,
           child: ReachTop(
             heading: d.mobile && !d.short ? const PhoneHomeTitle() : null,
             (context, status) => RefreshIndicator(

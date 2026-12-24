@@ -19,7 +19,9 @@ import '../domain/device_report.dart' show screenName;
 import '../kit.dart';
 import '../ui/clear_top.dart';
 import '../ui/clock_ink.dart';
+import '../ui/glass_ink.dart';
 import '../ui/ground.dart';
+import '../ui/keyboard_drag.dart';
 import '../ui/page_edge.dart';
 import '../ui/shades.dart';
 import 'access_page.dart';
@@ -126,7 +128,12 @@ class _ReaderApplication extends State<ReaderApplication>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.style?.addListener(_restyle);
-    if (widget.opening case final opening?) perch.meet(() => opening.clock);
+    if (widget.opening case final opening?) {
+      dropInk.led = true;
+      perch
+        ..plain = opening.plain
+        ..meet(() => opening.clock);
+    }
     start = _restore();
   }
 
@@ -339,7 +346,7 @@ class _ReaderApplication extends State<ReaderApplication>
                       ClockTap(
                         child: DevelopmentMark(
                           widget.api,
-                          child: _curtained(child!),
+                          child: _curtained(KeyboardDrag(child!)),
                         ),
                       ),
                     ),
@@ -383,13 +390,12 @@ class _ReaderApplication extends State<ReaderApplication>
   }
 
   Widget _arriving(_Start s, WidgetBuilder page) {
-    final toHome =
-        link.key == 'home' &&
-        s.offline == null &&
+    final library =
         (s.reader?.libraryAvailable ?? false) &&
         (widget.style?.settings.welcomed ?? true);
+    final toHome = library && link.key == 'home' && s.offline == null;
     final shown = Builder(builder: page);
-    return toHome ? shown : Arrived(child: shown);
+    return toHome ? shown : Arrived(library: library, child: shown);
   }
 
   Widget _screen(double safeBottom, EdgeInsets? phoneInsets) {

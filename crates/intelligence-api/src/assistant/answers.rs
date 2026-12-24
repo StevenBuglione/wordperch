@@ -132,6 +132,8 @@ fn unmarked(line: &str) -> String {
 struct Cited<'a> {
     chapter: i32,
     quote: &'a str,
+    before: Option<&'a str>,
+    after: Option<&'a str>,
     href: &'a str,
     start: i32,
     end: i32,
@@ -142,6 +144,8 @@ fn citation(label: String, at: Cited<'_>, n: Option<i32>) -> Part {
         label,
         chapter: Some(at.chapter),
         quote: Some(at.quote.to_owned()),
+        before: at.before.map(str::to_owned),
+        after: at.after.map(str::to_owned),
         href: Some(at.href.to_owned()),
         start: Some(at.start),
         end: Some(at.end),
@@ -185,6 +189,8 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
                 Cited {
                     chapter: m.chapter,
                     quote: &m.quote,
+                    before: m.before.as_deref(),
+                    after: m.after.as_deref(),
                     href: &m.href,
                     start: m.start,
                     end: m.end,
@@ -220,6 +226,8 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
             Cited {
                 chapter: m.chapter,
                 quote: &m.quote,
+                before: None,
+                after: None,
                 href: &m.href,
                 start: m.start,
                 end: m.end,
@@ -321,6 +329,8 @@ pub fn word_parts(word: &WordLookup) -> Answer {
             Cited {
                 chapter: m.chapter,
                 quote: &m.quote,
+                before: None,
+                after: None,
                 href: &m.href,
                 start: m.start,
                 end: m.end,

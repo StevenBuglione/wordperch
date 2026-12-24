@@ -1,13 +1,13 @@
 import 'package:flutter/widgets.dart';
 
 class PageArrived extends Notification {
-  const PageArrived({required this.home});
-  final bool home;
+  const PageArrived({required this.library});
+  final bool library;
 }
 
 class Arrived extends StatefulWidget {
-  const Arrived({required this.child, this.home = false, super.key});
-  final bool home;
+  const Arrived({required this.child, this.library = false, super.key});
+  final bool library;
   final Widget child;
 
   @override
@@ -19,7 +19,7 @@ class _ArrivedState extends State<Arrived> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) PageArrived(home: widget.home).dispatch(context);
+      if (mounted) PageArrived(library: widget.library).dispatch(context);
     });
   }
 

@@ -143,7 +143,7 @@ class _DeviceControlsState extends State<DeviceControls> {
                   title: Text(
                     'Account ${c.slot + 1}${busy ? "" : " · Switch or add"}',
                   ),
-                  trailing: const Icon(Icons.unfold_more),
+                  trailing: const WpGlyph(Icons.unfold_more),
                   onTap: busy ? null : switchAccount,
                 ),
               ),
