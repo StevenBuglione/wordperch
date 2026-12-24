@@ -16,7 +16,6 @@ import '../reader/chat/phone_passage.dart';
 import '../reader/collection_page.dart';
 import '../reader/composer/hub.dart';
 import '../reader/composer/turns.dart';
-import '../reader/focus/appearance_controls.dart';
 import '../reader/focus/pace_ruler.dart';
 import '../reader/focus/pace_scale.dart';
 import '../reader/focus/remote_key.dart';
@@ -41,7 +40,6 @@ import '../reader/tv_page.dart';
 import '../reader/voice/phone_talk.dart';
 import '../ui/editor/manuscript_view.dart';
 import '../ui/phone_composer.dart';
-import '../ui/reader_slider.dart';
 import 'appearance_review.dart';
 import 'book_review.dart';
 import 'catalog.dart';
@@ -190,11 +188,6 @@ class Driver {
       if (w is RemoteKey && w.target == PlayerTarget.speed) found['@speed'] = e;
       if (w is ResumeStrip) found['@nowReading'] = e;
       if (w is FocusSpeed) found['@speed'] = e;
-      if (w is ReaderSlider &&
-          e.findAncestorWidgetOfExactType<FocusDialRow>()?.label ==
-              'Horizontal position') {
-        found['@pivot'] = e;
-      }
       if (w is PaceRuler) found['@ruler'] = e;
       if (w is PaceScale) found['@paceScale'] = e;
       if (w is FocusStage) {
@@ -218,7 +211,12 @@ class Driver {
   }
 
   Future<void> _tap(String label) async {
-    if (const {'Display', 'X-Ray', 'Talk'}.contains(label)) {
+    if (const {
+      'Display',
+      'Themes & Settings',
+      'X-Ray',
+      'Talk',
+    }.contains(label)) {
       final hidden = !controls.containsKey(label);
       if (hidden &&
           preset(display()).mobile &&
@@ -493,14 +491,14 @@ class Driver {
       'person': 'X-Ray',
       'talk': 'Talk',
       'chapters': 'Contents',
-      'display': 'Display',
+      'display': preset(display()).mobile ? 'Themes & Settings' : 'Display',
       'xray': 'X-Ray',
     }[scene];
     if (target == null) return;
     await _wait('@page');
     await Future<void>.delayed(const Duration(milliseconds: 520));
     if (_panelTours && scene == 'display') {
-      await perform('Display', 'Page layout');
+      await perform('Themes & Settings', 'Customize');
       return;
     }
     await perform('@center', 'Reading mode');
@@ -533,29 +531,6 @@ class Driver {
         if (at < 0) throw StateError('Open Focus with the phone sample');
         _recording?.begin();
         stage.r.seek(at);
-      case '@movePivot' || '@resetPivot':
-        final slider = await _wait('@pivot');
-        await Scrollable.ensureVisible(
-          slider,
-          alignment: .5,
-          duration: const Duration(milliseconds: 230),
-          curve: Curves.easeOut,
-        );
-        await WidgetsBinding.instance.endOfFrame;
-        if (!slider.mounted) throw StateError('The position slider moved');
-        final dial = slider.findAncestorWidgetOfExactType<FocusDialRow>()!.dial;
-        final control = slider.widget as ReaderSlider;
-        final box = slider.findRenderObject()! as RenderBox;
-        final side = control.padding!.horizontal / 2;
-        final unit = (box.size.width - 2 * side) / (dial.max - dial.min);
-        Offset at(double value) => box.localToGlobal(
-          Offset(side + (value - dial.min) * unit, box.size.height / 2),
-        );
-        if (action == '@movePivot') {
-          await drag(at(control.value), 8 * unit, horizontal: true);
-        } else {
-          await _tapPoint(at(dial.initial.toDouble()));
-        }
       case '@paceUp' || '@paceDown' when preset(display()).mobile:
         final box = (await _wait('@speed')).findRenderObject()! as RenderBox;
         await drag(
@@ -1136,7 +1111,7 @@ class Driver {
         await perform(action, expected);
       case 'appearance':
         if (parts.last == 'dismiss') {
-          await perform('Close', 'Display');
+          await perform('Close', '@page');
         } else {
           final step = appearanceReview.singleWhere((s) => s.$1 == parts.last);
           await perform(step.$3, step.$4);
@@ -1188,13 +1163,12 @@ class Driver {
       if (lift != null) 'lift': lift?.progress,
       if (route is ReaderRoute<Object?>) 'touchPull': route.displacement,
       'speed': stage?.r.look.speedIndex,
-      if (c['@pivot']?.widget case ReaderSlider(:final value)) 'pivot': value,
       if (stage != null && preset(display()).mobile) ...{
         'wpm': stage.r.wpm,
         'word': stage.r.word,
       },
       if (page != null) ...{
-        'pageTone': page.reader.look.get('theme') ?? 'night',
+        'pageTone': page.reader.look.theme.name,
         'pageSerif': page.reader.look.serif,
         'pageSpacing': page.reader.look.spacing,
       },

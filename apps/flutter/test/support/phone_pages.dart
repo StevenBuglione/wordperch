@@ -460,12 +460,16 @@ final phonePages = <PhonePage>[
     ['reader', 'test'],
     then: ['Reading mode', 'Contents'],
   ),
-  _link('Page display', ['reader', 'test'], then: ['More', 'Display']),
+  _link(
+    'Themes & Settings',
+    ['reader', 'test'],
+    then: ['More', 'Themes & Settings'],
+  ),
   _link('X-Ray', ['reader', 'test'], then: ['More', 'X-Ray']),
   _link(
-    'Page layout',
+    'Customize',
     ['reader', 'test'],
-    then: ['More', 'Display', 'Page layout'],
+    then: ['More', 'Themes & Settings', 'Customize'],
   ),
   _link('Listening', ['reader', 'test'], then: ['Reading mode', 'Listen']),
   _link(
