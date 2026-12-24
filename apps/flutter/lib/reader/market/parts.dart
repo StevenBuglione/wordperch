@@ -204,7 +204,7 @@ class MarketRow extends StatelessWidget {
           ? null
           : label != null
           ? MarketCapsule(label, open, about: item.name_)
-          : summary
+          : summary && !item.isMissing
           ? ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 112),
               child: text(
