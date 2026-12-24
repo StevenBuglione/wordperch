@@ -40,6 +40,9 @@ class GlassShape {
       );
 }
 
+typedef Rehearsal =
+    Future<List<AsyncCallback>> Function(ui.FragmentProgram program);
+
 class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
   ShaderSource(
     this.asset, {
@@ -47,11 +50,14 @@ class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
     this.canvas = false,
     this.rehearse,
   }) : super(null);
-  final Future<void> Function(ui.FragmentProgram program)? rehearse;
+  final Rehearsal? rehearse;
   final String asset;
   final bool strips, canvas;
-  Future<void>? _loading, _rehearsing;
-  bool _asked = false;
+  final _steps = <AsyncCallback>[];
+  Future<void>? _loading, _opening, _stepping;
+  bool _asked = false, led = false;
+
+  int get left => _steps.length;
 
   bool get supported =>
       canvas ||
@@ -64,26 +70,45 @@ class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
     unawaited(_prepareQuietly());
   }
 
-  Future<void> makeReady() => _rehearsing ??= _rehearse();
+  Future<int> makeReady({Duration? within}) async {
+    final since = Stopwatch()..start();
+    await _open();
+    while (left > 0 && (within == null || since.elapsed < within)) {
+      await _step();
+    }
+    return left;
+  }
 
   Future<void> _prepareQuietly() async {
     await _load();
-    if (kIsWeb && rehearse != null) {
-      await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
-      await SchedulerBinding.instance.scheduleTask(() {}, Priority.idle);
+    if (!kIsWeb || rehearse == null) {
+      await makeReady();
+      return;
     }
-    await makeReady();
+    await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+    await _open();
+    while (left > 0 && !led) {
+      await SchedulerBinding.instance.scheduleTask(() {}, Priority.idle);
+      if (left > 0 && !led) await _step();
+    }
   }
+
+  Future<void> _step() => _stepping ??= _attempt(_steps.first).whenComplete(() {
+    _steps.removeAt(0);
+    _stepping = null;
+  });
 
   Future<void> _load() => _loading ??= _attempt(
     () async => value = await ui.FragmentProgram.fromAsset(asset),
   );
 
-  Future<void> _rehearse() async {
+  Future<void> _open() => _opening ??= _gather();
+
+  Future<void> _gather() async {
     if (!supported) return;
     await _load();
     if ((value, rehearse) case (final program?, final rehearse?)) {
-      await _attempt(() => rehearse(program));
+      await _attempt(() async => _steps.addAll(await rehearse(program)));
     }
   }
 
