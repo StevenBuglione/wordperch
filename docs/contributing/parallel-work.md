@@ -113,7 +113,7 @@ A Mac is the only machine that can build the iPhone and iPad app, so give it the
 
 List this computer in the inventory with `local = true`, and `tools/dev/remote run here -- COMMAND` queues jobs on it like on any builder. Each job runs in a copy of the worktree under `dir`, so put that on a disk with plenty of room. `slots`, `job_cpus` and `job_memory` keep the rest of the machine free, and the jobs give way to your own programs whenever the processor is busy.
 
-The jobs run in Bubblewrap without your session, Podman, Docker or the folders you list in `hide`. That matters if you also read with WordPerch here: a server started by a test removes its user's WordPerch containers, and without the sandbox that includes your own server's. Work that needs containers or `systemd-run` goes to another builder.
+The jobs run in Bubblewrap without your session, Podman, Docker or the folders you list in `hide`. That matters if you also read with WordPerch here: a server started by a test removes its user's WordPerch containers, and without the sandbox that includes your own server's. Work that needs containers or `systemd-run` goes to another builder. Their `/tmp` is a folder under `dir` too, so a job can't read files you left in the real one.
 
 Anything you start without `remote` has none of this. Limit a test you don't trust yet yourself:
 

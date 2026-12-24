@@ -102,6 +102,11 @@ def apart(m, command):
         folder = Path(folder).expanduser()
         if folder.is_dir():
             box += ["--tmpfs", str(folder)]
+    if m.get("dir"):
+        # Temporary files go to the disk with room, under the short name that socket paths in tests need.
+        base = Path(m["dir"]).expanduser()
+        (base / "tmp").mkdir(parents=True, exist_ok=True)
+        box += ["--bind", str(base / "tmp"), "/tmp", "--unsetenv", "TMPDIR", "--bind", str(base), str(base)]
     return shlex.join([*box, "bash", "-c", command])
 
 
