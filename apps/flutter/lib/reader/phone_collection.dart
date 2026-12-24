@@ -317,6 +317,7 @@ class _Jackets extends StatelessWidget {
                   others[i],
                   height * (i < 2 ? .88 : .74),
                   lifted: true,
+                  cut: CoverCut.whole,
                 ),
               ),
             ),
@@ -328,7 +329,13 @@ class _Jackets extends StatelessWidget {
             CoverLift(
               linkedJacket(
                 context,
-                BookCover(session, focus, height, lifted: true),
+                BookCover(
+                  session,
+                  focus,
+                  height,
+                  lifted: true,
+                  cut: CoverCut.whole,
+                ),
               ),
             ),
           ),

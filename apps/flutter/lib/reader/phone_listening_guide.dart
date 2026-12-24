@@ -298,7 +298,13 @@ class _GuideTransport extends StatelessWidget {
                 child: SizedBox(
                   height: art,
                   child: FittedBox(
-                    child: BookCover(session, book, full, lifted: true),
+                    child: BookCover(
+                      session,
+                      book,
+                      full,
+                      lifted: true,
+                      cut: CoverCut.whole,
+                    ),
                   ),
                 ),
               ),

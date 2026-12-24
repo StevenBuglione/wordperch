@@ -48,6 +48,9 @@ class CoverFaces {
     const CoverFace(missing: true),
   );
 
+  static double? shapeOf(LibrarySession session, CatalogBook book) =>
+      CoverFaces.of(session).watch(CoverRef.of(book)).value?.shape;
+
   bool knows(CoverRef book) => _known.containsKey(book.id);
 
   ValueListenable<CoverFace?> watch(CoverRef book) {
