@@ -170,9 +170,14 @@ pub(super) async fn step<S: Services>(api: &Arc<Api<S>>, sources: Vec<Asked>, qu
             return Ok(NOTHING_TO_ASK);
         }
         let (draws, asking) = (api.prepare.helper.is_some(), sources.clone());
-        let opened = api.people.opened.newest_first();
+        let (opened, languages) = (api.people.opened.newest_first(), api.people.opened.languages());
         queue.writers = api
-            .db(move |store| store.read(|db| Ok(due::<S>(db, draws, &asking, &opened)?)))
+            .db(move |store| {
+                if !languages.is_empty() {
+                    store.write(|tx| Ok::<_, Error>(S::Sources::read_in(tx, &languages, now())?))?;
+                }
+                store.read(|db| Ok(due::<S>(db, draws, &asking, &opened)?))
+            })
             .await?;
         queue.filled = Some(Instant::now());
     }

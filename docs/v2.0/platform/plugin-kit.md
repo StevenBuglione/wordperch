@@ -96,6 +96,7 @@ the answers and says where each came from. So a source is usually a few function
 | `reads` | The kinds of identifier the source can look up. There is no fixed list. Use a common name where one exists (`isbn`, `doi`, `wikidata`, `viaf`, `openlibrary-author`, `openlibrary-work`), otherwise one of your own. A kind is lower-case words joined by dashes. |
 | `finds` | The source can search by name or title. |
 | `supplies` | The fields it fills. For people: `biography`, `portrait`, `years`, `sortName`, `identifiers`, `facts`. For books: `title`, `subtitle`, `authors`, `series`, `description`, `published`, `firstPublished`, `language`, `publisher`, `pages`, `subjects`, `covers`, `identifiers`, `facts`. The admin sees this list, and the server drops a field that isn't on it. |
+| `languages` | For people, the languages a biography can be in, such as `["en", "es"]`. Leave it out if the source has one text for each person. List every language's host in `permissions` too. |
 | `perMinute`, `perDay` | The source's own limits. The server spreads requests evenly and stops for the day at `perDay`. |
 | `key` | Leave it out if the source needs none. The owner enters the key in the plugin's settings. The server puts it in the `header` (after `before`) or the `query` field, on requests to `host` only. The plugin never sees it: `settings::get` gives `None` for it. |
 
@@ -130,8 +131,9 @@ impl Plugin for HelloFacts {
 impl Facts for HelloFacts {
     fn begin(&self, question: &Question) -> Step {
         match question {
-            Question::ReadPerson(author) => {
-                Request::get(format!("https://catalogue.example.org/authors/{}", encoded(&author.value))).note("author")
+            Question::ReadPerson(asked) => {
+                let id = encoded(&asked.identifier.value);
+                Request::get(format!("https://catalogue.example.org/authors/{id}")).note("author")
             }
             Question::FindPeople(_) | Question::ReadBook(_) | Question::FindBooks(_) => Step::Nothing,
         }
@@ -158,7 +160,8 @@ take at most eight requests.
 
 | Question | Holds | Answer with |
 |---|---|---|
-| `ReadPerson`, `ReadBook` | One `Identifier { kind, value }`, of a kind in `reads` | The one record with that identifier |
+| `ReadPerson` | A `PersonLookup { identifier, languages, otherwise }`, with an `Identifier { kind, value }` of a kind in `reads` | The one record with that identifier |
+| `ReadBook` | One `Identifier { kind, value }`, of a kind in `reads` | The one record with that identifier |
 | `FindPeople(PersonQuery)` | `names`, the usual one first, and `works`: books by this person, each a `KnownWork` with `title` and `identifiers` | Up to ten candidates |
 | `FindBooks(BookQuery)` | `title`, `authors`, and `language`, `published` and `series` if known | Up to ten candidates |
 
@@ -207,11 +210,11 @@ fn person() -> Person {
     person.identifiers = vec![Identifier::new("hello-author", "7"), Identifier::new("wikidata", "Q36322")];
     person.born = Some("1775-12-16".to_owned());                  // years
     person.died = Some("1817-07-18".to_owned());                  // years
-    person.biography = Some(CreditedText {
+    person.biographies = vec![CreditedText {
         text: "English novelist.".to_owned(),
         language: Some("en".to_owned()),                          // a BCP 47 code
         credit: credit(page, "CC BY-SA 4.0"),
-    });
+    }];
     person.portrait = Some(Picture {
         address: "https://catalogue.example.org/portraits/7.jpg".to_owned(),
         width: Some(600),
@@ -265,6 +268,9 @@ fn book() -> Book {
   tell two people of the same name apart.
 - Dates are text, as precise as the source has them: `1775-12-16`, `1775-12` or `1775`.
 - Text may contain markup. The server removes it, and links too, and shortens long text.
+- `languages` in a `PersonLookup` are those a biography is still wanted in, the most wanted first. Add one text to
+  `biographies` for each that the source has. If it lacks one, also add the language in `otherwise`, when that is
+  given. The list is empty for a source whose manifest has no `languages`: give the one text it has.
 - `Credit` says where a biography, description or picture is from and on what terms. Copy `licence` from the source's
   data, such as `CC BY-SA 4.0`, and never guess it. **A picture without a licence that allows reuse isn't shown.**
 - A `Picture` is an address. The server fetches it, so its host needs a `network:` permission. If that is the
@@ -290,7 +296,7 @@ fn host() -> TestHost<HelloFacts> {
 }
 
 fn question() -> Question {
-    Question::ReadPerson(Identifier::new("hello-author", "7"))
+    Question::ReadPerson(Identifier::new("hello-author", "7").into())
 }
 
 wordperch_plugin::facts_contract!(host, question);

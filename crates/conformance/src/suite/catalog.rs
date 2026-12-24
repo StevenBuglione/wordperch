@@ -233,6 +233,17 @@ fn groups(cx: &Context<'_>) -> anyhow::Result<()> {
         for id in ["13", "18", "11"] {
             cx.client.get(who, &format!("{base}/authors/{id}"))?.expect(200)?;
         }
+        let english = cx.client.get(who, &format!("{base}/authors/13"))?.expect(200)?;
+        for language in ["es", "es-MX", "xx", "", "%00"] {
+            let page = cx
+                .client
+                .get(who, &format!("{base}/authors/13?language={language}"))?
+                .expect(200)?;
+            ensure!(
+                page.json()? == english.json()?,
+                "an author without a biography is the same in {language:?}"
+            );
+        }
         for (path, code) in [
             ("series/999", "series_not_found"),
             ("series/1", "series_not_found"),

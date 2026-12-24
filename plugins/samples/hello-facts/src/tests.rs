@@ -49,7 +49,7 @@ fn question() -> Question {
 }
 
 fn author() -> Question {
-    Question::ReadPerson(Identifier::new("hello-author", "7"))
+    Question::ReadPerson(Identifier::new("hello-author", "7").into())
 }
 
 wordperch_plugin::facts_contract!(host, question, author);

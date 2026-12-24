@@ -10,8 +10,8 @@ use wordperch_store::Sqlite;
 
 impl People<Sqlite> for crate::Library {
     #[inline]
-    fn details(db: &Connection, person: Person<'_>) -> Result<Details> {
-        super::details(db, person)
+    fn details(db: &Connection, person: Person<'_>, language: &str) -> Result<Details> {
+        super::details(db, person, language)
     }
 
     #[inline]

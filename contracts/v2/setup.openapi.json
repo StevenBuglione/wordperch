@@ -4426,7 +4426,13 @@
       "get": {
         "operationId": "displayAuthorDetail",
         "parameters": [
-          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}}
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the reader uses the app in, such as es. A source's biography is given in it when there is one, otherwise in English. A language the app isn't written in counts as English.",
+            "schema": {"type": "string"}
+          }
         ],
         "responses": {
           "200": {
@@ -9847,7 +9853,13 @@
       "get": {
         "operationId": "readerAuthorDetail",
         "parameters": [
-          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}}
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the reader uses the app in, such as es. A source's biography is given in it when there is one, otherwise in English. A language the app isn't written in counts as English.",
+            "schema": {"type": "string"}
+          }
         ],
         "responses": {
           "200": {

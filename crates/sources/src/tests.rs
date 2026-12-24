@@ -1,12 +1,14 @@
 use rusqlite::Connection;
 use wordperch_sources_api::records::{
-    Credit, CreditedText, Fact, FactValue, Identifier, KnownWork, PersonRecord, PictureLink, Question,
+    Credit, CreditedText, Fact, FactValue, Identifier, KnownWork, PersonLookup, PersonRecord, PictureLink, Question,
 };
 use wordperch_sources_api::source::{About, Answer, Introduction};
 use wordperch_sources_api::{Ask, Fetched, Installed, Sources as _, Subject, Writer};
 use wordperch_store::migrations;
 
 use crate::Sources;
+
+mod languages;
 
 const NOW: i64 = 1_800_000_000;
 const DAY: i64 = 24 * 60 * 60;
@@ -31,6 +33,7 @@ fn source(id: &str, reads: &[&str], finds: bool) -> Introduction {
             reads: reads.iter().map(|kind| (*kind).to_owned()).collect(),
             finds,
             supplies: Vec::new(),
+            languages: Vec::new(),
         }),
         ..Introduction::default()
     }
@@ -48,6 +51,14 @@ fn identifier(kind: &str, value: &str) -> Identifier {
         kind: kind.to_owned(),
         value: value.to_owned(),
     }
+}
+
+fn read(kind: &str, value: &str, languages: &[&str], otherwise: Option<&str>) -> Question {
+    Question::ReadPerson(PersonLookup {
+        identifier: identifier(kind, value),
+        languages: languages.iter().map(|one| (*one).to_owned()).collect(),
+        otherwise: otherwise.map(str::to_owned),
+    })
 }
 
 fn work() -> KnownWork {
@@ -80,11 +91,11 @@ fn person(id: &str, name: &str, identifiers: &[(&str, &str)]) -> PersonRecord {
 
 fn told(id: &str, licence: &str) -> PersonRecord {
     PersonRecord {
-        biography: Some(CreditedText {
+        biographies: vec![CreditedText {
             text: format!("Ann Reed, says {id}."),
             language: None,
             credit: credit(licence),
-        }),
+        }],
         portrait: Some(PictureLink {
             address: format!("https://{id}.test/ann.jpg"),
             width: None,
@@ -159,7 +170,8 @@ impl House {
         let findings = Sources::findings(&self.db, self.writer.who()).unwrap();
         findings
             .into_iter()
-            .filter_map(|one| Some(one.record.biography?.text))
+            .flat_map(|one| one.record.biographies)
+            .map(|one| one.text)
             .collect()
     }
 
@@ -170,10 +182,7 @@ impl House {
         assert!(matches!(question, Question::FindPeople(_)));
         let record = person("C1", "Ann Reed", &[("c", "C1"), ("q", "Q1")]);
         let (source, question) = self.asked(NOW, Answer::Found(vec![record]));
-        assert_eq!(
-            (source.as_str(), question),
-            ("catalogue", Question::ReadPerson(identifier("c", "C1")))
-        );
+        assert_eq!((source.as_str(), question), ("catalogue", read("c", "C1", &[], None)));
     }
 
     fn known_to_both(&self) {
@@ -181,7 +190,7 @@ impl House {
         let (source, question) = self.asked(NOW, Answer::Found(vec![told("encyclopedia", "CC BY-SA 4.0")]));
         assert_eq!(
             (source.as_str(), question),
-            ("encyclopedia", Question::ReadPerson(identifier("q", "Q1")))
+            ("encyclopedia", read("q", "Q1", &[], None))
         );
     }
 }

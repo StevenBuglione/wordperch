@@ -1,6 +1,6 @@
 use wordperch_plugin::facts::{
     Book, BookIdentifier, Contributor, Credit, CreditedText, Fact, FactValue, Facts, Identifier, KnownWork, Level,
-    Person, Picture, Question, Reply, Request, SeriesPlace, Step, encoded,
+    Person, PersonLookup, Picture, Question, Reply, Request, SeriesPlace, Step, encoded,
 };
 use wordperch_plugin::{Contributions, Plugin, settings};
 
@@ -31,7 +31,7 @@ fn picture(address: &str) -> Picture {
     }
 }
 
-fn person(address: &str, name: &str) -> Person {
+fn person(address: &str, name: &str, asked: Option<&PersonLookup>) -> Person {
     let key = settings::get("token").map_or_else(|| "no key seen".to_owned(), |key| format!("saw {key}"));
     let mut person = Person::new("P1", name);
     person.identifiers.push(Identifier::new("lab", "P1"));
@@ -41,11 +41,17 @@ fn person(address: &str, name: &str) -> Person {
     });
     person.born = Some("1901-02-03".to_owned());
     person.sort_name = Some("Not listed in the manifest".to_owned());
-    person.biography = Some(CreditedText {
-        text: format!("<p>{name} <b>wrote</b>.</p><script>x</script>{key}"),
-        language: Some("en".to_owned()),
-        credit: credit("CC0"),
-    });
+    let languages = asked.map_or_else(
+        || vec!["en".to_owned()],
+        |asked| asked.languages.iter().chain(&asked.otherwise).cloned().collect(),
+    );
+    for language in languages {
+        person.biographies.push(CreditedText {
+            text: format!("<p>{name} <b>wrote</b>.</p><script>x</script>{key}"),
+            language: Some(language),
+            credit: credit("CC0"),
+        });
+    }
     person.portrait = Some(picture(address));
     person
 }
@@ -89,7 +95,7 @@ fn address() -> String {
 impl Facts for FactsLab {
     fn begin(&self, question: &Question) -> Step {
         let path = match question {
-            Question::ReadPerson(one) => format!("people/{}", encoded(&one.value)),
+            Question::ReadPerson(one) => format!("people/{}", encoded(&one.identifier.value)),
             Question::ReadBook(one) => format!("books/{}", encoded(&one.value)),
             Question::FindPeople(query) => format!("find/people/{}", encoded(&query.names.concat())),
             Question::FindBooks(query) => format!("find/books/{}", encoded(&query.title)),
@@ -105,7 +111,8 @@ impl Facts for FactsLab {
             return Request::get(next).note("next");
         }
         match question {
-            Question::ReadPerson(_) | Question::FindPeople(_) => Step::People(vec![person(&address(), &reply.body)]),
+            Question::ReadPerson(asked) => Step::People(vec![person(&address(), &reply.body, Some(asked))]),
+            Question::FindPeople(_) => Step::People(vec![person(&address(), &reply.body, None)]),
             Question::ReadBook(_) | Question::FindBooks(_) => Step::Books(vec![book(&address(), &reply.body)]),
         }
     }

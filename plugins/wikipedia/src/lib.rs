@@ -4,14 +4,17 @@ mod portrait;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use wordperch_plugin::facts::{
-    Credit, CreditedText, Facts, Identifier, Person, Picture, Question, Reply, Request, Step, encoded,
+    Credit, CreditedText, Facts, Identifier, Person, PersonLookup, Picture, Question, Reply, Request, Step, encoded,
 };
 use wordperch_plugin::{Contributions, Plugin};
 
 pub(crate) const WIKIDATA: &str = "wikidata";
 pub(crate) const OPEN_LIBRARY: &str = "openlibrary-author";
+pub(crate) const LANGUAGES: [&str; 2] = ["en", "es"];
 
 #[derive(Default)]
 struct Wikipedia;
@@ -26,7 +29,7 @@ impl Plugin for Wikipedia {
 enum Note {
     Search,
     Entity,
-    Article(Known),
+    Article(String, Known),
     Portrait(Known),
 }
 
@@ -37,9 +40,9 @@ pub(crate) struct Known {
     born: Option<String>,
     died: Option<String>,
     identifiers: Vec<(String, String)>,
-    article: Option<String>,
+    articles: BTreeMap<String, String>,
     portrait: Option<String>,
-    biography: Option<Text>,
+    biographies: Vec<Text>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -62,14 +65,20 @@ pub(crate) fn unreadable(site: &str) -> Step {
     Step::Failed(format!("{site}'s answer could not be read."))
 }
 
-fn after_the_entity(known: Known) -> Step {
-    match &known.article {
-        Some(title) => ask(article::address(title), &Note::Article(known)),
-        None => after_the_article(known),
-    }
+fn article_to_read(known: &mut Known, asked: &PersonLookup) -> Option<(String, String)> {
+    let wanted = asked.languages.iter().find_map(|one| known.articles.remove_entry(one));
+    wanted.or_else(|| {
+        let has = |language: &String| known.biographies.iter().any(|text| text.language == *language);
+        let lacking = !asked.languages.iter().all(has);
+        let otherwise = asked.otherwise.as_ref().filter(|_| lacking)?;
+        known.articles.remove_entry(otherwise)
+    })
 }
 
-fn after_the_article(known: Known) -> Step {
+fn go_on(mut known: Known, asked: &PersonLookup) -> Step {
+    if let Some((language, title)) = article_to_read(&mut known, asked) {
+        return ask(article::address(&language, &title), &Note::Article(language, known));
+    }
     match &known.portrait {
         Some(file) => ask(portrait::address(file), &Note::Portrait(known)),
         None => Step::People(vec![person(known, None)]),
@@ -77,7 +86,7 @@ fn after_the_article(known: Known) -> Step {
 }
 
 fn person(known: Known, portrait: Option<Picture>) -> Person {
-    let link = known.biography.as_ref().map(|text| text.link.clone());
+    let link = known.biographies.first().map(|text| text.link.clone());
     let link = link.unwrap_or_else(|| format!("https://www.wikidata.org/wiki/{}", known.id));
     let mut names = known.names.into_iter();
     let mut person = Person::new(known.id, names.next().unwrap_or_default());
@@ -90,7 +99,13 @@ fn person(known: Known, portrait: Option<Picture>) -> Person {
         .into_iter()
         .map(|(kind, value)| Identifier::new(&kind, value))
         .collect();
-    person.biography = known.biography.map(|text| CreditedText {
+    person.biographies = known.biographies.into_iter().map(credited).collect();
+    person.portrait = portrait;
+    person
+}
+
+fn credited(text: Text) -> CreditedText {
+    CreditedText {
         text: text.body,
         language: Some(text.language),
         credit: Credit {
@@ -99,9 +114,7 @@ fn person(known: Known, portrait: Option<Picture>) -> Person {
             licence_link: text.licence_link,
             creator: Some("Wikipedia contributors".to_owned()),
         },
-    });
-    person.portrait = portrait;
-    person
+    }
 }
 
 impl Facts for Wikipedia {
@@ -109,6 +122,7 @@ impl Facts for Wikipedia {
         let Question::ReadPerson(asked) = question else {
             return Step::Nothing;
         };
+        let asked = &asked.identifier;
         match asked.kind.as_str() {
             WIKIDATA if entity::numbered(&asked.value, 'Q') => ask(entity::address(&asked.value), &Note::Entity),
             OPEN_LIBRARY if asked.value.bytes().all(|b| b.is_ascii_alphanumeric()) => {
@@ -118,10 +132,13 @@ impl Facts for Wikipedia {
         }
     }
 
-    fn next(&self, _question: &Question, note: &str, reply: &Reply) -> Step {
+    fn next(&self, question: &Question, note: &str, reply: &Reply) -> Step {
         if let Some(step) = reply.refusal() {
             return step;
         }
+        let Question::ReadPerson(asked) = question else {
+            return Step::Nothing;
+        };
         match serde_json::from_str(note) {
             Ok(Note::Search) => match entity::only(&reply.body) {
                 Ok(Some(id)) => ask(entity::address(&id), &Note::Entity),
@@ -129,14 +146,14 @@ impl Facts for Wikipedia {
                 Err(step) => step,
             },
             Ok(Note::Entity) => match entity::read(&reply.body) {
-                Ok(Some(known)) => after_the_entity(known),
+                Ok(Some(known)) => go_on(known, asked),
                 Ok(None) => Step::Nothing,
                 Err(step) => step,
             },
-            Ok(Note::Article(mut known)) => match article::read(&reply.body) {
+            Ok(Note::Article(language, mut known)) => match article::read(&language, &reply.body) {
                 Ok(text) => {
-                    known.biography = text;
-                    after_the_article(known)
+                    known.biographies.extend(text);
+                    go_on(known, asked)
                 }
                 Err(step) => step,
             },
