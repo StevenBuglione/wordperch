@@ -3175,6 +3175,22 @@
     "en": "1 change to your notes",
     "es": "1 cambio en tus notas"
   },
+  "lockUnsentPages": {
+    "en": "%1$d notebook pages",
+    "es": "%1$d páginas del cuaderno"
+  },
+  "lockUnsentPage": {
+    "en": "1 notebook page",
+    "es": "1 página del cuaderno"
+  },
+  "lockUnsentChats": {
+    "en": "%1$d chat messages you were writing",
+    "es": "%1$d mensajes de chat que estabas escribiendo"
+  },
+  "lockUnsentChat": {
+    "en": "1 chat message you were writing",
+    "es": "1 mensaje de chat que estabas escribiendo"
+  },
   "lockUnsentCards": {
     "en": "%1$d card reviews",
     "es": "%1$d repasos de tarjetas"
