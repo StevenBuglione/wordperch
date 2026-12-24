@@ -5,6 +5,7 @@ use wordperch_plugin::{Access, Contributions, Plugin, Request, Response, Router,
 
 const LIMIT: usize = 1024 * 1024;
 const LOOKS: &str = "looks";
+const CROWD: usize = 64;
 #[cfg(test)]
 const REFUSED: &str = concat!(
     r#"["An entry's order is limited to 4000 characters.","#,
@@ -52,13 +53,14 @@ fn opened(folder: &str, path: &str, stamp: Option<&str>, offset: u64) -> Result<
 fn crowd(folder: &str, path: &str) -> Result<usize, FolderFailure> {
     let stamp = folders::stat(folder, path)?.stamp;
     let mut held = Vec::new();
-    loop {
+    while held.len() < CROWD {
         match folders::open(folder, path, &stamp, 0) {
             Ok(file) => held.push(file),
-            Err(FolderFailure::Refused(_)) => return Ok(held.len()),
+            Err(FolderFailure::Refused(_)) => break,
             Err(failure) => return Err(failure),
         }
     }
+    Ok(held.len())
 }
 
 fn entry(id: &str, order: &str, words: &str) -> Entry {
@@ -214,7 +216,7 @@ mod tests {
     use wordperch_plugin::test_host::{TestFolder, TestHost};
     use wordperch_plugin::{Caller, Method};
 
-    use super::FolderLab;
+    use super::{FolderFailure, FolderLab, folders};
 
     fn host() -> TestHost<FolderLab> {
         let folder = TestFolder::new("f", "Lab").with_file("a/b.txt", "1", b"words");
@@ -244,5 +246,22 @@ mod tests {
         assert_eq!(body(&host, "open?folder=f&path=a/b.txt&stamp=0"), r#""changed""#);
         assert_eq!(body(&host, "open?folder=g&path=a/b.txt"), r#""not found""#);
         assert_eq!(body(&host, "crowd?folder=f&path=a/b.txt"), r#"{"Ok":8}"#);
+        assert_eq!(body(&host, "crowd?folder=f&path=a/b.txt"), r#"{"Ok":8}"#);
+    }
+
+    #[test]
+    fn a_closed_file_or_walk_frees_its_place() {
+        host().run(None, || {
+            let open = || folders::open("f", "a/b.txt", "1", 0);
+            let walk = || folders::walk("f", &["txt"]);
+            let walking = walk().unwrap();
+            let mut files: Vec<_> = (1..8).map(|_| open().unwrap()).collect();
+            assert!(matches!(open(), Err(FolderFailure::Refused(_))));
+            drop(walking);
+            files.push(open().unwrap());
+            assert!(matches!(walk(), Err(FolderFailure::Refused(_))));
+            files.pop();
+            assert!(walk().is_ok());
+        });
     }
 }

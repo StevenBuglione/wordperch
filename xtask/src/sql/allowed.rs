@@ -167,16 +167,6 @@ pub(crate) const BUILT: &[Allowed] = &[
         "a closure given each note table's name",
     ),
     allow(
-        "crates/music/src/index.rs",
-        "listed",
-        "one of three fixed lists, from its start or after the item the last page ended on",
-    ),
-    allow(
-        "crates/music/src/index.rs",
-        "searched",
-        "a fixed query with one test per word, up to eight, and every word bound",
-    ),
-    allow(
         "crates/reading/src/account.rs",
         "count",
         "a helper given whole statements: its callers' literals are checked where they are written",

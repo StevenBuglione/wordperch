@@ -11,10 +11,10 @@ use super::files::{self, Trouble, Walk};
 use crate::bindings::folders::wordperch::plugin::folders as wit;
 use crate::imports::State;
 use crate::manifest::FOLDERS;
+use crate::manifest::declared::MOST_FILES_OPEN;
 
 const PAGE: usize = 1_000;
 const PART: usize = 64 << 10;
-const MOST_OPEN: usize = 8;
 const MOST_ENDINGS: usize = 40;
 
 #[derive(Debug, Clone)]
@@ -79,11 +79,11 @@ impl State {
     }
 
     fn room(&self) -> Result<(), wit::FolderFailure> {
-        if self.open < MOST_OPEN {
+        if self.open < MOST_FILES_OPEN {
             return Ok(());
         }
         Err(wit::FolderFailure::Refused(format!(
-            "A plugin has at most {MOST_OPEN} files and folders open at once."
+            "A plugin has at most {MOST_FILES_OPEN} files and folders open at once."
         )))
     }
 }
