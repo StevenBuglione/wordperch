@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/bookmarks.dart';
 import '../data/catalog.dart';
 import '../data/diagnostics/reports.dart';
+import '../data/notes.dart';
 import '../data/reading_settings.dart';
 import '../data/voice_agents.dart';
 import '../domain/focus_turn.dart';
@@ -934,13 +935,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                       pageMeetsEdges(context) &&
                       (controls || MediaQuery.accessibleNavigationOf(context)),
                   go: load,
-                  contents: () => chapters(
-                    context,
-                    r,
-                    places,
-                    load,
-                    offline: widget.session.offline,
-                  ),
+                  contents: () => _contents(r),
                   close: () => setState(() => carried = false),
                 ),
               if (reader == null && saved == null) cancelOpening(context),
@@ -978,7 +973,25 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     load,
     offline: widget.session.offline,
     bookmarks: saved,
+    acts: (
+      about: widget.about == null
+          ? null
+          : () => close(destination: widget.about),
+      write: widget.session.api.isDisplay ? null : _write,
+    ),
   );
+
+  Future<bool> _write(BuildContext context, Annotation original) async =>
+      await showWriting(
+        context,
+        AnnotationEditor(
+          widget.session.notes,
+          forms: reader!.noteForms,
+          topics: reader!.noteTopics,
+          original: original,
+        ),
+      ) ==
+      true;
 
   void _find(ReadingSession r) {
     hide();
@@ -1203,14 +1216,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             reveal: reveal,
             hide: hide,
             contents: showContents,
-            bookmarks: () => chapters(
-              context,
-              r,
-              places,
-              load,
-              offline: widget.session.offline,
-              bookmarks: true,
-            ),
+            bookmarks: () => _contents(r, saved: true),
             ask: canAsk ? ask : null,
             about: widget.about == null
                 ? null

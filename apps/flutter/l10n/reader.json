@@ -5794,5 +5794,13 @@
   "readerJustify": {
     "en": "Justify",
     "es": "Justificar"
+  },
+  "readerContentsBookmarksHint": {
+    "en": "Tap the bookmark at the top to keep a page.",
+    "es": "Toca el marcador de arriba para guardar una página."
+  },
+  "readerContentsHighlightsHint": {
+    "en": "Hold a passage while you read to highlight it.",
+    "es": "Mantén pulsado un pasaje mientras lees para resaltarlo."
   }
 }
