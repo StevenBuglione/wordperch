@@ -70,7 +70,13 @@ pub fn for_book(db: &Connection, principal: &str, book: &str) -> rusqlite::Resul
     .collect()
 }
 
-pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<()> {
+pub fn delete(db: &Connection, principal: &str, id: &str, expected: Option<i32>) -> Result<()> {
+    if let Some(expected) = expected {
+        let (note, _) = one(db, principal, id)?.ok_or(Error::Failure("note_not_found"))?;
+        if note.revision != expected {
+            return Err(Error::Failure("note_changed"));
+        }
+    }
     let gone = db.execute("DELETE FROM reader_note WHERE id=? AND principal_id=?", [id, principal])?;
     for (table, column) in [
         ("reader_note_revision", "note_id"),

@@ -2461,8 +2461,8 @@ final class ApiCalls {
     return _decode(() => ReaderNote.fromJson(_json(reply) as Json));
   }
 
-  Future<void> readerDeleteNote({required String note, String? reader}) async {
-    await api.call(Operation.readerDeleteNote, path: {'note': note}, reader: reader);
+  Future<void> readerDeleteNote({required String note, int? expectedRevision, String? reader}) async {
+    await api.call(Operation.readerDeleteNote, path: {'note': note}, query: {'expectedRevision': ?expectedRevision?.toString()}, reader: reader);
   }
 
   Future<List<NoteSearchHit>> getNotesSearch({String? q, String? reader}) async {

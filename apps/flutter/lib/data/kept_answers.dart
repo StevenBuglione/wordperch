@@ -60,7 +60,17 @@ class KeptAnswers extends ChangeNotifier {
       _hold(book, id, note);
       return false;
     }
-    await notes.submit({'kind': 'delete', 'id': id});
+    try {
+      await notes.submit({
+        'kind': 'delete',
+        'id': id,
+        'expectedRevision': note.revision,
+      });
+    } on ApiFailure catch (e) {
+      if (e.code != 'note_changed') rethrow;
+      if (await _stored(book, id) case final changed?) _hold(book, id, changed);
+      return false;
+    }
     notes.queue?.forget(id);
     return true;
   }
