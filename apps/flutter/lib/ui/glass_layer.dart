@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 
 import '../domain/glass_tone.dart';
+import 'backdrop_strip.dart';
 import 'glass_look.dart';
 import 'glass_mood.dart';
 
@@ -31,12 +32,17 @@ class GlassShape {
 }
 
 class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
-  ShaderSource(this.asset) : super(null);
+  ShaderSource(this.asset, {this.strips = false}) : super(null);
   final String asset;
+  final bool strips;
   bool _asked = false;
 
   void prepare() {
-    if (_asked || !ui.ImageFilter.isShaderFilterSupported) return;
+    if (_asked) return;
+    if (!ui.ImageFilter.isShaderFilterSupported &&
+        !(strips && StripLayer.used)) {
+      return;
+    }
     _asked = true;
     unawaited(_load());
   }
@@ -52,7 +58,7 @@ class ShaderSource extends ValueNotifier<ui.FragmentProgram?> {
 
 abstract final class GlassBend {
   static const most = 5;
-  static final ready = ShaderSource('shaders/glass.frag');
+  static final ready = ShaderSource('shaders/glass.frag', strips: true);
   static void prepare() => ready.prepare();
 }
 
@@ -72,7 +78,7 @@ class ScreenPlace {
       (MatrixUtils.transformPoint(_screen, point) - _corner) / scale;
 }
 
-abstract class BackdropShaderLayer extends ContainerLayer {
+abstract class BackdropShaderLayer extends StripLayer {
   BackdropShaderLayer(this.program) {
     append(_filter);
   }
@@ -83,6 +89,7 @@ abstract class BackdropShaderLayer extends ContainerLayer {
   BackdropKey? backdrop;
 
   Rect? get window => null;
+  List<Object?> get described;
   void write(ui.FragmentShader shader, ScreenPlace screen);
 
   @override
@@ -133,6 +140,7 @@ abstract class BackdropShaderLayer extends ContainerLayer {
     final values = screen.storage;
     final scale = math.sqrt(values[0] * values[0] + values[1] * values[1]);
     if (scale <= 0 || !scale.isFinite) return;
+    if (StripLayer.used) return _addStrip(builder, screen, scale);
     write(_shader, ScreenPlace(screen, corner, scale));
     _filter
       ..backdropKey = backdrop
@@ -144,6 +152,39 @@ abstract class BackdropShaderLayer extends ContainerLayer {
     if (cut != null) builder.pushClipRect(cut);
     addChildrenToScene(builder);
     if (cut != null) builder.pop();
+  }
+
+  void _addStrip(ui.SceneBuilder builder, Matrix4 screen, double scale) {
+    final above = <ContainerLayer>[];
+    for (var at = parent; at != null; at = at.parent) {
+      above.insert(0, at);
+    }
+    final matrix = Matrix4.identity();
+    Rect? seen;
+    for (var i = 0; i < above.length; i++) {
+      if (_window(above[i]) case final cut?) {
+        final box = MatrixUtils.transformRect(matrix, cut);
+        seen = seen?.intersect(box) ?? box;
+      }
+      above[i].applyTransform(
+        i + 1 < above.length ? above[i + 1] : this,
+        matrix,
+      );
+    }
+    if (window case final cut?) {
+      final box = MatrixUtils.transformRect(screen, cut);
+      seen = seen?.intersect(box) ?? box;
+    }
+    if (seen == null) return;
+    addStrip(
+      builder,
+      above: above,
+      screen: screen,
+      area: seen,
+      shader: _shader,
+      described: described,
+      write: (corner) => write(_shader, ScreenPlace(screen, corner, scale)),
+    );
   }
 
   @override
@@ -161,6 +202,9 @@ class BentGlassLayer extends BackdropShaderLayer {
   Offset origin = Offset.zero;
   double melt = 0;
   GlassTouch? touch;
+
+  @override
+  List<Object?> get described => [look, shapes, origin, melt, touch];
 
   static double tapsFor(double blur) =>
       (12 + 8 * blur).clamp(1, 64).roundToDouble();

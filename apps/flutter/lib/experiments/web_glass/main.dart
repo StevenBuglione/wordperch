@@ -6,7 +6,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../ui/glass_capture.dart';
+import '../../ui/backdrop_strip.dart';
+import '../../ui/glass_layer.dart';
 import 'page.dart';
 
 Future<void> main() async {
@@ -21,7 +22,11 @@ Future<void> main() async {
     );
   }
   final covers = await paintCovers(24);
-  if (route == GlassRoute.capture) await CaptureGlass.prepare();
+  if (route != GlassRoute.capture) StripLayer.used = false;
+  GlassBend.prepare();
+  while (StripLayer.used && GlassBend.ready.value == null) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
   runApp(
     Directionality(
       textDirection: TextDirection.ltr,
@@ -60,9 +65,8 @@ Future<void> main() async {
   build.clear();
   raster.clear();
   ends.clear();
-  CaptureGlass.captures = 0;
-  CaptureGlass.capturedPixels = 0;
-  CaptureGlass.spent.reset();
+  StripLayer.taken = 0;
+  StripLayer.pixels = 0;
   final watch = Stopwatch()..start();
   await Future<void>.delayed(Duration(seconds: long));
   final seconds = watch.elapsedMicroseconds / 1e6;
@@ -77,6 +81,6 @@ Future<void> main() async {
 
   final frames = build.length;
   debugPrint(
-    'LAB ${jsonEncode({'route': route.name, 'wasm': kIsWasm, 'frames': frames, 'fps': frames / seconds, 'build50': at(build, .5), 'build95': at(build, .95), 'raster50': at(raster, .5), 'raster95': at(raster, .95), 'gap50': at(gaps, .5), 'gap95': at(gaps, .95), 'gap99': at(gaps, .99), 'capturesPerFrame': frames == 0 ? 0 : CaptureGlass.captures / frames, 'captureMsPerFrame': frames == 0 ? 0 : CaptureGlass.spent.elapsedMicroseconds / 1000 / frames, 'megapixelsPerFrame': frames == 0 ? 0 : CaptureGlass.capturedPixels / 1e6 / frames})}',
+    'LAB ${jsonEncode({'route': route.name, 'wasm': kIsWasm, 'frames': frames, 'fps': frames / seconds, 'build50': at(build, .5), 'build95': at(build, .95), 'raster50': at(raster, .5), 'raster95': at(raster, .95), 'gap50': at(gaps, .5), 'gap95': at(gaps, .95), 'gap99': at(gaps, .99), 'capturesPerFrame': frames == 0 ? 0 : StripLayer.taken / frames, 'captureMsPerFrame': 0, 'megapixelsPerFrame': frames == 0 ? 0 : StripLayer.pixels / 1e6 / frames})}',
   );
 }

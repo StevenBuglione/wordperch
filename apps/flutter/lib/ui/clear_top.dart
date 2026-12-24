@@ -374,6 +374,9 @@ class _SoftLayer extends BackdropShaderLayer {
   Rect? get window => area;
 
   @override
+  List<Object?> get described => [area, until, blur];
+
+  @override
   void write(ui.FragmentShader shader, ScreenPlace screen) {
     shader
       ..setFloat(2, screen.scale)

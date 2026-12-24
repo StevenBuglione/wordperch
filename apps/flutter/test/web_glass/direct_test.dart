@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/experiments/web_glass/page.dart';
-import 'package:wordperch_playground/ui/glass_capture.dart';
+import 'package:wordperch_playground/ui/backdrop_strip.dart';
 import 'package:wordperch_playground/ui/glass_layer.dart';
 
 void main() {
@@ -18,11 +18,12 @@ void main() {
           ..physicalSize = const Size(1206, 2622)
           ..devicePixelRatio = 3;
         addTearDown(tester.view.reset);
+        StripLayer.used = route == GlassRoute.capture;
+        addTearDown(() => StripLayer.used = false);
         final covers = (await tester.runAsync(() async {
           final font = FontLoader('Inter')
             ..addFont(rootBundle.load('assets/inter.ttf'));
           await font.load();
-          await CaptureGlass.prepare();
           GlassBend.ready.value ??= await ui.FragmentProgram.fromAsset(
             'shaders/glass.frag',
           );

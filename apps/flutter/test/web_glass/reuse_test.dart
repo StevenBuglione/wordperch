@@ -3,9 +3,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/ui/glass_capture.dart';
+import 'package:wordperch_playground/ui/backdrop_strip.dart';
 import 'package:wordperch_playground/ui/glass_layer.dart';
 import 'package:wordperch_playground/ui/glass_look.dart';
+import 'package:wordperch_playground/ui/glass_pane.dart';
 
 class _Fill extends CustomPainter {
   _Fill(this.color) : super(repaint: color);
@@ -26,7 +27,7 @@ void main() {
   final key = GlobalKey();
 
   Widget pane(double top) => Positioned.fill(
-    child: CapturedGlassPane(
+    child: GlassPane(
       look: GlassLook.night,
       shapes: (size) => [GlassShape(Rect.fromLTWH(20, top, 260, 60), 30)],
       child: const SizedBox.expand(),
@@ -41,7 +42,13 @@ void main() {
     deep = ValueNotifier(red);
     over = ValueNotifier(red);
     scroll = ScrollController();
-    await tester.runAsync(CaptureGlass.prepare);
+    StripLayer.used = true;
+    addTearDown(() => StripLayer.used = false);
+    await tester.runAsync(() async {
+      GlassBend.ready.value ??= await ui.FragmentProgram.fromAsset(
+        'shaders/glass.frag',
+      );
+    });
     await tester.pumpWidget(
       RepaintBoundary(
         key: key,
@@ -85,7 +92,7 @@ void main() {
       ),
     );
     await tester.pump();
-    CaptureGlass.captures = 0;
+    StripLayer.taken = 0;
   }
 
   Future<Color> middle(WidgetTester tester, double y) async {
@@ -111,17 +118,17 @@ void main() {
       over.value = color;
       await tester.pump();
     }
-    expect(CaptureGlass.captures, 0);
+    expect(StripLayer.taken, 0);
   }, skip: skip);
 
   testWidgets('a change deep in the page reaches both panes', (tester) async {
     await open(tester);
     final before = await middle(tester, 130);
     expect(before.r, greaterThan(before.b));
-    CaptureGlass.captures = 0;
+    StripLayer.taken = 0;
     deep.value = blue;
     await tester.pump();
-    expect(CaptureGlass.captures, 2);
+    expect(StripLayer.taken, 2);
     for (final y in [50.0, 130.0]) {
       final after = await middle(tester, y);
       expect(after.b, greaterThan(after.r));
@@ -132,7 +139,7 @@ void main() {
     await open(tester);
     scroll.jumpTo(200);
     await tester.pump();
-    expect(CaptureGlass.captures, 2);
+    expect(StripLayer.taken, 2);
     for (final y in [50.0, 130.0]) {
       final after = await middle(tester, y);
       expect(after.g, greaterThan(after.r));

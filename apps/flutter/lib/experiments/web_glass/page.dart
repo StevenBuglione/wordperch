@@ -6,13 +6,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../ui/glass_capture.dart';
 import '../../ui/glass_look.dart';
 import '../../ui/glass_pane.dart';
 import 'parts.dart';
-import 'rings.dart';
 
-enum GlassRoute { none, app, capture, rings, parts }
+enum GlassRoute { none, app, capture, parts }
 
 Future<List<ui.Image>> paintCovers(int count) async {
   final covers = <ui.Image>[];
@@ -140,26 +138,16 @@ class _WebGlassPageState extends State<WebGlassPage>
       child: IgnorePointer(
         child: switch (widget.route) {
           GlassRoute.none => child,
-          GlassRoute.app => GlassPane(
+          GlassRoute.app || GlassRoute.capture => GlassPane(
             shapes: shapes,
             look: look,
             apart: true,
-            child: child,
-          ),
-          GlassRoute.capture => CapturedGlassPane(
-            shapes: shapes,
-            look: look,
             child: child,
           ),
           GlassRoute.parts => FallbackParts(
             shapes: shapes,
             look: look,
             parts: widget.parts,
-          ),
-          GlassRoute.rings => RingGlassPane(
-            shapes: shapes,
-            look: look,
-            child: child,
           ),
         },
       ),
