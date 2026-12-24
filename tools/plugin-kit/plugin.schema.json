@@ -1130,7 +1130,7 @@
               }
             }
           },
-          "description": "Voices the reader can pick for a conversation. The picked id replaces $voice."
+          "description": "Voices the reader can pick for a conversation, the program's usual one first. The picked id replaces $voice in conversation.arguments or terminal.files."
         },
         "terminal": {
           "type": "object",
@@ -1417,7 +1417,7 @@
             "files": {
               "type": "object",
               "maxProperties": 8,
-              "description": "JSON settings written before a conversation, added to supply.files, and taken back before anything else runs. $toolsUrl and $toolsToken connect the program to WordPerch's tools.",
+              "description": "JSON settings written before a conversation, added to supply.files, and taken back before anything else runs. $toolsUrl and $toolsToken connect the program to WordPerch's tools. A field whose whole value is $voice gets the picked voice, and is left out when none is picked; that needs apiMinor 4.",
               "additionalProperties": {
                 "type": "object"
               }

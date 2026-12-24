@@ -1960,8 +1960,8 @@
     "es": "Pagas por el tiempo que hables."
   },
   "voiceNeverKept": {
-    "en": "What you both say is saved in your chat. The voice also gets that chat’s earlier messages and what your chats about this book have settled. WordPerch never keeps the audio, and private books are never sent.",
-    "es": "Todo lo que se diga se guarda en tu chat. La voz también recibe los mensajes anteriores de ese chat y lo que ya quedó claro en tus chats sobre este libro. WordPerch nunca guarda el audio y los libros privados nunca se envían."
+    "en": "What you both say is saved in your chat. The voice also gets that chat’s earlier messages. When you talk about a book, it also gets parts of your other chats about that book. WordPerch never keeps the audio, and private books are never sent.",
+    "es": "Todo lo que se diga se guarda en tu chat. La voz también recibe los mensajes anteriores de ese chat. Cuando hablas de un libro, también recibe partes de tus otros chats sobre ese libro. WordPerch nunca guarda el audio y los libros privados nunca se envían."
   },
   "voiceAllow": {
     "en": "Allow and talk",
@@ -5794,5 +5794,33 @@
   "perchWhereOwnerNote": {
     "en": "Open WordPerch in a browser and copy the address at the top. It looks like books.example.com.",
     "es": "Abre WordPerch en un navegador y copia la dirección de arriba. Se parece a books.example.com."
+  },
+  "talkSends": {
+    "en": "When you talk, your voice and passages you’ve read go to %1$s.",
+    "es": "Cuando hablas, tu voz y pasajes que ya leíste se envían a %1$s."
+  },
+  "talkService": {
+    "en": "Voice service",
+    "es": "Servicio de voz"
+  },
+  "talkTurnOnNote": {
+    "en": "Off until you agree",
+    "es": "Desactivada hasta que aceptes"
+  },
+  "talkAlsoTurnOn": {
+    "en": "You can turn on %1$s too",
+    "es": "También puedes activar %1$s"
+  },
+  "talkAnswer": {
+    "en": "Answer",
+    "es": "Responder"
+  },
+  "voicePickSwipeOnly": {
+    "en": "Swipe to the voice you want.",
+    "es": "Desliza hasta la voz que quieras."
+  },
+  "adminOwnerVoiceConfirm": {
+    "en": "Turn on %1$s voice",
+    "es": "Activar la voz de %1$s"
   }
 }

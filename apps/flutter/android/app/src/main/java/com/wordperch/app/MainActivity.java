@@ -26,6 +26,7 @@ public class MainActivity extends FlutterActivity {
     private BiometricsBridge biometrics;
     private DiagnosticsBridge diagnostics;
     private LockBridge lock;
+    private ScreenBridge screen;
     private VoiceBridge voice;
     private AlertBridge alerts;
     private MethodChannel inbox;
@@ -82,6 +83,8 @@ public class MainActivity extends FlutterActivity {
         paragraphs = null;
         if (lock != null) lock.dispose();
         lock = null;
+        if (screen != null) screen.dispose();
+        screen = null;
         if (diagnostics != null) diagnostics.dispose();
         diagnostics = null;
         if (biometrics != null) biometrics.dispose();
@@ -119,6 +122,7 @@ public class MainActivity extends FlutterActivity {
         });
         biometrics = new BiometricsBridge(this, engine.getDartExecutor().getBinaryMessenger());
         lock = new LockBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        screen = new ScreenBridge(this, engine.getDartExecutor().getBinaryMessenger());
         voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());
         paragraphs = new ParagraphBridge(getAssets(), engine.getDartExecutor().getBinaryMessenger());
         speech = new SpeechBridge(this, engine.getDartExecutor().getBinaryMessenger());

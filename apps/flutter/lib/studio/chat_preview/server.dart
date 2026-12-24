@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 
 import '../../data/api.dart';
 import '../../reader/voice/conversation.dart';
+import '../sample_owner_voice.dart';
+import '../sample_speech.dart';
 import 'answers.dart';
 import 'cards.dart';
 import 'chats.dart';
@@ -189,7 +191,7 @@ class ChatPreviewClient extends http.BaseClient {
     'interrupts': interrupts,
     'actions': <String>[],
     'problem': ?problem,
-    if (problem != null) 'account': id,
+    if (provider != null) 'account': id,
   };
 
   final _agents = <Json>[
@@ -197,7 +199,7 @@ class ChatPreviewClient extends http.BaseClient {
       'chatgpt',
       'ChatGPT',
       'OpenAI',
-      'chatgpt',
+      'ChatGPT',
       _speakers([
         ('Marin', 'Warm and unhurried'),
         ('Cedar', 'Low and steady'),
@@ -216,6 +218,9 @@ class ChatPreviewClient extends http.BaseClient {
     ),
   ];
   String speaker = 'chatgpt';
+  final ownerVoice = SampleOwnerVoice();
+
+  void own() => _agents.add(ownerVoice.agent);
 
   void allow({required bool yes}) {
     for (final agent in _agents) {
@@ -234,7 +239,9 @@ class ChatPreviewClient extends http.BaseClient {
       if (!keepsVoices) return _reply({'code': 'unavailable'}, 503);
       final change = jsonDecode(request.body) as Json;
       agent['voice'] = change['voice'] ?? agent['voice'];
-      agent['allowed'] = change['allowed'] ?? agent['allowed'];
+      if (agent['typed'] == true) {
+        agent['allowed'] = change['allowed'] ?? agent['allowed'];
+      }
       if (change['chosen'] == true) speaker = id;
     }
     return _reply({'agents': _agents, 'chosen': speaker});
@@ -429,12 +436,17 @@ class ChatPreviewClient extends http.BaseClient {
         return http.StreamedResponse(Stream.value(bytes), 200);
       }
     }
+    if (path.startsWith('admin/voice/owner/')) {
+      return _reply({
+        'ownerVoices': [ownerVoice.turn(on: true)],
+      });
+    }
     if (path.startsWith('me/voice/agents') && !path.endsWith('/sample')) {
       return _voices(request);
     }
     if (path.endsWith('/sample') && path.startsWith('me/voice/')) {
       samples++;
-      return http.StreamedResponse(Stream.value(List.filled(148000, 0)), 200);
+      return http.StreamedResponse(Stream.value(sampleSpeech), 200);
     }
     if (await stageCover(path) case final cover?) {
       return http.StreamedResponse(Stream.value(cover), 200);

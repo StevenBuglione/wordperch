@@ -5,6 +5,7 @@ import 'package:wordperch_playground/reader/chats/search.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
 import 'package:wordperch_playground/ui/riding_title.dart';
 import 'package:wordperch_playground/ui/title_capsule.dart';
+import 'package:wordperch_playground/ui/tokens.dart';
 import 'package:wordperch_playground/ui/top_row.dart';
 
 import 'support/page_measure.dart';
@@ -16,13 +17,6 @@ final _pages = <String, (String, _Open)>{
   'Home': ('Home', (_) async {}),
   'Library': ('Library', (t) => t.tap('Library')),
   'Notebook': ('Notebook', (t) => t.tap('Notebook')),
-  'Highlights': (
-    'Highlights',
-    (t) async {
-      await t.tap('Notebook');
-      await t.tap('Highlights');
-    },
-  ),
   'Chats': (
     'Chats',
     (t) async {
@@ -70,6 +64,19 @@ void main() {
         expect(tester.getRect(field).top, lessThan(80));
       },
     );
+  });
+
+  testWidgets('Highlights has a small title in the middle beside Back', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      await tour.tap('Notebook');
+      await tour.tap('Highlights');
+      final title = find.text('Highlights').hitTestable();
+      expect(title, findsOneWidget);
+      expect(tester.widget<Text>(title).style?.fontSize, PhoneText.body.size);
+      expect(tester.getCenter(title).dx, closeTo(201, 1));
+    });
   });
 
   for (final width in [402.0, 375.0, 320.0]) {

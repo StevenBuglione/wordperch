@@ -1,8 +1,10 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoPageTransition, CupertinoRouteTransitionMixin;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/ground.dart';
+import '../../ui/reader_sheet.dart';
 
 bool inSettingsSheet(BuildContext context) {
   final route = ModalRoute.of(context);
@@ -22,8 +24,10 @@ Color preferenceBackground(BuildContext context, {bool sheet = false}) {
 Color preferenceSurface(BuildContext context, {bool elevated = false}) {
   final tone = Tones.of(context);
   if (tone == Tones.paper) return Colors.white;
-  if (tone == Tones.phoneDark && (elevated || inSettingsSheet(context))) {
-    return const Color(0xff2c2c2e);
+  if (tone == Tones.phoneDark) {
+    return elevated || inSettingsSheet(context)
+        ? const Color(0xff2c2c2e)
+        : const Color(0xff242427);
   }
   return tone.raised;
 }
@@ -36,27 +40,51 @@ Widget settingsBounds(Widget page) => Padding(
   ),
 );
 
-class SettingsDetail<T> extends CupertinoPageRoute<T> {
+class SettingsDetail<T> extends PageRoute<T>
+    with CupertinoRouteTransitionMixin<T> {
   SettingsDetail({
-    required super.builder,
+    required this.builder,
     required this.reduced,
     this.sheet = true,
     super.settings,
-    super.title,
+    this.title,
   });
 
+  final WidgetBuilder builder;
+  @override
+  final String? title;
   final bool reduced, sheet;
+  bool _overSheet = false;
+
+  @override
+  bool get opaque => !sheet;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Color? get barrierColor => sheet ? null : super.barrierColor;
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      CupertinoPageTransition.delegatedTransition;
+
+  @override
+  void didChangePrevious(Route<dynamic>? previousRoute) {
+    super.didChangePrevious(previousRoute);
+    _overSheet =
+        previousRoute is ModalBottomSheetRoute ||
+        previousRoute is SettingsDetail && previousRoute.sheet;
+  }
+
   @override
   Duration get transitionDuration =>
       reduced ? Duration.zero : const Duration(milliseconds: 320);
 
   @override
   Widget buildContent(BuildContext context) => !sheet
-      ? ToneGround(Tones.of(context).canvas, child: super.buildContent(context))
-      : SafeArea(
-          bottom: false,
-          child: settingsBounds(super.buildContent(context)),
-        );
+      ? ToneGround(Tones.of(context).canvas, child: builder(context))
+      : SafeArea(bottom: false, child: settingsBounds(builder(context)));
 
   @override
   Widget buildTransitions(
@@ -72,11 +100,17 @@ class SettingsDetail<T> extends CupertinoPageRoute<T> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        FadeTransition(
-          opacity: animation,
-          child: const ToneGround(Colors.black),
+        if (!_overSheet)
+          FadeTransition(
+            opacity: animation,
+            child: const ColoredBox(color: sheetBarrier),
+          ),
+        AnimatedBuilder(
+          animation: secondaryAnimation,
+          child: content,
+          builder: (_, page) =>
+              Offstage(offstage: secondaryAnimation.isCompleted, child: page),
         ),
-        content,
       ],
     );
   }

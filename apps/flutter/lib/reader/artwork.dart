@@ -11,6 +11,7 @@ import 'book_route.dart';
 import 'collection_chrome.dart';
 import 'device_style.dart';
 import 'library_session.dart';
+import 'page_glow.dart';
 
 Widget linkedJacket(BuildContext context, BookCover cover, {Key? key}) {
   if (MediaQuery.disableAnimationsOf(context)) return cover;
@@ -441,6 +442,15 @@ class BookLight extends StatelessWidget {
             ? Tones.of(context).navigationCanvas
             : Tones.of(context).canvas,
       ),
+      if (book case final book?
+          when Tones.of(context) == Tones.paper &&
+              displayOf(context).mobile &&
+              !immersive &&
+              dim < .2 &&
+              !AccessScope.opaque(context) &&
+              (StyleScope.of(context)?.settings.chrome.enabled('ambient') ??
+                  true))
+        PageGlow(session, book.id, scroll: detailsScroll),
       if (book != null &&
           Tones.of(context).isDark &&
           (StyleScope.of(context)?.settings.chrome.enabled('ambient') ?? true))

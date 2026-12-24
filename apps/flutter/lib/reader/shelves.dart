@@ -569,8 +569,8 @@ class _ShelfHeading extends StatelessWidget {
           ? 20
           : onPhone(context, 22, 25),
       bold: true,
-      book: editorial,
-      tracking: !editorial && d.readerChrome ? -.6 : 0,
+      book: editorial && !d.mobile,
+      tracking: d.mobile || !editorial && d.readerChrome ? -.6 : 0,
     );
     if (open == null) return heading;
     return Align(

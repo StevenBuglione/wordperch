@@ -3,7 +3,6 @@ import 'dart:ui' show lerpDouble;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../ui/cover_tint.dart';
 import '../../ui/orb_light.dart';
 import '../../ui/wp_glyph.dart';
 import 'motion.dart';
@@ -12,15 +11,37 @@ const cornerOrb = 52.0, cornerReach = 64.0;
 
 double centreOrb(double tall) => (tall * .2014).clamp(84.0, 176.0);
 
+class OrbDot extends StatelessWidget {
+  const OrbDot(this.colors, {required this.size, super.key});
+  final OrbColors colors;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final second = colors.second;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          center: const Alignment(-.3, -.45),
+          radius: .95,
+          colors: [
+            Color.lerp(second, Colors.white, .5)!,
+            second,
+            Color.lerp(second, Colors.black, .4)!,
+          ],
+          stops: const [0, .5, 1],
+        ),
+      ),
+    );
+  }
+}
+
 class LiveOrb extends StatefulWidget {
-  const LiveOrb(
-    this.motion, {
-    required this.tint,
-    required this.size,
-    super.key,
-  });
+  const LiveOrb(this.motion, {required this.size, super.key});
   final LiveMotion motion;
-  final CoverTint tint;
   final double size;
 
   @override
@@ -78,11 +99,7 @@ class _LiveOrbState extends State<LiveOrb> {
               widget.motion,
               light,
               MediaQuery.devicePixelRatioOf(context),
-              (
-                first: orbColor(widget.tint.end, light: .57),
-                second: orbColor(widget.tint.start, light: .48),
-                paper: Tones.of(context) == Tones.paper,
-              ),
+              Tones.of(context) == Tones.paper,
             ),
           ),
         ),
@@ -110,17 +127,19 @@ class _LiveOrbState extends State<LiveOrb> {
 }
 
 class _OrbPainter extends CustomPainter {
-  _OrbPainter(this.motion, this.light, this.ratio, this.tint)
+  _OrbPainter(this.motion, this.light, this.ratio, this.paper)
     : super(repaint: motion);
   final LiveMotion motion;
   final OrbLight? light;
   final double ratio;
-  final OrbTint tint;
+  final bool paper;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final radius = size.width / 2 * motion.scale;
+    final (:first, :second) = motion.colors;
+    final tint = (first: first, second: second, paper: paper);
     if (light case final light?) {
       light.paint(canvas, center, radius, ratio, motion.pose, tint, size.width);
     } else {
@@ -131,7 +150,7 @@ class _OrbPainter extends CustomPainter {
   @override
   bool shouldRepaint(_OrbPainter old) =>
       old.light != light ||
-      old.tint != tint ||
+      old.paper != paper ||
       old.ratio != ratio ||
       old.motion != motion;
 }

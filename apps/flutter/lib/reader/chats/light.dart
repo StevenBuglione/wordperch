@@ -10,6 +10,7 @@ import '../../ui/paper_glow.dart';
 import '../artwork.dart';
 import '../composer/book_tint.dart';
 import '../library_session.dart';
+import '../page_glow.dart';
 import '../phone_chrome.dart';
 
 class RoomLight extends StatelessWidget {
@@ -54,20 +55,7 @@ class RoomLight extends StatelessWidget {
                           navigation: true,
                           dim: .18,
                         ),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            stops: [0, reach * .45, reach],
-                            colors: [
-                              canvas.withValues(alpha: .18),
-                              canvas.withValues(alpha: .5),
-                              canvas,
-                            ],
-                          ),
-                        ),
-                      ),
+                      PageFall(canvas, reach: reach),
                     ],
                   ),
                 ),

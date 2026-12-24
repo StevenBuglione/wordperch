@@ -36,8 +36,9 @@ const sampleAccounts = [
 ];
 
 class SampleAgreement {
-  bool given = false;
-  bool signedIn = false;
+  SampleAgreement({this.signedIn = false}) : given = signedIn;
+  bool given;
+  bool signedIn;
   bool? choice;
 
   List<Map<String, Object?>> get accounts => [

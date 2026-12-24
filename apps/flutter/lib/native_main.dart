@@ -8,6 +8,7 @@ import 'data/access.dart' show serverPlace;
 import 'data/api.dart';
 import 'data/app_lock.dart';
 import 'data/biometrics.dart';
+import 'data/device_screen.dart';
 import 'data/diagnostics/reports.dart';
 import 'data/diagnostics/store_host.dart';
 import 'data/lock_device.dart';
@@ -25,6 +26,7 @@ import 'native/installation.dart';
 import 'native/server_field.dart';
 import 'native/start_over.dart';
 import 'reader/application.dart';
+import 'reader/awake.dart';
 import 'reader/device_style.dart';
 import 'reader/diagnostics/start.dart';
 import 'reader/i18n/language.dart';
@@ -52,19 +54,22 @@ void main() {
   final vault = Vault();
   const device = PhoneLockDevice();
   runApp(
-    AppLockGate(
-      keeper: AppLockKeeper(vault, device, deviceBiometrics()),
-      erase: StartOver(
-        installations: Installations(vault, allowLoopback: kDebugMode),
-        device: device,
-        removeSaved: () async {
-          await reports.signedOut();
-          await DeviceFiles().clear();
-          await PlatformReports().clear();
-        },
-        clearVault: vault.clear,
-      ).run,
-      app: (style) => NativeReader(style: style, reports: reports),
+    AwakeScope(
+      screen: DeviceScreen(),
+      child: AppLockGate(
+        keeper: AppLockKeeper(vault, device, deviceBiometrics()),
+        erase: StartOver(
+          installations: Installations(vault, allowLoopback: kDebugMode),
+          device: device,
+          removeSaved: () async {
+            await reports.signedOut();
+            await DeviceFiles().clear();
+            await PlatformReports().clear();
+          },
+          clearVault: vault.clear,
+        ).run,
+        app: (style) => NativeReader(style: style, reports: reports),
+      ),
     ),
   );
 }

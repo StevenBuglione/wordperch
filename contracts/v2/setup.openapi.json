@@ -18084,6 +18084,14 @@
           "paidBy": {"$ref": "#/components/schemas/PluginPayer"},
           "problem": {"$ref": "#/components/schemas/VoiceProblem", "description": "Absent when it can be used now"},
           "reason": {"type": "string", "description": "Why not, in words to show the reader"},
+          "turnOn": {
+            "$ref": "#/components/schemas/OwnerVoice",
+            "description": "Only for the server's owner, for a voice that is off and whose account they have connected: what to read and agree to. setAdminOwnerVoice then turns it on."
+          },
+          "question": {
+            "type": "boolean",
+            "description": "The account is connected, but its provider asks something first. The reader answers it with answerAiQuestion."
+          },
           "allowed": {
             "type": "boolean",
             "description": "Whether this reader agreed to send their voice to this destination. Absent when their own sign-in already covers it."

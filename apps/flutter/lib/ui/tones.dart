@@ -14,7 +14,7 @@ const phoneTint = Color(0xff26adff),
 enum Tones {
   dark(base, white, muted, gold, glass, Color(0xff1c1c1e)),
   phoneDark(
-    Colors.black,
+    phoneCanvas,
     Colors.white,
     Color(0xffa3a3ab),
     phoneTint,
@@ -47,10 +47,7 @@ enum Tones {
     this.raised,
   );
   final Color canvas, ink, secondary, accent, control, raised;
-  Color get navigationCanvas => switch (this) {
-    phoneDark || contrast => phoneCanvas,
-    _ => canvas,
-  };
+  Color get navigationCanvas => canvas;
   Color get notice => this == phoneDark ? const Color(0xffffbf66) : accent;
   Color get coverCaption =>
       this == phoneDark ? const Color(0xffc8c8ce) : secondary;
