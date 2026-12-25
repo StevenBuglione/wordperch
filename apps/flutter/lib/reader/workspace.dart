@@ -40,6 +40,7 @@ import 'i18n/language.dart';
 import 'inbox.dart';
 import 'intelligence/activity_button.dart';
 import 'library_session.dart';
+import 'listen_controller.dart';
 import 'listening_dock.dart';
 import 'live/call_strip.dart';
 import 'lock/scope.dart';
@@ -70,6 +71,7 @@ import 'shelf_player.dart';
 import 'shelves.dart';
 import 'step_aside.dart';
 import 'tablet_sidebar.dart';
+import 'tv_controls.dart';
 import 'tv_link.dart';
 import 'workspace_control.dart';
 import 'workspace_frame.dart';
@@ -884,6 +886,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             arrival: arrival,
             minimize: (player) {
               setState(() => listening.park((book: reading, player: player)));
+              if (session.api.isDisplay) controlDocked(player);
             },
             startListening: listen,
             move: move,
@@ -919,6 +922,23 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         open(reading);
       }
     }
+  }
+
+  void controlDocked(ListenController player) {
+    final docked = TvControls(
+      player.r,
+      words: () => context.words,
+      voice: player,
+    );
+    session.showOnTv(docked);
+    void left() {
+      if (listening.item?.player == player) return;
+      listening.removeListener(left);
+      session.leaveTv(docked);
+      docked.dispose();
+    }
+
+    listening.addListener(left);
   }
 
   void tab(Destination next, {bool reopen = false}) {
