@@ -6,6 +6,7 @@ import '../typography.dart';
 import '../wp_glyph.dart';
 import 'bands.dart';
 import 'keeper.dart';
+import 'key_pace.dart';
 import 'keypad_plan.dart';
 import 'press.dart';
 import 'standing.dart';
@@ -33,7 +34,7 @@ class CouchKeypad extends StatefulWidget {
 class CouchKeypadState extends State<CouchKeypad> {
   static const _pace = 90;
   final _node = FocusNode(debugLabel: 'Keypad');
-  final _steps = Stopwatch()..start();
+  final _steps = KeyPace();
   bool _digits = false;
   int _held = 0;
   late var _plan = KeypadPlan(digits: _digits, extra: widget.extra);
@@ -53,6 +54,7 @@ class CouchKeypadState extends State<CouchKeypad> {
 
   @override
   void dispose() {
+    _steps.dispose();
     FocusKeeper.forget(_node);
     _node.dispose();
     super.dispose();
@@ -77,12 +79,6 @@ class CouchKeypadState extends State<CouchKeypad> {
     KeypadAct.letters || KeypadAct.numbers => _land(cap),
   };
 
-  bool _paced(int milliseconds) {
-    if (_steps.elapsedMilliseconds < milliseconds) return false;
-    _steps.reset();
-    return true;
-  }
-
   KeyEventResult _key(FocusNode _, KeyEvent event) {
     final key = event.logicalKey;
     if (OkKey.keys.contains(key)) {
@@ -105,8 +101,8 @@ class CouchKeypadState extends State<CouchKeypad> {
       return _typed(event);
     }
     final again = event is KeyRepeatEvent;
-    if (again && !_paced(_pace)) return KeyEventResult.handled;
-    if (!again) _steps.reset();
+    if (!again) _steps.begin(_pace);
+    if (again && !_steps.step(_pace)) return KeyEventResult.handled;
     if (CouchKeys.sideways(key)) {
       final next = _plan.beside(
         _at,

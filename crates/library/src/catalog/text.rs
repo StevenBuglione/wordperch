@@ -1,7 +1,9 @@
+mod genres;
 mod service;
 
 use std::sync::LazyLock;
 
+pub use genres::genres;
 use regex::Regex;
 use wordperch_core::numeric::Saturate;
 use wordperch_core::{java, utf16};

@@ -158,6 +158,7 @@ files = [
   "tests/integration/flutter_version.py",
   "tests/integration/flutter_voice.py",
   "tests/integration/note_suggestions.py",
+  "tests/integration/opening_memory.py",
   "tests/integration/queue_visibility.py",
   "tests/integration/study_home.py",
   "tests/integration/typing_handover.py",
@@ -205,7 +206,7 @@ files = [
 
 [[by_hand]]
 why = "downloads and runs publishing tools and a registry"
-files = ["tests/integration/agent_recipes.py", "tests/integration/plugin_registry.py"]
+files = ["tests/integration/agent_recipes.py", "tests/integration/plugin_registry.py", "tests/integration/plugin_private.py"]
 
 [[by_hand]]
 why = "reads the archived Playground, which no build ships"

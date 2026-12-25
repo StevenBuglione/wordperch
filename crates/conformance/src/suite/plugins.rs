@@ -220,7 +220,7 @@ fn unknown_plugin(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
 }
 
 fn registry_refusals(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
-    body_refusals(cx, owner, &Method::POST, REGISTRIES, 16_384, "invalid_registry")?;
+    body_refusals(cx, owner, &Method::POST, REGISTRIES, 65_536, "invalid_registry")?;
     let plain = json!({"label": "Plain", "url": "http://registry.example/index.json", "publicKeys": []});
     let refusal = cx.client.post(owner, REGISTRIES, &plain)?;
     ensure!(refusal.status >= 400, "an http registry was added: {}", refusal.status);

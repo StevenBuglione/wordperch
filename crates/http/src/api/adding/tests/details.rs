@@ -28,7 +28,7 @@ impl Home {
         self.get(who, &format!("books/{book}/details")).await
     }
 
-    async fn changes(&self, who: &str, book: &str, field: &str, value: Value) -> Reply {
+    pub(super) async fn changes(&self, who: &str, book: &str, field: &str, value: Value) -> Reply {
         let path = format!("books/{book}/details/{field}");
         self.ask(who, "PUT", &path, json!({ "value": value })).await
     }

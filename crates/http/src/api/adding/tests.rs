@@ -21,6 +21,7 @@ mod pages;
 mod seeing;
 mod sending;
 mod syncing;
+mod telling;
 mod twice;
 
 const PATH: &str = "me/added-books";

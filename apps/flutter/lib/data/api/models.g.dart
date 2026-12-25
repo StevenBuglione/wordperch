@@ -21224,6 +21224,8 @@ final class ShelfBook {
     this.coverState,
     this.startedIn,
     this.estimate,
+    this.summary,
+    this.genres,
   });
 
   factory ShelfBook.fromJson(Json json) => ShelfBook(
@@ -21245,6 +21247,8 @@ final class ShelfBook {
     coverState: switch (json['coverState']) { null => null, final v => ShelfBookCoverState.fromJson(v) },
     startedIn: switch (json['startedIn']) { null => null, final v => v as String },
     estimate: switch (json['estimate']) { null => null, final v => v as bool },
+    summary: switch (json['summary']) { null => null, final v => v as String },
+    genres: switch (json['genres']) { null => null, final v => [for (final e in v as List) e as String] },
   );
 
   final String id;
@@ -21265,6 +21269,8 @@ final class ShelfBook {
   final ShelfBookCoverState? coverState;
   final String? startedIn;
   final bool? estimate;
+  final String? summary;
+  final List<String>? genres;
 
   Json toJson() => {
     'id': id,
@@ -21285,6 +21291,8 @@ final class ShelfBook {
     if (coverState != null) 'coverState': coverState!.toJson(),
     if (startedIn != null) 'startedIn': startedIn!,
     if (estimate != null) 'estimate': estimate!,
+    if (summary != null) 'summary': summary!,
+    if (genres != null) 'genres': genres!,
   };
 }
 

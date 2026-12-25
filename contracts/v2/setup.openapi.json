@@ -4479,6 +4479,23 @@
         }
       }
     },
+    "/api/v2/display/books/{id}": {
+      "get": {
+        "operationId": "displayBook",
+        "summary": "One book, with what it is about. Looking at it prepares and records nothing.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {
+          "200": {
+            "description": "The book for a paired display",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelfBook"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/books": {
       "get": {
         "operationId": "displayShelf",
@@ -7600,6 +7617,7 @@
     "/api/v2/books/{id}": {
       "get": {
         "operationId": "bookDetail",
+        "summary": "One book, with what it is about. Looking at it prepares and records nothing.",
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
         "responses": {
           "200": {
@@ -7611,7 +7629,8 @@
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayBook"
       }
     },
     "/api/v2/books/{id}/prepare": {
@@ -22114,6 +22133,15 @@
           "estimate": {
             "type": "boolean",
             "description": "True when the place comes from the reader's library and is only as close as it can tell."
+          },
+          "summary": {
+            "type": "string",
+            "description": "What the book is about, as plain text. Only when one book is asked for, never in a list, and left out when nothing is known."
+          },
+          "genres": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "At most four genres in the library's order, without codes, names or places. Only when one book is asked for, never in a list, and left out when none is known."
           }
         }
       },
