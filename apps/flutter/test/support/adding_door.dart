@@ -55,6 +55,7 @@ class Landing {
     this.question,
     this.answered,
     this.lookup,
+    this.closed,
   });
   final String? id, title;
   final List<String> authors;
@@ -63,6 +64,7 @@ class Landing {
   final ArrivalFit? fit, answered;
   final BookQuestion? question;
   final BookLookup? lookup;
+  final LookupClosed? closed;
 }
 
 class AddingStandIn implements AddingDoor {
@@ -107,6 +109,7 @@ class AddingStandIn implements AddingDoor {
     ArrivalFit? fit,
     BookQuestion? question,
     BookLookup? lookup,
+    LookupClosed? closed,
     ArrivalProblem? problem,
     bool retry = false,
   }) => items[item.key] = Arrival(
@@ -125,6 +128,7 @@ class AddingStandIn implements AddingDoor {
     fit: fit,
     question: question,
     lookup: lookup,
+    closed: closed ?? item.closed,
   );
 
   void learn(String id, BookLookup? lookup, {ArrivalFit? fit}) =>
@@ -154,6 +158,7 @@ class AddingStandIn implements AddingDoor {
       fit: land.fit,
       question: land.question,
       lookup: land.lookup,
+      closed: land.closed,
     );
   }
 

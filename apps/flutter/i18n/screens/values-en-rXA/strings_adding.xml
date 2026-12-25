@@ -29,6 +29,8 @@
     <string name="adding_another_place">⟦Åđđ åñöţĥéŕ þļåçé ţö ļööķ ŏñé ţŵŏ⟧</string>
     <string name="adding_look_again">⟦Ļööķ îţ ûþ åĝåîñ ŏñé ţ⟧</string>
     <string name="adding_look_again_note">⟦Ļéåʋéš ŵĥåţ ýöû çĥåñĝéđ åļöñé ŏñé ţŵŏ ţ⟧</string>
+    <string name="adding_kept_from_ai">⟦Ţĥîš ƀööķ îš þŕîʋåţé ƒŕöɱ ÅÎ, šö îţ îšñ’ţ ļööķéđ ûþ. Ýöû çåñ çĥåñĝé ţĥåţ îñ ţĥé ƀööķ’š ɱéñû. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧</string>
+    <string name="adding_not_looked_up">⟦Ţĥîš ƀööķ îšñ’ţ ļööķéđ ûþ. Ýöû çåñ ţýþé îñ ŵĥåţ ýöû ķñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="adding_wrong_book">⟦Îţ’š å đîƒƒéŕéñţ ƀööķ ŏñé ţŵ⟧</string>
     <string name="adding_wrong_book_note">⟦Ƒîñđ ţĥé ŕîĝĥţ öñé ŏñé ţ⟧</string>
     <string name="adding_see_page">⟦Šéé îţ åţ %1$s ŏñé⟧</string>

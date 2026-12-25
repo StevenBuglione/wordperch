@@ -146,6 +146,22 @@ void main() {
     ]);
   });
 
+  test(
+    'a book that may not be looked up says why only to its keeper',
+    () async {
+      for (final (wire, closed) in [
+        (null, null),
+        ('kept_from_ai', LookupClosed.keptFromAi),
+        ('unavailable', LookupClosed.unsaid),
+      ]) {
+        final server = _Server(
+          (_) => _item(more: {'book': _book, 'notLookedUp': ?wire}),
+        );
+        expect((await server.door().read('a1')).closed, closed);
+      }
+    },
+  );
+
   test('sharing, taking back and removing', () async {
     final server = _Server(
       (request) => request.method == 'DELETE' ? null : _item(),

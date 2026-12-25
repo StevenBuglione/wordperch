@@ -301,6 +301,51 @@ void main() {
     });
   });
 
+  for (final (closed, note) in [
+    (
+      LookupClosed.keptFromAi,
+      'This book is private from AI, so it isn’t looked up. '
+          'You can change that in the book’s menu.',
+    ),
+    (
+      LookupClosed.unsaid,
+      'This book isn’t looked up. You can type in what you know.',
+    ),
+  ]) {
+    for (final lookup in [null, ...BookIdentity.values]) {
+      testWidgets('a book that is ${closed.name} says so after $lookup', (
+        tester,
+      ) async {
+        final door = AddingStandIn(
+          mayLookUp: true,
+          landings: {
+            'river.epub': Landing(
+              title: 'The River Gate',
+              lookup: lookup == null ? null : BookLookup(lookup),
+              closed: closed,
+            ),
+          },
+        );
+        await visitAdding(tester, door, (visit) async {
+          await visit.pick(['river.epub']);
+          await _details(visit);
+          expect(find.text('Look for it yourself'), findsNothing);
+          await tester.scrollUntilVisible(
+            find.text(note),
+            200,
+            scrollable: find.byType(Scrollable).last,
+          );
+          expect(find.text('Look it up again'), findsNothing);
+          expect(find.text('It’s a different book'), findsNothing);
+          expect(
+            find.textContaining('AI'),
+            closed == LookupClosed.keptFromAi ? findsOneWidget : findsNothing,
+          );
+        });
+      });
+    }
+  }
+
   testWidgets('without any source nothing offers to look', (tester) async {
     await visitAdding(tester, AddingStandIn(), (visit) async {
       await visit.pick(['river.epub']);

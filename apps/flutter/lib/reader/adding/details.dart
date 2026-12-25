@@ -279,6 +279,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
       if (arrival != null &&
           found?.editable == true &&
           item?.stage == ArrivalStage.added &&
+          item?.closed == null &&
           item?.lookup?.identity == BookIdentity.unknown) ...[
         _NothingFound(
           () => unawaited(findRecord(context, arrival.desk, arrival.key)),
@@ -353,6 +354,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
           item != null &&
           found?.editable == true &&
           (desk.queue.mayLookUp || lookup != null) &&
+          item.closed == null &&
           !item.asks) ...[
         _ActionRow(
           Icons.search,
@@ -394,6 +396,21 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
     ];
     return [
       if (rows.isNotEmpty) ...[DetailGroup(rows), gap(16)],
+      if (found?.editable == true)
+        if (item?.closed case final closed?) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: UiEdge.page + 16),
+            child: text(
+              switch (closed) {
+                LookupClosed.keptFromAi => words.addingKeptFromAi,
+                LookupClosed.unsaid => words.addingNotLookedUp,
+              },
+              PhoneText.note.size,
+              color: quiet(context),
+            ),
+          ),
+          gap(16),
+        ],
       if (desk != null && item != null)
         DetailGroup([
           Press(

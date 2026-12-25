@@ -96,6 +96,7 @@ class ReaderStrings {
   String get addingFromSomeone => _language == 'es' ? "Cambiado en WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝéđ îñ ŴöŕđÞéŕçĥ ŏñé ţŵ⟧" : "Changed in WordPerch";
   String addingFromSource(Object? v1) => _language == 'es' ? "De $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ $v1 ŏñ⟧" : "From $v1";
   String get addingFromYou => _language == 'es' ? "Cambiado por ti" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝéđ ƀý ýöû ŏñé⟧" : "Changed by you";
+  String get addingKeptFromAi => _language == 'es' ? "Este libro es privado para la IA, así que no se busca. Puedes cambiarlo en el menú del libro." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ƀööķ îš þŕîʋåţé ƒŕöɱ ÅÎ, šö îţ îšñ’ţ ļööķéđ ûþ. Ýöû çåñ çĥåñĝé ţĥåţ îñ ţĥé ƀööķ’š ɱéñû. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "This book is private from AI, so it isn’t looked up. You can change that in the book’s menu.";
   String get addingLeaveIt => _language == 'es' ? "Dejarlo como está" : kDebugMode && _language == 'en-XA' ? "⟦Ļéåʋé îţ åš îţ îš ŏñé ţ⟧" : "Leave it as it is";
   String get addingLookAgain => _language == 'es' ? "Buscarlo otra vez" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķ îţ ûþ åĝåîñ ŏñé ţ⟧" : "Look it up again";
   String get addingLookAgainNote => _language == 'es' ? "No toca lo que cambiaste" : kDebugMode && _language == 'en-XA' ? "⟦Ļéåʋéš ŵĥåţ ýöû çĥåñĝéđ åļöñé ŏñé ţŵŏ ţ⟧" : "Leaves what you changed alone";
@@ -104,6 +105,7 @@ class ReaderStrings {
   String get addingMakePrivate => _language == 'es' ? "Hacerlo privado" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåķé îţ þŕîʋåţé ŏñé⟧" : "Make it private";
   String get addingMovedOn => _language == 'es' ? "Esto acaba de cambiar. Míralo otra vez." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš çĥåñĝéđ å ɱöɱéñţ åĝö. Ļööķ åĝåîñ. ŏñé ţŵŏ ţĥŕ⟧" : "This changed a moment ago. Look again.";
   String get addingNoneOfThese => _language == 'es' ? "Ninguno de estos" : kDebugMode && _language == 'en-XA' ? "⟦Ñöñé öƒ ţĥéšé ŏñé⟧" : "None of these";
+  String get addingNotLookedUp => _language == 'es' ? "Este libro no se busca. Puedes escribir lo que sepas." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ƀööķ îšñ’ţ ļööķéđ ûþ. Ýöû çåñ ţýþé îñ ŵĥåţ ýöû ķñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "This book isn’t looked up. You can type in what you know.";
   String addingNotSaved(Object? v1) => _language == 'es' ? "No se guardó. $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ šåʋéđ. $v1 ŏñé⟧" : "Not saved. $v1";
   String get addingNothingFound => _language == 'es' ? "No se encontró nada más" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ ɱöŕé ŵåš ƒöûñđ ŏñé ţŵŏ⟧" : "Nothing more was found";
   String get addingNothingFoundNote => _language == 'es' ? "Tiene lo que dice el archivo. Puedes escribir lo que sepas." : kDebugMode && _language == 'en-XA' ? "⟦Îţ ĥåš ŵĥåţ ţĥé ƒîļé šåýš. Ýöû çåñ ţýþé îñ ŵĥåţ ýöû ķñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "It has what the file says. You can type in what you know.";
