@@ -8218,5 +8218,9 @@
   "testMeMissed": {
     "en": "I didn’t catch that. Try again.",
     "es": "No te he entendido. Inténtalo de nuevo."
+  },
+  "couchContinue": {
+    "en": "Continue",
+    "es": "Continuar"
   }
 }

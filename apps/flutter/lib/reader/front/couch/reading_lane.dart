@@ -7,6 +7,7 @@ import '../../../ui/book_cloth.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/lane.dart';
 import '../../../ui/couch/standing.dart';
+import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../shelves.dart';
 import '../seated_cover.dart';
@@ -65,6 +66,13 @@ class _ReadingCard extends StatelessWidget {
   final CatalogBook book;
 
   static const _cover = 172.0;
+
+  Widget _here(BuildContext context) {
+    final here = HereTime.of(context, book, brief: true);
+    return here != null && here.time == null
+        ? HereLine(here, bar: Size.zero, timeless: context.words.couchContinue)
+        : HereLine(here);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +134,7 @@ class _ReadingCard extends StatelessWidget {
                             ? 2
                             : 3,
                       ),
-                      HereLine(HereTime.of(context, book, brief: true)),
+                      _here(context),
                     ],
                   ),
                 ),

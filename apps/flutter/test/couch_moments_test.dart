@@ -6,7 +6,9 @@ import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/couch/activity.dart';
 import 'package:wordperch_playground/reader/couch/book_notes.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
+import 'package:wordperch_playground/reader/front/couch/here_time.dart';
 import 'package:wordperch_playground/reader/front/couch/moments.dart';
+import 'package:wordperch_playground/reader/front/couch/reading_lane.dart';
 import 'package:wordperch_playground/reader/front/couch/ways.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/reading_spot.dart';
@@ -341,6 +343,24 @@ void main() {
         },
       },
     );
+  });
+
+  testWidgets('a started book without a known time says Continue', (
+    tester,
+  ) async {
+    await Couch.app(tester, (couch) async {
+      await couch.settle();
+      final line = tester.widget<HereLine>(
+        find
+            .descendant(
+              of: find.byType(ReadingLane),
+              matching: find.byType(HereLine),
+            )
+            .first,
+      );
+      expect(line.here?.time, isNull);
+      expect(find.text('Continue'), findsWidgets);
+    }, replies: _replies());
   });
 
   testWidgets('focus moves beside a choice that is gone', (tester) async {

@@ -2093,6 +2093,7 @@ class ReaderStrings {
   String get couchChapterNext => _language == 'es' ? "Siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ ŏ⟧" : "Next";
   String get couchChapterNow => _language == 'es' ? "Leyendo ahora" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ ñöŵ ŏñé⟧" : "Reading now";
   String get couchChapterRead => _language == 'es' ? "Leído" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ŏ⟧" : "Read";
+  String get couchContinue => _language == 'es' ? "Continuar" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé ŏñ⟧" : "Continue";
   String get couchContinueReading => _language == 'es' ? "Seguir leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé Ŕéåđîñĝ ŏñé ţ⟧" : "Continue Reading";
   String get couchDaysRead => _language == 'es' ? "Días de lectura" : kDebugMode && _language == 'en-XA' ? "⟦Đåýš ŕéåđ ŏñé⟧" : "Days read";
   String get couchDisconnect => _language == 'es' ? "Desconectar" : kDebugMode && _language == 'en-XA' ? "⟦Đîšçöññéçţ ŏñé⟧" : "Disconnect";
