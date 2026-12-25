@@ -129,7 +129,7 @@ class _WheelAnswerState extends State<WheelAnswer> {
     return math.min(wide, whole).clamp(80.0, room.height * .62);
   }
 
-  double get _pitch => _number * (widget.plan.wide ? .85 : .8);
+  double get _pitch => _number * (widget.plan.wide ? .85 : .92);
 
   @override
   Widget build(BuildContext context) {
