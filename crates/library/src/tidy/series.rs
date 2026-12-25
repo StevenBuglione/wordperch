@@ -9,7 +9,7 @@ use wordperch_store::Result;
 
 use super::{Apart, are_apart, suggestion};
 use crate::catalog::query::view_parsed;
-use crate::fitting::{Agreement, agreement, numbers, series_core, shelf, split, whole};
+use crate::fitting::{Agreement, agreement, numbers_among, series_core, shelf, split, whole};
 use crate::matching::title_key;
 
 pub(super) struct Row {
@@ -66,8 +66,9 @@ pub(super) fn shown(db: &Connection, view: &View) -> Result<Vec<Row>> {
     let row = |series: &ShelfSeries| {
         let (connection, id) = view_parsed(view, &series.id);
         let place = Place { connection, id };
-        let missing = numbers(&shelf, &series.id).missing;
-        row(&series.name, place, held.get(series.id.as_str())?.clone(), missing)
+        let books = held.get(series.id.as_str())?;
+        let missing = numbers_among(books.iter().copied()).missing;
+        row(&series.name, place, books.clone(), missing)
     };
     Ok(shelf.series.iter().filter_map(row).collect())
 }

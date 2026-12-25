@@ -2048,6 +2048,26 @@ final class AdminRoleChange {
   };
 }
 
+final class AdminTidy {
+  const AdminTidy({
+    required this.suggestions,
+    required this.done,
+  });
+
+  factory AdminTidy.fromJson(Json json) => AdminTidy(
+    suggestions: switch (json['suggestions']) { final v? => [for (final e in v as List) TidySuggestion.fromJson(e as Json)], _ => throw const FormatException('suggestions') },
+    done: switch (json['done']) { final v? => [for (final e in v as List) TidyStep.fromJson(e as Json)], _ => throw const FormatException('done') },
+  );
+
+  final List<TidySuggestion> suggestions;
+  final List<TidyStep> done;
+
+  Json toJson() => {
+    'suggestions': [for (final e in suggestions) e.toJson()],
+    'done': [for (final e in done) e.toJson()],
+  };
+}
+
 final class AdminTrustRequest {
   const AdminTrustRequest({
     this.password,
@@ -22847,6 +22867,236 @@ final class TextBlock {
   Json toJson() => {
     'descriptor': descriptor.toJson(),
     'text': text,
+  };
+}
+
+enum TidyAbout {
+  author('author'),
+  series('series');
+
+  const TidyAbout(this.wire);
+  final String wire;
+
+  static TidyAbout fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown TidyAbout: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+enum TidyCertainty {
+  spelling('spelling'),
+  likely('likely'),
+  guess('guess');
+
+  const TidyCertainty(this.wire);
+  final String wire;
+
+  static TidyCertainty fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown TidyCertainty: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class TidyChoice {
+  const TidyChoice({
+    required this.id,
+    this.stays,
+  });
+
+  factory TidyChoice.fromJson(Json json) => TidyChoice(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    stays: switch (json['stays']) { null => null, final v => v as String },
+  );
+
+  final String id;
+  final String? stays;
+
+  Json toJson() => {
+    'id': id,
+    if (stays != null) 'stays': stays!,
+  };
+}
+
+final class TidyJoin {
+  const TidyJoin({
+    required this.suggestions,
+  });
+
+  factory TidyJoin.fromJson(Json json) => TidyJoin(
+    suggestions: switch (json['suggestions']) { final v? => [for (final e in v as List) TidyChoice.fromJson(e as Json)], _ => throw const FormatException('suggestions') },
+  );
+
+  final List<TidyChoice> suggestions;
+
+  Json toJson() => {
+    'suggestions': [for (final e in suggestions) e.toJson()],
+  };
+}
+
+enum TidyOutcome {
+  joined('joined'),
+  apart('apart');
+
+  const TidyOutcome(this.wire);
+  final String wire;
+
+  static TidyOutcome fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown TidyOutcome: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class TidyReason {
+  const TidyReason({
+    required this.kind,
+    this.number,
+    this.source,
+  });
+
+  factory TidyReason.fromJson(Json json) => TidyReason(
+    kind: switch (json['kind']) { final v? => TidyReasonKind.fromJson(v), _ => throw const FormatException('kind') },
+    number: switch (json['number']) { null => null, final v => (v as num).toInt() },
+    source: switch (json['source']) { null => null, final v => v as String },
+  );
+
+  final TidyReasonKind kind;
+  final int? number;
+  final String? source;
+
+  Json toJson() => {
+    'kind': kind.toJson(),
+    if (number != null) 'number': number!,
+    if (source != null) 'source': source!,
+  };
+}
+
+enum TidyReasonKind {
+  spelling('spelling'),
+  shortened('shortened'),
+  turned('turned'),
+  name_('name'),
+  author('author'),
+  fills('fills'),
+  source('source');
+
+  const TidyReasonKind(this.wire);
+  final String wire;
+
+  static TidyReasonKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown TidyReasonKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class TidySide {
+  const TidySide({
+    required this.id,
+    required this.name_,
+    required this.books,
+    required this.covers,
+  });
+
+  factory TidySide.fromJson(Json json) => TidySide(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    books: switch (json['books']) { final v? => (v as num).toInt(), _ => throw const FormatException('books') },
+    covers: switch (json['covers']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('covers') },
+  );
+
+  final String id;
+  final String name_;
+  final int books;
+  final List<String> covers;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'books': books,
+    'covers': covers,
+  };
+}
+
+final class TidyStep {
+  const TidyStep({
+    required this.id,
+    required this.about,
+    required this.outcome,
+    required this.name_,
+    required this.names,
+    required this.books,
+    required this.at,
+  });
+
+  factory TidyStep.fromJson(Json json) => TidyStep(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    about: switch (json['about']) { final v? => TidyAbout.fromJson(v), _ => throw const FormatException('about') },
+    outcome: switch (json['outcome']) { final v? => TidyOutcome.fromJson(v), _ => throw const FormatException('outcome') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    names: switch (json['names']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('names') },
+    books: switch (json['books']) { final v? => (v as num).toInt(), _ => throw const FormatException('books') },
+    at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
+  );
+
+  final String id;
+  final TidyAbout about;
+  final TidyOutcome outcome;
+  final String name_;
+  final List<String> names;
+  final int books;
+  final int at;
+
+  Json toJson() => {
+    'id': id,
+    'about': about.toJson(),
+    'outcome': outcome.toJson(),
+    'name': name_,
+    'names': names,
+    'books': books,
+    'at': at,
+  };
+}
+
+final class TidySuggestion {
+  const TidySuggestion({
+    required this.id,
+    required this.about,
+    required this.certainty,
+    required this.sides,
+    required this.stays,
+    required this.why,
+  });
+
+  factory TidySuggestion.fromJson(Json json) => TidySuggestion(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    about: switch (json['about']) { final v? => TidyAbout.fromJson(v), _ => throw const FormatException('about') },
+    certainty: switch (json['certainty']) { final v? => TidyCertainty.fromJson(v), _ => throw const FormatException('certainty') },
+    sides: switch (json['sides']) { final v? => [for (final e in v as List) TidySide.fromJson(e as Json)], _ => throw const FormatException('sides') },
+    stays: switch (json['stays']) { final v? => v as String, _ => throw const FormatException('stays') },
+    why: switch (json['why']) { final v? => [for (final e in v as List) TidyReason.fromJson(e as Json)], _ => throw const FormatException('why') },
+  );
+
+  final String id;
+  final TidyAbout about;
+  final TidyCertainty certainty;
+  final List<TidySide> sides;
+  final String stays;
+  final List<TidyReason> why;
+
+  Json toJson() => {
+    'id': id,
+    'about': about.toJson(),
+    'certainty': certainty.toJson(),
+    'sides': [for (final e in sides) e.toJson()],
+    'stays': stays,
+    'why': [for (final e in why) e.toJson()],
   };
 }
 

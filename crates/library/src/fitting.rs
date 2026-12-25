@@ -18,7 +18,7 @@ pub use wordperch_library_api::fitting::{
 
 use crate::Library;
 pub(crate) use author::{Agreement, INITIAL, MIDDLE_LEFT_OUT, TURNED_AROUND, agreement, compare, split};
-pub(crate) use numbers::{numbers, whole};
+pub(crate) use numbers::{numbers, numbers_among, whole};
 pub(crate) use placing::{seen, shelf};
 pub(crate) use title::series_core;
 
