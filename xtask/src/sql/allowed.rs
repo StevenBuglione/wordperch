@@ -202,6 +202,16 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the reader's visible-libraries condition",
     ),
     allow(
+        "crates/library/src/tidy/authors.rs",
+        "written",
+        "the whole library's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/tidy/decisions.rs",
+        "pairs",
+        "one of three fixed statements that each give two places",
+    ),
+    allow(
         "crates/library/src/first_published.rs",
         "first_published",
         "the lookup of one year, from a helper",
