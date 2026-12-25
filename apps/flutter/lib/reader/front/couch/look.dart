@@ -4,9 +4,9 @@ import '../../../data/catalog.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/wp_glyph.dart';
-import '../../artwork.dart';
 import '../../library_session.dart';
 import '../parts.dart';
+import 'lit.dart';
 
 abstract final class CouchSize {
   static const hero = 72.0;
@@ -85,16 +85,9 @@ class CouchScroll extends StatelessWidget {
 }
 
 class CouchPage extends StatelessWidget {
-  const CouchPage(
-    this.session,
-    this.light,
-    this.child, {
-    this.dim = .16,
-    super.key,
-  });
+  const CouchPage(this.session, this.light, this.child, {super.key});
   final LibrarySession session;
   final CatalogBook? light;
-  final double dim;
   final Widget child;
 
   @override
@@ -102,10 +95,7 @@ class CouchPage extends StatelessWidget {
     backgroundColor: Tones.of(context).canvas,
     body: Stack(
       fit: StackFit.expand,
-      children: [
-        BookLight(session, light, const SizedBox.expand(), dim: dim),
-        child,
-      ],
+      children: [BookSky(session, light), child],
     ),
   );
 }
