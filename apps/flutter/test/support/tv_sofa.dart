@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/reader/tv_controls.dart';
+import 'package:wordperch_playground/studio/music/replies.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
 
 import 'phone_tour.dart';
@@ -21,16 +22,18 @@ class TvSofa {
     double textScale = 1,
     Map<String, String> settings = const {},
     Map<String, Object> replies = const {},
+    SampleMusic? music,
   }) => PhoneTour.run(
     tester,
     (tour) => body(TvSofa(tour)),
     screen: tvScreen,
     edges: FakeViewPadding.zero,
     tv: true,
-    novel: novel ?? SampleNovel(),
+    novel: novel ?? (music == null ? SampleNovel() : null),
     textScale: textScale,
     settings: settings,
     replies: replies,
+    music: music,
   );
 
   LibrarySession get session => tester

@@ -7887,6 +7887,10 @@
     "en": "Choose on your phone where this music plays.",
     "es": "Elige en tu teléfono dónde suena esta música."
   },
+  "couchMusicVolume": {
+    "en": "Music volume",
+    "es": "Volumen de la música"
+  },
   "couchMusicNone": {
     "en": "There is no music on your server yet.",
     "es": "Todavía no hay música en tu servidor."

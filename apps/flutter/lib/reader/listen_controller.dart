@@ -53,7 +53,8 @@ class ListenController extends ChangeNotifier implements Speaks {
   ApiFailure? serverFailure;
   NarrationTrack track;
   ReadRange? highlight;
-  Timer? _timer, _countdown;
+  Timer? _timer, _countdown, _pausing;
+  static const _betweenLines = Duration(milliseconds: 1800);
   int _turn = 0, sleep = 0, remaining = 0;
   bool _closed = false, playing = false, ended = false, _reciting = false;
   String? error;
@@ -84,7 +85,9 @@ class ListenController extends ChangeNotifier implements Speaks {
   String? get voice => r.look.voice;
   ServerVoice? get serverVoice => ServerVoice.parse(voice);
   bool get marksWords =>
-      serverVoice == null || serverFailure != null || (_passages?.exact ?? false);
+      serverVoice == null ||
+      serverFailure != null ||
+      (_passages?.exact ?? false);
   double get position => track.fraction(r.offset);
 
   double get seekStep {
@@ -124,6 +127,10 @@ class ListenController extends ChangeNotifier implements Speaks {
   bool current(int turn) => !_closed && turn == _turn;
 
   void silence() {
+    if (_pausing?.isActive ?? false) {
+      _pausing?.cancel();
+      _reciting = false;
+    }
     speaker.stop();
     _passages?.stop();
   }
@@ -253,8 +260,10 @@ class ListenController extends ChangeNotifier implements Speaks {
       spoken = false;
     }
     if (!current(turn)) return null;
-    _reciting = false;
-    _notify();
+    _pausing = Timer(_betweenLines, () {
+      _reciting = false;
+      _notify();
+    });
     return spoken;
   }
 

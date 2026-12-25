@@ -92,6 +92,7 @@ class TvLine extends StatelessWidget {
     this.name, {
     required this.run,
     this.icon,
+    this.lead,
     this.value,
     this.under,
     this.marked = false,
@@ -108,6 +109,7 @@ class TvLine extends StatelessWidget {
   final String name;
   final String? value, under;
   final IconData? icon;
+  final Widget? lead;
   final bool marked, first, serif;
   final double inset;
   final VoidCallback? run, less, more, held;
@@ -169,6 +171,7 @@ class TvLine extends StatelessWidget {
       ),
       child: Row(
         children: [
+          if (lead case final lead?) ...[lead, gap(24)],
           if (icon case final icon?) ...[
             WpGlyph(icon, size: 32, color: tones.ink),
             gap(20),
