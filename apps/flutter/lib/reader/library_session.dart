@@ -159,10 +159,7 @@ class LibrarySession extends ChangeNotifier {
     );
   }
 
-  late final music = MusicDesk(
-    MusicShelf(api),
-    allowed: !offline,
-  );
+  late final music = MusicDesk(MusicShelf(api), allowed: !offline);
   late final account = ReaderAccount(api)..unread.addListener(_attend);
   late final alerts = DeviceAlerts(account, reader.id);
   late final shelves = ShelfRepository(api);

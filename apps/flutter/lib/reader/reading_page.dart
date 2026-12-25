@@ -1194,6 +1194,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   Future<void> _tvMore(ReadingSession r) async {
     final speaks = widget.session.api.isDisplay && await _speech;
     final range = r.visiblePage;
+    final music = r.music;
     if (!mounted) return;
     await showTvMore(
       context,
@@ -1219,6 +1220,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         about: widget.about == null
             ? null
             : () => close(destination: widget.about),
+        music: music == null || !music.offered
+            ? null
+            : () => unawaited(openCouchMusic(context, music)),
       ),
     );
     carryOn();

@@ -15,6 +15,7 @@ typedef TvMoreActs = ({
   VoidCallback? speak,
   VoidCallback? about,
   VoidCallback? notebook,
+  VoidCallback? music,
   ListenController? voice,
 });
 
@@ -87,6 +88,8 @@ class _TvMoreState extends State<_TvMore> {
                 ],
               ),
             ),
+          if (acts.music case final run?)
+            line(w.musicTitle, CornerIcons.music, run),
           if (acts.speak case final run?)
             line(w.tvReaderSpeakNote, Icons.mic_none, run),
           if (acts.note case final run?)
