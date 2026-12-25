@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tidy up, for an admin: names that look like one author or series (#374). English is the source; see docs/contributing/translations.md. -->
+<resources>
+    <string name="tidy_title">Poner en orden</string>
+    <string name="tidy_intro">Puede que estos nombres vayan juntos. Nada cambia hasta que tú lo digas, y puedes deshacer cada paso.</string>
+    <string name="tidy_nothing">No hay nada que ordenar</string>
+    <string name="tidy_nothing_note">Aquí aparecen los nombres que parecen del mismo autor o de la misma serie.</string>
+    <string name="tidy_only_spelling">Solo cambia cómo se escribe</string>
+    <string name="tidy_also_written">También escrito %1$s</string>
+    <string name="tidy_listed_twice">Aparece más de una vez</string>
+    <plurals name="tidy_join_all">
+        <item quantity="one">Unir %1$s</item>
+        <item quantity="other">Unir los %1$s</item>
+    </plurals>
+    <string name="tidy_join_all_ask">¿Unir los %1$s?</string>
+    <string name="tidy_join_all_note">Cada uno recibe el nombre que se ve en la lista. Puedes deshacerlos uno a uno.</string>
+    <string name="tidy_same_author">¿El mismo autor?</string>
+    <string name="tidy_same_series">¿La misma serie?</string>
+    <string name="tidy_two_names">%1$s y %2$s</string>
+    <string name="tidy_why_source">%1$s los tiene como un solo autor.</string>
+    <string name="tidy_why_turned">El nombre y el apellido están al revés.</string>
+    <string name="tidy_why_shortened">Uno de los dos está abreviado.</string>
+    <string name="tidy_why_missing">Mismo autor, y a uno de los dos le falta el libro %1$s.</string>
+    <string name="tidy_why_missing_only">A uno de los dos le falta el libro %1$s.</string>
+    <string name="tidy_why_author">El autor es el mismo.</string>
+    <string name="tidy_why_name">Los nombres son casi iguales.</string>
+    <string name="tidy_guess">Es una suposición.</string>
+    <string name="tidy_name_to_keep">Nombre que se queda</string>
+    <string name="tidy_stays">Los archivos, las notas y tu lugar en cada libro no cambian.</string>
+    <string name="tidy_join_as">Unir como %1$s</string>
+    <string name="tidy_join">Unir</string>
+    <string name="tidy_keep_apart">Dejar separados</string>
+    <string name="tidy_done">Hecho</string>
+    <string name="tidy_joined">Unido con %1$s</string>
+    <string name="tidy_joined_same">Unido</string>
+    <string name="tidy_kept_apart">Separado de %1$s</string>
+    <string name="tidy_kept_apart_same">Separado</string>
+    <string name="tidy_undo">Deshacer</string>
+    <string name="tidy_show_all">Mostrar los %1$s</string>
+    <string name="tidy_changed">Algo cambió mientras tanto. Esta es la lista más reciente.</string>
+</resources>

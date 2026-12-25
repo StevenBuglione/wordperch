@@ -1,0 +1,253 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/reader/server/settings_list.dart';
+
+import 'support/phone_tour.dart';
+import 'support/tidy_up.dart';
+
+class _Server {
+  _Server(this.suggestions);
+  List<Json> suggestions, done = const [];
+  final calls = <String>[];
+  Json? newer;
+
+  http.Response? answer(http.BaseRequest request) {
+    final path = request.url.path.replaceFirst(RegExp('.*/admin/'), '');
+    if (!path.startsWith('tidy')) return null;
+    if (request.method != 'GET') {
+      final body = (request as http.Request).body;
+      calls.add('${request.method} $path $body'.trim());
+      if (newer case final next?) {
+        suggestions = [next];
+        newer = null;
+        return _said({'code': 'suggestion_changed'}, 409);
+      }
+      _follow(path, body);
+    }
+    return _said(tidy(suggestions: suggestions, done: done), 200);
+  }
+
+  static http.Response _said(Json body, int status) => http.Response(
+    jsonEncode(body),
+    status,
+    headers: {'content-type': 'application/json; charset=utf-8'},
+  );
+
+  void _follow(String path, String body) {
+    if (path.startsWith('tidy/steps/')) {
+      done = [
+        for (final one in done)
+          if (!path.endsWith(one['id'] as String)) one,
+      ];
+      return;
+    }
+    final apart = path.endsWith('/apart');
+    final wanted = apart
+        ? {path.split('/')[2]: null}
+        : {
+            for (final one in (jsonDecode(body) as Json)['suggestions'] as List)
+              (one as Json)['id']: one['stays'],
+          };
+    for (final one in [...suggestions]) {
+      if (!wanted.containsKey(one['id'])) continue;
+      final sides = (one['sides'] as List).cast<Json>();
+      final stays = wanted[one['id']] ?? one['stays'];
+      suggestions = [...suggestions]..remove(one);
+      done = [
+        tidyStep(
+          'step-${one['id']}',
+          sides.firstWhere((side) => side['id'] == stays)['name'] as String,
+          [for (final side in sides) side['name'] as String],
+          apart: apart,
+        ),
+        ...done,
+      ];
+    }
+  }
+}
+
+Future<void> _open(
+  WidgetTester tester,
+  _Server server,
+  Future<void> Function(PhoneTour tour) body,
+) => PhoneTour.run(
+  tester,
+  (tour) async {
+    await tour.tap('Tidy up');
+    await body(tour);
+  },
+  screen: const Size(402, 3200),
+  path: const ['admin', 'libraries'],
+  replies: {'*': server.answer},
+);
+
+Finder _line(String title) => find.byWidgetPredicate(
+  (widget) => widget is SettingsLine && widget.title == title,
+);
+
+String? _detail(WidgetTester tester, String title) =>
+    tester.widget<SettingsLine>(_line(title)).detail;
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+
+  testWidgets('each pair says why it looks like one, and what is a guess', (
+    tester,
+  ) async {
+    await _open(tester, _Server(everySuggestion), (_) async {
+      expect(
+        _detail(tester, 'Émile Zola'),
+        'Also written Emile Zola, ZOLA, EMILE',
+      );
+      expect(
+        _detail(tester, 'Mae Linden and M. Linden'),
+        'Hello Facts has them as one author.',
+      );
+      expect(
+        _detail(tester, 'Jo Park and J. Park'),
+        'One of them is shortened. This is a guess.',
+      );
+      expect(
+        _detail(tester, 'The Harbour Novels and Harbour Novels (Linden)'),
+        'Same author, and book 4 is missing from one of them.',
+      );
+    });
+  });
+
+  testWidgets('two are joined under the name that was picked, then undone', (
+    tester,
+  ) async {
+    final server = _Server([linden, park]);
+    await _open(tester, server, (tour) async {
+      await tour.tap('Mae Linden and M. Linden');
+      expect(find.text('Same author?'), findsWidgets);
+      expect(_detail(tester, 'Mae Linden'), '5 books');
+      expect(_line('Join as Mae Linden'), findsOne);
+      await tester.tap(_line('M. Linden'));
+      await tour.settle();
+      await tester.tap(_line('Join as M. Linden'));
+      await tour.settle(30);
+      expect(server.calls, [
+        'POST tidy/join {"suggestions":[{"id":"linden","stays":"a7"}]}',
+      ]);
+      expect(_line('Mae Linden and M. Linden'), findsNothing);
+      expect(_detail(tester, 'M. Linden'), 'Joined with Mae Linden');
+      await tester.tap(find.text('Undo'));
+      await tour.settle();
+      expect(server.calls.last, 'DELETE tidy/steps/step-linden');
+      expect(_line('M. Linden'), findsNothing);
+    });
+  });
+
+  testWidgets('two are kept apart, and going back decides nothing', (
+    tester,
+  ) async {
+    final server = _Server([park]);
+    await _open(tester, server, (tour) async {
+      await tour.tap('Jo Park and J. Park');
+      Navigator.of(tester.element(_line('Keep apart'))).pop();
+      await tour.settle(30);
+      expect(server.calls, isEmpty);
+      await tour.tap('Jo Park and J. Park');
+      await tester.tap(_line('Keep apart'));
+      await tour.settle(30);
+      expect(server.calls, ['POST tidy/suggestions/park/apart']);
+      expect(_detail(tester, 'Jo Park'), 'Kept apart from J. Park');
+    });
+  });
+
+  testWidgets('all that differ only in spelling are joined at once', (
+    tester,
+  ) async {
+    final server = _Server(everySuggestion);
+    await _open(tester, server, (tour) async {
+      await tester.tap(_line('Join all 2'));
+      await tour.settle();
+      expect(server.calls, isEmpty);
+      await tester.tap(find.text('Join'));
+      await tour.settle(30);
+      expect(
+        server.calls.single,
+        'POST tidy/join {"suggestions":[{"id":"spelling-zola"},'
+        '{"id":"spelling-bronte"}]}',
+      );
+      expect(find.text('Only the spelling differs'), findsNothing);
+      expect(find.text('Undo'), findsExactly(2));
+    });
+  });
+
+  testWidgets('a list that changed is shown anew and nothing is joined', (
+    tester,
+  ) async {
+    final server = _Server([linden])..newer = park;
+    await _open(tester, server, (tour) async {
+      await tour.tap('Mae Linden and M. Linden');
+      await tester.tap(_line('Join as Mae Linden'));
+      await tour.settle();
+      expect(
+        find.text(
+          'Something changed in the meantime. This is the newest list.',
+        ),
+        findsOne,
+      );
+      expect(_line('Mae Linden and M. Linden'), findsNothing);
+      expect(_line('Jo Park and J. Park'), findsOne);
+      expect(find.text('Undo'), findsNothing);
+    });
+  });
+
+  testWidgets('a long list starts short and opens whole', (tester) async {
+    final many = [
+      for (var i = 0; i < 20; i++)
+        suggestion('many-$i', certainty: 'spelling', [
+          tidySide('m$i', 'Érik $i', 1),
+          tidySide('n$i', 'Erik $i', 1),
+        ]),
+    ];
+    await _open(tester, _Server(many), (tour) async {
+      expect(find.textContaining('Also written'), findsExactly(6));
+      await tester.tap(_line('Show all 20'));
+      await tour.settle();
+      expect(find.textContaining('Also written'), findsExactly(20));
+      expect(_line('Join all 20'), findsOne);
+    });
+  });
+
+  for (final (name, reply) in [
+    ('nothing to tidy', http.Response(jsonEncode(tidy()), 200)),
+    ('an older server', http.Response('{}', 404)),
+  ]) {
+    testWidgets('$name leaves no row in Libraries', (tester) async {
+      await PhoneTour.run(
+        tester,
+        (_) async => expect(_line('Tidy up'), findsNothing),
+        screen: const Size(402, 3200),
+        path: const ['admin', 'libraries'],
+        replies: {'GET admin/tidy': () => reply},
+      );
+    });
+  }
+
+  for (final scenario in tidyScenarios) {
+    testWidgets('${scenario.name} fits at twice the text size', (tester) async {
+      for (final look in ['DARK', 'PAPER']) {
+        await PhoneTour.run(
+          tester,
+          (tour) async {
+            await tour.steps(scenario.inside);
+            expect(tester.takeException(), isNull);
+          },
+          screen: const Size(320, 2400),
+          textScale: 2,
+          appearance: look,
+          path: scenario.path,
+          replies: scenario.replies,
+        );
+      }
+    });
+  }
+}
