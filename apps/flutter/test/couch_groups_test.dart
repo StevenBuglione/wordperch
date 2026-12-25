@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/browse.dart';
@@ -121,6 +122,12 @@ void main() {
       (couch) async {
         await couch.press(Remote.arrowUp);
         expect(couch.focused, startsWith('A small harbour'));
+        expect(
+          tester.getRect(find.byKey(const ValueKey('focus-fill'))).top,
+          greaterThanOrEqualTo(
+            tester.getRect(find.textContaining('in your library')).bottom,
+          ),
+        );
         await couch.press(Remote.select);
         await couch.settle();
         expect(find.byType(LongText), findsOneWidget);

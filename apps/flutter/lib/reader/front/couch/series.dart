@@ -167,7 +167,10 @@ class VolumeLane extends StatelessWidget {
         session,
         CoverRef.of(book),
         size.width,
-        says: [?over, ?stepStanding(context, book)].join(' \u00b7 '),
+        says: [
+          if (book.status != 'reading') ?over,
+          ?placeStanding(context, book),
+        ].join(' \u00b7 '),
       ),
       null => _Missing(volume.spoken ?? '', size),
     };

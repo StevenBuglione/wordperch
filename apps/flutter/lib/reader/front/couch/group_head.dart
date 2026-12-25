@@ -149,9 +149,9 @@ class _Told extends StatelessWidget {
             maxLines: _lines,
           ),
         ),
-        radius: 22,
+        radius: 18,
         grow: false,
-        beyond: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        beyond: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       );
     },
   );
