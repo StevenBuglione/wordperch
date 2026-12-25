@@ -8,7 +8,7 @@ use wordperch_reading_api::account::Account as _;
 use wordperch_reading_api::marks::MarksCalls as _;
 
 use rusqlite::Connection;
-use wordperch_library_api::home::books::Book;
+use wordperch_library_api::home::books::{Book, Every};
 use wordperch_library_api::home::shelves;
 use wordperch_library_api::home::shelves::{DEFAULT_WPM, History};
 use wordperch_store::Result;
@@ -16,7 +16,7 @@ use wordperch_store::Result;
 use super::page::{Ask, Listed, last_read};
 use super::{BookSet, Curated, Inputs, State, age_key, lock};
 
-pub(super) fn every<S: Services>(state: &State, db: &Connection, keeps: bool) -> Result<Arc<[Book]>> {
+pub(super) fn every<S: Services>(state: &State, db: &Connection, keeps: bool) -> Result<Arc<Every>> {
     let version = state.version.load(Ordering::Acquire);
     if keeps
         && let Some((at, kept)) = lock(&state.every).as_ref()
@@ -24,7 +24,7 @@ pub(super) fn every<S: Services>(state: &State, db: &Connection, keeps: bool) ->
     {
         return Ok(Arc::clone(kept));
     }
-    let built: Arc<[Book]> = Arc::from(S::LibraryHomeBooks::every_book(db)?);
+    let built = Arc::new(Every::new(S::LibraryHomeBooks::every_book(db)?));
     if keeps {
         *lock(&state.every) = Some((version, Arc::clone(&built)));
     }

@@ -15,7 +15,7 @@ use axum::extract::Request;
 use axum::http::Method;
 use axum::response::Response;
 use wordperch_library_api::catalog::query::Shown;
-use wordperch_library_api::home::books::Book;
+use wordperch_library_api::home::books::{Book, Every};
 use wordperch_library_api::home::date::Date;
 use wordperch_library_api::home::shelves;
 use wordperch_library_provider_api::AgeLimit;
@@ -89,7 +89,7 @@ type Curated = Arc<Vec<(shelves::Row, Vec<Book>)>>;
 #[derive(Debug, Default)]
 pub(super) struct State {
     version: AtomicU64,
-    every: Mutex<Option<(u64, Arc<[Book]>)>>,
+    every: Mutex<Option<(u64, Arc<Every>)>>,
     sets: Mutex<HashMap<SetKey, (u64, Arc<BookSet>)>>,
     curated: Mutex<HashMap<String, (Inputs, Curated)>>,
     reopened: tokio::sync::Notify,
@@ -100,7 +100,7 @@ impl State {
         self.version.fetch_add(1, Ordering::AcqRel);
     }
 
-    fn replace_every(&self, was: u64, books: Arc<[Book]>) {
+    fn replace_every(&self, was: u64, books: Arc<Every>) {
         let mut every = lock(&self.every);
         let now = self.version.fetch_add(1, Ordering::AcqRel);
         if now == was {
@@ -152,7 +152,7 @@ pub(super) async fn catalog_refreshed<S: Services>(api: &Arc<Api<S>>) {
             if lock(&state.home.every).is_none() {
                 return Ok(None);
             }
-            store.read(|db| Ok(Some((was, Arc::from(S::LibraryHomeBooks::every_book(db)?)))))
+            store.read(|db| Ok(Some((was, Arc::new(Every::new(S::LibraryHomeBooks::every_book(db)?))))))
         })
         .await;
     match read {

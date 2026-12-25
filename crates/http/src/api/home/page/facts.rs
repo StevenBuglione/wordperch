@@ -1,21 +1,54 @@
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::Connection;
-use wordperch_library_api::catalog::query::{QueryCalls as _, View};
+use wordperch_library_api::catalog::query::{QueryCalls as _, Writers};
 use wordperch_library_api::cover_checks::CoverChecks as _;
 use wordperch_library_api::first_published::FirstPublished as _;
 use wordperch_library_api::home::cinema::Home;
 use wordperch_reading_api::marks::MarksCalls as _;
 
 use super::super::super::browse::book_authors;
+use super::super::{State, curated};
+use super::Ask;
 use crate::Services;
 
 const FINISHED_PERCENT: i32 = 99;
 
+fn credited<S: Services>(
+    db: &Connection,
+    state: &State,
+    ask: &Ask,
+    books: &[&str],
+) -> wordperch_store::Result<Writers> {
+    if !ask.source.ready() {
+        return Ok(S::LibraryCatalogQuery::view_writers(&ask.view, db, books)?);
+    }
+    let every = curated::every::<S>(state, db, ask.keeps)?;
+    let libraries = ask.library_ids();
+    let mut found = Writers::new();
+    let mut several = Vec::new();
+    for id in books {
+        let mut copies = every
+            .copies(id)
+            .filter(|book| book.allowed(&libraries, ask.age, &ask.shown));
+        match (copies.next(), copies.next()) {
+            (Some(_), Some(_)) => several.push(*id),
+            (Some(only), None) => {
+                found.insert(only.id.clone(), only.writers.clone());
+            }
+            _ => {}
+        }
+    }
+    if !several.is_empty() {
+        found.extend(S::LibraryCatalogQuery::view_writers(&ask.view, db, &several)?);
+    }
+    Ok(found)
+}
+
 pub(super) fn with_facts<S: Services>(
     db: &Connection,
     principal: &str,
-    view: Option<&View>,
+    catalog: Option<(&State, &Ask)>,
     mut home: Home,
 ) -> wordperch_store::Result<Home> {
     let ids: HashSet<String> = home.each_book().map(|book| book.id.clone()).collect();
@@ -26,8 +59,8 @@ pub(super) fn with_facts<S: Services>(
             book.cover_state = Some(state.name());
         }
     }
-    let writers = match view {
-        Some(view) => S::LibraryCatalogQuery::view_writers(view, db, &ids)?,
+    let writers = match catalog {
+        Some((state, ask)) => credited::<S>(db, state, ask, &ids)?,
         None => HashMap::new(),
     };
     let published = S::LibraryFirstPublished::first_published(db, &ids)?;
@@ -40,9 +73,19 @@ pub(super) fn with_facts<S: Services>(
     if verdicts.is_empty() {
         return Ok(home);
     }
-    let marked: HashSet<String> = S::ReadingMarks::marked(db, principal, "finished")?
-        .into_iter()
-        .collect();
+    let marks_matter = home.each_book().any(|book| {
+        book.progress_percent < FINISHED_PERCENT
+            && verdicts
+                .get(&book.id)
+                .is_some_and(|verdict| verdict.finished_at.is_some())
+    });
+    let marked: HashSet<String> = if marks_matter {
+        S::ReadingMarks::marked(db, principal, "finished")?
+            .into_iter()
+            .collect()
+    } else {
+        HashSet::new()
+    };
     for book in home.each_book() {
         if let Some(verdict) = verdicts.get(&book.id) {
             let finished = book.progress_percent >= FINISHED_PERCENT || marked.contains(&book.id);
