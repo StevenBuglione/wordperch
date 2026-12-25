@@ -48,11 +48,7 @@ class Study {
     return result.noteId;
   }
 
-  Future<StudyPage> restore(
-    StudyPlan plan, {
-    String? quiz,
-    StudyPage? original,
-  }) async {
+  Future<StudyPage> restore(StudyPlan plan, {StudyPage? original}) async {
     final page = StudyPage.read(
       await api.get(
         Operation.readerStudyRestore,
@@ -61,24 +57,9 @@ class Study {
         body: plan.identifiers,
       ),
     );
-    if (!plan.restored(page, quiz)) throw _conflict;
+    if (!plan.restored(page)) throw _conflict;
     if (original != null) _checkComparison(original, page);
     return page;
-  }
-
-  Future<StudyPage> progress() =>
-      _stream(Operation.readerStudy, {'mode': 'progress'});
-  Future<StudyPage> grade(String session, int index, List<int> picks) async {
-    final graded = await _stream(Operation.readerStudy, {
-      'mode': 'grade',
-      'session': session,
-      'index': index,
-      'picks': picks,
-    });
-    if (graded.session != session || graded.results.length <= index) {
-      throw _conflict;
-    }
-    return graded;
   }
 
   Future<StudyPage> _stream(
@@ -146,12 +127,6 @@ class StudyRun {
     Json request, {
     void Function(StudyPage)? preview,
   }) async {
-    if (request['resumeOnly'] == true &&
-        (request['mode'] != 'quiz' ||
-            request['choice'] != 'source' ||
-            request['restart'] == true)) {
-      throw _conflict;
-    }
     final choice = request['choice'] as String?;
     if (request['compareTo'] != null ||
         choice != null &&
@@ -165,7 +140,7 @@ class StudyRun {
       body,
       (p) => p.automatic(body),
       preview: preview,
-      legacy: request['resumeOnly'] != true,
+      legacy: true,
     );
   }
 
@@ -205,7 +180,7 @@ class StudyRun {
     void Function(StudyPage)? preview,
     bool legacy = false,
   }) async {
-    if (_started || !{'explain', 'recap', 'quiz'}.contains(body['mode'])) {
+    if (_started || !{'explain', 'recap'}.contains(body['mode'])) {
       throw _conflict;
     }
     _started = true;
@@ -272,7 +247,6 @@ class StudyRun {
         }
         page = await run();
       }
-      if (body['resumeOnly'] == true && !page.resumable) throw _conflict;
       _finished = true;
       return page;
     } on ApiFailure catch (e) {

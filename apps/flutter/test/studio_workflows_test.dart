@@ -104,7 +104,7 @@ void main() {
       'Sample study uses source-only preparation and checked results, TV $tv',
       () async {
         final study = Study(open(tv: tv), 'u', 'test');
-        for (final mode in ['explain', 'recap', 'quiz']) {
+        for (final mode in ['explain', 'recap']) {
           final result = await study.start().read({
             'mode': mode,
             'choice': 'source',
@@ -112,13 +112,7 @@ void main() {
           });
           expect(result.mode, mode);
           expect(result.sources.single['quote'], contains('Mara'));
-          if (mode == 'quiz') {
-            expect((await study.grade(result.session!, 0, [0])).results, [
-              true,
-            ]);
-          } else {
-            expect(result.blocks, isNotEmpty);
-          }
+          expect(result.blocks, isNotEmpty);
         }
       },
     );

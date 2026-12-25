@@ -9,6 +9,7 @@ import '../../ui/couch/keeper.dart';
 import '../../ui/couch/press.dart';
 import '../../ui/haptics.dart';
 import '../../ui/test_me/flight.dart';
+import '../../ui/test_me/stamp.dart';
 import '../i18n/language.dart';
 import 'plan.dart';
 import 'run.dart';
@@ -36,6 +37,8 @@ class WheelAnswer extends StatefulWidget {
 
 class _WheelAnswerState extends State<WheelAnswer> {
   final _node = FocusNode(debugLabel: 'Chapter');
+  final _numerals = <int, TextStamp>{};
+  (double, Color, double)? _drawn;
   int _aim = 0;
 
   List<NamedChapter> get chapters => widget.run.round.chapters;
@@ -55,6 +58,7 @@ class _WheelAnswerState extends State<WheelAnswer> {
   void dispose() {
     FocusKeeper.forget(_node);
     _node.dispose();
+    _forget();
     super.dispose();
   }
 
@@ -168,8 +172,23 @@ class _WheelAnswerState extends State<WheelAnswer> {
     );
   }
 
+  ({int index, double middle, double alpha, double scale}) _at(
+    int index,
+    double shown,
+  ) {
+    final off = index - wheel.value;
+    final near = (1 - off.abs()).clamp(0.0, 1.0);
+    return (
+      index: index,
+      middle: off * _pitch,
+      alpha: ((.2 + .8 * near * near) * shown).clamp(0.0, 1.0),
+      scale: .62 + .38 * near + .4 * widget.gone.value,
+    );
+  }
+
   Widget _numbers(BuildContext context, Size size, TestWords words) {
     final ink = Tones.of(context).ink;
+    _draw(_number, ink, MediaQuery.devicePixelRatioOf(context));
     final here = widget.enter.value.clamp(0.0, 1.0);
     final away = widget.gone.value;
     final couch = televisionOf(context);
@@ -190,8 +209,11 @@ class _WheelAnswerState extends State<WheelAnswer> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          for (var i = from; i <= to; i++)
-            _digit(i, size, ink, here * (1 - away)),
+          CustomPaint(
+            painter: _Numerals([
+              for (var i = from; i <= to; i++) _at(i, here * (1 - away)),
+            ], _numeral),
+          ),
           Positioned(
             left: size.width * .1,
             right: size.width * .1,
@@ -218,29 +240,62 @@ class _WheelAnswerState extends State<WheelAnswer> {
     );
   }
 
-  Widget _digit(int index, Size size, Color ink, double shown) {
-    final off = index - wheel.value;
-    final near = (1 - off.abs()).clamp(0.0, 1.0);
-    return Positioned(
-      left: size.width / 2 + off * _pitch - size.width,
-      width: size.width * 2,
-      top: 0,
-      child: Opacity(
-        opacity: ((.2 + .8 * near * near) * shown).clamp(0, 1),
-        child: Transform.scale(
-          scale: .62 + .38 * near + .4 * widget.gone.value,
-          child: Text(
-            '${chapters[index].number}',
-            maxLines: 1,
-            textAlign: TextAlign.center,
-            textScaler: TextScaler.noScaling,
-            style: LineFlight.nameStyle(
-              _number,
-              ink,
-            ).copyWith(letterSpacing: _number * -.07, height: 1),
-          ),
-        ),
-      ),
-    );
+  void _draw(double size, Color ink, double ratio) {
+    if (_drawn != (size, ink, ratio)) _forget();
+    _drawn = (size, ink, ratio);
+    _numerals.removeWhere((index, numeral) {
+      final far = (index - wheel.value).abs() > 4;
+      if (far) numeral.dispose();
+      return far;
+    });
   }
+
+  void _forget() {
+    for (final numeral in _numerals.values) {
+      numeral.dispose();
+    }
+    _numerals.clear();
+  }
+
+  TextStamp _numeral(int index) => _numerals.putIfAbsent(index, () {
+    final (size, ink, ratio) = _drawn!;
+    final words = TextPainter(
+      text: TextSpan(
+        text: '${chapters[index].number}',
+        style: LineFlight.nameStyle(
+          size,
+          ink,
+        ).copyWith(letterSpacing: size * -.07, height: 1),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final stamp = TextStamp(words, ratio);
+    words.dispose();
+    return stamp;
+  });
+}
+
+class _Numerals extends CustomPainter {
+  _Numerals(this.shown, this.numeral);
+  final List<({int index, double middle, double alpha, double scale})> shown;
+  final TextStamp Function(int index) numeral;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (:index, :middle, :alpha, :scale) in shown) {
+      final stamp = numeral(index);
+      stamp.paint(
+        canvas,
+        Offset(
+          size.width / 2 + middle - stamp.size.width * scale / 2,
+          stamp.size.height * (1 - scale) / 2,
+        ),
+        scale: scale,
+        alpha: alpha,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Numerals old) => true;
 }

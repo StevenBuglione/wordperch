@@ -1,18 +1,14 @@
 use std::sync::Arc;
 
-use axum::body::Body;
 use axum::extract::Request;
 use axum::http::request::Parts;
-use axum::http::{HeaderValue, Method, StatusCode, header};
-use axum::response::{IntoResponse as _, Response};
+use axum::http::{Method, StatusCode};
+use axum::response::Response;
 use serde::{Deserialize, Serialize};
-use tokio::io::AsyncWriteExt as _;
 use tokio::sync::oneshot;
 use wordperch_core::reading::shared::is_uuid;
-use wordperch_intelligence_api::returning::{ReturningCalls as _, Seen, Whose};
+use wordperch_intelligence_api::returning::{ReturningCalls as _, Seen};
 use wordperch_intelligence_api::rules::returning::{Cited, Plain, Told};
-use wordperch_intelligence_api::tasks::store::Tasks as _;
-use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_reading_api::stats::{StatsCalls as _, Visits};
 use wordperch_store::{Error, Store, now};
@@ -21,6 +17,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, finish, token};
 use super::book::with_book_titled;
 use super::catalog::{Reader, reader};
+use super::filling::{self, Asking, Owned, stream};
 use super::support::{json, private};
 use crate::{Ports, Services};
 
@@ -114,23 +111,6 @@ impl Page {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct Owned {
-    reader: String,
-    book: String,
-    edition: String,
-}
-
-impl Owned {
-    fn whose(&self) -> Whose<'_> {
-        Whose {
-            reader: &self.reader,
-            book: &self.book,
-            edition: &self.edition,
-        }
-    }
-}
-
 struct Look {
     page: Page,
     owned: Option<Owned>,
@@ -212,23 +192,17 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
     let reader = signed_in(api, &call.parts, display).await?;
     let title = with_book_titled(api, &reader, &book).await?;
     let id = reader.grant.id;
-    let Look { page, owned } = {
-        let id = id.clone();
-        api.db(move |store| look::<S>(store, &id, &book)).await?
-    };
+    let Look { page, owned } = api.db(move |store| look::<S>(store, &id, &book)).await?;
     let Some(owned) = owned.filter(|_| page.state == Written::Unasked) else {
-        return Ok(stream(page, None));
+        return Ok(stream(&page, None));
     };
-    let Some(choice) = making::choice(api, &owned).await? else {
-        return Ok(stream(page.state(Written::None), None));
+    let Some(choice) = filling::choice(api, &owned, making::TASK).await? else {
+        return Ok(stream(&page.state(Written::None), None));
     };
     let turn = making::turn(api, &owned);
     let operation = asked.operation_id;
-    if matches!(turn, making::Turn::Ours(_)) {
-        let (tasks, known) = (Arc::clone(api.threads()?.tasks()), operation.clone());
-        if api.db(move |_| tasks.get(&id, &known)).await?.is_some() {
-            return Ok(stream(page.state(Written::Failed), None));
-        }
+    if matches!(turn, making::Turn::Ours(_)) && filling::known(api, &owned.reader, &operation).await? {
+        return Ok(stream(&page.state(Written::Failed), None));
     }
     let (send, rest) = oneshot::channel();
     let (api, failed) = (Arc::clone(api), page.state(Written::Failed));
@@ -237,7 +211,7 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
             &api,
             turn,
             &owned,
-            making::Asking {
+            Asking {
                 choice,
                 title,
                 operation,
@@ -252,32 +226,8 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
         };
         drop(send.send(page));
     });
-    Ok(stream(page.state(Written::Making), Some(rest)))
-}
-
-fn line(page: &Page) -> Vec<u8> {
-    let mut line = serde_json::to_vec(page).unwrap_or_default();
-    line.push(b'\n');
-    line
-}
-
-fn stream(first: Page, rest: Option<oneshot::Receiver<Page>>) -> Response {
-    let (mut writer, out) = tokio::io::duplex(64 * 1024);
-    tokio::spawn(async move {
-        if writer.write_all(&line(&first)).await.is_err() || writer.flush().await.is_err() {
-            return;
-        }
-        let Some(rest) = rest else { return };
-        let last = rest.await.unwrap_or_else(|_| first.state(Written::Failed));
-        drop(writer.write_all(&line(&last)).await);
-        drop(writer.flush().await);
-    });
-    let body = Body::from_stream(tokio_util::io::ReaderStream::new(out));
-    let mut reply = (StatusCode::OK, body).into_response();
-    let lines = HeaderValue::from_static("application/x-ndjson");
-    reply.headers_mut().insert(header::CONTENT_TYPE, lines);
-    private(reply.headers_mut());
-    reply
+    let failed = page.state(Written::Failed);
+    Ok(stream(&page.state(Written::Making), Some((rest, failed))))
 }
 
 #[cfg(test)]

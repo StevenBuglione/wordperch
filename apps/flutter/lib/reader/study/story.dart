@@ -255,19 +255,6 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
             : detail || block['ai'] == true
             ? '$scope · $label'
             : scope;
-        final quiz = action(
-          explain ? w.studyTestMyself : w.studyQuizMe,
-          inBook ? null : Icons.quiz_outlined,
-          () => change({
-            'mode': 'quiz',
-            'chapter': ?request['chapter'],
-            'count': explain || request['chapter'] != null ? 3 : 5,
-            'noteId': ?request['noteId'],
-          }),
-          flat: inBook,
-          tint: inBook ? GlassSurface.selection(context) : null,
-          tv: tv,
-        );
         final paragraph = mark != null
             ? Text.rich(
                 TextSpan(
@@ -343,7 +330,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                 )
               else ...[
                 if (inBook)
-                  StudyHeading(w.studyRecap, trailing: quiz)
+                  StudyHeading(w.studyRecap)
                 else if (d.short)
                   Row(
                     spacing: 12,
@@ -537,7 +524,6 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                             key: ValueKey('card$i'),
                           ),
                       ],
-                      if (!inBook) quiz,
                     ],
                   ),
                 ),
