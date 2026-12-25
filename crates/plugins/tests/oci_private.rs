@@ -78,11 +78,18 @@ async fn rotation_recovery_and_revocation_preserve_an_installed_package() {
         expires_at: Some(300),
     };
     let input = RegistryInput {
+        channel: None,
         url: fixture("WP_TEST_SOURCE"),
         label: "Private collection".to_owned(),
         public_keys: vec![fixture("WP_TEST_PUBLISHER")],
         access: Some(grant.clone()),
     };
+    let private = restart().add(&channel(&input)).unwrap();
+    let selection = restart().listing(&private.id, &lab.host).await.unwrap();
+    assert_eq!(selection.plugins[0].name, "Wikipedia");
+    restart().change_access(&private.id, None).unwrap();
+    assert!(restart().listing(&private.id, &lab.host).await.is_err());
+    restart().remove(&private.id).unwrap();
     let source = restart().add(&input).unwrap();
     assert!(!format!("{input:?}").contains(&grant.secret));
     let registries = restart();
@@ -150,4 +157,26 @@ async fn program_instructions_evidence_and_blocks_use_the_same_private_grant() {
             assert_eq!(value["fixture"], tag.to_lowercase());
         }
     }
+}
+
+fn channel(
+    input: &wordperch_plugins::registry::wire::RegistryInput,
+) -> wordperch_plugins::registry::wire::RegistryInput {
+    let stamp = "1".repeat(64);
+    let mut private = input.clone();
+    private.url.push_str("/selection");
+    private.channel = Some(wordperch_contract::types::PluginChannel {
+        namespace: "school/tools".into(),
+        name: "private".into(),
+        plugins: vec!["wikipedia".into()],
+        curators: vec![fixture("WP_TEST_CURATOR")],
+        verifiers: vec![fixture("WP_TEST_VERIFIER")],
+        maximum_age: 100,
+        host: stamp.clone(),
+        runner: stamp.clone(),
+        sdk: stamp.clone(),
+        policy: stamp,
+        helpers: None,
+    });
+    private
 }

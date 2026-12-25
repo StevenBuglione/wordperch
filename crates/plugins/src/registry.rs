@@ -258,6 +258,9 @@ impl Registries {
                 )));
             }
             rows::insert_registry(db, &registry, &keys)?;
+            if let Some(policy) = &input.channel {
+                channel::policy::save(db, &registry.id, policy)?;
+            }
             if let Some(pull) = &input.access {
                 self.save_access(db, &registry, Some(pull))?;
             }
@@ -272,7 +275,7 @@ impl Registries {
 
     pub async fn listing(&self, id: &str, host: &impl Host) -> Result<Listing, Error> {
         let (registry, keys, source) = self.trusted(id).await?;
-        let opened = source.catalog(&registry.url, &keys).await?;
+        let opened = Box::pin(self.resolve(&registry, &source, &keys)).await?;
         let installed: HashMap<String, Installed> = host.plugins().into_iter().map(|p| (p.id.clone(), p)).collect();
         let origins = self.blocking(|db| Ok(rows::installs(db)?)).await?;
         let plugins = opened
@@ -325,13 +328,9 @@ impl Registries {
         let _turn = self.activation.lock().await;
         self.recover_pending(host).await?;
         let (registry, keys, source) = self.trusted(id).await?;
-        let opened = source.catalog(&registry.url, &keys).await?;
+        let opened = Box::pin(self.resolve(&registry, &source, &keys)).await?;
         let entry = asked_for(&opened.catalog.plugins, request)?;
-        if let Some(pin) = receipt
-            && pin != receipt::listing(&registry, entry, &opened.signed_by, "catalog").receipt
-        {
-            return Err(receipt::changed().into());
-        }
+        opened.approval(&registry, entry, consent, receipt)?;
         let blocks = self.blocks().await?;
         refuse_blocked(&blocks, &registry.id, entry, &opened.signed_by, None)?;
         let current = host.plugins().into_iter().find(|p| p.id == entry.id);

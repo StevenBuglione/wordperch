@@ -68,7 +68,7 @@ impl Registries {
         for registry in registries {
             let read = async {
                 let (_, keys, client) = self.trusted(&registry.id).await?;
-                Ok::<_, Error>(client.catalog(&registry.url, &keys).await?)
+                Box::pin(self.resolve(&registry, &client, &keys)).await
             };
             let opened = match read.await {
                 Ok(opened) => opened,
@@ -99,7 +99,13 @@ impl Registries {
                     key: Some(&opened.signed_by),
                 });
                 all.offered.push(Offered {
-                    release: super::receipt::listing(&registry, &entry, &opened.signed_by, "catalog"),
+                    release: super::receipt::listing(
+                        &registry,
+                        &entry,
+                        &opened.signed_by,
+                        &opened.channel,
+                        &opened.stamp,
+                    ),
                     registry: registry.clone(),
                     entry,
                     action,

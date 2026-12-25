@@ -19,6 +19,8 @@ pub(super) struct Oci(Registry);
 #[derive(Debug)]
 pub(super) struct Opened {
     pub catalog: Catalog,
+    pub channel: String,
+    pub stamp: String,
     pub signed_by: String,
 }
 
@@ -86,7 +88,12 @@ impl Oci {
         if catalog.plugins.len() > MAX_ENTRIES {
             return Err(refuse("The registry lists more than 500 packages."));
         }
-        Ok(Opened { catalog, signed_by })
+        Ok(Opened {
+            catalog,
+            signed_by,
+            channel: "catalog".into(),
+            stamp: String::new(),
+        })
     }
 
     pub(super) async fn blocked(&self, address: &str, keys: &Keys) -> Result<Option<BlockedList>, Failure> {

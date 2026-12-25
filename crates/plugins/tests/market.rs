@@ -105,6 +105,7 @@ impl Shop {
 
     fn add(&self, registry: &Registry) -> String {
         let input = RegistryInput {
+            channel: None,
             access: None,
             label: "Stand-in".into(),
             url: registry.address(),
