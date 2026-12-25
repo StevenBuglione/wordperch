@@ -1,6 +1,6 @@
 use std::cell::{Cell, RefCell};
 
-use super::places::cuts_a_word;
+use super::places::{Place, can_follow, cuts_a_word};
 use crate::plugin::Exports;
 
 #[doc(hidden)]
@@ -52,6 +52,7 @@ pub const fn exported<T: exports::Guest>() {}
 pub struct WordPlaces {
     text: Vec<char>,
     after: usize,
+    last: Option<Place>,
 }
 
 fn is_same(one: &[char], other: &[char]) -> bool {
@@ -67,6 +68,7 @@ impl WordPlaces {
         Self {
             text: text.chars().collect(),
             after: 0,
+            last: None,
         }
     }
 
@@ -100,11 +102,20 @@ impl WordPlaces {
 
     pub fn word(&mut self, word: &str, from_ms: u32, to_ms: u32) -> Option<Word> {
         let (start, end) = self.find(word)?;
-        Some(Word {
+        let place = Place {
             start,
             end,
             from_ms,
             to_ms,
+        };
+        can_follow(&self.text, self.last, place).then(|| {
+            self.last = Some(place);
+            Word {
+                start,
+                end,
+                from_ms,
+                to_ms,
+            }
         })
     }
 }

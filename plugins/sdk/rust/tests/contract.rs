@@ -482,7 +482,7 @@ impl<const CASE: usize> Plugin for TellsWords<CASE> {
     fn speak(&self, _: SpeechRequest) -> Result<Box<dyn Reading>, SpeechFailure> {
         Ok(Box::new(Timed {
             parts: vec![b"one".to_vec()],
-            words: TOLD[CASE].to_vec(),
+            words: TOLD.get(CASE).map_or_else(Vec::new, |words| words.to_vec()),
         }))
     }
 }
@@ -512,6 +512,10 @@ fn a_services_words_are_found_in_the_text() {
     assert_eq!(places.find("..."), None);
     assert_eq!(places.find("don't"), Some((42, 47)));
     assert_eq!(places.find("sang"), None);
+    let mut timed = WordPlaces::new("one two three");
+    assert_eq!(timed.word("one", 50, 90), Some(word(0, 3, 50, 90)));
+    assert_eq!(timed.word("two", 40, 95), None);
+    assert_eq!(timed.word("three", 90, 95), Some(word(8, 13, 90, 95)));
     let mut far = WordPlaces::new("one two three four five six");
     assert_eq!(far.find("six"), None);
     assert_eq!(far.find("four"), Some((14, 18)));

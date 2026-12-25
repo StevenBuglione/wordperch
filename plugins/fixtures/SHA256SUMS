@@ -25,7 +25,7 @@ b031d3bb5205ba49d6e2a440163d254f513e4dbf1d34649b4f3c414dabf2c3df  ../samples/hel
 2d816ffa8de0a7a2ba8ba120acacc7a0d04eb005927ebed17e83f4a6e8f8d3fe  ../samples/hello-remote/hello-remote.wasm
 12e95bde51fcd09c412dceca208e0384cccdd9c2c3ca6e9ccc4706f3e331b704  ../samples/hello-storage/hello-storage.wasm
 20245cb8d82845256e777c8a3dbb318e9c98716d03dbb73eaf261fd20bc24b97  ../samples/hello-talk/hello-talk.wasm
-01af994376cd68ba8f3115ec904c9d5ae499d83c0d525743a3a6b383914112bb  ../samples/hello-voice/hello-voice.wasm
+26a5e29dde70fea119cd49526394d7610b8c5b3b63db406a3013bc30abc38ad3  ../samples/hello-voice/hello-voice.wasm
 733ba5a7e7c3c4770b15d3f865616f8eb2b2a6d10bb7a31f345b28ef4d91dcf6  ../stump/wordperch-stump.wasm
 24e5be00f1eb15e89504481f69b6bee538001b5304c282d5f247a9af8d91aa63  ../s3-storage/s3-storage.wasm
 7620ce0ff32d1d72846679d9d06c9413476dbb4c0840a9bb63650ccf76283c6e  ../kavita/wordperch-kavita.wasm
