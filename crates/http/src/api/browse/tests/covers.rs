@@ -1,6 +1,7 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use wordperch_content::cover::{Checked, Verdict};
@@ -117,10 +118,8 @@ async fn a_sync_checks_every_cover_once_and_a_reader_brings_theirs_back() {
     assert_eq!(unknown.status, 404, "{}", unknown.body);
 }
 
-#[tokio::test]
-async fn a_borrowed_cover_stays_replaced_until_a_check_has_compared_the_new_one() {
-    type Checks = <Tested as Services>::LibraryCoverChecks;
-    let volumes = [
+fn three_strangers() -> [Volume<'static>; 3] {
+    [
         ("birch", (1, "Birch"), &[(1, "Mae Linden")]),
         ("cedar", (2, "Cedar"), &[(2, "Owen Beck")]),
         ("maple", (3, "Maple"), &[(3, "Ada Wren")]),
@@ -130,45 +129,141 @@ async fn a_borrowed_cover_stays_replaced_until_a_check_has_compared_the_new_one(
         series,
         writers,
         ..PLAIN
+    })
+}
+
+fn seen_as(db: &rusqlite::Connection, copy: &str, digest: u8, print: Option<Vec<u8>>) -> rusqlite::Result<()> {
+    let due = Due {
+        copy: copy.into(),
+        series: String::new(),
+        chapter: String::new(),
+        changed: String::new(),
+    };
+    let checked = print.map(|print| Checked {
+        verdict: Verdict::Cover,
+        print,
     });
+    let digest = vec![digest];
+    let seen = Seen { digest, checked };
+    <Tested as Services>::LibraryCoverChecks::keep(db, &due, Some(&seen), now())
+}
+
+#[tokio::test]
+async fn a_cover_replaced_during_the_comparison_keeps_nothing_from_it() {
+    let volumes = three_strangers();
     let stocked = Stocked::with(&volumes).await;
-    let store = stocked.linked.house.server.store().unwrap();
-    let keep = |copy: &str, digest: u8, print: Option<u8>| {
-        let due = Due {
-            copy: copy.into(),
-            series: String::new(),
-            chapter: String::new(),
-            changed: String::new(),
-        };
-        let checked = print.map(|shade| Checked {
-            verdict: Verdict::Cover,
-            print: vec![shade; 48],
-        });
-        let digest = vec![digest];
-        let seen = Seen { digest, checked };
+    let server = &stocked.linked.house.server;
+    let store = server.store().unwrap();
+    let keep = |copy: &str, digest: u8, shade: u8| {
         store
-            .write(|tx| Ok::<_, Error>(Checks::keep(tx, &due, Some(&seen), now())?))
+            .write(|tx| Ok::<_, Error>(seen_as(tx, copy, digest, Some(vec![shade; 48]))?))
             .unwrap();
     };
-    let compare = || store.write(|tx| Ok::<_, Error>(Checks::find_borrowed(tx)?)).unwrap();
+    for (at, volume) in (0..).zip(&volumes) {
+        keep(volume.id, at, 7);
+    }
+    let judged = cover_checks::judged(server).await.unwrap();
+    assert_eq!(judged.len(), 3);
+    keep("cedar", 10, 200);
+    cover_checks::keep_judged(server, judged).await.unwrap();
+    let shown = || states(&stocked.linked, "books?sort=title");
+    let replaced = || json!("replaced");
+    assert_eq!(shown().await, [replaced(), Value::Null, replaced()]);
+    cover_checks::compare(server).await.unwrap();
+    assert_eq!(shown().await, [Value::Null, Value::Null, Value::Null]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn saving_goes_on_while_many_covers_are_compared() {
+    const COVERS: usize = 1000;
+    let stocked = Stocked::with(&three_strangers()).await;
+    let server = &stocked.linked.house.server;
+    let store = server.store().unwrap();
+    store
+        .write(|tx| {
+            for at in 0..COVERS {
+                let copy = format!("cover-{at}");
+                tx.execute("INSERT INTO library_series(id) VALUES(?)", [&copy])?;
+                tx.execute(
+                    "INSERT INTO library_copy SELECT ?1,?1,connection_id,?1,upstream_chapter,link,linked_at,NULL
+                     FROM library_copy WHERE id='birch'",
+                    [&copy],
+                )?;
+                tx.execute(
+                    "INSERT INTO catalog_book(connection_id,upstream_series,upstream_chapter,copy_id,book_id,position,
+                         title,sort_title,added_at)
+                     SELECT connection_id,upstream_series,?1,?1,?1,position,title,sort_title,added_at
+                     FROM catalog_book WHERE copy_id='birch'",
+                    [&copy],
+                )?;
+                let mut print = vec![0; 648];
+                print[646] = u8::try_from(at / 32 * 8).unwrap();
+                print[647] = u8::try_from(at % 32 * 8).unwrap();
+                seen_as(tx, &copy, 1, Some(print))?;
+            }
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+    let begun = Instant::now();
+    let api = Arc::clone(server);
+    let comparing = tokio::spawn(async move { cover_checks::compare(&api).await });
+    let mut longest = Duration::ZERO;
+    while !comparing.is_finished() {
+        let asked = Instant::now();
+        store
+            .write(|tx| {
+                Ok::<_, Error>(tx.execute(
+                    "UPDATE cover_check SET checked_at=checked_at+1 WHERE copy_id='cover-0'",
+                    [],
+                )?)
+            })
+            .unwrap();
+        longest = longest.max(asked.elapsed());
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    comparing.await.unwrap().unwrap();
+    let whole = begun.elapsed();
+    assert!(
+        longest * 3 < whole,
+        "a save took {longest:?} of the comparison's {whole:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_borrowed_cover_stays_replaced_until_a_check_has_compared_the_new_one() {
+    let volumes = three_strangers();
+    let stocked = Stocked::with(&volumes).await;
+    let server = &stocked.linked.house.server;
+    let store = server.store().unwrap();
+    let keep = |copy: &str, digest: u8, print: Option<u8>| {
+        store
+            .write(|tx| Ok::<_, Error>(seen_as(tx, copy, digest, print.map(|shade| vec![shade; 48]))?))
+            .unwrap();
+    };
+    let compare = async || {
+        let judged = cover_checks::judged(server).await.unwrap();
+        let many = judged.len();
+        cover_checks::keep_judged(server, judged).await.unwrap();
+        many
+    };
     let replaced = || json!("replaced");
     let all = || [replaced(), replaced(), replaced()];
     let shown = || states(&stocked.linked, "books?sort=title");
     for (at, volume) in (0..).zip(&volumes) {
         keep(volume.id, at, Some(7));
     }
-    assert_eq!(compare(), 3);
+    assert_eq!(compare().await, 3);
     assert_eq!(shown().await, all());
 
     keep("birch", 10, Some(7));
     assert_eq!(shown().await, all(), "the same picture in another file");
     keep("cedar", 11, Some(200));
     assert_eq!(shown().await, all(), "nobody has compared the new cover yet");
-    assert_eq!(compare(), 3);
+    assert_eq!(compare().await, 3);
     assert_eq!(shown().await, [Value::Null, Value::Null, Value::Null]);
 
     keep("cedar", 12, Some(7));
-    assert_eq!(compare(), 3);
+    assert_eq!(compare().await, 3);
     keep("cedar", 13, None);
     assert_eq!(shown().await, [replaced(), Value::Null, replaced()]);
 }
