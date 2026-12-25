@@ -455,7 +455,7 @@ Future<_Page> _pageOf(ChatDesk desk, String book) async {
     offset = ready.offset;
   } else {
     final editions = Editions(desk.session.api);
-    final edition = await editions.prepare(book);
+    final edition = await editions.prepare(book, opening: false);
     final at = ((desk.chapter ?? 1) - 1).clamp(0, edition.chapters.length - 1);
     source = await editions.chapter(edition, edition.chapters[at]);
   }

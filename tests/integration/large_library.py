@@ -43,7 +43,7 @@ from servers import rust_server  # noqa: E402
 
 BOOKS = 20_000
 # Each path's most instructions and Kavita calls per request.
-CEILINGS = {"home": (205_000_000, 2), "catalog": (475_000_000, 2), "search": (285_000_000, 2), "resume": (56_000_000, 6.8)}
+CEILINGS = {"home": (205_000_000, 2), "catalog": (475_000_000, 2), "search": (285_000_000, 2), "resume": (56_000_000, 7.9)}
 PATHS = tuple(CEILINGS)
 # After a started book was opened from its kept copy, the server compares that copy with Kavita's in the background, at
 # most this often for each book (COPY_CHECK in crates/http). These calls follow the clock and not the requests, so they

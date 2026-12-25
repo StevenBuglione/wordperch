@@ -1,7 +1,9 @@
 use std::sync::Arc;
+use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::catalog::states::{LivePlace, States as _};
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::loans::Loans as _;
 use wordperch_library_api::offline::Offline as _;
@@ -24,6 +26,7 @@ use crate::Services;
 pub(super) const WHOLE_SERIES: &str = "0";
 
 const REMEMBER_SECONDS: i64 = 600;
+const LIVE_PLACE_WAIT: Duration = Duration::from_secs(4);
 
 pub(super) struct Opened {
     pub(super) connection: String,
@@ -217,8 +220,8 @@ async fn read_book<S: Services>(
             return Err(refused("download_denied"));
         }
         remember(api, &reader.grant.id, book, &title).await?;
-        Ok(if live {
-            live_place(api, &upstream, &upstream.source.connection, book).await
+        Ok(if live && loan.is_none() {
+            live_place(api, &upstream, &reader.grant.id, book).await
         } else {
             None
         })
@@ -381,26 +384,85 @@ fn series_of(detail: Result<Series, Failure>) -> Result<Series, Stop> {
 async fn live_place<S: Services>(
     api: &Arc<Api<S>>,
     upstream: &Upstream<S::KavitaClient>,
-    connection: &str,
+    principal: &str,
     book: &str,
 ) -> Option<ProgressLocator> {
-    let (c, b) = (connection.to_owned(), book.to_owned());
-    let chapter = api
+    let asked = async {
+        let chapter = library_chapter(api, upstream, book).await?;
+        let place = upstream.kavita.reader_progress(&upstream.key, &chapter).await?;
+        Some((chapter, place))
+    };
+    let (chapter, place) = tokio::time::timeout(LIVE_PLACE_WAIT, asked).await.ok().flatten()?;
+    let known = (principal, upstream.source.connection.as_str());
+    keep_place(api, known, book, &chapter, &place).await;
+    Some(place)
+}
+
+pub(super) async fn library_chapter<S: Services>(
+    api: &Arc<Api<S>>,
+    upstream: &Upstream<S::KavitaClient>,
+    book: &str,
+) -> Option<String> {
+    let (c, b) = (upstream.source.connection.clone(), book.to_owned());
+    let (series, chapter) = api
         .db(move |store| {
             store.read(|db| {
-                let copy = S::LibraryCopies::of(db, &c, &b)?.map(|copy| copy.chapter);
-                if let Some(chapter) = copy.filter(|ch| ch != WHOLE_SERIES) {
-                    return Ok(Some(chapter));
+                let copy = S::LibraryCopies::of(db, &c, &b)?.map(|copy| (copy.series, copy.chapter));
+                if let Some(known) = copy.as_ref().filter(|(_, chapter)| chapter != WHOLE_SERIES) {
+                    return Ok(Some(known.clone()));
                 }
-                Ok(S::LibraryCatalogQuery::book(db, &c, &b)?
-                    .map(|listed| listed.upstream_chapter)
-                    .filter(|ch| ch != WHOLE_SERIES))
+                if let Some(only) = S::LibraryCatalogStates::only_chapter(db, &c, &b)? {
+                    return Ok(Some((String::new(), only)));
+                }
+                let listed = S::LibraryCatalogQuery::book(db, &c, &b)?;
+                Ok(listed
+                    .map(|book| (book.upstream_series, book.upstream_chapter))
+                    .or(copy))
             })
         })
         .await
         .ok()
         .flatten()?;
-    upstream.kavita.reader_progress(&upstream.key, &chapter).await
+    if chapter != WHOLE_SERIES {
+        return Some(chapter);
+    }
+    let order = upstream.kavita.reading_order(&upstream.key, &series).await.ok()?;
+    let only = order.into_iter().next()?;
+    let (c, b, found) = (upstream.source.connection.clone(), book.to_owned(), only.clone());
+    let kept = api
+        .db(move |store| store.write(|tx| Ok(S::LibraryCatalogStates::keep_only_chapter(tx, &c, &b, &found)?)))
+        .await;
+    if let Err(why) = kept {
+        tracing::warn!(%why, "A book's ID in the library could not be kept");
+    }
+    Some(only)
+}
+
+pub(super) async fn keep_place<S: Services>(
+    api: &Arc<Api<S>>,
+    (principal, connection): (&str, &str),
+    book: &str,
+    chapter: &str,
+    place: &ProgressLocator,
+) {
+    let (principal, connection) = (principal.to_owned(), connection.to_owned());
+    let (book, chapter, place) = (book.to_owned(), chapter.to_owned(), place.clone());
+    let kept = api
+        .db(move |store| {
+            store.write(|tx| {
+                let live = LivePlace {
+                    connection: &connection,
+                    place: &place,
+                };
+                Ok(S::LibraryCatalogStates::keep_library_place(
+                    tx, &principal, &book, &chapter, live,
+                )?)
+            })
+        })
+        .await;
+    if let Err(why) = kept {
+        tracing::warn!(%why, "A place in the library could not be kept");
+    }
 }
 
 pub(super) async fn remember<S: Services>(

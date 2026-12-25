@@ -92,7 +92,7 @@ async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> R
         .db(move |store| {
             store.read(|db| {
                 let found = S::LibraryCatalogQuery::book(db, &c, &b)?;
-                let state = S::LibraryCatalogStates::reading_states(db, &p, &c)?.remove(&b);
+                let state = S::LibraryCatalogStates::reading_states(db, &p)?.remove(&b);
                 let mut known = book.known(found.as_ref(), state.as_ref());
                 add_own_facts::<S>(db, &p, std::slice::from_mut(&mut known))?;
                 Ok(known)

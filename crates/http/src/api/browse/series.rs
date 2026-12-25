@@ -175,7 +175,7 @@ pub(in crate::api) async fn series_list<S: Services>(
     let series = api
         .db(move |store| {
             store.read(|db| {
-                let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p)?;
                 let mut series = series_groups::<S>(db, &c, &view, &states, None)?;
                 if let Some(many) = covers {
                     let picker = Picker {
@@ -249,14 +249,9 @@ pub(super) async fn series_of<S: Services>(
     view: View,
     id: String,
 ) -> Result<SeriesDetail, Stop> {
-    let (p, c, libraries, i) = (
-        reader.grant.id.clone(),
-        reader.connection.clone(),
-        upstream.libraries.clone(),
-        id.clone(),
-    );
+    let (p, libraries, i) = (reader.grant.id.clone(), upstream.libraries.clone(), id.clone());
     let (mut detail, hide, described) = api
-        .db(move |store| store.read(|db| series_page::<S>(db, &p, &c, &view, &libraries, &i)))
+        .db(move |store| store.read(|db| series_page::<S>(db, &p, &view, &libraries, &i)))
         .await?;
     let (total, own) = own_facts(api, reader, &upstream, &id).await?;
     if !hide {
@@ -274,12 +269,11 @@ pub(super) async fn series_of<S: Services>(
 pub(super) fn series_page<S: Services>(
     db: &Connection,
     principal: &str,
-    connection: &str,
     view: &View,
     libraries: &[(String, String)],
     id: &str,
 ) -> wordperch_store::Result<(SeriesDetail, bool, Vec<String>)> {
-    let states = S::LibraryCatalogStates::reading_states(db, principal, connection)?;
+    let states = S::LibraryCatalogStates::reading_states(db, principal)?;
     let hide = hides_missing::<S>(db, principal)?;
     let found = S::LibraryCatalogQuery::view_books(
         view,

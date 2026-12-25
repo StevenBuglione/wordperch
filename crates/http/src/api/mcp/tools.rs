@@ -218,12 +218,7 @@ async fn agent_book<S: Services>(
     let id = args.required("book_id", 200)?;
     let reader = for_agent(api, &access.principal).await?;
     let detail = book_detail(api, &reader, &id, false).await?;
-    let (p, c, b, edition) = (
-        access.principal.clone(),
-        reader.connection.clone(),
-        id.clone(),
-        detail.book.edition_id.clone(),
-    );
+    let (p, b, edition) = (access.principal.clone(), id.clone(), detail.book.edition_id.clone());
     let (reach, hrefs, state) = api
         .db(move |store| {
             store.read(|db| {
@@ -235,7 +230,7 @@ async fn agent_book<S: Services>(
                     Some(e) => S::ReadingPosition::section_hrefs(db, e)?,
                     None => Vec::new(),
                 };
-                let state = S::LibraryCatalogStates::reading_states(db, &p, &c)?.remove(&b);
+                let state = S::LibraryCatalogStates::reading_states(db, &p)?.remove(&b);
                 open_to_ai::<S>(db, &p, &b)?;
                 Ok((reach, hrefs, state))
             })

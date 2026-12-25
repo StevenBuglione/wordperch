@@ -123,7 +123,11 @@ async fn prepare<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) ->
     }
     let token = early(token(api, parts, false).await)?;
     let reader = reader(api, token, false).await?;
-    let copy = super::prepare(api, &reader, &book, true).await?;
+    let purpose = match param(parts, "opening").as_deref() {
+        Some("false") => super::Purpose::Background,
+        _ => super::Purpose::Opening,
+    };
+    let copy = super::prepare(api, &reader, &book, purpose).await?;
     Ok(ok(&copy))
 }
 

@@ -20,6 +20,7 @@ class ReadingJournal {
   int revision;
   bool conflicted = false;
   Checkpoint? remote;
+  bool get placeIsEstimate => progress.estimate && saved == null;
   Future<void> _queue = Future.value();
   Writer? _writer;
   String? _href;

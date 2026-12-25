@@ -1,11 +1,46 @@
 use std::collections::HashMap;
 use wordperch_core::db::Db;
+use wordperch_core::reading::kavita::{ProgressLocator, ReadPlace};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BookState {
     pub status: &'static str,
     pub percent: i32,
     pub recency: i64,
+    pub started_in: Option<String>,
+    pub estimate: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct LivePlace<'a> {
+    pub connection: &'a str,
+    pub place: &'a ProgressLocator,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Located {
+    pub place: ReadPlace,
+    pub reach: i64,
+    pub position: Position,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibraryProgress {
+    pub library: String,
+    pub percent: i32,
+    pub finished: bool,
+    pub at: i64,
+    pub found: Option<Located>,
+}
+
+impl LibraryProgress {
+    pub fn started_in(&self) -> Option<String> {
+        (self.found.is_none() && !self.finished).then(|| self.library.clone())
+    }
+
+    pub fn estimate(&self) -> bool {
+        self.found.is_some() && !self.finished
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -50,8 +85,30 @@ pub trait States<D: Db> {
     fn section_words(db: &D::Conn, edition: &str) -> Result<Vec<SectionWords>, D::Error>;
     fn position(db: &D::Conn, edition: &str, href: Option<&str>, offset: i32) -> Result<Position, D::Error>;
     fn summaries(db: &D::Conn, principal: &str, books: &[String]) -> Result<HashMap<String, Summary>, D::Error>;
-    fn reading_states(db: &D::Conn, principal: &str, connection: &str) -> Result<HashMap<String, BookState>, D::Error>;
+    fn library_progress(
+        db: &D::Conn,
+        principal: &str,
+        book: &str,
+        edition: Option<&str>,
+        live: Option<LivePlace<'_>>,
+    ) -> Result<Option<LibraryProgress>, D::Error>;
+    fn library_standing(
+        db: &D::Conn,
+        principal: &str,
+        book: &str,
+        edition: Option<&str>,
+    ) -> Result<Option<LibraryProgress>, D::Error>;
+    fn only_chapter(db: &D::Conn, connection: &str, book: &str) -> Result<Option<String>, D::Error>;
+    fn keep_only_chapter(db: &D::Conn, connection: &str, book: &str, chapter: &str) -> Result<(), D::Error>;
+    fn keep_library_place(
+        db: &D::Conn,
+        principal: &str,
+        book: &str,
+        chapter: &str,
+        live: LivePlace<'_>,
+    ) -> Result<(), D::Error>;
+    fn reading_states(db: &D::Conn, principal: &str) -> Result<HashMap<String, BookState>, D::Error>;
     fn opened(db: &D::Conn, principal: &str) -> Result<Vec<(String, i64)>, D::Error>;
     fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>, order: &[String]) -> Vec<String>;
-    fn reading_states_ordered(db: &D::Conn, principal: &str, connection: &str) -> Result<OrderedStates, D::Error>;
+    fn reading_states_ordered(db: &D::Conn, principal: &str) -> Result<OrderedStates, D::Error>;
 }

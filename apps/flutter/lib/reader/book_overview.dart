@@ -6,6 +6,8 @@ import '../data/api.dart';
 import '../data/discovery.dart';
 import '../kit.dart';
 import 'book_labels.dart';
+import 'book_standing.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
@@ -161,13 +163,13 @@ class BookProgress extends StatelessWidget {
         ? null
         : StyleScope.pace(context).minutes(book.wordsLeft, book.minutesLeft);
     final label = [
-      w.libraryPercentRead(book.percent),
+      w.readSoFar(book),
       if (time != null) bookTimeLeft(w, time),
     ].join(', ');
     if (d.panelLayout) {
       return text(
         [
-          if (book.chapter != null) w.libraryChapter(book.chapter),
+          ?namedChapter(w, book.chapter, book.chapterTitle),
           label,
         ].join('  ·  '),
         17,
@@ -183,19 +185,20 @@ class BookProgress extends StatelessWidget {
           ? WrapAlignment.center
           : WrapAlignment.start,
       children: [
-        SizedBox(
-          width: d.couch
-              ? 220
-              : d.mobile
-              ? 80
-              : 110,
-          child: LinearProgressIndicator(
-            value: (book.percent / 100).clamp(0, 1),
-            color: Tones.of(context).ink,
-            backgroundColor: glass,
-            borderRadius: BorderRadius.circular(20),
+        if (book.share != null)
+          SizedBox(
+            width: d.couch
+                ? 220
+                : d.mobile
+                ? 80
+                : 110,
+            child: LinearProgressIndicator(
+              value: (book.percent / 100).clamp(0, 1),
+              color: Tones.of(context).ink,
+              backgroundColor: glass,
+              borderRadius: BorderRadius.circular(20),
+            ),
           ),
-        ),
         text(
           label,
           d.couch

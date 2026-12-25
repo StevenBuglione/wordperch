@@ -5,6 +5,7 @@ import '../kit.dart';
 import '../ui/cover_lift.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
+import 'book_standing.dart';
 import 'components.dart';
 import 'cover_press.dart';
 import 'i18n/language.dart';
@@ -45,7 +46,7 @@ class VolumeRow extends StatelessWidget {
       if (book.status == 'finished')
         context.words.libraryStatusFinished
       else if (book.status == 'reading')
-        context.words.libraryPercentRead(book.percent)
+        context.words.readSoFar(book)
       else if (next)
         context.words.libraryUpNext,
     ].join('  ·  ');

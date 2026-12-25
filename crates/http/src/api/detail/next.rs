@@ -173,12 +173,12 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
     };
     let upstream = with_upstream(api, reader).await?;
     let view = upstream.view();
-    let (p, c, b) = (reader.grant.id.clone(), reader.connection.clone(), id.to_owned());
+    let (p, b) = (reader.grant.id.clone(), id.to_owned());
     let libraries = upstream.libraries.clone();
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p)?;
                 let query = Query {
                     text: Some(series.clone()),
                     except: Some(vec![b]),

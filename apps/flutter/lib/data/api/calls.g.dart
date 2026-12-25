@@ -1632,8 +1632,8 @@ final class ApiCalls {
     return api.call(Operation.bookCover, path: {'id': id}, reader: reader);
   }
 
-  Future<ReadingCopy> prepareBook({required String id, String? reader}) async {
-    final reply = await api.call(Operation.prepareBook, path: {'id': id}, reader: reader);
+  Future<ReadingCopy> prepareBook({required String id, String? opening, String? reader}) async {
+    final reply = await api.call(Operation.prepareBook, path: {'id': id}, query: {'opening': ?opening}, reader: reader);
     return _decode(() => ReadingCopy.fromJson(_json(reply) as Json));
   }
 

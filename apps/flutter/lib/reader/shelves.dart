@@ -388,7 +388,7 @@ class _BookShelf extends State<BookShelf> {
                 book,
                 height,
                 linked: widget.linkJackets,
-                progress: book.percent > 0 && row.builtIn == 'also',
+                progress: book.share != null && row.builtIn == 'also',
               ),
               gap(8),
               text(

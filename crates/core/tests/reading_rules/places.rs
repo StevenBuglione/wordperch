@@ -39,7 +39,7 @@ fn opening(case: &Value) -> Value {
         Ok::<_, Infallible>(texts.get(href).map(|t| (*t).to_owned()))
     })
     .unwrap();
-    let opened = checkpoint::opening_checkpoint(checkpoint_of(&case["ours"]), theirs.clone());
+    let opened = checkpoint::opening_checkpoint(checkpoint_of(&case["ours"]), theirs.as_ref());
     json!({ "kavita": place_json(theirs.as_ref()), "checkpoint": checkpoint_json(opened.as_ref()) })
 }
 
@@ -59,9 +59,7 @@ fn kavitas_place_matches_the_vectors() {
     }
     for case in items(&vectors, "places") {
         let (ours, theirs) = (place_of(&case["ours"]), place_of(&case["theirs"]));
-        let latest = kavita::latest_place(ours.clone(), theirs.clone());
         let furthest = kavita::furthest_place(&strings(case, "hrefs"), ours, theirs);
-        assert_eq!(place_json(latest.as_ref()), case["latest"], "{case}");
         assert_eq!(place_json(furthest.as_ref()), case["furthest"], "{case}");
     }
     for case in items(&vectors, "anchorOffset") {

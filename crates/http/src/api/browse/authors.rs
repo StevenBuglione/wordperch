@@ -60,9 +60,9 @@ pub(in crate::api) async fn author_list<S: Services>(
     if !is_ready {
         return super::live::authors(api, reader).await;
     }
-    let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
+    let p = reader.grant.id.clone();
     let authors = api
-        .db(move |store| store.read(|db| author_rows::<S>(db, &view, &p, &c, covers)))
+        .db(move |store| store.read(|db| author_rows::<S>(db, &view, &p, covers)))
         .await?;
     Ok(authors)
 }
@@ -71,10 +71,9 @@ fn author_rows<S: Services>(
     db: &Connection,
     view: &View,
     principal: &str,
-    connection: &str,
     covers: Option<usize>,
 ) -> wordperch_store::Result<Vec<AuthorRow>> {
-    let states = S::LibraryCatalogStates::reading_states(db, principal, connection)?;
+    let states = S::LibraryCatalogStates::reading_states(db, principal)?;
     let ids: Vec<String> = states.keys().cloned().collect();
     let mut read: HashMap<String, i64> = HashMap::new();
     let mut reading: HashSet<String> = HashSet::new();
@@ -197,7 +196,7 @@ pub(super) async fn author_of<S: Services>(
     let detail = api
         .db(move |store| {
             store.read(|db| {
-                let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p)?;
                 let known = known::<S>(db, &c, &id, language)?.with_facts::<S>(db, &c, &id)?;
                 let query = Query {
                     author: Some(id.clone()),

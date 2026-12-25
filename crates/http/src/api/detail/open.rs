@@ -1,7 +1,6 @@
 use std::sync::Arc;
 use wordperch_kavita_api::client::Client as _;
-use wordperch_library_api::catalog::query::QueryCalls as _;
-use wordperch_library_api::copies::Copies as _;
+use wordperch_library_api::catalog::states::LivePlace;
 use wordperch_reading_api::edition::Edition as _;
 use wordperch_reading_api::position::Position as _;
 
@@ -9,12 +8,11 @@ use serde::Serialize;
 use wordperch_core::reading::kavita::ProgressLocator;
 use wordperch_core::utf16;
 use wordperch_kavita_api::Failure;
-use wordperch_library_api::catalog::text::WHOLE_SERIES;
 use wordperch_store::Error;
 
 use super::super::Api;
 use super::super::account::Stop;
-use super::super::book::{book_copy, closed};
+use super::super::book::{book_copy, closed, keep_place, library_chapter};
 use super::super::catalog::{Reader, current, library_failed};
 use super::super::prepare;
 use super::names;
@@ -36,28 +34,13 @@ pub(super) struct BookOpen {
     layout: Option<String>,
 }
 
-async fn live<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Option<ProgressLocator> {
-    let (c, b) = (reader.connection.clone(), book.to_owned());
-    let chapter = api
-        .db(move |store| {
-            store.read(|db| {
-                let copy = S::LibraryCopies::of(db, &c, &b)?.map(|copy| copy.chapter);
-                if let Some(chapter) = copy.filter(|ch| ch != WHOLE_SERIES) {
-                    return Ok(Some(chapter));
-                }
-                Ok(S::LibraryCatalogQuery::book(db, &c, &b)?
-                    .map(|listed| listed.upstream_chapter)
-                    .filter(|ch| ch != WHOLE_SERIES))
-            })
-        })
-        .await
-        .ok()
-        .flatten()?;
+async fn live<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Option<(String, ProgressLocator)> {
     let (own, loan) = book_copy(api, reader, book).await.ok()?;
     if loan.is_some() {
         drop(closed(api, reader, loan.as_ref(), Ok(())).await);
         return None;
     }
+    let chapter = library_chapter(api, &own.upstream, book).await?;
     let found = match own.upstream.kavita.progress(&own.upstream.key, &chapter).await {
         Ok(found) => found,
         Err(Failure(code)) => {
@@ -66,11 +49,14 @@ async fn live<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Op
         }
     };
     current(api, reader).await.ok()?;
-    found.map(|p| ProgressLocator {
+    let place = found.map(|p| ProgressLocator {
         section: p.section,
         anchor: p.anchor,
         updated_at: p.updated_at,
-    })
+    })?;
+    let connection = own.upstream.source.connection;
+    keep_place(api, (&reader.grant.id, &connection), book, &chapter, &place).await;
+    Some((connection, place))
 }
 
 fn creator(fields: &str) -> Option<String> {
@@ -85,7 +71,7 @@ fn creator(fields: &str) -> Option<String> {
 }
 
 pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str) -> Result<BookOpen, Stop> {
-    let copy = prepare::prepare(api, reader, id, true).await?;
+    let copy = prepare::prepare(api, reader, id, prepare::Purpose::Opening).await?;
     let live = live(api, reader, id).await;
     let reader = reader.clone();
     let named = prepare::contents::of_edition(api, &copy.edition_id).await;
@@ -97,13 +83,8 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
                 }
                 let edition = copy.edition_id.as_str();
                 let lengths = S::ReadingEdition::resource_lengths(db, edition)?;
-                let place = S::ReadingPosition::opening_place(
-                    db,
-                    &reader.grant.id,
-                    edition,
-                    &reader.connection,
-                    live.as_ref(),
-                )?;
+                let live = live.as_ref().map(|(connection, place)| LivePlace { connection, place });
+                let place = S::ReadingPosition::opening(db, &reader.grant.id, edition, live)?.map(|o| o.place);
                 let first = lengths
                     .iter()
                     .find(|(_, length)| *length > 0)
@@ -119,7 +100,7 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
                 let (text, sha256) =
                     S::ReadingEdition::resource(db, edition, &href)?.ok_or(Error::Failure("book_not_found"))?;
                 let author = S::ReadingEdition::fields(db, edition)?.and_then(|f| creator(&f));
-                let revision = S::ReadingPosition::checkpoint(db, &reader.grant.id, edition)?.map_or(0, |c| c.revision);
+                let revision = place.as_ref().map_or(0, |p| p.revision);
                 let length = i32::try_from(utf16::utf16_len(&text)).unwrap_or(i32::MAX);
                 Ok(BookOpen {
                     edition_id: copy.edition_id.clone(),

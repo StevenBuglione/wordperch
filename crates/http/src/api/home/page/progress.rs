@@ -1,15 +1,14 @@
 use rusqlite::Connection;
 use std::collections::HashMap;
-use wordperch_core::reading::kavita::{KavitaProgress, kavita_place, kavita_time};
+use wordperch_core::reading::kavita::{KavitaProgress, kavita_time};
 use wordperch_core::utf16;
 use wordperch_library_api::home::books;
 use wordperch_library_api::home::books::Series;
 use wordperch_library_api::home::cinema::{Book, Summary};
 use wordperch_library_api::{
-    catalog::query::QueryCalls as _, copies::Copies as _, home::books::Books as _, home::cinema::Cinema as _,
-    works::Works as _,
+    catalog::query::QueryCalls as _, catalog::states::States as _, copies::Copies as _, home::books::Books as _,
+    home::cinema::Cinema as _, works::Works as _,
 };
-use wordperch_reading_api::position::Position as _;
 use wordperch_store::now;
 
 use super::{Ask, Source, started};
@@ -21,20 +20,6 @@ pub(in crate::api::home) fn last_read(progress: &Progress, id: &str) -> i64 {
     kavita_time(progress.get(id).and_then(|p| p.last_read_at.as_deref()))
 }
 
-fn at_kavita<S: Services>(
-    db: &Connection,
-    book: Book,
-    summary: &Summary,
-    progress: Option<&KavitaProgress>,
-) -> wordperch_store::Result<Book> {
-    let hrefs = S::ReadingPosition::section_hrefs(db, &summary.edition)?;
-    let Some(place) = kavita_place(&hrefs, progress) else {
-        return Ok(book);
-    };
-    let at = S::LibraryHomeCinema::position(db, &summary.edition, Some(&place.href), 0)?;
-    Ok(book.at(place.href, &at))
-}
-
 pub(in crate::api::home) struct Listed {
     pub(super) books: Vec<Book>,
     pub(super) summaries: HashMap<String, Summary>,
@@ -42,6 +27,24 @@ pub(in crate::api::home) struct Listed {
     pub(in crate::api::home) ordered: Vec<(String, KavitaProgress)>,
     pub(in crate::api::home) started: Vec<(Book, i64)>,
     pub(in crate::api::home) kavita_only: Vec<(Book, i64)>,
+}
+
+pub(super) fn placed<S: Services>(
+    db: &Connection,
+    principal: &str,
+    book: Book,
+    summary: Option<&Summary>,
+) -> wordperch_store::Result<Book> {
+    if summary.is_some_and(|s| s.checkpoint) {
+        return Ok(book);
+    }
+    let edition = summary.map(|s| s.edition.as_str());
+    Ok(
+        match S::LibraryCatalogStates::library_standing(db, principal, &book.id, edition)? {
+            Some(progress) => book.from_library(progress),
+            None => book,
+        },
+    )
 }
 
 fn listed<S: Services>(
@@ -102,7 +105,7 @@ fn listed<S: Services>(
         if book.author.is_none() {
             book.author = ask.authors.get(&row.id).cloned().flatten();
         }
-        list.push(book);
+        list.push(placed::<S>(tx, &ask.reader.grant.id, book, summaries.get(id))?);
     }
     Ok((list, summaries))
 }
@@ -129,13 +132,7 @@ pub(super) fn in_progress<S: Services>(
         let Some(s) = summaries.get(&book.id) else {
             continue;
         };
-        let kept = progress.get(&book.id);
-        let newer = kept.filter(|p| p.pages > 0 && last_read(&progress, &book.id) > s.saved_at);
-        let shown = match newer {
-            Some(p) => at_kavita::<S>(tx, book.clone(), s, Some(p))?,
-            None => book.clone(),
-        };
-        started.push((shown, s.saved_at.max(last_read(&progress, &book.id))));
+        started.push((book.clone(), s.saved_at.max(last_read(&progress, &book.id))));
     }
     let mut elsewhere: Vec<&(String, KavitaProgress)> = ordered
         .iter()
@@ -146,7 +143,7 @@ pub(super) fn in_progress<S: Services>(
         utf16::compare(&at(&b.1), &at(&a.1))
     });
     let mut kavita_only = Vec::new();
-    for (id, p) in elsewhere {
+    for (id, _) in elsewhere {
         let Some(b) = S::LibraryCatalogQuery::book(tx, &ask.reader.connection, id)? else {
             continue;
         };
@@ -160,10 +157,7 @@ pub(super) fn in_progress<S: Services>(
         let library = ask.library(&b.library_id).unwrap_or_default();
         let mut book = Book::cinema(&b.id, &b.title, library, summary, ask.cover(&b.id));
         book.author = b.author().map(str::to_owned);
-        book.progress_percent = (p.pages_read.wrapping_mul(100) / p.pages).clamp(1, 99);
-        if let Some(s) = summary {
-            book = at_kavita::<S>(tx, book, s, progress.get(&b.id))?;
-        }
+        let book = placed::<S>(tx, principal, book, summary)?;
         kavita_only.push((book, last_read(&progress, &b.id)));
     }
     Ok(Listed {

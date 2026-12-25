@@ -1,6 +1,7 @@
 #![expect(clippy::unwrap_used, reason = "a database that cannot be made fails the test")]
 
 use rusqlite::Connection;
+use wordperch_library_api::catalog::states::{LibraryProgress, LivePlace};
 use wordperch_library_api::events::Event;
 use wordperch_library_api::inbox::Post;
 use wordperch_library_api::notes::{self, Draft, Note};
@@ -71,6 +72,16 @@ impl Library<Sqlite> for NoLibrary {
 
     fn catalog_ready(_: &Connection, _: &str, _: &str) -> rusqlite::Result<bool> {
         Ok(true)
+    }
+
+    fn library_progress(
+        _: &Connection,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: Option<LivePlace<'_>>,
+    ) -> rusqlite::Result<Option<LibraryProgress>> {
+        Ok(None)
     }
 
     fn emit_event(_: &Connection, _: Event<'_>, _: i64) -> Result<()> {

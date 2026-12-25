@@ -1,3 +1,4 @@
+use crate::catalog::states::{LibraryProgress, Located};
 use crate::catalog::sync::Arriving;
 use crate::notebook::Entry;
 use serde::Serialize;
@@ -74,6 +75,10 @@ pub struct Book {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chapter_title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub started_in: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub estimate: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub returning: Option<Returning>,
 }
 
@@ -133,14 +138,28 @@ impl Book {
             offset: summary.map_or(0, |s| s.offset),
             chapter_title: None,
             returning: None,
+            started_in: None,
+            estimate: false,
         }
     }
 
     #[must_use]
-    pub fn at(self, href: String, at: &Position) -> Self {
+    pub fn from_library(self, progress: LibraryProgress) -> Self {
+        let known = Self {
+            progress_percent: progress.percent,
+            started_in: progress.started_in(),
+            estimate: progress.estimate(),
+            ..self
+        };
+        let Some(Located {
+            place, position: at, ..
+        }) = progress.found
+        else {
+            return known;
+        };
         Self {
-            section_href: Some(href),
-            offset: 0,
+            section_href: Some(place.href),
+            offset: place.offset,
             chapter: at.chapter,
             chapters: Some(at.chapters),
             minutes_left: Some(at.minutes_left),
@@ -148,8 +167,7 @@ impl Book {
             words_left: (at.words > 0).then_some(at.words_left),
             words: Some(at.words),
             chapter_words_left: at.chapter_words_left,
-            progress_percent: at.percent.clamp(1, 99),
-            ..self
+            ..known
         }
     }
 }

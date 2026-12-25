@@ -12,12 +12,13 @@ use wordperch_library_api::{loans::Loans as _, offline::Offline as _, works::Wor
 use wordperch_reading_api::prepared::Prepared as _;
 use wordperch_store::{Error, now};
 
-use super::{ReadingCopy, lock, prepare, still};
+use super::{Purpose, ReadingCopy, lock, prepare, still};
 
 pub(super) async fn offline_copy<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
+    purpose: Purpose,
 ) -> Result<Option<ReadingCopy>, Stop> {
     let (reader, book) = (reader.clone(), book.to_owned());
     let originals = api.prepare.dirs.originals();
@@ -37,7 +38,7 @@ pub(super) async fn offline_copy<S: Services>(
                 };
                 S::LibraryOffline::read(tx, &sha, now)?;
                 let work = S::LibraryWorks::canonical(tx, &book)?;
-                S::ReadingPrepared::carry_over(tx, &reader.grant.id, &work, &edition, now)?;
+                S::ReadingPrepared::carry_over(tx, &reader.grant.id, &work, &edition, now, purpose.opens())?;
                 let carried = S::ReadingPrepared::carry_places(tx, &reader.grant.id, &work, &edition)?;
                 Ok(Some(ReadingCopy {
                     edition_id: edition,
@@ -77,7 +78,7 @@ pub(in crate::api) async fn prepare_within<S: Services>(
     }
     let (api, reader, book) = (Arc::clone(api), reader.clone(), book.to_owned());
     let work = tokio::spawn(async move {
-        drop(Box::pin(prepare(&api, &reader, &book, true)).await);
+        drop(Box::pin(prepare(&api, &reader, &book, Purpose::Background)).await);
         lock(&api.prepare.prefetching).remove(&key);
     });
     drop(tokio::time::timeout(patience, work).await);
@@ -105,7 +106,7 @@ pub(super) fn prefetch<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &s
                 drop(super::access::close(&api, &reader, &next, &readable, Ok(())).await);
             }
         } else {
-            drop(Box::pin(prepare(&api, &reader, &next, false)).await);
+            drop(Box::pin(prepare(&api, &reader, &next, Purpose::NextInSeries)).await);
         }
         lock(&api.prepare.prefetching).remove(&key);
     });

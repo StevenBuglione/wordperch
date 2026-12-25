@@ -5,6 +5,7 @@ pub mod coverage;
 pub mod edition_map;
 pub mod evidence;
 pub mod kavita;
+pub mod library_place;
 pub mod reach;
 pub mod shared;
 

@@ -37,7 +37,7 @@ class ReaderExports {
     if (book.loan != null || api.isDisplay) {
       throw const ApiFailure(403, 'download_disabled');
     }
-    final copy = await _calls.prepareBook(id: book.id);
+    final copy = await _calls.prepareBook(id: book.id, opening: 'false');
     return _target(
       await _calls.originalLink(edition: copy.editionId),
       Operation.getOriginalEpub,

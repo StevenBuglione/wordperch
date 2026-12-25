@@ -176,6 +176,16 @@ pub struct HomeBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub cover_state: Option<CoverState>,
+    #[wire(
+        description = "The library the reader started the book in, when their place in the text isn't known yet. Say so instead of showing progressPercent, which is only a share of that library's pages."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub started_in: Option<String>,
+    #[wire(description = "True when the place comes from the reader's library and is only as close as it can tell.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub estimate: Option<bool>,
     #[wire(description = "Only on the featured book, for a reader who may be coming back to it (#385).")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

@@ -183,7 +183,7 @@ fn list_books<S: Services>(
     libraries: &[(String, String)],
     shown: &View,
 ) -> wordperch_store::Result<Vec<ShelfBook>> {
-    let states = S::LibraryCatalogStates::reading_states(db, principal, connection)?;
+    let states = S::LibraryCatalogStates::reading_states(db, principal)?;
     let mut by_place: HashMap<(String, String), String> = HashMap::new();
     for copy in S::LibraryCopies::all(db, connection)? {
         by_place.insert((copy.series, copy.chapter), copy.work);

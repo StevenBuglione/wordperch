@@ -7,6 +7,7 @@ import '../ui/cover_lift.dart';
 import '../ui/riding_title.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
+import 'book_standing.dart';
 import 'components.dart';
 import 'cover_grid.dart';
 import 'cover_press.dart';
@@ -363,10 +364,7 @@ class _Continue extends StatelessWidget {
     final w = context.words;
     final reading = book.status == 'reading';
     final label = reading ? w.libraryAuthorReadingNow : w.libraryUpNext;
-    final info = [
-      label,
-      if (reading) w.libraryPercentRead(book.percent),
-    ].join(' · ');
+    final info = [label, if (reading) w.readSoFar(book)].join(' · ');
     final tone = Tones.of(context);
     final display = displayOf(context);
     if (display.mobile && !display.short) {
@@ -374,14 +372,14 @@ class _Continue extends StatelessWidget {
         label,
         if (book.volumeNumber case final number? when series)
           w.libraryVolumeNumber(number),
-        if (reading) w.libraryPercentRead(book.percent),
+        if (reading) w.readSoFar(book),
       ].join(' · ');
       final row = Row(
         spacing: 14,
         children: [
           if (!series)
             CoverLift(BookCover(session, book, 88))
-          else if (reading)
+          else if (reading && book.share != null)
             SizedBox.square(
               dimension: 30,
               child: CircularProgressIndicator(

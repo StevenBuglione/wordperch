@@ -1,5 +1,5 @@
 use super::anchor::valid_offsets;
-use super::kavita::{ReadPlace, latest_place, our_place};
+use super::kavita::ReadPlace;
 use super::{Failure, units};
 use crate::utf16;
 
@@ -121,24 +121,14 @@ pub fn decide_save(
     }))
 }
 
-pub fn opened_checkpoint(ours: Option<Checkpoint>, place: Option<&ReadPlace>) -> Option<Checkpoint> {
-    match (ours, place) {
-        (ours, None) => ours,
-        (Some(ours), Some(place)) if ours.href == place.href && ours.offset == place.offset => Some(ours),
-        (ours, Some(place)) => Some(Checkpoint {
+pub fn opening_checkpoint(ours: Option<Checkpoint>, theirs: Option<&ReadPlace>) -> Option<Checkpoint> {
+    ours.or_else(|| {
+        theirs.map(|place| Checkpoint {
             href: place.href.clone(),
             offset: place.offset,
-            revision: ours.map_or(0, |c| c.revision),
+            revision: 0,
             saved_by: None,
             saved_at: None,
-        }),
-    }
-}
-
-pub fn opening_checkpoint(ours: Option<Checkpoint>, theirs: Option<ReadPlace>) -> Option<Checkpoint> {
-    let mine = ours
-        .as_ref()
-        .map(|c| our_place(&c.href, c.offset, c.saved_at.unwrap_or(0)));
-    let place = latest_place(mine, theirs);
-    opened_checkpoint(ours, place.as_ref())
+        })
+    })
 }

@@ -221,17 +221,21 @@ class _NoticeState extends State<_Notice> with SingleTickerProviderStateMixin {
     return Padding(
       padding: action == null
           ? const EdgeInsets.symmetric(horizontal: 20, vertical: 14)
-          : const EdgeInsetsDirectional.fromSTEB(20, 4, 8, 4),
+          : const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Wrap(
         alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
         children: [
-          text(
-            widget.label,
-            16,
-            weight: FontWeight.w500,
-            align: TextAlign.center,
+          Padding(
+            padding: action == null
+                ? EdgeInsets.zero
+                : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: text(
+              widget.label,
+              16,
+              weight: FontWeight.w500,
+              align: TextAlign.center,
+            ),
           ),
           if (action != null)
             TextButton(

@@ -20,7 +20,7 @@ use wordperch_store::{Error, now};
 
 use super::Api;
 use super::account::{Stop, early, ok, token};
-use super::book::{with_book, with_book_titled};
+use super::book::with_book_titled;
 use super::browse::{
     AuthorRow, Picker, SeriesGroup, ShelfBook, add_own_facts, cover_authors, cover_series, covers_asked, live_search,
     series_groups, shelf_book, view,
@@ -134,7 +134,7 @@ fn catalog_results<S: Services>(
         connection,
         covers,
     } = who;
-    let (states, order) = S::LibraryCatalogStates::reading_states_ordered(db, principal, connection)?;
+    let (states, order) = S::LibraryCatalogStates::reading_states_ordered(db, principal)?;
     let matched = S::LibraryCatalogQuery::fts_query(&q, Some("series writers"));
     let mut series = series_groups::<S>(db, connection, view, &states, matched.as_deref())?;
     series.truncate(8);
@@ -229,12 +229,20 @@ async fn people_in<S: Services>(
     book: &str,
     q: &str,
 ) -> Result<Vec<PersonResult>, Stop> {
-    let (g, c, seen, b, text) = (
+    let (g, b) = (reader.grant.id.clone(), book.to_owned());
+    let prepared = api
+        .db(move |store| store.read(|db| Ok(S::LibraryNotes::edition_for(db, &g, &b)?)))
+        .await?;
+    let Some(edition) = prepared else {
+        return Ok(Vec::new());
+    };
+    let (g, c, seen, b, text, known) = (
         reader.grant.clone(),
         reader.connection.clone(),
         view.clone(),
         book.to_owned(),
         q.to_owned(),
+        edition.clone(),
     );
     let listed = api
         .db(move |store| {
@@ -245,13 +253,10 @@ async fn people_in<S: Services>(
                 if !S::LibraryCatalogQuery::view_allows(&seen, db, &listed)? {
                     return Err(Error::Failure("book_not_found"));
                 }
-                let Some(edition) = S::LibraryNotes::edition_for(db, &g.id, &b)? else {
-                    return Ok(None);
-                };
                 if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let scope = S::AiScope::read_scope::<Ports<S>>(db, &g.id, &edition, &b)?;
+                let scope = S::AiScope::read_scope::<Ports<S>>(db, &g.id, &known, &b)?;
                 Ok(Some(people_matching(&scope, &text, &b, &listed.title)))
             })
         })
@@ -260,8 +265,6 @@ async fn people_in<S: Services>(
         return Ok(found);
     }
     let title = with_book_titled(api, reader, book).await?;
-    with_book(api, reader, book).await?;
-    let edition = super::books::edition(api, reader, book).await?;
     let (g, c, b, text) = (
         reader.grant.clone(),
         reader.connection.clone(),

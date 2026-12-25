@@ -119,7 +119,7 @@ pub(super) fn shelf_page<S: Services>(
         return Err(Error::Failure("sign_in_required"));
     }
     let (grant, connection) = (&reader.grant, reader.connection.as_str());
-    let states = S::LibraryCatalogStates::reading_states(db, &grant.id, connection)?;
+    let states = S::LibraryCatalogStates::reading_states(db, &grant.id)?;
     let (reading, finished) = split(&states);
     let lists = Lists {
         reading: &reading,
