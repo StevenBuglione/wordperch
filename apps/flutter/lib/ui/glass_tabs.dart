@@ -150,8 +150,10 @@ class _Tabs extends State<GlassTabs> {
             final icon =
                 phone || compact || !labels || tab.icon == Icons.search;
             final color = highlight && on
-                ? const Color(0xff07111e)
-                : (highlight ? n == index : on)
+                ? Tones.focused.ink
+                : tv
+                ? tone.ink
+                : on
                 ? GlassSurface.selection(context)
                 : tone.ink;
             final title = label(n, on, color);
@@ -261,6 +263,8 @@ class _Tabs extends State<GlassTabs> {
                               borderRadius: BorderRadius.circular(80),
                               color: phone
                                   ? tabFill(tone)
+                                  : tv && !highlight
+                                  ? tone.ink.withValues(alpha: .17)
                                   : highlight || tone == Tones.paper
                                   ? Colors.white
                                   : const Color(0x8004070d),
