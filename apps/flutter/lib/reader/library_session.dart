@@ -178,9 +178,7 @@ class LibrarySession extends ChangeNotifier {
   late final answerSaves = AnswerSaves(notes);
   late final keptAnswers = KeptAnswers(notes);
   late final notes = Annotations(api, reader.id);
-  late CatchUps? catchUps = offline || api.isDisplay
-      ? null
-      : ServerCatchUps(api, reader.id);
+  late CatchUps? catchUps = offline ? null : ServerCatchUps(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
   final _personal = <int, Future<Map<String, BookRow>>>{};
   Future<Map<String, BookRow>> personal(int wpm) =>
@@ -190,6 +188,7 @@ class LibrarySession extends ChangeNotifier {
   bool hasOpenedBook = false, phoneResume = false;
   void Function(CatalogBook book)? readBook;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
+  ValueChanged<CatalogBook>? catchUpOn;
   Future<void> Function(String book)? keepDocked;
   late final tvs = TvWatch(api);
   final _pages =

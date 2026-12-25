@@ -7895,9 +7895,21 @@
     "en": "Use the TV’s keyboard",
     "es": "Usar el teclado de la TV"
   },
-  "couchWhereStopped": {
-    "en": "Where you stopped",
-    "es": "Donde te quedaste"
+  "couchCatchUp": {
+    "en": "Catch me up",
+    "es": "Ponme al día"
+  },
+  "tvPreviously": {
+    "en": "Previously",
+    "es": "Anteriormente"
+  },
+  "tvPreviouslySkip": {
+    "en": "Skip recap",
+    "es": "Saltar resumen"
+  },
+  "tvPreviouslyLooking": {
+    "en": "Looking back over what you’ve read…",
+    "es": "Repasando lo que has leído…"
   },
   "couchNewQuestion": {
     "en": "New question",

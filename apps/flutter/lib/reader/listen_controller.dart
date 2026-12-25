@@ -55,11 +55,11 @@ class ListenController extends ChangeNotifier implements Speaks {
   ReadRange? highlight;
   Timer? _timer, _countdown;
   int _turn = 0, sleep = 0, remaining = 0;
-  bool _closed = false, playing = false, ended = false;
+  bool _closed = false, playing = false, ended = false, _reciting = false;
   String? error;
   bool get canPause => playing || remaining > 0;
   @override
-  bool get sounding => canPause;
+  bool get sounding => canPause || _reciting;
   @override
   bool get canCarryOn => !_closed && !canPause;
   @override
@@ -111,7 +111,7 @@ class ListenController extends ChangeNotifier implements Speaks {
 
   void _notify() {
     if (_closed) return;
-    r.speaking.value = canPause;
+    r.speaking.value = sounding;
     notifyListeners();
   }
 
@@ -126,6 +126,7 @@ class ListenController extends ChangeNotifier implements Speaks {
     _turn++;
     silence();
     playing = false;
+    _reciting = false;
     remaining = 0;
     _countdown?.cancel();
     _notify();
@@ -207,9 +208,9 @@ class ListenController extends ChangeNotifier implements Speaks {
     }
   }
 
-  Passage _passage(ServerVoice voice, int start, int end) => (
+  Passage _passage(ServerVoice voice, int start, int end, {String? href}) => (
     edition: r.edition.id,
-    href: r.href,
+    href: href ?? r.href,
     start: start,
     end: end,
     speaker: voice.speaker,
@@ -229,24 +230,47 @@ class ListenController extends ChangeNotifier implements Speaks {
     );
   }
 
+  Future<bool?> recite(String href, int start, String words) async {
+    pause();
+    if (_closed) return null;
+    SoundFloor.shared.take(this);
+    final turn = _turn;
+    _reciting = true;
+    serverFailure = null;
+    if (serverVoice != null) passages.output.prepare();
+    _notify();
+    bool spoken;
+    try {
+      spoken = await _say(words, start, null, turn, (_, _) {}, href: href);
+    } on Object catch (_) {
+      spoken = false;
+    }
+    if (!current(turn)) return null;
+    _reciting = false;
+    _notify();
+    return spoken;
+  }
+
   Future<bool> _say(
     String phrase,
     int start,
-    int sentence,
+    int? sentence,
     int turn,
-    Boundary onWord,
-  ) async {
+    Boundary onWord, {
+    String? href,
+  }) async {
     final chosen = serverVoice;
     if (chosen == null) return speaker.speak(phrase, rate, voice, onWord);
     if (serverFailure == null) {
       try {
         return await passages.speak(
-          _passage(chosen, start, start + phrase.length),
+          _passage(chosen, start, start + phrase.length, href: href),
           phrase,
           onWord,
           ahead: [
-            for (final next in track.sentences.skip(sentence + 1).take(2))
-              _passage(chosen, next.start, next.end),
+            if (sentence != null)
+              for (final next in track.sentences.skip(sentence + 1).take(2))
+                _passage(chosen, next.start, next.end),
           ],
         );
       } on ApiFailure catch (failure) {
@@ -262,6 +286,8 @@ class ListenController extends ChangeNotifier implements Speaks {
   Future<void> _play() async {
     if (playing || track.sentences.isEmpty || _closed) return;
     SoundFloor.shared.take(this);
+    if (_reciting) silence();
+    _reciting = false;
     final turn = ++_turn;
     playing = true;
     ended = false;

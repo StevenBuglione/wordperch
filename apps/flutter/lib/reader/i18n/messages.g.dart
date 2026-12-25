@@ -2087,6 +2087,7 @@ class ReaderStrings {
   String get couchByBook => _language == 'es' ? "Por libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓý ƀööķ ŏñ⟧" : "By book";
   String couchCardsMany(Object? v1) => _language == 'es' ? "Repasaste $v1 tarjetas. Volverán cuando sea el momento." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ŵéñţ ţĥŕöûĝĥ $v1 çåŕđš. Ţĥéý çöɱé ƀåçķ ŵĥéñ îţ’š ţîɱé. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "You went through $v1 cards. They come back when it’s time.";
   String get couchCardsOne => _language == 'es' ? "Repasaste 1 tarjeta. Volverá cuando sea el momento." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ŵéñţ ţĥŕöûĝĥ 1 çåŕđ. Îţ çöɱéš ƀåçķ ŵĥéñ îţ’š ţîɱé. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "You went through 1 card. It comes back when it’s time.";
+  String get couchCatchUp => _language == 'es' ? "Ponme al día" : kDebugMode && _language == 'en-XA' ? "⟦Çåţçĥ ɱé ûþ ŏñé⟧" : "Catch me up";
   String get couchChangedByPerch => _language == 'es' ? "WordPerch cambió esta página" : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ çĥåñĝéđ ţĥîš þåĝé ŏñé ţŵŏ⟧" : "WordPerch changed this page";
   String get couchChangedByYou => _language == 'es' ? "Cambiaste esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû çĥåñĝéđ ţĥîš þåĝé ŏñé ţŵ⟧" : "You changed this page";
   String get couchChapterNext => _language == 'es' ? "Siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ ŏ⟧" : "Next";
@@ -2164,7 +2165,6 @@ class ReaderStrings {
   String get couchVoiceUsual => _language == 'es' ? "La voz de esta tele" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŢṼ’š ʋöîçé ŏñé⟧" : "This TV’s voice";
   String get couchWhatChanged => _language == 'es' ? "Qué cambió" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ çĥåñĝéđ ŏñé⟧" : "What changed";
   String get couchWhatToAsk => _language == 'es' ? "¿Qué te gustaría saber?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ŵöûļđ ýöû ļîķé ţö ķñöŵ? ŏñé ţŵŏ⟧" : "What would you like to know?";
-  String get couchWhereStopped => _language == 'es' ? "Donde te quedaste" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé ýöû šţöþþéđ ŏñé ţ⟧" : "Where you stopped";
   String get couchWriting => _language == 'es' ? "Escribiendo una respuesta" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕîţîñĝ åñ åñšŵéŕ ŏñé ţ⟧" : "Writing an answer";
   String get couchXrayNobodyHere => _language == 'es' ? "Nadie que conozcas aparece en esta página." : kDebugMode && _language == 'en-XA' ? "⟦Ñöƀöđý ýöû ķñöŵ îš öñ ţĥîš þåĝé. ŏñé ţŵŏ ţĥ⟧" : "Nobody you know is on this page.";
   String get couchXrayPassages => _language == 'es' ? "Pasajes" : kDebugMode && _language == 'en-XA' ? "⟦Þåššåĝéš ŏñ⟧" : "Passages";
@@ -6790,6 +6790,9 @@ class ReaderStrings {
   String get tvPlaceTwo => _language == 'es' ? "Dos lugares en este libro" : kDebugMode && _language == 'en-XA' ? "⟦Ţŵö þļåçéš îñ ţĥîš ƀööķ ŏñé ţŵŏ⟧" : "Two places in this book";
   String tvPlaceTwoBody(Object? v1, Object? v2) => _language == 'es' ? "Otro dispositivo está en «$v1». Esta tele está en «$v2»." : kDebugMode && _language == 'en-XA' ? "⟦Åñöţĥéŕ đéʋîçé îš åţ “$v1”. Ţĥîš ŢṼ îš åţ “$v2”. ŏñé ţŵŏ ţĥŕéé⟧" : "Another device is at “$v1”. This TV is at “$v2”.";
   String tvPlaceTwoNamed(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "$v1 está en «$v2». Esta tele está en «$v3»." : kDebugMode && _language == 'en-XA' ? "⟦$v1 îš åţ “$v2”. Ţĥîš ŢṼ îš åţ “$v3”. ŏñé ţŵŏ⟧" : "$v1 is at “$v2”. This TV is at “$v3”.";
+  String get tvPreviously => _language == 'es' ? "Anteriormente" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûšļý ŏñé⟧" : "Previously";
+  String get tvPreviouslyLooking => _language == 'es' ? "Repasando lo que has leído…" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķîñĝ ƀåçķ öʋéŕ ŵĥåţ ýöû’ʋé ŕéåđ… ŏñé ţŵŏ ţĥ⟧" : "Looking back over what you’ve read…";
+  String get tvPreviouslySkip => _language == 'es' ? "Saltar resumen" : kDebugMode && _language == 'en-XA' ? "⟦Šķîþ ŕéçåþ ŏñé⟧" : "Skip recap";
   String get tvReadMore => _language == 'es' ? "Leer más" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ɱöŕé ŏñé⟧" : "Read more";
   String get tvReaderAboutBook => _language == 'es' ? "Sobre el libro" : kDebugMode && _language == 'en-XA' ? "⟦Åƀöûţ ţĥé ƀööķ ŏñé⟧" : "About the book";
   String get tvReaderAddBookmark => _language == 'es' ? "Añadir un marcador a esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ ţĥîš þåĝé ŏñé ţ⟧" : "Bookmark this page";

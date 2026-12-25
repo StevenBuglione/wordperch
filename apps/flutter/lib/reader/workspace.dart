@@ -611,6 +611,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.readBook = (book) => unawaited(read(book));
     session.readFrom = (book, {place, way}) =>
         unawaited(read(book, place, null, false, null, null, null, null, way));
+    session.catchUpOn = (book) => unawaited(catchUp(book));
     session.keepDocked = (book) async {
       final player = listening.item?.player;
       if (player == null || player.r.bookId != book) return;
@@ -863,6 +864,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Future<void> speak(CatalogBook book) =>
       read(book, null, null, false, null, null, null, null, null, true);
 
+  Future<void> catchUp(CatalogBook book) =>
+      read(book, null, null, true, null, null, null, null, null, false, true);
+
   Future<void> hear(CatalogBook book, [GlobalKey? dock]) => read(
     book,
     null,
@@ -887,6 +891,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     ReadingLaunch? launch,
     HeldMove? move,
     bool speaks = false,
+    bool recalls = false,
   ]) async {
     if (listening.saving) return;
     final parked = listening.item;
@@ -960,6 +965,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             },
             startListening: listen,
             speaks: speaks,
+            recalls: recalls,
             move: move,
             onReturn: session.rememberReading,
             person: person,
@@ -976,6 +982,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       citation = null;
       listen = false;
       speaks = false;
+      recalls = false;
       move = null;
       person = null;
       if (!mounted) return;
