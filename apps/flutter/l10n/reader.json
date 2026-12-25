@@ -8006,5 +8006,25 @@
   "couchSeriesNamed": {
     "en": "%1$s series",
     "es": "Serie %1$s"
+  },
+  "couchNews": {
+    "en": "What’s new",
+    "es": "Novedades"
+  },
+  "couchNewsNote": {
+    "en": "New books and finished X-Rays. Messages about your account stay on your phone.",
+    "es": "Libros nuevos y X-Rays terminados. Los mensajes sobre tu cuenta se quedan en tu teléfono."
+  },
+  "couchNewsNone": {
+    "en": "New books and finished X-Rays appear here.",
+    "es": "Los libros nuevos y los X-Rays terminados aparecen aquí."
+  },
+  "couchNewsUnread": {
+    "en": "New",
+    "es": "Nuevo"
+  },
+  "couchGoalMinutes": {
+    "en": "Your goal is %1$d minutes",
+    "es": "Tu objetivo es %1$d minutos"
   }
 }

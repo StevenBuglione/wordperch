@@ -66,6 +66,11 @@ class _AccountState extends State<_Account> {
           AccountAction.activity,
         ),
         row(
+          words.couchNews,
+          Icons.notifications_none_rounded,
+          AccountAction.inbox,
+        ),
+        row(
           words.settingsTitle,
           Icons.settings_outlined,
           AccountAction.settings,

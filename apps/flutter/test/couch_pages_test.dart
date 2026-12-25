@@ -127,8 +127,8 @@ void main() {
       await couch.menu('Account');
       await couch.walk(
         'To Settings',
-        [Remote.arrowDown, Remote.select],
-        most: 2,
+        [Remote.arrowDown, Remote.arrowDown, Remote.select],
+        most: 3,
         to: 'Page color, Perch',
       );
       final seen = {couch.focused};
@@ -137,8 +137,8 @@ void main() {
         seen.add(couch.focused);
         expect(couch.place.bottom, lessThan(540 - 24));
       }
-      expect(seen, hasLength(10));
-      await couch.press(Remote.arrowUp, 9);
+      expect(seen, hasLength(11));
+      await couch.press(Remote.arrowUp, 10);
       await couch.walk(
         'Another page color',
         [Remote.select, Remote.arrowDown, Remote.select, Remote.goBack],
@@ -151,7 +151,7 @@ void main() {
   testWidgets('disconnecting asks first and stays by default', (tester) async {
     await Couch.app(tester, (couch) async {
       await couch.menu('Account');
-      await couch.press(Remote.arrowDown, 2);
+      await couch.press(Remote.arrowDown, 3);
       expect(couch.focused, 'Disconnect TV');
       await couch.press(Remote.select);
       expect(couch.focused, 'Stay');
