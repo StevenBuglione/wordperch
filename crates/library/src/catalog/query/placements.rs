@@ -55,14 +55,14 @@ pub(crate) struct Placements {
 pub(crate) fn placements(this: &View, db: &Connection) -> rusqlite::Result<Placements> {
     let sql = format!(
         "WITH near(source, series) AS (
-             SELECT connection_id, upstream_series FROM copy_series
-             UNION SELECT c.connection_id, c.upstream_series FROM copy_series p CROSS JOIN library_copy c ON c.id=p.copy_id
+             SELECT connection_id, upstream_series FROM shown_series
+             UNION SELECT c.connection_id, c.upstream_series FROM shown_series p CROSS JOIN library_copy c ON c.id=p.copy_id
          )
          SELECT b.rowid, b.book_id, b.number, b.position, b.release_year, b.connection_id, b.upstream_series,
              p.connection_id, p.upstream_series, s.name, s.sort_name, s.author, s.total_count
          FROM near CROSS JOIN catalog_series s ON s.connection_id=near.source AND s.upstream_id=near.series
          CROSS JOIN catalog_book b ON b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id
-         LEFT JOIN copy_series p ON p.copy_id=b.copy_id
+         LEFT JOIN shown_series p ON p.copy_id=b.copy_id
          WHERE {}",
         view_visible(this)
     );

@@ -20,7 +20,7 @@ use crate::running::{Limits, PlaysMusic, ReadsAloud, Running, Start};
 use crate::service::Access;
 use crate::state::{self, Record};
 use files::{Kind, files, kind, modified};
-use package::{Approved, InvalidPlugin, Package};
+use package::{Approved, InvalidPlugin, Package, SPEECH_TIMES};
 pub(crate) use status::data;
 use status::{Standing, file_of, info, unreadable};
 pub use versions::NOTHING_BEFORE;
@@ -396,6 +396,7 @@ impl Host {
                 let aloud = manifest.provides(READING_ALOUD).then(|| ReadsAloud {
                     destination: destination(service.as_ref(), record),
                     data: data(manifest),
+                    tells_times: package::exports(&self.0.engine, approved.component(), SPEECH_TIMES),
                 });
                 let music = manifest.music.clone().map(|spec| PlaysMusic {
                     spec,

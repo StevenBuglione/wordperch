@@ -1064,8 +1064,8 @@ final class ApiCalls {
     return _decode(() => ShelfBook.fromJson(_json(reply) as Json));
   }
 
-  Future<Shelf> displayShelf({String? query, String? cursor, String? author, String? series, String? status, String? sort, String? shelf, int? wpm, String? genre, int? minMinutes, int? maxMinutes, String? reader}) async {
-    final reply = await api.call(Operation.displayShelf, query: {'query': ?query, 'cursor': ?cursor, 'author': ?author, 'series': ?series, 'status': ?status, 'sort': ?sort, 'shelf': ?shelf, 'wpm': ?wpm?.toString(), 'genre': ?genre, 'minMinutes': ?minMinutes?.toString(), 'maxMinutes': ?maxMinutes?.toString()}, reader: reader);
+  Future<Shelf> displayShelf({String? query, String? cursor, String? author, String? series, String? status, String? sort, String? shelf, int? wpm, String? genre, int? minMinutes, int? maxMinutes, String? letters, int? at, String? reader}) async {
+    final reply = await api.call(Operation.displayShelf, query: {'query': ?query, 'cursor': ?cursor, 'author': ?author, 'series': ?series, 'status': ?status, 'sort': ?sort, 'shelf': ?shelf, 'wpm': ?wpm?.toString(), 'genre': ?genre, 'minMinutes': ?minMinutes?.toString(), 'maxMinutes': ?maxMinutes?.toString(), 'letters': ?letters, 'at': ?at?.toString()}, reader: reader);
     return _decode(() => Shelf.fromJson(_json(reply) as Json));
   }
 
@@ -1193,6 +1193,10 @@ final class ApiCalls {
 
   Future<Reply> displayReadSpeech({required String speaker, required SpeechPassage body, String? reader}) async {
     return api.call(Operation.displayReadSpeech, path: {'speaker': speaker}, body: body.toJson(), reader: reader);
+  }
+
+  Future<Reply> displayReadSpeechWithTimes({required String speaker, required SpeechPassage body, String? reader}) async {
+    return api.call(Operation.displayReadSpeechWithTimes, path: {'speaker': speaker}, body: body.toJson(), reader: reader);
   }
 
   Future<HighlightPage> displayHighlights({String? q, String? book, String? tag, int? from, int? to, String? cursor, String? reader}) async {
@@ -1771,8 +1775,8 @@ final class ApiCalls {
     return _decode(() => ReaderCapabilities.fromJson(_json(reply) as Json));
   }
 
-  Future<Shelf> readerShelf({String? query, String? cursor, String? author, String? series, String? status, String? sort, String? shelf, int? wpm, String? genre, int? minMinutes, int? maxMinutes, String? reader}) async {
-    final reply = await api.call(Operation.readerShelf, query: {'query': ?query, 'cursor': ?cursor, 'author': ?author, 'series': ?series, 'status': ?status, 'sort': ?sort, 'shelf': ?shelf, 'wpm': ?wpm?.toString(), 'genre': ?genre, 'minMinutes': ?minMinutes?.toString(), 'maxMinutes': ?maxMinutes?.toString()}, reader: reader);
+  Future<Shelf> readerShelf({String? query, String? cursor, String? author, String? series, String? status, String? sort, String? shelf, int? wpm, String? genre, int? minMinutes, int? maxMinutes, String? letters, int? at, String? reader}) async {
+    final reply = await api.call(Operation.readerShelf, query: {'query': ?query, 'cursor': ?cursor, 'author': ?author, 'series': ?series, 'status': ?status, 'sort': ?sort, 'shelf': ?shelf, 'wpm': ?wpm?.toString(), 'genre': ?genre, 'minMinutes': ?minMinutes?.toString(), 'maxMinutes': ?maxMinutes?.toString(), 'letters': ?letters, 'at': ?at?.toString()}, reader: reader);
     return _decode(() => Shelf.fromJson(_json(reply) as Json));
   }
 
@@ -1941,6 +1945,24 @@ final class ApiCalls {
     final reply = await api.call(Operation.bookMetadataSuggestions, path: {'id': id}, reader: reader);
     return _decode(() => Suggestions.fromJson(_json(reply) as Json));
   }
+
+  Future<TestRound> readerTestMe({required String id, String? reader}) async {
+    final reply = await api.call(Operation.readerTestMe, path: {'id': id}, reader: reader);
+    return _decode(() => TestRound.fromJson(_json(reply) as Json));
+  }
+
+  Stream<TestJudged> readerJudgeTestMe({required String id, required TestJudge body, String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
+      .lines(Operation.readerJudgeTestMe, path: {'id': id}, body: body.toJson(), reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
+      .map((line) => _decode(() => TestJudged.fromJson(_line(line) as Json)));
+
+  Future<TestRound> displayTestMe({required String id, String? reader}) async {
+    final reply = await api.call(Operation.displayTestMe, path: {'id': id}, reader: reader);
+    return _decode(() => TestRound.fromJson(_json(reply) as Json));
+  }
+
+  Stream<TestJudged> displayJudgeTestMe({required String id, required TestJudge body, String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
+      .lines(Operation.displayJudgeTestMe, path: {'id': id}, body: body.toJson(), reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
+      .map((line) => _decode(() => TestJudged.fromJson(_line(line) as Json)));
 
   Future<List<ModelOption>> adminIntelligence({String? reader}) async {
     final reply = await api.call(Operation.adminIntelligence, reader: reader);
@@ -2339,6 +2361,26 @@ final class ApiCalls {
     return _decode(() => OutsideSources.fromJson(_json(reply) as Json));
   }
 
+  Future<AdminTidy> adminTidy({String? reader}) async {
+    final reply = await api.call(Operation.adminTidy, reader: reader);
+    return _decode(() => AdminTidy.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminTidy> adminTidyJoin({required TidyJoin body, String? reader}) async {
+    final reply = await api.call(Operation.adminTidyJoin, body: body.toJson(), reader: reader);
+    return _decode(() => AdminTidy.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminTidy> adminTidyKeepApart({required String id, String? reader}) async {
+    final reply = await api.call(Operation.adminTidyKeepApart, path: {'id': id}, reader: reader);
+    return _decode(() => AdminTidy.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminTidy> adminTidyUndo({required String id, String? reader}) async {
+    final reply = await api.call(Operation.adminTidyUndo, path: {'id': id}, reader: reader);
+    return _decode(() => AdminTidy.fromJson(_json(reply) as Json));
+  }
+
   Future<AdminAiTasks> listAdminAiTasks({String? reader}) async {
     final reply = await api.call(Operation.listAdminAiTasks, reader: reader);
     return _decode(() => AdminAiTasks.fromJson(_json(reply) as Json));
@@ -2618,6 +2660,10 @@ final class ApiCalls {
 
   Future<Reply> readMeSpeech({required String speaker, required SpeechPassage body, String? reader}) async {
     return api.call(Operation.readMeSpeech, path: {'speaker': speaker}, body: body.toJson(), reader: reader);
+  }
+
+  Future<Reply> readSpeechWithTimes({required String speaker, required SpeechPassage body, String? reader}) async {
+    return api.call(Operation.readSpeechWithTimes, path: {'speaker': speaker}, body: body.toJson(), reader: reader);
   }
 
   Future<AdminMusic> getAdminMusic({String? reader}) async {
@@ -3312,6 +3358,8 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.getBooksIdDebrief, 200) => ChapterDebrief.fromJson(json as Json),
     (Operation.getBooksIdNotesReview, 200) => NoteReviews.fromJson(json as Json),
     (Operation.bookMetadataSuggestions, 200) => Suggestions.fromJson(json as Json),
+    (Operation.readerTestMe, 200) => TestRound.fromJson(json as Json),
+    (Operation.displayTestMe, 200) => TestRound.fromJson(json as Json),
     (Operation.adminIntelligence, 200) => [for (final e in json as List) ModelOption.fromJson(e as Json)],
     (Operation.listProviderGrants, 200) => [for (final e in json as List) LocalProviderGrant.fromJson(e as Json)],
     (Operation.changeProviderGrant, 200) => LocalProviderGrant.fromJson(json as Json),
@@ -3390,6 +3438,10 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminSources, 200) => OutsideSources.fromJson(json as Json),
     (Operation.adminSourceSwitch, 200) => OutsideSources.fromJson(json as Json),
     (Operation.adminSourcesOrder, 200) => OutsideSources.fromJson(json as Json),
+    (Operation.adminTidy, 200) => AdminTidy.fromJson(json as Json),
+    (Operation.adminTidyJoin, 200) => AdminTidy.fromJson(json as Json),
+    (Operation.adminTidyKeepApart, 200) => AdminTidy.fromJson(json as Json),
+    (Operation.adminTidyUndo, 200) => AdminTidy.fromJson(json as Json),
     (Operation.listAdminAiTasks, 200) => AdminAiTasks.fromJson(json as Json),
     (Operation.cancelAdminAiTask, 200) => AiTask.fromJson(json as Json),
     (Operation.adminFeedback, 200) => FeedbackList.fromJson(json as Json),
@@ -3513,5 +3565,7 @@ Object? decodeStreamLine(Operation operation, Object? json) => switch (operation
   Operation.readerAskCatchUp => BookCatchUp.fromJson(json as Json),
   Operation.readerStudyRun => StudyPage.fromJson(json as Json),
   Operation.readerStudy => StudyPage.fromJson(json as Json),
+  Operation.readerJudgeTestMe => TestJudged.fromJson(json as Json),
+  Operation.displayJudgeTestMe => TestJudged.fromJson(json as Json),
   _ => throw FormatException('No JSON lines from $operation'),
 };

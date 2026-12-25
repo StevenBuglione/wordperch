@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
-import 'artwork.dart';
 import 'chapter_name.dart';
 import 'front/couch/lit.dart';
 import 'i18n/language.dart';
@@ -13,6 +12,7 @@ import 'listen_controller.dart';
 import 'tv/foot.dart';
 import 'tv/go.dart';
 import 'tv/pages.dart';
+import 'tv/side.dart';
 import 'tv/spoken.dart';
 
 class TvListen extends StatelessWidget {
@@ -20,8 +20,6 @@ class TvListen extends StatelessWidget {
   final LibrarySession session;
   final CatalogBook book;
   final ListenController player;
-
-  static const _cover = Size(394, 590), _wide = 1210.0;
 
   @override
   Widget build(BuildContext context) => ToneScope(
@@ -32,18 +30,13 @@ class TvListen extends StatelessWidget {
         children: [
           BookSky(session, book),
           Positioned(
-            left: 96,
+            left: TvSide.edge,
             top: 0,
             bottom: TvPages.foot + 20,
-            width: _wide,
+            width: TvSide.words,
             child: _words(context),
           ),
-          Positioned(
-            right: 96,
-            top: 140,
-            width: _cover.width,
-            child: _side(context),
-          ),
+          TvSide(session, book, player.r),
           _foot(context),
         ],
       ),
@@ -64,34 +57,6 @@ class TvListen extends StatelessWidget {
               ).formatTimeOfDay(TimeOfDay.fromDateTime(ends)),
             )
           : words.tvListenPaused,
-    );
-  }
-
-  Widget _side(BuildContext context) {
-    final words = context.words;
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.3,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          BookCover(
-            session,
-            book,
-            _cover.height,
-            lifted: true,
-            alignment: Alignment.topLeft,
-          ),
-          gap(36),
-          text(
-            chapterLine(words, player.r) ?? words.readerOpeningPages,
-            33,
-            weight: FontWeight.w600,
-            lines: 2,
-          ),
-          gap(8),
-          text(book.title, 27, color: white.withValues(alpha: .84), lines: 1),
-        ],
-      ),
     );
   }
 

@@ -63,7 +63,7 @@ pub fn writers_of(this: &View, db: &Connection, books: &[String]) -> rusqlite::R
         let writer = scoped(&r.get::<_, String>(2)?, &r.get::<_, String>(1)?);
         out.entry(r.get(0)?)
             .or_default()
-            .push(credits.author_of(r.get(3)?, &writer).unwrap_or(writer));
+            .push(credits.author_of(r.get(3)?, &writer).map_or(writer, |(id, _)| id));
     }
     Ok(out)
 }

@@ -52,7 +52,8 @@ class AnswerWhere extends StatelessWidget {
                           run: () => _choose(on: true),
                         ),
                       ),
-                      Flexible(
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 170),
                         child: _Side(
                           w.withTvOnlyHere,
                           w.withTvAnswerHere,
@@ -124,7 +125,9 @@ class _Side extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
-    final ink = chosen ? tones.ink : tones.secondary;
+    final ink = chosen
+        ? tones.ink
+        : GlassSurface.quiet(context, tones.coverCaption);
     return Semantics(
       selected: chosen,
       child: Press(

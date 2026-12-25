@@ -6,6 +6,7 @@ import '../../data/catalog.dart';
 import '../../data/catch_ups.dart';
 import '../../data/progress.dart' show Checkpoint;
 import '../../data/voice_wire.dart' show VoicePurpose;
+import '../../domain/test_me.dart';
 import '../../ui/catch_up/read_on.dart';
 import '../../ui/catch_up/turned.dart';
 import '../components.dart';
@@ -16,6 +17,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../live/talk.dart' show TalkReason;
 import '../reading_session.dart';
+import '../test_me/open.dart';
 import 'talk.dart';
 import 'visit.dart';
 import 'voices.dart';
@@ -29,7 +31,7 @@ class ReturnDesk extends ChangeNotifier {
     CatchUps source, {
     required bool resumed,
   }) : visit = ReturnVisit(r, book.id, source, resumed: resumed) {
-    visit.addListener(notifyListeners);
+    visit.addListener(_visited);
     _face.addListener(notifyListeners);
     unawaited(visit.begin());
     unawaited(_voices());
@@ -53,7 +55,8 @@ class ReturnDesk extends ChangeNotifier {
   final turned = GlobalKey<TurnedLeafState>();
   late final _face = CoverFaces.of(session).watch(CoverRef.of(book));
   Set<VoicePurpose> _purposes = const {};
-  bool _closed = false;
+  bool _closed = false, _tested = false;
+  TestRound? test;
 
   HSLColor? get hue => _face.value?.hue;
   ReturnTalk? talk(ValueChanged<TalkReason> start) {
@@ -69,6 +72,25 @@ class ReturnDesk extends ChangeNotifier {
       )),
       remembers: _purposes.contains(VoicePurpose.remember),
     );
+  }
+
+  void _visited() {
+    if (!visit.leaf) {
+      _tested = false;
+      test = null;
+    }
+    if (visit.leaf && !_tested) {
+      _tested = true;
+      unawaited(_tests());
+    }
+    notifyListeners();
+  }
+
+  Future<void> _tests() async {
+    final found = await testRoundFor(session, book);
+    if (_closed || !visit.leaf) return;
+    test = found;
+    notifyListeners();
   }
 
   Future<void> _voices() async {

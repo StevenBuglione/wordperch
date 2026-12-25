@@ -10,6 +10,7 @@ use wordperch_contract::types as t;
 use wordperch_folders_api::NATIVE;
 use wordperch_folders_api::adding::{Adding as _, Listed, Sought};
 use wordperch_library_api::copies::Copies as _;
+use wordperch_library_api::events::Events as _;
 use wordperch_library_api::fitting::{Lifted, Placing as _};
 use wordperch_plugins_api::host::Host as _;
 use wordperch_sources_api::books::{Book, Books as _, Heard, Known, Said};
@@ -301,6 +302,22 @@ pub(super) fn edited<S: Services>(db: &Connection, entry: &str, field: &str) -> 
         S::SourceBooks::again(db, named(entry), false)?;
     }
     Ok(())
+}
+
+pub(super) fn closed<S: Services>(
+    db: &Connection,
+    reader: &str,
+    entry: &str,
+    book: &str,
+) -> Result<Option<t::AddedBookNotLookedUp>> {
+    if may_leave::<S>(db, entry)? {
+        return Ok(None);
+    }
+    Ok(Some(if S::LibraryEvents::private_book(db, reader, book)? {
+        t::AddedBookNotLookedUp::KeptFromAi
+    } else {
+        t::AddedBookNotLookedUp::Unavailable
+    }))
 }
 
 pub(super) fn shown<S: Services>(

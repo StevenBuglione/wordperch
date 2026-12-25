@@ -60,6 +60,26 @@ pub(in crate::operations) const READING: &[Response] = &[
     error("503"),
 ];
 
+pub(in crate::operations) const TIMED_READING: &[Response] = &[
+    reply(
+        "200",
+        "The audio in parts as it is made, with the times of its words. The first part is a SpeechTimedStart. After it, a part in JSON is a SpeechTimedWords about the audio part that follows, and every other part is audio. Joined together, the audio parts are one file.",
+        &[Media {
+            media_type: "multipart/mixed",
+            schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
+        }],
+    ),
+    error("400"),
+    error("401"),
+    error("402"),
+    error("403"),
+    error("404"),
+    error("422"),
+    error("429"),
+    error("502"),
+    error("503"),
+];
+
 pub(super) const PATHS: &[PathItem] = &[
     PathItem {
         path: "/api/v2/admin/speech",
@@ -219,6 +239,29 @@ pub(super) const PATHS: &[PathItem] = &[
             }),
             responses: READING,
             display: Display::Twin("displayReadSpeech"),
+        }],
+    },
+    PathItem {
+        path: "/api/v2/me/speech/{speaker}/readings/timed",
+        parameters: SPEAKER,
+        operations: &[Operation {
+            method: Method::Post,
+            id: "readSpeechWithTimes",
+            summary: None,
+            description: Some(
+                "Reads one passage aloud and says when each word is spoken, for a speaker that knows. Works for every speaker: one that does not know says so in the first part.",
+            ),
+            needs: Needs::Permission(Permission::ChangeOwn),
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::SpeechPassage>(),
+                }],
+            }),
+            responses: TIMED_READING,
+            display: Display::Twin("displayReadSpeechWithTimes"),
         }],
     },
 ];

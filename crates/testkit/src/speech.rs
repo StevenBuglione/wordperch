@@ -1,10 +1,16 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 pub use wordperch_speech_api::contract::{FIRST, KEY, LAST, Reply, Service, VOICE};
+use wordperch_speech_api::contract::{WORDS, silence};
+
+const EARLY: usize = 5;
+const FRAMES: usize = 40;
 
 #[derive(Debug, Default)]
 struct State {
@@ -112,6 +118,13 @@ async fn part(stream: &mut TcpStream, bytes: &[u8]) -> std::io::Result<()> {
     stream.write_all(b"\r\n").await
 }
 
+fn line(frames: usize, words: &[(&str, u32, u32)]) -> Vec<u8> {
+    let word = |(word, from, to): &(&str, u32, u32)| serde_json::json!({"word": word, "fromMs": from, "toMs": to});
+    let words: Vec<serde_json::Value> = words.iter().map(word).collect();
+    let audio = STANDARD.encode(silence(frames));
+    format!("{}\n", serde_json::json!({"audio": audio, "words": words})).into_bytes()
+}
+
 impl State {
     async fn serve(self: Arc<Self>, mut stream: TcpStream) -> std::io::Result<()> {
         let (head, body) = request(&mut stream).await?;
@@ -122,7 +135,8 @@ impl State {
             let voices = format!(r#"{{"voices":["{VOICE}",{{"id":"tenor","name":"Tenor","language":"en"}}]}}"#);
             return whole(&mut stream, 200, "application/json", &voices).await;
         }
-        if !head.starts_with("POST /v1/audio/speech ") {
+        let timed = head.starts_with("POST /v1/audio/speech/timed ");
+        if !timed && !head.starts_with("POST /v1/audio/speech ") {
             return whole(&mut stream, 404, "application/json", "{}").await;
         }
         held(&self.asked).push(body.clone());
@@ -138,7 +152,9 @@ impl State {
                 self.begin(&mut stream).await?;
                 stream.shutdown().await
             }
-            Some(Reply::Audio) => self.speak(stream).await,
+            Some(Reply::Timed) if timed => self.speak_timed(stream, 35).await,
+            Some(Reply::Late) if timed => self.speak_timed(stream, 15).await,
+            Some(Reply::Audio | Reply::Timed | Reply::Late) => self.speak(stream).await,
         }
     }
 
@@ -150,6 +166,18 @@ impl State {
 
     async fn speak(&self, mut stream: TcpStream) -> std::io::Result<()> {
         self.begin(&mut stream).await?;
+        self.ends(stream, LAST).await
+    }
+
+    async fn speak_timed(&self, mut stream: TcpStream, last: usize) -> std::io::Result<()> {
+        let head = b"HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nTransfer-Encoding: chunked\r\n\r\n";
+        stream.write_all(head).await?;
+        let (early, late) = WORDS.split_at(EARLY);
+        part(&mut stream, &line(FRAMES, early)).await?;
+        self.ends(stream, &line(last, late)).await
+    }
+
+    async fn ends(&self, mut stream: TcpStream, last: &[u8]) -> std::io::Result<()> {
         let mut byte = [0_u8; 1];
         tokio::select! {
             () = self.finish.notified() => {}
@@ -158,7 +186,7 @@ impl State {
                 return Ok(());
             }
         }
-        part(&mut stream, LAST).await?;
+        part(&mut stream, last).await?;
         stream.write_all(b"0\r\n\r\n").await
     }
 }

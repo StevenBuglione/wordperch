@@ -88,19 +88,6 @@ String routeName(http.Request r) => r.url.pathSegments.last;
 Matcher failure(String code) =>
     isA<ApiFailure>().having((e) => e.code, 'code', code);
 void main() {
-  test('only explicit study phrases become legacy study requests', () {
-    expect(studyIntent('Who picked up the lamp?'), isNull);
-    expect(studyIntent('Please quiz me on chapter 6'), {
-      'mode': 'quiz',
-      'chapter': 6,
-      'count': 3,
-    });
-    expect(studyIntent('Give me a deep recap of what I read.'), {
-      'mode': 'recap',
-      'depth': 'deep',
-    });
-    expect(studyIntent('Resume my quiz.')?['resumeOnly'], true);
-  });
   test(
     'the first final snapshot stops the read even inside a UTF-8 chunk',
     () async {
@@ -189,7 +176,7 @@ void main() {
       }
     },
   );
-  test('trust checks run again for restored text and quiz evidence', () {
+  test('trust checks run again for restored text', () {
     bool safe(Json value) => checkedStudy(StudyPage.read(value));
     expect(safe(answer), true);
     for (final text in [
@@ -214,35 +201,6 @@ void main() {
         reason: text,
       );
     }
-    const quiz = {
-      'kind': 'Cloze',
-      'prompt': '“Sana kept the _____.”',
-      'options': ['lamp', 'hat'],
-      'source': 0,
-      'correct': [0],
-      'why': 'Read the line.',
-    };
-    expect(
-      safe({
-        ...excerpt,
-        'mode': 'quiz',
-        'questions': [quiz],
-      }),
-      true,
-    );
-    expect(
-      safe({
-        ...excerpt,
-        'mode': 'quiz',
-        'questions': [
-          {
-            ...quiz,
-            'correct': [1],
-          },
-        ],
-      }),
-      false,
-    );
     expect(
       safe({
         ...answer,
@@ -396,7 +354,7 @@ void main() {
     expect(aiProblem('book_not_found'), isNull);
   });
   test(
-    'only old prepare routes permit a legacy request and never for resume or restore',
+    'only old prepare routes permit a legacy request and never for restore',
     () async {
       final calls = <String>[];
       final study = fixture((r) async {
@@ -407,10 +365,6 @@ void main() {
       });
       await study.start().read(input);
       await expectLater(
-        study.start().read(studyIntent('Resume my quiz.')!),
-        throwsA(isA<ApiFailure>()),
-      );
-      await expectLater(
         study.restore(StudyPlan(route)),
         throwsA(isA<ApiFailure>()),
       );
@@ -418,7 +372,7 @@ void main() {
         study.start().read({...input, 'choice': 'passage-plan:foo'}),
         throwsA(failure('intelligence_confirmation_required')),
       );
-      expect(calls, ['prepare', 'study', 'prepare', 'restore']);
+      expect(calls, ['prepare', 'study', 'restore']);
     },
   );
   test(

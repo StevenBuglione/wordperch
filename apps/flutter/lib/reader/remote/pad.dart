@@ -13,39 +13,43 @@ class RemotePad extends StatelessWidget {
   const RemotePad(this.desk, {super.key});
   final RemoteDesk desk;
 
-  static const _wide = 236.0, _ok = 88.0, _key = 60.0;
+  static const _span = 350.0, _wide = 236.0, _ok = 88.0, _key = 60.0;
 
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GlassSurface(
-          radius: _wide / 2,
-          child: SizedBox.square(
-            dimension: _wide,
-            child: Stack(
-              children: [
-                _arrow(Alignment.topCenter, w.withTvUp, 'up'),
-                _arrow(Alignment.bottomCenter, w.withTvDown, 'down'),
-                _arrow(Alignment.centerLeft, w.withTvLeft, 'left'),
-                _arrow(Alignment.centerRight, w.withTvRight, 'right'),
-                Center(child: _middle(context, w.withTvOk)),
-              ],
+    return SizedBox(
+      width: _span,
+      height: _wide,
+      child: Stack(
+        children: [
+          Align(
+            child: GlassSurface(
+              radius: _wide / 2,
+              child: SizedBox.square(
+                dimension: _wide,
+                child: Stack(
+                  children: [
+                    _arrow(Alignment.topCenter, w.withTvUp, 'up'),
+                    _arrow(Alignment.bottomCenter, w.withTvDown, 'down'),
+                    _arrow(Alignment.centerLeft, w.withTvLeft, 'left'),
+                    _arrow(Alignment.centerRight, w.withTvRight, 'right'),
+                    Center(child: _middle(context, w.withTvOk)),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 20),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: _wide - 2 * _key,
-          children: [
-            _round(context, w.withTvBack, Icons.arrow_back, 'back'),
-            _round(context, w.withTvHome, Icons.home_outlined, 'home'),
-          ],
-        ),
-      ],
+          Align(
+            alignment: Alignment.bottomLeft,
+            child: _round(context, w.withTvBack, Icons.arrow_back, 'back'),
+          ),
+          Align(
+            alignment: Alignment.bottomRight,
+            child: _round(context, w.withTvHome, Icons.home_outlined, 'home'),
+          ),
+        ],
+      ),
     );
   }
 

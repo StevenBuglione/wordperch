@@ -9,7 +9,9 @@ class BookReturn {
     this.lastRead,
     this.read = Duration.zero,
     this.again = false,
+    this.stopped,
   });
+  final StoppedAt? stopped;
   final DateTime? lastRead;
   final Duration read;
   final bool again;
@@ -33,6 +35,7 @@ class BookReturn {
     lastRead: lastRead,
     read: read,
     again: again,
+    stopped: stopped,
   );
 
   bool get askable =>

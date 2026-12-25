@@ -52,6 +52,14 @@ pub struct Request {
     pub speed_percent: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Word {
+    pub start: u32,
+    pub end: u32,
+    pub from_ms: u32,
+    pub to_ms: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Failure {
     #[error("the service refused the key")]
@@ -89,9 +97,18 @@ pub type Pending<'a, T> = Pin<Box<dyn Future<Output = Result<T, Failure>> + Send
 pub trait Reading: Send + Debug {
     fn audio(&self) -> Audio;
     fn next(&mut self) -> Pending<'_, Option<Vec<u8>>>;
+    fn word_times(&self) -> bool {
+        false
+    }
+    fn words(&mut self) -> Vec<Word> {
+        Vec::new()
+    }
 }
 
 pub trait Speaker: Send + Sync + Debug {
     fn voices(&self) -> Pending<'_, Vec<Voice>>;
     fn speak(&self, request: Request) -> Pending<'_, Box<dyn Reading>>;
+    fn word_times(&self) -> bool {
+        false
+    }
 }

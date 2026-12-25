@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
+import '../domain/test_me.dart';
 import '../kit.dart';
 import 'asking_page.dart';
 import 'components.dart';
@@ -13,6 +14,7 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'study/book_intro.dart';
 import 'study/phone_page.dart';
+import 'test_me/open.dart';
 
 class Debrief extends StatefulWidget {
   const Debrief(
@@ -36,6 +38,41 @@ class _Debrief extends State<Debrief> {
   late Future<Json> result = fetch();
   final pending = <String>{}, saved = <String>{};
   final keys = <String, String>{};
+  TestRound? round;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_rounds());
+  }
+
+  Future<void> _rounds() async {
+    final found = await testRoundFor(widget.session, widget.book);
+    if (mounted && found != null) setState(() => round = found);
+  }
+
+  Future<void> _test(TestRound round) async {
+    final left = await openTestMe(
+      context,
+      widget.session,
+      widget.book,
+      round,
+      reads: true,
+    );
+    if (!mounted || left == null) return;
+    switch (left.line) {
+      case final line?:
+        widget.read(line.href, line.start);
+      case null:
+        _keep();
+    }
+  }
+
+  void _keep() => switch (widget.keep) {
+    final keep? => keep(),
+    null => Navigator.pop(context),
+  };
+
   Future<Json> fetch() =>
       widget.session.browse.debrief(widget.book.id, widget.chapter);
   Future<void> save(Json item, String key) async {
@@ -193,24 +230,24 @@ class _Debrief extends State<Debrief> {
             spacing: 12,
             runSpacing: 10,
             children: [
-              if (widget.session.reader.canAsk) ...[
+              if (widget.session.reader.canAsk)
                 action(
                   context.words.libraryHomeRecap,
                   null,
                   () => ask('Recap chapter ${widget.chapter}'),
                   tv: tv,
                 ),
+              if (round case final round?)
                 action(
-                  context.words.studyQuiz,
+                  context.words.testMe,
                   null,
-                  () => ask('Quiz me on chapter ${widget.chapter}'),
+                  () => unawaited(_test(round)),
                   tv: tv,
                 ),
-              ],
               action(
                 context.words.studyKeepReading,
                 null,
-                widget.keep ?? () => Navigator.pop(context),
+                _keep,
                 tv: tv,
                 primary: true,
                 first: tv,

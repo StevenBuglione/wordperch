@@ -41,6 +41,7 @@ import 'package:wordperch_playground/reader/notes/passage_picker.dart';
 import 'package:wordperch_playground/reader/pairing.dart';
 import 'package:wordperch_playground/reader/passkey_settings.dart';
 import 'package:wordperch_playground/reader/tab_settings.dart';
+import 'package:wordperch_playground/reader/test_me/page.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 
 import 'adding_door.dart';
@@ -54,6 +55,7 @@ import 'page_measure.dart';
 import 'phone_tour.dart';
 import 'plugin_pages.dart';
 import 'server_libraries.dart';
+import 'test_rounds.dart';
 import 'update_pages.dart';
 
 class PhonePage {
@@ -455,6 +457,12 @@ final phonePages = <PhonePage>[
   PhonePage(
     'Chapter recap',
     (t) => t.show(Debrief(t.session, t.book, 1, (_, _) {})),
+  ),
+  PhonePage(
+    'Test me',
+    (t) => t.show(
+      TestPage(t.session, t.book, SampleRounds(), sampleRound(), reads: true),
+    ),
   ),
   _link('Notebook', ['notebook']),
   _link('All highlights and notes', ['notebook'], then: [_older]),

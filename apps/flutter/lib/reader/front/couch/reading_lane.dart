@@ -7,6 +7,7 @@ import '../../../ui/book_cloth.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/lane.dart';
 import '../../../ui/couch/standing.dart';
+import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../shelves.dart';
 import '../seated_cover.dart';
@@ -32,6 +33,10 @@ class ReadingLane extends StatelessWidget {
 
   static const card = Size(320, 228);
 
+  static double widthIn(BuildContext context) =>
+      card.width *
+      (MediaQuery.textScalerOf(context).scale(24) / 24).clamp(1.0, 1.4);
+
   @override
   Widget build(BuildContext context) => CouchBand(
     room: 92,
@@ -42,7 +47,7 @@ class ReadingLane extends StatelessWidget {
         CouchShelf(
           memory: 'tv-reading',
           count: books.length,
-          width: card.width,
+          width: widthIn(context),
           height: card.height,
           name: (i) => [books[i].title, ?books[i].author].join(', '),
           open: (i) => start(books[i]),
@@ -62,19 +67,27 @@ class _ReadingCard extends StatelessWidget {
 
   static const _cover = 172.0;
 
+  Widget _here(BuildContext context) {
+    final here = HereTime.of(context, book, brief: true);
+    return here != null && here.time == null
+        ? HereLine(here, bar: Size.zero, timeless: context.words.couchContinue)
+        : HereLine(here);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final size = ReadingLane.card;
     final cover = CoverRef.of(book);
     return PosterFrame(
-      width: size.width,
-      height: size.height,
+      width: ReadingLane.widthIn(context),
+      height: ReadingLane.card.height,
       child: Stack(
         fit: StackFit.expand,
         children: [
           ColoredBox(
             color: BookCloth.of(book.title).ground,
-            child: cover.drawn ? null : SoftCover(session, cover, light: .66),
+            child: cover.drawn
+                ? null
+                : SoftCover(session, cover, light: .66, fit: BoxFit.cover),
           ),
           const DecoratedBox(
             decoration: BoxDecoration(
@@ -121,7 +134,7 @@ class _ReadingCard extends StatelessWidget {
                             ? 2
                             : 3,
                       ),
-                      HereLine(HereTime.of(context, book, brief: true)),
+                      _here(context),
                     ],
                   ),
                 ),

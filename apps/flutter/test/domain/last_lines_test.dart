@@ -2,6 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/last_lines.dart';
 import 'package:wordperch_playground/domain/sentences.dart';
 
+List<String> told(String text, int place, {int most = 5}) => [
+  for (final at in lastLines(text, place, most: most))
+    text.substring(at.start, at.end),
+];
+
 void main() {
   test('a title or an initial never ends a sentence', () {
     expect(
@@ -27,13 +32,13 @@ void main() {
         'CHAPTER II.\n\nThe ferry was late. Mrs. Orme waited on the bank.\n\n'
         'She counted the lamps. Then Mr. Pell called her name.';
     final place = text.indexOf('Pell');
-    expect(lastLines(text, place), [
+    expect(told(text, place), [
       'The ferry was late.',
       'Mrs. Orme waited on the bank.',
       'She counted the lamps.',
     ]);
-    expect(lastLines(text, 0), isEmpty);
-    expect(lastLines(text, text.length, most: 2), [
+    expect(told(text, 0), isEmpty);
+    expect(told(text, text.length, most: 2), [
       'She counted the lamps.',
       'Then Mr. Pell called her name.',
     ]);

@@ -16,7 +16,7 @@ String handNamed(ReaderStrings w, String kind) => switch (kind) {
   'draft' => w.withTvGoOnNote,
   'note' => w.withTvGoOnPage,
   'chat' => w.withTvGoOnChat,
-  'list' => w.withTvGoOnList,
+  'list' => w.libraryMenuAddToList,
   'source' => w.withTvGoOnSource,
   _ => w.withTvGoOnProblem,
 };

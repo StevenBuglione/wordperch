@@ -39,6 +39,18 @@ install it, enter an address, and it reads aloud. Change it only if your service
 - Only audio is played, never an error page, and a reading cut short is a failure.
 - The passage is never logged, stored or repeated in a failure.
 
+## When each word is spoken
+
+Optional. If your service says when it speaks each word, WordPerch can mark the word being read:
+
+1. Return `true` from `Reading::tells_words`, and from `Reading::words` the words that became known with the last part.
+   `WordPlaces` finds each of the service's words in `SpeechRequest::text`. Leave out a word it can't find.
+2. Export with `export!(YourPlugin, word_times)`, and run `reading_aloud_contract!(speaking, word_times)` on a recorded
+   answer that has times.
+
+Never guess a time. The server measures the sound and leaves out a word that can't be right. It can't measure FLAC. The
+WordPerch repository's `plugins/samples/hello-voice` shows all of it.
+
 ## Build, pack and check
 
 {{build}}

@@ -2,6 +2,7 @@ mod annotations;
 mod ask;
 pub(super) mod catch_up;
 mod study;
+pub(super) mod test_me;
 mod words;
 mod xray;
 
@@ -19,6 +20,9 @@ pub use catch_up::{
 pub use study::{
     Challenge, ChapterDebrief, DebriefMoment, PreparedStudy, RecapBoundary, RecapScopes, StudyBlock, StudyCost,
     StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, TrialChoice,
+};
+pub use test_me::{
+    TestChapter, TestChoice, TestJudge, TestJudged, TestJudging, TestKind, TestQuestion, TestRound, TestSpan,
 };
 pub use words::{WordLocation, WordLookup, WordMoment, WordRequest};
 pub use xray::{XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson};
@@ -405,6 +409,24 @@ pub struct Shelf {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub arriving_from: Option<Vec<String>>,
+    #[wire(
+        description = "Where each letter begins, in the list's order. Only on the first page and only when letters is asked for. Left out while the library's list isn't ready."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub letters: Option<Vec<LetterAt>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct LetterAt {
+    #[wire(description = "A to Z, or # for digits, signs and other alphabets.")]
+    pub letter: String,
+    #[wire(
+        description = "The place of the letter's first book in this list, counted from 0.",
+        minimum = 0
+    )]
+    pub at: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

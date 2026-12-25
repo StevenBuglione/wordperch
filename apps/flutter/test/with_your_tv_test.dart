@@ -5,10 +5,12 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/reader/composer/composer.dart';
+import 'package:wordperch_playground/reader/remote/offer_card.dart';
 import 'package:wordperch_playground/reader/remote/pad.dart';
-import 'package:wordperch_playground/reader/remote/strip.dart';
 import 'package:wordperch_playground/reader/remote/where.dart';
 import 'package:wordperch_playground/reader/remote_screen.dart';
+import 'package:wordperch_playground/reader/resume_strip.dart';
+import 'package:wordperch_playground/ui/wp_glyph.dart';
 
 import 'support/phone_tour.dart';
 
@@ -90,12 +92,12 @@ void main() {
     await tour.settle(20);
   }
 
-  testWidgets('a TV that reads takes the bar, plays and pauses from there', (
+  testWidgets('the bar says its book is on the TV, plays and pauses it there', (
     tester,
   ) async {
     final house = _House([_tv(reads: true)]);
     await phone(tester, house, (tour) async {
-      final strip = find.byType(TvStrip);
+      final strip = find.byType(ResumeStrip);
       expect(strip, findsOneWidget);
       expect(find.text('Den TV · Chapter 4'), findsOneWidget);
       await tester.tap(
@@ -116,7 +118,7 @@ void main() {
     await phone(tester, house, (tour) async {
       await tour.tap('Library');
       await tour.settle(20);
-      expect(find.byType(TvStrip), findsNothing);
+      expect(find.byType(ResumeStrip), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('With your TV').hitTestable());
       await tour.settle(20);
       expect(find.byType(RemoteScreen), findsOneWidget);
@@ -128,12 +130,28 @@ void main() {
     });
   });
 
+  testWidgets('large text keeps the sign of the TV in the bar', (tester) async {
+    await phone(tester, _House([_tv(reads: true)]), textScale: 2, (tour) async {
+      await tour.tap('Library');
+      await tour.settle(20);
+      final strip = find.byType(ResumeStrip);
+      Finder sign(IconData icon) => find.descendant(
+        of: strip,
+        matching: find.byWidgetPredicate(
+          (it) => it is WpGlyph && it.icon == icon,
+        ),
+      );
+      expect(sign(Icons.tv), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('no TV leaves the bar as it was', (tester) async {
     await phone(tester, _House([]), (tour) async {
       await tour.tap('Library');
       await tour.settle(20);
       expect(find.bySemanticsLabel('With your TV'), findsNothing);
-      expect(find.byType(TvStrip), findsNothing);
+      expect(find.byType(OfferCard), findsNothing);
     });
   });
 
@@ -161,7 +179,7 @@ void main() {
   });
 
   testWidgets(
-    'what the TV hands over waits above the tabs and can be put off',
+    'what the TV hands over floats above the book and can be put off',
     (tester) async {
       final house = _House([
         _tv(
@@ -176,20 +194,45 @@ void main() {
         ),
       ]);
       await phone(tester, house, (tour) async {
-        expect(find.text('Add to a list'), findsOneWidget);
+        expect(find.text('Add to list'), findsOneWidget);
         await tester.tap(find.bySemanticsLabel('Not now'));
         await tour.settle(10);
-        expect(find.text('Add to a list'), findsNothing);
+        expect(find.text('Add to list'), findsNothing);
         expect(house.sent, isEmpty);
       });
       await phone(tester, house, (tour) async {
-        await tester.tap(find.text('Add to a list'));
+        await tester.tap(find.text('Add to list'));
         await tour.settle(24);
         expect(house.sent, ['den took:h-1']);
-        expect(find.byType(TvStrip).hitTestable(), findsNothing);
+        expect(find.byType(OfferCard), findsNothing);
       });
     },
   );
+
+  testWidgets('with two TVs each command goes to the one that is chosen', (
+    tester,
+  ) async {
+    final house = _House([
+      _tv(),
+      _tv(id: 'attic', name: 'Attic TV', reads: true),
+    ]);
+    await phone(tester, house, (tour) async {
+      expect(find.text('Attic TV · Chapter 4'), findsOneWidget);
+      await tester.tap(find.text('Salt Roads').hitTestable().last);
+      await tour.settle(20);
+      await tester.tap(find.bySemanticsLabel('Pause').hitTestable());
+      await tour.settle(6);
+      expect(house.sent, ['attic pause']);
+      await tester.tap(find.text('Attic TV').hitTestable().first);
+      await tour.settle(20);
+      await tester.tap(find.text('Den TV').hitTestable().last);
+      await tour.settle(20);
+      expect(find.text('No book open'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Down').hitTestable());
+      await tour.settle(6);
+      expect(house.sent, ['attic pause', 'den key:down']);
+    });
+  });
 
   testWidgets('a chat chosen on the TV makes the phone its input', (
     tester,

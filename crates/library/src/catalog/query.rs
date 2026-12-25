@@ -1,6 +1,7 @@
 mod credits;
 mod genres;
 mod groups;
+mod lettered;
 mod lookup;
 mod order;
 mod placements;
@@ -23,6 +24,7 @@ use super::text;
 use credits::{Credits, Rows, credits};
 pub use genres::{genre_spellings, view_genres};
 pub use groups::{view_briefs, view_groups, view_ids, view_writers};
+use lettered::{Lettered, lettered};
 pub use lookup::{book, book_by_copy, series_of, writers_of};
 use order::{COPY, Direction, Part, Sql, key_read, order_of};
 use placements::Placements;
@@ -32,8 +34,8 @@ pub use terms::{fts_query, search_terms};
 pub use totals::{keep_series_total, series_total};
 pub use visible::{view_allows, view_borrows, view_permits, view_shown, view_visible, view_visible_books};
 pub use wordperch_library_api::catalog::query::{
-    Author, Book, Brief, Condition, Genre, Group, Grouping, Key, Page, Placed, Query, Series, SeriesTotal, Shown, View,
-    Writers,
+    Author, BY_LETTER, Book, Brief, Condition, Genre, Group, Grouping, Key, Page, Placed, Query, Series, SeriesTotal,
+    Shown, View, Writers,
 };
 use wordperch_library_api::catalog::query::{resolve, scoped, section};
 
@@ -150,7 +152,7 @@ fn added(this: &View, db: &Connection) -> rusqlite::Result<Added> {
 fn added_to(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Added> {
     let mut added = added(this, db)?;
     if let Some(id) = &query.author {
-        added.written = added.credits.rows(this, db, &view_parsed(this, id))?;
+        added.written = added.credits.rows(&view_parsed(this, id));
     }
     Ok(added)
 }
@@ -255,7 +257,7 @@ fn preferred(this: &View) -> String {
     )
 }
 
-fn view_parsed(this: &View, id: &str) -> (String, String) {
+pub(crate) fn view_parsed(this: &View, id: &str) -> (String, String) {
     let primary = this
         .sources
         .iter()
@@ -299,8 +301,15 @@ pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Resu
             ..Page::default()
         });
     }
-    let parts = order_of(&query.sort, rank_of(query), query.collection.as_deref());
-    let keys = page_keys(db, &parts, &condition, query)?;
+    let Lettered { keys, letters } = if query.sort == BY_LETTER {
+        lettered(db, &condition, query)?
+    } else {
+        let parts = order_of(&query.sort, rank_of(query), query.collection.as_deref());
+        Lettered {
+            keys: page_keys(db, &parts, &condition, query)?,
+            letters: Vec::new(),
+        }
+    };
     if keys.is_empty() {
         return Ok(Page {
             total,
@@ -329,6 +338,7 @@ pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Resu
     }
     let mut page = Page {
         total,
+        letters,
         ..Page::default()
     };
     for (row, key) in keys {

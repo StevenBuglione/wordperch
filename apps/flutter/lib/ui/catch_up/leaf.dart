@@ -18,6 +18,7 @@ class CatchUpLeaf extends StatefulWidget {
     required this.go,
     this.talk,
     this.held,
+    this.test,
     super.key,
   });
   final CatchUp catchUp;
@@ -26,6 +27,7 @@ class CatchUpLeaf extends StatefulWidget {
   final ValueChanged<BookLine> go;
   final VoidCallback? talk;
   final ValueChanged<BuildContext>? held;
+  final VoidCallback? test;
 
   @override
   State<CatchUpLeaf> createState() => _CatchUpLeafState();
@@ -135,19 +137,33 @@ class _CatchUpLeafState extends State<CatchUpLeaf> {
               ),
             ),
           ),
-          if (widget.talk case final talk?)
+          if (widget.talk != null || widget.test != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Builder(
-                builder: (anchor) => LeafButton(
-                  widget.words.talk,
-                  Icons.graphic_eq,
-                  talk,
-                  held: switch (widget.held) {
-                    final held? => () => held(anchor),
-                    null => null,
-                  },
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  if (widget.talk case final talk?)
+                    Builder(
+                      builder: (anchor) => LeafButton(
+                        widget.words.talk,
+                        Icons.graphic_eq,
+                        talk,
+                        held: switch (widget.held) {
+                          final held? => () => held(anchor),
+                          null => null,
+                        },
+                      ),
+                    ),
+                  Grow(
+                    260,
+                    child: switch (widget.test) {
+                      final test? => LeafButton(widget.words.test, null, test),
+                      null => const SizedBox(width: double.infinity),
+                    },
+                  ),
+                ],
               ),
             )
           else

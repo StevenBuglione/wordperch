@@ -39,18 +39,30 @@ class LibraryContents {
   final LibraryShelf shelf;
   final List<String> genres;
 
+  static String _key(LibraryPart part) => part.name;
+  Object? missed(LibraryView view) => switch (view) {
+    PartView(:final part) => shelf.missed[_key(part)],
+    GenreView() => null,
+  };
+
   static const _everyGroup = 1 << 20;
   static const _fewest = 3, _most = 16;
 
-  static Future<LibraryContents> load(LibrarySession session) async {
+  static Future<LibraryContents> load(
+    LibrarySession session, [
+    LibraryContents? before,
+  ]) async {
     final (shelf, genres) = await (
       LibraryShelf.load(session, 'added', rows: _everyGroup),
       _genres(session),
     ).wait;
-    return LibraryContents(shelf, genres);
+    return LibraryContents(
+      shelf.keeping(before?.shelf),
+      genres ?? before?.genres ?? const [],
+    );
   }
 
-  static Future<List<String>> _genres(LibrarySession session) async {
+  static Future<List<String>?> _genres(LibrarySession session) async {
     try {
       final found = await ApiCalls(session.api).readerGenres();
       return [
@@ -58,7 +70,7 @@ class LibraryContents {
           if (one.books >= _fewest) one.name_,
       ];
     } on Object catch (_) {
-      return const [];
+      return null;
     }
   }
 
@@ -66,6 +78,7 @@ class LibraryContents {
     GenreView(:final name) => genres.contains(name),
     PartView(:final part) => switch (part) {
       LibraryPart.added || LibraryPart.all => true,
+      _ when shelf.missed.containsKey(_key(part)) => true,
       LibraryPart.finished => shelf.tiles.containsKey('finished'),
       LibraryPart.series => shelf.series.isNotEmpty,
       LibraryPart.authors => shelf.authors.isNotEmpty,

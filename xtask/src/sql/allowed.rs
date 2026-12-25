@@ -107,6 +107,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the catalogue query builder: the page's order keys chosen per request",
     ),
     allow(
+        "crates/library/src/catalog/query/lettered.rs",
+        "lettered",
+        "the catalogue query builder: filters chosen per request",
+    ),
+    allow(
         "crates/library/src/catalog/query.rs",
         "view_series",
         "the catalogue query builder: filters chosen per request",
@@ -200,6 +205,16 @@ pub(crate) const BUILT: &[Allowed] = &[
         "crates/library/src/fitting/placing.rs",
         "author_chosen",
         "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/tidy/authors.rs",
+        "written",
+        "the whole library's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/tidy/decisions.rs",
+        "pairs",
+        "one of three fixed statements that each give two places",
     ),
     allow(
         "crates/library/src/first_published.rs",
