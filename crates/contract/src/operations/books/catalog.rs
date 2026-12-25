@@ -146,7 +146,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         operations: &[Operation {
             method: Method::Get,
             id: "bookDetail",
-            summary: None,
+            summary: Some("One book, with what it is about. Looking at it prepares and records nothing."),
             description: None,
             needs: Needs::Scoped(Permission::ReadLibrary, Scope::LibraryRead),
             parameters: &[Parameter {
@@ -173,7 +173,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 error("409"),
                 error("503"),
             ],
-            display: Display::No,
+            display: Display::Twin("displayBook"),
         }],
     },
     PathItem {

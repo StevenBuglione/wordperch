@@ -1964,6 +1964,16 @@ def served_build():
         raise HouseholdError("The server didn't say which build it runs") from None
 
 
+def add_to_release(number, source, name):
+    """Put one more file in a verified release and in its inventory, which has to name every file it holds."""
+    folder = release(number)
+    shutil.copy2(source, folder / name)
+    info = json.loads((folder / "release.json").read_text())
+    info["files"] = files(folder, skip=OUTSIDE_INVENTORY)
+    (folder / "release.json").write_text(json.dumps(info, sort_keys=True))
+    release(number)
+
+
 def push_tv():
     number = int(CURRENT.resolve(strict=True).name)
     # The TV follows the server: only a ready server running the selected build may send it that build. A failed
@@ -1983,10 +1993,7 @@ def push_tv():
             run("tools/dev/flutter-native", "tv-household", cwd=src,
                 env=dict(os.environ, WORDPERCH_BUILD_NUMBER=str(number)))
             signed = sign_tv_package(src, number)
-            shutil.copy2(signed, apk)
-        info = json.loads((release(number) / "release.json").read_text())
-        info["files"] = files(release(number), skip=OUTSIDE_INVENTORY)
-        (release(number) / "release.json").write_text(json.dumps(info, sort_keys=True))
+            add_to_release(number, signed, apk.name)
     sdk = HOME / "android-sdk/libexec/android-sdk"
     tools = sdk / "build-tools/36.0.0"
     serial = (HOME / "tv-address").read_text().strip()

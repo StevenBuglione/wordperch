@@ -394,6 +394,7 @@
           window.fetch = fetched;
           if (!away) remember({ ready: elapsed(), without: played ? 0 : (past.without || 0) + 1 });
           const fade = still ? 80 : 120, left = still || !whole ? 0 : max(0, ending() - elapsed());
+          worker?.postMessage({ leaving: true });
           hurry(whole ? .3 : fade / 1000);
           return new Promise(settled => {
             const end = () => {
