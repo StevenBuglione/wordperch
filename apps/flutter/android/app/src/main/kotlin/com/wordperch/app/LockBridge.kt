@@ -125,7 +125,7 @@ class LockBridge(private val activity: Activity, messenger: BinaryMessenger) {
 
     private companion object {
         const val OPAQUE = 0xff shl 24
-        val UNSENT = Regex("(notes|cards)[.]waiting([.].+)?|saved[.]books")
+        val UNSENT = Regex("(notes|cards)[.]waiting([.].+)?|notebook[.]unsent[.].+|chat[.]drafts|saved[.]books")
         val PERSONAL = Regex("^(adding|alerts|push|search|chat|notebook|ask|home|fonts|saved|notes|cards|reader|listen|comic)[.]")
     }
 }
