@@ -25,6 +25,20 @@ fn int(r: &rusqlite::Row<'_>, at: usize) -> rusqlite::Result<i64> {
     Ok(r.get::<_, Option<i64>>(at)?.unwrap_or(0))
 }
 
+type At = (String, String, String);
+
+fn placed(db: &Connection) -> rusqlite::Result<HashMap<At, String>> {
+    db.prepare_cached(
+        "SELECT b.connection_id, b.upstream_series, b.upstream_chapter, p.connection_id, p.upstream_series
+         FROM copy_series p CROSS JOIN catalog_book b ON b.copy_id=p.copy_id",
+    )?
+    .query_map([], |row| {
+        let shown_in = scoped(row.get_ref(3)?.as_str()?, row.get_ref(4)?.as_str()?);
+        Ok(((row.get(0)?, row.get(1)?, row.get(2)?), shown_in))
+    })?
+    .collect()
+}
+
 pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
     let mut writers: HashMap<String, Vec<(String, String)>> = HashMap::new();
     let mut statement = db.prepare_cached(
@@ -43,6 +57,7 @@ pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
             .or_default()
             .push((scoped(&r.get::<_, String>(0)?, &r.get::<_, String>(3)?), r.get(4)?));
     }
+    let mut shown_in = placed(db)?;
     let mut statement = db.prepare_cached(
         "
                 SELECT b.book_id, b.title, b.upstream_series, b.upstream_chapter, b.number, b.position, b.genres, b.release_year, b.word_count, b.pages,
@@ -70,6 +85,7 @@ pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
                 .unwrap_or_default(),
             tags: labels(r.get::<_, Option<String>>(16)?.as_deref()),
             age_rating: int(r, 17)?,
+            shown_in: shown_in.remove(&(from.clone(), series, chapter)),
             connection: from,
         })
     })?;

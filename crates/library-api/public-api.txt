@@ -42,7 +42,7 @@ catalog::query::trait QueryCalls< D : Db >::fn keep_series_total (db : & D :: Co
 catalog::query::trait QueryCalls< D : Db >::fn parse (id : & str) -> Option < & str >
 catalog::query::trait QueryCalls< D : Db >::fn qualify (id : & str) -> String
 catalog::query::trait QueryCalls< D : Db >::fn rule_condition (rules : & crate :: shelves :: Rules , connection : & str , reader : & str , wpm : i64 , today : i64) -> Condition
-catalog::query::trait QueryCalls< D : Db >::fn series_of (db : & D :: Conn , connection : & str , books : & [String]) -> Result < Vec < (String , String) > , D :: Error >
+catalog::query::trait QueryCalls< D : Db >::fn series_of (this : & View , db : & D :: Conn , connection : & str , books : & [String] ,) -> Result < Vec < (String , String) > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn series_total (db : & D :: Conn , connection : & str , id : & str , now : i64) -> Result < Option < SeriesTotal > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_allows (this : & View , db : & D :: Conn , book : & Book) -> Result < bool , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_authors (this : & View , db : & D :: Conn) -> Result < Vec < Author > , D :: Error >
@@ -234,7 +234,7 @@ home::admin::trait Admin< D : Db >
 home::admin::trait Admin< D : Db >::fn change (db : & D :: Conn , connection : & str , today : Date , change : & Change , now : i64) -> Result < () , D :: Failure >
 home::admin::trait Admin< D : Db >::fn view (db : & D :: Conn , connection : & str , today : Date , now : i64) -> Result < Home , D :: Failure >
 home::books::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Series { pub id : String , pub library_id : String , pub name : String , }
-home::books::# [derive (Debug , Clone , PartialEq)] pub struct Book { pub id : String , pub title : String , pub upstream_series : String , pub number : Option < f64 > , pub position : i64 , pub genres : Vec < String > , pub tags : Vec < String > , pub word_count : i64 , pub series_books : i64 , pub library_id : String , pub writers : Vec < (String , String) > , pub age_rating : i64 , pub connection : String , }
+home::books::# [derive (Debug , Clone , PartialEq)] pub struct Book { pub id : String , pub title : String , pub upstream_series : String , pub number : Option < f64 > , pub position : i64 , pub genres : Vec < String > , pub tags : Vec < String > , pub word_count : i64 , pub series_books : i64 , pub library_id : String , pub writers : Vec < (String , String) > , pub age_rating : i64 , pub connection : String , pub shown_in : Option < String > , }
 home::books::impl Book::fn allowed (& self , libraries : & [String] , age : Option < AgeLimit > , shown : & Shown) -> bool
 home::books::impl Book::fn author (& self) -> Option < & str >
 home::books::trait Books< D : Db >

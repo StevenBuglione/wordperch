@@ -5,8 +5,8 @@ use wordperch_library_api::catalog::query::scoped;
 
 use super::order::{Direction, ON_AN_AUTHORS_PAGE, Sql, order_of};
 use super::{
-    Brief, Group, Grouping, JOINED, JOINED_BY_BOOK, Key, PREFERENCE, Placed, Query, View, Writers, marks,
-    view_condition, view_parsed, view_visible,
+    Brief, Group, Grouping, JOINED, JOINED_BY_BOOK, Key, PREFERENCE, Placed, Query, View, Writers, marks, placements,
+    placements_for, view_condition, view_parsed, view_visible,
 };
 
 const IN_A_SERIES: &str = "(b.number IS NULL), b.number, b.position, b.book_id";
@@ -86,11 +86,17 @@ pub fn view_groups(
             }
         }
     }
+    if by == Grouping::Series {
+        let placements = placements(this, db)?;
+        let wanted = only.map(|only| only.iter().map(|id| view_parsed(this, id)).collect());
+        placements.groups(&mut found, wanted.as_ref());
+    }
     Ok(found)
 }
 
 pub fn view_ids(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Vec<String>> {
-    let Some(condition) = view_condition(this, query) else {
+    let placements = placements_for(this, db, query)?;
+    let Some(condition) = view_condition(this, query, &placements) else {
         return Ok(Vec::new());
     };
     let mut sql = Sql::default();
@@ -117,11 +123,12 @@ pub fn view_ids(this: &View, db: &Connection, query: &Query) -> rusqlite::Result
 
 pub fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Result<HashMap<String, Brief>> {
     let mut found = HashMap::new();
+    let placements = placements(this, db)?;
     for chunk in books.chunks(500) {
         let sql = format!(
             "SELECT b.book_id, b.title, (SELECT w.name FROM catalog_writer w WHERE w.connection_id=b.connection_id
                  AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1),
-                 b.connection_id, b.upstream_series
+                 b.connection_id, b.upstream_series, b.rowid
              {JOINED_BY_BOOK} WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}",
             view_visible(this),
             marks(chunk.len())
@@ -129,8 +136,10 @@ pub fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Re
         let mut statement = db.prepare_cached(&sql)?;
         let mut rows = statement.query(rusqlite::params_from_iter(chunk))?;
         while let Some(row) = rows.next()? {
+            let shown_in = placements.series_of(row.get(5)?);
+            let own = || Ok::<_, rusqlite::Error>(scoped(row.get_ref(3)?.as_str()?, row.get_ref(4)?.as_str()?));
             let brief = Brief {
-                series: scoped(row.get_ref(3)?.as_str()?, row.get_ref(4)?.as_str()?),
+                series: shown_in.map_or_else(own, Ok)?,
                 title: row.get(1)?,
                 author: row.get(2)?,
             };

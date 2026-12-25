@@ -19,6 +19,7 @@ pub struct Book {
     pub writers: Vec<(String, String)>,
     pub age_rating: i64,
     pub connection: String,
+    pub shown_in: Option<String>,
 }
 
 impl Book {

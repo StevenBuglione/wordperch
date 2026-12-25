@@ -31,6 +31,61 @@ pub(super) fn every<S: Services>(state: &State, db: &Connection, keeps: bool) ->
     Ok(built)
 }
 
+#[derive(Default)]
+struct Placements<'a> {
+    open: HashSet<&'a str>,
+    books: HashMap<&'a str, i64>,
+}
+
+impl<'a> Placements<'a> {
+    fn of(all: &[&'a Book]) -> Self {
+        let targets: HashSet<&str> = all.iter().filter_map(|b| b.shown_in.as_deref()).collect();
+        if targets.is_empty() {
+            return Self::default();
+        }
+        let open = all
+            .iter()
+            .filter(|b| b.shown_in.is_none() && targets.contains(b.upstream_series.as_str()))
+            .map(|b| b.upstream_series.as_str())
+            .collect();
+        let mut placements = Self {
+            open,
+            books: HashMap::new(),
+        };
+        let left: HashSet<&str> = all
+            .iter()
+            .filter(|b| placements.series(b) != b.upstream_series)
+            .map(|b| b.upstream_series.as_str())
+            .collect();
+        for b in all {
+            let series = placements.series(b);
+            if placements.open.contains(series) || left.contains(series) {
+                *placements.books.entry(series).or_default() += 1;
+            }
+        }
+        placements
+    }
+
+    fn series<'b>(&self, book: &'b Book) -> &'b str {
+        book.shown_in
+            .as_deref()
+            .filter(|series| self.open.contains(series))
+            .unwrap_or(&book.upstream_series)
+    }
+
+    fn books(&self, book: &Book) -> i64 {
+        self.books.get(self.series(book)).copied().unwrap_or(book.series_books)
+    }
+
+    fn shown(&self, book: &Book) -> Book {
+        Book {
+            upstream_series: self.series(book).to_owned(),
+            series_books: self.books(book),
+            ..book.clone()
+        }
+    }
+}
+
 fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookSet> {
     let libraries = ask.library_ids();
     let key = (libraries, age_key(ask.age), ask.shown.clone());
@@ -47,12 +102,13 @@ fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookS
     all.sort_by_key(|b| key.0.iter().position(|id| *id == b.library_id));
     let mut seen = HashSet::new();
     all.retain(|b| seen.insert(b.id.as_str()));
+    let placements = Placements::of(&all);
     let books = all
         .iter()
         .map(|b| shelves::Book {
             id: b.id.clone(),
-            series: b.upstream_series.clone(),
-            series_books: b.series_books,
+            series: placements.series(b).to_owned(),
+            series_books: placements.books(b),
             position: b.position,
             words: b.word_count,
             writers: b.writers.iter().map(|(id, _)| id.clone()).collect(),
@@ -62,7 +118,7 @@ fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookS
         })
         .collect();
     let set = Arc::new(BookSet {
-        by_id: all.into_iter().map(|b| (b.id.clone(), b.clone())).collect(),
+        by_id: all.iter().map(|b| (b.id.clone(), placements.shown(b))).collect(),
         books,
     });
     if ask.keeps {

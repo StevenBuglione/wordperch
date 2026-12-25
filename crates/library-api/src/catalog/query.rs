@@ -246,7 +246,12 @@ pub trait QueryCalls<D: Db> {
     fn view_allows(this: &View, db: &D::Conn, book: &Book) -> Result<bool, D::Error>;
     fn view_shown(this: &View, db: &D::Conn) -> Result<Shown, D::Error>;
     fn view_borrows(this: &View, db: &D::Conn, connection: &str, book: &str) -> Result<bool, D::Error>;
-    fn series_of(db: &D::Conn, connection: &str, books: &[String]) -> Result<Vec<(String, String)>, D::Error>;
+    fn series_of(
+        this: &View,
+        db: &D::Conn,
+        connection: &str,
+        books: &[String],
+    ) -> Result<Vec<(String, String)>, D::Error>;
     fn writers_of(db: &D::Conn, books: &[String]) -> Result<HashMap<String, Vec<String>>, D::Error>;
     fn book(db: &D::Conn, connection: &str, id: &str) -> Result<Option<Book>, D::Error>;
     fn book_by_copy(db: &D::Conn, id: &str, copy: &str) -> Result<Option<Book>, D::Error>;

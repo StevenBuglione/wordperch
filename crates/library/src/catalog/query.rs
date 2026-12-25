@@ -2,13 +2,14 @@ mod genres;
 mod groups;
 mod lookup;
 mod order;
+mod placements;
 mod rules;
 mod service;
 mod terms;
 mod totals;
 mod visible;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, Row};
@@ -22,6 +23,8 @@ pub use genres::{genre_spellings, view_genres};
 pub use groups::{view_briefs, view_groups, view_ids, view_writers};
 pub use lookup::{book, book_by_copy, series_of, writers_of};
 use order::{COPY, Direction, Part, Sql, key_read, order_of};
+use placements::Placements;
+pub(crate) use placements::placements;
 pub use rules::rule_condition;
 pub use terms::{fts_query, search_terms};
 pub use totals::{keep_series_total, series_total};
@@ -113,7 +116,20 @@ fn marks(n: usize) -> String {
     vec!["?"; n].join(",")
 }
 
-fn view_condition(this: &View, query: &Query) -> Option<Sql> {
+fn in_the_series(sql: &mut Sql, place: (String, String), placements: &Placements) {
+    if let Some(rows) = placements.rows(&place) {
+        let rows = serde_json::to_string(&rows).unwrap_or_default();
+        sql.add(" AND b.rowid IN (SELECT value FROM json_each(?))", [Key::Text(rows)]);
+        return;
+    }
+    let (from, series) = place;
+    sql.add(
+        " AND b.connection_id=? AND b.upstream_series=?",
+        [Key::Text(from), Key::Text(series)],
+    );
+}
+
+fn view_condition(this: &View, query: &Query, placements: &Placements) -> Option<Sql> {
     let mut sql = Sql::default();
     sql.text(&view_visible(this));
     if let Some(id) = &query.author {
@@ -121,11 +137,7 @@ fn view_condition(this: &View, query: &Query) -> Option<Sql> {
         sql.add(WRITTEN_BY, [Key::Text(from), Key::Text(person)]);
     }
     if let Some(id) = &query.series {
-        let (from, series) = view_parsed(this, id);
-        sql.add(
-            " AND b.connection_id=? AND b.upstream_series=?",
-            [Key::Text(from), Key::Text(series)],
-        );
+        in_the_series(&mut sql, view_parsed(this, id), placements);
     }
     if let Some(spellings) = &query.genres {
         let list = if spellings.is_empty() {
@@ -208,7 +220,8 @@ fn view_parsed(this: &View, id: &str) -> (String, String) {
 }
 
 pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Page> {
-    let Some(condition) = view_condition(this, query) else {
+    let placements = placements(this, db)?;
+    let Some(condition) = view_condition(this, query, &placements) else {
         return Ok(Page {
             total: query.counted.then_some(0),
             ..Page::default()
@@ -245,7 +258,12 @@ pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Resu
     let mut statement = db.prepare_cached(&sql)?;
     let mut rows = statement.query(rusqlite::params_from_iter(keys.iter().map(|(row, _)| row)))?;
     while let Some(r) = rows.next()? {
-        by_row.insert(r.get(21)?, read_book(r, 22)?);
+        let row = r.get(21)?;
+        let mut book = read_book(r, 22)?;
+        if !placements.is_empty() {
+            placements.show(row, &(r.get(19)?, r.get(2)?), &mut book);
+        }
+        by_row.insert(row, book);
     }
     let mut page = Page {
         total,
@@ -257,11 +275,27 @@ pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Resu
             page.keys.push(key);
         }
     }
+    if let Some(id) = query
+        .series
+        .as_ref()
+        .filter(|_| query.sort == "series" && query.after.is_none())
+    {
+        placements.arrange(&view_parsed(this, id), &mut page);
+    }
     Ok(page)
 }
 
+fn placements_for(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Placements> {
+    if query.series.is_some() {
+        placements(this, db)
+    } else {
+        Ok(Placements::default())
+    }
+}
+
 pub fn view_counts(this: &View, db: &Connection, query: &Query, groups: &[&[String]]) -> rusqlite::Result<Vec<i64>> {
-    let Some(condition) = view_condition(this, query) else {
+    let placements = placements_for(this, db, query)?;
+    let Some(condition) = view_condition(this, query, &placements) else {
         return Ok(vec![0; groups.len() + 1]);
     };
     let mut sql = Sql::default();
@@ -340,6 +374,12 @@ fn page_keys(
     Ok(keys)
 }
 
+fn matching_rows(db: &Connection, words: &str) -> rusqlite::Result<HashSet<i64>> {
+    db.prepare_cached("SELECT rowid FROM catalog_search WHERE catalog_search MATCH ?")?
+        .query_map([words], |row| row.get(0))?
+        .collect()
+}
+
 pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusqlite::Result<Vec<Series>> {
     let filter = if matched.is_some() {
         "AND (s.connection_id, s.upstream_id) IN (SELECT m.connection_id, m.upstream_series FROM catalog_search f
@@ -371,6 +411,11 @@ pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusql
         Some(m) => statement.query_map([m], read)?.collect::<rusqlite::Result<_>>()?,
         None => statement.query_map([], read)?.collect::<rusqlite::Result<_>>()?,
     };
+    let placements = placements(this, db)?;
+    if !placements.is_empty() {
+        let rows = matched.map(|words| matching_rows(db, words)).transpose()?;
+        placements.series(&mut found, rows.as_ref());
+    }
     found.sort_by(|(a, _), (b, _)| a.order().cmp(&b.order()));
     Ok(found.into_iter().map(|(_, series)| series).collect())
 }

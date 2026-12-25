@@ -122,6 +122,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the reader's visible-libraries condition",
     ),
     allow(
+        "crates/library/src/catalog/query/placements.rs",
+        "placements",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
         "crates/library/src/catalog/query/groups.rs",
         "view_groups",
         "the catalogue query builder: filters and order chosen per request",

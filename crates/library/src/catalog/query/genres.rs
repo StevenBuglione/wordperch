@@ -11,7 +11,7 @@ struct Found {
 }
 
 pub fn view_genres(this: &View, db: &Connection) -> rusqlite::Result<Vec<Genre>> {
-    let Some(condition) = super::view_condition(this, &Query::default()) else {
+    let Some(condition) = super::view_condition(this, &Query::default(), &super::Placements::default()) else {
         return Ok(Vec::new());
     };
     let mut found: HashMap<String, Found> = HashMap::new();

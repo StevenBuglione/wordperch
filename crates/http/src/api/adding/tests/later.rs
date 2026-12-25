@@ -16,7 +16,7 @@ const LISTS: [&str; 7] = [
 ];
 
 impl Home {
-    async fn fitted(&self, who: &str, item: &Value) -> Value {
+    pub(super) async fn fitted(&self, who: &str, item: &Value) -> Value {
         let path = format!("{PATH}/{}", text(item, "id"));
         for _ in 0..200 {
             let item = self.get(who, &path).await;
@@ -33,7 +33,7 @@ impl Home {
         found["books"].as_array().unwrap().len()
     }
 
-    async fn alone(&self, who: &str, bytes: &[u8]) -> Value {
+    pub(super) async fn alone(&self, who: &str, bytes: &[u8]) -> Value {
         let item = self.add(who, "own.epub", bytes).await;
         assert_eq!(item["state"], "added", "{item}");
         let own = self.show(who, &item, "private").await;

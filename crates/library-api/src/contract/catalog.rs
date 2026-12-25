@@ -158,7 +158,7 @@ where
     assert_eq!(
         held(
             "series of",
-            <L as QueryCalls<D>>::series_of(db, SOURCE, &strings(&[BOOK]))
+            <L as QueryCalls<D>>::series_of(&view(SEEDED, None), db, SOURCE, &strings(&[BOOK]))
         )?,
         [(BOOK.to_owned(), "900".to_owned())]
     );

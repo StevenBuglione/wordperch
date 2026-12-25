@@ -3,27 +3,37 @@ use wordperch_store::CachedReads as _;
 
 use rusqlite::Connection;
 
-use super::{BOOK_COLUMNS, Book, JOINED, marks, read_book, scoped};
+use super::{BOOK_COLUMNS, Book, JOINED, View, marks, placements, read_book, scoped};
 
 const PRIVATE: &str =
     "(b.connection_id='native-folders' AND EXISTS(SELECT 1 FROM private_copy own WHERE own.id=b.copy_id))";
 
-pub fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlite::Result<Vec<(String, String)>> {
+pub fn series_of(
+    this: &View,
+    db: &Connection,
+    connection: &str,
+    books: &[String],
+) -> rusqlite::Result<Vec<(String, String)>> {
     if books.is_empty() {
         return Ok(Vec::new());
     }
     let sql = format!(
-        "SELECT b.book_id, b.upstream_series, b.connection_id FROM catalog_book b WHERE b.book_id IN ({})
+        "SELECT b.book_id, b.upstream_series, b.connection_id, b.rowid FROM catalog_book b WHERE b.book_id IN ({})
          ORDER BY {PRIVATE} DESC, b.connection_id=?",
         marks(books.len())
     );
     let args: Vec<&str> = books.iter().map(String::as_str).chain([connection]).collect();
+    let placements = placements(this, db)?;
     let mut out: Vec<(String, String)> = Vec::new();
     let mut at: HashMap<String, usize> = HashMap::new();
     let mut statement = db.prepare_cached(&sql)?;
     let mut rows = statement.query(rusqlite::params_from_iter(args))?;
     while let Some(r) = rows.next()? {
-        let (book, series): (String, String) = (r.get(0)?, scoped(&r.get::<_, String>(2)?, &r.get::<_, String>(1)?));
+        let book: String = r.get(0)?;
+        let series = match placements.series_of(r.get(3)?) {
+            Some(placed) => placed,
+            None => scoped(&r.get::<_, String>(2)?, &r.get::<_, String>(1)?),
+        };
         if let Some(entry) = at.get(&book).and_then(|&i| out.get_mut(i)) {
             entry.1 = series;
         } else {
