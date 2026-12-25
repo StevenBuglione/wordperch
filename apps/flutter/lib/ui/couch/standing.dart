@@ -99,10 +99,13 @@ class Lifted extends StatelessWidget {
     this.focused,
     this.by = CouchLook.lift,
     this.tilt = 1,
+    this.shine = true,
+    this.edge = 0,
     super.key,
   });
   final Widget child;
-  final double radius, by, tilt;
+  final bool shine;
+  final double radius, by, tilt, edge;
   final bool? focused;
 
   @override
@@ -118,7 +121,9 @@ class Lifted extends StatelessWidget {
         children: [
           Positioned.fill(child: _Shade(amount, radius)),
           face,
-          if (amount > 0) Positioned.fill(child: _Shine(amount, radius)),
+          if (shine && amount > 0)
+            Positioned.fill(child: _Shine(amount, radius)),
+          if (edge > 0 && amount > 0) _WhiteEdge(amount, radius, edge),
           if (up && FocusRing.wanted(context)) FocusRing(radius),
         ],
       ),
@@ -178,8 +183,39 @@ class CoverStanding extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => televisionOf(context)
-      ? Lifted(radius: radius, child: child)
+      ? Lifted(
+          radius: radius,
+          by: 1.09,
+          tilt: .6,
+          shine: false,
+          edge: 4,
+          child: child,
+        )
       : RepaintBoundary(child: child);
+}
+
+class _WhiteEdge extends StatelessWidget {
+  const _WhiteEdge(this.amount, this.radius, this.wide);
+  final double amount, radius, wide;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: -wide,
+    top: -wide,
+    right: -wide,
+    bottom: -wide,
+    child: IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius + wide),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: amount),
+            width: wide,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Shade extends StatelessWidget {

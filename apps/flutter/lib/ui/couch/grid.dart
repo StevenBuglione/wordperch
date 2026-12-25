@@ -20,7 +20,7 @@ class CouchGrid extends StatefulWidget {
     this.reached,
     this.space = 44,
     this.between = 48,
-    this.edge = 96,
+    this.edge = 80,
     this.roomAbove = CouchBand.roomAbove,
     this.first = false,
     this.start = 0,
@@ -40,7 +40,7 @@ class CouchGrid extends StatefulWidget {
     double width,
     int columns, {
     double space = 44,
-    double edge = 96,
+    double edge = 80,
   }) => (width - edge * 2 - space * (columns - 1)) / columns;
 
   @override

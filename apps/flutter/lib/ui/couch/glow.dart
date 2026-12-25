@@ -13,9 +13,6 @@ typedef GlowLoad = Future<GlowSource?> Function();
 class CouchGlow extends ChangeNotifier {
   static const _most = 8;
   final _kept = <String, ui.Image>{};
-  final _warm = <String, Color>{};
-
-  Color? get warmth => _warm[_shown];
   final _changed = StreamController<void>.broadcast(sync: true);
   String? _asked, _shown;
   ui.Image? now, before;
@@ -48,7 +45,6 @@ class CouchGlow extends ChangeNotifier {
     if (known != null) return _place(id, known);
     final source = await load();
     if (source == null || _gone || id != _asked) return source?.dispose();
-    _warm[id] = GlowPicture.warmth(source.colors);
     final picture = await GlowPicture.draw(source);
     source.dispose();
     if (_gone) return picture.dispose();

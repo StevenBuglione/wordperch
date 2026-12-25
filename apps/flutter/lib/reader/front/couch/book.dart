@@ -21,12 +21,11 @@ import '../../library_session.dart';
 import '../../plugins/views.dart';
 import '../../reading_spot.dart';
 import '../../shelves.dart';
-import '../home_opening.dart';
 import 'covers.dart';
-import 'doors.dart';
 import 'home_hero.dart';
 import 'look.dart';
 import 'opening.dart';
+import 'ways.dart';
 
 class CouchBook extends StatelessWidget {
   const CouchBook(
@@ -88,49 +87,24 @@ class CouchBook extends StatelessWidget {
     final about = details?.about['summary'];
     final facts = details?.facts(context) ?? '';
     final fresh = shown.percent <= 0 && saved == null;
-    final standing = HomeOpening.standing(
-      context,
-      shown,
-      saved,
-      named: (chapter, title) => namedChapter(words, chapter, title),
-    ).join('  ·  ');
     return CouchOpening(
       session,
       shown,
-      words: [
-        CouchTitle(shown.title, over: details?.seriesLine(words, short: true)),
-        gap(8),
-        CouchPlace(
-          fresh
-              ? [?author, if (facts.isNotEmpty) facts].join('  ·  ')
-              : standing,
-          fresh
-              ? null
-              : saved == null
-              ? shown.share
-              : saved.share,
-        ),
-        if (about is String && about.trim().isNotEmpty) ...[
-          gap(10),
-          _Synopsis(about.trim(), details!),
-        ],
-      ],
-      ways: details != null && !details.canRead
-          ? CouchButton(
-              words.libraryMore,
-              Icons.more_horiz,
-              () => more(context),
-              first: true,
-            )
-          : CouchDoors(
-              session,
-              shown,
-              read,
-              listen,
-              chapter: chapterWords(words, shown, saved),
-              height: about is String && about.trim().isNotEmpty ? 196 : 270,
-              more: more,
-            ),
+      over: details?.seriesLine(words, short: true) ?? (fresh ? null : author),
+      title: shown.title,
+      facts: fresh
+          ? [?author, if (facts.isNotEmpty) facts].join('  ·  ')
+          : factsOf(context, shown, saved),
+      said: about is String && about.trim().isNotEmpty
+          ? _Synopsis(about.trim(), details!)
+          : null,
+      ways: CouchWays(
+        session,
+        shown,
+        read: details != null && !details.canRead ? null : read,
+        listen: listen,
+        more: more,
+      ),
     );
   }
 
