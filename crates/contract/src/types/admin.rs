@@ -1,4 +1,5 @@
 mod access;
+mod address;
 mod agents;
 mod copies;
 mod home;
@@ -7,6 +8,7 @@ mod marketplace;
 mod plugins;
 mod readers;
 mod server;
+mod updates;
 mod upkeep;
 
 pub use access::{
@@ -14,6 +16,7 @@ pub use access::{
     AdminApprovalRequests, AdminApprovalStatus, AdminDecision, AdminDecisionChoice, AdminDeviceSecret,
     AdminOpenRequest, AdminTrustRequest, TrustedAdminDevice, TrustedAdminDevices,
 };
+pub use address::{AddressChoice, AddressPhase, AddressReach, ServerAddress};
 pub use agents::{
     AdminAiTasks, AgentDownloadApproval, AgentImage, AgentRecipe, AgentRecipeOrigin, AgentRecipeProblem,
     AgentRecipeRegistry, AgentRecipeRegistryInput, AgentRecipes, AgentRun, AgentRunKind, AgentRunOutcome,
@@ -60,9 +63,13 @@ pub use server::{
     ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings, ServerSettingsReaderOpenCode, SettingInfo,
     SettingSpec, SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep,
 };
+pub use updates::{
+    AutomaticUpdates, ServerBack, ServerChange, ServerChangeKind, ServerChangeState, ServerFault, ServerInstall,
+    ServerUpdate, ServerVersionChoice,
+};
 pub use upkeep::{
     BackupEffects, BackupOrigin, RestoreStatus, RestoreStatusState, SavedBackup, ServerAlert, ServerAlerts,
-    ServerBackups, ServerInstall, ServerUpdate,
+    ServerBackups, ServerGlance, ServerGlanceBackups, ServerGlanceClock,
 };
 
 pub(super) fn register_access(registry: &mut crate::wire::Registry) {

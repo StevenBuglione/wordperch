@@ -15,6 +15,7 @@ pub struct Counts {
     pub origin: Option<String>,
     pub readers: i64,
     pub devices: i64,
+    pub invited: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -56,6 +57,7 @@ pub struct Reader {
 #[derive(Debug, Clone, Serialize)]
 pub struct Readers {
     pub readers: Vec<Reader>,
+    pub invited: Vec<String>,
 }
 
 pub trait OwnerReaders<D: Db> {

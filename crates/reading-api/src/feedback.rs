@@ -50,6 +50,7 @@ pub struct Input {
 
 pub trait Feedback<D: Db> {
     fn list(db: &D::Conn) -> Result<List, D::Error>;
+    fn unread(db: &D::Conn) -> Result<i64, D::Error>;
     fn mark(db: &D::Conn, id: &str, state: &str, now: i64) -> Result<(), D::Failure>;
     fn reply(db: &D::Conn, id: &str, reply: &str, up_to: Option<i32>, now: i64) -> Result<(), D::Failure>;
     fn send(db: &D::Conn, principal: &str, reader: &str, input: &Input, now: i64) -> Result<Item, D::Failure>;

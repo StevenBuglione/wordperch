@@ -15,7 +15,6 @@ import 'admin/identity.dart';
 import 'admin/intelligence.dart';
 import 'admin/jobs.dart';
 import 'admin/keys.dart';
-import 'admin/lending.dart';
 import 'admin/libraries.dart';
 import 'admin/metadata.dart';
 import 'admin/music.dart';
@@ -26,7 +25,12 @@ import 'admin/place.dart';
 import 'admin/plugins.dart';
 import 'admin/problems.dart';
 import 'admin/readers.dart';
+import 'admin/server_address.dart';
+import 'admin/server_card.dart';
 import 'admin/server_home.dart';
+import 'admin/server_libraries.dart';
+import 'admin/server_people.dart';
+import 'admin/server_updates.dart';
 import 'admin/settings.dart';
 import 'admin/slots.dart';
 import 'admin/trusted_devices.dart';
@@ -40,9 +44,15 @@ import 'settings/phone_rows.dart';
 import 'settings/route.dart';
 
 class OwnerPage extends StatefulWidget {
-  const OwnerPage(this.access, {super.key, this.reader = false, this.initial});
+  const OwnerPage(
+    this.access, {
+    super.key,
+    this.reader = false,
+    this.runsServer = false,
+    this.initial,
+  });
   final Access access;
-  final bool reader;
+  final bool reader, runsServer;
   final String? initial;
   @override
   State<OwnerPage> createState() => _OwnerPage();
@@ -136,15 +146,15 @@ class _OwnerPage extends State<OwnerPage> {
     final phone = displayOf(context).mobile;
     return switch (place) {
       OwnerPlace.overview when phone && phoneOverview != null =>
-        AdminDevicesCard(
+        AdminDevicesScope(
           api,
-          list: false,
           newCode: enterCode,
-          child: ServerHome(
+          builder: (_, devices) => ServerHome(
             api,
             phoneOverview,
             open: openPhone,
             setUp: continueSetup,
+            offer: AdminLinkOffer(devices),
           ),
         ),
       OwnerPlace.overview => Column(
@@ -179,27 +189,23 @@ class _OwnerPage extends State<OwnerPage> {
             ]);
           }),
           if (phoneOverview != null)
-            AdminDevicesCard(
+            AdminDevicesScope(
               api,
-              child: PhoneOwnerOverview(phoneOverview, openPhone),
+              builder: (_, devices) => AdminDevicesAround(
+                devices,
+                PhoneOwnerOverview(phoneOverview, openPhone),
+              ),
             )
           else
             OwnerOverview(api, () => move(OwnerPlace.libraries)),
         ],
       ),
-      OwnerPlace.libraries when phone => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [OwnerLibraries(api), LendingSwitch(api)],
-      ),
+      OwnerPlace.libraries when phone => ServerLibraries(api, open: openPhone),
       OwnerPlace.libraries => OwnerLibraries(api),
-      OwnerPlace.readers when phone => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PhoneGroup([
-            for (final next in OwnerPlace.inPeople) PlaceRow(next, openPhone),
-          ], indent: 62),
-          AdminDevicesCard(api, newCode: enterCode, child: OwnerReaders(api)),
-        ],
+      OwnerPlace.readers when phone => AdminDevicesScope(
+        api,
+        newCode: enterCode,
+        builder: (_, devices) => ServerPeople(api, devices, open: openPhone),
       ),
       OwnerPlace.readers => OwnerReaders(api),
       OwnerPlace.identity => OwnerIdentity(api, edits: edits),
@@ -214,7 +220,10 @@ class _OwnerPage extends State<OwnerPage> {
                 children: [PluginsBody(api, custom: false), OwnerPlugins(api)],
               ),
       OwnerPlace.jobs => OwnerJobs(api),
-      OwnerPlace.keys => OwnerKeys(api),
+      OwnerPlace.keys => OwnerKeys(
+        api,
+        takeAgentCode: widget.access.takeAgentCode,
+      ),
       OwnerPlace.settings when phone => OwnerDetails(api),
       OwnerPlace.settings => OwnerSettings(api),
       OwnerPlace.feedback => OwnerFeedback(api),
@@ -224,6 +233,8 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.automations => MetadataJobs(api),
       OwnerPlace.customPlugins => CustomPluginsBody(api),
       OwnerPlace.music => OwnerMusic(api, phone ? openPhone : move),
+      OwnerPlace.address => SecureAddress(api),
+      OwnerPlace.updates => ServerUpdates(api, phone ? openPhone : move),
     };
   }
 
@@ -266,8 +277,26 @@ class _OwnerPage extends State<OwnerPage> {
   }
 
   Widget signIn() => widget.access.holdsOwner
-      ? adminSignInPage(widget.access, entered: recheck)
+      ? adminSignInPage(
+          widget.access,
+          entered: recheck,
+          runsServer: widget.runsServer,
+        )
       : Notice(context.words.clientSignInAsTheOwnerToManage);
+
+  Widget corner(String label, IconData icon, VoidCallback run) =>
+      GlassSurface(child: circle(label, icon, run, flat: true));
+
+  static const drawn = {
+    OwnerPlace.overview,
+    OwnerPlace.readers,
+    OwnerPlace.libraries,
+    OwnerPlace.backups,
+    OwnerPlace.plugins,
+    OwnerPlace.updates,
+  };
+
+  Widget away(Object failure) => ServerAway(failure, recheck);
 
   Widget phonePage(BuildContext context) {
     final w = context.words;
@@ -295,35 +324,41 @@ class _OwnerPage extends State<OwnerPage> {
                   ? w.adminServerSettings
                   : place.title(w),
               [
-                Pending(check, (overview) {
-                  if (overview == null) {
-                    return signIn();
-                  }
-                  return Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: SizedBox(
-                        key: ValueKey((place, revision)),
-                        width: double.infinity,
-                        child: content(phoneOverview: overview),
+                Pending(
+                  check,
+                  (overview) {
+                    if (overview == null) {
+                      return signIn();
+                    }
+                    return Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: SizedBox(
+                          key: ValueKey((place, revision)),
+                          width: double.infinity,
+                          child: content(phoneOverview: overview),
+                        ),
                       ),
-                    ),
-                  );
-                }, retry: recheck),
+                    );
+                  },
+                  retry: recheck,
+                  failure: phone ? away : null,
+                ),
               ],
+              rides: phone && drawn.contains(place),
               leading: Navigator.canPop(context)
                   ? null
-                  : home
+                  : home || guest
                   ? const SizedBox(width: 44)
-                  : circle(
+                  : corner(
                       w.commonBack,
                       Icons.arrow_back_ios_new,
                       () => move(OwnerPlace.overview),
                     ),
               actions: [
-                if (home && !Navigator.canPop(context))
-                  circle(
+                if ((home || guest) && !Navigator.canPop(context))
+                  corner(
                     w.clientCloseAdministration,
                     Icons.close_rounded,
                     () => SessionHost.finish(context),

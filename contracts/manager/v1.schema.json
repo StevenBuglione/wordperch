@@ -1,0 +1,1307 @@
+{
+  "anyOf": [
+    {
+      "$ref": "#/$defs/Answer"
+    },
+    {
+      "$ref": "#/$defs/Progress"
+    },
+    {
+      "$ref": "#/$defs/Asked"
+    },
+    {
+      "$ref": "#/$defs/SetupFile"
+    }
+  ],
+  "title": "What wordperch prints with --json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Answer": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "command": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Result"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Problem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "format",
+        "command",
+        "ok"
+      ]
+    },
+    "Result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Status"
+        },
+        {
+          "$ref": "#/$defs/SetupState"
+        },
+        {
+          "$ref": "#/$defs/Connection"
+        },
+        {
+          "$ref": "#/$defs/AgentAccess"
+        },
+        {
+          "$ref": "#/$defs/ServerReply"
+        },
+        {
+          "$ref": "#/$defs/Forgotten"
+        },
+        {
+          "$ref": "#/$defs/Checkup"
+        },
+        {
+          "$ref": "#/$defs/Logs"
+        },
+        {
+          "$ref": "#/$defs/Updates"
+        },
+        {
+          "$ref": "#/$defs/Change"
+        }
+      ]
+    },
+    "Status": {
+      "type": "object",
+      "properties": {
+        "installed": {
+          "type": "boolean"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "release": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "service": {
+          "$ref": "#/$defs/Service"
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "startsWithComputer": {
+          "type": "boolean"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wentBackFrom": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Operation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Note"
+          }
+        }
+      },
+      "required": [
+        "installed",
+        "folder",
+        "service",
+        "ready",
+        "startsWithComputer",
+        "notes"
+      ]
+    },
+    "Release": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "build": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "commit": {
+          "type": "string"
+        },
+        "localBuild": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "build",
+        "commit",
+        "localBuild"
+      ]
+    },
+    "Service": {
+      "type": "string",
+      "enum": [
+        "running",
+        "starting",
+        "stopped",
+        "failed",
+        "missing"
+      ]
+    },
+    "Operation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "step": {
+          "$ref": "#/$defs/Step"
+        },
+        "finished": {
+          "type": "boolean"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "$ref": "#/$defs/Release"
+        },
+        "startedAt": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Problem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "step",
+        "finished",
+        "to",
+        "startedAt"
+      ]
+    },
+    "Kind": {
+      "type": "string",
+      "enum": [
+        "install",
+        "update",
+        "rollback",
+        "setup"
+      ]
+    },
+    "Step": {
+      "type": "string",
+      "enum": [
+        "check",
+        "unpack",
+        "rehearse",
+        "stop",
+        "backup",
+        "switch",
+        "start",
+        "ready",
+        "keep",
+        "undo",
+        "goBack",
+        "address",
+        "books",
+        "person",
+        "done"
+      ]
+    },
+    "Problem": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/Code"
+        },
+        "message": {
+          "type": "string"
+        },
+        "cause": {
+          "type": "string"
+        },
+        "fix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "safeToRetry": {
+          "type": "boolean"
+        },
+        "needsPerson": {
+          "type": "boolean"
+        },
+        "details": {
+          "$ref": "#/$defs/Details"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "cause",
+        "safeToRetry",
+        "needsPerson",
+        "details"
+      ]
+    },
+    "Code": {
+      "type": "string",
+      "enum": [
+        "bad_arguments",
+        "bundle_missing",
+        "bundle_damaged",
+        "bundle_unsigned",
+        "bundle_signature_unknown",
+        "bundle_for_another_computer",
+        "bundle_too_new",
+        "bundle_older",
+        "bundle_cant_open_data",
+        "key_unreadable",
+        "not_installed",
+        "other_version_installed",
+        "nothing_to_go_back_to",
+        "no_user_services",
+        "port_in_use",
+        "disk_space",
+        "folder_refused",
+        "unexpected_files",
+        "confirmation_needed",
+        "running_as_root",
+        "busy",
+        "rehearsal_failed",
+        "update_went_back",
+        "interrupted",
+        "rollback_undone",
+        "server_not_ready",
+        "server_down",
+        "update_backup_failed",
+        "version_changed",
+        "version_set_aside",
+        "updates_elsewhere",
+        "manager_unavailable",
+        "request_refused",
+        "source_refused",
+        "update_failed",
+        "setting_refused",
+        "change_unfinished",
+        "program_damaged",
+        "service_missing",
+        "server_stopped",
+        "not_with_computer",
+        "disk_full",
+        "database_damaged",
+        "database_newer",
+        "database_unreadable",
+        "key_lost",
+        "key_refused",
+        "key_wrong",
+        "owner_missing",
+        "address_not_secure",
+        "address_unknown",
+        "address_closed",
+        "address_silent",
+        "address_elsewhere",
+        "certificate_refused",
+        "certificate_untrusted",
+        "address_exists",
+        "address_not_offered",
+        "address_not_kept",
+        "address_maker_stopped",
+        "tailscale_unreachable",
+        "tailscale_sign_in_ends",
+        "tailscale_sign_in_ended",
+        "tailscale_removed",
+        "certificate_limited",
+        "certificate_not_made",
+        "address_not_found",
+        "library_missing",
+        "library_silent",
+        "sandbox_not_ready",
+        "approval_waiting",
+        "plugin_failed",
+        "backup_failed",
+        "backup_missing",
+        "copy_failed",
+        "copy_gone",
+        "server_update",
+        "server_check_failed",
+        "books_refused",
+        "address_refused",
+        "agent_not_connected",
+        "agent_unanswered",
+        "agent_refused",
+        "agent_access_ended",
+        "agent_call_refused",
+        "entry_missing",
+        "record_unreadable",
+        "failed"
+      ]
+    },
+    "Details": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Step"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "running": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kept": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KeptWrites"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "files"
+      ]
+    },
+    "KeptWrites": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "writes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "addBack": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "folder"
+      ]
+    },
+    "Note": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "fix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "needsPerson": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "message",
+        "needsPerson"
+      ]
+    },
+    "SetupState": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "finished": {
+          "type": "boolean",
+          "description": "Whether people can sign in and read. If not, run the same command again to continue."
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PartFound"
+          }
+        },
+        "person": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Need"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a person has to do now, if anything."
+        },
+        "shelves": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shelves"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What setup found while no books are chosen yet."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Note"
+          }
+        }
+      },
+      "required": [
+        "folder",
+        "finished",
+        "parts",
+        "notes"
+      ]
+    },
+    "PartFound": {
+      "type": "object",
+      "properties": {
+        "part": {
+          "$ref": "#/$defs/Part"
+        },
+        "state": {
+          "$ref": "#/$defs/PartState"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "part",
+        "state",
+        "message"
+      ]
+    },
+    "Part": {
+      "type": "string",
+      "enum": [
+        "server",
+        "address",
+        "books",
+        "owner"
+      ]
+    },
+    "PartState": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "done"
+          ]
+        },
+        {
+          "type": "string",
+          "const": "planned",
+          "description": "Only with --dry-run: what setup would do."
+        },
+        {
+          "type": "string",
+          "const": "waiting",
+          "description": "Setup isn't finished without it."
+        },
+        {
+          "type": "string",
+          "const": "later",
+          "description": "It can be done at any time. The server works without it."
+        }
+      ]
+    },
+    "Need": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "Why only a person can do this, in words to show them."
+        },
+        "link": {
+          "type": "string",
+          "description": "What the person opens. While holdsCode is true, whoever opens it first owns the server: show it to nobody else and never log or save it."
+        },
+        "holdsCode": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "description": "When the link stops working, in Unix seconds."
+        },
+        "phone": {
+          "type": "boolean",
+          "description": "Whether the phone app can read the link. If not, it opens in a browser."
+        },
+        "qr": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The link as a QR code in lines of text, for a fixed-width font. Missing when a phone can't open it."
+        },
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What the person can type in the app instead of opening the link."
+        }
+      },
+      "required": [
+        "reason",
+        "link",
+        "holdsCode",
+        "phone"
+      ]
+    },
+    "Shelves": {
+      "type": "object",
+      "properties": {
+        "folders": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BooksFound"
+          },
+          "description": "Folders with books in this person's home, the fullest first."
+        },
+        "kavita": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The address of a Kavita library that answers. A person connects it in the app."
+        }
+      },
+      "required": [
+        "folders"
+      ]
+    },
+    "BooksFound": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "books": {
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "folder",
+        "books"
+      ]
+    },
+    "Connection": {
+      "type": "object",
+      "properties": {
+        "link": {
+          "type": "string",
+          "description": "Opens the server. While needsOwner is true it holds a one-time code: never log or save it."
+        },
+        "needsOwner": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "phone": {
+          "type": "boolean",
+          "description": "Whether the phone app can read the link, so that a QR code of it is worth showing."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Note"
+          }
+        }
+      },
+      "required": [
+        "link",
+        "needsOwner",
+        "phone",
+        "notes"
+      ]
+    },
+    "AgentAccess": {
+      "type": "object",
+      "properties": {
+        "server": {
+          "type": "string",
+          "description": "The server this access is for."
+        },
+        "name": {
+          "type": "string",
+          "description": "What the admin sees in the app."
+        },
+        "approved": {
+          "type": "boolean",
+          "description": "Whether an admin has approved it."
+        },
+        "endsAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "description": "When the access ends, in Unix seconds. An admin can end it sooner."
+        },
+        "person": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Need"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a person has to do now."
+        }
+      },
+      "required": [
+        "server",
+        "name",
+        "approved"
+      ]
+    },
+    "ServerReply": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "integer",
+          "format": "uint16",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "The HTTP status the server answered with."
+        },
+        "reply": {
+          "description": "What the server answered, as its own API describes it. Null when it sent nothing."
+        }
+      },
+      "required": [
+        "status",
+        "reply"
+      ]
+    },
+    "Forgotten": {
+      "type": "object",
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "forgotten": {
+          "type": "boolean",
+          "description": "Whether this computer held access to that server."
+        }
+      },
+      "required": [
+        "server",
+        "forgotten"
+      ]
+    },
+    "Checkup": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "healthy": {
+          "type": "boolean",
+          "description": "Whether nothing is broken. Notices don't count."
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "description": "Every check, causes before what follows from them."
+        }
+      },
+      "required": [
+        "folder",
+        "healthy",
+        "findings"
+      ]
+    },
+    "Finding": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/Check"
+        },
+        "condition": {
+          "$ref": "#/$defs/Condition"
+        },
+        "message": {
+          "type": "string"
+        },
+        "problem": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Problem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "link": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The page of the app where a person can fix it. It holds no code or key."
+        }
+      },
+      "required": [
+        "check",
+        "condition",
+        "message"
+      ]
+    },
+    "Check": {
+      "type": "string",
+      "enum": [
+        "installation",
+        "disk",
+        "settings",
+        "database",
+        "key",
+        "service",
+        "startup",
+        "owner",
+        "address",
+        "certificate",
+        "library",
+        "plugins",
+        "sandbox",
+        "backups",
+        "updates"
+      ]
+    },
+    "Condition": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "good",
+          "description": "Nothing is wrong."
+        },
+        {
+          "type": "string",
+          "const": "fixed",
+          "description": "It was wrong, and --fix repaired it."
+        },
+        {
+          "type": "string",
+          "const": "notice",
+          "description": "The server works, but someone should know this."
+        },
+        {
+          "type": "string",
+          "const": "broken",
+          "description": "Something doesn't work until this is fixed."
+        },
+        {
+          "type": "string",
+          "const": "unknown",
+          "description": "It couldn't be checked. The message says why."
+        }
+      ]
+    },
+    "Logs": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Entry"
+          },
+          "description": "Problems the server recorded, newest first. They hold no reading content or secrets."
+        }
+      },
+      "required": [
+        "entries"
+      ]
+    },
+    "Entry": {
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Pass it to wordperch logs for more about this problem."
+        },
+        "message": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "times": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "first": {
+          "type": "integer",
+          "format": "int64",
+          "description": "In Unix milliseconds, like every time here."
+        },
+        "last": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "fromDevice": {
+          "type": "boolean",
+          "description": "Whether a phone, TV or browser reported it instead of the server."
+        },
+        "more": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/More"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "number",
+        "message",
+        "severity",
+        "times",
+        "first",
+        "last",
+        "fromDevice"
+      ]
+    },
+    "More": {
+      "type": "object",
+      "properties": {
+        "names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What the server calls this problem, for searching its code and issues."
+        },
+        "places": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Where in the code it happened, when that is known."
+        },
+        "app": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "system": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "server": {
+          "type": "string"
+        },
+        "before": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Before"
+          },
+          "description": "What happened just before, oldest first."
+        }
+      },
+      "required": [
+        "names",
+        "places",
+        "server",
+        "before"
+      ]
+    },
+    "Before": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "message": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "message",
+        "name"
+      ]
+    },
+    "Updates": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The folder new versions come from. Null while someone updates by hand, from a file."
+        },
+        "newer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The newest signed version there that this server can move to."
+        },
+        "whatsNew": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What that version brings, from its own release notes."
+        }
+      },
+      "required": [
+        "whatsNew"
+      ]
+    },
+    "Change": {
+      "type": "object",
+      "properties": {
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Release"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kept": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KeptWrites"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "plan": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Note"
+          }
+        }
+      },
+      "required": [
+        "outcome",
+        "folder",
+        "plan",
+        "notes"
+      ]
+    },
+    "Outcome": {
+      "type": "string",
+      "enum": [
+        "installed",
+        "alreadyInstalled",
+        "updated",
+        "alreadyCurrent",
+        "wentBack",
+        "started",
+        "alreadyRunning",
+        "stopped",
+        "alreadyStopped",
+        "uninstalled",
+        "nothingInstalled",
+        "planned"
+      ]
+    },
+    "Progress": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "step": {
+          "$ref": "#/$defs/Step"
+        },
+        "percent": {
+          "type": "integer",
+          "format": "uint8",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "About how far along it is, from 0 to 100."
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "step",
+        "percent",
+        "message"
+      ]
+    },
+    "Asked": {
+      "type": "object",
+      "properties": {
+        "person": {
+          "$ref": "#/$defs/Need"
+        }
+      },
+      "required": [
+        "person"
+      ]
+    },
+    "SetupFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The bundle to install. A path that isn't absolute starts at this file's folder."
+        },
+        "unsigned": {
+          "type": "boolean",
+          "description": "Accept a bundle nobody signed. Only for one you built or whose source you trust.",
+          "default": false
+        },
+        "key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Another cosign public key to trust."
+        },
+        "port": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "minimum": 1024,
+          "maximum": 65535
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The secure address people will use, such as https://books.example.com."
+        },
+        "tailscale": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tailscale"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Make a secure address with the person's own Tailscale account. Ask them who will use it. Their choice accepts the terms of Let's Encrypt."
+        },
+        "books": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A folder on this computer that holds books. WordPerch only reads it."
+        },
+        "booksLater": {
+          "type": "boolean",
+          "description": "Set up without books for now.",
+          "default": false
+        }
+      }
+    },
+    "Tailscale": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "myDevices",
+          "description": "Only devices signed in to the same Tailscale account reach the server."
+        },
+        {
+          "type": "string",
+          "const": "family",
+          "description": "Anyone on the internet can reach the sign-in page. Phones need no other app."
+        },
+        {
+          "type": "string",
+          "const": "off",
+          "description": "No address through Tailscale."
+        }
+      ]
+    }
+  },
+  "description": "An Answer is the one document on standard output. Progress, and Asked while setup waits for a person, go to standard error, one document per line. SetupFile is what `wordperch setup --config` reads."
+}

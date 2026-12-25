@@ -84,6 +84,13 @@ pub struct AdminRoleChange {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AdminReaders {
     pub readers: Vec<AdminReader>,
+    #[serde(default)]
+    #[wire(
+        optional,
+        default = "[]",
+        description = "The names given with invitations to a new account that nobody has used and that still work, by name"
+    )]
+    pub invited: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

@@ -79,35 +79,46 @@ class BackupRunning extends StatelessWidget {
 }
 
 class ProgressRow extends StatelessWidget {
-  const ProgressRow(this.title, this.share, {super.key});
+  const ProgressRow(this.title, this.share, {this.leading, super.key});
+  final Widget? leading;
   final String title;
   final double? share;
 
   @override
   Widget build(BuildContext context) {
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        text(title, PhoneType.row, tracking: -.12),
+        gap(10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: LinearProgressIndicator(value: share, minHeight: 6),
+        ),
+        gap(8),
+        text(
+          context.words.backupsRunningNote,
+          PhoneType.detail,
+          color: muted,
+          tracking: -.1,
+        ),
+      ],
+    );
     return Semantics(
       container: true,
       liveRegion: true,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            text(title, PhoneType.row, tracking: -.12),
-            gap(10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(value: share, minHeight: 6),
-            ),
-            gap(8),
-            text(
-              context.words.backupsRunningNote,
-              PhoneType.detail,
-              color: muted,
-              tracking: -.1,
-            ),
-          ],
-        ),
+        padding: EdgeInsets.fromLTRB(leading == null ? 20 : 18, 14, 20, 16),
+        child: switch (leading) {
+          null => words,
+          final mark => Row(
+            children: [
+              mark,
+              const SizedBox(width: 15),
+              Expanded(child: words),
+            ],
+          ),
+        },
       ),
     );
   }

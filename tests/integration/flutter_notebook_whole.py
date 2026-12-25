@@ -6,7 +6,7 @@ import re
 import shutil
 from uuid import uuid4
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_notes_tab import until
 from flutter_reader import button, click, open_reader, reading_server
 

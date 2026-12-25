@@ -13,6 +13,7 @@ import 'custom_plugins_page.dart';
 import 'item_page.dart';
 import 'live.dart';
 import 'parts.dart';
+import 'plugin_shelves.dart';
 import 'updates_page.dart';
 
 class PluginsPage extends StatelessWidget {
@@ -21,8 +22,9 @@ class PluginsPage extends StatelessWidget {
   final bool custom;
 
   @override
-  Widget build(BuildContext context) =>
-      MarketPage(context.words.marketTitle, [PluginsBody(api, custom: custom)]);
+  Widget build(BuildContext context) => MarketPage(context.words.marketTitle, [
+    PluginsBody(api, custom: custom),
+  ], rides: true);
 }
 
 typedef _Shown = ({Marketplace shop, PluginUpdates? updates});
@@ -75,43 +77,62 @@ class PluginsBody extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (updates != null)
-            PhoneGroup([
-              PhoneRow(
-                w.marketUpdates,
-                leading: large
-                    ? null
-                    : const PreferenceIcon('activity', Icons.restore),
-                value: count > 0
-                    ? w.marketUpdatesReady('$count')
-                    : updates.automatic
-                    ? null
-                    : w.marketUpToDate,
-                subtitle: count == 0 && updates.automatic ? w.marketKept : null,
-                onTap: () =>
-                    unawaited(_open(context, live, PluginUpdatesPage(shop))),
-              ),
-            ]),
-          if (shelves.missing.isNotEmpty)
-            PhoneGroup(
-              [for (final item in shelves.missing) row(item)],
-              title: w.marketMissing,
-              indent: large ? 20 : 74,
-            ),
-          if (shelves.installed.isNotEmpty)
-            PhoneGroup(
-              [for (final item in shelves.installed) row(item, summary: false)],
-              title: w.marketInstalledTitle,
-              indent: large ? 20 : 74,
+          if (displayOf(context).mobile)
+            PluginShelves(
+              shelves,
+              updates,
+              powers: powers,
+              open: (item) =>
+                  unawaited(_open(context, live, PluginItemPage(shop, item))),
+              openUpdates: () =>
+                  unawaited(_open(context, live, PluginUpdatesPage(shop))),
             )
-          else if (!powers.browse)
-            PhoneGroup([PhoneRow(w.marketNone)], title: w.marketInstalledTitle),
-          for (final entry in shelves.categories.entries)
-            PhoneGroup(
-              [for (final item in entry.value) row(item)],
-              title: categoryName(w, entry.key),
-              indent: large ? 20 : 74,
-            ),
+          else ...[
+            if (updates != null)
+              PhoneGroup([
+                PhoneRow(
+                  w.marketUpdates,
+                  leading: large
+                      ? null
+                      : const PreferenceIcon('activity', Icons.restore),
+                  value: count > 0
+                      ? w.marketUpdatesReady('$count')
+                      : updates.automatic
+                      ? null
+                      : w.marketUpToDate,
+                  subtitle: count == 0 && updates.automatic
+                      ? w.marketKept
+                      : null,
+                  onTap: () =>
+                      unawaited(_open(context, live, PluginUpdatesPage(shop))),
+                ),
+              ]),
+            if (shelves.missing.isNotEmpty)
+              PhoneGroup(
+                [for (final item in shelves.missing) row(item)],
+                title: w.marketMissing,
+                indent: large ? 20 : 74,
+              ),
+            if (shelves.installed.isNotEmpty)
+              PhoneGroup(
+                [
+                  for (final item in shelves.installed)
+                    row(item, summary: false),
+                ],
+                title: w.marketInstalledTitle,
+                indent: large ? 20 : 74,
+              )
+            else if (!powers.browse)
+              PhoneGroup([
+                PhoneRow(w.marketNone),
+              ], title: w.marketInstalledTitle),
+            for (final entry in shelves.categories.entries)
+              PhoneGroup(
+                [for (final item in entry.value) row(item)],
+                title: categoryName(w, entry.key),
+                indent: large ? 20 : 74,
+              ),
+          ],
           for (final source in shown.shop.unread)
             Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 20),

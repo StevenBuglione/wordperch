@@ -3,8 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/setup.dart';
-import '../../data/wordperch_accounts.dart';
-import '../../domain/account_rules.dart';
+import '../../data/setup_steps.dart';
 import '../i18n/language.dart';
 import '../password_field.dart';
 import '../perch/look.dart';
@@ -28,55 +27,39 @@ class AccountStep extends StatefulWidget {
 }
 
 class _AccountStepState extends State<AccountStep> {
-  late final accounts = WordPerchAccounts(widget.session.api);
+  late final work = FirstAccount(widget.session.api);
   final name = TextEditingController(), password = TextEditingController();
-  String? problem, recovery;
-  bool busy = false, proven = false;
+  bool saved = false;
 
   @override
   void dispose() {
+    work.dispose();
     name.dispose();
     password.dispose();
     super.dispose();
   }
 
   Future<void> submit() async {
-    final w = context.words;
+    if (work.busy || work.proven) return;
     final username = name.text.trim();
-    final refusal = !validUsername(username)
-        ? w.setupPhoneNameRule
-        : !longEnoughPassword(password.text)
-        ? w.setupPhonePasswordShort
-        : null;
-    if (busy || refusal != null) {
-      return setState(() => problem = refusal ?? problem);
+    if (work.refuses(username, password.text) == null) {
+      FocusScope.of(context).unfocus();
     }
-    FocusScope.of(context).unfocus();
-    setState(() {
-      busy = true;
-      problem = null;
-    });
-    try {
-      final invitation = await accounts.invite(username);
-      final code = await accounts.enroll(username, password.text, invitation);
-      if (!mounted) return;
-      setState(() => proven = true);
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
-      setState(() => recovery = code);
-    } on Object catch (error) {
-      if (mounted) {
-        setState(() => problem = setupProblem(context.words, error));
-      }
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
+    if (!await work.create(username, password.text)) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) setState(() => saved = true);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: work,
+    builder: (context, _) => _step(context),
+  );
+
+  Widget _step(BuildContext context) {
     final w = context.words;
-    if (recovery case final code?) {
+    final busy = work.busy || work.proven;
+    if (work.recovery case final code? when saved) {
       return RecoveryReceipt(
         name.text.trim(),
         password.text,
@@ -88,7 +71,10 @@ class _AccountStepState extends State<AccountStep> {
       title: w.setupPhoneAccount,
       about: w.setupPhoneAccountAbout,
       busy: busy,
-      problem: problem,
+      problem: switch (work.failure) {
+        final failure? => setupProblem(w, failure),
+        null => null,
+      },
       primary: w.setupContinue,
       onPrimary: name.text.trim().isEmpty || password.text.isEmpty
           ? null
@@ -97,7 +83,7 @@ class _AccountStepState extends State<AccountStep> {
       onSecondary: widget.later,
       children: [
         LoginFields(
-          proven: proven,
+          proven: work.proven,
           child: PhoneGroup([
             FieldName(
               w.settingsUsername,
@@ -108,14 +94,14 @@ class _AccountStepState extends State<AccountStep> {
                 autofillHints: const [AutofillHints.username],
                 textInputAction: TextInputAction.next,
                 decoration: phoneCredential(context, w.settingsUsername),
-                onChanged: (_) => setState(() => problem = null),
+                onChanged: (_) => setState(work.forget),
               ),
             ),
             PasswordField(
               password,
               label: w.settingsPassword,
               enabled: !busy,
-              onChanged: (_) => setState(() => problem = null),
+              onChanged: (_) => setState(work.forget),
               onSubmitted: () => unawaited(submit()),
             ),
           ], footer: w.setupPhonePasswordRule),

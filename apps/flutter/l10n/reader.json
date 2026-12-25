@@ -4295,10 +4295,6 @@
     "en": "For sending your notes elsewhere and for your own scripts. Most people never need these.",
     "es": "Para enviar tus notas a otros sitios y para tus propios scripts. La mayoría no los necesita."
   },
-  "serverRunning": {
-    "en": "Everything’s running",
-    "es": "Todo funciona"
-  },
   "serverFinishSetup": {
     "en": "Finish setting up your server",
     "es": "Termina de configurar tu servidor"
@@ -4366,10 +4362,6 @@
   "serverNameMissing": {
     "en": "Not set",
     "es": "Sin nombre"
-  },
-  "serverUnchecked": {
-    "en": "Couldn’t check your server. Try again.",
-    "es": "No se pudo comprobar tu servidor. Inténtalo de nuevo."
   },
   "marketCustomListed": {
     "en": "Custom plugins never update themselves. Once you allow one, it’s listed under Plugins.",
@@ -5032,8 +5024,8 @@
     "es": "Ya no podrá iniciar sesión con él. Conserva sus libros, notas y progreso."
   },
   "readerInviteTitle": {
-    "en": "Invite a reader",
-    "es": "Invitar a un lector"
+    "en": "Invite someone",
+    "es": "Invitar a alguien"
   },
   "currentPassword": {
     "en": "Current password",
@@ -6691,41 +6683,493 @@
     "en": "Less room",
     "es": "Menos espacio"
   },
-  "libraryStartedIn": {
-    "en": "Started in %1$s",
-    "es": "Empezado en %1$s"
+  "serverFine": {
+    "en": "Everything’s fine",
+    "es": "Todo está bien"
   },
-  "libraryAboutPercentRead": {
-    "en": "About %1$d% read",
-    "es": "Cerca del %1$d % leído"
+  "serverLastBackup": {
+    "en": "Last backup: %1$s",
+    "es": "Última copia: %1$s"
   },
-  "libraryAboutPercent": {
-    "en": "About %1$d%",
-    "es": "Cerca del %1$d %"
+  "serverNewVersion": {
+    "en": "A new version is here",
+    "es": "Hay una nueva versión"
   },
-  "readerPlaceInLibrary": {
-    "en": "In %1$s you’re at %2$s, about %3$d%",
-    "es": "En %1$s vas por %2$s, cerca del %3$d %"
+  "serverNewVersionNote": {
+    "en": "WordPerch %1$s. Your server is fine as it is, so there’s no hurry.",
+    "es": "WordPerch %1$s. Tu servidor está bien como está, así que no hay prisa."
   },
-  "readerShareInLibrary": {
-    "en": "In %1$s you’re about %2$d% in",
-    "es": "En %1$s vas cerca del %2$d %"
+  "serverCheckFailed": {
+    "en": "Couldn’t check your server",
+    "es": "No se pudo comprobar tu servidor"
   },
-  "readerContinueFromLibrary": {
-    "en": "Continue from %1$s",
-    "es": "Continuar desde %1$s"
+  "serverUnreachable": {
+    "en": "Can’t reach your server",
+    "es": "No se puede conectar con tu servidor"
   },
-  "readerAtLibraryPlace": {
-    "en": "Now at your place from %1$s",
-    "es": "Ahora estás donde lo dejaste en %1$s"
+  "serverUnreachableNote": {
+    "en": "Check that it’s on and connected, then try again.",
+    "es": "Comprueba que esté encendido y conectado, y vuelve a intentarlo."
   },
-  "readerChapterContinued": {
-    "en": "%1$s, continued",
-    "es": "%1$s, continuación"
+  "serverReady": {
+    "en": "Your server is ready",
+    "es": "Tu servidor está listo"
   },
-  "readerOpeningPages": {
-    "en": "Opening pages",
-    "es": "Primeras páginas"
+  "serverReadyNote": {
+    "en": "All it needs now is something to read.",
+    "es": "Solo le falta algo para leer."
+  },
+  "serverAddBooks": {
+    "en": "Add your books",
+    "es": "Añade tus libros"
+  },
+  "serverInviteTitle": {
+    "en": "Read with others",
+    "es": "Lee con otras personas"
+  },
+  "serverInviteNote": {
+    "en": "Everyone gets their own books, notes and place.",
+    "es": "Cada persona tiene sus propios libros, notas y posición."
+  },
+  "serverBusyShare": {
+    "en": "%1$s done",
+    "es": "%1$s completado"
+  },
+  "serverNoneYet": {
+    "en": "None yet",
+    "es": "Aún ninguno"
+  },
+  "serverNoBooks": {
+    "en": "No books yet",
+    "es": "Aún no hay libros"
+  },
+  "serverNoProblems": {
+    "en": "None",
+    "es": "Ninguno"
+  },
+  "serverBirdSits": {
+    "en": "A bird sits on its open book.",
+    "es": "Un pájaro posado sobre su libro abierto."
+  },
+  "serverBirdSleeps": {
+    "en": "It’s night. The bird is asleep on its book.",
+    "es": "Es de noche. El pájaro duerme sobre su libro."
+  },
+  "serverBirdLetter": {
+    "en": "The bird holds a letter in its beak.",
+    "es": "El pájaro lleva una carta en el pico."
+  },
+  "serverBirdLooks": {
+    "en": "The bird is looking at you.",
+    "es": "El pájaro te está mirando."
+  },
+  "serverBirdDark": {
+    "en": "The bird is looking at you. Its book has gone dark.",
+    "es": "El pájaro te está mirando. Su libro se ha apagado."
+  },
+  "serverBirdWorks": {
+    "en": "Letters rise from the bird’s book.",
+    "es": "Del libro del pájaro suben letras."
+  },
+  "serverNoAccount": {
+    "en": "No WordPerch account yet",
+    "es": "Aún no tiene cuenta de WordPerch"
+  },
+  "serverCompanyAccount": {
+    "en": "Uses the company sign-in",
+    "es": "Usa el inicio de sesión de la empresa"
+  },
+  "serverShelfEmpty": {
+    "en": "An empty shelf.",
+    "es": "Un estante vacío."
+  },
+  "serverGiftsPicture": {
+    "en": "Small things on a shelf, for your plugins.",
+    "es": "Cosas pequeñas en un estante, por tus complementos."
+  },
+  "serverLastGood": {
+    "en": "Your last good one: %1$s",
+    "es": "La última que salió bien: %1$s"
+  },
+  "serverBackedUpLastNight": {
+    "en": "Backed up last night at %1$s.",
+    "es": "Última copia: anoche, %1$s."
+  },
+  "serverLastNight": {
+    "en": "Last night",
+    "es": "Anoche"
+  },
+  "serverFirstTonight": {
+    "en": "First one tonight",
+    "es": "La primera, esta noche"
+  },
+  "serverBackupUnfinished": {
+    "en": "Didn’t finish",
+    "es": "No terminó"
+  },
+  "serverBackupLastNight": {
+    "en": "Backed up last night",
+    "es": "Copia hecha anoche"
+  },
+  "serverBackupAt": {
+    "en": "At %1$s.",
+    "es": "A esta hora: %1$s."
+  },
+  "serverNextTonight": {
+    "en": "The next one is tonight.",
+    "es": "La próxima es esta noche."
+  },
+  "serverElseFine": {
+    "en": "Everything else is fine",
+    "es": "Todo lo demás está bien"
+  },
+  "serverInvitedNamed": {
+    "en": "%1$s hasn’t used their invitation yet.",
+    "es": "%1$s aún no ha usado su invitación."
+  },
+  "serverOpenNow": {
+    "en": "Open now",
+    "es": "Sin resolver"
+  },
+  "ownerLibraryYours": {
+    "en": "Your libraries",
+    "es": "Tus bibliotecas"
+  },
+  "ownerLibraryOrder": {
+    "en": "Hold a library and drag it to change the order readers see.",
+    "es": "Mantén pulsada una biblioteca y arrástrala para cambiar el orden que ven los lectores."
+  },
+  "ownerLibraryAdd": {
+    "en": "Add a library",
+    "es": "Añadir una biblioteca"
+  },
+  "ownerLibraryAddButton": {
+    "en": "Add",
+    "es": "Añadir"
+  },
+  "ownerLibraryOwn": {
+    "en": "Your own files",
+    "es": "Tus propios archivos"
+  },
+  "ownerLibraryOwnNote": {
+    "en": "Upload them here",
+    "es": "Súbelos aquí"
+  },
+  "ownerLibraryFolder": {
+    "en": "A folder on your server",
+    "es": "Una carpeta de tu servidor"
+  },
+  "ownerLibraryFolderNote": {
+    "en": "Only read, never changed",
+    "es": "Solo se lee, nunca se cambia"
+  },
+  "ownerLibraryFolderAbout": {
+    "en": "A folder on your server, only read",
+    "es": "Una carpeta de tu servidor, solo de lectura"
+  },
+  "ownerLibraryAddedAbout": {
+    "en": "Books people added themselves",
+    "es": "Libros que han añadido los lectores"
+  },
+  "ownerLibraryServerNote": {
+    "en": "Books from a %1$s server",
+    "es": "Libros de un servidor %1$s"
+  },
+  "ownerLibraryWaiting": {
+    "en": "Files waiting to be added",
+    "es": "Archivos por añadir"
+  },
+  "ownerLibraryTwice": {
+    "en": "Books you have twice",
+    "es": "Libros que tienes repetidos"
+  },
+  "ownerLibraryMove": {
+    "en": "Move to another Kavita",
+    "es": "Cambiar a otro Kavita"
+  },
+  "ownerLibraryMoveNote": {
+    "en": "You check the new one first. Until then, everything stays as it is.",
+    "es": "Primero compruebas el nuevo. Hasta entonces, todo sigue igual."
+  },
+  "ownerLibraryLend": {
+    "en": "For 21 days, renewed once. They’re read on this server, never downloaded. Turning this off ends every loan at once, and notes and places stay.",
+    "es": "Durante 21 días, con una renovación. Se leen en este servidor y nunca se descargan. Si lo desactivas, todos los préstamos terminan de inmediato, y las notas y posiciones se conservan."
+  },
+  "ownerLibraryNoBooks": {
+    "en": "No books yet",
+    "es": "Aún no hay libros"
+  },
+  "ownerLibraryNoBooksNote": {
+    "en": "Choose where your books come from.",
+    "es": "Elige de dónde vienen tus libros."
+  },
+  "ownerLibraryShelfPicture": {
+    "en": "Books on a shelf, a few from each library.",
+    "es": "Libros en un estante, algunos de cada biblioteca."
+  },
+  "ownerLibraryLastKnown": {
+    "en": "%1$s of them in %2$s, when it last answered.",
+    "es": "%1$s de ellos en %2$s, la última vez que respondió."
+  },
+  "ownerLibraryBooksThen": {
+    "en": "%1$s, when it last answered",
+    "es": "%1$s, la última vez que respondió"
+  },
+  "ownerLibraryQuiet": {
+    "en": "Not answering",
+    "es": "No responde"
+  },
+  "ownerLibraryQuietNote": {
+    "en": "Its books open only where they’re downloaded. Everyone’s notes and places are safe.",
+    "es": "Sus libros solo se abren donde están descargados. Las notas y posiciones de todos están a salvo."
+  },
+  "ownerLibraryUnwell": {
+    "en": "%1$s needs attention",
+    "es": "%1$s necesita tu atención"
+  },
+  "ownerLibraryUnwellValue": {
+    "en": "Needs attention",
+    "es": "Necesita atención"
+  },
+  "ownerLibraryUnwellNote": {
+    "en": "Check its connection and its plugin. Everyone’s notes and places are safe.",
+    "es": "Comprueba su conexión y su complemento. Las notas y posiciones de todos están a salvo."
+  },
+  "ownerLibrarySeePlugins": {
+    "en": "See plugins",
+    "es": "Ver complementos"
+  },
+  "ownerLibraryPaused": {
+    "en": "Paused",
+    "es": "En pausa"
+  },
+  "ownerLibraryLook": {
+    "en": "Look for new books",
+    "es": "Buscar libros nuevos"
+  },
+  "ownerLibraryLooking": {
+    "en": "Looking for new books…",
+    "es": "Buscando libros nuevos…"
+  },
+  "ownerLibraryFound": {
+    "en": "Books found: %1$s",
+    "es": "Libros encontrados: %1$s"
+  },
+  "ownerLibraryFresh": {
+    "en": "New or changed: %1$s",
+    "es": "Nuevos o cambiados: %1$s"
+  },
+  "ownerLibraryGone": {
+    "en": "Removed: %1$s",
+    "es": "Quitados: %1$s"
+  },
+  "ownerLibraryUnread": {
+    "en": "Couldn’t be opened: %1$s",
+    "es": "No se pudieron abrir: %1$s"
+  },
+  "ownerLibraryLeft": {
+    "en": "Still to do: %1$s",
+    "es": "Pendientes: %1$s"
+  },
+  "ownerLibraryCorrect": {
+    "en": "Correct a book’s details",
+    "es": "Corregir los detalles de un libro"
+  },
+  "ownerLibraryDirectory": {
+    "en": "Folder",
+    "es": "Carpeta"
+  },
+  "ownerLibraryAddress": {
+    "en": "Address",
+    "es": "Dirección"
+  },
+  "ownerLibraryAccounts": {
+    "en": "Readers with their own account there",
+    "es": "Lectores con cuenta propia allí"
+  },
+  "ownerLibraryShown": {
+    "en": "Show its books to readers",
+    "es": "Mostrar sus libros a los lectores"
+  },
+  "ownerLibraryShownNote": {
+    "en": "Paused, its books leave the shelves. Notes and reading places stay.",
+    "es": "En pausa, sus libros salen de los estantes. Las notas y posiciones de lectura se conservan."
+  },
+  "ownerLibraryRemove": {
+    "en": "Remove this library",
+    "es": "Quitar esta biblioteca"
+  },
+  "ownerLibraryRemoveNote": {
+    "en": "The files stay where they are, and notes and reading places are kept.",
+    "es": "Los archivos se quedan donde están, y se conservan las notas y posiciones de lectura."
+  },
+  "ownerLibraryRemoveTitle": {
+    "en": "Remove %1$s?",
+    "es": "¿Quitar %1$s?"
+  },
+  "ownerLibraryKeyNote": {
+    "en": "Each reader connects with a personal key. The administrator key verifies the server.",
+    "es": "Cada lector se conecta con su propia clave. La clave de administración verifica el servidor."
+  },
+  "ownerLibraryFind": {
+    "en": "Find a title or author",
+    "es": "Buscar un título o autor"
+  },
+  "ownerLibraryNoneYet": {
+    "en": "No books found in it yet.",
+    "es": "Aún no se han encontrado libros."
+  },
+  "ownerLibraryNoMatch": {
+    "en": "No matches.",
+    "es": "Sin resultados."
+  },
+  "ownerLibraryFileDetails": {
+    "en": "Use the file’s own details",
+    "es": "Usar los detalles del archivo"
+  },
+  "ownerLibraryMore": {
+    "en": "Show more",
+    "es": "Mostrar más"
+  },
+  "ownerLibraryChoose": {
+    "en": "Choose books",
+    "es": "Elegir libros"
+  },
+  "ownerLibraryChooseNote": {
+    "en": "Choose books, then review each one before adding it to a library.",
+    "es": "Elige libros y revisa cada uno antes de añadirlo a una biblioteca."
+  },
+  "ownerLibraryNoneWaiting": {
+    "en": "Nothing is waiting.",
+    "es": "No hay nada pendiente."
+  },
+  "ownerLibraryUnreadable": {
+    "en": "The server can’t read %1$s",
+    "es": "El servidor no puede leer %1$s"
+  },
+  "ownerLibraryUnreadableNote": {
+    "en": "Check that its folder is still there. Everyone’s notes and places are safe.",
+    "es": "Comprueba que su carpeta sigue ahí. Las notas y posiciones de todos están a salvo."
+  },
+  "ownerLibraryAddNamed": {
+    "en": "Add %1$s",
+    "es": "Añadir %1$s"
+  },
+  "ownerLibraryMain": {
+    "en": "Kavita becomes your main library, listed first.",
+    "es": "Kavita será tu biblioteca principal, la primera de la lista."
+  },
+  "ownerLibraryWhichFolder": {
+    "en": "Which folder?",
+    "es": "¿Qué carpeta?"
+  },
+  "ownerLibraryNoFolder": {
+    "en": "There’s no folder to choose yet. Put one inside library-files on the server, then try again.",
+    "es": "Aún no hay ninguna carpeta que elegir. Pon una dentro de library-files en el servidor y vuelve a intentarlo."
+  },
+  "ownerLibraryAddTo": {
+    "en": "Add %1$s to",
+    "es": "Añadir %1$s a"
+  },
+  "ownerLibraryAuthors": {
+    "en": "Authors, one per line",
+    "es": "Autores, uno por línea"
+  },
+  "ownerLibrarySeries": {
+    "en": "Series",
+    "es": "Serie"
+  },
+  "ownerLibraryEditNote": {
+    "en": "Your edits stay in WordPerch. The file stays unchanged.",
+    "es": "Tus cambios se quedan en WordPerch. El archivo no cambia."
+  },
+  "ownerLibraryFileDetailsTitle": {
+    "en": "Use the file’s own details?",
+    "es": "¿Usar los detalles del archivo?"
+  },
+  "ownerLibraryEditTitle": {
+    "en": "Edit details",
+    "es": "Editar detalles"
+  },
+  "agentAccessTitle": {
+    "en": "Let an AI agent in",
+    "es": "Dejar entrar a un agente de IA"
+  },
+  "agentAccessEnterCode": {
+    "en": "An agent on another computer can look after this server for a while. Enter the code it shows you.",
+    "es": "Un agente en otro ordenador puede cuidar de este servidor durante un tiempo. Escribe el código que te muestra."
+  },
+  "agentAccessCode": {
+    "en": "Code from the agent",
+    "es": "Código del agente"
+  },
+  "agentAccessContinue": {
+    "en": "Continue",
+    "es": "Continuar"
+  },
+  "agentAccessNoneWaiting": {
+    "en": "No agent is waiting with that code. Ask it for a new one.",
+    "es": "Ningún agente espera con ese código. Pídele uno nuevo."
+  },
+  "agentAccessAllowed": {
+    "en": "%1$s can look after your server.",
+    "es": "%1$s puede cuidar de tu servidor."
+  },
+  "agentAccessOnlyIfYours": {
+    "en": "Let it in only if you started this agent yourself.",
+    "es": "Déjalo entrar solo si has iniciado tú este agente."
+  },
+  "agentAccessCan": {
+    "en": "It can",
+    "es": "Puede"
+  },
+  "agentAccessCannot": {
+    "en": "It can’t",
+    "es": "No puede"
+  },
+  "agentAccessCanServer": {
+    "en": "Check your server, change its settings and make backups",
+    "es": "Revisar tu servidor, cambiar sus ajustes y hacer copias de seguridad"
+  },
+  "agentAccessCanLibraries": {
+    "en": "Change your libraries and the home page",
+    "es": "Cambiar tus bibliotecas y la página de inicio"
+  },
+  "agentAccessCanPeople": {
+    "en": "See who reads here and change what they may do",
+    "es": "Ver quién lee aquí y cambiar lo que puede hacer"
+  },
+  "agentAccessCanMessages": {
+    "en": "Read and answer messages people send you",
+    "es": "Leer y responder los mensajes que te envían"
+  },
+  "agentAccessCannotRead": {
+    "en": "Open anyone’s books, notes or chats",
+    "es": "Abrir los libros, las notas o los chats de nadie"
+  },
+  "agentAccessCannotAdmins": {
+    "en": "Make keys or change who is an admin",
+    "es": "Crear claves o cambiar quién es administrador"
+  },
+  "agentAccessFor": {
+    "en": "For",
+    "es": "Durante"
+  },
+  "agentAccess_7Days": {
+    "en": "7 days",
+    "es": "7 días"
+  },
+  "agentAccessEnds": {
+    "en": "Its access ends on %1$s. You can remove it sooner under API keys.",
+    "es": "Su acceso termina el %1$s. Puedes quitarlo antes en Claves de API."
+  },
+  "agentAccessAllow": {
+    "en": "Let it in",
+    "es": "Dejar entrar"
+  },
+  "agentAccessRefuse": {
+    "en": "Don’t let it in",
+    "es": "No dejar entrar"
   },
   "notebookLookWay": {
     "en": "How your notes are kept",
@@ -6902,5 +7346,101 @@
   "clientRemoveDownload": {
     "en": "Remove download",
     "es": "Quitar la descarga"
+  },
+  "libraryStartedIn": {
+    "en": "Started in %1$s",
+    "es": "Empezado en %1$s"
+  },
+  "libraryAboutPercentRead": {
+    "en": "About %1$d% read",
+    "es": "Cerca del %1$d % leído"
+  },
+  "libraryAboutPercent": {
+    "en": "About %1$d%",
+    "es": "Cerca del %1$d %"
+  },
+  "readerPlaceInLibrary": {
+    "en": "In %1$s you’re at %2$s, about %3$d%",
+    "es": "En %1$s vas por %2$s, cerca del %3$d %"
+  },
+  "readerShareInLibrary": {
+    "en": "In %1$s you’re about %2$d% in",
+    "es": "En %1$s vas cerca del %2$d %"
+  },
+  "readerContinueFromLibrary": {
+    "en": "Continue from %1$s",
+    "es": "Continuar desde %1$s"
+  },
+  "readerAtLibraryPlace": {
+    "en": "Now at your place from %1$s",
+    "es": "Ahora estás donde lo dejaste en %1$s"
+  },
+  "readerChapterContinued": {
+    "en": "%1$s, continued",
+    "es": "%1$s, continuación"
+  },
+  "readerOpeningPages": {
+    "en": "Opening pages",
+    "es": "Primeras páginas"
+  },
+  "careUnknown": {
+    "en": "Your server has a warning this app doesn’t know",
+    "es": "Tu servidor tiene un aviso que esta app no conoce"
+  },
+  "careUnknownNote": {
+    "en": "Update the app to read what it says.",
+    "es": "Actualiza la app para leer lo que dice."
+  },
+  "careOpenProblems": {
+    "en": "Open Problems",
+    "es": "Abrir Problemas"
+  },
+  "carePluginFailed": {
+    "en": "%1$s stopped working",
+    "es": "%1$s dejó de funcionar"
+  },
+  "carePluginFailedNote": {
+    "en": "What it adds is missing until it works again. Its page says what’s wrong.",
+    "es": "Lo que aporta falta hasta que vuelva a funcionar. Su página dice qué pasa."
+  },
+  "carePluginOpen": {
+    "en": "See what’s wrong",
+    "es": "Ver qué pasa"
+  },
+  "authorSourcesTitle": {
+    "en": "About your authors",
+    "es": "Sobre tus autores"
+  },
+  "authorSourcesSwitch": {
+    "en": "Look up your authors",
+    "es": "Buscar datos de tus autores"
+  },
+  "authorSourcesNote": {
+    "en": "For biographies, portraits and years, your server asks Open Library and Wikipedia about your books’ authors, sending only names, titles and catalog numbers. It never says who reads what.",
+    "es": "Para las biografías, los retratos y los años, tu servidor pregunta a Open Library y Wikipedia por los autores de tus libros y solo envía nombres, títulos y números de catálogo. Nunca dice quién lee qué."
+  },
+  "authorSourcesWhere": {
+    "en": "Where it asks",
+    "es": "Dónde pregunta"
+  },
+  "authorSourcesFound": {
+    "en": "Authors found",
+    "es": "Autores encontrados"
+  },
+  "authorSourcesOf": {
+    "en": "%1$s of %2$s",
+    "es": "%1$s de %2$s"
+  },
+  "authorSourcesWaiting": {
+    "en": "Still to look up",
+    "es": "Quedan por buscar"
+  },
+  "authorSourcesSlow": {
+    "en": "A large library can take a day.",
+    "es": "Una biblioteca grande puede tardar un día."
+  },
+  "authorSourcesAlso": {
+    "en": "Also ask %1$s",
+    "es": "Preguntar también a %1$s"
   }
 }

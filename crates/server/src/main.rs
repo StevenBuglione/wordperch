@@ -2,12 +2,16 @@
 
 use workspace_hack as _;
 
+mod address;
 mod appoint;
+mod checkup;
 mod commands;
+mod doors;
 mod listening;
 mod password;
 mod relay;
 mod restored;
+mod setup;
 
 use std::ffi::OsString;
 use std::fmt::Write as _;
@@ -17,6 +21,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
+use crate::doors::Doors;
 use anyhow::{Context as _, bail};
 use clap::{Parser, Subcommand};
 use tokio::sync::watch;
@@ -102,19 +107,56 @@ fn port(var: &impl Fn(&str) -> Option<String>) -> anyhow::Result<u16> {
         .context("WORDPERCH_PORT")
 }
 
-fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Result<ApiConfig> {
-    let state = std::path::absolute(var("WORDPERCH_STATE_DIR").unwrap_or_else(|| "data/state".into()))?;
-    let assets = std::path::absolute(var("WORDPERCH_ASSETS_DIR").unwrap_or_else(|| "data/assets".into()))?;
-    let local: u16 = var("WORDPERCH_LOCAL_PORT")
+fn local_port(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Result<u16> {
+    var("WORDPERCH_LOCAL_PORT")
         .map_or(Ok(port), |p| p.parse())
-        .context("WORDPERCH_LOCAL_PORT")?;
+        .context("WORDPERCH_LOCAL_PORT")
+}
+
+fn public_origin() -> String {
+    let own = own_address();
+    if own.is_empty() {
+        address::kept_origin().unwrap_or_default()
+    } else {
+        own
+    }
+}
+
+fn own_address() -> String {
+    let own = std::env::var("WORDPERCH_PUBLIC_ORIGIN").unwrap_or_default();
+    let own = own.trim();
+    own.strip_suffix('/').unwrap_or(own).to_owned()
+}
+
+fn origins(local: u16, public: &str) -> Vec<String> {
     let mut origins = vec![format!("http://127.0.0.1:{local}"), format!("http://localhost:{local}")];
-    let public = std::env::var("WORDPERCH_PUBLIC_ORIGIN").unwrap_or_default();
-    let public = public.trim();
-    let public = public.strip_suffix('/').unwrap_or(public);
     if !public.is_empty() {
         origins.push(public.to_owned());
     }
+    origins
+}
+
+fn reader_address(origins: &[String], base: &str) -> String {
+    let origin = origins.last().map_or_default(String::as_str);
+    format!("{origin}{base}/reader/")
+}
+
+pub(crate) fn own_reader_address() -> anyhow::Result<String> {
+    let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
+    let origins = origins(local_port(&var, port(&var)?)?, &public_origin());
+    Ok(reader_address(
+        &origins,
+        &var("WORDPERCH_BASE_PATH").unwrap_or_default(),
+    ))
+}
+
+fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Result<ApiConfig> {
+    let state = std::path::absolute(var("WORDPERCH_STATE_DIR").unwrap_or_else(|| "data/state".into()))?;
+    let assets = std::path::absolute(var("WORDPERCH_ASSETS_DIR").unwrap_or_else(|| "data/assets".into()))?;
+    let local = local_port(var, port)?;
+    let public = public_origin();
+    let public = public.as_str();
+    let origins = origins(local, public);
     let raw = |name: &str| std::env::var(name).ok();
     let base = raw("WORDPERCH_BASE_PATH").unwrap_or_default();
     let identity = wordperch_accounts::identity::Environment::read(&raw, &origins, public, &base, local)
@@ -132,6 +174,14 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
     };
     Ok(ApiConfig {
         shared,
+        address: address::folder().map(|folder| wordperch_address_api::Place {
+            folder,
+            key_file: key_file.clone(),
+            own_address: Some(own_address()).filter(|own| !own.is_empty()),
+        }),
+        updates: var("WORDPERCH_UPDATES_DIR")
+            .map(PathBuf::from)
+            .filter(|folder| folder.is_absolute()),
         state,
         assets,
         backups,
@@ -330,13 +380,7 @@ fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<E
     Ok(ExitCode::SUCCESS)
 }
 
-async fn serve(settings: Settings, mut stop: watch::Receiver<bool>, started: Instant) -> anyhow::Result<Ended> {
-    let restart = settings.api.upkeep.restart.clone();
-    wordperch_http::api::permissions_ready::<wordperch_server::Wired>().map_err(anyhow::Error::msg)?;
-    let startup = wordperch_http::api::Startup::before_serving::<wordperch_server::Wired>(&settings.api);
-    let listener = listening::listen(settings.bind)
-        .await
-        .with_context(|| format!("could not listen on {}", settings.bind))?;
+fn running_release() -> Release {
     let build = std::env::var("WORDPERCH_BUILD")
         .ok()
         .and_then(|value| value.parse::<u32>().ok())
@@ -345,9 +389,27 @@ async fn serve(settings: Settings, mut stop: watch::Receiver<bool>, started: Ins
         version: VERSION.trim().to_owned(),
         build,
         changelog: release::CHANGELOG.map(str::to_owned),
+        local_build: std::env::var("WORDPERCH_LOCAL_BUILD").as_deref() == Ok("1"),
     };
-    let public = settings.api.origins.last().cloned().unwrap_or_default();
-    let reader = format!("{public}{}/reader/", settings.base);
+    if release.local_build {
+        tracing::warn!(
+            build,
+            "this server runs a local build: nobody signed the bundle it came from"
+        );
+    }
+    release
+}
+
+async fn serve(settings: Settings, mut stop: watch::Receiver<bool>, started: Instant) -> anyhow::Result<Ended> {
+    let restart = settings.api.upkeep.restart.clone();
+    wordperch_http::api::permissions_ready::<wordperch_server::Wired>().map_err(anyhow::Error::msg)?;
+    let startup = wordperch_http::api::Startup::before_serving::<wordperch_server::Wired>(&settings.api);
+    let listener = listening::listen(settings.bind)
+        .await
+        .with_context(|| format!("could not listen on {}", settings.bind))?;
+    let release = running_release();
+    let rehearsal = settings.api.upkeep.rehearsal;
+    let reader = reader_address(&settings.api.origins, &settings.base);
     let (app, closer) = wordperch_http::serving::<wordperch_server::Wired>(FrontDoor {
         base: settings.base,
         web: settings.web,
@@ -360,19 +422,17 @@ async fn serve(settings: Settings, mut stop: watch::Receiver<bool>, started: Ins
         version: Name::of(VERSION.trim()),
         took: started.elapsed(),
     });
-    commands::greet_first_owner(&reader);
-    let (closing, mut told) = watch::channel(false);
-    let server = axum::serve(listener, app).with_graceful_shutdown(async move {
-        drop(told.wait_for(|closing| *closing).await);
-    });
-    let server = tokio::spawn(async move { server.await });
+    if !rehearsal {
+        let managed = std::env::var("WORDPERCH_MANAGED").as_deref() == Ok("1");
+        commands::greet_first_owner(&reader, managed);
+    }
+    let doors = Doors::open(listener, app, rehearsal);
     let ended = tokio::select! {
         _ = stop.wait_for(|stop| *stop) => Ended::Stopped,
         () = restart.asked() => Ended::Restarting,
     };
     tracing::info!("stopping");
-    closing.send_replace(true);
-    drop(tokio::time::timeout(Duration::from_secs(10), server).await);
+    doors.close().await;
     closer.close().await;
     Ok(ended)
 }

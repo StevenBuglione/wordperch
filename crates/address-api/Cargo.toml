@@ -1,0 +1,22 @@
+[package]
+name = "wordperch-address-api"
+description = "The address domain's contract: a server's secure address, and what the program that makes it says."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "api"
+
+[lints]
+workspace = true
+
+[features]
+contract = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

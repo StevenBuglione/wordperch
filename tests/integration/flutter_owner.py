@@ -55,7 +55,7 @@ def verify(browser, width, height):
             expect(button(page, "I’m done")).to_have_count(0)
             assert wp.request("admin/setup", session=owner)[0]["dismissed"] is True
         visit("Libraries", "Review new library")
-        visit("Readers and devices", "Invite a reader")
+        visit("Readers and devices", "Invite someone")
         click(page, "Permissions")
         see("All their libraries")
         download = page.get_by_role("switch", name="Download books")

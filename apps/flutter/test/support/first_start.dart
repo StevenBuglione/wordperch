@@ -64,6 +64,8 @@ class SampleScanner implements CodeScanner {
       _seen!(SeenCode(text, const Rect.fromLTWH(.25, .35, .5, .23)));
 }
 
+typedef SampleReply = Object Function(http.Request request);
+
 class FirstStart {
   FirstStart._(this.tester, this.vault, this.storage, this.scanner);
   final WidgetTester tester;
@@ -160,7 +162,7 @@ class FirstStart {
     if (refuse[path] case final status?) return http.Response('{}', status);
     if (replies[path] case final reply?) {
       return http.Response(
-        jsonEncode(reply),
+        jsonEncode(reply is SampleReply ? reply(request) : reply),
         200,
         headers: {'content-type': 'application/json'},
       );

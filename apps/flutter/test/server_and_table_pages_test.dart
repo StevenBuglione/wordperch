@@ -78,10 +78,9 @@ void main() {
         await tour.visit(const ['admin', 'libraries']);
         await tester.pump(FreshScope.pause);
         await tour.settle();
-        expect(asked, 0, reason: 'a closed inbox asks for nothing');
-        await tour.tap('Review inbox');
-        expect(find.text('Your inbox is empty.'), findsOneWidget);
-        expect(find.byTooltip('Refresh inbox'), findsNothing);
+        expect(asked, 0, reason: 'files nobody looks at are not asked for');
+        await tour.tap('Files waiting to be added');
+        expect(find.text('Nothing is waiting.'), findsOneWidget);
         waiting.add({'name': 'Lantern.epub', 'bytes': 2048, 'stamp': 'a'});
         await tester.pump(FreshScope.pause);
         await tour.settle();
@@ -110,9 +109,6 @@ void main() {
         await tester.pump(FreshScope.pause);
         await tour.settle();
         expect(asked, greaterThan(open), reason: 'back in view it goes on');
-        await tour.tap('Close inbox');
-        expect(await whileAway(() async {}), 0, reason: 'closed again');
-        await tour.tap('Review inbox');
         expect(
           await whileAway(() => tour.tap('Back')),
           0,

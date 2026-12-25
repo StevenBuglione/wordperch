@@ -9,13 +9,14 @@ import '../settings/fresh.dart';
 import '../settings/heading.dart';
 
 class MarketPage extends StatelessWidget {
-  const MarketPage(this.title, this.children, {super.key});
+  const MarketPage(this.title, this.children, {this.rides = false, super.key});
+  final bool rides;
   final String title;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => displayOf(context).mobile
-      ? FreshScope(child: PhoneSettingsPage(title, children))
+      ? FreshScope(child: PhoneSettingsPage(title, children, rides: rides))
       : PreferencePage(
           title,
           Align(

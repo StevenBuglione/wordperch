@@ -5,12 +5,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api/calls.g.dart';
 import '../../data/api/models.g.dart'
-    show FolderEdit, FolderEntry, FolderFile, FolderPatch, FolderUpload;
+    show
+        FolderEdit,
+        FolderEntry,
+        FolderFile,
+        FolderMetadata,
+        FolderPatch,
+        FolderScan,
+        FolderUpload;
 import '../../data/book_picker.dart'
     if (dart.library.js_interop) '../../data/web_book_picker.dart';
 import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
 import '../settings/fresh.dart';
 import 'common.dart';
+import 'pick_one.dart';
 
 Future<String?> chooseFolder(BuildContext c, OwnerSectionState page) async {
   final options = <String>[];
@@ -26,11 +35,13 @@ Future<String?> chooseFolder(BuildContext c, OwnerSectionState page) async {
   }
   if (!c.mounted) return null;
   if (options.isEmpty) {
-    toast(
-      c,
-      'Mount a folder under library-files on the server, then try again.',
-    );
+    toast(c, c.words.ownerLibraryNoFolder);
     return null;
+  }
+  if (displayOf(c).mobile) {
+    return pickOne(c, c.words.ownerLibraryWhichFolder, {
+      for (final option in options) option: option,
+    });
   }
   return showDialog<String>(
     context: c,
@@ -47,22 +58,61 @@ Future<String?> chooseFolder(BuildContext c, OwnerSectionState page) async {
   );
 }
 
-Future<String?> scanFolder(OwnerSectionState page, String id) async {
-  String? summary;
-  await page.change(() async {
-    final result = await ApiCalls(page.api).folderScan(id: id);
-    if (!page.mounted) return;
-    final updates = [
-      '${result.found} found',
-      '${result.indexed} indexed',
-      if (result.removed > 0) '${result.removed} removed',
-      if (result.refused > 0) '${result.refused} could not be opened',
-      if (result.remaining > 0) '${result.remaining} queued',
-    ];
-    summary = updates.join(' · ');
-  });
-  return summary;
+Future<FolderScan?> scanFolder(OwnerSectionState page, String id) async {
+  FolderScan? found;
+  await page.change(
+    () async => found = await ApiCalls(page.api).folderScan(id: id),
+  );
+  return found;
 }
+
+List<String> scanWords(ReaderStrings w, FolderScan found) => [
+  w.ownerLibraryFound('${found.found}'),
+  if (found.indexed > 0) w.ownerLibraryFresh('${found.indexed}'),
+  if (found.removed > 0) w.ownerLibraryGone('${found.removed}'),
+  if (found.refused > 0) w.ownerLibraryUnread('${found.refused}'),
+  if (found.remaining > 0) w.ownerLibraryLeft('${found.remaining}'),
+];
+
+Future<FolderEdit?> askCorrection(
+  BuildContext context,
+  FolderMetadata meta,
+) async {
+  final w = context.words;
+  final form = await ownerForm(context, w.ownerLibraryEditTitle, [
+    OwnerField('title', w.pagesHintTitle, value: meta.title),
+    OwnerField(
+      'authors',
+      w.ownerLibraryAuthors,
+      value: meta.authors.join('\n'),
+      multiline: true,
+      optional: true,
+    ),
+    OwnerField(
+      'series',
+      w.ownerLibrarySeries,
+      value: meta.series ?? '',
+      optional: true,
+    ),
+  ], detail: w.ownerLibraryEditNote);
+  if (form == null) return null;
+  final series = form['series']?.trim() ?? '';
+  return FolderEdit(
+    title: form['title']!.trim(),
+    authors: [
+      for (final author in (form['authors'] ?? '').split('\n'))
+        if (author.trim().isNotEmpty) author.trim(),
+    ],
+    series: series.isEmpty ? null : series,
+  );
+}
+
+bool bookMatches(FolderEntry book, String query) => [
+  book.metadata.title,
+  ...book.metadata.authors,
+  book.metadata.series ?? '',
+  book.path,
+].join(' ').toLowerCase().contains(query);
 
 class FolderBooks extends StatefulWidget {
   const FolderBooks(this.page, this.id, {super.key});
@@ -84,7 +134,11 @@ class _FolderBooksState extends State<FolderBooks> {
     try {
       final report = await scanFolder(widget.page, widget.id);
       if (!mounted) return;
-      setState(() => lastScan = report);
+      setState(
+        () => lastScan = report == null
+            ? null
+            : scanWords(context.words, report).join(' · '),
+      );
       if (_books != null) {
         setState(() => _books = null);
         await _show();
@@ -129,33 +183,8 @@ class _FolderBooksState extends State<FolderBooks> {
         return;
       }
     } else {
-      final form = await ownerForm(context, 'Edit details', [
-        OwnerField('title', 'Title', value: meta.title),
-        OwnerField(
-          'authors',
-          'Authors, one per line',
-          value: meta.authors.join('\n'),
-          multiline: true,
-          optional: true,
-        ),
-        OwnerField(
-          'series',
-          'Series',
-          value: meta.series ?? '',
-          optional: true,
-        ),
-      ], detail: 'Your edits stay in WordPerch. The file stays unchanged.');
-      if (form == null) return;
-      final series = form['series']?.trim() ?? '';
-      correction = FolderEdit(
-        title: form['title']!.trim(),
-        authors: (form['authors'] ?? '')
-            .split('\n')
-            .map((a) => a.trim())
-            .where((a) => a.isNotEmpty)
-            .toList(),
-        series: series.isEmpty ? null : series,
-      );
+      correction = await askCorrection(context, meta);
+      if (correction == null) return;
     }
     if (!mounted) return;
     await widget.page.change(() async {
@@ -172,16 +201,7 @@ class _FolderBooksState extends State<FolderBooks> {
 
   @override
   Widget build(BuildContext context) {
-    final results = _books
-        ?.where(
-          (b) => [
-            b.metadata.title,
-            ...b.metadata.authors,
-            b.metadata.series ?? '',
-            b.path,
-          ].join(' ').toLowerCase().contains(_query),
-        )
-        .toList();
+    final results = _books?.where((b) => bookMatches(b, _query)).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

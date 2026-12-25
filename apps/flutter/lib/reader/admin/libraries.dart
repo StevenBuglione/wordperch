@@ -10,127 +10,15 @@ import '../settings/heading.dart';
 import 'card.dart';
 import 'common.dart';
 import 'folders.dart';
+import 'library_changes.dart';
 import 'matches.dart';
 import 'phone_style.dart';
-
-PluginNeed? _needed(Json? row) => switch (row?['plugin']) {
-  final Json need => PluginNeed.fromJson(need),
-  _ => null,
-};
 
 class OwnerLibraries extends StatelessWidget {
   const OwnerLibraries(this.api, {super.key});
   final Api api;
-  Future<void> kavita(
-    BuildContext c,
-    OwnerSectionState page,
-    bool replace,
-    PluginNeed? need,
-  ) async {
-    if (!await addPart(c, api, need) || !c.mounted) return;
-    final fields = await ownerForm(
-      c,
-      replace ? c.words.adminReplaceKavita : c.words.adminConnectKavita,
-      [
-        OwnerField('origin', c.words.setupKavitaAddress),
-        OwnerField('authKey', c.words.adminReplaceKey, secret: true),
-      ],
-      ok: replace ? c.words.adminReplaceReview : c.words.adminAttentionConnect,
-    );
-    if (fields == null || !c.mounted) return;
-    if (!replace) {
-      await page.send(Operation.connectKavita, body: fields);
-      return;
-    }
-    await page.change(() async {
-      final review = await api.get(
-        Operation.previewSourceReplacement,
-        body: fields,
-      );
-      if (!c.mounted) return;
-      final archive = review['archived'] as Json;
-      final yes = await confirm(
-        c,
-        c.words.adminReplaceReview,
-        [
-          '${review['origin']} · ${review['availableLibraries']} libraries',
-          review['matchesCurrentInstallation'] == true
-              ? 'Kavita reports the current installation ID.'
-              : 'Kavita reports a new or unverified installation ID.',
-          'Switch from generation ${review['currentGeneration']} to ${review['nextGeneration']}.',
-          'Archives ${archive['readers']} reader links, ${archive['titles']} titles and ${archive['checkpoints']} reading positions. Readers will need to sign in again.',
-        ].join('\n\n'),
-        c.words.adminReplaceActivate,
-        destructive: true,
-      );
-      if (!yes || !c.mounted) return;
-      final result = await api.get(
-        Operation.activateSourceReplacement,
-        body: {'reviewId': review['reviewId'], 'authKey': fields['authKey']},
-      );
-      if (c.mounted) {
-        toast(
-          c,
-          'Kavita replaced. Generation ${result['generation']} is active.',
-        );
-      }
-    });
-  }
 
-  Future<void> add(BuildContext c, OwnerSectionState page, Json kind) async {
-    if (!await addPart(c, api, _needed(kind)) || !c.mounted) return;
-    final readOnly = kind['id'] == 'folder';
-    final folder = readOnly ? await chooseFolder(c, page) : null;
-    if (!c.mounted || (readOnly && folder == null)) return;
-    final values = await ownerForm(
-      c,
-      'Add ${kind['name']}',
-      [
-        OwnerField('name', c.words.clientLibraryName, value: folder ?? ''),
-        if (!readOnly)
-          OwnerField(
-            'location',
-            kind['location'] as String,
-            hint: kind['example'] as String?,
-          ),
-        if (kind['credential'] != null)
-          OwnerField('credential', kind['credential'] as String, secret: true),
-      ],
-      ok: c.words.adminAddLibrary,
-      detail: kind['accounts'] == true
-          ? 'Each reader connects with a personal key. The administrator key verifies the server.'
-          : null,
-    );
-    if (!c.mounted || values == null) return;
-    await page.send(
-      Operation.adminLibraryAdd,
-      body: {
-        ...values,
-        'location': ?folder,
-        'provider': kind['id'],
-        'readerAccounts': kind['accounts'] == true,
-      },
-    );
-  }
-
-  Future<void> remove(
-    BuildContext context,
-    OwnerSectionState page,
-    Json library,
-  ) async {
-    if (await confirm(
-      context,
-      'Remove ${library['name']}?',
-      context.words.clientReadingPositionsAndNotesWillBeKept,
-      context.words.commonRemove,
-      destructive: true,
-    )) {
-      await page.send(
-        Operation.adminLibraryRemove,
-        id: library['id'] as String,
-      );
-    }
-  }
+  LibraryChanges get changes => LibraryChanges(api);
 
   @override
   Widget build(
@@ -141,7 +29,7 @@ class OwnerLibraries extends StatelessWidget {
       final all = items(value, 'libraries'),
           others = all.where((l) => l['first'] != true).toList();
       final kinds = items(value, 'kinds');
-      final kavitaPart = _needed(
+      final kavitaPart = libraryNeed(
         kinds.where((kind) => kind['id'] == 'kavita').firstOrNull,
       );
       final targets = <String, String>{
@@ -175,7 +63,8 @@ class OwnerLibraries extends StatelessWidget {
           for (final first in all.where((l) => l['first'] == true))
             panel([
               _Summary(first),
-              if (_needed(first) case final need?) _PluginAway(api, page, need),
+              if (libraryNeed(first) case final need?)
+                _PluginAway(api, page, need),
             ]),
           if (others.isNotEmpty)
             ReorderableListView.builder(
@@ -205,7 +94,7 @@ class OwnerLibraries extends StatelessWidget {
                     ],
                   ),
                   details: [
-                    if (_needed(l) case final need?)
+                    if (libraryNeed(l) case final need?)
                       _PluginAway(api, page, need)
                     else if (l['state'] == 'unavailable')
                       _UnavailableLibrary(page),
@@ -244,7 +133,7 @@ class OwnerLibraries extends StatelessWidget {
                     OwnerChoice(
                       context.words.commonRemove,
                       Icons.delete_outline,
-                      () => remove(c, page, l),
+                      () => changes.remove(c, page, id, l['name'] as String),
                       destructive: true,
                     ),
                   ],
@@ -263,15 +152,15 @@ class OwnerLibraries extends StatelessWidget {
           OwnerActions([
             for (final kind in kinds)
               (
-                label: 'Add ${kind['name']}',
+                label: context.words.ownerLibraryAddNamed('${kind['name']}'),
                 icon: Icons.add,
-                run: () => add(c, page, kind),
+                run: () => changes.add(c, page, kind),
               ),
             if (!connected)
               (
                 label: context.words.adminConnectKavita,
                 icon: Icons.link,
-                run: () => kavita(c, p, false, kavitaPart),
+                run: () => changes.kavita(c, p, false, kavitaPart),
               ),
           ]),
           if (connected) ...[
@@ -283,12 +172,12 @@ class OwnerLibraries extends StatelessWidget {
               OwnerAction(
                 context.words.adminReplaceReviewNew,
                 Icons.link,
-                () => kavita(c, page, true, kavitaPart),
+                () => changes.kavita(c, page, true, kavitaPart),
               )
             else
               actions([
                 OutlinedButton(
-                  onPressed: () => kavita(c, page, true, kavitaPart),
+                  onPressed: () => changes.kavita(c, page, true, kavitaPart),
                   child: Text(context.words.adminReplaceReviewNew),
                 ),
               ]),
@@ -363,14 +252,14 @@ class _Summary extends StatelessWidget {
           library['books'] != null)
         Text(
           [
-            if (_needed(library) == null)
+            if (libraryNeed(library) == null)
               switch (library['kind']) {
                 'managed' => 'WordPerch',
                 'folder' => 'Read-only folder',
                 final kind => kind,
               },
             if (library['state'] == 'disabled') 'Paused',
-            if (_needed(library) case final need?)
+            if (libraryNeed(library) case final need?)
               partState(context.words, need)
             else if (library['state'] == 'unavailable')
               'Needs attention',

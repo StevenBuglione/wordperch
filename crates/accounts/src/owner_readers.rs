@@ -29,10 +29,12 @@ pub fn counts(db: &Connection, now: i64) -> Result<Counts> {
     let devices = db.query_row_cached("SELECT count(*) FROM display_device WHERE expires_at>?", [now], |row| {
         row.get(0)
     })?;
+    let invited = i64::try_from(invited(db, now)?.len()).unwrap_or(i64::MAX);
     Ok(Counts {
         origin: source.map(|(_, origin)| origin),
         readers,
         devices,
+        invited,
     })
 }
 
@@ -85,7 +87,19 @@ pub fn list(db: &Connection, now: i64) -> Result<Readers> {
             id,
         });
     }
-    Ok(Readers { readers })
+    Ok(Readers {
+        readers,
+        invited: invited(db, now)?,
+    })
+}
+
+fn invited(db: &Connection, now: i64) -> Result<Vec<String>> {
+    let mut query = db.prepare_cached(
+        "SELECT username FROM account_invitation WHERE existing_reader IS NULL AND expires_at>? ORDER BY username",
+    )?;
+    Ok(query
+        .query_map([now], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
 }
 
 fn credentials(db: &Connection, now: i64) -> Result<Vec<(String, Credential)>> {

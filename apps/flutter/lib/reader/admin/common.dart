@@ -18,11 +18,18 @@ export '../../kit.dart';
 export '../components.dart';
 export 'owner_form.dart';
 
+String timeAt(BuildContext context, int seconds) =>
+    MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(
+        DateTime.fromMillisecondsSinceEpoch(seconds * 1000),
+      ),
+    );
+
 String? dateAt(BuildContext context, int? seconds) {
   if (seconds == null) return null;
   final at = DateTime.fromMillisecondsSinceEpoch(seconds * 1000).toLocal();
   final local = MaterialLocalizations.of(context);
-  final time = local.formatTimeOfDay(TimeOfDay.fromDateTime(at));
+  final time = timeAt(context, seconds);
   final now = DateTime.now();
   if (DateUtils.isSameDay(at, now)) {
     return '${context.words.adminHomeToday}, $time';

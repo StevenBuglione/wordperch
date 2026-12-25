@@ -201,6 +201,7 @@ class PhoneRow extends StatelessWidget {
     this.disclosure = true,
     this.emphasis = false,
     this.inset = true,
+    this.roomy = false,
     this.selected,
     this.tint,
     this.valueColor,
@@ -212,7 +213,7 @@ class PhoneRow extends StatelessWidget {
   final String? value, subtitle;
   final Widget? leading, trailing, below;
   final VoidCallback? onTap;
-  final bool disclosure, emphasis, inset;
+  final bool disclosure, emphasis, inset, roomy;
   final bool? selected;
   final Color? tint, valueColor;
 
@@ -292,7 +293,7 @@ class PhoneRow extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 52),
             padding: EdgeInsetsDirectional.fromSTEB(
               inset ? 20 : 0,
-              emphasis
+              emphasis || roomy
                   ? 16
                   : trailing is PhoneSwitch
                   ? 7
@@ -302,7 +303,7 @@ class PhoneRow extends StatelessWidget {
                   : forward
                   ? 14
                   : 18,
-              emphasis
+              emphasis || roomy
                   ? 16
                   : trailing is PhoneSwitch
                   ? 7
@@ -457,7 +458,7 @@ class PreferenceIcon extends StatelessWidget {
       'xray' || 'plugins' || 'customPlugins' => 0xff00a5b9,
       'notes' || 'keys' => 0xffe8aa00,
       'notifications' || 'home' || 'problems' => 0xffff3c32,
-      'connections' || 'server' || 'claim' => 0xff34b781,
+      'connections' || 'server' || 'claim' || 'address' => 0xff34b781,
       'devices' || 'readers' => 0xff3979ea,
       _ => 0xff787880,
     });

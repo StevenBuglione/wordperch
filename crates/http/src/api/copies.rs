@@ -109,6 +109,10 @@ impl State {
         })
     }
 
+    pub(super) fn moving(&self) -> bool {
+        held(&self.sending).is_some() || matches!(*held(&self.fetching), Some(Fetching::Running(_)))
+    }
+
     pub(super) fn fetching(&self) -> Option<t::CopyFetch> {
         let fetching = (*held(&self.fetching))?;
         let (moved, problem) = match fetching {

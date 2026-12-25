@@ -2,15 +2,30 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/marketplace.dart';
+import '../../data/server_updates.dart';
+import '../../domain/server_care.dart';
+import '../../domain/server_matter.dart';
 import '../i18n/language.dart';
+import '../market/item_page.dart';
+import '../server/list_action.dart';
+import '../server/live_tile.dart';
+import '../server/moment.dart';
+import '../server/settings_list.dart';
 import '../settings/fresh.dart';
+import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 import 'backups.dart';
 import 'common.dart';
 import 'music.dart';
 import 'place.dart';
-import 'server_status.dart';
+import 'server_address.dart';
+import 'server_card.dart';
+import 'server_name.dart';
 import 'server_update.dart';
+import 'server_watch.dart';
+import 'server_words.dart';
+import 'update_words.dart';
 
 class ServerHome extends StatefulWidget {
   const ServerHome(
@@ -18,55 +33,393 @@ class ServerHome extends StatefulWidget {
     this.overview, {
     required this.open,
     required this.setUp,
+    this.offer,
     super.key,
   });
   final Api api;
   final Json overview;
   final ValueChanged<OwnerPlace> open;
   final VoidCallback setUp;
+  final Widget? offer;
 
   @override
   State<ServerHome> createState() => _ServerHomeState();
 }
 
-class _ServerHomeState extends State<ServerHome> with KeepsFresh<ServerHome> {
+class _ServerHomeState extends State<ServerHome>
+    with
+        KeepsFresh<ServerHome>,
+        SingleTickerProviderStateMixin,
+        KeepsBird<ServerHome> {
   Api get api => widget.api;
-  ValueChanged<OwnerPlace> get open => widget.open;
-  late bool music = OwnerMusic.known(api) ?? false;
+  late final watch = ServerWatch(
+    api,
+    widget.overview,
+    failed: (error) => toast(context, humanError(error)),
+  );
+  late final updates = ServerUpdateWatch(
+    api,
+    expired: () => const OwnerExpired().dispatch(context),
+  );
+  late bool _music = OwnerMusic.known(api) ?? false;
+  late bool _address = SecureAddress.known(api) ?? false;
+  bool _reviewing = false, _wasUpdating = false;
+
+  @override
+  HomeState get firstState => HomeState.checking;
+
+  @override
+  Api get greets => api;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_lookForMusic());
+    watch.addListener(_heard);
+    updates.addListener(_heard);
+    unawaited(look());
   }
 
   @override
-  Future<void> look() => _lookForMusic();
+  void didUpdateWidget(ServerHome old) {
+    super.didUpdateWidget(old);
+    watch.see(widget.overview);
+  }
 
-  Future<void> _lookForMusic() async {
-    final offered = await OwnerMusic.offered(api);
-    if (mounted && offered != music) setState(() => music = offered);
+  @override
+  void dispose() {
+    watch.dispose();
+    updates.dispose();
+    super.dispose();
+  }
+
+  @override
+  Future<void> look() =>
+      Future.wait([watch.look(), updates.look(), _lookForPlaces()]);
+
+  Future<void> _lookForPlaces() async {
+    final (music, address) = await (
+      OwnerMusic.offered(api),
+      SecureAddress.offered(api),
+    ).wait;
+    if (!mounted || (music, address) == (_music, _address)) return;
+    setState(() {
+      _music = music;
+      _address = address;
+    });
+  }
+
+  void _heard() {
+    bird.become(_state);
+    if (_wasUpdating && !_updating) unawaited(watch.look());
+    _wasUpdating = _updating;
+    setState(() {
+      _reviewing = _reviewing && watch.setAside.isNotEmpty;
+    });
+  }
+
+  bool get _updating => updates.update?.changing ?? false;
+
+  bool get _unchecked => watch.check == AlertCheck.failed;
+
+  bool get _backingUp =>
+      watch.backingUp &&
+      switch (watch.matters.firstOrNull) {
+        AlertMatter(:final alert) => alert.aboutBackups || alert.calm,
+        NeedMatter() => false,
+        null => true,
+      };
+
+  bool get _headed => _onCard != null;
+
+  ServerMatter? get _onCard => _updating || _backingUp || _failedAlone
+      ? null
+      : watch.matters.firstOrNull;
+
+  bool get _failedAlone => _unchecked && !watch.matters.any(_isAlert);
+
+  static bool _isAlert(ServerMatter matter) => matter is AlertMatter;
+
+  HomeState get _state => _updating
+      ? updatingState(updates)
+      : _backingUp
+      ? HomeState.busy
+      : _failedAlone
+      ? HomeState.unreachable
+      : switch (_onCard) {
+          final matter? => matterState(matter),
+          null when watch.checking => HomeState.checking,
+          null => HomeState.fine,
+        };
+
+  void _again() => unawaited(watch.look());
+
+  void _act(ServerMatter matter) => switch (matter) {
+    AlertMatter(:final alert) when alert.fix != null => unawaited(
+      _fix(alert.fix!, alert),
+    ),
+    AlertMatter() => null,
+    NeedMatter(need: ServerNeed.setup) => widget.setUp(),
+    NeedMatter(need: ServerNeed.library) => widget.open(OwnerPlace.libraries),
+    NeedMatter(need: ServerNeed.people) => widget.open(OwnerPlace.readers),
+  };
+
+  Future<void> _openPlugin(String id) async {
+    final shop = PluginShop(api);
+    final item = (await shop.browse()).items
+        .where((one) => one.id == id)
+        .firstOrNull;
+    if (!mounted) return;
+    if (item == null) return widget.open(OwnerPlace.plugins);
+    await openPreference<void>(context, PluginItemPage(shop, item));
+  }
+
+  Future<void> _fix(ServerFix fix, ServerAlert alert) => watch.during(() async {
+    switch (fix) {
+      case ServerFix.backUp:
+        await api.call(Operation.startBackupJob);
+        if (mounted) await BackupsPage.open(context, api);
+      case ServerFix.backups:
+        await BackupsPage.open(context, api);
+      case ServerFix.libraries:
+        widget.open(OwnerPlace.libraries);
+      case ServerFix.plugins:
+        widget.open(OwnerPlace.plugins);
+      case ServerFix.plugin:
+        await _openPlugin(alert.subject);
+      case ServerFix.problems:
+        widget.open(OwnerPlace.problems);
+      case ServerFix.update:
+        widget.open(OwnerPlace.updates);
+      case ServerFix.address:
+        widget.open(OwnerPlace.address);
+    }
+  });
+
+  void _putOff(ServerMatter matter) => switch (matter) {
+    AlertMatter(:final alert) => unawaited(watch.snooze(alert)),
+    NeedMatter() => unawaited(watch.finishSetup()),
+  };
+
+  String? _since(ServerMatter matter) {
+    if (matter is! AlertMatter || matter.alert.calm) return null;
+    final date = dateAt(context, matter.alert.since);
+    return date == null ? null : context.words.careSince(date);
+  }
+
+  ServerSaid _said() {
+    final w = context.words;
+    ServerSaid plain(String title, [String? note]) =>
+        (title: title, note: note, action: null, later: null);
+    if (updates.update?.change case final change? when _updating) {
+      return updatingSaid(w, change, updates);
+    }
+    if (_onCard case final matter?) {
+      return matterSaid(w, matter, watch.partsLeft);
+    }
+    if (_backingUp) {
+      final share = watch.backups?.share;
+      return plain(
+        w.backupsRunning,
+        share == null ? null : w.serverBusyShare('${(share * 100).round()}%'),
+      );
+    }
+    if (_failedAlone) {
+      return (
+        title: w.serverCheckFailed,
+        note: null,
+        action: w.commonTryAgain,
+        later: null,
+      );
+    }
+    if (watch.checking) return plain(w.adminChecking);
+    final last = dateAt(context, watch.lastBackup);
+    return plain(
+      watch.aside ? w.serverElseFine : w.serverFine,
+      last == null
+          ? watch.knowsBackups
+                ? w.backupsNone
+                : null
+          : watch.nights?.lastNight ?? false
+          ? w.serverBackedUpLastNight(timeAt(context, watch.lastBackup!))
+          : w.serverLastBackup(last),
+    );
+  }
+
+  Widget _card() {
+    final matter = _onCard;
+    return ServerCard(
+      bird,
+      _said(),
+      state: _state,
+      books: watch.books != 0,
+      since: matter == null ? null : _since(matter),
+      share: _updating ? updates.update?.change?.share : null,
+      act: matter == null
+          ? _again
+          : watch.busy
+          ? null
+          : () => _act(matter),
+      putOff: matter == null || watch.busy ? null : () => _putOff(matter),
+    );
+  }
+
+  Widget _matter(ServerMatter matter, {bool aside = false}) {
+    final said = matterSaid(context.words, matter, watch.partsLeft);
+    final free = !watch.busy && !_updating;
+    return SettingsGroup(key: ValueKey(matter.id), [
+      SettingsLine(
+        said.title,
+        detail: [?said.note, ?_since(matter)].join('\n'),
+        leading: LiveTile(matterPlace(matter)),
+      ),
+      ListSteps([
+        if (said.action case final words?)
+          (words: words, run: free ? () => _act(matter) : null),
+        if (said.later case final words? when !aside)
+          (words: words, run: free ? () => _putOff(matter) : null),
+      ]),
+    ]);
+  }
+
+  List<Widget> _setAside() {
+    final w = context.words, aside = watch.setAside;
+    if (aside.isEmpty) return const [];
+    return [
+      Semantics(
+        expanded: _reviewing,
+        child: SettingsGroup([
+          SettingsLine(
+            aside.length == 1
+                ? w.careSetAsideOne
+                : w.careSetAsideMany('${aside.length}'),
+            leading: const LiveTile(ServerPlace.aside),
+            trailing: ListArrow(turns: _reviewing ? 3 : 1),
+            open: () => setState(() => _reviewing = !_reviewing),
+          ),
+        ]),
+      ),
+      if (_reviewing)
+        for (final alert in aside) _matter(AlertMatter(alert), aside: true),
+    ];
+  }
+
+  Widget _line(
+    ServerPlace look,
+    OwnerPlace place, {
+    String? value,
+    int badge = 0,
+    TileMark mark = TileMark.none,
+    VoidCallback? open,
+  }) => SettingsLine(
+    place.title(context.words, phone: true),
+    value: value,
+    badge: badge,
+    leading: LiveTile(look, clock: bird, mark: mark),
+    open: open ?? () => widget.open(place),
+  );
+
+  String? _counted(
+    int? count,
+    String Function(int count, String shown) words,
+  ) => count == null
+      ? null
+      : words(count, MaterialLocalizations.of(context).formatDecimal(count));
+
+  String? _people() {
+    final w = context.words;
+    final people = _counted(watch.people, w.serverPeopleCount);
+    if (people == null || watch.invited == 0) return people;
+    return '$people, ${_counted(watch.invited, w.serverInvited)}';
+  }
+
+  String? _backups() {
+    final w = context.words, nights = watch.nights;
+    if (watch.backingUp) return w.backupsRunning;
+    if (watch.backupFailed && nights != null) return w.serverBackupUnfinished;
+    if (nights?.lastNight ?? false) return w.serverLastNight;
+    if (dateAt(context, watch.lastBackup) case final last?) return last;
+    if (nights?.nextTonight ?? false) return w.serverFirstTonight;
+    return watch.knowsBackups ? w.serverNoneYet : null;
+  }
+
+  List<Widget> _places() {
+    final w = context.words;
+    final trouble = watch.backupTrouble;
+    return [
+      SettingsGroup([
+        _line(
+          ServerPlace.people,
+          OwnerPlace.readers,
+          value: _people(),
+          badge: watch.messages ?? 0,
+          mark: watch.invited > 0 ? TileMark.egg : TileMark.none,
+        ),
+        _line(
+          ServerPlace.libraries,
+          OwnerPlace.libraries,
+          value: watch.books == 0
+              ? w.serverNoBooks
+              : _counted(watch.books, w.adminLibraryBooks),
+        ),
+        if (_music)
+          _line(
+            ServerPlace.music,
+            OwnerPlace.music,
+            value: watch.musicFolders == 0
+                ? w.serverNoneYet
+                : _counted(watch.musicFolders, w.serverMusicFolders),
+          ),
+        _line(
+          ServerPlace.plugins,
+          OwnerPlace.plugins,
+          value: watch.plugins == 0
+              ? w.serverNoneYet
+              : _counted(watch.plugins, (_, shown) => shown),
+        ),
+      ]),
+      SettingsGroup([
+        _line(
+          ServerPlace.backups,
+          OwnerPlace.backups,
+          value: _backups(),
+          badge: trouble ? 1 : 0,
+          mark: trouble
+              ? TileMark.missed
+              : watch.lastBackup == null
+              ? TileMark.none
+              : TileMark.kept,
+          open: () => BackupsPage.open(context, api),
+        ),
+        ServerUpdateRow(
+          updates.update,
+          () => widget.open(OwnerPlace.updates),
+          clock: bird,
+        ),
+        _line(
+          ServerPlace.problems,
+          OwnerPlace.problems,
+          value: watch.openProblems == 0
+              ? w.serverNoProblems
+              : _counted(watch.openProblems, (_, shown) => shown),
+        ),
+      ]),
+      SettingsGroup([
+        ServerNameRow(api),
+        if (_address) _line(ServerPlace.address, OwnerPlace.address),
+        _line(ServerPlace.advanced, OwnerPlace.advanced),
+      ]),
+    ];
   }
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      ServerStatus(api, widget.overview, open: open, setUp: widget.setUp),
-      PhoneGroup([
-        for (final place in OwnerPlace.server)
-          if (place == OwnerPlace.backups)
-            PlaceRow(place, (_) => BackupsPage.open(context, api))
-          else if (place != OwnerPlace.advanced &&
-              (place != OwnerPlace.music || music))
-            PlaceRow(place, open),
-        ServerUpdateRow(
-          api,
-          leading: const PreferenceIcon('updates', Icons.refresh),
-        ),
-        ServerNameRow(api),
-      ], indent: 62),
-      PhoneGroup([PlaceRow(OwnerPlace.advanced, open)], indent: 62),
+      _card(),
+      for (final matter in watch.matters.skip(_headed ? 1 : 0)) _matter(matter),
+      ..._setAside(),
+      ?widget.offer,
+      ..._places(),
     ],
   );
 }
@@ -81,62 +434,4 @@ class PlaceRow extends StatelessWidget {
     leading: PreferenceIcon(place.name, place.icon),
     onTap: () => open(place),
   );
-}
-
-class ServerNameRow extends StatefulWidget {
-  const ServerNameRow(this.api, {super.key});
-  final Api api;
-  @override
-  State<ServerNameRow> createState() => _ServerNameRowState();
-}
-
-class _ServerNameRowState extends State<ServerNameRow>
-    with KeepsFresh<ServerNameRow> {
-  String? name;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
-  }
-
-  @override
-  Future<void> look() => _load();
-
-  Future<void> _load() async {
-    try {
-      final settings = await widget.api.get(Operation.adminSettings);
-      if (mounted) setState(() => name = settings['name'] as String? ?? '');
-    } on Object catch (_) {}
-  }
-
-  Future<void> _rename() async {
-    final w = context.words;
-    final input = await ownerForm(context, w.clientServerName, [
-      OwnerField('name', w.adminName, value: name ?? ''),
-    ]);
-    if (input == null || input['name'] == name || !mounted) return;
-    try {
-      final saved = await widget.api.get(
-        Operation.updateAdminSettings,
-        body: {'name': input['name']},
-      );
-      if (mounted) {
-        setState(() => name = saved['name'] as String? ?? input['name']);
-      }
-    } on Object catch (error) {
-      if (mounted) toast(context, humanError(error));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final w = context.words;
-    return PhoneRow(
-      w.clientServerName,
-      leading: const PreferenceIcon('server', Icons.dns_outlined),
-      value: name == '' ? w.serverNameMissing : name,
-      onTap: name == null ? null : _rename,
-    );
-  }
 }

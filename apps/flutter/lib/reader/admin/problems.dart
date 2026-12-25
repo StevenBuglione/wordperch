@@ -9,6 +9,7 @@ import '../settings/heading.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
+import 'open_troubles.dart';
 import 'problem_page.dart';
 
 class OwnerProblems extends StatefulWidget {
@@ -85,6 +86,7 @@ class _OwnerProblemsState extends State<OwnerProblems> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (displayOf(context).mobile) OpenTroubles(widget.api),
           if (found.paused)
             PhoneGroup([
               PhoneRow(w.diagnosticsPaused, subtitle: w.diagnosticsPausedNote),

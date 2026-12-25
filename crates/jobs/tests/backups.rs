@@ -6,7 +6,9 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
 
 use rusqlite::Connection;
-use wordperch_jobs::backup::{self, Clock, Ended, Origin, Plan, Saved, destination, due, list, remove, surplus};
+use wordperch_jobs::backup::{
+    self, Clock, Ended, Origin, Plan, Saved, destination, due, list, missed_nights, next_due, remove, surplus,
+};
 use wordperch_jobs_api::backup::restore_advice;
 use wordperch_store::snapshot::{self, MANIFEST_FILE};
 use wordperch_store::{DATABASE_FILE, Store, migrate};
@@ -14,6 +16,7 @@ use wordperch_store::{DATABASE_FILE, Store, migrate};
 const HOUR: i64 = 3_600;
 const DAY: i64 = 24 * HOUR;
 const NOW: i64 = 1_797_538_503;
+const MIDNIGHT: i64 = 1_797_811_200;
 
 fn saved(origin: Origin, at: i64) -> Saved {
     let path = destination(Path::new("/nowhere"), at, origin);
@@ -263,4 +266,56 @@ fn the_backup_being_restored_is_not_tidied_away() {
     backup::run(&store, plan, &mut |_, _| true).unwrap();
     let names: Vec<String> = list(&directory).into_iter().map(|b| b.name).collect();
     assert_eq!(names[1..], [old[0].clone(), old[1].clone(), old[3].clone()]);
+}
+
+fn night(day: i64, hour: i64) -> i64 {
+    MIDNIGHT + day * DAY + hour * HOUR
+}
+
+fn waits(saved: &[Saved], now: i64, up: i64, offset: &dyn Fn(i64) -> i64) -> i64 {
+    let hour = (now + offset(now)).rem_euclid(DAY) / HOUR;
+    next_due(saved, Clock { now, hour, up }, offset)
+}
+
+#[test]
+fn the_next_backup_is_the_moment_the_server_would_start_it() {
+    let utc = |_| 0;
+    let last = [saved(Origin::Nightly, night(0, 2))];
+    assert_eq!(waits(&last, night(0, 12), DAY, &utc), night(1, 2));
+    assert_eq!(
+        waits(&last, night(2, 12), DAY, &utc),
+        night(2, 12),
+        "an overdue one starts now"
+    );
+    let evening = [saved(Origin::Manual, night(0, 23))];
+    assert_eq!(
+        waits(&evening, night(1, 1), DAY, &utc),
+        night(2, 2),
+        "the night after a backup made by hand is skipped"
+    );
+    assert_eq!(
+        waits(&[], night(0, 12), 0, &utc),
+        night(0, 13),
+        "the first after an hour"
+    );
+    let madrid = |_| 2 * HOUR;
+    let there = [saved(Origin::Nightly, night(1, 0))];
+    assert_eq!(waits(&there, night(1, 12), DAY, &madrid), night(2, 0));
+}
+
+#[test]
+fn a_night_is_missed_once_it_ended_without_a_backup() {
+    let utc = |_| 0;
+    assert_eq!(missed_nights(night(0, 2), night(1, 5), &utc), 0, "the night isn't over");
+    assert_eq!(missed_nights(night(0, 2), night(1, 6), &utc), 1);
+    assert_eq!(missed_nights(night(0, 2), night(4, 12), &utc), 4);
+    assert_eq!(
+        missed_nights(night(0, 14), night(1, 12), &utc),
+        0,
+        "one made in the afternoon is recent enough"
+    );
+    let auckland = |_| 13 * HOUR;
+    assert_eq!(missed_nights(night(0, 13), night(1, 16), &auckland), 0);
+    assert_eq!(missed_nights(night(0, 13), night(1, 17), &auckland), 1);
+    assert_eq!(missed_nights(0, night(0, 12), &utc), 365, "it counts no further back");
 }

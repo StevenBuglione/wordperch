@@ -66,7 +66,14 @@ pub fn bucket(method: &str, path: &str) -> Option<&'static str> {
             | "/api/v2/auth/passkeys/authenticate"
             | "/api/v2/auth/passkeys/clear",
         ) => Some("reader-sign-in"),
-        ("POST", p) if p == "/api/v2/pairings" || p.starts_with("/api/v2/pairings/") => Some("display-pairing"),
+        ("POST", p)
+            if p == "/api/v2/pairings"
+                || p.starts_with("/api/v2/pairings/")
+                || p.starts_with("/api/v2/agent-requests")
+                || p.starts_with("/api/v2/admin/agent-requests/") =>
+        {
+            Some("display-pairing")
+        }
         ("GET" | "POST", p)
             if [
                 "/api/v2/intelligence/operations/",

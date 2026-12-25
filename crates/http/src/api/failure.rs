@@ -80,6 +80,7 @@ fn refusals(code: &str) -> Option<u16> {
         | "admin_proof_rejected"
         | "account_password_needed"
         | "loan_age_limit"
+        | "agent_request_refused"
         | "lending_off"
         | "agent_changes_off"
         | "passage_not_read"
@@ -100,6 +101,7 @@ fn missing(code: &str) -> Option<u16> {
         | "image_not_found"
         | "page_not_found"
         | "display_pairing_invalid"
+        | "agent_request_invalid"
         | "display_not_found"
         | "device_not_found"
         | "checkpoint_recovery_missing"
@@ -172,6 +174,7 @@ fn conflicts(code: &str) -> Option<u16> {
         | "device_notifications_off"
         | "invitation_limit"
         | "display_pairing_pending"
+        | "agent_request_pending"
         | "operation_reused"
         | "card_review_changed"
         | "intelligence_conflict"
@@ -400,6 +403,7 @@ fn refused_requests(code: &str) -> Option<u16> {
         | "invalid_automation"
         | "invalid_agent_token"
         | "invalid_api_key"
+        | "invalid_agent_request"
         | "invalid_loan"
         | "invalid_passage" => 422,
         "display_client_incompatible" => 426,
@@ -410,6 +414,7 @@ fn refused_requests(code: &str) -> Option<u16> {
 fn unavailable(code: &str) -> Option<u16> {
     Some(match code {
         "display_pairing_limit"
+        | "agent_request_limit"
         | "diagnostics_unavailable"
         | "local_provider_busy"
         | "too_many_bookmarks"

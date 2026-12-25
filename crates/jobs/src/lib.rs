@@ -30,6 +30,14 @@ pub fn waiting(db: &Connection, share: Share<'_>) -> rusqlite::Result<bool> {
         .is_some())
 }
 
+pub fn under_way(db: &Connection) -> rusqlite::Result<bool> {
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM server_job WHERE state IN ('queued','running'))",
+        [],
+        |row| row.get(0),
+    )
+}
+
 pub fn queued(db: &Connection) -> rusqlite::Result<u32> {
     db.query_row("SELECT count(*) FROM server_job WHERE state='queued'", [], |row| {
         row.get(0)

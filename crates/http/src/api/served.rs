@@ -144,6 +144,8 @@ pub(super) mod tests {
                 shelf: crate::api::marketplace::tests::shelf::repository(),
             },
             shared: state.join("music-files"),
+            address: None,
+            updates: Some(state.join("updates")).filter(|folder| folder.exists()),
             upkeep: crate::api::Upkeep::default(),
             development_mode: false,
         };

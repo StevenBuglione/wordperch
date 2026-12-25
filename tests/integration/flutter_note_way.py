@@ -12,7 +12,7 @@ import sqlite3
 import time
 from uuid import uuid4
 
-from playwright.sync_api import expect, sync_playwright
+from browser import expect, sync_playwright
 from flutter_notes_tab import until
 from flutter_reader import button, click, focus_field, open_reader, reading_server
 

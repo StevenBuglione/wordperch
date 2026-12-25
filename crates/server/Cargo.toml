@@ -15,7 +15,13 @@ workspace = true
 
 [dependencies]
 wordperch-harness-api = { path = "../harness-api" }
+wordperch-address = { path = "../address" }
+wordperch-updates = { path = "../updates" }
+wordperch-address-api = { path = "../address-api" }
 wordperch-folders = { path = "../folders" }
+wordperch-folders-api = { path = "../folders-api" }
+wordperch-library-api = { path = "../library-api" }
+serde.workspace = true
 rustls.workspace = true
 anyhow.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
@@ -36,6 +42,8 @@ wordperch-core = { path = "../core" }
 wordperch-http = { path = "../http" }
 wordperch-backup-storage = { path = "../backup-storage" }
 wordperch-jobs = { path = "../jobs" }
+wordperch-jobs-api = { path = "../jobs-api" }
+wordperch-manager-api = { path = "../manager-api" }
 wordperch-intelligence = { path = "../intelligence" }
 wordperch-intelligence-api = { path = "../intelligence-api" }
 wordperch-net = { path = "../net" }
@@ -69,6 +77,7 @@ rusqlite.workspace = true
 sha2 = "0.11"
 tempfile = "3"
 wordperch-content = { path = "../content" }
+wordperch-manager = { path = "../manager" }
 wordperch-permissions-api = { path = "../permissions-api" }
 wordperch-plugins-api = { path = "../plugins-api" }
 wordperch-voice-api = { path = "../voice-api", features = ["contract"] }

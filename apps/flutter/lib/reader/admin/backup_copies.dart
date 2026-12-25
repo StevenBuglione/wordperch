@@ -5,8 +5,8 @@ import '../../domain/marketplace.dart';
 import '../../domain/server_backups.dart';
 import '../i18n/language.dart';
 import '../market/part.dart';
-import '../settings/phone_rows.dart';
-import 'agent_program_row.dart';
+import '../server/live_tile.dart';
+import '../server/settings_list.dart';
 import 'backup_details.dart';
 import 'common.dart';
 import 'copy_storage.dart';
@@ -137,14 +137,13 @@ class BackupCopiesGroup extends StatelessWidget {
 
   List<Widget> _state(BuildContext context, BackupStorage storage) {
     final w = context.words;
-    final bad = ProgramTones(context).bad;
     final last = storage.lastMade;
     final need = found.storagePlugin;
     return [
       if (need != null)
-        PhoneRow(
+        SettingsLine(
           partState(w, need),
-          subtitle: [
+          detail: [
             w.copiesPluginNote,
             if (need.off)
               w.copiesPluginTurnOn
@@ -153,37 +152,51 @@ class BackupCopiesGroup extends StatelessWidget {
             else
               w.copiesPluginOpen,
           ].join(' '),
-          tint: need.off || need.missing ? null : bad,
-          onTap: busy ? null : () => _ready(context),
+          leading: LiveTile(
+            need.off || need.missing
+                ? ServerPlace.plugins
+                : ServerPlace.problems,
+          ),
+          open: busy ? null : () => _ready(context),
         ),
       if (storage.unconfirmed && need == null)
-        PhoneRow(
+        SettingsLine(
           storage.on ? w.copiesRenewing : w.copiesUnfinished,
-          subtitle: storage.on ? w.copiesRenewingNote : w.copiesUnfinishedNote,
-          tint: Tones.of(context).accent,
-          onTap: busy ? null : () => _confirm(context, null),
+          detail: storage.on ? w.copiesRenewingNote : w.copiesUnfinishedNote,
+          leading: const LiveTile(ServerPlace.setup),
+          open: busy ? null : () => _confirm(context, null),
+        ),
+      if (storage.sending case final sending?)
+        ProgressRow(
+          w.copiesSending,
+          sending.share,
+          leading: const LiveTile(ServerPlace.storage),
+        )
+      else if (storage.trouble case final trouble? when need == null)
+        SettingsLine(
+          w.copiesFailed,
+          detail: w.copiesFailedNote(copyAdvice(w, trouble)),
+          leading: const LiveTile(ServerPlace.problems),
         ),
       if (storage.on &&
           (last != null || storage.sending == null && need == null))
-        PhoneRow(
+        SettingsLine(
           last == null ? w.copiesNone : w.copiesLast,
           value: last == null ? null : dateAt(context, last),
-          subtitle: last == null ? w.copiesNoneNote : null,
-        ),
-      if (storage.sending case final sending?)
-        ProgressRow(w.copiesSending, sending.share)
-      else if (storage.trouble case final trouble? when need == null)
-        PhoneRow(
-          w.copiesFailed,
-          tint: bad,
-          subtitle: w.copiesFailedNote(copyAdvice(w, trouble)),
+          detail: last == null ? w.copiesNoneNote : null,
+          leading: const LiveTile(ServerPlace.aside),
         ),
       if (storage.lostOne(DateTime.now()))
-        PhoneRow(w.copiesGone, tint: bad, subtitle: w.copiesGoneNote),
-      PhoneRow(
+        SettingsLine(
+          w.copiesGone,
+          detail: w.copiesGoneNote,
+          leading: const LiveTile(ServerPlace.problems),
+        ),
+      SettingsLine(
         w.copiesStorage,
         value: storage.bucket,
-        onTap: busy ? null : () => _details(context, storage),
+        leading: const LiveTile(ServerPlace.storage),
+        open: busy ? null : () => _details(context, storage),
       ),
     ];
   }
@@ -192,22 +205,28 @@ class BackupCopiesGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     final storage = found.storage;
-    return PhoneGroup(
+    return SettingsGroup(
       [
         if (storage == null) ...[
           if (found.storageLost)
-            PhoneRow(
+            SettingsLine(
               w.copiesLost,
-              subtitle: w.copiesLostNote,
-              tint: ProgramTones(context).warn,
+              detail: w.copiesLostNote,
+              leading: const LiveTile(ServerPlace.problems),
             ),
-          PhoneRow(
+          SettingsLine(
             found.storageLost ? w.copiesLostSetUp : w.copiesSetUp,
-            onTap: busy ? null : () => _enter(context, null),
+            value: found.storageLost ? null : w.marketOff,
+            leading: const LiveTile(ServerPlace.storage),
+            open: busy ? null : () => _enter(context, null),
           ),
         ] else
           ..._state(context, storage),
-        PhoneRow(w.copiesRestore, onTap: busy ? null : () => _restore(context)),
+        SettingsLine(
+          w.copiesRestore,
+          leading: const LiveTile(ServerPlace.restore),
+          open: busy ? null : () => _restore(context),
+        ),
       ],
       title: w.copiesTitle,
       footer: storage == null ? w.copiesIntro : w.copiesNote,

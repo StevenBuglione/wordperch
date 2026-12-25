@@ -355,7 +355,10 @@ fn filled(buffer: &[u8], count: usize) -> io::Result<&[u8]> {
     })
 }
 
-fn publish<T>(destination: &Path, action: impl FnOnce(&Path) -> Result<T, SnapshotError>) -> Result<T, SnapshotError> {
+pub(crate) fn publish<T>(
+    destination: &Path,
+    action: impl FnOnce(&Path) -> Result<T, SnapshotError>,
+) -> Result<T, SnapshotError> {
     let destination = if destination.as_os_str().is_empty() {
         Path::new(".")
     } else {

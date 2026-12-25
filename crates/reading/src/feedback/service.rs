@@ -10,6 +10,11 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
+    fn unread(db: &Connection) -> rusqlite::Result<i64> {
+        super::unread(db)
+    }
+
+    #[inline]
     fn mark(db: &Connection, id: &str, state: &str, now: i64) -> Result<()> {
         super::mark(db, id, state, now)
     }

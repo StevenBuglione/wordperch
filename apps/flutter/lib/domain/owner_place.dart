@@ -19,7 +19,9 @@ enum OwnerPlace {
   advanced('advanced'),
   automations('automations'),
   customPlugins('custom-plugins'),
-  music('music');
+  music('music'),
+  address('address'),
+  updates('updates');
 
   const OwnerPlace(this.path);
   final String path;
@@ -42,7 +44,9 @@ enum OwnerPlace {
     libraries,
     music,
     plugins,
+    address,
     backups,
+    updates,
     problems,
     advanced,
   ];
@@ -121,6 +125,7 @@ enum AdminTask {
     'decideDifferentWorks',
     'reverseWorkDecision',
   }),
+  lookUpAuthors(OwnerPlace.libraries, {'adminSources', 'adminSourceSwitch'}),
   lending(OwnerPlace.libraries, {'adminSettings', 'updateAdminSettings'}),
   runPlugins(OwnerPlace.plugins, {
     'getAdminPluginFolders',
@@ -162,6 +167,7 @@ enum AdminTask {
     'restoreServerBackup',
     'deleteServerBackup',
   }),
+  secureAddress(OwnerPlace.address, {'serverAddress', 'chooseServerAddress'}),
   problems(OwnerPlace.problems, {
     'serverDiagnostics',
     'deleteServerDiagnostics',
@@ -181,8 +187,17 @@ enum AdminTask {
     'findBackupCopies',
     'restoreBackupCopy',
   }),
-  serverVersion(OwnerPlace.overview, {'serverUpdate'}),
-  alerts(OwnerPlace.overview, {'serverAlerts', 'snoozeServerAlert'}),
+  updateServer(OwnerPlace.updates, {
+    'serverUpdate',
+    'startServerUpdate',
+    'goBackServer',
+    'chooseAutomaticUpdates',
+  }),
+  alerts(OwnerPlace.overview, {
+    'serverGlance',
+    'serverAlerts',
+    'snoozeServerAlert',
+  }),
   rename(OwnerPlace.overview, {'adminSettings', 'updateAdminSettings'}),
   finishSetup(OwnerPlace.overview, {'setupProgress', 'changeSetup'}),
   companySignIn(OwnerPlace.identity, {
@@ -195,6 +210,9 @@ enum AdminTask {
     'adminApiKeysList',
     'adminApiKeyCreate',
     'adminApiKeyRevoke',
+    'reviewAgentAccess',
+    'approveAgentAccess',
+    'refuseAgentAccess',
   }),
   aiPrograms(OwnerPlace.intelligence, {
     'adminAgentRuntime',

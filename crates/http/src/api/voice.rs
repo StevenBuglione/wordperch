@@ -193,7 +193,9 @@ async fn live<S: Services>(api: &Arc<Api<S>>, mut call: Call) -> Response {
     let api = Arc::clone(api);
     socket::limited(upgrade).on_upgrade(move |ws| {
         socket::run(ws, socket::Timing::default(), move |mut socket| async move {
+            let talking = (connection.trusted && connection.refused.is_none()).then(|| api.activity.talk());
             session(&api, connection, &mut socket).await;
+            drop(talking);
         })
     })
 }

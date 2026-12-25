@@ -366,10 +366,12 @@ pub struct Passage {
 }
 
 pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<CatchUp>();
     registry.include::<Home>();
     registry.include::<HomeBook>();
     registry.include::<HomeHighlight>();
     registry.include::<HomeNote>();
     registry.include::<HomeReturning>();
     registry.include::<HomeShelf>();
+    registry.include::<Passage>();
 }

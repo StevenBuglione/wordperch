@@ -33,6 +33,7 @@ pub(super) const fn readable(route: &Route) -> bool {
         | Route::Setup(_)
         | Route::Devices(_)
         | Route::Keys(_)
+        | Route::AgentAccess(_)
         | Route::SignIn(_)
         | Route::SignedIn(_)
         | Route::AdminAccess(_)

@@ -23,6 +23,19 @@ pub fn sealed_columns() -> impl Iterator<Item = (&'static str, &'static str)> {
     SEALED.iter().map(|(table, column, _)| (*table, *column))
 }
 
+const LOCK: i64 = 5;
+
+pub fn locks_used(db: &Connection) -> Result<Vec<Vec<u8>>, StoreError> {
+    let found = db
+        .prepare(
+            "SELECT DISTINCT substr(wrapped_key,1,?1) FROM reader_vault_key
+             UNION SELECT substr(ciphertext,1,?1) FROM server_secret",
+        )?
+        .query_map([LOCK], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    Ok(found)
+}
+
 pub fn holds_sealed_data(db: &Connection) -> Result<bool, StoreError> {
     for (table, _, filled) in SEALED {
         let found = db.query_row(
