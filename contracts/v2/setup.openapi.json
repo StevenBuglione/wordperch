@@ -5951,6 +5951,32 @@
         }
       }
     },
+    "/api/v2/display/me/music/{source}/destinations": {
+      "parameters": [
+        {
+          "name": "source",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      ],
+      "get": {
+        "operationId": "displayMusicDestinations",
+        "description": "Where a controlled player can play, and which place the reader chose. Choosing one is left to their phone.",
+        "responses": {
+          "200": {
+            "description": "The places it can play",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MusicDestinations"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/me/books/{book}/music": {
       "parameters": [
         {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
@@ -11226,7 +11252,8 @@
           "429": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayMusicDestinations"
       },
       "put": {
         "operationId": "chooseMeMusicDestination",

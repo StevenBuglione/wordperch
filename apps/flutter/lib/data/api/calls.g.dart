@@ -1351,6 +1351,11 @@ final class ApiCalls {
     return _decode(() => MusicPlaying.fromJson(_json(reply) as Json));
   }
 
+  Future<MusicDestinations> displayMusicDestinations({required String source, String? reader}) async {
+    final reply = await api.call(Operation.displayMusicDestinations, path: {'source': source}, reader: reader);
+    return _decode(() => MusicDestinations.fromJson(_json(reply) as Json));
+  }
+
   Future<BookMusic> displayBookMusic({required String book, String? edition, String? reader}) async {
     final reply = await api.call(Operation.displayBookMusic, path: {'book': book}, query: {'edition': ?edition}, reader: reader);
     return _decode(() => BookMusic.fromJson(_json(reply) as Json));
@@ -3127,6 +3132,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayMusicItem, 200) => MusicItem.fromJson(json as Json),
     (Operation.displayMusicPlayer, 200) => MusicPlaying.fromJson(json as Json),
     (Operation.displayCommandMusicPlayer, 200) => MusicPlaying.fromJson(json as Json),
+    (Operation.displayMusicDestinations, 200) => MusicDestinations.fromJson(json as Json),
     (Operation.displayBookMusic, 200) => BookMusic.fromJson(json as Json),
     (Operation.displaySetBookMusic, 200) => BookMusic.fromJson(json as Json),
     (Operation.displayFollowBookMusic, 200) => MusicFollowed.fromJson(json as Json),
