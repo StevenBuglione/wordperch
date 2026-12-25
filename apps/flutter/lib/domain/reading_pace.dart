@@ -1,8 +1,10 @@
 typedef ChapterTime = ({int? chapter, int? book});
 
 class ReadingPace {
-  const ReadingPace([this.wpm = 250]);
+  const ReadingPace([this.wpm = 250]) : _voice = false;
+  const ReadingPace.voice(this.wpm) : _voice = true;
   final int wpm;
+  final bool _voice;
   static const choices = [150, 200, 250, 300, 350, 400, 500];
   factory ReadingPace.from(String? value) {
     final n = int.tryParse(value ?? '');
@@ -11,7 +13,8 @@ class ReadingPace {
   int? minutes(int? words, int? fallback, {double fraction = 0}) {
     final count = words != null && words > 0 ? words : (fallback ?? 0) * 250;
     if (count <= 0) return null;
-    final time = (count / wpm * (1 - fraction.clamp(0, 1))).ceil();
+    final exact = count / wpm * (1 - fraction.clamp(0, 1));
+    final time = _voice ? exact.round() : exact.ceil();
     return time < 1 ? 1 : time;
   }
 

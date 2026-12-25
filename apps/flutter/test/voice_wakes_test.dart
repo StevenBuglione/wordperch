@@ -76,7 +76,11 @@ void main() {
     expect(find.text(ready), findsNothing);
     expect(find.text('Paused'), findsOneWidget);
     expect(sofa.controls.playing, isFalse);
-    expect(voice.calls.last, 'stop');
+    expect(
+      voice.calls.lastIndexOf('stop'),
+      greaterThan(voice.calls.lastIndexOf('speak')),
+    );
+    expect(voice.prepared.last, voice.said.last);
   });
 
   sofa('a voice that never comes says so', (sofa, _, music) async {

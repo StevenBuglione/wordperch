@@ -31,7 +31,7 @@ class Poster extends StatelessWidget {
   );
 
   Widget _picture(BuildContext context) => ValueListenableBuilder(
-    valueListenable: CoverFaces.of(session).watch(book),
+    valueListenable: CoverFaces.of(session).watchShape(book),
     builder: (context, face, _) {
       final plain = PlainCover(
         coverTitle(book.title),
@@ -89,6 +89,7 @@ class WholeCover extends StatelessWidget {
             width: size.width,
             height: size.height,
             fit: BoxFit.fill,
+            pending: const SizedBox.expand(),
             fallback: fallback,
           ),
         ),

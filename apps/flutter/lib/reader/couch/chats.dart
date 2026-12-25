@@ -45,7 +45,7 @@ class CouchChatsState extends State<CouchChats> {
   GlobalKey<CouchTalkState> _talk = GlobalKey();
   late AskController _chat;
   StreamSubscription<Json>? _events;
-  Timer? _settle, _refresh;
+  Timer? _settle, _refresh, _connecting;
   List<Json>? _history;
   String? _error, _open;
   bool _chosen = false, _knowsAccount = false, _account = true;
@@ -66,8 +66,7 @@ class CouchChatsState extends State<CouchChats> {
     super.didUpdateWidget(oldWidget);
     if (widget.active && !oldWidget.active) {
       unawaited(_load());
-      final chat = _chat;
-      unawaited(chat.refreshModels().whenComplete(() => _checkAccount(chat)));
+      _askAccount(_chat);
     }
   }
 
@@ -76,6 +75,7 @@ class CouchChatsState extends State<CouchChats> {
     unawaited(_events?.cancel());
     _settle?.cancel();
     _refresh?.cancel();
+    _connecting?.cancel();
     _chat
       ..removeListener(_said)
       ..dispose();
@@ -89,12 +89,19 @@ class CouchChatsState extends State<CouchChats> {
   AskController _start() {
     final chat = AskController(_remote, feed: widget.session.activity)
       ..addListener(_said);
-    unawaited(chat.refreshModels().whenComplete(() => _checkAccount(chat)));
+    _askAccount(chat);
     return chat;
   }
 
+  void _askAccount(AskController chat) =>
+      unawaited(chat.refreshModels().whenComplete(() => _checkAccount(chat)));
+
   void _checkAccount(AskController chat) {
     if (!mounted || chat != _chat) return;
+    _connecting?.cancel();
+    if (!chat.canAsk && widget.active) {
+      _connecting = Timer(_again, () => _askAccount(chat));
+    }
     if (_knowsAccount && _account == chat.canAsk) return;
     setState(() {
       _knowsAccount = true;
@@ -116,7 +123,7 @@ class CouchChatsState extends State<CouchChats> {
     _soon();
   }
 
-  static const _unanswered = Duration(seconds: 5);
+  static const _again = Duration(seconds: 5);
 
   bool _writes(ChatSummary chat) =>
       chat.id == _open && _chat.thread?['id'] == chat.id
@@ -139,7 +146,7 @@ class CouchChatsState extends State<CouchChats> {
       });
       final newest = _groups.values.firstOrNull?.firstOrNull;
       if (!_chosen && newest != null) _show(newest.id);
-      if (rows.any((row) => row['liveTask'] != null)) _soon(_unanswered);
+      if (rows.any((row) => row['liveTask'] != null)) _soon(_again);
     } on Object catch (e) {
       if (mounted) setState(() => _error = humanError(e));
     }

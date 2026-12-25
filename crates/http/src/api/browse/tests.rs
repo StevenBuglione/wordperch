@@ -1,3 +1,4 @@
+mod collecting;
 mod covers;
 mod facts;
 mod filing;

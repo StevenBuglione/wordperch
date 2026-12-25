@@ -1213,8 +1213,21 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   }
 
   Future<void> _tvContents(ReadingSession r) async {
-    final place = await showTvContents(context, r, places);
-    if (place != null && mounted) await load(place.$1, place.$2);
+    final session = widget.session, book = widget.book;
+    final place = await showTvContents(
+      context,
+      r,
+      places,
+      reviewed: _canAsk ? (number) => hasReview(session, book, number) : null,
+    );
+    if (place == null || !mounted) return carryOn();
+    if (place.review case final number?) {
+      await lookBack(context, session, book, r, number);
+      return carryOn();
+    }
+    await load(place.section, place.offset);
+    if (place.way == ReadingWay.listen) return tvControls?.startListening();
+    if (place.way case final way?) return tvControls?.setMode(way);
     carryOn();
   }
 
