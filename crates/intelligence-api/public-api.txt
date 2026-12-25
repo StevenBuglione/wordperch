@@ -273,7 +273,7 @@ rules::numbers::impl < 'a >Numbers < 'a >::fn holding (& self , href : & str , s
 rules::numbers::impl < 'a >Numbers < 'a >::fn newest (& self , limit : & Scope) -> Option < i32 >
 rules::numbers::impl < 'a >Numbers < 'a >::fn of (contents : Option < & 'a Contents >) -> Self
 rules::numbers::impl < 'a >Numbers < 'a >::fn put (& self , spot : & mut Spot)
-rules::numbers::impl < 'a >Numbers < 'a >::fn read (& self , numbered : & Scope) -> Vec < Chapter >
+rules::numbers::impl < 'a >Numbers < 'a >::fn read (& self , numbered : & Scope , place : Option < (& str , i32) >) -> Vec < Chapter >
 rules::numbers::impl < 'a >Numbers < 'a >::fn scope (& self , limit : & Scope , place : Option < (& str , i32) >) -> Scope
 rules::page_talk::fn answers_about_writing (asked : & str , question : & str , said : & str) -> bool
 rules::page_talk::fn asks_to_write (said : & str) -> bool
