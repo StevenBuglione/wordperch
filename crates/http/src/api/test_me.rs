@@ -8,15 +8,17 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 use wordperch_core::reading::shared::is_uuid;
 use wordperch_intelligence_api::returning::{ReturningCalls as _, Seen};
-use wordperch_intelligence_api::rules::test_me::{Judged, Kept, Kind, Question, Round, round};
+use wordperch_intelligence_api::rules::numbers::Numbers;
+use wordperch_intelligence_api::rules::test_me::{Chapters, Judged, Kept, Kind, Question, Round, chapters, round};
 use wordperch_library_api::notes::Notes as _;
-use wordperch_store::{Error, Store};
+use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, token};
 use super::book::with_book_titled;
 use super::catalog::{Reader, reader};
 use super::filling::{self, Asking, Owned, stream};
+use super::prepare::contents;
 use super::support::{json, private};
 use crate::{Ports, Services};
 
@@ -64,6 +66,7 @@ impl From<State> for Verdict {
 
 struct Look {
     round: Round,
+    chapters: Chapters,
     seen: Seen,
     owned: Option<Owned>,
 }
@@ -92,28 +95,45 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     Ok(finish(Private::Before, result))
 }
 
-fn look<S: Services>(store: &Store, reader: &str, book: &str) -> wordperch_store::Result<Look> {
-    let (owned, seen) = store.read(|db| {
-        let Some(edition) = S::LibraryNotes::edition_for(db, reader, book)? else {
-            return Ok::<_, Error>((None, Seen::default()));
-        };
-        let owned = Owned {
-            reader: reader.to_owned(),
-            book: book.to_owned(),
-            edition,
-        };
-        let seen = S::AiReturning::seen::<Ports<S>>(db, owned.whose())?;
-        Ok((Some(owned), seen))
-    })?;
-    let edition = owned.as_ref().map_or("", |owned| owned.edition.as_str());
-    let place = seen.stopped.as_ref().map(|stopped| &stopped.place);
-    let place = place.map_or_else(String::new, |place| format!("{}\n{}", place.href, place.offset));
-    let kept = Kept {
-        told: seen.told.as_ref(),
-        ask: seen.ask.as_ref(),
+async fn look<S: Services>(api: &Arc<Api<S>>, reader: &str, book: &str) -> wordperch_store::Result<Look> {
+    let (reader, book) = (reader.to_owned(), book.to_owned());
+    let (owned, seen) = api
+        .db(move |store| {
+            store.read(|db| {
+                let Some(edition) = S::LibraryNotes::edition_for(db, &reader, &book)? else {
+                    return Ok::<_, Error>((None, Seen::default()));
+                };
+                let owned = Owned { reader, book, edition };
+                let seen = S::AiReturning::seen::<Ports<S>>(db, owned.whose())?;
+                Ok((Some(owned), seen))
+            })
+        })
+        .await?;
+    let contents = match &owned {
+        Some(owned) => contents::of_edition(api, &owned.edition).await,
+        None => None,
     };
-    let round = round(&seen.limit, kept, seen.asks, &format!("{edition}\n{place}"));
-    Ok(Look { round, seen, owned })
+    api.db(move |_| {
+        let numbers = Numbers::of(contents.as_deref());
+        let seen = seen.numbered(&numbers);
+        let kept = Kept {
+            told: seen.told.as_ref(),
+            ask: seen.ask.as_ref(),
+        };
+        let place = seen.stopped.as_ref().map(|stopped| &stopped.place);
+        let here = place.map(|place| (place.href.as_str(), place.offset));
+        let chapters = chapters(&seen.limit, kept, here, &numbers);
+        let edition = owned.as_ref().map_or("", |owned| owned.edition.as_str());
+        let place = here.map_or_else(String::new, |(href, offset)| format!("{href}\n{offset}"));
+        let round = round(&chapters, seen.asks, &format!("{edition}\n{place}"));
+        Ok(Look {
+            round,
+            chapters,
+            seen,
+            owned,
+        })
+    })
+    .await
 }
 
 async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Reader, Stop> {
@@ -124,7 +144,19 @@ async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool)
 async fn show<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
     with_book_titled(api, &reader, &book).await?;
-    let look = api.db(move |store| look::<S>(store, &reader.grant.id, &book)).await?;
+    let mut look = look(api, &reader.grant.id, &book).await?;
+    let judges = match &look.owned {
+        Some(owned) => filling::choice(api, owned, judging::TASK).await?.is_some(),
+        None => false,
+    };
+    for judged in look
+        .round
+        .questions
+        .iter_mut()
+        .filter_map(|question| question.judged.as_mut())
+    {
+        *judged &= judges;
+    }
     let mut reply = json(StatusCode::OK, &look.round);
     private(reply.headers_mut());
     Ok(reply)
@@ -139,7 +171,7 @@ async fn judge<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, di
     };
     let reader = signed_in(api, &call.parts, display).await?;
     let title = with_book_titled(api, &reader, &book).await?;
-    let look = api.db(move |store| look::<S>(store, &reader.grant.id, &book)).await?;
+    let look = look(api, &reader.grant.id, &book).await?;
     if look.round.round != answered.round {
         return Ok(stream(&Verdict::from(State::None), None));
     }
@@ -164,7 +196,15 @@ async fn judge<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, di
     let (send, rest) = oneshot::channel();
     let api = Arc::clone(api);
     tokio::spawn(async move {
-        let verdict = match Box::pin(judging::judged(&api, &owned, &look.seen, &asking, said)).await {
+        let verdict = match Box::pin(judging::judged(
+            &api,
+            &owned,
+            (&look.seen, &look.chapters),
+            &asking,
+            said,
+        ))
+        .await
+        {
             Ok(judged) => Verdict {
                 state: State::Ready,
                 judged: Some(judged),

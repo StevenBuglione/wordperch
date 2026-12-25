@@ -3,10 +3,16 @@ use std::collections::HashMap;
 use super::voice::spoken;
 use super::*;
 use crate::rules::ahead::Ahead;
+use crate::rules::numbers::Numbers;
+use crate::rules::numbers::tests::by_openings;
 use crate::rules::returning::until;
 use crate::rules::scope::ask_scope;
 use serde_json::json;
+use wordperch_content::contents::Contents;
 use wordperch_core::reading::units;
+
+#[path = "tests/chapters.rs"]
+mod by_contents;
 
 const FILLER: &str = "The rain went on and nobody in the valley could remember a longer autumn than that one. \
 The river rose a little every night, and in the morning the men walked down to look at the marks on the old post. \
@@ -53,6 +59,31 @@ fn read(sections: &[(String, String)], place: (&str, i32)) -> Scope {
     let scope = ask_scope(sections, &HashMap::new(), Some(place), &[]).unwrap();
     let last = scope.passages.len().checked_sub(1);
     until(&scope, last, place)
+}
+
+fn whole() -> Contents {
+    let sections: Vec<(String, String)> = (1..=5).map(|number| chapter(number, "")).collect();
+    by_openings(&sections)
+}
+
+fn here(limit: &Scope) -> Option<(&str, i32)> {
+    limit.passages.last().map(|last| (last.href.as_str(), last.end))
+}
+
+fn round(limit: &Scope, kept: Kept<'_>, judges: bool, whose: &str) -> Round {
+    let numbered = whole();
+    let numbers = Numbers::of(Some(&numbered));
+    super::round(&chapters(limit, kept, here(limit), &numbers), judges, whose)
+}
+
+fn judging(limit: &Scope, said: &str) -> Option<Judging> {
+    let numbered = whole();
+    let numbers = Numbers::of(Some(&numbered));
+    super::judging(
+        &chapters(limit, Kept::default(), here(limit), &numbers),
+        "The Lamps",
+        said,
+    )
 }
 
 fn lit(question: &Question) -> String {
@@ -337,7 +368,7 @@ fn a_kept_question_is_asked_instead_of_the_plain_one_and_its_points_stay_out() {
     assert_eq!(words.from, points[0].from[0]);
     let said = serde_json::to_string(&round).unwrap();
     assert!(points.iter().all(|point| !said.contains(&point.text)), "{said}");
-    assert_ne!(round.round, super::round(&limit, Kept::default(), true, "one").round);
+    assert_ne!(round.round, self::round(&limit, Kept::default(), true, "one").round);
 }
 
 #[test]
@@ -345,7 +376,7 @@ fn a_judged_point_may_use_the_readers_own_names_but_never_the_books_later_ones()
     let sections = story();
     let limit = read(&sections, ("c4", 600));
     let said = "Aragorn lost his oar, and somebody hid it.";
-    let judging = judging(&limit, None, "The Lamps", said).unwrap();
+    let judging = judging(&limit, said).unwrap();
     assert!(judging.passages.iter().all(|passage| passage.chapter == 3));
     let at = judging
         .passages
@@ -382,7 +413,7 @@ fn a_very_long_chapter_is_judged_by_how_it_begins_and_ends() {
     let middle: Vec<String> = (0..200).map(|at| format!("Line {at}. {FILLER}\n")).collect();
     let middle = middle.concat();
     sections[2].1 = format!("Chapter 3: The Third Lamp\n{middle}Tomas hid the oar at the very end.\n");
-    let judging = judging(&read(&sections, ("c4", 600)), None, "The Lamps", "An oar.").unwrap();
+    let judging = judging(&read(&sections, ("c4", 600)), "An oar.").unwrap();
     let units: usize = judging.passages.iter().map(|passage| passage.text.len()).sum();
     assert!(units <= 24_000, "{units}");
     assert!(judging.prompt.contains("Line 0.") && judging.prompt.contains("at the very end"));

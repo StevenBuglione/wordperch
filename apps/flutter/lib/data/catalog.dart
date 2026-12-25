@@ -107,6 +107,7 @@ class CatalogBook {
       finishedAt = book['finishedAt'] as int?,
       firstPublished = book['firstPublished'] as int?,
       chapterWordsLeft = book['chapterWordsLeft'] as int?,
+      edition = book['editionId'] as String?,
       writers = [
         for (final row in book['authors'] as List<Object?>? ?? const [])
           if (row case {'id': final Object id, 'name': final String name})
@@ -132,6 +133,7 @@ class CatalogBook {
       finishedAt = book.finishedAt,
       firstPublished = book.firstPublished,
       chapterWordsLeft = null,
+      edition = null,
       writers = BookWriter.all(book.authors),
       library = book.library,
       author = book.author,
@@ -160,6 +162,7 @@ class CatalogBook {
       finishedAt = book.finishedAt,
       firstPublished = book.firstPublished,
       chapterWordsLeft = book.chapterWordsLeft,
+      edition = book.editionId,
       writers = BookWriter.all(book.authors),
       library = book.library,
       author = book.author,
@@ -183,7 +186,7 @@ class CatalogBook {
       number?.toString().replaceFirst(RegExp(r'\.0$'), '');
   final int? year, chapter, chapters, minutes, minutesLeft, words, wordsLeft;
   final int? finishedAt, firstPublished, chapterWordsLeft;
-  final String? rating, coverState;
+  final String? rating, coverState, edition;
   bool get drawn => _drawn(coverState);
   final List<BookWriter> writers;
   final int percent;

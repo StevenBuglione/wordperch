@@ -11,6 +11,8 @@ This is the server part. No answer from a real model has been read yet.
 | `GET /api/v2/books/{id}/test-me` | The questions. Never asks an AI. |
 | `POST /api/v2/books/{id}/test-me/words` with `{"operationId", "round", "question", "said"}` | Judges one answer in the reader's own words, with at most one request. |
 
+`judged` on the last question is false when no AI is set up for this reader and book.
+
 A paired TV has both under `/api/v2/display`, as its own reader.
 
 Nothing is stored. The questions are worked out from the edition, the reader's place and the kept catch-up, so the same place always asks the same. `round` names that combination. All of it lies before the same limit as the [catch-up](catch-up.md#how-far-it-looks).
@@ -21,8 +23,8 @@ Nothing is stored. The questions are worked out from the edition, the reader's p
 |---|---|---|
 | `order` | The last three or four steps of the kept catch-up, each from a later passage than the one before. | There is no written catch-up that fits. |
 | `voice` | A line of speech whose speaker the book names right beside it, and two others who talk with that person in the book. | Too few speakers are named. |
-| `place` | A sentence the book has once, and its chapter. | Fewer than three chapters are read. |
-| `words` | The question kept with the catch-up. Without one, the newest finished chapter. | There is neither. |
+| `place` | A sentence the book has once, and its chapter. | Fewer than three numbered chapters are read. |
+| `words` | The question kept with the catch-up. Without one, the newest finished chapter, if it has a number. | There is neither. |
 
 A book without named speakers gets a second `place`. Fewer than two questions make none at all: `questions` is empty and the app offers nothing.
 
@@ -38,6 +40,18 @@ The older quiz picks its choices from every capital word, so "Scotland" or "Proj
 - The passage shown names the right one and neither of the others.
 
 Measured on 25 December without AI, by reading what came out. In *Pride and Prejudice* 138 of 147 places had a question, 45 different ones, and all 45 named the right speaker and two other people. *On the Origin of Species* has no named speakers and got none. The speech verbs it looks for are English, so a book in another language gets a second `place`.
+
+### Which chapter
+
+A chapter's number is always the one the book prints. `rules/numbers.rs` reads it from the table of contents, and the [catch-up](catch-up.md) uses the same rule. Counting files was wrong: *Pride and Prejudice* from Project Gutenberg has 61 chapters in 17 files, so Chapter 23 was "chapter 6".
+
+- "Chapter XX", "20. The Letter" and "Twenty" are all 20. `title` is what follows the number, if anything.
+- The numbers have to go up through the whole book. When they start again in each part, or the chapters only have names, or there is no table of contents, no number is known.
+- A prologue and an epilogue have no number. Neither do chapters whose links all lead to the same place.
+
+`from.chapter` is 0 where no number is known, and a choice in `order` leaves it out. Such a passage can still be asked about in `voice`, `order` and a kept question. `place` and the question about a whole chapter need a printed number. A book without any gets neither, so without a catch-up it usually has fewer than two questions and nothing is offered.
+
+Measured on 25 December without AI: 1,328 questions at every chapter of four EPUBs, two each of *Pride and Prejudice* and *On the Origin of Species*, all with the chapter whose heading stands before the passage in the text.
 
 ### No order without a catch-up
 

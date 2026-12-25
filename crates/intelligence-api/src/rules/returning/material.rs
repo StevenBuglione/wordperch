@@ -9,6 +9,7 @@ use crate::rules::ahead::owner;
 use crate::rules::ask::sentences;
 use crate::rules::forms::untitled;
 use crate::rules::names::NameIndex;
+use crate::rules::numbers::Numbers;
 use crate::rules::recap::chapter_title;
 use crate::rules::scope::{Passage, Scope};
 use crate::rules::text::{int, string};
@@ -206,24 +207,38 @@ fn people(limit: &Scope) -> HashMap<i32, Vec<String>> {
         .collect()
 }
 
-fn listed(passages: &[Passage], first: usize) -> String {
+fn listed(numbers: &Numbers<'_>, passages: &[Passage], first: usize) -> String {
     let lines = passages.iter().enumerate().map(|(at, passage)| {
         let text = string(&passage.text);
-        format!("[{}] (chapter {}) {text}", first + at, passage.chapter)
+        match numbers.holding(&passage.href, passage.start, passage.end) {
+            0 => format!("[{}] {text}", first + at),
+            chapter => format!("[{}] (chapter {chapter}) {text}", first + at),
+        }
     });
     lines.collect::<Vec<_>>().join("\n\n")
 }
 
-fn chapters(limit: &Scope) -> String {
-    let named = people(limit);
+fn chapters(limit: &Scope, numbers: &Numbers<'_>) -> String {
+    let numbered = numbers.scope(limit, None);
+    let titled: Vec<(i32, Option<String>)> = if numbers.is_empty() {
+        let every = 1..=limit.up_to.unwrap_or(0);
+        every.map(|own| (own, chapter_title(limit, own))).collect()
+    } else {
+        let every = numbers.read(&numbered, None).into_iter();
+        every.map(|own| (own.number, own.title)).collect()
+    };
+    let named = people(if numbers.is_empty() { limit } else { &numbered });
     let mut out = String::new();
-    for chapter in 1..=limit.up_to.unwrap_or(0) {
-        let title = chapter_title(limit, chapter);
+    for (chapter, title) in titled {
         let people = named.get(&chapter).filter(|names| !names.is_empty());
         if title.is_none() && people.is_none() {
             continue;
         }
-        let _ = write!(out, "{chapter}.");
+        let _ = if numbers.is_empty() {
+            write!(out, "-")
+        } else {
+            write!(out, "{chapter}.")
+        };
         if let Some(title) = title {
             let _ = write!(out, " {title}.");
         }
@@ -262,7 +277,7 @@ fn schema() -> Value {
     ])
 }
 
-pub fn material(limit: &Scope, title: &str) -> Option<Material> {
+pub fn material(limit: &Scope, numbers: &Numbers<'_>, title: &str) -> Option<Material> {
     let near = near(&limit.passages);
     let cuts =
         |from: &BTreeSet<Cut>| -> Vec<Passage> { from.iter().filter_map(|&one| cut(&limit.passages, one)).collect() };
@@ -270,12 +285,15 @@ pub fn material(limit: &Scope, title: &str) -> Option<Material> {
     last.last()?;
     let sections = [
         ("The book", title.to_owned()),
-        ("The chapters read so far", chapters(limit)),
-        ("Earlier: how each chapter begins and ends", listed(&before, 1)),
-        ("What the reader highlighted", listed(&marked, 1 + before.len())),
+        ("The chapters read so far", chapters(limit, numbers)),
+        ("Earlier: how each chapter begins and ends", listed(numbers, &before, 1)),
+        (
+            "What the reader highlighted",
+            listed(numbers, &marked, 1 + before.len()),
+        ),
         (
             "The last pages, up to where they stopped",
-            listed(&last, 1 + before.len() + marked.len()),
+            listed(numbers, &last, 1 + before.len() + marked.len()),
         ),
     ];
     let shown = sections.into_iter().filter(|(_, text)| !text.trim().is_empty());

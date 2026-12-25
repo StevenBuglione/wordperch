@@ -84,7 +84,7 @@ fn counted(told: &str) -> Option<i32> {
     (!told.is_empty()).then(|| total + last.unwrap_or(0))
 }
 
-fn number(told: &str) -> Option<i32> {
+pub(in crate::rules) fn numeral(told: &str) -> Option<i32> {
     let told = told.to_lowercase();
     let named = || NUMBERS.iter().find(|(_, names)| names.contains(&told.as_str()));
     counted(&told).or_else(|| named().map(|(number, _)| *number))
@@ -99,14 +99,14 @@ fn without(text: &str, pattern: &LazyLock<Option<Regex>>, times: bool, found: &m
         let before = found.len();
         if !(times && whole.ends_with('回')) {
             let numbers = told.iter().skip(1).flatten();
-            found.extend(numbers.filter_map(|one| number(one.as_str())));
+            found.extend(numbers.filter_map(|one| numeral(one.as_str())));
         }
         if found.len() > before { "0" } else { whole }.to_owned()
     });
     rest.into_owned()
 }
 
-pub(super) fn chapters(text: &str) -> (Vec<i32>, String) {
+pub(in crate::rules) fn chapters(text: &str) -> (Vec<i32>, String) {
     let mut found = Vec::new();
     let japanese = text.chars().any(super::kana);
     let rest = without(text, &LABELLED, false, &mut found);
