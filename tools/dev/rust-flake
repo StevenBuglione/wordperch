@@ -55,7 +55,8 @@ elif [[ $kind == plugins ]]; then
   files+=(VERSION plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/sdk plugins/fixtures
     plugins/samples plugins/open-library/{Cargo.toml,plugin.json,src}
     # The lints and format that `#plugin-kit-templates` holds scaffolded plugins to.
-    clippy.toml rustfmt.toml)
+    clippy.toml rustfmt.toml LICENSE crates/plugins/src/manifest.rs
+    tools/plugin-kit/{export-sdk,revision,plugin.schema.json,view.schema.json})
 fi
 if [[ $kind == plugins || $kind == source ]]; then
   # Plugins tools/plugin-kit/new added to the guests' workspace: members that aren't globs or the fixed entries above.

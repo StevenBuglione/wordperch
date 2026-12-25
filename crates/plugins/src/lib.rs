@@ -21,6 +21,8 @@ pub mod manifest;
 pub mod market;
 mod records;
 pub mod registry;
+#[path = "../../../plugins/sdk/cli/src/release.rs"]
+pub mod release;
 pub mod reviewed;
 pub mod running;
 mod service;
