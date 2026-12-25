@@ -8,7 +8,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 use wordperch_core::utf16;
-use wordperch_library_api::catalog::query::{Book, Key, Query, View};
+use wordperch_library_api::catalog::query::{BY_LETTER, Book, Key, Query, View};
 use wordperch_library_api::catalog::states::BookState;
 use wordperch_library_api::catalog::sync::Arriving;
 use wordperch_library_api::shelves;
@@ -30,6 +30,12 @@ pub(super) struct Counts {
 }
 
 #[derive(Debug, Serialize)]
+pub(super) struct LetterAt {
+    letter: char,
+    at: i64,
+}
+
+#[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Shelf {
     pub(super) libraries: Vec<String>,
@@ -42,6 +48,8 @@ pub(super) struct Shelf {
     pub(super) arriving: Option<Arriving>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) arriving_from: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) letters: Option<Vec<LetterAt>>,
 }
 
 pub(super) fn names(libraries: &[(String, String)]) -> Vec<String> {
@@ -87,6 +95,23 @@ struct Paging<'a> {
     at: Option<&'a Cursor>,
     total: i64,
     size: i64,
+    start: i64,
+}
+
+struct Found {
+    books: Vec<Book>,
+    next: Option<Cursor>,
+    letters: Option<Vec<LetterAt>>,
+}
+
+impl From<(Vec<Book>, Option<Cursor>)> for Found {
+    fn from((books, next): (Vec<Book>, Option<Cursor>)) -> Self {
+        Self {
+            books,
+            next,
+            letters: None,
+        }
+    }
 }
 
 fn asked<S: Services>(db: &Connection, ask: &Ask) -> rusqlite::Result<Query> {
@@ -104,6 +129,37 @@ fn asked<S: Services>(db: &Connection, ask: &Ask) -> rusqlite::Result<Query> {
         series: ask.series.clone(),
         sort: ask.sort.clone(),
         ..Query::default()
+    })
+}
+
+impl Counts {
+    fn of(&self, wanted: &str) -> i64 {
+        match wanted {
+            "reading" => self.reading,
+            "finished" => self.finished,
+            "unread" => self.unread,
+            _ => self.all,
+        }
+    }
+}
+
+fn counted<S: Services>(
+    db: &Connection,
+    view: &View,
+    base: &Query,
+    lists: Lists<'_>,
+) -> wordperch_store::Result<Counts> {
+    let n = S::LibraryCatalogQuery::view_counts(view, db, base, &[lists.reading, lists.finished])?;
+    let &[all, reading, finished, ..] = n.as_slice() else {
+        return Err(Error::Internal(
+            "the catalog counted fewer groups than it was asked for",
+        ));
+    };
+    Ok(Counts {
+        all,
+        reading,
+        unread: (all - reading - finished).max(0),
+        finished,
     })
 }
 
@@ -134,6 +190,15 @@ pub(super) fn shelf_page<S: Services>(
         Some(id) => shelf_query::<S>(db, owner, id, asked, lists, ask.wpm)?,
         None => asked,
     };
+    let by_letter = at.map_or_else(|| ask.by_letter(), |at| at.by_letter);
+    let base = if by_letter {
+        Query {
+            sort: BY_LETTER.into(),
+            ..base
+        }
+    } else {
+        base
+    };
     let wanted = if ask.shelf.is_some() {
         "all"
     } else {
@@ -142,38 +207,23 @@ pub(super) fn shelf_page<S: Services>(
     let counts = if at.is_some() {
         None
     } else {
-        let n = S::LibraryCatalogQuery::view_counts(view, db, &base, &[&reading, &finished])?;
-        let &[all, reading, finished, ..] = n.as_slice() else {
-            return Err(Error::Internal(
-                "the catalog counted fewer groups than it was asked for",
-            ));
-        };
-        Some(Counts {
-            all,
-            reading,
-            unread: (all - reading - finished).max(0),
-            finished,
-        })
+        Some(counted::<S>(db, view, &base, lists)?)
     };
-    let total = at.map_or_else(
-        || {
-            counts.as_ref().map_or(0, |c| match wanted {
-                "reading" => c.reading,
-                "finished" => c.finished,
-                "unread" => c.unread,
-                _ => c.all,
-            })
-        },
-        |a| a.total,
-    );
+    let total = at.map_or_else(|| counts.as_ref().map_or(0, |counts| counts.of(wanted)), |a| a.total);
+    let start = ask.at.unwrap_or(0);
     let paging = Paging {
         principal: &grant.id,
         wanted,
         at,
         total,
         size,
+        start,
     };
-    let (rows, next) = rows::<S>(db, view, &states, base, paging, lists)?;
+    let Found {
+        books: rows,
+        next,
+        letters,
+    } = rows::<S>(db, view, &states, base, paging, lists)?;
     let mut books: Vec<ShelfBook> = rows
         .iter()
         .map(|b| shelf_book(b, libraries, states.get(&b.id)))
@@ -188,6 +238,7 @@ pub(super) fn shelf_page<S: Services>(
         syncing: None,
         arriving: None,
         arriving_from: Vec::new(),
+        letters: letters.filter(|_| ask.letters && at.is_none() && start == 0),
     };
     Ok((shelf, next))
 }
@@ -199,23 +250,24 @@ fn rows<S: Services>(
     base: Query,
     paging: Paging<'_>,
     lists: Lists<'_>,
-) -> rusqlite::Result<(Vec<Book>, Option<Cursor>)> {
+) -> rusqlite::Result<Found> {
     let Paging {
         wanted,
         at,
         total,
         size,
+        start,
         ..
     } = paging;
     let Lists { reading, finished } = lists;
     let take = usize::try_from(size).unwrap_or(30);
-    if wanted == "reading" && base.sort != "length" {
+    if wanted == "reading" && !matches!(base.sort.as_str(), "length" | BY_LETTER) {
         let query = Query {
             only: Some(reading.to_vec()),
             limit: 1000,
             ..base
         };
-        return reading_rows::<S>(db, view, states, &query, paging);
+        return Ok(reading_rows::<S>(db, view, states, &query, paging)?.into());
     }
     let query = match wanted {
         "reading" => Query {
@@ -233,14 +285,16 @@ fn rows<S: Services>(
         _ => base,
     };
     if query.sort == "opened" {
-        return opened_rows::<S>(db, view, query, paging);
+        return Ok(opened_rows::<S>(db, view, query, paging)?.into());
     }
+    let by_letter = query.sort == BY_LETTER;
     let found = S::LibraryCatalogQuery::view_books(
         view,
         db,
         &Query {
             after: at.and_then(|a| a.after.clone()),
             limit: size + 1,
+            offset: start,
             ..query
         },
     )?;
@@ -249,8 +303,14 @@ fn rows<S: Services>(
         page: at.map_or(1, |a| a.page) + 1,
         total,
         after: found.keys.get(take - 1).cloned(),
+        by_letter,
     });
-    Ok((found.rows.into_iter().take(take).collect(), next))
+    let letters = found.letters.into_iter().map(|(letter, at)| LetterAt { letter, at });
+    Ok(Found {
+        letters: by_letter.then(|| letters.collect()),
+        books: found.rows.into_iter().take(take).collect(),
+        next,
+    })
 }
 
 fn reading_rows<S: Services>(
@@ -294,6 +354,7 @@ fn reading_rows<S: Services>(
                 .chain(place.iter().cloned())
                 .collect(),
         ),
+        by_letter: false,
     });
     Ok((all.into_iter().map(|(b, _)| b).collect(), next))
 }
@@ -353,6 +414,7 @@ fn opened_rows<S: Services>(
         page: at.map_or(1, |at| at.page) + 1,
         total,
         after: Some(place.clone()),
+        by_letter: false,
     });
     Ok((rows.into_iter().map(|(book, _)| book).collect(), next))
 }

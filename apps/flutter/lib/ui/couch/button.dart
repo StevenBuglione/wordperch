@@ -18,6 +18,7 @@ class CouchButton extends StatelessWidget {
     this.edge = false,
     this.value,
     this.face,
+    this.node,
     super.key,
   });
   final String name;
@@ -27,6 +28,7 @@ class CouchButton extends StatelessWidget {
   final bool first, round, edge;
   final String? value;
   final Widget? face;
+  final FocusNode? node;
 
   static const tall = 76.0;
 
@@ -57,6 +59,7 @@ class CouchButton extends StatelessWidget {
       ),
       onLongPress: hold,
       first: first,
+      focusNode: node,
       radius: height / 2,
     );
   }

@@ -1,0 +1,225 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/reading_settings.dart';
+import 'package:wordperch_playground/domain/returning.dart';
+import 'package:wordperch_playground/reader/previously/open.dart';
+import 'package:wordperch_playground/reader/previously/page.dart';
+import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/reader/tv/said.dart';
+import 'package:wordperch_playground/studio/sample_novel.dart';
+
+import 'support/phone_tour.dart';
+import 'support/return_page.dart';
+import 'support/tv_sofa.dart';
+
+const ok = LogicalKeyboardKey.select;
+const right = LogicalKeyboardKey.arrowRight;
+const back = LogicalKeyboardKey.escape;
+const _stop = 'In the kitchen the kettle was still warm.';
+
+class Voice {
+  Voice(this.tester) {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      if (call.method != 'speak') return null;
+      final asked = call.arguments as Map;
+      said.add(asked['text'] as String);
+      _turn = asked['turn'] as int;
+      if (!works) await done(ok: false);
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+  }
+  static const channel = MethodChannel('wordperch/speech');
+  final WidgetTester tester;
+  final said = <String>[];
+  bool works = true;
+  int _turn = 0;
+
+  Future<void> done({bool ok = true}) =>
+      tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(
+          MethodCall('done', {'turn': _turn, 'ok': ok}),
+        ),
+        (_) {},
+      );
+}
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+
+  Future<void> previously(
+    WidgetTester tester,
+    SampleReturns returns,
+    Future<void> Function(TvSofa sofa, Voice voice) body, {
+    bool works = true,
+    double textScale = 1,
+  }) async {
+    final voice = Voice(tester)..works = works;
+    await TvSofa.run(
+      tester,
+      novel: SampleNovel(place: SampleNovel.near(7, _stop)),
+      textScale: textScale,
+      (sofa) async {
+        sofa.session.catchUps = returns;
+        openCatchUp(sofa.session, sofa.tour.book);
+        await sofa.tour.settle(6);
+        await body(sofa, voice);
+      },
+    );
+  }
+
+  final page = find.byType(PreviouslyPage);
+  Finder shows(String words) => find.descendant(
+    of: page,
+    matching: find.textContaining(words, findRichText: true),
+  );
+
+  SampleReturns written() => SampleReturns(
+    away: const Duration(days: 30),
+    answer: CatchUpAnswer.ready,
+  );
+
+  testWidgets(
+    'the title comes first, then a line at a time, spoken, then the chapter',
+    (tester) async {
+      await previously(tester, written(), (sofa, voice) async {
+        expect(shows('Previously'), findsOneWidget);
+        expect(voice.said, isEmpty);
+        await sofa.tour.settle(40);
+        expect(shows('Mara finds a door under the landing'), findsOneWidget);
+        expect(voice.said, hasLength(1));
+        final place = sofa.controls.now;
+        for (var i = 0; i < 12 && page.evaluate().isNotEmpty; i++) {
+          await voice.done();
+          await sofa.tour.settle(80);
+        }
+        expect(page, findsNothing);
+        expect(voice.said.length, inInclusiveRange(2, 6));
+        expect(sofa.controls.way, ReadingWay.listen);
+        expect(sofa.controls.playing, isTrue);
+        expect(sofa.controls.now.offset, place.offset);
+        expect(sofa.controls.now.section, place.section);
+      });
+    },
+  );
+
+  testWidgets('no line comes from after the place', (tester) async {
+    await previously(tester, written(), (sofa, voice) async {
+      await sofa.tour.settle(40);
+      final r = sofa.controls.r;
+      while (page.evaluate().isNotEmpty) {
+        await voice.done();
+        await sofa.tour.settle(80);
+      }
+      for (final words in voice.said.take(voice.said.length - 1)) {
+        final here = r.text.indexOf(words);
+        if (here >= 0) expect(here + words.length, lessThanOrEqualTo(r.offset));
+      }
+    });
+  });
+
+  testWidgets('Right skips a line, Left goes back, OK goes to the chapter', (
+    tester,
+  ) async {
+    await previously(tester, written(), (sofa, voice) async {
+      await sofa.tour.settle(40);
+      await sofa.press(right);
+      await sofa.tour.settle(8);
+      expect(shows('Mara has the second map, and Jory'), findsOneWidget);
+      await sofa.press(LogicalKeyboardKey.arrowLeft);
+      await sofa.tour.settle(8);
+      expect(shows('Mara finds a door'), findsOneWidget);
+      await sofa.press(ok);
+      await sofa.tour.settle();
+      expect(page, findsNothing);
+      expect(sofa.controls.playing, isTrue);
+      await sofa.press(ok);
+      expect(sofa.controls.playing, isFalse);
+    });
+  });
+
+  testWidgets('Back returns to where it was pressed and moves no place', (
+    tester,
+  ) async {
+    await previously(tester, written(), (sofa, voice) async {
+      await sofa.tour.settle(40);
+      await sofa.press(back);
+      await sofa.tour.settle();
+      expect(page, findsNothing);
+      expect(find.byType(ReadingPage), findsNothing);
+      final said = voice.said.length;
+      await sofa.tour.settle(80);
+      expect(voice.said, hasLength(said));
+    });
+  });
+
+  testWidgets('without a voice it is read in silence and ends in Focus', (
+    tester,
+  ) async {
+    await previously(tester, written(), works: false, (sofa, voice) async {
+      for (var i = 0; i < 40 && page.evaluate().isNotEmpty; i++) {
+        await sofa.tour.settle(30);
+      }
+      expect(page, findsNothing);
+      expect(voice.said, hasLength(1));
+      expect(sofa.controls.way, ReadingWay.focus);
+    });
+  });
+
+  testWidgets(
+    'the recap is asked for only here, and a slow one is not awaited for ever',
+    (tester) async {
+      final returns = SampleReturns(away: const Duration(days: 30))
+        ..writing = Completer();
+      await previously(tester, returns, (sofa, voice) async {
+        await sofa.tour.settle(40);
+        expect(returns.asked, hasLength(1));
+        for (var i = 0; i < 40 && voice.said.isEmpty; i++) {
+          await sofa.tour.settle(10);
+        }
+        expect(voice.said, isNotEmpty);
+        await sofa.press(back);
+      });
+    },
+  );
+
+  testWidgets('a sentence of any length and size is drawn', (tester) async {
+    for (var letters = 20; letters < 700; letters += 20) {
+      for (final scale in [1.0, 1.4, 2.0]) {
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: TvSaid(letters, 'word ' * (letters ~/ 5)),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: '$letters at $scale');
+      }
+    }
+  });
+
+  testWidgets('it all stays on the screen with the largest text', (
+    tester,
+  ) async {
+    await previously(tester, written(), textScale: 2, (sofa, voice) async {
+      for (var i = 0; i < 6 && page.evaluate().isNotEmpty; i++) {
+        await sofa.tour.settle(30);
+        expect(tester.takeException(), isNull);
+        await sofa.press(right);
+      }
+    });
+  });
+}

@@ -4558,6 +4558,18 @@
             "in": "query",
             "description": "Only books that take at most this long to read at wpm, or at 250 words a minute without it. A book without a word count never matches.",
             "schema": {"type": "integer", "minimum": 1, "maximum": 600000}
+          },
+          {
+            "name": "letters",
+            "in": "query",
+            "description": "Only with sort=title. The list then goes by letter as /series does, with accents and quotation marks ignored and digits and signs last, and its first page says in letters where each letter begins. status=reading goes by letter too, not by when each book was last read.",
+            "schema": {"type": "boolean", "default": false}
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "description": "Only with sort=title and without cursor: the page starts at this place in the list that letters describes, counted from 0, and nextCursor goes on from there.",
+            "schema": {"type": "integer", "minimum": 0, "maximum": 2147483647}
           }
         ],
         "responses": {
@@ -4977,6 +4989,144 @@
         }
       }
     },
+    "/api/v2/display/me/notebook": {
+      "get": {
+        "operationId": "displayNotebookHome",
+        "summary": "A paired display's notebook: recent pages, a journal for each book and one thing worth knowing. Only books its reader can open.",
+        "responses": {
+          "200": {
+            "description": "The notebook",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotebookHome"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/notebook/books/{book}": {
+      "get": {
+        "operationId": "displayBookJournal",
+        "summary": "A book's pages, open questions and what no page has used yet, for a paired display.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "path",
+            "required": true,
+            "description": "The book's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The next of the answer before this one.",
+            "schema": {"type": "string", "maxLength": 100}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The journal",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookJournal"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/notebook/pages/{page}": {
+      "get": {
+        "operationId": "displayNotePage",
+        "summary": "A page with its blocks and their sources, for a paired display.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/notebook/pages/{page}/changes": {
+      "get": {
+        "operationId": "displayNotePageHistory",
+        "summary": "What changed on a page, the newest first, for a paired display.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "The next of the answer before this one.",
+            "schema": {"type": "integer", "minimum": 1}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Changes",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePageHistory"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/notebook/pages/{page}/changes/{change}/undo": {
+      "post": {
+        "operationId": "displayUndoNotePageChange",
+        "summary": "Undoes one change from the history of a page a paired display shows, on every page it touched. Refused when its reader can't open one of them, and when the change made a page, because undoing it would delete that page.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
+            "name": "change",
+            "in": "path",
+            "required": true,
+            "description": "The change's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was put back and what was left alone",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotePageUndone"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/me/speech": {
       "get": {
         "operationId": "displaySpeech",
@@ -5018,6 +5168,32 @@
           "200": {
             "description": "The audio, sent as it is made",
             "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "402": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/speech/{speaker}/readings/timed": {
+      "parameters": [{"name": "speaker", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "post": {
+        "operationId": "displayReadSpeechWithTimes",
+        "description": "Reads one passage aloud on a paired display and says when each word is spoken.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechPassage"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The audio in parts as it is made, with the times of its words. The first part is a SpeechTimedStart. After it, a part in JSON is a SpeechTimedWords about the audio part that follows, and every other part is audio. Joined together, the audio parts are one file.",
+            "content": {"multipart/mixed": {"schema": {"type": "string", "format": "binary"}}}
           },
           "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
@@ -7618,6 +7794,18 @@
             "in": "query",
             "description": "Only books that take at most this long to read at wpm, or at 250 words a minute without it. A book without a word count never matches.",
             "schema": {"type": "integer", "minimum": 1, "maximum": 600000}
+          },
+          {
+            "name": "letters",
+            "in": "query",
+            "description": "Only with sort=title. The list then goes by letter as /series does, with accents and quotation marks ignored and digits and signs last, and its first page says in letters where each letter begins. status=reading goes by letter too, not by when each book was last read.",
+            "schema": {"type": "boolean", "default": false}
+          },
+          {
+            "name": "at",
+            "in": "query",
+            "description": "Only with sort=title and without cursor: the page starts at this place in the list that letters describes, counted from 0, and nextCursor goes on from there.",
+            "schema": {"type": "integer", "minimum": 0, "maximum": 2147483647}
           }
         ],
         "responses": {
@@ -8386,6 +8574,92 @@
           },
           "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/test-me": {
+      "get": {
+        "operationId": "readerTestMe",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "A few questions about what the reader has read, made from the book and what is already written about it. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TestRound"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayTestMe"
+      }
+    },
+    "/api/v2/books/{id}/test-me/words": {
+      "post": {
+        "operationId": "readerJudgeTestMe",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TestJudge"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "One or two TestJudged lines. The first comes at once. When its state is making, a second one follows with what the answer covered and left out, or with failed.",
+            "content": {"application/x-ndjson": {"schema": {"$ref": "#/components/schemas/TestJudged"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayJudgeTestMe"
+      }
+    },
+    "/api/v2/display/books/{id}/test-me": {
+      "get": {
+        "operationId": "displayTestMe",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "A few questions about what the reader has read, made from the book and what is already written about it. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TestRound"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/books/{id}/test-me/words": {
+      "post": {
+        "operationId": "displayJudgeTestMe",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TestJudge"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "One or two TestJudged lines. The first comes at once. When its state is making, a second one follows with what the answer covered and left out, or with failed.",
+            "content": {"application/x-ndjson": {"schema": {"$ref": "#/components/schemas/TestJudged"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -9964,6 +10238,97 @@
         }
       }
     },
+    "/api/v2/admin/tidy": {
+      "get": {
+        "operationId": "adminTidy",
+        "summary": "Authors and series that look like they are in the library twice, and what was decided.",
+        "description": "Names are compared on the server and nobody is asked. Books only one person can see are left out.",
+        "responses": {
+          "200": {
+            "description": "The suggestions and decisions as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminTidy"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/tidy/join": {
+      "post": {
+        "operationId": "adminTidyJoin",
+        "summary": "Shows the sides of each suggestion as one.",
+        "description": "Only what WordPerch shows changes. The files and the connected libraries stay as they are. With 409 one of the suggestions has changed, and none is followed.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TidyJoin"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The suggestions and decisions as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminTidy"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/tidy/suggestions/{id}/apart": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The id of the suggestion.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "post": {
+        "operationId": "adminTidyKeepApart",
+        "summary": "Keeps the sides apart. They are never suggested again.",
+        "responses": {
+          "200": {
+            "description": "The suggestions and decisions as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminTidy"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/tidy/steps/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The id of the decision.",
+          "schema": {"type": "string"}
+        }
+      ],
+      "delete": {
+        "operationId": "adminTidyUndo",
+        "summary": "Takes a decision back, so that everything it was about is shown as before.",
+        "responses": {
+          "200": {
+            "description": "The suggestions and decisions as they are now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminTidy"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/ai/tasks": {
       "get": {
         "operationId": "listAdminAiTasks",
@@ -11191,6 +11556,33 @@
         "x-wordperch-display": "displayReadSpeech"
       }
     },
+    "/api/v2/me/speech/{speaker}/readings/timed": {
+      "parameters": [{"name": "speaker", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "post": {
+        "operationId": "readSpeechWithTimes",
+        "description": "Reads one passage aloud and says when each word is spoken, for a speaker that knows. Works for every speaker: one that does not know says so in the first part.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpeechPassage"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The audio in parts as it is made, with the times of its words. The first part is a SpeechTimedStart. After it, a part in JSON is a SpeechTimedWords about the audio part that follows, and every other part is audio. Joined together, the audio parts are one file.",
+            "content": {"multipart/mixed": {"schema": {"type": "string", "format": "binary"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "402": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayReadSpeechWithTimes"
+      }
+    },
     "/api/v2/admin/music": {
       "get": {
         "operationId": "getAdminMusic",
@@ -12406,7 +12798,8 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayNotebookHome"
       }
     },
     "/api/v2/me/notebook/pages": {
@@ -12500,7 +12893,8 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayNotePage"
       },
       "delete": {
         "operationId": "deleteNotePage",
@@ -12556,7 +12950,8 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayNotePageHistory"
       },
       "post": {
         "operationId": "changeNotePage",
@@ -12638,7 +13033,8 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayUndoNotePageChange"
       }
     },
     "/api/v2/me/notebook/books/{book}": {
@@ -12671,7 +13067,8 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayBookJournal"
       }
     },
     "/api/v2/me/notebook/books/{book}/one-page": {
@@ -13957,6 +14354,23 @@
         "additionalProperties": false,
         "required": ["role"],
         "properties": {"role": {"$ref": "#/components/schemas/PersonRole"}}
+      },
+      "AdminTidy": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["suggestions", "done"],
+        "properties": {
+          "suggestions": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TidySuggestion"},
+            "description": "The surest first, and at most 200."
+          },
+          "done": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TidyStep"},
+            "description": "What was decided, the latest first, and at most 100. Each can be undone."
+          }
+        }
       },
       "AdminTrustRequest": {
         "type": "object",
@@ -17992,6 +18406,18 @@
           "id": {"type": "string", "minLength": 36, "maxLength": 36},
           "borrower": {"type": "string"},
           "dueAt": {"type": "integer", "format": "int64"}
+        }
+      },
+      "LetterAt": {
+        "type": "object",
+        "required": ["letter", "at"],
+        "properties": {
+          "letter": {"type": "string", "description": "A to Z, or # for digits, signs and other alphabets."},
+          "at": {
+            "type": "integer",
+            "description": "The place of the letter's first book in this list, counted from 0.",
+            "minimum": 0
+          }
         }
       },
       "LibraryAccount": {
@@ -22037,6 +22463,11 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "The libraries `arriving` is about, by name. Left out when the reader has only one library."
+          },
+          "letters": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/LetterAt"},
+            "description": "Where each letter begins, in the list's order. Only on the first page and only when letters is asked for. Left out while the library's list isn't ready."
           }
         }
       },
@@ -22364,13 +22795,39 @@
             "description": "What the speaker says happens to the text; absent when it says nothing"
           },
           "paidBy": {"$ref": "#/components/schemas/PluginPayer"},
-          "allowed": {"type": "boolean", "description": "Whether this reader agreed to send text to this destination"}
+          "allowed": {"type": "boolean", "description": "Whether this reader agreed to send text to this destination"},
+          "wordTimes": {
+            "type": "boolean",
+            "description": "Whether some of its voices say when each word is spoken; absent from an older server"
+          }
         }
       },
       "SpeechSpeakers": {
         "type": "object",
         "required": ["speakers"],
         "properties": {"speakers": {"type": "array", "items": {"$ref": "#/components/schemas/SpeechSpeaker"}}}
+      },
+      "SpeechTimedStart": {
+        "type": "object",
+        "required": ["audio", "wordTimes"],
+        "properties": {
+          "audio": {"type": "string", "description": "The media type of the audio parts, such as audio/mpeg"},
+          "wordTimes": {
+            "type": "boolean",
+            "description": "Whether this reading will say when its words are spoken. Mark the sentence when it won't."
+          }
+        }
+      },
+      "SpeechTimedWords": {
+        "type": "object",
+        "required": ["words"],
+        "properties": {
+          "words": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/SpeechWord"},
+            "description": "In order, and only words the server could check. A word can be missing."
+          }
+        }
       },
       "SpeechVoice": {
         "type": "object",
@@ -22386,6 +22843,22 @@
         "type": "object",
         "required": ["voices"],
         "properties": {"voices": {"type": "array", "items": {"$ref": "#/components/schemas/SpeechVoice"}}}
+      },
+      "SpeechWord": {
+        "type": "object",
+        "required": ["start", "end", "fromMs", "toMs"],
+        "properties": {
+          "start": {
+            "type": "integer",
+            "description": "Where the word starts in the section's text, in UTF-16 code units as in SpeechPassage"
+          },
+          "end": {"type": "integer"},
+          "fromMs": {
+            "type": "integer",
+            "description": "Milliseconds from the start of this reading's audio, at the speed it was asked for"
+          },
+          "toMs": {"type": "integer"}
+        }
       },
       "SpendBounds": {
         "type": "object",
@@ -22708,10 +23181,225 @@
           "key": {"type": ["string", "null"], "description": "Sent as a bearer token when set", "maxLength": 4096}
         }
       },
+      "TestChapter": {
+        "type": "object",
+        "required": ["number"],
+        "properties": {"number": {"type": "integer", "minimum": 1}, "title": {"type": "string"}}
+      },
+      "TestChoice": {
+        "type": "object",
+        "required": ["id", "text"],
+        "properties": {
+          "id": {"type": "string"},
+          "text": {"type": "string"},
+          "chapter": {"type": "integer", "description": "Only for order: the chapter it is from.", "minimum": 1}
+        }
+      },
+      "TestJudge": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "round", "question", "said"],
+        "properties": {
+          "operationId": {"type": "string", "description": "The same ID never asks an AI twice.", "format": "uuid"},
+          "round": {"type": "string"},
+          "question": {"type": "string"},
+          "said": {"type": "string", "maxLength": 2000}
+        }
+      },
+      "TestJudged": {
+        "type": "object",
+        "required": ["state"],
+        "properties": {
+          "state": {"$ref": "#/components/schemas/TestJudging"},
+          "covered": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/CatchUpLine"},
+            "description": "Only with state ready: the points the answer has."
+          },
+          "left": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/CatchUpLine"},
+            "description": "Only with state ready: the points it left out."
+          }
+        }
+      },
+      "TestJudging": {
+        "type": "string",
+        "description": "making: a second line follows. ready: covered and left are there. none: no AI for this book or reader, or the round is over. failed: nothing usable was written.",
+        "enum": ["making", "ready", "none", "failed"]
+      },
+      "TestKind": {
+        "type": "string",
+        "description": "order: put the choices in the order the book tells them. voice: who says the lit words. place: which chapter the lit words are from. words: answer in your own words.",
+        "enum": ["order", "voice", "place", "words"]
+      },
+      "TestQuestion": {
+        "type": "object",
+        "required": ["id", "kind", "choices", "answer", "from"],
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"$ref": "#/components/schemas/TestKind"},
+          "choices": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TestChoice"},
+            "description": "Three or four for order, mixed, and three for voice. Empty for place and words."
+          },
+          "answer": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The ids of the right choices: all of them in the right order for order, one for voice. For place the right chapter is in from."
+          },
+          "from": {"$ref": "#/components/schemas/StudySource", "description": "The passage that shows the answer."},
+          "lit": {
+            "$ref": "#/components/schemas/TestSpan",
+            "description": "The words asked about, without their quotation marks. Always there for voice and place."
+          },
+          "prompt": {"type": "string", "description": "Only for words: the question written with the catch-up."},
+          "chapter": {
+            "type": "integer",
+            "description": "Only for words without a prompt: the chapter to tell about.",
+            "minimum": 1
+          },
+          "judged": {"type": "boolean", "description": "Only for words: an answer can be sent and is judged."}
+        }
+      },
+      "TestRound": {
+        "type": "object",
+        "required": ["round", "chapters", "questions"],
+        "properties": {
+          "round": {
+            "type": "string",
+            "description": "Made from the edition, the reader's place and what is written about it. It stays the same until one of them changes."
+          },
+          "chapters": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TestChapter"},
+            "description": "Every numbered chapter up to the reader's place."
+          },
+          "questions": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TestQuestion"},
+            "description": "At most four, words last. Empty when there are fewer than two good ones; then nothing is offered."
+          }
+        }
+      },
+      "TestSpan": {
+        "type": "object",
+        "description": "UTF-16 positions inside the quote of from.",
+        "required": ["start", "end"],
+        "properties": {"start": {"type": "integer", "minimum": 0}, "end": {"type": "integer", "minimum": 1}}
+      },
       "TextBlock": {
         "type": "object",
         "required": ["descriptor", "text"],
         "properties": {"descriptor": {"$ref": "#/components/schemas/BlockDescriptor"}, "text": {"type": "string"}}
+      },
+      "TidyAbout": {"type": "string", "enum": ["author", "series"]},
+      "TidyCertainty": {"type": "string", "enum": ["spelling", "likely", "guess"]},
+      "TidyChoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": {"type": "string"},
+          "stays": {"type": "string", "description": "The id of the side whose name is kept."}
+        }
+      },
+      "TidyJoin": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["suggestions"],
+        "properties": {
+          "suggestions": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TidyChoice"},
+            "description": "The suggestions to follow. Each is a step of its own that can be undone."
+          }
+        }
+      },
+      "TidyOutcome": {"type": "string", "enum": ["joined", "apart"]},
+      "TidyReason": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TidyReasonKind",
+            "description": "Why they look like one: only the spelling differs, a name is shortened, first and last name are turned around, the name is the same, the author is the same, one has the number the other lacks, or an outside source knows both as one."
+          },
+          "number": {
+            "type": "integer",
+            "description": "The number that is missing in one and there in the other. Only with the kind fills."
+          },
+          "source": {
+            "type": "string",
+            "description": "The outside source, as people know it. Only with the kind source."
+          }
+        }
+      },
+      "TidyReasonKind": {
+        "type": "string",
+        "enum": ["spelling", "shortened", "turned", "name", "author", "fills", "source"]
+      },
+      "TidySide": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "books", "covers"],
+        "properties": {
+          "id": {"type": "string", "description": "The author or series to open."},
+          "name": {"type": "string"},
+          "books": {"type": "integer", "minimum": 0},
+          "covers": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Up to three of its books, for their covers."
+          }
+        }
+      },
+      "TidyStep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "about", "outcome", "name", "names", "books", "at"],
+        "properties": {
+          "id": {"type": "string"},
+          "about": {"$ref": "#/components/schemas/TidyAbout"},
+          "outcome": {"$ref": "#/components/schemas/TidyOutcome"},
+          "name": {
+            "type": "string",
+            "description": "The name that was kept. With apart, the name that would have been."
+          },
+          "names": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Every name it was about, that one included."
+          },
+          "books": {
+            "type": "integer",
+            "description": "How many books are shown under the kept name now. 0 with apart.",
+            "minimum": 0
+          },
+          "at": {"type": "integer"}
+        }
+      },
+      "TidySuggestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "about", "certainty", "sides", "stays", "why"],
+        "properties": {
+          "id": {"type": "string", "description": "Names this suggestion while its sides stay the same."},
+          "about": {"$ref": "#/components/schemas/TidyAbout"},
+          "certainty": {
+            "$ref": "#/components/schemas/TidyCertainty",
+            "description": "With spelling, only the way the name is written differs. Those can be joined together. A guess needs a closer look."
+          },
+          "sides": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/TidySide"},
+            "description": "Two or more that look like one."
+          },
+          "stays": {"type": "string", "description": "The id of the side whose name is kept unless another is chosen."},
+          "why": {"type": "array", "items": {"$ref": "#/components/schemas/TidyReason"}}
+        }
       },
       "TrialChoice": {
         "type": "object",

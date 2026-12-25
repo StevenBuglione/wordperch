@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 187] = [
+const AS_IN_THE_BACKUP: [&str; 190] = [
     "added_book",
     "added_leftover",
     "added_library",
@@ -215,6 +215,9 @@ const AS_IN_THE_BACKUP: [&str; 187] = [
     "source_state",
     "speech_consent",
     "study_note_revision",
+    "tidy_apart",
+    "tidy_joined",
+    "tidy_step",
     "vault_sync_conflict",
     "vault_sync_file",
     "voice_choice",

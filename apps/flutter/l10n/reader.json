@@ -7895,9 +7895,21 @@
     "en": "Use the TV’s keyboard",
     "es": "Usar el teclado de la TV"
   },
-  "couchWhereStopped": {
-    "en": "Where you stopped",
-    "es": "Donde te quedaste"
+  "couchCatchUp": {
+    "en": "Catch me up",
+    "es": "Ponme al día"
+  },
+  "tvPreviously": {
+    "en": "Previously",
+    "es": "Anteriormente"
+  },
+  "tvPreviouslySkip": {
+    "en": "Skip recap",
+    "es": "Saltar resumen"
+  },
+  "tvPreviouslyLooking": {
+    "en": "Looking back over what you’ve read…",
+    "es": "Repasando lo que has leído…"
   },
   "couchNewQuestion": {
     "en": "New question",
@@ -8154,5 +8166,209 @@
   "withTvTalkHere": {
     "en": "Talk or type here",
     "es": "Habla o escribe aquí"
+  },
+  "couchHighlights": {
+    "en": "From Your Highlights",
+    "es": "De tus subrayados"
+  },
+  "couchYourWeek": {
+    "en": "Your Week",
+    "es": "Tu semana"
+  },
+  "couchStoppedRow": {
+    "en": "Where You Stopped",
+    "es": "Donde te quedaste"
+  },
+  "couchWhatChanged": {
+    "en": "What changed",
+    "es": "Qué cambió"
+  },
+  "couchChangedByYou": {
+    "en": "You changed this page",
+    "es": "Cambiaste esta página"
+  },
+  "couchChangedByPerch": {
+    "en": "WordPerch changed this page",
+    "es": "WordPerch cambió esta página"
+  },
+  "couchMadeByYou": {
+    "en": "You started this page",
+    "es": "Empezaste esta página"
+  },
+  "couchMadeByPerch": {
+    "en": "WordPerch started this page",
+    "es": "WordPerch empezó esta página"
+  },
+  "couchUndone": {
+    "en": "Undone",
+    "es": "Deshecho"
+  },
+  "couchUndoAsk": {
+    "en": "Undo this change?",
+    "es": "¿Deshacer este cambio?"
+  },
+  "couchUndoNote": {
+    "en": "The page goes back to how it was before this change. What you wrote after it stays.",
+    "es": "La página vuelve a como estaba antes de este cambio. Lo que escribiste después se queda."
+  },
+  "couchKeepChange": {
+    "en": "Leave it as it is",
+    "es": "Dejarlo como está"
+  },
+  "couchNothingChanged": {
+    "en": "Nothing has changed on this page yet.",
+    "es": "Todavía no ha cambiado nada en esta página."
+  },
+  "couchKnewDay": {
+    "en": "Got it  ·  1 day",
+    "es": "Lo sabía  ·  1 día"
+  },
+  "couchKnewDays": {
+    "en": "Got it  ·  %1$s days",
+    "es": "Lo sabía  ·  %1$s días"
+  },
+  "couchCardsOne": {
+    "en": "You went through 1 card. It comes back when it’s time.",
+    "es": "Repasaste 1 tarjeta. Volverá cuando sea el momento."
+  },
+  "couchCardsMany": {
+    "en": "You went through %1$s cards. They come back when it’s time.",
+    "es": "Repasaste %1$s tarjetas. Volverán cuando sea el momento."
+  },
+  "couchPeopleAndThings": {
+    "en": "Who and what mattered",
+    "es": "Quién y qué importó"
+  },
+  "couchBookNotes": {
+    "en": "Notes",
+    "es": "Notas"
+  },
+  "testMe": {
+    "en": "Test me",
+    "es": "Ponme a prueba"
+  },
+  "testMeBook": {
+    "en": "In the book",
+    "es": "En el libro"
+  },
+  "testMeClear": {
+    "en": "You know this part well",
+    "es": "Esta parte te la sabes"
+  },
+  "testMeCovered": {
+    "en": "You covered",
+    "es": "Lo que contaste"
+  },
+  "testMeFirst": {
+    "en": "What came first?",
+    "es": "¿Qué pasó primero?"
+  },
+  "testMeFirstHow": {
+    "en": "Tap them in the order you read them",
+    "es": "Tócalos en el orden en que los leíste"
+  },
+  "testMeFirstRemote": {
+    "en": "Choose them in the order you read them",
+    "es": "Elígelos en el orden en que los leíste"
+  },
+  "testMeHint": {
+    "en": "In your own words",
+    "es": "Con tus propias palabras"
+  },
+  "testMeLeft": {
+    "en": "Left out",
+    "es": "Lo que faltó"
+  },
+  "testMeLine": {
+    "en": "“%1$s”",
+    "es": "«%1$s»"
+  },
+  "testMeListens": {
+    "en": "Tap when you’re done",
+    "es": "Toca cuando termines"
+  },
+  "testMeNext": {
+    "en": "Next",
+    "es": "Siguiente"
+  },
+  "testMeReads": {
+    "en": "Reading your answer",
+    "es": "Leyendo tu respuesta"
+  },
+  "testMeRight": {
+    "en": "That’s it",
+    "es": "Eso es"
+  },
+  "testMeSay": {
+    "en": "Say it in your own words",
+    "es": "Cuéntalo con tus palabras"
+  },
+  "testMeSee": {
+    "en": "Show me the passage",
+    "es": "Muéstrame el pasaje"
+  },
+  "testMeSlide": {
+    "en": "Slide to the chapter, then tap it",
+    "es": "Desliza hasta el capítulo y tócalo"
+  },
+  "testMeStep": {
+    "en": "Question %1$d of %2$d",
+    "es": "Pregunta %1$d de %2$d"
+  },
+  "testMeTell": {
+    "en": "What happens in Chapter %1$d, in your own words?",
+    "es": "¿Qué pasa en el capítulo %1$d? Cuéntalo con tus palabras."
+  },
+  "testMeThen": {
+    "en": "And then?",
+    "es": "¿Y después?"
+  },
+  "testMeTurn": {
+    "en": "Left and right to find the chapter, then press OK",
+    "es": "Izquierda y derecha para buscar el capítulo; luego pulsa OK"
+  },
+  "testMeWhere": {
+    "en": "Which chapter is this in?",
+    "es": "¿En qué capítulo aparece?"
+  },
+  "testMeWho": {
+    "en": "Who says this?",
+    "es": "¿Quién dice esto?"
+  },
+  "testMeWorth": {
+    "en": "Worth another look",
+    "es": "Vale la pena volver a verlo"
+  },
+  "testMeWrong": {
+    "en": "Not quite",
+    "es": "No del todo"
+  },
+  "testMeYouSaid": {
+    "en": "You said %1$s",
+    "es": "Dijiste: %1$s"
+  },
+  "testMePutFirst": {
+    "en": "You put it first",
+    "es": "Lo pusiste primero"
+  },
+  "testMePutSecond": {
+    "en": "You put it second",
+    "es": "Lo pusiste segundo"
+  },
+  "testMePutThird": {
+    "en": "You put it third",
+    "es": "Lo pusiste tercero"
+  },
+  "testMePutFourth": {
+    "en": "You put it fourth",
+    "es": "Lo pusiste cuarto"
+  },
+  "testMeMissed": {
+    "en": "I didn’t catch that. Try again.",
+    "es": "No te he entendido. Inténtalo de nuevo."
+  },
+  "couchContinue": {
+    "en": "Continue",
+    "es": "Continuar"
   }
 }

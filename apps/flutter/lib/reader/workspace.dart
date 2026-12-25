@@ -351,14 +351,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     });
   }
 
-  Future<void> openNotePassage(Json note) async {
-    final id = note['bookId'] as String;
-    final href = note['href'] as String;
-    final book = await session.catalog.book(id);
-    if (!mounted) return;
-    await read(book, href, ReaderCitation(id, href, note['quote'] as String));
-  }
-
   void openStudyNote({bool due = false, SavedTarget? saved}) {
     if (displayOf(context).couch) {
       tab(Destination.notebook);
@@ -629,6 +621,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         unawaited(read(book, place, null, false, null, null, null, null, way));
     session.takeHanded = (tv) =>
         unawaited(openHanded(context, session, tv, notesDoors()));
+    session.catchUpOn = (book) => unawaited(catchUp(book));
     session.keepDocked = (book) async {
       final player = listening.item?.player;
       if (player == null || player.r.bookId != book) return;
@@ -920,6 +913,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Future<void> speak(CatalogBook book) =>
       read(book, null, null, false, null, null, null, null, null, true);
 
+  Future<void> catchUp(CatalogBook book) =>
+      read(book, null, null, true, null, null, null, null, null, false, true);
+
   Future<void> hear(CatalogBook book, [GlobalKey? dock]) => read(
     book,
     null,
@@ -944,6 +940,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     ReadingLaunch? launch,
     HeldMove? move,
     bool speaks = false,
+    bool recalls = false,
   ]) async {
     if (listening.saving) return;
     final parked = listening.item;
@@ -1013,10 +1010,14 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             arrival: arrival,
             minimize: (player) {
               setState(() => listening.park((book: reading, player: player)));
-              if (session.api.isDisplay) controlDocked(player);
+              if (session.api.isDisplay) {
+                controlDocked(player);
+                unawaited(player.r.save().catchError((Object _) => false));
+              }
             },
             startListening: listen,
             speaks: speaks,
+            recalls: recalls,
             move: move,
             onReturn: session.rememberReading,
             person: person,
@@ -1033,6 +1034,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       citation = null;
       listen = false;
       speaks = false;
+      recalls = false;
       move = null;
       person = null;
       if (!mounted) return;
@@ -1259,6 +1261,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       resume: displayOf(context).couch ? resume : null,
       listen: hear,
       passage: (mark) => unawaited(openMark(mark)),
+      visit: visitPassage,
       talk: session.reader.canAsk && newChatOn(context) ? hub : null,
       listeningBook: listening.visibleItem?.book.id,
     ),
@@ -1343,7 +1346,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     Destination.notebook when displayOf(context).couch => CouchNotes(
       session,
       active: selected == Destination.notebook,
-      visit: openNotePassage,
+      visit: visitPassage,
       key: couchNotes,
     ),
     Destination.notebook =>

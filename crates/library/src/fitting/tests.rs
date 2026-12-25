@@ -1,3 +1,4 @@
+use super::author::compare;
 use super::*;
 
 fn owned(texts: &[&str]) -> Vec<String> {
@@ -296,8 +297,8 @@ fn suffixes_and_initials_keep_people_apart() {
         ("Mara Kay Ellison", "Mara Lee Ellison", false),
         ("Quillon", "J. R. Quillon", false),
     ] {
-        assert_eq!(author::compare(a, b) >= SURE, sure, "{a} and {b}");
-        assert_eq!(author::compare(a, b), author::compare(b, a), "{a} and {b}");
+        assert_eq!(compare(a, b) >= SURE, sure, "{a} and {b}");
+        assert_eq!(compare(a, b), compare(b, a), "{a} and {b}");
     }
 }
 
@@ -385,13 +386,13 @@ fn missing_and_double_numbers_are_told() {
     .map(|(id, number)| volume(id, id, "Mara Ellison", "s1", number));
     let library = shelf(books.to_vec(), &[("s1", "The River Gate")]);
     assert_eq!(
-        numbers::numbers(&library, "s1"),
+        numbers(&library, "s1"),
         Numbers {
             missing: vec![2, 3, 5],
             double: vec![6.0]
         }
     );
-    assert_eq!(numbers::numbers(&library, "s2"), Numbers::default());
+    assert_eq!(numbers(&library, "s2"), Numbers::default());
     let years = shelf(
         vec![
             volume("a", "Spring", "Ines Moor", "s1", 1950.0),
@@ -399,7 +400,7 @@ fn missing_and_double_numbers_are_told() {
         ],
         &[],
     );
-    assert_eq!(numbers::numbers(&years, "s1"), Numbers::default());
+    assert_eq!(numbers(&years, "s1"), Numbers::default());
 }
 
 #[test]

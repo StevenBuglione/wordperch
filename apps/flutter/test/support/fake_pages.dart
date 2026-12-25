@@ -125,7 +125,7 @@ class FakePages implements PagesRemote {
   Future<List<PastChange>> history(String page) async => past;
 
   @override
-  Future<Undoing> undo(String change) async {
+  Future<Undoing> undo(String change, {String? page}) async {
     _reach();
     if (expired) throw const ApiFailure(404, 'notebook_change_not_found');
     undone.add(change);

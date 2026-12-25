@@ -6,4 +6,4 @@ pub mod contract;
 mod speaker;
 
 pub use choices::{Choices, Connect, Connected, KeyChange, Saved, Service};
-pub use speaker::{Audio, Failure, MOST_TEXT, Pending, Reading, Request, Speaker, Voice};
+pub use speaker::{Audio, Failure, MOST_TEXT, Pending, Reading, Request, Speaker, Voice, Word};

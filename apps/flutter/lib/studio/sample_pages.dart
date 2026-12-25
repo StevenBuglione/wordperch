@@ -687,23 +687,45 @@ class SamplePages {
           'blocks': <Object>[],
         });
       case ('GET', ['pages', final id, 'changes']):
-        return _pages.containsKey(id) ? _ok({'changes': <Object>[]}) : _missing;
+        return _pages.containsKey(id) ? _ok({'changes': _past(id)}) : _missing;
+      case ('POST', ['pages', _, 'changes', final change, 'undo']):
+        return _undone(change);
       case ('POST' || 'PATCH', ['pages', final id, ...]):
         return _pages.containsKey(id) ? _edit(id, input) : _missing;
       case ('POST', ['changes', final change, 'undo']):
-        if (_gone.remove(change) case (final page, final blocks)?) {
-          _pages[page['id'] as String] = page;
-          _blocks[page['id'] as String] = blocks;
-        }
-        final back = undo(change);
-        return _ok({
-          'change': _change('', 'undo-$change'),
-          'pages': [if (back != null) _card(back.page)],
-          'removed': <Object>[],
-          'kept': <Object>[],
-        });
+        return _undone(change);
     }
     return null;
+  }
+
+  List<Json> _past(String id) => [
+    for (final MapEntry(key: change, value: (page, _)) in _before.entries)
+      if (page['id'] == id)
+        {
+          ..._change(id, change),
+          'origin': 'talk',
+          'summary': 'Added what you said about ${page['title']}',
+        },
+    {
+      ..._change(id, 'made-$id'),
+      'origin': _pages[id]!['author'] == 'agent' ? 'tidy' : 'reader',
+      'createdAt': _pages[id]!['createdAt'],
+      'pagesAdded': 1,
+    },
+  ];
+
+  PagesReply _undone(String change) {
+    if (_gone.remove(change) case (final page, final blocks)?) {
+      _pages[page['id'] as String] = page;
+      _blocks[page['id'] as String] = blocks;
+    }
+    final back = undo(change);
+    return _ok({
+      'change': _change('', 'undo-$change'),
+      'pages': [if (back != null) _card(back.page)],
+      'removed': <Object>[],
+      'kept': <Object>[],
+    });
   }
 
   List<Json> _find(Map<String, String> query) {
