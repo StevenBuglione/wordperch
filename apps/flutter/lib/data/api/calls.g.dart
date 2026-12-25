@@ -1059,6 +1059,11 @@ final class ApiCalls {
     return _decode(() => BookDetail.fromJson(_json(reply) as Json));
   }
 
+  Future<ShelfBook> displayBook({required String id, String? reader}) async {
+    final reply = await api.call(Operation.displayBook, path: {'id': id}, reader: reader);
+    return _decode(() => ShelfBook.fromJson(_json(reply) as Json));
+  }
+
   Future<Shelf> displayShelf({String? query, String? cursor, String? author, String? series, String? status, String? sort, String? shelf, int? wpm, String? genre, int? minMinutes, int? maxMinutes, String? reader}) async {
     final reply = await api.call(Operation.displayShelf, query: {'query': ?query, 'cursor': ?cursor, 'author': ?author, 'series': ?series, 'status': ?status, 'sort': ?sort, 'shelf': ?shelf, 'wpm': ?wpm?.toString(), 'genre': ?genre, 'minMinutes': ?minMinutes?.toString(), 'maxMinutes': ?maxMinutes?.toString()}, reader: reader);
     return _decode(() => Shelf.fromJson(_json(reply) as Json));
@@ -3122,6 +3127,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.currentDisplay, 200) => DisplayDevice.fromJson(json as Json),
     (Operation.displayHome, 200) => Home.fromJson(json as Json),
     (Operation.displayBookDetail, 200) => BookDetail.fromJson(json as Json),
+    (Operation.displayBook, 200) => ShelfBook.fromJson(json as Json),
     (Operation.displayShelf, 200) => Shelf.fromJson(json as Json),
     (Operation.displayGenres, 200) => Genres.fromJson(json as Json),
     (Operation.displayAuthors, 200) => Authors.fromJson(json as Json),

@@ -697,6 +697,7 @@ health
         books
           (method:GET) *
           {id}
+            (method:GET) *
             notes
               (method:GET) *
               (method:POST) *

@@ -6,6 +6,7 @@ mod page;
 use std::sync::Arc;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::states::States as _;
+use wordperch_library_api::catalog::text::Text as _;
 use wordperch_reading_api::evidence::Evidence as _;
 
 use axum::extract::Request;
@@ -23,7 +24,7 @@ use super::account::{Call, Private, Stop, early, finish, ok, token, trusted, unt
 use super::adding::shared;
 use super::book::{any_copy, with_book};
 use super::browse::{ShelfBook, add_own_facts};
-use super::catalog::{Reader, reader};
+use super::catalog::{Reader, combined, reader};
 use super::own_cover;
 use super::prepare;
 use crate::Services;
@@ -32,7 +33,7 @@ pub(in crate::api) use page::book_detail;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
-    Shelf(String),
+    Shelf { display: bool, book: String },
     Detail { display: bool, book: String },
     NextIssue { display: bool, book: String },
     Open(String),
@@ -46,11 +47,10 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     };
     let rest = rest.strip_prefix("books/")?;
     let Some((book, action)) = rest.split_once('/') else {
-        return if method == Method::GET && !display {
-            super::segment(rest).map(Route::Shelf)
-        } else {
-            None
-        };
+        return (method == Method::GET)
+            .then(|| super::segment(rest))
+            .flatten()
+            .map(|book| Route::Shelf { display, book });
     };
     let book = super::segment(book)?;
     Some(match (method, action) {
@@ -67,7 +67,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let call = Call { parts, body };
     let p = &call.parts;
     let result = match route {
-        Route::Shelf(book) => shelf(api, p, book).await,
+        Route::Shelf { display, book } => shelf(api, p, display, book).await,
         Route::Detail { display, book } => detail(api, p, display, book).await,
         Route::NextIssue { display, book } => next_issue(api, p, display, book).await,
         Route::Open(book) => open_book(api, p, book).await,
@@ -81,9 +81,21 @@ async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool)
     reader(api, token, display).await
 }
 
-async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
-    let reader = signed_in(api, parts, false).await?;
+#[derive(Serialize)]
+struct Told {
+    #[serde(flatten)]
+    book: ShelfBook,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    summary: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    genres: Vec<String>,
+}
+
+async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
+    let reader = signed_in(api, parts, display).await?;
     let own = any_copy(api, &reader, &book).await?;
+    let view = combined(api, &reader).await?.view();
+    let listed = page::listed(api, view, &book).await?;
     let (p, c, b) = (
         reader.grant.id.clone(),
         own.upstream.source.connection.clone(),
@@ -97,7 +109,14 @@ async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> R
                 let state = S::LibraryCatalogStates::reading_states(db, &p)?.remove(&b);
                 let mut known = book.known(found.as_ref(), state.as_ref());
                 add_own_facts::<S>(db, &p, std::slice::from_mut(&mut known))?;
-                Ok(known)
+                let about = listed.or(found);
+                Ok(Told {
+                    book: known,
+                    genres: about
+                        .as_ref()
+                        .map_or_else(Vec::new, |book| S::LibraryCatalogText::genres(&book.genres)),
+                    summary: about.and_then(|book| book.summary),
+                })
             })
         })
         .await?;

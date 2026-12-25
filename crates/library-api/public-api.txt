@@ -109,7 +109,7 @@ catalog::sync::trait Sync< D : Db >::fn store_listed (db : & D :: Conn , princip
 catalog::sync::trait Sync< D : Db >::fn totals (db : & D :: Conn , principal : & str , connection : & str , total : usize , done : usize) -> Result < () , D :: Error >
 catalog::text::const WHOLE_SERIES: & str
 catalog::text::trait Text< D : Db >
-catalog::text::trait Text< D : Db >::fn genre_name (raw : & str) -> Option < String >
+catalog::text::trait Text< D : Db >::fn genres (raw : & [String]) -> Vec < String >
 catalog::text::trait Text< D : Db >::fn plain_text (html : & str) -> String
 catalog::trait Catalog< D : Db >
 catalog::trait Catalog< D : Db >::fn title (db : & D :: Conn , book : & str) -> Result < String , D :: Error >
