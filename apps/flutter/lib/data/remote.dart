@@ -53,7 +53,7 @@ class RemoteNow {
   bool get reading =>
       live && mode != null && mode != 'home' && data['bookId'] != null;
   CatalogBook get book => CatalogBook.fromJson({
-    'id': data['bookId'],
+    'id': data['bookId'] ?? '',
     'title': data['title'] ?? '',
     'library': '',
   });
