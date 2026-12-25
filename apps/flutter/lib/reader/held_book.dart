@@ -4,8 +4,10 @@ import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../domain/reading_pace.dart';
 import 'book_labels.dart';
+import 'book_standing.dart';
 import 'chapter_name.dart';
 import 'front/cover_faces.dart';
+import 'held_catch_up.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listening_dock.dart';
@@ -31,7 +33,8 @@ class HeldBook {
     this.detail, {
     required this.moves,
     this.changes,
-  }) : lines = null;
+  }) : lines = null,
+       catchUp = null;
 
   const HeldBook.reading(
     this.session,
@@ -39,6 +42,7 @@ class HeldBook {
     this.way, {
     required List<List<String>> Function(ReaderStrings words) this.lines,
     required Listenable this.changes,
+    this.catchUp,
   }) : detail = null,
        moves = const {HeldMove.about, HeldMove.contents};
 
@@ -52,22 +56,26 @@ class HeldBook {
     session,
     spot.book,
     spot.way,
-    (words) =>
-        _line(words, _numbered(words, spot.chapter), switch (spot.ready) {
-          final ready? => _chapterLeft(
-            words,
-            ready.look.pace
-                .remaining(ready.sections, ready.href, ready.offset)
-                .chapter,
-          ),
-          null => switch (pace.minutes(
-            spot.book.wordsLeft,
-            spot.book.minutesLeft,
-          )) {
-            final minutes? => bookTimeLeft(words, minutes),
-            null => '${spot.percent}%',
-          },
-        }),
+    (words) => _line(
+      words,
+      namedChapter(words, spot.chapter, spot.chapterTitle),
+      switch (spot.ready) {
+        final ready? => _chapterLeft(
+          words,
+          ready.look.pace
+              .remaining(ready.sections, ready.href, ready.offset)
+              .chapter,
+        ),
+        null => switch (pace.minutes(
+          spot.book.wordsLeft,
+          spot.book.minutesLeft,
+        )) {
+          final minutes? => bookTimeLeft(words, minutes),
+          null =>
+            spot.here ? '${spot.percent}%' : words.readSoFarShort(spot.book),
+        },
+      },
+    ),
     moves: _moves(session),
   );
 
@@ -92,6 +100,7 @@ class HeldBook {
   final List<List<String>> Function(ReaderStrings words)? lines;
   final Set<HeldMove> moves;
   final Listenable? changes;
+  final HeldCatchUp? catchUp;
 
   List<String> told(ReaderStrings words) => [
     ...?lines?.call(words).map(joined),
@@ -109,9 +118,6 @@ class HeldBook {
         < 1 => words.readerHoldAlmost,
         _ => words.readerHoldMinutesLeft(minutes),
       };
-
-  static String? _numbered(ReaderStrings words, int? chapter) =>
-      chapter == null ? null : words.libraryChapter(chapter);
 
   static String _line(ReaderStrings words, String? chapter, String? left) =>
       [?chapter, ?left].join(' · ');

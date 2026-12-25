@@ -26,6 +26,7 @@ class TiesLayout {
     required bool ring,
     required this.look,
     required this.scaler,
+    required bool phone,
   }) {
     final head = scene.head;
     if (head == null) return;
@@ -34,7 +35,7 @@ class TiesLayout {
     final wide = size.width - left * 2;
     var top = 0.0;
     if (title != null) {
-      final style = look.spoken(27);
+      final style = phone ? look.title(null, 27) : look.spoken(27);
       final tall = _tall(title, style, wide);
       phrases.add((
         of: '',

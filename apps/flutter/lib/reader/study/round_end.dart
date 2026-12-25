@@ -208,7 +208,7 @@ class _RoundEndState extends State<RoundEnd> {
                     : phone
                     ? 20
                     : 18,
-                book: true,
+                label: true,
                 height: 1.38,
               ),
               gap(8),

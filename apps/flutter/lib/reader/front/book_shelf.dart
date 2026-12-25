@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../artwork.dart';
+import '../book_standing.dart';
 import '../cover_press.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -108,10 +109,13 @@ class _GridBook extends StatelessWidget {
             ],
             SizedBox(
               height: MediaQuery.textScalerOf(context).scale(13) * 1.3,
-              child: book.status == 'reading'
+              child: book.status == 'reading' && book.share != null
                   ? Center(child: PlaceLine(book.percent))
                   : text(
-                      (named ? book.author : bookStanding(context, book)) ?? '',
+                      (named && book.startedIn == null
+                              ? book.author
+                              : bookStanding(context, book)) ??
+                          '',
                       PhoneText.note.size,
                       lines: 1,
                       color: quiet(context),
@@ -127,7 +131,7 @@ class _GridBook extends StatelessWidget {
 String? bookStanding(BuildContext context, CatalogBook book) =>
     switch (book.status) {
       'finished' => context.words.libraryFilterFinished,
-      'reading' => context.words.libraryPercentRead(book.percent),
+      'reading' => context.words.readSoFar(book),
       _ => readingLength(context, book),
     };
 
@@ -151,7 +155,7 @@ class ShelfRow extends StatelessWidget {
     final standing =
         this.standing ??
         (book.status == 'reading'
-            ? '${book.percent}%'
+            ? context.words.readSoFarShort(book)
             : bookStanding(context, book));
     final large = largeText(context);
     return CoverPress(

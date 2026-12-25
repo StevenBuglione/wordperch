@@ -99,9 +99,8 @@ class ReadingSettings {
       read = storage.read;
       write = storage.write;
     }
-    final wayKey = reader != null && book != null
-        ? 'reader.mode.$reader.$book'
-        : null;
+    final own = reader != null && book != null ? '$reader.$book' : null;
+    final wayKey = own == null ? null : 'reader.mode.$own';
     await _pending;
     try {
       return ReadingSettings._(
@@ -120,6 +119,7 @@ class ReadingSettings {
           'reader.wpm',
           'reader.focusTried',
           ?wayKey,
+          if (own != null) 'reader.offered.$own',
           'listen.voice',
           'listen.rate',
           'music.volume',
@@ -222,6 +222,13 @@ class ReadingSettings {
   void chooseWay(ReadingWay way) {
     if (book != null && _wayKey == null) return;
     _apply({_wayKey ?? 'reader.way': way.key});
+  }
+
+  String? get _offeredKey =>
+      _wayKey?.replaceFirst('reader.mode.', 'reader.offered.');
+  int? get offeredPlace => int.tryParse(_values[_offeredKey] ?? '');
+  void rememberOffer(int readAt) {
+    if (_offeredKey case final key?) _apply({key: '$readAt'});
   }
 
   String? get voice => _values['listen.voice'];

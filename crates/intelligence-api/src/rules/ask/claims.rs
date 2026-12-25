@@ -9,9 +9,9 @@ const LONGEST_BESIDE: usize = 240;
 const LONGEST_REST: usize = 1_000;
 const TITLES: &[&str] = &["mr", "mrs", "ms", "dr", "st", "prof"];
 
-pub(super) type Span = (usize, usize);
+pub(crate) type Span = (usize, usize);
 
-pub(super) fn sentences(text: &[u16]) -> Vec<Span> {
+pub(crate) fn sentences(text: &[u16]) -> Vec<Span> {
     let mut out = Vec::new();
     let mut from = 0;
     let mut at = 0;

@@ -172,7 +172,7 @@ class BookMatch extends StatelessWidget {
       held: (row, radius) =>
           CoverPress(session, book, book.title, open, row, radius: radius),
       featured: best,
-      percent: book.percent,
+      percent: book.share ?? 0,
     );
   }
 }

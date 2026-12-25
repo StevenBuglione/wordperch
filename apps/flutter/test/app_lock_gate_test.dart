@@ -203,7 +203,7 @@ void main() {
     f.phone.waiting = {
       'notes.waiting.one': '[{"id":"a"},{"id":"b"}]',
       'notebook.unsent.one': '["p"]',
-      'chat.drafts': '{"a":{"text":"Why?"}}',
+      'chat.drafts.https://one.example.reader.1': '{"a":{"text":"Why?"}}',
     };
     await show(tester);
     await tester.tap(find.text('Forgot password?'));

@@ -196,6 +196,10 @@ pub(super) struct ShelfBook {
     year: Option<i32>,
     pub(super) status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
+    started_in: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    estimate: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     words: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     rating: Option<String>,
@@ -240,6 +244,8 @@ impl ShelfBook {
             number: None,
             year: None,
             status: "unread",
+            started_in: None,
+            estimate: false,
             words: None,
             rating: None,
             finished_at: None,
@@ -258,6 +264,8 @@ impl ShelfBook {
         if let Some(state) = state {
             self.progress_percent = state.percent;
             self.status = state.status;
+            self.started_in.clone_from(&state.started_in);
+            self.estimate = state.estimate;
         }
         self
     }
@@ -300,26 +308,16 @@ pub(super) fn book_authors(writers: &[(String, String)]) -> Vec<Writer> {
 }
 
 pub(super) fn shelf_book(book: &Book, libraries: &[(String, String)], state: Option<&BookState>) -> ShelfBook {
+    let library = libraries
+        .iter()
+        .find(|(id, _)| *id == book.library_id)
+        .map_or_else(String::new, |(_, name)| name.clone());
     ShelfBook {
-        id: book.id.clone(),
-        title: book.title.clone(),
-        library: libraries
-            .iter()
-            .find(|(id, _)| *id == book.library_id)
-            .map_or_else(String::new, |(_, name)| name.clone()),
-        author: book.author().map(str::to_owned),
-        progress_percent: state.map_or(0, |s| s.percent),
         series: book.series_name.clone(),
         series_id: (book.series_books > 1).then(|| book.upstream_series.clone()),
         number: book.number.map(JavaDouble),
         year: book.year,
-        status: state.map_or("unread", |s| s.status),
-        words: Some(book.word_count).filter(|words| *words > 0),
-        rating: None,
-        finished_at: None,
-        cover_state: None,
-        authors: book_authors(&book.writers),
-        first_published: None,
+        ..ShelfBook::named(book.id.clone(), book.title.clone(), library).known(Some(book), state)
     }
 }
 
@@ -530,7 +528,7 @@ pub(super) async fn preview<S: Services>(
                 if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let states = S::LibraryCatalogStates::reading_states(db, &g.id, &c)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &g.id)?;
                 let (reading, finished) = split(&states);
                 let base = Query {
                     limit: 6,

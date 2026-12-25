@@ -210,7 +210,13 @@ class BookFacts extends StatelessWidget {
         if (answer.subtitle case final s?) text(s, size, bold: true),
         for (final line in answer.lines) text(line, size, height: 1.45),
         if (answer.because case final why?)
-          text(why, tv ? 26 : 17, color: muted, book: true, height: 1.45),
+          text(
+            why,
+            tv ? 26 : 17,
+            color: muted,
+            book: !displayOf(context).mobile,
+            height: 1.45,
+          ),
         if (!answer.written && answer.facts.isEmpty)
           text(context.words.studyAskBookWords, tv ? 20 : 13, color: muted),
       ],

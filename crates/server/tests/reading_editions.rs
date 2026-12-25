@@ -90,7 +90,7 @@ fn stored(db: &Connection, id: &str, book: &str, texts: &[(String, String)]) -> 
 }
 
 fn open(db: &Connection, book: &str, edition: &str, at: i64) -> Carried {
-    prepared::carry_over::<Library>(db, "ann", book, edition, at).unwrap();
+    prepared::carry_over::<Library>(db, "ann", book, edition, at, true).unwrap();
     prepared::carry_places::<Library>(db, "ann", book, edition).unwrap()
 }
 

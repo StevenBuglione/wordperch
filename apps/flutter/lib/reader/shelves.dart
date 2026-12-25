@@ -11,6 +11,7 @@ import 'catch_up.dart';
 import 'collections/arrange.dart';
 import 'collections/shelf_index.dart';
 import 'components.dart';
+import 'composer/hub.dart' show ChatHub;
 import 'cover_grid.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
@@ -40,6 +41,7 @@ class DiscoveryView extends StatelessWidget {
     this.ask, {
     required this.listen,
     required this.passage,
+    this.talk,
     this.resume,
     this.listeningBook,
     this.scroll,
@@ -51,6 +53,7 @@ class DiscoveryView extends StatelessWidget {
   final OpenStudyNote notebook;
   final AskFromBook ask;
   final OpenPassage passage;
+  final ChatHub? talk;
   final FocusNode? resume;
   final String? listeningBook;
   final ScrollController? scroll;
@@ -106,6 +109,7 @@ class DiscoveryView extends StatelessWidget {
         listen: listen,
         library: library,
         passage: passage,
+        talk: talk,
         refresh: refresh,
         scroll: scroll,
       );
@@ -384,7 +388,7 @@ class _BookShelf extends State<BookShelf> {
                 book,
                 height,
                 linked: widget.linkJackets,
-                progress: book.percent > 0 && row.builtIn == 'also',
+                progress: book.share != null && row.builtIn == 'also',
               ),
               gap(8),
               text(

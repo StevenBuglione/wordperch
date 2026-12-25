@@ -18,6 +18,7 @@
     <string name="adding_problem_protected">Locked by the shop that sold it. Only the shop’s own app can open it.</string>
     <string name="adding_problem_damaged">The file is damaged. Download it again, then add it again.</string>
     <string name="adding_problem_empty">The file is empty.</string>
+    <string name="adding_problem_chapter_too_long">One chapter is too long for WordPerch to open.</string>
     <string name="adding_problem_changed">The file changed on the way. Add it again.</string>
     <string name="adding_problem_no_space">Your server has no room left.</string>
     <string name="adding_problem_server">Something went wrong on your server.</string>
@@ -42,14 +43,21 @@
     <string name="adding_remove_ask">Remove “%1$s”?</string>
     <string name="adding_remove_yours">It leaves your library. Add the same file again and your place and notes come back.</string>
     <string name="adding_remove_shared">It goes away for everyone. Add the same file again and your place and notes come back.</string>
+    <string name="adding_remove_all">It goes away for everyone. Add the same file again and everyone’s place and notes come back.</string>
+    <string name="adding_remove_stays">The shared file goes away for everyone. The book stays, because another library has it too.</string>
+    <string name="adding_shared_by">%1$s shared it.</string>
+    <string name="adding_remove_reason">Remove a shared book</string>
     <string name="adding_profile_body">Your notes, reading history, private summaries, schedules and paired TVs are removed. You’re signed out everywhere. Your Kavita account stays as it is. Books only you can see are deleted.</string>
     <string name="adding_profile_shared">Books you shared stay in the library.</string>
     <string name="adding_ask_book">Is it one of these?</string>
+    <string name="adding_ask_one_book">Is it this one?</string>
     <string name="adding_ask_series">Where does it belong?</string>
     <string name="adding_ask_author">Is %1$s one of these?</string>
+    <string name="adding_ask_one_author">Is this %1$s?</string>
     <string name="adding_book_by">%1$s, by %2$s</string>
     <string name="adding_as_book">As book %1$s</string>
     <string name="adding_none_of_these">None of these</string>
+    <string name="adding_another_book">A different book</string>
     <string name="adding_on_its_own">On its own</string>
     <string name="adding_someone_else">Someone else</string>
     <string name="adding_leave_it">Leave it as it is</string>
@@ -63,6 +71,7 @@
     <string name="adding_find_nothing">Nothing in your library matches.</string>
     <string name="adding_of">%1$s of %2$s</string>
     <string name="adding_batch">Books you’re adding</string>
+    <string name="adding_batch_first">The first one is on its way.</string>
     <string name="adding_batch_rest">%1$s on your shelf. The rest follow.</string>
     <string name="adding_batch_ready">All of them can be read now.</string>
     <string name="adding_batch_none">Nothing was added</string>
@@ -77,6 +86,7 @@
     <string name="adding_from_file">From the file</string>
     <string name="adding_from_you">Changed by you</string>
     <string name="adding_from_someone">Changed in WordPerch</string>
+    <string name="adding_from_library">From your library</string>
     <string name="adding_from_source">From %1$s</string>
     <string name="adding_cover_drawn">Drawn by WordPerch</string>
     <string name="adding_back_to_file">Go back to the file’s own details</string>

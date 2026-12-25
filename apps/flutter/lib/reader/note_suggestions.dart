@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/api.dart';
+import '../data/catalog.dart';
 import '../data/notebook.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
+import 'book_parts.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'notes/suggestion_preview.dart';
@@ -25,13 +28,33 @@ class NoteSuggestions extends StatefulWidget {
 }
 
 class _NoteSuggestions extends State<NoteSuggestions> {
-  late Future<List<Json>> pending = widget.repository.suggestions();
+  late Future<List<Json>> pending = load();
+  final parts = <String, BookParts>{};
   final operations = <String, String>{};
   bool busy = false;
 
   void reload() => setState(() {
-    pending = widget.repository.suggestions();
+    pending = load();
   });
+
+  Future<List<Json>> load() async {
+    final found = await widget.repository.suggestions();
+    unawaited(name({for (final item in found) item['bookId'] as String}));
+    return found;
+  }
+
+  Future<void> name(Set<String> books) async {
+    final catalog = Catalog(widget.repository.api);
+    for (final book in books.difference(parts.keys.toSet())) {
+      try {
+        final details = await catalog.details(book);
+        if (!mounted) return;
+        setState(() => parts[book] = BookParts.of(details));
+      } on ApiFailure {
+        continue;
+      }
+    }
+  }
 
   Future<void> decide(
     List<Json> current, {
@@ -188,6 +211,7 @@ class _NoteSuggestions extends State<NoteSuggestions> {
         for (final (i, id) in ids.indexed)
           SuggestionPreview(
             items[i],
+            parts: parts[items[i]['bookId']],
             key: ValueKey(id),
             accept: busy ? null : () => decide(items, ids: [id]),
             skip: busy ? null : () => decide(items, skip: id),

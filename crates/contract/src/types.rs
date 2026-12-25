@@ -82,14 +82,16 @@ pub use authors::{
 };
 pub use books::{
     Arriving, AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab,
-    AskTabEntriesItem, BookAbout, BookAuthor, BookDetail, BookEnrichment, BookLoans, BookSeries, CatalogProgress,
-    Challenge, ChapterDebrief, ContentsEntry, CoverBook, CoverChoice, CoverState, DebriefMoment, LendInput, LentLoan,
-    LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput,
-    ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes,
-    SavedParagraph, SectionInfo, Shelf, ShelfBook, ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock,
-    StudyCost, StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion,
-    SuggestionFields, Suggestions, TrialChoice, WordLocation, WordLookup, WordMoment, WordRequest, XrayDescription,
-    XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson,
+    AskTabEntriesItem, BookAbout, BookAuthor, BookCatchUp, BookDetail, BookEnrichment, BookLoans, BookSeries,
+    CatalogProgress, CatchUpAsk, CatchUpChapter, CatchUpLine, CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark,
+    CatchUpState, CatchUpTold, Challenge, ChapterDebrief, ContentsEntry, CoverBook, CoverChoice, CoverState,
+    DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy,
+    ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes, ReadingCopy,
+    ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook, ShelfBookRating,
+    ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave,
+    StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions, TrialChoice, WordLocation, WordLookup,
+    WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer,
+    XrayPerson,
 };
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
@@ -123,8 +125,8 @@ pub use highlights::{
     HighlightPage,
 };
 pub use home::{
-    CatchUp, CatchUpKind, Home, HomeBook, HomeHighlight, HomeNote, HomeNoteKind, HomeShelf, HomeShelfAccent,
-    HomeShelfId, Passage,
+    CatchUp, CatchUpKind, Home, HomeBook, HomeHighlight, HomeNote, HomeNoteKind, HomeReturning, HomeShelf,
+    HomeShelfAccent, HomeShelfId, Passage,
 };
 pub use loans::BorrowedLoan;
 pub use me::{
@@ -224,9 +226,11 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_ma_to_pu(registry);
     register_re_to_sa(registry);
     register_se_to_sp(registry);
+    books::catch_up::register(registry);
     books::register_words(registry);
     editions::register(registry);
     folders::register(registry);
+    home::register(registry);
     metadata::register(registry);
     note_pages::register(registry);
     notebook::register(registry);
@@ -356,11 +360,6 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<HighlightExportRequest>();
     registry.include::<HighlightFilter>();
     registry.include::<HighlightPage>();
-    registry.include::<Home>();
-    registry.include::<HomeBook>();
-    registry.include::<HomeHighlight>();
-    registry.include::<HomeNote>();
-    registry.include::<HomeShelf>();
     registry.include::<IdentitySetup>();
     registry.include::<IdentitySetupChange>();
     registry.include::<ImportReport>();

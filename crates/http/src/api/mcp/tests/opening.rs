@@ -118,6 +118,24 @@ async fn a_recap_stops_at_the_readers_place() {
 }
 
 #[tokio::test]
+async fn a_recap_is_given_the_written_page_only_where_it_fits() {
+    let world = World::new();
+    world.read_into_the_second_chapter();
+    let told = r#"{"now":{"text":"Mara waits at the ferry.","from":[{"chapter":1,"href":"one","start":0,"end":20}]},"open":[],"present":[],"ideas":false,"path":[]}"#;
+    let kept = "INSERT INTO reader_catch_up VALUES('r1','e1',?,'two',?,1,'small',7,?)";
+    for (place, given) in [(400, true), (250, true), (401, false), (100, false)] {
+        world.db.execute("DELETE FROM reader_catch_up", []).unwrap();
+        world.db.execute(kept, rusqlite::params![LANTERN, place, told]).unwrap();
+        let words = world.recapped("two", 400).await.unwrap();
+        assert_eq!(
+            words.contains("- Now: Mara waits at the ferry."),
+            given,
+            "{place}: {words}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_recap_past_a_skipped_chapter_tells_only_what_came_before_it() {
     let world = World::new();
     world.reads("one", at(chapters()[0].1.len()));

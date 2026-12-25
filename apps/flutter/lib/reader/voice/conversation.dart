@@ -107,6 +107,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
   ThinkingLog _work = ThinkingLog();
   int? chapter;
   String? thread;
+  VoicePurpose? purpose;
+  bool _readerStarts = false;
+  void Function(VoicePlace? readsFrom)? finished;
   int _reported = 0;
   final _quoted = <StageEvent>[];
   VoiceWire? _wire;
@@ -118,6 +121,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
   bool get microphoneOpen => _live ? _microphone : phase == TalkPhase.listening;
   bool get muted => _live && _begun && !_microphone;
   bool get talkedOver => _talkedOver;
+  VoicePurpose? get waitsFor =>
+      _readerStarts && lines.isEmpty && hearing.isEmpty ? purpose : null;
   bool get reconnecting => _again;
   bool get unfinished => _partial;
   bool get _idle => phase == TalkPhase.ready || phase == TalkPhase.timedOut;
@@ -297,10 +302,16 @@ class Conversation extends ChangeNotifier implements StageFeed {
 
   void _send(VoiceClientMessage message) => _wire?.send(encodeVoice(message));
   VoiceReplies get _mode => spoken ? VoiceReplies.spoken : VoiceReplies.text;
-  Future<void> start(Passage? at, {String? thread}) async {
+  Future<void> start(
+    Passage? at, {
+    String? thread,
+    VoicePurpose? purpose,
+  }) async {
     if (phase != TalkPhase.ended && phase != TalkPhase.dropped) return;
     _at = at;
     this.thread = thread;
+    this.purpose = purpose;
+    _readerStarts = false;
     _begunAt = true;
     refusal = dropCode = null;
     missed = false;
@@ -360,6 +371,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
           thinks: watchesWork ? true : null,
           saves: true,
           thread: thread,
+          purpose: purpose,
           pages: _note == null ? null : true,
           page: note?.page,
           block: note?.block,
@@ -790,6 +802,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
         saves: final keeps,
         :final thinks,
         :final pages,
+        :final speaksFirst,
       ):
         _quality?.connects(_now());
         _numbered = numbered == true;
@@ -798,6 +811,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
         sharesWork = _live && watchesWork && thinks == true;
         _followsNote = pages == true;
         _again = false;
+        _readerStarts = purpose != null && speaksFirst != true;
         _offered = {...?actions};
         if (_at case final at?) {
           deeds?.attach(_send, (
@@ -818,6 +832,9 @@ class Conversation extends ChangeNotifier implements StageFeed {
       case VoiceDropped(:final code):
         dropCode = code;
         _lost();
+      case VoiceEnded(reason: 'finished' || 'reading', :final place)
+          when finished != null:
+        finished!(place);
       case VoiceEnded():
         _lost();
       case VoiceMissed():

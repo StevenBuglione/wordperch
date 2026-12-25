@@ -41,7 +41,7 @@ pub(in crate::api) fn shelf_covers<S: Services>(
         principal: &reader.grant.id,
         connection: &reader.connection,
     };
-    let states = S::LibraryCatalogStates::reading_states(db, owner.principal, owner.connection)?;
+    let states = S::LibraryCatalogStates::reading_states(db, owner.principal)?;
     let (reading, finished) = split(&states);
     let lists = Lists {
         reading: &reading,
@@ -145,7 +145,11 @@ impl Picker<'_> {
                 title: brief.title.clone(),
                 author: brief.author.clone(),
                 status: self.status(id),
-                progress_percent: self.states.get(id).map(|s| s.percent).filter(|percent| *percent > 0),
+                progress_percent: self
+                    .states
+                    .get(id)
+                    .filter(|state| state.started_in.is_none() && state.percent > 0)
+                    .map(|state| state.percent),
                 cover_state: covers.get(id).map(|state| state.name()),
                 id: id.clone(),
             })

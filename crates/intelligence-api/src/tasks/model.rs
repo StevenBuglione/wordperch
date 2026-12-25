@@ -104,16 +104,19 @@ impl Wire for Plan {
 
 impl Wire for TaskProvider {
     fn wire(&self, mode: Mode) -> Value {
-        Obj::new(mode)
+        let told = Obj::new(mode)
             .put("id", self.id.as_str())
             .put("label", self.label.as_str())
             .put("monogram", self.monogram.as_str())
             .opt("account", self.account.as_deref())
             .opt("model", self.model.as_deref())
             .opt("via", self.via.as_deref())
-            .def("free", self.free, !self.free)
-            .nested("plan", self.plan.as_ref(), mode)
-            .done()
+            .def("free", self.free, !self.free);
+        match &self.plan {
+            Some(plan) => told.with("plan", plan, mode),
+            None => told,
+        }
+        .done()
     }
 }
 

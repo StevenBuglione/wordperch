@@ -20,7 +20,8 @@ import 'reading_session.dart';
   return (number: number, name: name);
 }
 
-int? chapterNumber(ReadingSession r) => _chapter(r).number;
+int? chapterNumber(ReadingSession r, [(int section, int offset)? place]) =>
+    _chapter(r, place).number;
 
 String? chapterShort(ReaderStrings words, ReadingSession r) =>
     switch (_chapter(r)) {
@@ -34,7 +35,18 @@ String? chapterLine(
   (int section, int offset)? place,
 ]) {
   final (:number, :name) = _chapter(r, place);
-  if (name.isEmpty) return number == null ? null : words.libraryChapter(number);
+  return namedChapter(words, number, name);
+}
+
+String chapterTitleOf(ReadingSession r, [(int section, int offset)? place]) =>
+    _chapter(r, place).name;
+
+String? namedChapter(ReaderStrings words, int? number, String? title) {
+  final name = title?.trim() ?? '';
+  if (number != null && (name.isEmpty || onlyItsNumber(name, number))) {
+    return words.libraryChapter(number);
+  }
+  if (name.isEmpty) return null;
   return number == null || saysItsNumber(name, number)
       ? name
       : words.readerChapterNamed(number, name);

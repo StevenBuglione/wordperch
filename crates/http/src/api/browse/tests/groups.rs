@@ -55,7 +55,7 @@ async fn covers_start_with_the_book_being_read_and_the_next_one() {
     assert_eq!(ids(harbour), ["four", "five", "one"]);
     assert_eq!(
         harbour["covers"][0],
-        json!({"id": "four", "title": "four", "author": "Mae Linden", "status": "reading", "progressPercent": 41})
+        json!({"id": "four", "title": "four", "author": "Mae Linden", "status": "reading"})
     );
     assert_eq!(
         harbour["covers"][1],

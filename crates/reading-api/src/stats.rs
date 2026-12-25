@@ -102,7 +102,15 @@ impl FinishChange {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Visits {
+    pub last: Option<i64>,
+    pub minutes: i64,
+    pub finished: bool,
+}
+
 pub trait StatsCalls<D: Db> {
+    fn visits(db: &D::Conn, principal: &str, book: &str, now: i64) -> Result<Visits, D::Failure>;
     fn stats(db: &D::Conn, principal: &str, zone: &java::Zone, now_millis: i64) -> Result<Stats, D::Failure>;
     fn change_finish(db: &D::Conn, principal: &str, change: &FinishChange, now: i64) -> Result<Vec<i64>, D::Failure>;
     fn read_since(db: &D::Conn, millis: i64) -> Result<bool, D::Failure>;

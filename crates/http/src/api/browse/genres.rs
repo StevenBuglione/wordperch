@@ -34,7 +34,7 @@ pub(in crate::api) async fn genres<S: Services>(
     if !is_ready {
         return Ok(ok(&json!({ "genres": [] })));
     }
-    let (principal, connection) = (reader.grant.id.clone(), reader.connection.clone());
+    let principal = reader.grant.id.clone();
     let genres: Vec<GenreRow> = api
         .db(move |store| {
             store.read(|db| {
@@ -54,7 +54,7 @@ pub(in crate::api) async fn genres<S: Services>(
                     db,
                     view: &view,
                     principal: &principal,
-                    states: &S::LibraryCatalogStates::reading_states(db, &principal, &connection)?,
+                    states: &S::LibraryCatalogStates::reading_states(db, &principal)?,
                     many,
                 };
                 let books = genres.into_iter().map(|genre| (genre.name, genre.books)).collect();

@@ -6,7 +6,7 @@ import '../../data/catalog.dart';
 import '../../data/diagnostics/reports.dart';
 import '../../data/voice_agents.dart';
 import '../../data/voice_receipts.dart';
-import '../../data/voice_wire.dart' show VoiceMuteWhy;
+import '../../data/voice_wire.dart' show VoiceMuteWhy, VoicePlace, VoicePurpose;
 import '../../domain/reader_citation.dart';
 import '../../domain/screen_rest.dart';
 import '../../domain/stage_event.dart';
@@ -42,6 +42,7 @@ typedef ReadAt =
       ReaderCitation? citation,
     ]);
 typedef TalkPage = ({ReaderPlace place, VoiceDeeds deeds});
+typedef TalkReason = ({VoicePurpose purpose, ReaderPlace place});
 typedef _Face = ({
   LivePhase phase,
   LiveProblem? problem,
@@ -60,13 +61,21 @@ typedef _Face = ({
 class LiveTalk extends ChangeNotifier
     with WidgetsBindingObserver
     implements Speaks {
-  LiveTalk(this.desk, {this.read, this.page, this.ended, this.cutOff}) {
+  LiveTalk(
+    this.desk, {
+    this.read,
+    this.listen,
+    this.page,
+    this.ended,
+    this.cutOff,
+  }) {
     desk.chat.addListener(_look);
     buttonShown.addListener(_offered);
     unawaited(findVoices());
   }
   final ChatDesk desk;
   final ReadAt? read;
+  final ValueChanged<CatalogBook>? listen;
   final TalkPage? Function()? page;
   final ValueChanged<VoiceDeeds?>? ended;
   final ValueChanged<Speaks>? cutOff;
@@ -112,6 +121,7 @@ class LiveTalk extends ChangeNotifier
   Timer? _told;
   _Face? _face;
   String? _thread, _from;
+  TalkReason? _reason;
   bool expanded = false, leaving = false, asking = false;
   bool captions = false;
   bool lost = false;
@@ -288,10 +298,15 @@ class LiveTalk extends ChangeNotifier
     if (!on.value && ready) unawaited(voices!.standBy());
   }
 
-  void start(BuildContext context) {
+  void start(BuildContext context, {TalkReason? reason}) {
     if (on.value) return expand();
     if (!ready) return;
-    _begin(context, subject, desk.chat.thread?['id'] as String?);
+    _begin(
+      context,
+      subject,
+      desk.chat.thread?['id'] as String?,
+      reason: reason,
+    );
   }
 
   void startOnPage(BuildContext context, CatalogBook? about) {
@@ -301,15 +316,30 @@ class LiveTalk extends ChangeNotifier
     _begin(context, about, same ? (now?['id'] as String?) : null, onPage: true);
   }
 
+  void startAbout(BuildContext context, CatalogBook about, TalkReason reason) {
+    if (on.value) return expand();
+    if (!reachable) return;
+    final now = desk.chat.thread;
+    final same = now?['book'] == about.id;
+    _begin(
+      context,
+      about,
+      same ? (now?['id'] as String?) : null,
+      reason: reason,
+    );
+  }
+
   void _begin(
     BuildContext context,
     CatalogBook? about,
     String? thread, {
     bool onPage = false,
+    TalkReason? reason,
   }) {
     final offer = voices?.offer.current;
     if (offer == null) return;
     book = about;
+    _reason = reason;
     _onPage = onPage;
     desk.focus.unfocus();
     _back.over(context);
@@ -360,10 +390,16 @@ class LiveTalk extends ChangeNotifier
     _joined = agent;
     notifyListeners();
     try {
-      final about = book;
+      final about = book, reason = _reason;
       final here = about == null ? null : page?.call();
       final place = about == null
           ? null
+          : reason != null
+          ? (
+              bookId: about.id,
+              href: reason.place.href,
+              offset: reason.place.offset,
+            )
           : here == null
           ? await talkPlace(desk, about.id)
           : (
@@ -386,15 +422,32 @@ class LiveTalk extends ChangeNotifier
       deeds?.addListener(notifyListeners);
       final now = talk = _create!(agent, deeds)
         ..watchesWork = true
-        ..note = note;
+        ..note = note
+        ..finished = _finished;
       now
         ..addListener(_changed)
         ..state.addListener(_changed);
       notifyListeners();
-      await now.start(place, thread: _thread);
+      _reason = null;
+      await now.start(place, thread: _thread, purpose: reason?.purpose);
     } on Object catch (_) {
       if (mine == _opening && !leaving) _broke();
     }
+  }
+
+  void _finished(VoicePlace? readsFrom) {
+    final hands = deeds?.hands, about = book;
+    unawaited(end());
+    if (readsFrom == null) return;
+    if (hands is! SessionHands) {
+      if (about != null) listen?.call(about);
+      return;
+    }
+    unawaited(_readOn(hands, (href: readsFrom.href, offset: readsFrom.offset)));
+  }
+
+  Future<void> _readOn(ReaderHands hands, ReaderPlace from) async {
+    if (await hands.go(from)) await hands.play();
   }
 
   void _drop({bool aloud = false}) {

@@ -347,7 +347,10 @@ const DOS_DATE: u16 = ((2026 - 1980) << 9) | (1 << 5) | 1;
 
 impl Zip {
     pub fn entry(&mut self, name: &str, content: &str) {
-        let data = content.as_bytes();
+        self.file(name, content.as_bytes());
+    }
+
+    pub fn file(&mut self, name: &str, data: &[u8]) {
         let crc = crc32(data);
         let size = u32::try_from(data.len()).unwrap_or(u32::MAX);
         let offset = u32::try_from(self.out.len()).unwrap_or(u32::MAX);

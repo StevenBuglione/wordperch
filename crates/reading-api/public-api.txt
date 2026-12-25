@@ -114,6 +114,7 @@ library::trait Library< D : Db >::fn create_shelf (db : & D :: Conn , principal 
 library::trait Library< D : Db >::fn emit_event (db : & D :: Conn , event : Event < '_ > , now : i64) -> Result < () , D :: Failure >
 library::trait Library< D : Db >::fn forget_book_results (db : & D :: Conn , principal : & str , book : & str) -> Result < () , D :: Failure >
 library::trait Library< D : Db >::fn insert_note_quietly (db : & D :: Conn , principal : & str , book : & str , edition : & str , input : & notes :: Input , now : i64 ,) -> Result < Note , D :: Failure >
+library::trait Library< D : Db >::fn library_progress (db : & D :: Conn , principal : & str , book : & str , edition : & str , live : Option < LivePlace < '_ > > ,) -> Result < Option < LibraryProgress > , D :: Error >
 library::trait Library< D : Db >::fn note_chapter (db : & D :: Conn , edition : & str , href : & str) -> Result < Option < i32 > , D :: Error >
 library::trait Library< D : Db >::fn note_drafts (db : & D :: Conn , principal : & str) -> Result < Vec < Draft > , D :: Error >
 library::trait Library< D : Db >::fn post_to_inbox (db : & D :: Conn , item : & Post < '_ > , now : i64) -> Result < () , D :: Failure >
@@ -153,6 +154,8 @@ music::trait BookMusic< D : Db >::fn chosen (db : & D :: Conn , principal : & st
 music::trait BookMusic< D : Db >::fn switch (db : & D :: Conn , principal : & str , book : & str , on : bool , now : i64) -> Result < () , D :: Failure >
 position::# [derive (Debug , Clone , Copy)] pub struct TvSave < 'a > { pub href : & 'a str , pub offset : i32 , pub expected_revision : Option < i32 > , pub saved_by : Option < & 'a str > , }
 position::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Saved { Saved (Checkpoint) , Stale (Option < Checkpoint >) , Conflict , }
+position::# [derive (Debug , Clone , PartialEq , Eq)] pub struct LibraryOffer { pub library : String , pub href : String , pub offset : i32 , pub percent : i32 , pub at : i64 , }
+position::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Opening { pub place : Checkpoint , pub estimate : bool , pub library : Option < LibraryOffer > , }
 position::# [derive (Debug , Clone , PartialEq , Eq)] pub struct RecoveryCode { pub code : String , pub expires_at : i64 , }
 position::# [derive (Debug , Clone , PartialEq , Eq)] pub struct RecoveryPreview { pub source_generation : i32 , pub href : String , pub offset : i32 , }
 position::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Stopped { pub reader : String , pub book : String , pub at : i64 , }
@@ -160,9 +163,7 @@ position::trait Position< D : Db >
 position::trait Position< D : Db >::fn book_of (db : & D :: Conn , edition : & str) -> Result < Option < String > , D :: Failure >
 position::trait Position< D : Db >::fn checkpoint (db : & D :: Conn , user : & str , edition : & str) -> Result < Option < Checkpoint > , D :: Failure >
 position::trait Position< D : Db >::fn export_recovery (db : & D :: Conn , reader : & str , edition : & str , code : & str , operation : & str , now : i64 ,) -> Result < RecoveryCode , D :: Failure >
-position::trait Position< D : Db >::fn kavita_progress (db : & D :: Conn , user : & str , connection : & str , book : & str ,) -> Result < Option < KavitaProgress > , D :: Failure >
-position::trait Position< D : Db >::fn opening (db : & D :: Conn , user : & str , edition : & str , connection : & str , live : Option < & ProgressLocator > ,) -> Result < Option < Checkpoint > , D :: Failure >
-position::trait Position< D : Db >::fn opening_place (db : & D :: Conn , user : & str , edition : & str , connection : & str , live : Option < & ProgressLocator > ,) -> Result < Option < kavita :: ReadPlace > , D :: Failure >
+position::trait Position< D : Db >::fn opening (db : & D :: Conn , user : & str , edition : & str , live : Option < LivePlace < '_ > > ,) -> Result < Option < Opening > , D :: Failure >
 position::trait Position< D : Db >::fn preview_recovery (db : & D :: Conn , reader : & str , edition : & str , code : & str , now : i64 ,) -> Result < RecoveryPreview , D :: Failure >
 position::trait Position< D : Db >::fn read_editions (db : & D :: Conn , user : & str , book : & str) -> Result < Vec < String > , D :: Failure >
 position::trait Position< D : Db >::fn restore_recovery (db : & D :: Conn , reader : & str , edition : & str , code : & str , now : i64 ,) -> Result < Checkpoint , D :: Failure >
@@ -176,8 +177,10 @@ prepared::# [derive (Debug , Clone)] pub struct Contents < 'a > { pub sections :
 prepared::const REUSABLE_TEXT_VERSIONS: [& str ; 3]
 prepared::impl Carried::fn place_notice (self) -> Option < String >
 prepared::trait Prepared< D : Db >
-prepared::trait Prepared< D : Db >::fn carry_over (db : & D :: Conn , principal : & str , book : & str , edition : & str , now : i64) -> Result < i32 , D :: Failure >
+prepared::trait Prepared< D : Db >::fn carry_over (db : & D :: Conn , principal : & str , book : & str , edition : & str , now : i64 , opening : bool ,) -> Result < i32 , D :: Failure >
 prepared::trait Prepared< D : Db >::fn carry_places (db : & D :: Conn , principal : & str , book : & str , edition : & str) -> Result < Carried , D :: Failure >
+prepared::trait Prepared< D : Db >::fn has_pages (db : & D :: Conn , edition : & str) -> Result < bool , D :: Failure >
+prepared::trait Prepared< D : Db >::fn keep_pages (db : & D :: Conn , edition : & str , starts : & [(String , usize)]) -> Result < () , D :: Failure >
 prepared::trait Prepared< D : Db >::fn prepared_from (db : & D :: Conn , book : & str , digest : & str) -> Result < Option < (String , String) > , D :: Failure >
 prepared::trait Prepared< D : Db >::fn store (db : & D :: Conn , id : & str , book : & str , digest : & str , version : & str , contents : & Contents < '_ > ,) -> Result < String , D :: Failure >
 remote::# [derive (Debug , Default , Clone)] pub struct Report { pub mode : String , pub book_id : Option < String > , pub edition_id : Option < String > , pub title : Option < String > , pub chapter : Option < String > , pub href : Option < String > , pub offset : Option < i32 > , pub playing : Option < bool > , }
@@ -233,6 +236,7 @@ shared::trait Shared< D : Db >::fn stop (db : & D :: Conn , edition : & str , we
 shared::trait Shared< D : Db >::fn text (db : & D :: Conn , access : & Access , href : & str) -> Result < Text , D :: Failure >
 shared::trait Shared< D : Db >::fn tv_access (db : & D :: Conn , verifier : & [u8] , now_ms : i64) -> Result < Option < Access > , D :: Failure >
 shared::trait Shared< D : Db >::fn web_access (db : & D :: Conn , edition : & str , web : & [u8] , now_ms : i64) -> Result < Option < Access > , D :: Failure >
+stats::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub struct Visits { pub last : Option < i64 > , pub minutes : i64 , pub finished : bool , }
 stats::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Streak { pub days : i64 , pub longest : i64 , pub read_today : bool , }
 stats::# [derive (Debug , Clone , Default , Serialize)] # [serde (rename_all = "camelCase")] pub struct Goals { pub books_per_year : Option < i32 > , pub minutes_per_day : Option < i32 > , pub revision : i64 , }
 stats::# [derive (Debug , Clone , Default , Serialize)] # [serde (rename_all = "camelCase")] pub struct Period { pub minutes : i64 , pub words : i64 , pub books_finished : i64 , pub active_days : i64 , }
@@ -248,3 +252,4 @@ stats::trait StatsCalls< D : Db >::fn change_finish (db : & D :: Conn , principa
 stats::trait StatsCalls< D : Db >::fn read_since (db : & D :: Conn , millis : i64) -> Result < bool , D :: Failure >
 stats::trait StatsCalls< D : Db >::fn set_goals (db : & D :: Conn , principal : & str , change : & GoalsChange , now : i64) -> Result < Goals , D :: Failure >
 stats::trait StatsCalls< D : Db >::fn stats (db : & D :: Conn , principal : & str , zone : & java :: Zone , now_millis : i64) -> Result < Stats , D :: Failure >
+stats::trait StatsCalls< D : Db >::fn visits (db : & D :: Conn , principal : & str , book : & str , now : i64) -> Result < Visits , D :: Failure >

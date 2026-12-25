@@ -6,6 +6,7 @@ import '../ui/menu_hold.dart';
 import '../ui/menu_look.dart';
 import '../ui/wp_glyph.dart';
 import 'held_book.dart';
+import 'held_catch_up.dart';
 import 'held_title.dart';
 import 'i18n/language.dart';
 
@@ -26,6 +27,7 @@ class HeldCard extends StatelessWidget {
     required this.across,
     required this.open,
     required this.choose,
+    required this.leave,
     this.head,
     super.key,
   });
@@ -37,6 +39,7 @@ class HeldCard extends StatelessWidget {
   final double across;
   final VoidCallback open;
   final ValueChanged<HeldMove> choose;
+  final ValueChanged<VoidCallback> leave;
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +103,8 @@ class HeldCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (facts.catchUp case final catchUp?)
+                        CatchUpChoice(catchUp.about, () => leave(catchUp.open)),
                       for (final move in rows)
                         _Row(
                           move,

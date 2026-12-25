@@ -37,9 +37,11 @@ import 'focus/turn_stage.dart';
 import 'grown_from.dart';
 import 'held_book.dart';
 import 'i18n/language.dart';
+import 'library_offer.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
 import 'listen_view.dart';
+import 'live/talk.dart' show TalkReason;
 import 'lock/scope.dart';
 import 'mode_transition.dart';
 import 'music/dock.dart';
@@ -62,6 +64,9 @@ import 'reading_session.dart';
 import 'reading_spot.dart';
 import 'reading_still.dart';
 import 'reading_tools.dart';
+import 'returning/desk.dart';
+import 'returning/over.dart';
+import 'returning/talk.dart';
 import 'themes/air.dart';
 import 'tv_page.dart';
 import 'tv_places.dart';
@@ -185,6 +190,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   late final talkDesk = voiceDesk(widget.session);
   VoiceDesk? _desk;
   ChatHub? _chat;
+  ReturnDesk? _returned;
   bool _speakable = true, _starting = false, _resumes = false;
 
   ChatHub? chatIn(ReadingSession r) {
@@ -281,7 +287,34 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     };
   }
 
-  Future<void> _talk(ReadingSession r, ChatHub hub) async {
+  ReturnDesk? _returns(ReadingSession r) {
+    if (!displayOf(context).mobile || !pageMeetsEdges(context)) return null;
+    if (widget.resume != null) return null;
+    final move = widget.move;
+    return ReturnDesk.of(
+      widget.session,
+      widget.book,
+      r,
+      resumed:
+          widget.href == null &&
+          widget.citation == null &&
+          widget.person == null &&
+          !widget.startListening &&
+          (move == null || move.way == ReadingWay.page),
+    );
+  }
+
+  ReturnTalk? _returnTalk(ReadingSession r, ReturnDesk desk) {
+    final hub = _canAsk ? chatIn(r) : null;
+    if (hub == null || !hub.live.mayTalk) return null;
+    return desk.talk((reason) => unawaited(_talk(r, hub, reason: reason)));
+  }
+
+  Future<void> _talk(
+    ReadingSession r,
+    ChatHub hub, {
+    TalkReason? reason,
+  }) async {
     if (_starting) return;
     _starting = true;
     final ready = hub.live.ready || await hub.live.settled();
@@ -289,7 +322,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
     if (!ready) return toast(context, hub.live.whyNot(context.words));
     r.pause();
-    hub.talk();
+    hub.talk(reason: reason);
   }
 
   Future<void> talked(VoiceDeeds? deeds) async {
@@ -449,6 +482,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       }
       setState(() {
         reader = r;
+        _returned = _returns(r);
         carried =
             r.edition.placeNotice != null &&
             widget.resume == null &&
@@ -457,6 +491,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && reader == r) findVoice(r);
       });
+      if (displayOf(context).mobile &&
+          returning == null &&
+          widget.href == null &&
+          !carried) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && reader == r) offerLibraryPlace(context, r, load);
+        });
+      }
       if (carried && !displayOf(context).mobile) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) toast(context, context.words.readerPlaceOtherEdition);
@@ -643,6 +685,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _returned?.resumed();
     if (state != AppLifecycleState.resumed) {
       _activity++;
       if (transferred) return;
@@ -659,6 +702,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     if (reports?.focusing == _focusing) reports?.focusing = null;
     tvPlaces?.dispose();
     _chat?.dispose();
+    _returned?.dispose();
     widget.session.tv?.detach(reader);
     widget.session.closePage(this);
     places.dispose();
@@ -1079,7 +1123,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     return Stack(
       fit: StackFit.expand,
       children: [
-        view,
+        ListenableBuilder(
+          listenable: Listenable.merge([_returned]),
+          builder: (context, child) => ExcludeSemantics(
+            excluding: _returned?.visit.leaf ?? false,
+            child: child,
+          ),
+          child: view,
+        ),
         CornersHost(
           widget.session,
           widget.book,
@@ -1087,6 +1138,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           key: ValueKey(('corners', r)),
           places: places,
           player: listener,
+          returning: _returned,
           shown: controls,
           acts: CornerActs(
             close: () => _leaveBook(r),
@@ -1103,6 +1155,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 : () => close(destination: notebook),
           ),
         ),
+        if (_returned case final desk?)
+          ReturnOver(desk, go: load, talk: () => _returnTalk(r, desk)),
       ],
     );
   }

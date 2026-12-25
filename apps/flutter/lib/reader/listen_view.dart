@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import 'artwork.dart';
+import 'chapter_name.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -100,7 +101,12 @@ class _ListenView extends State<ListenView>
       () => NowPlaying(
         player,
         widget.book,
-        (section) => words.libraryChapter(section + 1),
+        (section) =>
+            chapterLine(words, player.r, (
+              section,
+              section == player.r.section ? player.r.offset : 0,
+            )) ??
+            words.readerOpeningPages,
         () async => (await widget.session.cover(widget.book.id))?.bytes,
       ),
     );

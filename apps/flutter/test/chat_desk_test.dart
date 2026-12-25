@@ -17,6 +17,8 @@ import 'package:wordperch_playground/reader/library_session.dart';
 import 'queue_fixture.dart';
 
 final _server = Uri.parse('http://localhost');
+final _owner = ownerKey(_server, 'r', display: false);
+final _drafts = 'chat.drafts.$_owner';
 
 CatalogBook _book(String id) =>
     CatalogBook.fromJson({'id': id, 'title': 'Book $id', 'library': 'l'});
@@ -280,7 +282,7 @@ void main() {
       await tab.open('b');
       await rest();
       expect(tab.draftOf('a'), isNull);
-      expect(store.data['chat.drafts'] ?? '', isNot(contains('she leave')));
+      expect(store.data[_drafts] ?? '', isNot(contains('she leave')));
     });
 
     test('words left behind in the tab go too', () async {
@@ -319,7 +321,7 @@ void main() {
       await desk.open('a');
       type(desk, 'Half a thou');
       await Future<void>.delayed(Duration.zero);
-      expect(store.data['chat.drafts'], contains('Half a thou'));
+      expect(store.data[_drafts], contains('Half a thou'));
     });
 
     test('each chat keeps its own words', () async {
@@ -376,8 +378,8 @@ void main() {
       await side.open('b');
       type(side, 'on the side');
       await rest();
-      expect(store.data['chat.place'], 'a');
-      expect(store.data['chat.drafts'], contains('on the side'));
+      expect(store.data['chat.place.$_owner'], 'a');
+      expect(store.data[_drafts], contains('on the side'));
     });
 
     test('sending or clearing ends the draft', () async {
@@ -390,7 +392,7 @@ void main() {
       type(desk, 'Then this');
       desk.clear();
       await rest();
-      expect(store.data['chat.drafts'] ?? '', isNot(contains('this')));
+      expect(store.data[_drafts] ?? '', isNot(contains('this')));
     });
   });
 
@@ -573,7 +575,7 @@ void main() {
       await desk.send();
       expect(desk.outgoing?.problem, isNotNull);
       await rest();
-      expect(store.data['chat.drafts'], contains('Lost?'));
+      expect(store.data[_drafts], contains('Lost?'));
       await desk.open('a');
       desk.fresh();
       expect(desk.outgoing?.text, 'Lost?');

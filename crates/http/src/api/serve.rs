@@ -8,10 +8,10 @@ use super::routes::{Assisted, Devices, Keys, Library, Linked, Route, Setup, Sign
 use super::table::admits;
 use super::{
     Api, access, account, adding, admin_access, agents, ai, ai_accounts, ai_settings, alerts, annotations, ask,
-    assistant, automations, backups, books, catalog, compress, copies, covers, detail, diagnostics, display, home,
-    jobs, keys, library_setup, limit, marketplace, mcp, metadata, music, new_password, note_pages, oidc, opds, owner,
-    plugins, push, readers, reading, reading_apps, script_keys, sessions, setup, setup_progress, sign_in, signed_in,
-    speech, study, study_ops, updates, voice,
+    assistant, automations, backups, books, catalog, catch_up, compress, copies, covers, detail, diagnostics, display,
+    home, jobs, keys, library_setup, limit, marketplace, mcp, metadata, music, new_password, note_pages, oidc, opds,
+    owner, plugins, push, readers, reading, reading_apps, script_keys, sessions, setup, setup_progress, sign_in,
+    signed_in, speech, study, study_ops, updates, voice,
 };
 use crate::Services;
 
@@ -195,6 +195,7 @@ impl<S: Services> Api<S> {
             Assisted::Voice(route) => voice::serve(self, request, route).await,
             Assisted::AiSettings(route) => ai_settings::serve(self, request, route).await,
             Assisted::StudyOps(route) => study_ops::serve(self, request, route).await,
+            Assisted::CatchUp(route) => catch_up::serve(self, request, route).await,
         }
     }
 }

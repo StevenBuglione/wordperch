@@ -38,6 +38,7 @@ class _Phone implements AlertDevice {
   bool permission = true;
   int prompts = 0, unsubscribed = 0;
   List<int> due = [];
+  String reminder = '';
   bool watching = false;
   List<String> shown = [];
   Completer<void>? delayed;
@@ -56,6 +57,7 @@ class _Phone implements AlertDevice {
   @override
   Future<void> reminders(List<int> times, String title, String body) async {
     due = times;
+    reminder = body;
   }
 
   @override
@@ -147,7 +149,9 @@ void main() {
   late Values local;
   late DeviceAlerts alerts;
   late Api api;
+  var preferencesFail = false;
   void create({bool tv = false}) {
+    preferencesFail = false;
     calls = [];
     local = {'push.device': 'prior-device'};
     phone = _Phone();
@@ -156,6 +160,9 @@ void main() {
       isDisplay: tv,
       client: MockClient((r) async {
         calls.add(r);
+        if (preferencesFail && r.url.path.endsWith('preferences')) {
+          return http.Response('{}', 503);
+        }
         return http.Response(
           jsonEncode(
             r.url.path.endsWith('preferences')
@@ -193,6 +200,45 @@ void main() {
     });
   }
 
+  test('a reminder never names a book someone else was reading', () async {
+    create();
+    local.addAll({
+      'alerts.device': 'on',
+      'alerts.reader': 'https://reader.invalid.reader.ann',
+      'alerts.book': 'The Lantern',
+      'alerts.readDay': '1',
+    });
+    await alerts.start();
+    expect(phone.reminder, 'Your library is waiting.');
+    expect(local.containsKey('alerts.readDay'), isFalse);
+    await alerts.opened('The Harbor');
+    expect(phone.reminder, 'Pick up The Harbor where you left off.');
+    expect(local['alerts.reader'], 'https://reader.invalid.reader.reader');
+  });
+  for (final (whose, reminder) in [
+    (null, '18:00'),
+    ('https://reader.invalid.reader.ann', null),
+  ]) {
+    test('${whose ?? 'no name'} leaves reminder choice $reminder', () async {
+      create();
+      preferencesFail = true;
+      local.addAll({
+        'alerts.device': 'on',
+        'alerts.reader': ?whose,
+        'alerts.pref.notify.reminder': '18:00',
+        'alerts.book': 'The Lantern',
+        'alerts.readDay': '1',
+        'alerts.remindedDay': '1',
+      });
+      await alerts.start();
+      expect(local['alerts.pref.notify.reminder'], reminder);
+      expect(local['alerts.reader'], 'https://reader.invalid.reader.reader');
+      for (final key in ['book', 'readDay', 'remindedDay']) {
+        expect(local.containsKey('alerts.$key'), isFalse);
+      }
+      expect(phone.reminder, isNot(contains('The Lantern')));
+    });
+  }
   test(
     'permission first, no old notifications and removal on sign-out',
     () async {

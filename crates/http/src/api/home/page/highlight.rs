@@ -61,7 +61,7 @@ fn shown<S: Services>(db: &Connection, ask: &Ask, note: Older) -> rusqlite::Resu
 }
 
 fn chosen<S: Services>(db: &Connection, ask: &Ask, mut older: Vec<Older>) -> Result<Option<String>> {
-    let states = S::LibraryCatalogStates::reading_states(db, &ask.reader.grant.id, &ask.reader.connection)?;
+    let states = S::LibraryCatalogStates::reading_states(db, &ask.reader.grant.id)?;
     let hidden = hidden::<S>(db, ask)?;
     let books: HashSet<&str> = older.iter().map(|note| note.book.as_str()).collect();
     let books: Vec<&str> = books.into_iter().filter(|book| !hidden.contains(*book)).collect();

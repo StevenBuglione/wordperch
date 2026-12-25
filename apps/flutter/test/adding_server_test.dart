@@ -156,6 +156,90 @@ void main() {
     expect(server.asked.last, 'DELETE added-books/a1');
   });
 
+  test('where a book landed is told, asked, answered and undone', () async {
+    final server = _Server(
+      (request) => request.method == 'GET'
+          ? _item(
+              more: {
+                'book': _book,
+                'question': {
+                  'id': 'q5',
+                  'about': 'author',
+                  'subject': 'M. Ellison',
+                  'candidates': [
+                    {
+                      'id': 'Mara Ellison',
+                      'name': 'Mara Ellison',
+                      'authors': <String>[],
+                      'books': 2,
+                      'cover': 'b7',
+                      'why': ['name'],
+                    },
+                  ],
+                },
+              },
+            )
+          : _item(
+              more: {
+                'book': _book,
+                'fitted': {
+                  'changes': [
+                    {
+                      'kind': 'author',
+                      'from': 'M. Ellison',
+                      'to': 'Mara Ellison',
+                    },
+                    {
+                      'kind': 'series',
+                      'series': {'id': 's9', 'name': 'The River Gate'},
+                      'number': 4.0,
+                    },
+                  ],
+                  'missing': [3],
+                  'double': <num>[],
+                  'undo': true,
+                },
+              },
+            ),
+    );
+    final door = server.door();
+    final asked = await door.read('a1');
+    expect(asked.asks, isTrue);
+    expect(asked.subject, 'M. Ellison');
+    expect(asked.question!.about, QuestionAbout.author);
+    expect(asked.question!.choices.single.cover, 'b7');
+    final told = await door.answer('a1', 'q5', candidate: 'Mara Ellison');
+    expect(server.body, {'question': 'q5', 'candidate': 'Mara Ellison'});
+    expect(told.fit!.undo, isTrue);
+    expect(told.fit!.told!.kind, FitKind.series);
+    expect(told.fit!.told!.id, 's9');
+    expect(volume(told.fit!.told!.number!), '4');
+    await door.answer('a1', 'q5', chosen: 'Jo Park');
+    expect(server.body, {'question': 'q5', 'chosen': 'Jo Park'});
+    await door.answer('a1', 'q5');
+    expect(server.body, {'question': 'q5'});
+    await door.undo('a1');
+    expect(server.asked, [
+      'GET added-books/a1',
+      'PUT added-books/a1/answer',
+      'PUT added-books/a1/answer',
+      'PUT added-books/a1/answer',
+      'POST added-books/a1/undo',
+    ]);
+  });
+
+  test('a chapter that is too long has its own reason', () async {
+    final server = _Server(
+      (_) => _item(
+        state: 'failed',
+        more: {'reason': 'chapter_too_long', 'retry': false},
+      ),
+    );
+    final item = await server.door().read('a1');
+    expect(item.problem, ArrivalProblem.chapterTooLong);
+    expect(item.retry, isFalse);
+  });
+
   test('a refusal keeps its reason', () async {
     final server = _Server((_) => (409, 'book_joined'));
     await expectLater(

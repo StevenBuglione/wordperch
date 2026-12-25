@@ -4,6 +4,7 @@ import '../../data/api.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../book_parts.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 
@@ -100,11 +101,13 @@ class SuggestionSummary extends StatelessWidget {
 class SuggestionPreview extends StatelessWidget {
   const SuggestionPreview(
     this.item, {
+    this.parts,
     required this.accept,
     required this.skip,
     super.key,
   });
   final Json item;
+  final BookParts? parts;
   final VoidCallback? accept, skip;
 
   @override
@@ -112,11 +115,19 @@ class SuggestionPreview extends StatelessWidget {
     final w = context.words;
     final before = item['note'] as Json, after = item['after'] as Json;
     final kind = item['kind'];
-    final original = _Version(w.notesBefore, before);
+    String? called(Object? chapter, [Json? note]) => switch (chapter) {
+      final int number =>
+        parts?.chapter(w, number, note) ?? w.notesChapter(number),
+      _ => null,
+    };
+    String? named(Json note) => called(note['chapter'], note);
+    final original = _Version(w.notesBefore, before, named(before));
     final extra = item['other'] as Json?;
-    final other = extra == null ? null : _Version(w.notesAnd, extra);
-    final chapter = before['chapter'];
-    final from = chapter == null ? w.notesNoChapter : w.notesChapter(chapter);
+    final other = extra == null
+        ? null
+        : _Version(w.notesAnd, extra, named(extra));
+    final from = named(before) ?? w.notesNoChapter;
+    final target = after['chapter'] ?? int.tryParse('${item['value']}');
     return Container(
       decoration: _card(context),
       padding: const EdgeInsets.all(20),
@@ -147,10 +158,10 @@ class SuggestionPreview extends StatelessWidget {
                   Expanded(child: other),
                 ],
               ),
-            _Version(w.notesAfterOne, after, result: true),
+            _Version(w.notesAfterOne, after, named(after), result: true),
           ] else if (kind == 'tag') ...[
             original,
-            _Version(w.notesAfter, after, result: true),
+            _Version(w.notesAfter, after, named(after), result: true),
             text(
               w.notesAddedTag(item['value']),
               16,
@@ -159,7 +170,11 @@ class SuggestionPreview extends StatelessWidget {
             ),
           ] else ...[
             _quote(context, before, false, 3),
-            text(w.notesMoveToChapter(from, item['value']), 15, bold: true),
+            text(
+              w.notesMoveToChapter(from, called(target) ?? w.notesNoChapter),
+              15,
+              bold: true,
+            ),
           ],
           Wrap(
             spacing: 10,
@@ -196,8 +211,9 @@ Widget _quote(BuildContext context, Json note, bool faded, int lines) {
 }
 
 class _Version extends StatelessWidget {
-  const _Version(this.label, this.note, {this.result = false});
+  const _Version(this.label, this.note, this.chapter, {this.result = false});
   final String label;
+  final String? chapter;
   final Json note;
   final bool result;
 
@@ -205,7 +221,6 @@ class _Version extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     final body = notePiece(note['body'] as String? ?? '');
-    final chapter = note['chapter'];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 6,
@@ -222,7 +237,7 @@ class _Version extends StatelessWidget {
             phone: PhoneText.body,
           ),
         text(
-          chapter == null ? w.notesNotFiled : w.notesChapter(chapter),
+          chapter ?? w.notesNotFiled,
           12,
           color: _caption(context),
           phone: PhoneText.note,

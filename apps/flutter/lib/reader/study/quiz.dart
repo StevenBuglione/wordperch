@@ -177,7 +177,7 @@ class _StudyQuizState extends State<StudyQuiz> {
             clipped(why, 280),
             tv ? 26 : 18,
             color: muted,
-            book: true,
+            book: !displayOf(context).mobile,
             height: 1.4,
             phone: PhoneText.body,
           ),
@@ -334,7 +334,7 @@ class _StudyQuizState extends State<StudyQuiz> {
                   ],
                   Semantics(
                     header: true,
-                    child: text(prompt, promptSize, book: true, height: 1.32),
+                    child: text(prompt, promptSize, label: true, height: 1.32),
                   ),
                   if (weak && verdict == null) ...[
                     gap(12),
@@ -472,7 +472,12 @@ class _RecallState extends State<_Recall> {
         if (reveal || widget.finished != null) ...[
           text(context.words.studyAnswer, tv ? 23 : 15, color: muted),
           gap(8),
-          text(widget.answer, tv ? 31 : 21, book: true, phone: PhoneText.lead),
+          text(
+            widget.answer,
+            tv ? 31 : 21,
+            book: !displayOf(context).mobile,
+            phone: PhoneText.lead,
+          ),
           if (widget.finished == null) ...[
             if (draft.trim().isNotEmpty)
               text('You wrote “$draft”', tv ? 25 : 17, color: muted),

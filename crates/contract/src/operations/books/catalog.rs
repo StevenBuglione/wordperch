@@ -235,14 +235,26 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             summary: None,
             description: None,
             needs: Needs::Permission(Permission::ReadLibrary),
-            parameters: &[Parameter {
-                name: "id",
-                location: Location::Path,
-                required: Some(true),
-                description: None,
-                deprecated: false,
-                schema: Schema::Json(r#"{"type": "string", "format": "uuid"}"#),
-            }],
+            parameters: &[
+                Parameter {
+                    name: "id",
+                    location: Location::Path,
+                    required: Some(true),
+                    description: None,
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "format": "uuid"}"#),
+                },
+                Parameter {
+                    name: "opening",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "Whether the reader is opening the book, which is the default. Send `false` to download or export it. Its place and percentage then stay as they were.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "boolean"}"#),
+                },
+            ],
             body: None,
             responses: &[
                 reply(

@@ -13,6 +13,7 @@ import '../data/api.dart';
 import '../data/arrival.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
+import '../data/catch_ups.dart';
 import '../data/conversations.dart';
 import '../data/discovery.dart';
 import '../data/kept_answers.dart';
@@ -168,6 +169,9 @@ class LibrarySession extends ChangeNotifier {
   late final answerSaves = AnswerSaves(notes);
   late final keptAnswers = KeptAnswers(notes);
   late final notes = Annotations(api, reader.id);
+  late CatchUps? catchUps = offline || api.isDisplay
+      ? null
+      : ServerCatchUps(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
   final _personal = <int, Future<Map<String, BookRow>>>{};
   Future<Map<String, BookRow>> personal(int wpm) =>
@@ -289,6 +293,7 @@ class LibrarySession extends ChangeNotifier {
                   book.chapter,
                   book.percent,
                   wpm: s.way == ReadingWay.focus ? s.phoneSpeed : null,
+                  chapterTitle: book.chapterTitle,
                   ready: ready,
                 );
                 final first = spot();

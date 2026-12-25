@@ -16,11 +16,13 @@ use crate::tasks::store::{Handle, Start, Tasks};
 use wordperch_providers_api::task::Draft;
 use wordperch_providers_api::task::{TaskRequest, TaskResult};
 
+mod kept;
 mod ledger;
 pub mod scripted;
 mod streamed;
 mod thinking;
 
+pub(crate) use kept::Kept;
 use streamed::Streamed;
 pub(crate) use thinking::Guard;
 
@@ -268,7 +270,7 @@ pub async fn run_task<C: crate::Config>(
     };
     let guard = stream.then(|| {
         let said = said_so_far(&request, about.as_deref());
-        let guard = Guard::new::<C>(gated.tasks.store(), &call.reader, call.book.as_deref(), said);
+        let guard = Guard::new::<C>(gated.tasks, &call.reader, call.book.as_deref(), said);
         Arc::new(guard.answered_by(Some(&call.choice.model)))
     });
     let tasked = Tasked {

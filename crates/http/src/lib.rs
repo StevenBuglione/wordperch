@@ -280,6 +280,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type AiHistory: wordperch_intelligence_api::assistant::history::HistoryCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiModels: wordperch_intelligence_api::assistant::models::ModelsCalls<wordperch_store::Sqlite, Self::Ai, Self::AiProviders>;
     type AiOffer: wordperch_intelligence_api::assistant::offer::OfferCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiReturning: wordperch_intelligence_api::returning::ReturningCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiScope: wordperch_intelligence_api::assistant::scope::ScopeCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiTurns: wordperch_intelligence_api::assistant::turns::TurnsCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiConsents: wordperch_intelligence_api::consents::ConsentsCalls<wordperch_store::Sqlite, Self::Ai>;
@@ -450,6 +451,7 @@ impl Services for Tested {
     type AiHistory = wordperch_intelligence::Intelligence;
     type AiModels = wordperch_intelligence::Intelligence;
     type AiOffer = wordperch_intelligence::Intelligence;
+    type AiReturning = wordperch_intelligence::Intelligence;
     type AiScope = wordperch_intelligence::Intelligence;
     type AiTurns = wordperch_intelligence::Intelligence;
     type AiConsents = wordperch_intelligence::Intelligence;

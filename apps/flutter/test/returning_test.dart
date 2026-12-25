@@ -1,0 +1,168 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/domain/returning.dart';
+import 'package:wordperch_playground/reader/corners/place_pill.dart';
+import 'package:wordperch_playground/reader/held_card.dart';
+import 'package:wordperch_playground/reader/live/stage.dart';
+import 'package:wordperch_playground/reader/returning/stop_mark.dart';
+
+import 'package:wordperch_playground/ui/catch_up/leaf.dart';
+
+import 'support/phone_tour.dart';
+import 'support/return_page.dart';
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+  final leaf = find.byType(CatchUpLeaf), mark = find.byType(StopMark);
+
+  Future<void> hold(WidgetTester tester, PhoneTour tour) async {
+    await tester.longPress(find.byType(PlacePill));
+    await tour.settle(20);
+    expect(find.byType(HeldCard), findsOneWidget);
+  }
+
+  testWidgets('after one night nothing is added and nothing is asked', (
+    tester,
+  ) async {
+    final returns = SampleReturns(away: const Duration(hours: 14));
+    await returning(tester, returns, (tour, r) async {
+      expect(r.stopped.lookingBack, isFalse);
+      expect(leaf, findsNothing);
+      expect(mark, findsNothing);
+      await hold(tester, tour);
+      expect(find.text('Catch me up'), findsOneWidget);
+      expect(returns.asked, isEmpty);
+    });
+  });
+
+  testWidgets('after a few days the old place is marked, and holding the pill '
+      'asks once', (tester) async {
+    final returns = SampleReturns(away: const Duration(days: 5));
+    await returning(tester, returns, (tour, r) async {
+      expect(r.stopped.lookingBack, isTrue);
+      expect(leaf, findsNothing);
+      expect(mark, findsOneWidget);
+      expect(returns.asked, isEmpty);
+      await hold(tester, tour);
+      expect(returns.asked, hasLength(1));
+      expect(
+        find.text('Mara has the second map. Jory doesn’t know.'),
+        findsOneWidget,
+      );
+      await tester.binding.handlePopRoute();
+      await tour.settle(20);
+      await hold(tester, tour);
+      expect(returns.asked, hasLength(1));
+      await tester.tap(find.text('Catch me up'));
+      await tour.settle(60);
+      expect(leaf, findsOneWidget);
+      expect(returns.asked, hasLength(1));
+    });
+  });
+
+  testWidgets('after weeks the plain page is there at once and the written one '
+      'takes its place', (tester) async {
+    final returns = SampleReturns(away: const Duration(days: 43))
+      ..writing = Completer();
+    await returning(tester, returns, (tour, r) async {
+      expect(leaf, findsOneWidget);
+      expect(find.text('Chapter 8 · Six weeks ago'), findsOneWidget);
+      expect(find.text('The last lines you read'), findsOneWidget);
+      returns.writing.complete();
+      await tour.settle(40);
+      expect(find.text('The last lines you read'), findsNothing);
+      expect(find.text('Still open'), findsOneWidget);
+      await tour.tap('Read on');
+      await tour.settle(60);
+      expect(leaf, findsNothing);
+      expect(mark, findsOneWidget);
+      expect(r.stopped.lookingBack, isTrue);
+    });
+  });
+
+  testWidgets('a screen reader hears the loose page alone, and the book again '
+      'after Read on', (tester) async {
+    final heard = tester.ensureSemantics();
+    final returns = SampleReturns(away: const Duration(days: 43));
+    final page = find.semantics.byLabel(RegExp('kettle was still warm'));
+    await returning(tester, returns, (tour, r) async {
+      expect(leaf, findsOneWidget);
+      expect(find.semantics.byLabel('Before you read on'), findsOne);
+      expect(page, findsNothing);
+      await tour.tap('Read on');
+      await tour.settle(60);
+      expect(leaf, findsNothing);
+      expect(page, findsAtLeast(1));
+    });
+    heard.dispose();
+  });
+
+  testWidgets('a line opens to its passage, and the passage opens the book '
+      'there without moving the saved place', (tester) async {
+    final returns = SampleReturns(away: const Duration(days: 43));
+    await returning(tester, returns, (tour, r) async {
+      final kept = r.stopped.place;
+      await tester.tap(find.text('Who took the first map?'));
+      await tour.settle(20);
+      await tester.tap(find.textContaining('Nobody spoke on the way back.'));
+      await tour.settle(60);
+      expect(leaf, findsNothing);
+      expect(r.href, 'g');
+      expect(r.stopped.place, kept);
+    });
+  });
+
+  testWidgets('talking starts from the loose page, which then leaves', (
+    tester,
+  ) async {
+    final returns = SampleReturns(away: const Duration(days: 43));
+    await returning(tester, returns, (tour, r) async {
+      await tester.longPress(find.text('Talk me back in'));
+      await tour.settle(20);
+      expect(find.text('Let me try first'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tour.settle(20);
+      await tour.tap('Talk me back in');
+      await tour.settle(90);
+      expect(find.byType(LiveStage), findsOneWidget);
+      expect(leaf, findsNothing);
+    });
+  });
+
+  testWidgets('a failed answer leaves the plain page', (tester) async {
+    final returns = SampleReturns(
+      away: const Duration(days: 43),
+      ends: CatchUpAnswer.failed,
+    );
+    await returning(tester, returns, (tour, r) async {
+      expect(leaf, findsOneWidget);
+      expect(find.text('The last lines you read'), findsOneWidget);
+      expect(find.text('Read on'), findsOneWidget);
+    });
+  });
+
+  testWidgets('without AI nothing is asked', (tester) async {
+    final returns = SampleReturns(
+      away: const Duration(days: 43),
+      answer: CatchUpAnswer.none,
+    );
+    await returning(tester, returns, (tour, r) async {
+      expect(leaf, findsOneWidget);
+      expect(returns.asked, isEmpty);
+    });
+  });
+
+  testWidgets('a book read before has no mark and no way to catch up', (
+    tester,
+  ) async {
+    final returns = SampleReturns(away: const Duration(days: 43), again: true);
+    await returning(tester, returns, (tour, r) async {
+      expect(leaf, findsNothing);
+      expect(mark, findsNothing);
+      await hold(tester, tour);
+      expect(find.text('Catch me up'), findsNothing);
+      expect(returns.asked, isEmpty);
+    });
+  });
+}

@@ -1,0 +1,210 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/catch_up.dart';
+import '../../domain/catch_up_words.dart';
+import '../press.dart';
+import '../tokens.dart';
+import '../typography.dart';
+import 'look.dart';
+import 'pieces.dart';
+import 'rows.dart';
+import 'runs_on.dart';
+
+class CatchUpLeaf extends StatefulWidget {
+  const CatchUpLeaf(
+    this.catchUp, {
+    required this.heading,
+    required this.words,
+    required this.go,
+    this.talk,
+    this.held,
+    super.key,
+  });
+  final CatchUp catchUp;
+  final String heading;
+  final CatchUpWords words;
+  final ValueChanged<BookLine> go;
+  final VoidCallback? talk;
+  final ValueChanged<BuildContext>? held;
+
+  @override
+  State<CatchUpLeaf> createState() => _CatchUpLeafState();
+}
+
+class _CatchUpLeafState extends State<CatchUpLeaf> {
+  Object? opened;
+  bool path = false;
+
+  void _toggle(Object thing) =>
+      setState(() => opened = opened == thing ? null : thing);
+
+  List<Widget> _items(List<CatchUpItem> items) => [
+    for (final item in items)
+      CatchUpRow(
+        item,
+        words: widget.words,
+        open: opened == item,
+        toggle: () => _toggle(item),
+        go: widget.go,
+      ),
+  ];
+
+  List<Widget> _written(CatchUpItem now) {
+    final c = widget.catchUp, words = widget.words;
+    return [
+      const SizedBox(height: 8),
+      _Headline(
+        now,
+        words: words,
+        open: opened == now,
+        toggle: () => _toggle(now),
+        go: widget.go,
+      ),
+      if (c.open.isNotEmpty) ...[LeafLabel(words.open), ..._items(c.open)],
+      if (c.present.isNotEmpty) ...[
+        LeafLabel(c.ideas ? words.ideas : words.present),
+        ..._items(c.present),
+      ],
+      if (c.path.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        LeafFold(
+          words.path,
+          open: path,
+          toggle: () => setState(() => path = !path),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _items(c.path),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> get _plain {
+    final c = widget.catchUp, words = widget.words, go = widget.go;
+    return [
+      if (c.lastLines case final lines?) ...[
+        LeafLabel(words.lastRead, first: true),
+        LeafQuote(lines, words: words, go: go, large: true),
+      ],
+      if (c.marked.isNotEmpty) LeafLabel(words.marked),
+      for (final line in c.marked)
+        LeafQuote(line, words: words, go: go, marked: true),
+      if (c.notes.isNotEmpty) LeafLabel(words.noted),
+      for (final note in c.notes) LeafNote(note, words: words, go: go),
+      if (c.chapters.isNotEmpty) ...[
+        LeafLabel(words.behind),
+        LeafChapters(c.chapters),
+      ],
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = widget.catchUp.now;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: widget.words.leaf,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: RunsOn(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 6),
+                child: Arrive(
+                  child: Column(
+                    key: ValueKey(now != null),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        widget.heading,
+                        style: type(
+                          14,
+                          weight: FontWeight.w500,
+                          color: LeafLook.of(context).quiet,
+                          tracking: -.1,
+                        ),
+                      ),
+                      ...now == null ? _plain : _written(now),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (widget.talk case final talk?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: Builder(
+                builder: (anchor) => LeafButton(
+                  widget.words.talk,
+                  Icons.graphic_eq,
+                  talk,
+                  held: switch (widget.held) {
+                    final held? => () => held(anchor),
+                    null => null,
+                  },
+                ),
+              ),
+            )
+          else
+            const SizedBox(height: 14),
+        ],
+      ),
+    );
+  }
+}
+
+class _Headline extends StatelessWidget {
+  const _Headline(
+    this.now, {
+    required this.words,
+    required this.open,
+    required this.toggle,
+    required this.go,
+  });
+  final CatchUpItem now;
+  final CatchUpWords words;
+  final bool open;
+  final VoidCallback toggle;
+  final ValueChanged<BookLine> go;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Semantics(
+        expanded: open,
+        child: Press(
+          now.words,
+          toggle,
+          radius: UiCorner.cell,
+          grow: false,
+          Text(
+            now.words,
+            style: type(
+              22,
+              weight: FontWeight.w600,
+              color: LeafLook.of(context).ink,
+              tracking: -.5,
+              height: 1.24,
+              optical: true,
+            ),
+          ),
+        ),
+      ),
+      Grow(
+        260,
+        child: open
+            ? Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 4),
+                child: LeafQuote(now.from, words: words, go: go),
+              )
+            : const SizedBox(width: double.infinity),
+      ),
+    ],
+  );
+}

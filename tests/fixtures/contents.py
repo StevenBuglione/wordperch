@@ -169,14 +169,14 @@ def nested_fb2():
             + section("", PROSE * 5) + section("<p>Morning</p>", PROSE * 5) + "\n</body></FictionBook>\n").encode()
 
 
-def nested_pdf():
+def nested_pdf(total=6):
     objects = []
 
     def add(data):
         objects.append(data)
         return len(objects)
 
-    pages, total = 6, 6
+    pages = total
     first_page = 4
     outline = first_page + 2 * total
     marks = [("Part One", 1, None), ("Salt", 1, 0), ("The knot", 2, 1), ("Rope", 3, 0), ("Part Two", 5, None), ("Night Watch", 5, 4)]

@@ -1,0 +1,85 @@
+# Catching a returning reader up
+
+[#385](https://github.com/StevenBuglione/wordperch/issues/385). Someone who comes back to a book after a while gets one loose page: where they are, who is in the scene, what is still open and how it came to this. The server makes that page. It is the written side of the spoken [Catch me up](live-show.md) (#371).
+
+This is the server part. No answer from a real model has been read yet.
+
+## Two requests
+
+| Request | What it does |
+|---|---|
+| `GET /api/v2/books/{id}/catch-up` | Never asks an AI. When the reader last read, for how long, where they stopped, the page without AI, and the written page if one that fits is kept. |
+| `POST /api/v2/books/{id}/catch-up` with `{"operationId": "<uuid>"}` | May ask one. It answers in lines: the same object at once, and a second one when the page has been written and checked. If there is nothing to write, there is one line. |
+
+`state` says how it stands:
+
+| `state` | Meaning |
+|---|---|
+| `unasked` | Nothing kept fits. Asking may write it. Whether an account is connected is only looked up when asked. |
+| `making` | A second line follows. |
+| `ready` | `told` is there. |
+| `none` | No AI here: a private book, no account, nothing read yet, pages skipped before the reader's place, or a finished book. |
+| `failed` | Nothing usable was written. |
+
+Home's featured book has `returning`: the same facts, the place, and the short sentence if one is kept for that place. Home never asks an AI either.
+
+The app decides when to ask. The server never does it by itself, on a timer or in a job.
+
+## How far it looks
+
+The limit is the earlier of two places: the saved place, and what the reader is known to have read. Everything on the page stays before it. Someone who jumped ahead gets `none` and the page without AI, which ends where their known reading ends.
+
+`again` is true for a book the reader finished before, or has read whole. Then nothing else is worked out.
+
+`lastReadAt` comes from the reading time the server counts by the hour, so it can be up to an hour late, but never later than now. A book read only in Kavita has no reading time here. Then it is when its place was saved, if that is known.
+
+## Without AI
+
+`plain` is always there, from the book and the reader's own notes: the last whole sentences, the two nearest highlights, the newest note, and the last five chapters that have a name.
+
+## What the model gets
+
+Numbered passages from before the limit, and nothing else:
+
+- the last 4,000 characters or so, in whole paragraphs;
+- how each earlier chapter begins and ends, newest first, up to 24,000 characters;
+- up to eight of the reader's highlights. Not their notes.
+
+It also gets the names of the chapters read so far, and who is in each. The test `the_ai_gets_nothing_after_the_place_from_anywhere_in_the_book` stops at every place in a small book and looks for anything later.
+
+It uses the model chosen for Recap, so there is no setting of its own, and shows in Activity as "Catch up on" and the book.
+
+## What is dropped
+
+Each line must pass all of this, or it is left out whole. No line is ever cut or repaired.
+
+1. **Its passage is real.** The words the model copied must be in the passage it names. Only spaces and the shape of quote marks may differ. The place and the quote the app gets come from the book, never from the model.
+2. **It lies before the limit,** when written and again when shown.
+3. **Nothing from further on.** The [check of the live drawings](ai-tasks.md#thinking-and-the-readers-place) runs on every line, with [known names in a new form](ai-tasks.md#a-known-name-in-a-new-form) such as "Mrs. Collins".
+4. **No invented details.** A number, or words in quote marks, must be in one of its passages.
+5. **It fits:** 75 characters for `short`, 140 for `now`, 95 for `open`, 70 for `present`, 60 for `path`.
+
+Without `now` there is no written page. Without `short` only the sentence is missing. At most two `open`, three `present` and six `path` lines are kept, `path` in the book's order.
+
+**What no check can prove** is that a line is a fair reading of its passage. "Charlotte is his wife" passes if every word in it is known. The passage is one tap away, and that is what the reader has to go by.
+
+## What is kept
+
+`reader_catch_up` holds one answer for each reader and edition. It keeps only where each passage starts and ends. The words are read from the book again each time.
+
+- **It fits** the same place and up to 200 characters further. After that the page is `unasked` again.
+- **It is deleted** when the reader goes back to before its place, makes the book private, or has the book's data or their own removed.
+- **Reading on while it is written** doesn't throw it away. Going back, a private book or another edition does.
+- **Two devices that ask at once** share one request and one answer. The same `operationId` never asks twice.
+- **Closing the page** doesn't stop it. It is finished and kept.
+- **A failed one** isn't tried again until the reader asks again.
+
+The live voice gets the kept lines too, when they fit the page the reader has open, so that both tell the same story. It never waits for them.
+
+## Where the code is
+
+| Part | Place |
+|---|---|
+| The limit, the page without AI, the passages, the checks | [`rules/returning.rs`](../../../crates/intelligence-api/src/rules/returning.rs) |
+| What is kept and when it fits | [`returning.rs`](../../../crates/intelligence/src/returning.rs) |
+| The two requests, one ask at a time | [`catch_up.rs`](../../../crates/http/src/api/catch_up.rs) |

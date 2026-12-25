@@ -181,7 +181,7 @@ class _PracticeState extends State<_Practice> {
         child: text(
           answer,
           tv ? 32 : 21,
-          book: true,
+          book: !displayOf(context).mobile,
           height: 1.42,
           phone: PhoneText.lead,
         ),
@@ -219,7 +219,7 @@ class _PracticeState extends State<_Practice> {
                 child: text(
                   prompt,
                   tv ? 38 : 25,
-                  book: true,
+                  label: true,
                   height: 1.32,
                   phone: PhoneText.heading,
                 ),

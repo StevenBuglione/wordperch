@@ -30,7 +30,7 @@ typedef NoteStart = ({String href, int offset, String quote, int? chapter});
 Future<NoteStart?> noteStart(Api api, String reader, String book) async {
   if (api.isDisplay) throw const ApiFailure(403, 'reader_required');
   final service = Editions(api);
-  final edition = await service.prepare(book);
+  final edition = await service.prepare(book, opening: false);
   if (edition.chapters.isEmpty) return null;
   final place = await Progress(api, edition.id, reader).current();
   final href = edition.chapters.contains(place?.href)

@@ -12,6 +12,23 @@ See [WordPerch Studio](studio.md) for the screen inventory, review workflow and 
 - Keep sample data and synthetic search history under `lib/studio`. The generated wire models belong to the data layer. Never treat sample IDs as server IDs. Construct new private stores at each account boundary. Stop playback and cancel in-flight requests on reader change. Never retain private queries on a shared TV.
 - The [historical inventory](../../tests/fixtures/flutter/routes.json) maps prototype names to Dart identifiers. The [Studio catalog](../../apps/flutter/lib/studio/catalog.dart) links directly to reader routes. Each route needs a reachable view, a back path, a tested state change and per-display evidence. Keep transitions and shared styles in the kit.
 
+## Whose it is
+
+Two people can use one phone or browser, one after the other. Anything stored on the device that shows what a reader wrote, asked, searched or read is kept so the next reader never sees it.
+
+- **Under the reader's name.** `ownerKey` in `lib/data/offline/storage.dart` joins the server and the reader. Chat drafts with their queued questions, the last open chat, unread marks, notebook pages, pins and waiting notes and cards end with it. They stay for that reader's return.
+- **With its owner beside it.** Saved books use `saved.reader` and reminders use `alerts.reader`. When another reader signs in, saved books are erased and the reminder forgets the book. Books with a reading place not yet sent stay, unseen, until their reader returns. Until then nobody else can save books on that device.
+- **Cleared on a change.** Recent searches and found books are erased when a reader signs out or another arrives.
+- **Shared by the device.** Page look, fonts, themes, voice, speed and layout.
+
+A value stored without a name by an older version is dropped, because nobody can know whose it was. Reminder choices are kept, since they say nothing about anyone. Notes are the exception: Settings asks before it adds them to an account.
+
+A new key also belongs in both native lists, `displayKey` in `MainActivity.java` and `AppDelegate.swift`. If it can hold unsent work, add it to `LockBridge` on both phones and to `UnsentWork`. `test/support/two_readers.dart` signs two readers in on both phones' rules. It runs against the browser's own store with:
+
+```bash
+cd apps/flutter && flutter test --platform chrome test/browser
+```
+
 ## When the server refuses a request
 
 A 401 on one request doesn't mean the reader was signed out: a plugin add-on or an administrator route can refuse someone who is still signed in. `SignedInCheck` asks `/me` before `ReaderApplication` does anything. The workspace and its open pages stay as they are while the same reader is signed in, or while `/me` can't be reached. Only a reader who is signed out, or a different reader, starts it again. After an answer it waits 30 seconds before asking again, and asks only if another request was refused in the meantime, so a real sign-out in that time is noticed at the end of it.
@@ -141,6 +158,8 @@ Books someone adds (#374) go through one queue, [AddingQueue](../../apps/flutter
 - The queue sends two books at a time in parts of 1 MB, or smaller if the server asks. After a break it goes on where the server says it is. A server out of reach is asked again after 2, 4, 8, 16 and then every 30 seconds.
 - A phone keeps a copy of a chosen file until its book is on the shelf, in a folder of the reader who chose it. A closed app goes on with that copy. A browser can't keep one, so the same file has to be chosen again. Signing out from elsewhere or starting over deletes the copies.
 - Books chosen together share a key, `wp-<name>-<index>-<attempt>`. The server returns it, so the app finds the group again after a restart.
+- An added book tells where it landed (`fit`) or has one question (`question`), never both. Undo takes back everything the card says in one step. An answer never brings another question. A question that is swiped away waits in the book's details.
+- An admin can remove a book somebody else shared from the ⋯ menu on the book's page. The page's details say `shared` when that is possible. [removeShared](../../apps/flutter/lib/reader/adding/shared.dart) opens administration first if it is closed, then asks once and says that the book goes away for everyone.
 - Only the cards still shown are remembered on the device, under `adding.shown.<reader>`. New stored names must also be allowed in `AppDelegate.swift` and `MainActivity.java`.
 - [AddingDoor](../../apps/flutter/lib/data/adding/door.dart) is what the queue needs from a server. [ServerAdding](../../apps/flutter/lib/data/adding/server.dart) is the real one, over [the server's added books](../v2.0/platform/added-books.md). The tests of the screens use a stand-in, [adding_door.dart](../../apps/flutter/test/support/adding_door.dart).
 

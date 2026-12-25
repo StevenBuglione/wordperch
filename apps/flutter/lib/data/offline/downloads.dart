@@ -30,7 +30,7 @@ class Downloads {
     }
     if (!_saving.add(book.id)) return;
     try {
-      final copy = await Editions(api).prepare(book.id);
+      final copy = await Editions(api).prepare(book.id, opening: false);
       if (copy.layout == 'pdf-scan') throw const ApiFailure(422, 'scan');
       final place = await _optional(Progress(api, copy.id, reader).current);
       final data = await _base(book, copy, place, notice: copy.placeNotice);

@@ -310,6 +310,7 @@ class BookScrollState extends State<BookScroll> {
     child: LayoutBuilder(
       builder: (context, box) => CustomScrollView(
         key: ValueKey(_center),
+        clipBehavior: Clip.none,
         primary: false,
         controller: _scroll,
         center: _center,

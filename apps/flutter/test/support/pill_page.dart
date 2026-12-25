@@ -4,10 +4,11 @@ import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/reader/held_bar.dart';
 import 'package:wordperch_playground/reader/held_book.dart';
+import 'package:wordperch_playground/reader/held_catch_up.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 
 class PillPage extends StatelessWidget {
-  PillPage(this.session, this.book, {super.key});
+  PillPage(this.session, this.book, {this.about, super.key});
   static const pill = Key('pill');
 
   final LibrarySession session;
@@ -15,6 +16,8 @@ class PillPage extends StatelessWidget {
   final opened = <Rect?>[];
   final chosen = <HeldMove>[];
   final closes = <VoidCallback?>[];
+  final ValueNotifier<String>? about;
+  final caughtUp = <String>[];
 
   @override
   Widget build(BuildContext context) {
@@ -42,27 +45,37 @@ class PillPage extends StatelessWidget {
               child: SizedBox(
                 width: 210,
                 height: 44,
-                child: HeldBar.below(
-                  HeldBook.reading(
-                    session,
-                    book,
-                    ReadingWay.focus,
-                    lines: (_) => const [
-                      ['Chapter 4, What the Pilot Knew'],
-                      ['24% read', '12 min left in chapter'],
-                      ['3 h 10 min in book'],
-                    ],
-                    changes: const AlwaysStoppedAnimation(0),
+                child: ListenableBuilder(
+                  listenable: about ?? kAlwaysDismissedAnimation,
+                  builder: (_, _) => HeldBar.below(
+                    HeldBook.reading(
+                      session,
+                      book,
+                      ReadingWay.focus,
+                      lines: (_) => const [
+                        ['Chapter 4, What the Pilot Knew'],
+                        ['24% read', '12 min left in chapter'],
+                        ['3 h 10 min in book'],
+                      ],
+                      changes: const AlwaysStoppedAnimation(0),
+                      catchUp: switch (about) {
+                        final about? => HeldCatchUp(
+                          about.value,
+                          () => caughtUp.add(about.value),
+                        ),
+                        null => null,
+                      },
+                    ),
+                    margin: const EdgeInsets.symmetric(vertical: 9),
+                    row: words,
+                    bar: (_) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      child: GlassSurface(key: pill, child: words),
+                    ),
+                    open: opened.add,
+                    choose: chosen.add,
+                    shown: closes.add,
                   ),
-                  margin: const EdgeInsets.symmetric(vertical: 9),
-                  row: words,
-                  bar: (_) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    child: GlassSurface(key: pill, child: words),
-                  ),
-                  open: opened.add,
-                  choose: chosen.add,
-                  shown: closes.add,
                 ),
               ),
             ),

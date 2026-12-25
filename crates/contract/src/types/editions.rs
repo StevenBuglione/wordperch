@@ -54,7 +54,7 @@ pub struct Checkpoint {
     pub href: String,
     #[wire(minimum = 0)]
     pub offset: i64,
-    #[wire(description = "0 when a device opens at Kavita's place and the reader has saved none here yet.")]
+    #[wire(description = "0 when a device opens at the library's place and the reader has saved none here yet.")]
     #[wire(minimum = 0)]
     pub revision: i64,
     #[serde(default)]
@@ -63,6 +63,31 @@ pub struct Checkpoint {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub saved_at: Option<i64>,
+    #[wire(description = "True when the reader has saved no place here and this one comes from their library.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub estimate: Option<bool>,
+    #[wire(description = "A newer place in the reader's library, further from this one than it could be wrong by.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub library: Option<LibraryPlace>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryPlace {
+    #[wire(description = "The library's name, such as Kavita.")]
+    pub name: String,
+    pub href: String,
+    #[wire(minimum = 0)]
+    pub offset: i64,
+    #[wire(minimum = 0, maximum = 100)]
+    pub progress_percent: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, max_length = 200)]
+    pub chapter_title: Option<String>,
+    #[wire(description = "Unix seconds of the last reading there.")]
+    pub read_at: i64,
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
