@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/narration.dart';
@@ -40,42 +42,48 @@ class _TvVoice extends StatelessWidget {
           children: [
             tvSpeed(w, tv, first: true),
             if (player != null) ...[
-              TvLine(
-                w.readerListenVoice,
-                icon: Icons.record_voice_over_outlined,
-                run: () => _voices(context, player),
-              ),
-              _sleep(w, player),
+              tvVoiceLine(context, player, title),
+              tvSleepLine(w, player),
             ],
           ],
         ),
       );
     },
   );
+}
 
-  Widget _sleep(ReaderStrings w, ListenController player) {
-    const all = listenTimers;
-    final at = all.indexOf(player.sleep);
-    void to(int by) => player.setTimer(all[(at + by) % all.length]);
-    return TvLine(
-      w.readerListenSleepTimer,
-      value: sleepLabel(player.sleep, w),
-      less: () => to(-1),
-      more: () => to(1),
-      run: null,
-    );
-  }
-
-  Future<void> _voices(BuildContext context, ListenController player) =>
-      showTvPanel<void>(
-        context,
-        (context) => TvPanel(
-          context.words.readerListenVoice,
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(36, 0, 36, 36),
-            child: VoiceChoices(player, title),
-          ),
+TvLine tvVoiceLine(
+  BuildContext context,
+  ListenController player,
+  String title,
+) => TvLine(
+  context.words.readerListenVoice,
+  icon: Icons.record_voice_over_outlined,
+  run: () => unawaited(
+    showTvPanel<void>(
+      context,
+      (context) => TvPanel(
+        context.words.readerListenVoice,
+        SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(36, 0, 36, 36),
+          child: VoiceChoices(player, title),
         ),
-        dims: false,
-      );
+      ),
+      dims: false,
+    ),
+  ),
+);
+
+TvLine tvSleepLine(ReaderStrings w, ListenController player) {
+  const all = listenTimers;
+  final at = all.indexOf(player.sleep);
+  void to(int by) => player.setTimer(all[(at + by) % all.length]);
+  return TvLine(
+    w.readerListenSleepTimer,
+    icon: Icons.bedtime_outlined,
+    value: sleepLabel(player.sleep, w),
+    less: () => to(-1),
+    more: () => to(1),
+    run: null,
+  );
 }

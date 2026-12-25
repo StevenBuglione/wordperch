@@ -964,10 +964,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     ),
   );
   Widget _body(BuildContext context) => StaysAwake(
-    watch: Listenable.merge([reader, reader?.turns]),
+    watch: Listenable.merge([reader, reader?.turns, reader?.speaking]),
     need: () => switch (reader) {
       null => null,
       final r when r.focus && (r.playing || r.turns.moving) =>
+        ScreenNeed.throughout,
+      final r
+          when r.listening && r.speaking.value && displayOf(context).couch =>
         ScreenNeed.throughout,
       _ => ScreenNeed.whileTouched,
     },
@@ -1192,6 +1195,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     await showTvMore(
       context,
       widget.session,
+      widget.book.title,
       PluginViews(
         widget.session.api,
         PluginSlot.reader,
@@ -1200,6 +1204,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       ),
       (
         find: () => unawaited(_find(r)),
+        talk: speaks && _canAsk ? talkingIn(r) : null,
+        voice: r.listening ? listener : null,
+        notebook: widget.notebook == null
+            ? null
+            : () => close(destination: widget.notebook),
         speak: !speaks || range == null
             ? null
             : () => unawaited(note(range, speak: true)),

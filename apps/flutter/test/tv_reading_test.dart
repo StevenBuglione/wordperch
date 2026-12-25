@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -216,5 +217,42 @@ void main() {
     expect(tv.now.textSize, greaterThan(size));
     await sofa.press(left, 2);
     expect(tv.now.textSize, lessThan(size));
+  });
+
+  sofa('a round control says its name above it and moves nothing', (
+    sofa,
+  ) async {
+    Rect at(int index) => sofa.tester.getRect(
+      find.descendant(
+        of: find.byType(TvRow),
+        matching: find.byKey(ValueKey(index)),
+      ),
+    );
+    await sofa.press(ok);
+    final before = [for (var i = 0; i < 8; i++) at(i)];
+    await sofa.press(right);
+    expect(focused(sofa), w.readerContents);
+    final name = find.descendant(
+      of: find.byType(TvRow),
+      matching: find.text(w.readerContents),
+    );
+    expect(name, findsOneWidget);
+    final place = sofa.tester.getRect(name);
+    expect(place.bottom, lessThanOrEqualTo(at(3).top));
+    expect(place.top, greaterThanOrEqualTo(tvScreen.height - 154));
+    expect(place.center.dx, closeTo(at(3).center.dx, 1));
+    expect([for (var i = 0; i < 8; i++) at(i)], before);
+  });
+
+  sofa('Listen has the voice and the sleep timer under More', (sofa) async {
+    await sofa.press(play);
+    await sofa.tour.settle();
+    await sofa.press(down);
+    await sofa.press(right, 9);
+    expect(focused(sofa), w.readerMore);
+    await sofa.press(ok);
+    expect(find.text(w.readerListenVoice), findsOneWidget);
+    expect(find.text(w.readerListenSleepTimer), findsOneWidget);
+    expect(find.text(w.tvReaderSpeakNote), findsNothing);
   });
 }

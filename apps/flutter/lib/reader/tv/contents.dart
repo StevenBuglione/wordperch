@@ -8,7 +8,6 @@ import '../../data/notes.dart';
 import '../../domain/book_outline.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
-import '../../ui/couch/standing.dart';
 import '../components.dart' show humanError;
 import '../contents/names.dart';
 import '../contents/sheet.dart' show ContentsTab;
@@ -307,54 +306,5 @@ class _TvContentsState extends State<TvContents> {
       ),
       TvLine(context.words.commonTryAgain, node: _rows[_tab], run: retry),
     ],
-  );
-}
-
-class TvHead extends StatelessWidget {
-  const TvHead(
-    this.name, {
-    required this.node,
-    required this.shown,
-    required this.show,
-    super.key,
-  });
-  final String name;
-  final FocusNode node;
-  final bool shown;
-  final VoidCallback show;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    selected: shown ? true : null,
-    child: Press(
-      name,
-      show,
-      Builder(
-        builder: (context) => Container(
-          height: 60,
-          padding: const EdgeInsets.symmetric(horizontal: 26),
-          decoration: ShapeDecoration(
-            shape: const StadiumBorder(),
-            color: shown && !Standing.of(context)
-                ? const Color(0x2effffff)
-                : const Color(0x00ffffff),
-          ),
-          child: Center(
-            child: text(
-              name,
-              27,
-              weight: FontWeight.w600,
-              lines: 1,
-              color: Tones.of(context).ink,
-            ),
-          ),
-        ),
-      ),
-      focusNode: node,
-      focusChanged: (focused) {
-        if (focused) show();
-      },
-      grow: false,
-    ),
   );
 }

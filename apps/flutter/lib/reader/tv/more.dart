@@ -3,32 +3,39 @@ import 'package:material_ui/material_ui.dart';
 import '../corners/icons.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../listen_controller.dart';
 import '../plugins/views.dart';
 import 'panel.dart';
+import 'voice.dart';
 
 typedef TvMoreActs = ({
   VoidCallback find,
+  VoidCallback? talk,
   VoidCallback? note,
   VoidCallback? speak,
   VoidCallback? about,
+  VoidCallback? notebook,
+  ListenController? voice,
 });
 
 Future<void> showTvMore(
   BuildContext context,
   LibrarySession session,
+  String title,
   PluginViews views,
   TvMoreActs acts,
 ) async {
   final chosen = await showTvPanel<VoidCallback>(
     context,
-    (_) => _TvMore(session, views, acts),
+    (_) => _TvMore(session, title, views, acts),
   );
   chosen?.call();
 }
 
 class _TvMore extends StatefulWidget {
-  const _TvMore(this.session, this.views, this.acts);
+  const _TvMore(this.session, this.title, this.views, this.acts);
   final LibrarySession session;
+  final String title;
   final PluginViews views;
   final TvMoreActs acts;
 
@@ -68,10 +75,24 @@ class _TvMoreState extends State<_TvMore> {
         padding: const EdgeInsets.symmetric(horizontal: 12),
         children: [
           line(w.clientFindInBook, CornerIcons.find, acts.find, first: true),
+          if (acts.talk case final run?)
+            line(w.readerTalk, CornerIcons.talk, run),
+          if (acts.voice case final player?)
+            ListenableBuilder(
+              listenable: player,
+              builder: (context, _) => Column(
+                children: [
+                  tvVoiceLine(context, player, widget.title),
+                  tvSleepLine(w, player),
+                ],
+              ),
+            ),
           if (acts.speak case final run?)
             line(w.tvReaderSpeakNote, Icons.mic_none, run),
           if (acts.note case final run?)
             line(w.tvReaderNote, Icons.edit_outlined, run),
+          if (acts.notebook case final run?)
+            line(w.readerNotebook, CornerIcons.notebook, run),
           if (acts.about case final run?)
             line(w.tvReaderAboutBook, Icons.info_outline, run),
           FutureBuilder(

@@ -7,6 +7,7 @@ import '../../data/reading_settings.dart';
 import '../../kit.dart';
 import '../../ui/symbol_view.dart';
 import '../corners/icons.dart';
+import '../display_options.dart';
 import '../focus/turn_stage.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
@@ -434,6 +435,9 @@ class _TvDeskState extends State<TvDesk> {
                   _items(words),
                   at: _at,
                   shown: widget.shown,
+                  ink: tv.way == ReadingWay.listen
+                      ? white
+                      : PageTone.of(context, r).palette(context).ink,
                   point: (index) => setState(() => _at = index),
                 ),
               ),

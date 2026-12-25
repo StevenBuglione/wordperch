@@ -15,24 +15,36 @@ typedef TvItem = ({
   VoidCallback run,
 });
 
-class TvRow extends StatelessWidget {
+class TvRow extends StatefulWidget {
   const TvRow(
     this.groups, {
     required this.at,
     required this.shown,
     required this.point,
+    this.ink = white,
     super.key,
   });
   final List<List<TvItem>> groups;
   final int at;
   final bool shown;
   final ValueChanged<int> point;
+  final Color ink;
+
+  @override
+  State<TvRow> createState() => _TvRowState();
+}
+
+class _TvRowState extends State<TvRow> {
+  final _links = <int, LayerLink>{};
+
+  List<TvItem> get _items => [for (final group in widget.groups) ...group];
 
   @override
   Widget build(BuildContext context) {
     var index = 0;
+    final shown = widget.shown;
     final capsules = [
-      for (final group in groups)
+      for (final group in widget.groups)
         GlassSurface(
           overArtwork: true,
           child: Padding(
@@ -57,10 +69,16 @@ class TvRow extends StatelessWidget {
             maxScaleFactor: 1.3,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 18,
-                children: capsules,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 18,
+                    children: capsules,
+                  ),
+                  ?_name(),
+                ],
               ),
             ),
           ),
@@ -69,14 +87,54 @@ class TvRow extends StatelessWidget {
     );
   }
 
-  Widget _item(TvItem item, int index) => _TvKey(
-    item,
-    focused: shown && index == at,
-    press: () {
-      point(index);
-      item.run();
-    },
-    key: ValueKey(index),
+  Widget? _name() {
+    final items = _items, at = widget.at;
+    if (!widget.shown || at < 0 || at >= items.length || items[at].spelled) {
+      return null;
+    }
+    return Positioned(
+      left: 0,
+      top: 0,
+      child: CompositedTransformFollower(
+        link: _link(at),
+        targetAnchor: Alignment.topCenter,
+        followerAnchor: Alignment.bottomCenter,
+        offset: const Offset(0, -6),
+        child: ExcludeSemantics(
+          child: SizedBox(
+            height: TvPages.rowName,
+            child: Center(
+              widthFactor: 1,
+              child: MediaQuery.withNoTextScaling(
+                child: text(
+                  items[at].name,
+                  24,
+                  weight: FontWeight.w600,
+                  height: 1.1,
+                  color: widget.ink,
+                  lines: 1,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  LayerLink _link(int index) => _links[index] ??= LayerLink();
+
+  Widget _item(TvItem item, int index) => CompositedTransformTarget(
+    link: _link(index),
+    child: _TvKey(
+      item,
+      focused: widget.shown && index == widget.at,
+      press: () {
+        widget.point(index);
+        item.run();
+      },
+      key: ValueKey(index),
+    ),
   );
 }
 
@@ -96,7 +154,7 @@ class _TvKey extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = (focused ? Tones.focused : Tones.dark).ink;
-    final named = item.spelled || focused;
+    final named = item.spelled;
     final mark = switch (item) {
       (icon: final icon?, symbol: _, name: _, chosen: _, spelled: _, run: _) =>
         WpGlyph(icon, size: 30, color: ink),
