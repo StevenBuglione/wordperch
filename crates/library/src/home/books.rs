@@ -39,6 +39,24 @@ fn placed(db: &Connection) -> rusqlite::Result<HashMap<At, String>> {
     .collect()
 }
 
+fn credited(db: &Connection) -> rusqlite::Result<HashMap<At, Vec<(String, String)>>> {
+    let mut found: HashMap<At, Vec<(String, String)>> = HashMap::new();
+    let mut statement = db.prepare_cached(
+        "SELECT b.connection_id, b.upstream_series, b.upstream_chapter, k.person_id, k.connection_id, k.author_id
+         FROM copy_writer k CROSS JOIN catalog_book b ON b.copy_id=k.copy_id",
+    )?;
+    let mut rows = statement.query([])?;
+    while let Some(row) = rows.next()? {
+        let own = scoped(row.get_ref(0)?.as_str()?, row.get_ref(3)?.as_str()?);
+        let author = scoped(row.get_ref(4)?.as_str()?, row.get_ref(5)?.as_str()?);
+        found
+            .entry((row.get(0)?, row.get(1)?, row.get(2)?))
+            .or_default()
+            .push((own, author));
+    }
+    Ok(found)
+}
+
 pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
     let mut writers: HashMap<String, Vec<(String, String)>> = HashMap::new();
     let mut statement = db.prepare_cached(
@@ -58,6 +76,7 @@ pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
             .push((scoped(&r.get::<_, String>(0)?, &r.get::<_, String>(3)?), r.get(4)?));
     }
     let mut shown_in = placed(db)?;
+    let mut credited = credited(db)?;
     let mut statement = db.prepare_cached(
         "
                 SELECT b.book_id, b.title, b.upstream_series, b.upstream_chapter, b.number, b.position, b.genres, b.release_year, b.word_count, b.pages,
@@ -85,6 +104,9 @@ pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
                 .unwrap_or_default(),
             tags: labels(r.get::<_, Option<String>>(16)?.as_deref()),
             age_rating: int(r, 17)?,
+            credited: credited
+                .remove(&(from.clone(), series.clone(), chapter.clone()))
+                .unwrap_or_default(),
             shown_in: shown_in.remove(&(from.clone(), series, chapter)),
             connection: from,
         })

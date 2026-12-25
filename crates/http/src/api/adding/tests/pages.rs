@@ -239,3 +239,30 @@ async fn a_placed_book_stands_among_its_series_on_the_authors_page() {
     assert_eq!(at("The Iron Key"), at("Zenith") + 1, "{titles:?}");
     assert!(at("A Paper Boat") > at("The Iron Key"), "{titles:?}");
 }
+
+#[tokio::test]
+async fn home_offers_added_books_by_an_author_finished_in_the_library() {
+    let (home, _kavita) = Home::with_two_readers().await;
+    let mut added = Vec::new();
+    for title in ["A Paper Boat", "The Salt Road", "Under the Weir"] {
+        let item = home.alone(&home.bea, &by("Mara Quill", title)).await;
+        added.push(text(&item["book"], "id").to_owned());
+    }
+    let shelf = home.get(&home.bea, PAGE).await;
+    home.finishes(&home.bea, text(&shelf["books"][0], "id")).await;
+    let page = home.get(&home.bea, "home").await;
+    let rows = page["shelves"].as_array().unwrap();
+    let row = rows
+        .iter()
+        .find(|row| row["id"] == "authors")
+        .unwrap_or_else(|| panic!("{page}"));
+    let mut offered: Vec<&str> = row["books"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|book| text(book, "id"))
+        .collect();
+    offered.sort_unstable();
+    added.sort_unstable();
+    assert_eq!(offered, added);
+}

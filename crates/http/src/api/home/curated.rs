@@ -111,7 +111,7 @@ fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookS
             series_books: placements.books(b),
             position: b.position,
             words: b.word_count,
-            writers: b.writers.iter().map(|(id, _)| id.clone()).collect(),
+            writers: b.writer_ids(),
             genres: b.genres.iter().chain(&b.tags).cloned().collect(),
             title: b.title.clone(),
             number: b.number,
