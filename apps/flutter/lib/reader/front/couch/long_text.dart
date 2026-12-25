@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
-import '../../../ui/couch/bump.dart';
 import '../../../ui/couch/follow.dart';
 import '../../../ui/couch/press.dart';
 import '../../components.dart';
@@ -55,11 +54,7 @@ class _LongTextState extends State<LongText> {
         position.pixels + (key == LogicalKeyboardKey.arrowDown ? 1 : -1) * 260,
       ),
     );
-    if (goal == position.pixels) {
-      CouchBump.ring(key);
-    } else {
-      Follow.to(context, position, goal.toDouble());
-    }
+    Follow.to(context, position, goal.toDouble());
     return KeyEventResult.handled;
   }
 
@@ -75,41 +70,38 @@ class _LongTextState extends State<LongText> {
         child: Semantics(
           focused: true,
           hint: words.commonClose,
-          child: CouchBump(
-            true,
-            child: Center(
-              child: SizedBox(
-                width: 1180,
-                child: SingleChildScrollView(
-                  controller: _scroll,
-                  physics: const ClampingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(vertical: 110),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: text(
-                          widget.title,
-                          CouchSize.page,
-                          weight: FontWeight.w700,
-                          tracking: -1.5,
-                          height: 1.1,
-                        ),
+          child: Center(
+            child: SizedBox(
+              width: 1180,
+              child: SingleChildScrollView(
+                controller: _scroll,
+                physics: const ClampingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(vertical: 110),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: text(
+                        widget.title,
+                        CouchSize.page,
+                        weight: FontWeight.w700,
+                        tracking: -1.5,
+                        height: 1.1,
                       ),
-                      gap(34),
-                      text(
-                        widget.told,
-                        CouchSize.name,
-                        height: 1.5,
-                        color: tones.coverCaption,
-                      ),
-                      for (final line in widget.notes) ...[
-                        gap(22),
-                        text(line, CouchSize.note, color: tones.secondary),
-                      ],
+                    ),
+                    gap(34),
+                    text(
+                      widget.told,
+                      CouchSize.name,
+                      height: 1.5,
+                      color: tones.coverCaption,
+                    ),
+                    for (final line in widget.notes) ...[
+                      gap(22),
+                      text(line, CouchSize.note, color: tones.secondary),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),
