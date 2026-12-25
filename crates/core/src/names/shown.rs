@@ -69,6 +69,7 @@ const NOT_A_PERSON: [&str; 58] = [
 ];
 const JOINING: [&str; 7] = ["and", "e", "et", "och", "og", "und", "y"];
 const MOST_GIVEN_NAMES: usize = 4;
+const MOST_FAMILY_NAMES: usize = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Shown {
@@ -152,11 +153,14 @@ fn is_family(family: &[&str], given: &[&str]) -> bool {
     match family {
         [] => false,
         [one] => capital(one) && !FAMILY_FIRST_NAMES.contains(&fold(one).as_str()),
+        [first, .., last] if particle(first) && !capital(first) => {
+            capital(last) && family.len() <= MOST_FAMILY_NAMES + 1
+        }
         [first, .., last] => {
-            particle(first)
+            capital(first)
                 && capital(last)
-                && family.len() <= MOST_GIVEN_NAMES
-                && (!capital(first) || given.iter().filter(|word| full(word)).count() <= 1)
+                && family.len() <= MOST_FAMILY_NAMES
+                && given.iter().filter(|word| full(word)).count() <= 1
         }
     }
 }
@@ -220,6 +224,11 @@ mod tests {
             ("Éluard, Émile", "Émile Éluard"),
             ("Морской, Лев", "Лев Морской"),
             ("Lee, Harper", "Harper Lee"),
+            ("García Márquez, Gabriel", "Gabriel García Márquez"),
+            ("Vargas Llosa, Mario", "Mario Vargas Llosa"),
+            ("Pérez-Reverte, Arturo", "Arturo Pérez-Reverte"),
+            ("Conan Doyle, Arthur", "Arthur Conan Doyle"),
+            ("Conan Doyle, Arthur I.", "Arthur I. Conan Doyle"),
             ("Linden, E. Y.", "E. Y. Linden"),
         ] {
             for filed in [None, Some(name)] {
@@ -244,7 +253,7 @@ mod tests {
     fn several_authors_in_one_field_stay() {
         stays(&[
             "Mae Linden, Tom Reed",
-            "Mae Linden, Voltaire",
+            "Terry Pratchett, Neil Gaiman",
             "Linden, Mae; Reed, Tom",
             "Linden, Mae & Reed, Tom",
             "Linden, Mae and Tom",
@@ -277,7 +286,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unsure_double_family_name_stays() {
-        stays(&["García Márquez, Gabriel", "linden, mae"]);
+    fn an_unsure_name_stays() {
+        stays(&["García Márquez, Gabriel José", "Ada Wren of Linden, Mae", "linden, mae"]);
     }
 }

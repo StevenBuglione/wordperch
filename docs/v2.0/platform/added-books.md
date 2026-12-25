@@ -40,11 +40,11 @@ The offline cache never deletes the file of an added book and doesn't count it. 
 A file often names its author twice: the way it is said and the way it is sorted. The one that is said is shown and the other is kept beside it. A file that only has "Linden, Mae" is shown as "Mae Linden". `wordperch_core::names::shown` decides this, and turns a name round only when all of this holds:
 
 - There is one comma, and only Latin, Greek or Cyrillic letters.
-- The family name is one word, or starts with a particle, as in "Le Guin, Ursula K."
+- The family name is one word, or it is two or three and only one given name follows, with or without initials, as in "García Márquez, Gabriel". Two full names on both sides, as in "Mae Linden, Tom Reed", are two people.
 - No part is an ending such as "Jr.", a word that joins people, or a word for a company or an unknown author.
 - The book isn't in a language that puts the family name first, and the family name isn't a common Chinese, Korean or Vietnamese one.
 
-Anything else stays as the file says, "García Márquez, Gabriel" too: "Mae Linden, Voltaire" looks the same and is two people. A plain name in the place of the sorted one is always used. Books in folder libraries keep their names, because the ids of their authors come from them.
+Anything else stays as the file says. A plain name in the place of the sorted one is always used. Books in folder libraries keep their names, because the ids of their authors come from them.
 
 ## Fitting a book in
 
