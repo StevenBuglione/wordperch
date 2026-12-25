@@ -351,7 +351,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: type(16, weight: FontWeight.w600, color: tones.ink),
+                style: type(17, weight: FontWeight.w600, color: tones.ink),
               ),
             ),
             if (several) ...[
