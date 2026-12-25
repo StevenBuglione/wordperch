@@ -1,3 +1,5 @@
+mod kept;
+
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -545,54 +547,4 @@ async fn the_order_of_the_sources_decides_whose_words_are_shown_and_a_new_order_
     assert_eq!(field(&after, "description")["value"], "A road in the dark.");
     assert_eq!(field(&after, "description")["source"]["name"], "The second");
     assert_eq!((first.asked(), second.asked()), (Vec::new(), Vec::new()));
-}
-
-impl Home {
-    fn keeps_from_ai(&self, who: &str, book: &str, private: bool) {
-        self.house
-            .db
-            .execute(
-                "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES(?,?,1,?)
-                 ON CONFLICT DO UPDATE SET private=excluded.private",
-                rusqlite::params![self.id(who), book, private],
-            )
-            .unwrap();
-    }
-}
-
-#[tokio::test]
-async fn no_request_leaves_for_a_book_that_any_reader_keeps_private_from_ai() {
-    let home = Home::new().await;
-    let source = shelf("shelf", &["isbn"], true, vec![road("s1")]);
-    home.permit("bea", true, true, None);
-    let mine = home.add(&home.bea, "a.epub", &with_isbn()).await;
-    let shared = home
-        .add(&home.bea, "b.epub", &volume("The Salt Hours", "Ines Vale", None, ""))
-        .await;
-    assert_eq!(home.show(&home.bea, &shared, "everyone").await.status, 200);
-    home.keeps_from_ai("bea", text(&mine["book"], "id"), true);
-    home.keeps_from_ai("carl", text(&shared["book"], "id"), true);
-
-    home.turns_on(&[&source]).await;
-    home.looks().await;
-    for item in [&mine, &shared] {
-        assert_eq!(home.now(&home.bea, item).await["lookup"], Value::Null);
-        let path = format!("{PATH}/{}/lookup", text(item, "id"));
-        let again = home.ask(&home.bea, "POST", &path, Value::Null).await;
-        assert_eq!(again.status, 200, "{}", again.body);
-        home.looks().await;
-        for body in [json!({ "title": "The Lantern Road" }), json!({ "isbn": ISBN })] {
-            let found = home.searches(&home.bea, item, body).await;
-            assert_eq!(
-                (found.status, &found.body["candidates"], &found.body["silent"]),
-                (200, &json!([]), &json!(["The shelf"]))
-            );
-        }
-    }
-    assert_eq!(source.asked(), Vec::new());
-
-    home.keeps_from_ai("bea", text(&mine["book"], "id"), false);
-    home.looks().await;
-    assert_eq!(source.asked().len(), 1);
-    assert_eq!(home.now(&home.bea, &mine).await["lookup"], lookup("certain", false));
 }
