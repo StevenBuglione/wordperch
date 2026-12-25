@@ -196,6 +196,7 @@ pub struct CatalogFields {
     pub description: Option<String>,
     pub date: Option<String>,
     pub identifiers: Vec<(String, String)>,
+    pub filed_as: Vec<(String, String)>,
 }
 
 pub fn position(text: &str) -> Option<f64> {

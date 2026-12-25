@@ -21,7 +21,7 @@ pub use sources::{
 
 const ADMIN: &str = "admin";
 const LIBRARY: &str = "library";
-const FIRST_LIBRARY: &str = "Kavita";
+pub(crate) const FIRST_LIBRARY: &str = "Kavita";
 
 pub(crate) const PREFERRED: &str = "CASE origin WHEN 'admin' THEN 0 WHEN 'library' THEN 1 ELSE 2 END, place, origin";
 
@@ -86,14 +86,27 @@ pub fn plain(text: &str) -> Option<String> {
 }
 
 pub fn details(db: &Connection, person: Person<'_>, language: &str) -> rusqlite::Result<Details> {
-    let mut rows: Vec<Known> = db
-        .prepare_cached(&format!(
-            "SELECT field, origin, outcome, text, language, version, width, height, born, died, source_name, link, licence,
+    let rows = rows(db, person)?;
+    chosen(db, person, language, rows)
+}
+
+pub fn found(db: &Connection, person: Person<'_>, language: &str) -> rusqlite::Result<Details> {
+    let mut rows = rows(db, person)?;
+    rows.retain(|row| row.origin != ADMIN);
+    chosen(db, person, language, rows)
+}
+
+fn rows(db: &Connection, person: Person<'_>) -> rusqlite::Result<Vec<Known>> {
+    db.prepare_cached(&format!(
+        "SELECT field, origin, outcome, text, language, version, width, height, born, died, source_name, link, licence,
                 licence_link, creator, translations FROM person_detail
              WHERE connection_id=? AND person_id=? AND outcome<>'nothing' ORDER BY field, {PREFERRED}"
-        ))?
-        .query_map([person.connection, person.id], known)?
-        .collect::<rusqlite::Result<_>>()?;
+    ))?
+    .query_map([person.connection, person.id], known)?
+    .collect()
+}
+
+fn chosen(db: &Connection, person: Person<'_>, language: &str, mut rows: Vec<Known>) -> rusqlite::Result<Details> {
     translations::prefer(&mut rows, language);
     let mut details = Details::default();
     let mut decided: Vec<String> = Vec::new();

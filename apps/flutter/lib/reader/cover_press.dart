@@ -72,21 +72,23 @@ class _CoverPressState extends State<CoverPress> with TickerProviderStateMixin {
   Future<void> _preview() async {
     final close = context.words.commonClose;
     final width = MenuLook.widthOf(context);
-    final outcome = widget.lifts
-        ? await showCoverMenu<BookMenuResult>(
+    final chosen = widget.lifts
+        ? await showCoverMenu<Object>(
             context,
             _hold,
             dismiss: close,
             width: width,
             builder: _actions,
           )
-        : await showGlassPopover<BookMenuResult>(
+        : await showGlassPopover<Object>(
             context,
             dismiss: close,
             origin: AlignmentDirectional.topCenter,
             width: width,
             builder: _actions,
           );
+    if (!mounted) return;
+    final outcome = await followBookMenu(context, chosen);
     if (!mounted || outcome != BookMenuResult.about) return;
     _hold.giveBack();
     widget.open();

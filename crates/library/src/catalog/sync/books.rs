@@ -9,7 +9,7 @@ use wordperch_store::{Error, Result};
 use super::{contract, count, series_name};
 use crate::catalog::text::{self, FORMAT, WHOLE_SERIES};
 use crate::copies::{self, Copy};
-use crate::{events, matching};
+use crate::{events, matching, own_details};
 
 fn writers(book: &BookListing) -> Result<Vec<(String, String)>> {
     let mut seen = HashSet::new();
@@ -53,7 +53,7 @@ fn names_json(raw: &[String], limit: usize) -> String {
     serde_json::Value::from(names).to_string()
 }
 
-fn release_year(date: Option<&str>) -> Option<i64> {
+pub(crate) fn release_year(date: Option<&str>) -> Option<i64> {
     let head = utf16::take(date?, 4);
     let (negative, digits) = match head.strip_prefix(['+', '-']) {
         Some(rest) => (head.starts_with('-'), rest),
@@ -298,7 +298,8 @@ pub fn store_books(
     if !single {
         store_progress(db, &series, books, &chapters)?;
     }
-    sum_up(db, &series, books, &chapters, &by_chapter)
+    sum_up(db, &series, books, &chapters, &by_chapter)?;
+    own_details::books_synced(db, connection, &series.id)
 }
 
 fn distinct(items: impl Iterator<Item = String>) -> Vec<String> {

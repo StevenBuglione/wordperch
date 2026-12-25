@@ -29,6 +29,12 @@ impl About {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lifted {
+    Shown,
+    Edited(Option<About>),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Why {
@@ -185,7 +191,7 @@ pub trait Placing<D: Db> {
     fn refused(db: &D::Conn, copy: &str) -> Result<Refused, D::Failure>;
     fn placed(db: &D::Conn, copy: &str) -> Result<Option<Placed>, D::Failure>;
     fn place(db: &D::Conn, copy: Copy<'_>, fit: &Fit, ask: bool) -> Result<Placement, D::Failure>;
-    fn lift(db: &D::Conn, copy: Copy<'_>, forget: Option<About>) -> Result<(), D::Failure>;
+    fn lift(db: &D::Conn, copy: Copy<'_>, why: Lifted) -> Result<(), D::Failure>;
     fn leave(db: &D::Conn, copy: &str) -> Result<(), D::Failure>;
     fn chosen(
         db: &D::Conn,

@@ -35,6 +35,7 @@ use super::super::annotations::Borrowed;
 use super::super::book::{book_copy, closed};
 use super::super::browse::{ShelfBook, add_own_facts, book_authors, provider_json, shelf_book};
 use super::super::catalog::Reader;
+use super::super::own_cover::Place;
 use super::super::prepare;
 use super::names;
 use crate::Services;
@@ -183,6 +184,8 @@ pub(in crate::api) struct BookDetail {
     notes: Vec<CinemaNote>,
     pub(in crate::api) about: Option<About>,
     pub(in crate::api) series: Option<BookSeries>,
+    #[serde(skip)]
+    pub(super) place: Place,
 }
 
 pub(super) struct Facts {
@@ -305,6 +308,7 @@ struct Opened {
     can_read: bool,
     about: Option<About>,
     authors: Vec<Writer>,
+    place: Place,
 }
 
 async fn opened<S: Services>(
@@ -325,6 +329,7 @@ async fn opened<S: Services>(
     };
     let own = closed(api, reader, loan.as_ref(), Ok(own)).await?;
     Ok(Opened {
+        place: Place::of(&own, loan.is_some()),
         label: own.label(),
         can_read: own.upstream.can_download,
         about: facts
@@ -413,6 +418,7 @@ fn page<S: Services>(
     book.first_published = S::LibraryFirstPublished::first_published(tx, &[id])?.remove(id);
     let mut detail = load_book_detail::<S>(tx, p, book, opened.can_read)?;
     detail.about.clone_from(&opened.about);
+    detail.place = opened.place.clone();
     Ok(detail)
 }
 
@@ -510,21 +516,22 @@ fn load_book_detail<S: Services>(
     can_read: bool,
 ) -> wordperch_store::Result<BookDetail> {
     let own = S::LibraryNotes::for_book(db, principal, &book.id)?;
-    let Some(edition) = book.edition_id.clone() else {
-        let notes = own.iter().map(|n| note_card(n, &book.title)).collect();
-        return Ok(BookDetail {
-            book,
-            can_read,
-            sections: Vec::new(),
-            contents: Vec::new(),
-            enrichments: Vec::new(),
-            notes,
-            about: None,
-            series: None,
-        });
+    let mut detail = BookDetail {
+        can_read,
+        sections: Vec::new(),
+        contents: Vec::new(),
+        enrichments: Vec::new(),
+        notes: own.iter().map(|n| note_card(n, &book.title)).collect(),
+        about: None,
+        series: None,
+        place: Place::default(),
+        book,
     };
-    let sections = sections::<S>(db, principal, &book.id, &edition)?;
-    let enrichments = S::StudyEnrichments::read::<S::StudyReading>(db, principal, &edition, false)?
+    let Some(edition) = detail.book.edition_id.clone() else {
+        return Ok(detail);
+    };
+    detail.sections = sections::<S>(db, principal, &detail.book.id, &edition)?;
+    detail.enrichments = S::StudyEnrichments::read::<S::StudyReading>(db, principal, &edition, false)?
         .fields
         .into_iter()
         .map(|f| EnrichmentItem {
@@ -536,18 +543,10 @@ fn load_book_detail<S: Services>(
             quote_href: f.quote_href,
         })
         .collect();
-    let mut notes = study_notes::<S>(db, principal, &edition, &book.title)?;
-    notes.extend(own.iter().map(|n| note_card(n, &book.title)));
-    Ok(BookDetail {
-        book,
-        can_read,
-        sections,
-        contents: Vec::new(),
-        enrichments,
-        notes,
-        about: None,
-        series: None,
-    })
+    let mut notes = study_notes::<S>(db, principal, &edition, &detail.book.title)?;
+    notes.append(&mut detail.notes);
+    detail.notes = notes;
+    Ok(detail)
 }
 
 fn sections<S: Services>(

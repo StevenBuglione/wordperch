@@ -64,6 +64,10 @@ class CoverFaces {
     return face;
   }
 
+  void again(String id) {
+    if (_known[id] case final face?) unawaited(_read(id, face));
+  }
+
   Future<void> _read(String id, ValueNotifier<CoverFace?> face) async {
     final cover = await _session.cover(id);
     if (cover == null) {

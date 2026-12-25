@@ -72,6 +72,7 @@ wordperch-agents = { path = "../agents" }
 
 [dev-dependencies]
 base64 = "0.23"
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
 regex = "1"
 rusqlite.workspace = true
 sha2 = "0.11"

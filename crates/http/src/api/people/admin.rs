@@ -7,7 +7,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_content::picture::LARGEST_FILE;
-use wordperch_contract::types::{AuthorBiographyText, AuthorChoice, AuthorChoices};
+use wordperch_contract::types::{AuthorBiographyText, AuthorChoice, AuthorChoices, AuthorFound};
 use wordperch_core::utf16::utf16_len;
 use wordperch_library_api::catalog::query::resolve;
 use wordperch_library_api::people::{BIOGRAPHY_LENGTH, Choice, Field, People as _, Person};
@@ -17,7 +17,7 @@ use wordperch_store::{Error, now};
 use super::super::Api;
 use super::super::account::{Call, Stop, ok, sent_from_here};
 use super::super::support::error;
-use super::{Known, known};
+use super::{Known, known, source};
 use crate::Services;
 
 const LARGEST_TEXT: usize = 64 * 1024;
@@ -60,6 +60,7 @@ pub(in crate::api) fn route(method: &Method, local: &str) -> Option<Action> {
 struct Shown {
     id: String,
     choices: AuthorChoices,
+    found: AuthorFound,
     #[serde(flatten)]
     known: Known,
 }
@@ -142,7 +143,17 @@ fn shown<S: Services>(db: &Connection, connection: &str, id: String) -> wordperc
         portrait: choice(S::LibraryPeople::choice(db, person, Field::Portrait)?),
     };
     let known = known::<S>(db, connection, &id, ENGLISH)?;
-    Ok(Shown { id, choices, known })
+    let found = S::LibraryPeople::found(db, person, ENGLISH)?;
+    let found = AuthorFound {
+        biography: found.biography.map(|biography| source(biography.origin)),
+        portrait: found.portrait.map(|portrait| source(portrait.origin)),
+    };
+    Ok(Shown {
+        id,
+        choices,
+        found,
+        known,
+    })
 }
 
 async fn write<S: Services>(

@@ -151,6 +151,7 @@ void main() {
         'Keep on this device',
         'Mark as finished',
         'Privacy',
+        'Book details',
         'Report a book issue',
         'Start over',
       ];

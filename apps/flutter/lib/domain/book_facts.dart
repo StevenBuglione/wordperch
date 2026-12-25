@@ -1,6 +1,6 @@
 import 'arrival.dart' show volume;
 
-enum FactOrigin { file, person, library, source }
+enum FactOrigin { file, person, library, source, connection }
 
 class BookFact {
   const BookFact(
@@ -22,13 +22,16 @@ class BookFact {
 }
 
 class BookFacts {
-  const BookFacts(this.fields, {this.identifiers = const []});
+  const BookFacts(this.fields, {this.identifiers = const [], this.library});
+  final String? library;
   final List<BookFact> fields, identifiers;
 
   BookFact? of(String field) =>
       fields.where((fact) => fact.field == field).firstOrNull;
   List<BookFact> get changed => [
-    ...fields.where((fact) => fact.origin == FactOrigin.person),
+    ...fields.where(
+      (fact) => fact.origin == FactOrigin.person && fact.editable,
+    ),
   ];
   bool get editable => fields.any((fact) => fact.editable);
 }
