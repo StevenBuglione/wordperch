@@ -162,7 +162,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
     leaving = true;
     final gone = await desk.remove(context, item);
     leaving = false;
-    if (gone && mounted) Navigator.pop(context);
+    if (gone && mounted) Navigator.pop(context, true);
   }
 
   @override

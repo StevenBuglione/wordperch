@@ -125,10 +125,10 @@ class AddingDesk {
     return attempt(context, () => queue.remove(arrival.key));
   }
 
-  void details(BuildContext context, Arrival arrival) {
+  Future<bool> details(BuildContext context, Arrival arrival) async {
     final book = arrival.book;
-    if (book == null) return;
-    showBookDetails(
+    if (book == null) return false;
+    return showBookDetails(
       context,
       session,
       coverOf(book),
@@ -138,23 +138,23 @@ class AddingDesk {
   }
 }
 
-void showBookDetails(
+Future<bool> showBookDetails(
   BuildContext context,
   LibrarySession session,
   CoverRef book,
   FactDesk facts, {
   DetailsArrival? arrival,
-}) => unawaited(
-  showPage<void>(
-    context,
-    CollectionDock.browse(
+}) async =>
+    await showPage<bool>(
       context,
-      BookDetailsPage(session, book, facts, arrival: arrival),
-    ),
-    location: ReaderLocation([
-      'library',
-      'details',
-      book.id,
-    ], context.words.addingDetails),
-  ),
-);
+      CollectionDock.browse(
+        context,
+        BookDetailsPage(session, book, facts, arrival: arrival),
+      ),
+      location: ReaderLocation([
+        'library',
+        'details',
+        book.id,
+      ], context.words.addingDetails),
+    ) ??
+    false;

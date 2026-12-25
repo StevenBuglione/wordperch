@@ -39,10 +39,12 @@ Future<void> reviewJob(
           book.id != job.book) {
         return;
       }
-      final result = await showPanel<Object>(
+      final chosen = await showPanel<Object>(
         context,
         BookActions(session, book),
       );
+      if (!context.mounted) return;
+      final result = await followBookMenu(context, chosen);
       if (!context.mounted) return;
       if (result == BookMenuResult.finish) {
         await finishBook(context, session, book);

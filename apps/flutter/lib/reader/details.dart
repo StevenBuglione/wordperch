@@ -201,7 +201,7 @@ class _BookDetails extends State<BookDetails> {
   }
 
   Future<void> menu([BuildContext? trigger]) async {
-    final tv = trigger != null && displayOf(context).mobile
+    final chosen = trigger != null && displayOf(context).mobile
         ? await showGlassPopover<Object>(
             trigger,
             dismiss: context.words.commonClose,
@@ -221,6 +221,12 @@ class _BookDetails extends State<BookDetails> {
           );
     if (!mounted) return;
     setState(() => menuRevision++);
+    final tv = await followBookMenu(
+      context,
+      chosen,
+      trigger: trigger != null && trigger.mounted ? trigger : null,
+    );
+    if (!mounted) return;
     if (tv == BookMenuResult.returned) {
       widget.session.removeListener(refresh);
       Navigator.pop(context);
