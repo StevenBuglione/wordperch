@@ -556,7 +556,7 @@ void main() {
       await visit.tour.settle();
       await tester.tap(find.text('Book details'));
       await visit.tour.settle();
-      expect(find.byType(AddedDetailsPage), findsOneWidget);
+      expect(find.byType(BookDetailsPage), findsOneWidget);
       expect(find.bySemanticsLabel('Published, 2008, From the file'), findsOne);
       await tester.tap(
         find.bySemanticsLabel('Title, river gate, From the file'),

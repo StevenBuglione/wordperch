@@ -12,7 +12,7 @@ use wordperch_store::{Error, Result};
 pub use older::{bring_back, brought_back, older};
 
 pub const PAGE: usize = 50;
-const MOST: i64 = 50_000;
+const NEWEST_FIRST: &str = " ORDER BY n.created_at DESC, n.id LIMIT 50000";
 
 pub fn filter_checked(this: &Filter) -> Result<Filter> {
     let tag = this.tag.as_deref().map(|t| t.strip_prefix('#').unwrap_or(t));
@@ -106,8 +106,7 @@ pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::
         sql.push_str(" AND n.created_at<?");
         args.push(to.into());
     }
-    sql.push_str(" ORDER BY n.created_at DESC, n.id LIMIT ?");
-    args.push(MOST.into());
+    sql.push_str(NEWEST_FIRST);
     let rows = db
         .prepare_cached(&sql)?
         .query_map(params_from_iter(args), |r| {

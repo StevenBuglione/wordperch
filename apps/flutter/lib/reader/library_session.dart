@@ -386,6 +386,20 @@ class LibrarySession extends ChangeNotifier {
     }
   }
 
+  void showCover(String id, MemoryImage? image) {
+    if (_disposed) return;
+    final _ = _visibleCovers.remove(id);
+    _covers[id] = Future.value(image);
+    if (image != null) {
+      _visibleCovers[id] = ResizeImage(
+        image,
+        width: 480,
+        policy: ResizeImagePolicy.fit,
+      );
+    }
+    refresh();
+  }
+
   Future<MemoryImage?> cover(String id) {
     final found = _covers.remove(id);
     if (_covers.length >= (api.isDisplay ? 36 : 120)) {

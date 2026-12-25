@@ -215,6 +215,14 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
         &["person_detail", "person_portrait"],
     ),
     (
+        "the cover a person chose for a book; a private copy's goes with its owner, and every other one comes back with the backup",
+        &["own_cover"],
+    ),
+    (
+        "what a person changed about a book from a connected library and what the library said at the last sync; both come back with the backup, and the name of who changed it goes with the person",
+        &["found_detail", "own_detail"],
+    ),
+    (
         "what each outside source said about a writer and how it is getting on, asked again when it is missing, what an admin agreed to and the order they chose, which come back with the backup, and the languages an author was opened in, which name no reader",
         &[
             "person_record",

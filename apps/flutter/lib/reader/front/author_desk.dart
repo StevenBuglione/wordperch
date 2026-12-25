@@ -29,6 +29,18 @@ enum AuthorChange {
   removeBiography,
 }
 
+String foundPicture(ReaderStrings words, AdminAuthor? author) =>
+    switch (author?.found.portrait?.name_) {
+      final source? => words.libraryUsePictureFrom(source),
+      null => words.libraryUseFoundPicture,
+    };
+
+String foundBiography(ReaderStrings words, AdminAuthor? author) =>
+    switch (author?.found.biography?.name_) {
+      final source? => words.libraryUseBiographyFrom(source),
+      null => words.libraryUseFoundBiography,
+    };
+
 class AuthorChanges {
   const AuthorChanges(this.known, this.run);
   final AdminAuthor known;
@@ -47,7 +59,7 @@ class AuthorChanges {
     if (known.choices.portrait != AuthorChoicesPortrait.found)
       GlassMenuItem(
         AuthorChange.foundPicture,
-        words.libraryUseFoundPicture,
+        foundPicture(words, known),
         Icons.restore,
       ),
     null,
@@ -59,7 +71,7 @@ class AuthorChanges {
     if (known.choices.biography != AuthorChoicesBiography.found)
       GlassMenuItem(
         AuthorChange.foundBiography,
-        words.libraryUseFoundBiography,
+        foundBiography(words, known),
         Icons.restore,
       ),
     if (known.portrait != null || known.biography != null) null,
@@ -204,7 +216,7 @@ class _AuthorDeskState extends State<AuthorDesk> {
       case AuthorChange.choosePicture:
         await _choosePicture();
       case AuthorChange.foundPicture:
-        if (!await _sure(words.libraryUseFoundPicture, picture: true)) return;
+        if (!await _sure(foundPicture(words, _known), picture: true)) return;
         _took(await _calls.adminAuthorPortraitFound(id: _id));
         if (mounted && _known?.portrait == null) {
           toast(context, words.libraryNoPictureFound);
@@ -215,7 +227,7 @@ class _AuthorDeskState extends State<AuthorDesk> {
       case AuthorChange.writeBiography:
         await _write();
       case AuthorChange.foundBiography:
-        if (!await _sure(words.libraryUseFoundBiography)) return;
+        if (!await _sure(foundBiography(words, _known))) return;
         _took(await _calls.adminAuthorBiographyFound(id: _id));
         if (mounted && _known?.biography == null) {
           toast(context, words.libraryNoBiographyFound);

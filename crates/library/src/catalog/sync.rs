@@ -12,6 +12,7 @@ use wordperch_store::{Error, Result};
 
 use super::text::{self, FORMAT};
 use crate::matching;
+pub(crate) use books::release_year;
 pub use books::store_books;
 pub use wordperch_library_api::catalog::sync::{Finish, SyncState};
 
@@ -170,6 +171,7 @@ pub fn store_listed(
         ])?;
         ids.push(id);
     }
+    crate::own_details::series_listed(db, connection, &ids)?;
     let mut progress = db.prepare_cached(
         "INSERT INTO catalog_progress(principal_id, connection_id, upstream_series, upstream_chapter, pages_read, last_read_at)
          VALUES(?,?,?,'0',?,?)

@@ -47,7 +47,7 @@ pub fn of(db: &Connection, connection: &str, work: &str) -> rusqlite::Result<Opt
 }
 
 pub fn all(db: &Connection, connection: &str) -> rusqlite::Result<Vec<Copy>> {
-    db.prepare(&format!("SELECT {COLUMNS} FROM library_copy WHERE connection_id=?"))?
+    db.prepare_cached(&format!("SELECT {COLUMNS} FROM library_copy WHERE connection_id=?"))?
         .query_map([connection], |r| {
             Ok(Copy {
                 id: r.get(0)?,

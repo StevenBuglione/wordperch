@@ -159,6 +159,7 @@ pub enum AddedBookDetailSourceKind {
     Person,
     Library,
     Source,
+    Connection,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -199,7 +200,19 @@ pub struct AddedBookDetail {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AddedBookDetailsLibrary {
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AddedBookDetails {
+    #[wire(
+        optional,
+        description = "The connected library the book comes from, by its name on the Libraries page. Absent for an added book."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<AddedBookDetailsLibrary>,
     pub identifiers: Vec<AddedBookIdentifier>,
     pub fields: Vec<AddedBookDetail>,
 }
@@ -226,6 +239,7 @@ pub(in crate::types) fn include(registry: &mut Registry) {
     registry.include::<AddedBooks>();
     registry.include::<AddedBookDetail>();
     registry.include::<AddedBookDetailInput>();
+    registry.include::<AddedBookDetailsLibrary>();
     registry.include::<AddedBookDetailSource>();
     registry.include::<AddedBookDetailSourceKind>();
     registry.include::<AddedBookDetails>();

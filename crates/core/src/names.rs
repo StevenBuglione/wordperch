@@ -1,8 +1,10 @@
 mod fold;
 mod people;
+mod shown;
 
 pub use fold::{fold, plain, spaced};
 pub use people::{People, people};
+pub use shown::{Shown, shown};
 
 const PARTICLES: [&str; 22] = [
     "af", "da", "das", "de", "del", "della", "den", "der", "di", "dos", "du", "el", "ibn", "la", "le", "ten", "ter",

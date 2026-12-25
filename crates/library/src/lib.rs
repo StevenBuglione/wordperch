@@ -17,6 +17,8 @@ pub mod members;
 pub mod notebook;
 pub mod notes;
 pub mod offline;
+mod own_covers;
+mod own_details;
 pub mod people;
 mod reading;
 pub mod shelves;

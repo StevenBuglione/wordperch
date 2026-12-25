@@ -7108,29 +7108,6 @@
         }
       }
     },
-    "/api/v2/books/{id}/cover": {
-      "get": {
-        "operationId": "bookCover",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
-        "responses": {
-          "200": {
-            "description": "Authorized book cover",
-            "content": {
-              "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
-              "image/png": {"schema": {"type": "string", "format": "binary"}},
-              "image/webp": {"schema": {"type": "string", "format": "binary"}},
-              "image/gif": {"schema": {"type": "string", "format": "binary"}}
-            }
-          },
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        },
-        "x-wordperch-display": "getDisplayCoversId"
-      }
-    },
     "/api/v2/books/{id}/prepare": {
       "post": {
         "operationId": "prepareBook",
@@ -7278,6 +7255,168 @@
           "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/cover": {
+      "get": {
+        "operationId": "bookCover",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {
+            "name": "of",
+            "in": "query",
+            "description": "`found` asks for the cover beneath a chosen one.",
+            "schema": {"type": "string", "enum": ["found"]}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized book cover",
+            "content": {
+              "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+              "image/png": {"schema": {"type": "string", "format": "binary"}},
+              "image/webp": {"schema": {"type": "string", "format": "binary"}},
+              "image/gif": {"schema": {"type": "string", "format": "binary"}}
+            }
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "getDisplayCoversId"
+      }
+    },
+    "/api/v2/books/{id}/own-cover": {
+      "put": {
+        "operationId": "chooseOwnCover",
+        "summary": "Shows a person's own picture as the book's cover. At most 10 MB.",
+        "description": "For a private book only its owner sees it. For any other book everyone does, and it needs the permission to edit details. The library's own cover is never changed.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The book's own cover as this reader sees it now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookOwnCover"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "takeBackOwnCover",
+        "summary": "Takes the chosen picture or the drawn cover away, so that the library's own cover shows again.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The book's own cover as this reader sees it now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookOwnCover"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/drawn-cover": {
+      "put": {
+        "operationId": "chooseDrawnCover",
+        "summary": "Shows the cover the app draws instead of the book's picture.",
+        "description": "Takes the place of a chosen picture, and that picture is deleted. A book that has no cover beneath it only loses the chosen picture. Taking the own cover back undoes it.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The book's own cover as this reader sees it now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookOwnCover"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/details": {
+      "get": {
+        "operationId": "bookDetails",
+        "description": "What is known about any book, and which source each detail came from. A borrowed book can be read about but not changed.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The details and where each came from",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookDetails"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/details/{field}": {
+      "put": {
+        "operationId": "editBookDetail",
+        "description": "Changes one detail. It stays on top of every source and of the connected library's next sync, and is never sent to that library. For a private book only its owner may do this. For any other book it needs the permission to edit details.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "description": "title, authors, series, number, description, date, language or publisher.",
+            "schema": {"type": "string"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookDetailInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The details",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookDetails"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "restoreBookDetail",
+        "description": "Takes a change back, so that the best other source, or what the connected library says now, shows again.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "field",
+            "in": "path",
+            "required": true,
+            "description": "title, authors, series, number, description, date, language or publisher.",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The details",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AddedBookDetails"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -12534,15 +12673,25 @@
           "id": {"type": "string", "description": "The plugin that found it. Only with the kind source."}
         }
       },
-      "AddedBookDetailSourceKind": {"type": "string", "enum": ["file", "person", "library", "source"]},
+      "AddedBookDetailSourceKind": {"type": "string", "enum": ["file", "person", "library", "source", "connection"]},
       "AddedBookDetails": {
         "type": "object",
         "additionalProperties": false,
         "required": ["identifiers", "fields"],
         "properties": {
+          "library": {
+            "$ref": "#/components/schemas/AddedBookDetailsLibrary",
+            "description": "The connected library the book comes from, by its name on the Libraries page. Absent for an added book."
+          },
           "identifiers": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBookIdentifier"}},
           "fields": {"type": "array", "items": {"$ref": "#/components/schemas/AddedBookDetail"}}
         }
+      },
+      "AddedBookDetailsLibrary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {"name": {"type": "string"}}
       },
       "AddedBookFitted": {
         "type": "object",
@@ -12797,10 +12946,14 @@
       "AdminApprovalStatus": {"type": "string", "enum": ["waiting", "approved", "refused"]},
       "AdminAuthor": {
         "type": "object",
-        "required": ["id", "choices"],
+        "required": ["id", "choices", "found"],
         "properties": {
           "id": {"type": "string"},
           "choices": {"$ref": "#/components/schemas/AuthorChoices"},
+          "found": {
+            "$ref": "#/components/schemas/AuthorFound",
+            "description": "What the library and the sources have, also while an admin shows something else or nothing."
+          },
           "biography": {
             "$ref": "#/components/schemas/AuthorBiography",
             "description": "What readers see now. Left out when there is none."
@@ -14683,6 +14836,19 @@
           "facts": {"type": "array", "items": {"$ref": "#/components/schemas/AuthorFact"}}
         }
       },
+      "AuthorFound": {
+        "type": "object",
+        "properties": {
+          "biography": {
+            "$ref": "#/components/schemas/AuthorSource",
+            "description": "Where the best biography that was found comes from. Left out when there is none."
+          },
+          "portrait": {
+            "$ref": "#/components/schemas/AuthorSource",
+            "description": "Where the best portrait that was found comes from. Left out when there is none."
+          }
+        }
+      },
       "AuthorPortrait": {
         "type": "object",
         "required": ["version", "width", "height", "source"],
@@ -15130,6 +15296,10 @@
           "shared": {
             "type": "boolean",
             "description": "Someone added this book and shared it, so an admin can remove it from the library. Only an admin is told."
+          },
+          "ownCover": {
+            "$ref": "#/components/schemas/BookOwnCover",
+            "description": "The cover someone chose for the book, and what is beneath it. Absent on a display."
           }
         }
       },
@@ -15145,6 +15315,18 @@
           "quoteHref": {"type": "string"}
         }
       },
+      "BookFoundCover": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": {"$ref": "#/components/schemas/BookFoundCoverKind"},
+          "name": {
+            "type": "string",
+            "description": "What the library is called here. Only for a cover from a connected library."
+          }
+        }
+      },
+      "BookFoundCoverKind": {"type": "string", "enum": ["file", "library", "source", "none"]},
       "BookHistory": {
         "type": "object",
         "required": ["bookId", "title"],
@@ -15269,6 +15451,32 @@
         }
       },
       "BookMusicSet": {"type": "string", "enum": ["music", "none", "nothing"]},
+      "BookOwnCover": {
+        "type": "object",
+        "required": ["editable", "found"],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Names the chosen picture and changes with it, so that a kept one can be fetched again. Absent while the library's own or a drawn cover shows."
+          },
+          "drawn": {
+            "type": "boolean",
+            "description": "Someone chose the cover the app draws, although there is a picture. Left out otherwise."
+          },
+          "you": {
+            "type": "boolean",
+            "description": "This reader chose the picture or the drawn cover. Left out for anyone else's."
+          },
+          "editable": {
+            "type": "boolean",
+            "description": "This reader may choose another cover, or take the chosen one back."
+          },
+          "found": {
+            "$ref": "#/components/schemas/BookFoundCover",
+            "description": "The cover the book has without the chosen one."
+          }
+        }
+      },
       "BookPrivacy": {
         "type": "object",
         "required": ["revision", "private"],

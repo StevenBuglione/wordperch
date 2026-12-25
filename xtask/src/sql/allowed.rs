@@ -348,6 +348,13 @@ pub(crate) const BUILT: &[Allowed] = &[
     ),
 ];
 
+pub(crate) const REPLANNED: &[Allowed] = &[allow(
+    "crates/library/src/copies.rs",
+    "unclaimed",
+    "one statement for each table that names a work, asked only when a copy moves: keeping them would push out the ones \
+     requests use",
+)];
+
 pub(crate) const UNPREPARED: &[Allowed] = &[
     piece(
         "crates/library/src/catalog/query/groups.rs",

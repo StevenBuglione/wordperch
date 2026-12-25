@@ -51,7 +51,7 @@ fn source(source: &Source, asking: &str) -> t::AddedBookDetailSource {
     t::AddedBookDetailSource { kind, you, id }
 }
 
-const EDITABLE: [&str; 8] = [
+pub(super) const EDITABLE: [&str; 8] = [
     "title",
     "authors",
     "series",
@@ -62,8 +62,9 @@ const EDITABLE: [&str; 8] = [
     "publisher",
 ];
 
-fn wire(details: Details, editable: bool, asking: &str) -> t::AddedBookDetails {
+pub(super) fn wire(details: Details, editable: bool, asking: &str) -> t::AddedBookDetails {
     t::AddedBookDetails {
+        library: None,
         identifiers: details
             .identifiers
             .into_iter()
@@ -129,7 +130,7 @@ async fn change<S: Services>(
             None => S::Adding::take_back(db, &own.entry, &field, now)?,
         }
         if fitting::decides(&field) {
-            fitting::lift::<S>(db, &own.entry, own.audience, fitting::settled_by(&field), now)?;
+            fitting::lift::<S>(db, &own.entry, own.audience, fitting::edited(&field), now)?;
         }
         Ok(())
     })

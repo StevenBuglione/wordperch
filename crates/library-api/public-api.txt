@@ -178,6 +178,7 @@ first_published::trait FirstPublished< D : Db >::fn keep_first_published (db : &
 first_published::trait FirstPublished< D : Db >::fn series_published (view : & View , db : & D :: Conn) -> Result < HashMap < String , (i32 , i32) > , D :: Error >
 fitting::# [derive (Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord , Hash , Serialize , Deserialize)] # [serde (rename_all = "snake_case")] pub enum About { Book , Series , Author , }
 fitting::# [derive (Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord , Hash , Serialize , Deserialize)] # [serde (rename_all = "snake_case")] pub enum Why { Identifier , Name , Author , Number , }
+fitting::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Lifted { Shown , Edited (Option < About >) , }
 fitting::# [derive (Debug , Clone , Copy)] pub struct Copy < 'a > { pub id : & 'a str , pub main_library : & 'a str , pub private : bool , pub now : i64 , }
 fitting::# [derive (Debug , Clone , PartialEq , Default , Serialize , Deserialize)] # [serde (default)] pub struct Placement { pub edition : Option < Candidate > , pub series : Option < Joined > , pub authors : Vec < Renamed > , pub by_person : Vec < About > , }
 fitting::# [derive (Debug , Clone , PartialEq , Default , Serialize , Deserialize)] pub struct Candidate { pub id : String , pub name : String , pub authors : Vec < String > , pub books : usize , pub number : Option < f64 > , pub score : u32 , pub why : Vec < Why > , # [serde (default , skip_serializing_if = "Option::is_none")] pub cover : Option < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub library : Option < String > , }
@@ -207,7 +208,7 @@ fitting::trait Placing< D : Db >::fn chosen (db : & D :: Conn , view : & View , 
 fitting::trait Placing< D : Db >::fn credit (db : & D :: Conn , view : & View , copy : Copy < '_ > , writers : & [(String , String)]) -> Result < () , D :: Failure >
 fitting::trait Placing< D : Db >::fn held (db : & D :: Conn , view : & View , main_library : & str , series : & str) -> Result < Numbers , D :: Failure >
 fitting::trait Placing< D : Db >::fn leave (db : & D :: Conn , copy : & str) -> Result < () , D :: Failure >
-fitting::trait Placing< D : Db >::fn lift (db : & D :: Conn , copy : Copy < '_ > , forget : Option < About >) -> Result < () , D :: Failure >
+fitting::trait Placing< D : Db >::fn lift (db : & D :: Conn , copy : Copy < '_ > , why : Lifted) -> Result < () , D :: Failure >
 fitting::trait Placing< D : Db >::fn place (db : & D :: Conn , copy : Copy < '_ > , fit : & Fit , ask : bool) -> Result < Placement , D :: Failure >
 fitting::trait Placing< D : Db >::fn placed (db : & D :: Conn , copy : & str) -> Result < Option < Placed > , D :: Failure >
 fitting::trait Placing< D : Db >::fn refused (db : & D :: Conn , copy : & str) -> Result < Refused , D :: Failure >
@@ -436,6 +437,32 @@ offline::trait Offline< D : Db >::fn reconcile (db : & D :: Conn , originals : &
 offline::trait Offline< D : Db >::fn revoke (db : & D :: Conn , principal : & str , work : & str) -> Result < () , D :: Error >
 offline::trait Offline< D : Db >::fn title (db : & D :: Conn , principal : & str , work : & str , now : i64) -> Result < Option < String > , D :: Error >
 offline::trait Offline< D : Db >::fn used (db : & D :: Conn) -> Result < i64 , D :: Error >
+own_covers::# [derive (Debug , Clone , Copy)] pub struct Picture < 'a > { pub version : & 'a str , pub bytes : & 'a [u8] , }
+own_covers::# [derive (Debug , Clone , Copy)] pub struct Seen < 'a > { pub principal : & 'a str , pub book : & 'a str , pub copy : & 'a str , }
+own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Beneath { pub added : bool , pub bare : bool , pub library : String , }
+own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct OwnCover { pub copy : String , pub version : Option < String > , pub private : bool , pub by : Option < String > , }
+own_covers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Target { pub copy : String , pub private : bool , }
+own_covers::trait OwnCovers< D : Db >
+own_covers::trait OwnCovers< D : Db >::fn beneath (db : & D :: Conn , copy : & str) -> Result < Option < Beneath > , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn choose (db : & D :: Conn , target : & Target , picture : Option < Picture < '_ > > , by : & str , now : i64) -> Result < () , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn forget (db : & D :: Conn , principal : & str) -> Result < () , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn picture (db : & D :: Conn , copy : & str) -> Result < Option < Vec < u8 > > , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn removed (db : & D :: Conn , entry : & str) -> Result < () , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn shown (db : & D :: Conn , seen : Seen < '_ >) -> Result < Option < OwnCover > , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn take_back (db : & D :: Conn , target : & Target) -> Result < () , D :: Error >
+own_covers::trait OwnCovers< D : Db >::fn target (db : & D :: Conn , seen : Seen < '_ >) -> Result < Target , D :: Error >
+own_details::# [derive (Debug , Clone , Copy)] pub struct Edit < 'a > { pub copy : & 'a str , pub field : & 'a str , pub value : & 'a Value , pub by : & 'a str , pub now : i64 , }
+own_details::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Source { Connection , Person (Option < String >) , }
+own_details::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Place { pub copy : String , pub entry : Option < String > , pub private : bool , }
+own_details::# [derive (Debug , Clone , PartialEq)] pub struct Details { pub library : String , pub isbn : Option < String > , pub fields : Vec < Field > , }
+own_details::# [derive (Debug , Clone , PartialEq)] pub struct Field { pub field : String , pub value : Value , pub source : Source , pub editable : bool , }
+own_details::const EDITABLE: [& str ; 5]
+own_details::trait OwnDetails< D : Db >
+own_details::trait OwnDetails< D : Db >::fn copies (db : & D :: Conn , seen : Seen < '_ >) -> Result < Vec < Place > , D :: Error >
+own_details::trait OwnDetails< D : Db >::fn details (db : & D :: Conn , copy : & str) -> Result < Details , D :: Failure >
+own_details::trait OwnDetails< D : Db >::fn edit (db : & D :: Conn , edit : Edit < '_ >) -> Result < () , D :: Failure >
+own_details::trait OwnDetails< D : Db >::fn forget (db : & D :: Conn , principal : & str) -> Result < () , D :: Error >
+own_details::trait OwnDetails< D : Db >::fn take_back (db : & D :: Conn , copy : & str , field : & str) -> Result < () , D :: Failure >
 people::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Choice { Found , Own , Nothing , }
 people::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Field { Biography , Portrait , Years , }
 people::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Kind { Admin , Library , Source , }
@@ -464,6 +491,7 @@ people::trait People< D : Db >::fn choose_biography (db : & D :: Conn , person :
 people::trait People< D : Db >::fn choose_portrait (db : & D :: Conn , person : Person < '_ > , picture : & Picture , now : i64) -> Result < () , D :: Error >
 people::trait People< D : Db >::fn details (db : & D :: Conn , person : Person < '_ > , language : & str) -> Result < Details , D :: Error >
 people::trait People< D : Db >::fn forget_source_portrait (db : & D :: Conn , person : Person < '_ > , source : & str) -> Result < () , D :: Error >
+people::trait People< D : Db >::fn found (db : & D :: Conn , person : Person < '_ > , language : & str) -> Result < Details , D :: Error >
 people::trait People< D : Db >::fn keep_library_portrait (db : & D :: Conn , person : Person < '_ > , picture : Option < & Picture > , now : i64 ,) -> Result < () , D :: Error >
 people::trait People< D : Db >::fn keep_source_portrait (db : & D :: Conn , person : Person < '_ > , source : & str , credit : & SourceCredit , picture : & Picture , now : i64 ,) -> Result < () , D :: Error >
 people::trait People< D : Db >::fn library_portrait_checked (db : & D :: Conn , person : Person < '_ > , now : i64) -> Result < () , D :: Error >

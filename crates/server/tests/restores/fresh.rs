@@ -238,6 +238,54 @@ fn a_backup_with_the_plugins_works_on_a_fresh_server() {
     fresh.copies_again();
 }
 
+impl Lived {
+    fn asks(&self, method: &str, path: &str, body: &Value) -> Value {
+        let reply = self.reads(method, path, body);
+        assert_eq!(reply.status, 200, "{method} {path}: {}", reply.body);
+        reply.body
+    }
+
+    fn title(&self, book: &str) -> Value {
+        self.asks("GET", &format!("books/{book}/detail"), &Value::Null)["book"]["title"].clone()
+    }
+
+    fn syncs_again(&self) {
+        self.server.sql(
+            "UPDATE catalog_sync SET started_at=1,finished_at=1; UPDATE catalog_series SET changed_at='2020-01-01'",
+        );
+        self.server.until("the library is read again", || {
+            self.books();
+            self.server
+                .list("SELECT CAST(count(*) AS TEXT) FROM catalog_sync WHERE finished_at IS NULL OR finished_at=1")
+                == ["0"]
+        });
+    }
+}
+
+#[test]
+fn what_was_changed_about_a_library_book_comes_back_and_can_still_be_taken_back() {
+    const OURS: &str = "A title of our own";
+    let lived = Lived::at_home(Server::begun(plugin::BUILT.into(), |_| {}));
+    lived.server.until("the books are listed", || lived.books().len() > 2);
+    let book = lived.books()[0].clone();
+    let theirs = lived.title(&book);
+    let details = format!("books/{book}/details");
+    let changed = lived.asks("PUT", &format!("{details}/title"), &json!({ "value": OURS }));
+    let cover = lived.asks("PUT", &format!("books/{book}/drawn-cover"), &Value::Null);
+    assert_eq!(cover["drawn"], true, "{cover}");
+
+    let fresh = lived.stopped().by_command(plugin::BUILT.into());
+    fresh.works();
+    let lived = &fresh.lived;
+    assert_eq!(lived.asks("GET", &details, &Value::Null), changed);
+    let shown = lived.asks("GET", &format!("books/{book}/detail"), &Value::Null);
+    assert_eq!((&shown["book"]["title"], &shown["ownCover"]), (&json!(OURS), &cover));
+    lived.syncs_again();
+    assert_eq!(lived.title(&book), OURS, "it wins over the next sync");
+    lived.asks("DELETE", &format!("{details}/title"), &Value::Null);
+    assert_eq!(lived.title(&book), theirs);
+}
+
 #[test]
 fn a_copy_in_storage_works_on_an_empty_server_that_first_adds_the_storage_plugin() {
     let old = Lived::at_home(Server::begun(plugin::BUILT.into(), |_| {})).stopped();

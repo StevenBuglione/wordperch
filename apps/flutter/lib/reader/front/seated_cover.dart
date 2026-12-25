@@ -81,6 +81,31 @@ class SeatedCover extends StatelessWidget {
   );
 }
 
+class SeatedPicture extends StatelessWidget {
+  const SeatedPicture(
+    this.picture,
+    this.shape,
+    this.height, {
+    this.widest,
+    super.key,
+  });
+  final ImageProvider picture;
+  final double shape, height;
+  final double? widest;
+
+  @override
+  Widget build(BuildContext context) => _Seat(
+    SeatedCover.measure(CoverFace(shape: shape), height, widest),
+    height,
+    child: Image(
+      image: picture,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      excludeFromSemantics: true,
+    ),
+  );
+}
+
 class _Seat extends StatelessWidget {
   const _Seat(this.size, this.height, {required this.child, this.ground});
   final Color? ground;

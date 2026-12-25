@@ -637,17 +637,19 @@
     <string name="library_reconnect_note_tv">Update your library connection on your phone, then try again.</string>
     <string name="library_your_libraries">Your libraries</string>
     <string name="library_choose_picture">Choose a picture</string>
-    <string name="library_use_found_picture">Use the picture we found</string>
+    <string name="library_use_found_picture">Use the found picture</string>
+    <string name="library_use_picture_from">Use the picture from %1$s</string>
     <string name="library_remove_picture">Remove picture</string>
     <string name="library_edit_biography">Edit biography</string>
     <string name="library_write_biography">Write a biography</string>
-    <string name="library_use_found_biography">Use the biography we found</string>
+    <string name="library_use_found_biography">Use the found biography</string>
+    <string name="library_use_biography_from">Use the biography from %1$s</string>
     <string name="library_remove_biography">Remove biography</string>
     <string name="library_change_author">Change picture or biography</string>
     <string name="library_biography_hint">A few plain sentences about this author</string>
     <string name="library_picture_refused">That picture can’t be used. Choose another one.</string>
     <string name="library_own_picture_goes">Your picture will be deleted.</string>
     <string name="library_own_biography_goes">Your text will be deleted.</string>
-    <string name="library_no_picture_found">We found no picture of this author.</string>
-    <string name="library_no_biography_found">We found no biography of this author.</string>
+    <string name="library_no_picture_found">No picture of this author was found.</string>
+    <string name="library_no_biography_found">No biography of this author was found.</string>
 </resources>
