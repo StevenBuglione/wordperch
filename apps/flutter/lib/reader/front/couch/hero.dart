@@ -267,6 +267,7 @@ class TitleFit {
     double? wider,
     List<double> once = const [124, 112, 100, 88],
     List<double> twice = const [84, 72, 62],
+    List<double> thrice = const [54, 46],
   }) {
     double tall(double size, String words, double room) => ruler.height(
       words,
@@ -289,7 +290,13 @@ class TitleFit {
         return TitleFit._(size, 2, tall(size, title, full));
       }
     }
-    return TitleFit._(twice.last, 2, tall(twice.last, 'A', full) * 2);
+    for (final size in thrice) {
+      final three = tall(size, 'A', full) * 3;
+      if (tall(size, title, full) <= three * 1.1) {
+        return TitleFit._(size, 3, tall(size, title, full));
+      }
+    }
+    return TitleFit._(thrice.last, 3, tall(thrice.last, 'A', full) * 3);
   }
   final double size, height;
   final int lines;
