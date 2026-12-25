@@ -10,10 +10,6 @@ const adminSources = [
   'lib/reader/owner_page.dart',
 ];
 const withoutScreen = {
-  'adminTidy': _tidying,
-  'adminTidyJoin': _tidying,
-  'adminTidyKeepApart': _tidying,
-  'adminTidyUndo': _tidying,
   'adminPasskeyChallenge': _passkey,
   'openAdminWithPasskey': _passkey,
   'adminIntelligence': _oldBuilds,
@@ -25,7 +21,6 @@ const withoutScreen = {
   'putAdminCuratorGrantsId': _curators,
   'adminSourcesOrder': _outsideSources,
 };
-const _tidying = 'the page for joining double names is being built (#374)';
 const _outsideSources = 'choosing their order has no page yet (#372)';
 const _passkey =
     'no app asks for it: phones open Your server with Face ID or a fingerprint, browsers with the password';

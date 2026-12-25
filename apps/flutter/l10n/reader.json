@@ -7552,8 +7552,8 @@
     "es": "%1$s no puede hacer eso ahora."
   },
   "remoteHomeTitle": {
-    "en": "On Home",
-    "es": "En Inicio"
+    "en": "No book open",
+    "es": "Ningún libro abierto"
   },
   "remoteHomeNote": {
     "en": "Choose a book to read on the TV, or hold any book in your library.",
@@ -7936,8 +7936,8 @@
     "es": "Por libro"
   },
   "couchNoChats": {
-    "en": "No chats yet. Ask about a book on your phone, and the chat shows up here.",
-    "es": "Aún no hay chats. Pregunta por un libro en tu teléfono y el chat aparecerá aquí."
+    "en": "No chats yet. Your questions and their answers will be here.",
+    "es": "Aún no hay chats. Tus preguntas y sus respuestas estarán aquí."
   },
   "couchAboutAnHour": {
     "en": "About 1 hour",
@@ -8366,5 +8366,57 @@
   "couchContinue": {
     "en": "Continue",
     "es": "Continuar"
+  },
+  "couchWriteOnPhone": {
+    "en": "Write on your phone",
+    "es": "Escribir en el teléfono"
+  },
+  "couchPhoneNear": {
+    "en": "Talk or type on your phone",
+    "es": "Habla o escribe en tu teléfono"
+  },
+  "couchPhoneNearHow": {
+    "en": "Tap “Talk or type here” in WordPerch on your phone. The answer shows here.",
+    "es": "Toca «Habla o escribe aquí» en WordPerch en tu teléfono. La respuesta aparece aquí."
+  },
+  "couchPhoneReady": {
+    "en": "Your phone is ready",
+    "es": "Tu teléfono está listo"
+  },
+  "couchPhoneReadyHow": {
+    "en": "Talk or type there. The answer shows here.",
+    "es": "Habla o escribe ahí. La respuesta aparece aquí."
+  },
+  "tvTurnNext": {
+    "en": "Next chapter in %1$d",
+    "es": "Siguiente capítulo en %1$d"
+  },
+  "tvListenGettingReady": {
+    "en": "Getting the voice ready…",
+    "es": "Preparando la voz…"
+  },
+  "tvListenPlaying": {
+    "en": "Reading aloud",
+    "es": "Leyendo en voz alta"
+  },
+  "couchMusicVolume": {
+    "en": "Music volume",
+    "es": "Volumen de la música"
+  },
+  "couchPause": {
+    "en": "Pause",
+    "es": "Pausar"
+  },
+  "couchConnectToAsk": {
+    "en": "To ask about your books here, connect an AI account on your phone.",
+    "es": "Para preguntar por tus libros aquí, conecta una cuenta de IA en tu teléfono."
+  },
+  "couchMarkedOne": {
+    "en": "1 highlight",
+    "es": "1 subrayado"
+  },
+  "couchMarkedMany": {
+    "en": "%1$d highlights",
+    "es": "%1$d subrayados"
   }
 }

@@ -188,6 +188,11 @@ Arrival arrivalOf(AddedBook item) => Arrival(
       AddedBookIdentity.unknown => BookIdentity.unknown,
     }, filling: lookup.filling),
   },
+  closed: switch (item.notLookedUp) {
+    null => null,
+    AddedBookNotLookedUp.keptFromAi => LookupClosed.keptFromAi,
+    AddedBookNotLookedUp.unavailable => LookupClosed.unsaid,
+  },
 );
 
 BookChoice _choice(AddedBookCandidate one) => BookChoice(

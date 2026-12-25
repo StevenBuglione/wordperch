@@ -1,4 +1,4 @@
-use super::fitting::{AddedBookFitted, AddedBookLookup, AddedBookQuestion};
+use super::fitting::{AddedBookFitted, AddedBookLookup, AddedBookNotLookedUp, AddedBookQuestion};
 use crate::wire::{Registry, Wire};
 use serde::{Deserialize, Serialize};
 
@@ -112,6 +112,12 @@ pub struct AddedBook {
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lookup: Option<AddedBookLookup>,
+    #[wire(
+        optional,
+        description = "Why no source may be asked about this book. Only while an outside source for books is on. Then neither looking up again nor a search finds anything."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_looked_up: Option<AddedBookNotLookedUp>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

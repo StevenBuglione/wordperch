@@ -103,6 +103,13 @@ class ResumeStrip extends ShelfPlayer {
       color: GlassSurface.quiet(context, Tones.of(context).coverCaption),
       phone: PhoneText.note,
     );
+    final plays = on != null && on.mode != 'pages' && on.can('back');
+    final roomy = MediaQuery.textScalerOf(context).scale(1) < 1.35;
+    Widget onTv(double size) => WpGlyph(
+      Icons.tv,
+      size: size,
+      color: GlassSurface.quiet(context, Tones.of(context).coverCaption),
+    );
     void launch([Rect? release]) {
       if (on != null) return tv!.open();
       final render = context.findRenderObject();
@@ -163,21 +170,13 @@ class ResumeStrip extends ShelfPlayer {
                                 tracking: -.32,
                               ),
                             ),
-                            if (MediaQuery.textScalerOf(context).scale(1) <
-                                1.35)
+                            if (roomy)
                               Flexible(
                                 child: on != null
                                     ? Row(
                                         spacing: 5,
                                         children: [
-                                          WpGlyph(
-                                            Icons.tv,
-                                            size: 13,
-                                            color: GlassSurface.quiet(
-                                              context,
-                                              Tones.of(context).coverCaption,
-                                            ),
-                                          ),
+                                          onTv(13),
                                           Flexible(child: quiet(description)),
                                         ],
                                       )
@@ -197,9 +196,8 @@ class ResumeStrip extends ShelfPlayer {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (tv == null &&
-                              collapse < 1 &&
-                              MediaQuery.textScalerOf(context).scale(1) < 1.35)
+                          if (plays && !roomy) onTv(20),
+                          if (tv == null && collapse < 1 && roomy)
                             ClipRect(
                               child: Align(
                                 alignment: AlignmentDirectional.centerEnd,
@@ -241,7 +239,7 @@ class ResumeStrip extends ShelfPlayer {
                 held: choices,
               ),
             ),
-            if (on != null && on.mode != 'pages' && on.can('back'))
+            if (on != null && plays)
               PhoneTransport(
                 on.playing ? w.readerPlaybackPause : w.settingsPlay,
                 on.playing ? TransportMark.pause : TransportMark.play,

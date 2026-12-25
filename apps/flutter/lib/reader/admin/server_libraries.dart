@@ -22,6 +22,7 @@ import 'library_page.dart';
 import 'library_words.dart';
 import 'matches.dart';
 import 'place.dart';
+import 'tidy_up.dart';
 import 'waiting_files.dart';
 
 class ServerLibraries extends StatelessWidget {
@@ -95,6 +96,7 @@ class _Shelves extends StatelessWidget {
         LibraryOrder(page, libraries, (library) => _openOne(context, library)),
       _adding(context),
       ..._files(context),
+      TidyUpRow(api),
       AuthorSourcesRow(api),
       LendingSwitch(api),
       if (connected) _moving(context),

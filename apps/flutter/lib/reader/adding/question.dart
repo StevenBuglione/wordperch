@@ -60,7 +60,10 @@ class _QuestionBodyState extends State<QuestionBody> {
   }
 
   void _none() {
-    if (widget.question.about == QuestionAbout.series) {
+    final closed =
+        widget.question.about == QuestionAbout.record &&
+        widget.arrival.closed != null;
+    if (closed || widget.question.about == QuestionAbout.series) {
       return unawaited(_answer());
     }
     WayToTop.of(context)?.go();

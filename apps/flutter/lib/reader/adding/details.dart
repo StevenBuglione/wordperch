@@ -84,7 +84,10 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
   void initState() {
     super.initState();
     before = item;
-    widget.arrival?.desk.queue.addListener(_heard);
+    if (widget.arrival?.desk.queue case final queue?) {
+      queue.addListener(_heard);
+      unawaited(queue.look());
+    }
     unawaited(_load());
     unawaited(_seeCover());
     if (widget.arrival != null) unawaited(_seeAdmin());
@@ -279,6 +282,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
       if (arrival != null &&
           found?.editable == true &&
           item?.stage == ArrivalStage.added &&
+          item?.closed == null &&
           item?.lookup?.identity == BookIdentity.unknown) ...[
         _NothingFound(
           () => unawaited(findRecord(context, arrival.desk, arrival.key)),
@@ -295,9 +299,10 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
           ..._rows(found, _more),
           for (final fact in found.fields)
             if (![..._main, ..._more, 'number'].contains(fact.field) &&
-                !fact.blank)
+                !fact.blank &&
+                !found.saidAlready(fact))
               _FactRow(fact, null),
-          for (final fact in found.identifiers) _FactRow(fact, null),
+          for (final fact in found.numbers) _FactRow(fact, null),
         ]),
         gap(16),
         if (found.pages.isNotEmpty) ...[
@@ -353,6 +358,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
           item != null &&
           found?.editable == true &&
           (desk.queue.mayLookUp || lookup != null) &&
+          item.closed == null &&
           !item.asks) ...[
         _ActionRow(
           Icons.search,
@@ -394,6 +400,21 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
     ];
     return [
       if (rows.isNotEmpty) ...[DetailGroup(rows), gap(16)],
+      if (found?.editable == true)
+        if (item?.closed case final closed?) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: UiEdge.page + 16),
+            child: text(
+              switch (closed) {
+                LookupClosed.keptFromAi => words.addingKeptFromAi,
+                LookupClosed.unsaid => words.addingNotLookedUp,
+              },
+              PhoneText.note.size,
+              color: quiet(context),
+            ),
+          ),
+          gap(16),
+        ],
       if (desk != null && item != null)
         DetailGroup([
           Press(

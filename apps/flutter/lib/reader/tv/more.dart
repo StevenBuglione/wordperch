@@ -14,6 +14,7 @@ typedef TvMoreActs = ({
   VoidCallback? note,
   VoidCallback? speak,
   VoidCallback? about,
+  VoidCallback? printed,
   VoidCallback? notebook,
   VoidCallback? music,
   ListenController? voice,
@@ -73,7 +74,8 @@ class _TvMoreState extends State<_TvMore> {
     return TvPanel(
       w.readerMore,
       ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
         children: [
           line(w.clientFindInBook, CornerIcons.find, acts.find, first: true),
           if (acts.talk case final run?)
@@ -96,6 +98,8 @@ class _TvMoreState extends State<_TvMore> {
             line(w.tvReaderNote, Icons.edit_outlined, run),
           if (acts.notebook case final run?)
             line(w.readerNotebook, CornerIcons.notebook, run),
+          if (acts.printed case final run?)
+            line(w.clientOriginalPages, Icons.picture_as_pdf_outlined, run),
           if (acts.about case final run?)
             line(w.tvReaderAboutBook, Icons.info_outline, run),
           FutureBuilder(

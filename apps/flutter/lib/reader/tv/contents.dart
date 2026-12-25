@@ -171,7 +171,8 @@ class _TvContentsState extends State<TvContents> {
     controller: _tab == ContentsTab.contents ? _scroll : null,
     key: ValueKey(_tab),
     primary: false,
-    padding: const EdgeInsets.fromLTRB(12, 0, 12, 36),
+    shrinkWrap: true,
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
     itemCount: count,
     itemBuilder: (_, i) => row(i),
   );
@@ -235,7 +236,8 @@ class _TvContentsState extends State<TvContents> {
       (context) => TvPanel(
         chapter,
         ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
           children: [
             TvLine(
               w.readerRemoveBookmark,
@@ -285,20 +287,20 @@ class _TvContentsState extends State<TvContents> {
   }
 
   Widget _nothing(String title, String hint) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 72),
+    padding: const EdgeInsets.fromLTRB(72, 44, 72, 72),
     child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: [
         text(title, 34, weight: FontWeight.w600, align: TextAlign.center),
         gap(12),
         text(hint, 27, color: muted, align: TextAlign.center),
-        gap(120),
       ],
     ),
   );
 
   Widget _again(Object trouble, VoidCallback retry) => ListView(
-    padding: const EdgeInsets.symmetric(horizontal: 12),
+    shrinkWrap: true,
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(48, 20, 48, 28),

@@ -12,6 +12,7 @@ import 'package:wordperch_playground/reader/tv/said.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
 
 import 'support/phone_tour.dart';
+import 'support/reads_aloud.dart';
 import 'support/return_page.dart';
 import 'support/tv_sofa.dart';
 
@@ -19,41 +20,6 @@ const ok = LogicalKeyboardKey.select;
 const right = LogicalKeyboardKey.arrowRight;
 const back = LogicalKeyboardKey.escape;
 const _stop = 'In the kitchen the kettle was still warm.';
-
-class Voice {
-  Voice(this.tester) {
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
-      call,
-    ) async {
-      if (call.method != 'speak') return null;
-      final asked = call.arguments as Map;
-      said.add(asked['text'] as String);
-      _turn = asked['turn'] as int;
-      if (!works) await done(ok: false);
-      return null;
-    });
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        channel,
-        null,
-      ),
-    );
-  }
-  static const channel = MethodChannel('wordperch/speech');
-  final WidgetTester tester;
-  final said = <String>[];
-  bool works = true;
-  int _turn = 0;
-
-  Future<void> done({bool ok = true}) =>
-      tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-        channel.name,
-        channel.codec.encodeMethodCall(
-          MethodCall('done', {'turn': _turn, 'ok': ok}),
-        ),
-        (_) {},
-      );
-}
 
 void main() {
   setUpAll(PhoneTour.loadFonts);
@@ -102,7 +68,12 @@ void main() {
         final place = sofa.controls.now;
         for (var i = 0; i < 12 && page.evaluate().isNotEmpty; i++) {
           await voice.done();
-          await sofa.tour.settle(80);
+          final said = voice.said.length;
+          for (var n = 0; n < 40 && voice.said.length == said; n++) {
+            await sofa.tour.settle(2);
+          }
+          await voice.word(0, 1);
+          await sofa.tour.settle(10);
         }
         expect(page, findsNothing);
         expect(voice.said.length, inInclusiveRange(2, 6));
@@ -113,6 +84,28 @@ void main() {
       });
     },
   );
+
+  testWidgets('a voice that wakes slowly never holds up a line', (
+    tester,
+  ) async {
+    await previously(tester, written(), (sofa, voice) async {
+      await sofa.tour.settle(40);
+      final first = voice.said.single;
+      await sofa.tour.settle(180);
+      expect(voice.said.toSet().length, greaterThan(1));
+      expect(voice.said.last, isNot(first));
+      for (var i = 0; i < 40 && page.evaluate().isNotEmpty; i++) {
+        await sofa.tour.settle(40);
+      }
+      expect(page, findsNothing);
+      expect(sofa.controls.way, ReadingWay.listen);
+      expect(sofa.controls.playing, isTrue);
+      expect(find.text('Getting the voice ready…'), findsOneWidget);
+      await voice.word(0, 3);
+      await sofa.tour.settle(4);
+      expect(find.text('Getting the voice ready…'), findsNothing);
+    });
+  });
 
   testWidgets('no line comes from after the place', (tester) async {
     await previously(tester, written(), (sofa, voice) async {

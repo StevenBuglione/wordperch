@@ -21,12 +21,11 @@ Future<T?> showTvPanel<T>(
   pageBuilder: (context, _, _) => ToneScope(
     Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.couch,
     child: Align(
-      alignment: AlignmentDirectional.centerEnd,
+      alignment: AlignmentDirectional.topEnd,
       child: Padding(
         padding: const EdgeInsets.all(36),
         child: SizedBox(
           width: tvPanelWidth,
-          height: double.infinity,
           child: CouchGlass(
             radius: 44,
             child: Material(
@@ -71,6 +70,7 @@ class TvPanel extends StatelessWidget {
   Widget build(BuildContext context) => FocusTraversalGroup(
     policy: ReadingOrderTraversalPolicy(),
     child: Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
@@ -81,7 +81,7 @@ class TvPanel extends StatelessWidget {
           ),
         ),
         ?below,
-        Expanded(child: child),
+        Flexible(child: child),
       ],
     ),
   );
@@ -92,6 +92,7 @@ class TvLine extends StatelessWidget {
     this.name, {
     required this.run,
     this.icon,
+    this.lead,
     this.value,
     this.under,
     this.marked = false,
@@ -108,6 +109,7 @@ class TvLine extends StatelessWidget {
   final String name;
   final String? value, under;
   final IconData? icon;
+  final Widget? lead;
   final bool marked, first, serif;
   final double inset;
   final VoidCallback? run, less, more, held;
@@ -169,6 +171,7 @@ class TvLine extends StatelessWidget {
       ),
       child: Row(
         children: [
+          if (lead case final lead?) ...[lead, gap(24)],
           if (icon case final icon?) ...[
             WpGlyph(icon, size: 32, color: tones.ink),
             gap(20),

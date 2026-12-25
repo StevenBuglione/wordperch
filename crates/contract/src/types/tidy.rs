@@ -58,8 +58,10 @@ pub struct TidySide {
     pub name: String,
     #[wire(minimum = 0)]
     pub books: i64,
-    #[wire(description = "Up to three of its books, for their covers.")]
+    #[wire(description = "Up to three of its books, for their covers. The first ones by number in a series.")]
     pub covers: Vec<String>,
+    #[wire(description = "The titles of the books in covers, in the same order.")]
+    pub titles: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

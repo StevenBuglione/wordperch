@@ -29,6 +29,8 @@
     <string name="adding_another_place">Añadir otro sitio donde buscar</string>
     <string name="adding_look_again">Buscarlo otra vez</string>
     <string name="adding_look_again_note">No toca lo que cambiaste</string>
+    <string name="adding_kept_from_ai">Este libro es privado para la IA, así que no se busca. Puedes cambiarlo en el menú del libro.</string>
+    <string name="adding_not_looked_up">Este libro no se puede buscar. Puedes escribir lo que sepas.</string>
     <string name="adding_wrong_book">Es otro libro</string>
     <string name="adding_wrong_book_note">Buscar el correcto</string>
     <string name="adding_see_page">Verlo en %1$s</string>
@@ -106,6 +108,9 @@
     <string name="adding_fact_author">Autor</string>
     <string name="adding_fact_about">Sinopsis</string>
     <string name="adding_fact_publisher">Editorial</string>
+    <string name="adding_fact_subtitle">Subtítulo</string>
+    <string name="adding_fact_first_published">Primera publicación</string>
+    <string name="adding_fact_subjects">Temas</string>
     <string name="adding_fact_book_number">Número de libro</string>
     <string name="adding_fact_series_book">%1$s, libro %2$s</string>
     <string name="adding_fact_add">Añadir</string>
