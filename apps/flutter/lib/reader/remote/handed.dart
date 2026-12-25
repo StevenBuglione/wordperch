@@ -5,9 +5,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/notes.dart';
 import '../../data/remote.dart';
-import '../../kit.dart';
-import '../../ui/haptics.dart';
-import '../../ui/wp_glyph.dart';
 import '../annotation_editor.dart';
 import '../collections/membership.dart';
 import '../components.dart';
@@ -20,6 +17,7 @@ import '../notebook/page/view.dart';
 import '../notes/writing.dart';
 import '../remote_screen.dart';
 import '../settings/heading.dart';
+import 'offer_card.dart';
 
 IconData handMark(String kind) => switch (kind) {
   'draft' => Icons.edit_note,
@@ -121,78 +119,16 @@ class HandedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final handed = tv.handoff;
     if (handed == null) return const SizedBox.shrink();
-    final w = context.words, tones = Tones.of(context);
-    final name = handedNamed(w, handed.kind);
-    final from = [
-      if (handed.title?.trim() case final title? when title.isNotEmpty) title,
-      w.withTvFrom(tv.name),
-    ].join(' · ');
-    return GlassSurface(
-      radius: UiCorner.group,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
-        child: Row(
-          children: [
-            Expanded(
-              child: Press(
-                '$name. $from',
-                () {
-                  Haptics.open();
-                  take == null ? session.takeHanded?.call(tv) : take!();
-                },
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 8, 10),
-                  child: Row(
-                    spacing: 14,
-                    children: [
-                      WpGlyph(
-                        handMark(handed.kind),
-                        size: 26,
-                        color: tones.ink,
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name,
-                              maxLines: 2,
-                              style: type(
-                                17,
-                                weight: FontWeight.w600,
-                                color: tones.ink,
-                              ),
-                            ),
-                            Text(
-                              from,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: type(15, color: tones.secondary),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                grow: false,
-                radius: UiCorner.group,
-              ),
-            ),
-            Press(
-              w.withTvNotNow,
-              () => session.tvOffer.decline(handed.id),
-              SizedBox.square(
-                dimension: 52,
-                child: Center(
-                  child: WpGlyph(Icons.close, size: 18, color: tones.secondary),
-                ),
-              ),
-              feel: true,
-            ),
-          ],
-        ),
-      ),
+    final w = context.words;
+    return OfferCard(
+      handMark(handed.kind),
+      handedNamed(w, handed.kind),
+      [
+        if (handed.title?.trim() case final title? when title.isNotEmpty) title,
+        w.withTvFrom(tv.name),
+      ].join(' · '),
+      () => take == null ? session.takeHanded?.call(tv) : take!(),
+      () => session.tvOffer.decline(handed.id),
     );
   }
 }

@@ -5,10 +5,11 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/reader/composer/composer.dart';
+import 'package:wordperch_playground/reader/remote/offer_card.dart';
 import 'package:wordperch_playground/reader/remote/pad.dart';
-import 'package:wordperch_playground/reader/remote/strip.dart';
 import 'package:wordperch_playground/reader/remote/where.dart';
 import 'package:wordperch_playground/reader/remote_screen.dart';
+import 'package:wordperch_playground/reader/resume_strip.dart';
 
 import 'support/phone_tour.dart';
 
@@ -90,12 +91,12 @@ void main() {
     await tour.settle(20);
   }
 
-  testWidgets('a TV that reads takes the bar, plays and pauses from there', (
+  testWidgets('the bar says its book is on the TV, plays and pauses it there', (
     tester,
   ) async {
     final house = _House([_tv(reads: true)]);
     await phone(tester, house, (tour) async {
-      final strip = find.byType(TvStrip);
+      final strip = find.byType(ResumeStrip);
       expect(strip, findsOneWidget);
       expect(find.text('Den TV · Chapter 4'), findsOneWidget);
       await tester.tap(
@@ -116,7 +117,7 @@ void main() {
     await phone(tester, house, (tour) async {
       await tour.tap('Library');
       await tour.settle(20);
-      expect(find.byType(TvStrip), findsNothing);
+      expect(find.byType(ResumeStrip), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('With your TV').hitTestable());
       await tour.settle(20);
       expect(find.byType(RemoteScreen), findsOneWidget);
@@ -133,7 +134,7 @@ void main() {
       await tour.tap('Library');
       await tour.settle(20);
       expect(find.bySemanticsLabel('With your TV'), findsNothing);
-      expect(find.byType(TvStrip), findsNothing);
+      expect(find.byType(OfferCard), findsNothing);
     });
   });
 
@@ -161,7 +162,7 @@ void main() {
   });
 
   testWidgets(
-    'what the TV hands over waits above the tabs and can be put off',
+    'what the TV hands over floats above the book and can be put off',
     (tester) async {
       final house = _House([
         _tv(
@@ -186,7 +187,7 @@ void main() {
         await tester.tap(find.text('Add to a list'));
         await tour.settle(24);
         expect(house.sent, ['den took:h-1']);
-        expect(find.byType(TvStrip).hitTestable(), findsNothing);
+        expect(find.byType(OfferCard), findsNothing);
       });
     },
   );

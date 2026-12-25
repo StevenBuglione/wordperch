@@ -74,7 +74,7 @@ import 'reading_page.dart';
 import 'reading_session.dart';
 import 'ready_chapter.dart';
 import 'remote/handed.dart';
-import 'remote/strip.dart';
+import 'remote/offering.dart';
 import 'remote_screen.dart';
 import 'resume_strip.dart';
 import 'search/library_tab.dart';
@@ -160,6 +160,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   final listening = ListeningDock();
   final calling = ValueNotifier(false);
   bool _offers = false;
+  TvOffering? _offering;
   late final shelfChanges = Listenable.merge([
     listening,
     session.readingSpot,
@@ -679,6 +680,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     routes?.visit = null;
     session.readingSpot.removeListener(changedSpot);
     if (_offers) session.tvOffer.removeListener(changedSpot);
+    _offering?.dispose();
     _rooms?.dispose();
     _hub?.live.on.removeListener(called);
     _hub?.desk.writing.removeListener(wrote);
@@ -789,16 +791,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     final offer = displayOf(c).mobile && !session.api.isDisplay
         ? session.tvOffer
         : null;
-    if (offer?.asks case final tv?) return TvStrip(session, tv, key: key);
-    if (item != null && item.player.canPause) return mini(item, key: key);
-    if (offer?.reading case final tv?) return TvStrip(session, tv, key: key);
     if (item != null) return mini(item, key: key);
-    final spot = session.readingSpot.value;
+    final spot =
+        offer?.spot(session.readingSpot.value) ?? session.readingSpot.value;
     final d = displayOf(c);
     if (spot == null || !d.mobile) {
-      return offer?.first == null
-          ? null
-          : TvStrip(session, offer!.first!, key: key);
+      return null;
     }
     final prefs = StyleScope.of(c)?.settings.chrome ?? Personalization.defaults;
     if (!prefs.enabled('resume')) return null;
@@ -808,7 +806,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       (launch) => read(spot.book, null, null, false, null, key, null, launch),
       () => session.rememberReading(null),
       choose: (move) => held(move, spot.book, key, ready: spot.ready),
-      tv: offer?.on ?? false ? withTv : null,
+      tv: offer?.beside(spot.book.id, withTv),
       ask:
           widget.reader.canAsk &&
               !session.offline &&
@@ -823,6 +821,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (_offers == on) return;
     _offers = on;
     session.tvs.input = on;
+    _offering?.dispose();
+    _offering = on
+        ? TvOffering(session, () => mounted ? Navigator.of(context) : null)
+        : null;
     on
         ? session.tvOffer.addListener(changedSpot)
         : session.tvOffer.removeListener(changedSpot);
