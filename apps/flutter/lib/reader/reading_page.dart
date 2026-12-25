@@ -58,6 +58,7 @@ import 'page_room.dart';
 import 'places.dart';
 import 'player_pull.dart';
 import 'plugins/views.dart';
+import 'previously/page.dart';
 import 'printed_reader.dart';
 import 'reading_dock.dart';
 import 'reading_frame.dart';
@@ -127,6 +128,7 @@ class ReadingPage extends StatefulWidget {
     this.then,
     this.startListening = false,
     this.speaks = false,
+    this.recalls = false,
     this.move,
     super.key,
   });
@@ -139,7 +141,7 @@ class ReadingPage extends StatefulWidget {
   final ValueChanged<VoidCallback>? then;
   final String? person;
   final ReaderCitation? citation;
-  final bool startListening, speaks;
+  final bool startListening, speaks, recalls;
   final HeldMove? move;
   final LibrarySession session;
   final CatalogBook book;
@@ -201,6 +203,24 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   ChatHub? _chat;
   ReturnDesk? _returned;
   bool _speakable = true, _starting = false, _resumes = false;
+  late bool _recalls = widget.recalls;
+  final _voiceReady = Completer<ListenController>();
+
+  Future<void> _recall() async {
+    final way = await showPreviously(
+      context,
+      widget.session,
+      widget.book,
+      opened: opened,
+      voice: _voiceReady.future,
+    );
+    if (!mounted) return;
+    if (way == null) return close();
+    setState(() => _recalls = false);
+    way == ReadingWay.focus
+        ? tvControls?.swap(goesOn: true)
+        : tvControls?.startListening();
+  }
 
   ChatHub? chatIn(ReadingSession r) {
     final session = widget.session;
@@ -412,6 +432,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       unawaited(widget.session.alerts.opened(widget.book.title));
     }
     returning = widget.resume;
+    if (_recalls) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_recall()));
+    }
     DeviceReports.of(widget.session.api)?.focusing = _focusing;
   }
 
@@ -983,7 +1006,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       final r? when !r.listening => (r.section, r.offset),
       _ => null,
     },
-    child: _content(context, displayOf(context).mobile ? openingSpot : null),
+    child: Offstage(
+      offstage: _recalls,
+      child: _content(context, displayOf(context).mobile ? openingSpot : null),
+    ),
   );
 
   Widget _content(BuildContext context, ReadingSpot? saved) => PopScope(
@@ -1329,10 +1355,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       resume: returning,
       minimize: widget.minimize == null ? null : minimize,
       transferred: () => transferred,
-      ready: (now) => setState(() {
-        listener = now;
-        tvControls?.voice = now;
-      }),
+      ready: (now) {
+        setState(() {
+          listener = now;
+          tvControls?.voice = now;
+        });
+        if (now != null && !_voiceReady.isCompleted) _voiceReady.complete(now);
+      },
       tapped: () => controls ? hide() : reveal(),
     );
     if (r.listening && !d.couch) return mode(listens());

@@ -2084,6 +2084,7 @@ class ReaderStrings {
   String couchBookOf(Object? v1, Object? v2) => _language == 'es' ? "$v1, libro $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1, ƀööķ $v2 ŏñ⟧" : "$v1, book $v2";
   String couchBookOfSeries(Object? v1, Object? v2) => _language == 'es' ? "Serie $v1, libro $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 šéŕîéš, ƀööķ $v2 ŏñé⟧" : "$v1 series, book $v2";
   String get couchByBook => _language == 'es' ? "Por libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓý ƀööķ ŏñ⟧" : "By book";
+  String get couchCatchUp => _language == 'es' ? "Ponme al día" : kDebugMode && _language == 'en-XA' ? "⟦Çåţçĥ ɱé ûþ ŏñé⟧" : "Catch me up";
   String get couchChapterNext => _language == 'es' ? "Siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ ŏ⟧" : "Next";
   String get couchChapterNow => _language == 'es' ? "Leyendo ahora" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ ñöŵ ŏñé⟧" : "Reading now";
   String get couchChapterRead => _language == 'es' ? "Leído" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ŏ⟧" : "Read";
@@ -2146,7 +2147,6 @@ class ReaderStrings {
   String get couchVoiceNote => _language == 'es' ? "La voz que lee los libros en esta tele." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ʋöîçé ţĥåţ ŕéåđš ƀööķš åļöûđ öñ ţĥîš ŢṼ. ŏñé ţŵŏ ţĥŕéé⟧" : "The voice that reads books aloud on this TV.";
   String get couchVoiceUsual => _language == 'es' ? "La voz de esta tele" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŢṼ’š ʋöîçé ŏñé⟧" : "This TV’s voice";
   String get couchWhatToAsk => _language == 'es' ? "¿Qué te gustaría saber?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ŵöûļđ ýöû ļîķé ţö ķñöŵ? ŏñé ţŵŏ⟧" : "What would you like to know?";
-  String get couchWhereStopped => _language == 'es' ? "Donde te quedaste" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé ýöû šţöþþéđ ŏñé ţ⟧" : "Where you stopped";
   String get couchWriting => _language == 'es' ? "Escribiendo una respuesta" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕîţîñĝ åñ åñšŵéŕ ŏñé ţ⟧" : "Writing an answer";
   String get couchXrayNobodyHere => _language == 'es' ? "Nadie que conozcas aparece en esta página." : kDebugMode && _language == 'en-XA' ? "⟦Ñöƀöđý ýöû ķñöŵ îš öñ ţĥîš þåĝé. ŏñé ţŵŏ ţĥ⟧" : "Nobody you know is on this page.";
   String get couchXrayPassages => _language == 'es' ? "Pasajes" : kDebugMode && _language == 'en-XA' ? "⟦Þåššåĝéš ŏñ⟧" : "Passages";
@@ -6771,6 +6771,9 @@ class ReaderStrings {
   String get tvPlaceTwo => _language == 'es' ? "Dos lugares en este libro" : kDebugMode && _language == 'en-XA' ? "⟦Ţŵö þļåçéš îñ ţĥîš ƀööķ ŏñé ţŵŏ⟧" : "Two places in this book";
   String tvPlaceTwoBody(Object? v1, Object? v2) => _language == 'es' ? "Otro dispositivo está en «$v1». Esta tele está en «$v2»." : kDebugMode && _language == 'en-XA' ? "⟦Åñöţĥéŕ đéʋîçé îš åţ “$v1”. Ţĥîš ŢṼ îš åţ “$v2”. ŏñé ţŵŏ ţĥŕéé⟧" : "Another device is at “$v1”. This TV is at “$v2”.";
   String tvPlaceTwoNamed(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "$v1 está en «$v2». Esta tele está en «$v3»." : kDebugMode && _language == 'en-XA' ? "⟦$v1 îš åţ “$v2”. Ţĥîš ŢṼ îš åţ “$v3”. ŏñé ţŵŏ⟧" : "$v1 is at “$v2”. This TV is at “$v3”.";
+  String get tvPreviously => _language == 'es' ? "Anteriormente" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûšļý ŏñé⟧" : "Previously";
+  String get tvPreviouslyLooking => _language == 'es' ? "Repasando lo que has leído…" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķîñĝ ƀåçķ öʋéŕ ŵĥåţ ýöû’ʋé ŕéåđ… ŏñé ţŵŏ ţĥ⟧" : "Looking back over what you’ve read…";
+  String get tvPreviouslySkip => _language == 'es' ? "Saltar resumen" : kDebugMode && _language == 'en-XA' ? "⟦Šķîþ ŕéçåþ ŏñé⟧" : "Skip recap";
   String get tvReadMore => _language == 'es' ? "Leer más" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ɱöŕé ŏñé⟧" : "Read more";
   String get tvReaderAboutBook => _language == 'es' ? "Sobre el libro" : kDebugMode && _language == 'en-XA' ? "⟦Åƀöûţ ţĥé ƀööķ ŏñé⟧" : "About the book";
   String get tvReaderAddBookmark => _language == 'es' ? "Añadir un marcador a esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ ţĥîš þåĝé ŏñé ţ⟧" : "Bookmark this page";

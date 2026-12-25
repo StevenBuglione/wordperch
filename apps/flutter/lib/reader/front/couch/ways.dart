@@ -6,9 +6,9 @@ import '../../../data/catalog.dart';
 import '../../../data/reading_settings.dart';
 import '../../../ui/couch/button.dart';
 import '../../../ui/glass_menu.dart';
-import '../../desk/open.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../previously/open.dart';
 import '../../shelves.dart';
 import '../reading_button.dart';
 import 'here_time.dart';
@@ -106,19 +106,11 @@ class CouchWays extends StatelessWidget {
                 first: aloud == null,
               ),
             ),
-          if (stopped && run != null && hasWhereStopped(session, book))
+          if (stopped && run != null && canCatchUp(session, book))
             CouchButton(
-              words.couchWhereStopped,
+              words.couchCatchUp,
               Icons.history,
-              () => unawaited(
-                openWhereStopped(
-                  context,
-                  session,
-                  book,
-                  read: run,
-                  listen: aloud,
-                ),
-              ),
+              () => openCatchUp(session, book),
               round: true,
             ),
           if (about case final open?)
