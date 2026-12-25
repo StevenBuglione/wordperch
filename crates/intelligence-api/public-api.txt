@@ -177,11 +177,12 @@ returning::# [derive (Debug , Clone , Copy)] pub struct Whose < 'a > { pub reade
 returning::# [derive (Debug , Clone , Default)] pub struct Seen { pub stopped : Option < Stopped > , pub limit : Scope , pub plain : Plain , pub told : Option < Told < Cited > > , pub ask : Option < Ask < Cited > > , pub outdated : bool , pub whole : bool , pub asks : bool , }
 returning::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Made { pub place : Place , pub model : String , pub page : Page < Spot > , }
 returning::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Stopped { pub place : Place , pub chapter : Option < i32 > , }
+returning::impl Seen::fn numbered (self , numbers : & Numbers < '_ >) -> Self
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn allows < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ > , place : & Place) -> Result < bool , D :: Failure >
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn aloud < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ > , place : & Place) -> Result < Option < String > , D :: Failure >
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn forget (db : & D :: Conn , whose : Whose < '_ >) -> Result < () , D :: Failure >
-returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn judged (limit : & Scope , ahead : & Ahead , title : & str , answer : & Value) -> Option < Page < Spot > >
+returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn judged (limit : & Scope , numbers : & Numbers < '_ > , ahead : & Ahead , title : & str , answer : & Value) -> Option < Page < Spot > >
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn keep < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ > , made : & Made , now : i64 ,) -> Result < Option < Told < Cited > > , D :: Failure >
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn later (db : & D :: Conn , edition : & str , limit : & Scope) -> Result < Ahead , D :: Failure >
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn seen < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ >) -> Result < Seen , D :: Failure >
@@ -264,6 +265,16 @@ rules::names::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Hit { pub n
 rules::names::# [derive (Debug , Clone)] pub struct NameIndex { pub hits : Vec < Hit > , places : HashSet < String > , }
 rules::names::impl NameIndex::fn kind (& self , name : & str) -> & 'static str
 rules::names::impl NameIndex::fn new (passages : & [Passage]) -> Self
+rules::numbers::# [derive (Debug , Clone , Default)] pub struct Numbers < 'a > { contents : Option < & 'a Contents > , divisions : Vec < Division > , }
+rules::numbers::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Chapter { pub number : i32 , # [serde (skip_serializing_if = "Option::is_none")] pub title : Option < String > , }
+rules::numbers::impl < 'a >Numbers < 'a >::const fn is_empty (& self) -> bool
+rules::numbers::impl < 'a >Numbers < 'a >::fn at (& self , href : & str , offset : i32) -> Option < & Chapter >
+rules::numbers::impl < 'a >Numbers < 'a >::fn holding (& self , href : & str , start : i32 , end : i32) -> i32
+rules::numbers::impl < 'a >Numbers < 'a >::fn newest (& self , limit : & Scope) -> Option < i32 >
+rules::numbers::impl < 'a >Numbers < 'a >::fn of (contents : Option < & 'a Contents >) -> Self
+rules::numbers::impl < 'a >Numbers < 'a >::fn put (& self , spot : & mut Spot)
+rules::numbers::impl < 'a >Numbers < 'a >::fn read (& self , numbered : & Scope) -> Vec < Chapter >
+rules::numbers::impl < 'a >Numbers < 'a >::fn scope (& self , limit : & Scope , place : Option < (& str , i32) >) -> Scope
 rules::page_talk::fn answers_about_writing (asked : & str , question : & str , said : & str) -> bool
 rules::page_talk::fn asks_to_write (said : & str) -> bool
 rules::page_talk::fn says_how_notes_are_kept (said : & str) -> bool
@@ -297,6 +308,7 @@ rules::returning::const FURTHER: i64
 rules::returning::const RULES: i64
 rules::returning::fn until (scope : & Scope , reached : Option < usize > , (href , offset) : (& str , i32)) -> Scope
 rules::returning::impl Spot::fn cited (& self , texts : & Texts) -> Option < Cited >
+rules::returning::impl Told < Cited >::fn numbered (mut self , numbers : & Numbers < '_ >) -> Self
 rules::returning::impl Told < Spot >::fn aloud (& self) -> String
 rules::returning::impl Told < Spot >::fn cited (& self , texts : & Texts) -> Option < Told < Cited > >
 rules::returning::impl Told < Spot >::fn spots (& self) -> impl Iterator < Item = & Spot >
@@ -358,11 +370,11 @@ rules::study::pub use super :: ask :: { Challenge , StudySource } ;
 rules::test_me::# [derive (Debug , Clone , Copy , Default)] pub struct Kept < 'a > { pub told : Option < & 'a Told < Cited > > , pub ask : Option < & 'a Ask < Cited > > , }
 rules::test_me::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize)] # [serde (rename_all = "lowercase")] pub enum Kind { Order , Voice , Place , Words , }
 rules::test_me::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize)] pub struct Lit { pub start : i32 , pub end : i32 , }
-rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Chapter { pub number : i32 , # [serde (skip_serializing_if = "Option::is_none")] pub title : Option < String > , }
 rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Choice { pub id : String , pub text : String , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , }
 rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Question { pub id : String , pub kind : Kind , pub choices : Vec < Choice > , pub answer : Vec < String > , pub from : Cited , # [serde (skip_serializing_if = "Option::is_none")] pub lit : Option < Lit > , # [serde (skip_serializing_if = "Option::is_none")] pub prompt : Option < String > , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub judged : Option < bool > , }
 rules::test_me::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Round { pub round : String , pub chapters : Vec < Chapter > , pub questions : Vec < Question > , }
-rules::test_me::fn round (limit : & Scope , kept : Kept < '_ > , judges : bool , whose : & str) -> Round
+rules::test_me::fn round (chapters : & Chapters , judges : bool , whose : & str) -> Round
+rules::test_me::pub use chapters :: { Chapters , chapters } ;
 rules::test_me::pub use judge :: { Judged , Judging , LONGEST_SAID , judged , judging , said } ;
 rules::titles::const CARD: & str
 rules::titles::const NO_ANSWER: & str

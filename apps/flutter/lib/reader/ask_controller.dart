@@ -356,6 +356,10 @@ class AskController extends ChangeNotifier {
     final current = ++_generation;
     final version = _changes;
     if (!update) _opening = id;
+    if (thread != null && thread!['id'] != id) {
+      thread = _newThread = null;
+      messages = [];
+    }
     _poll?.cancel();
     error = null;
     if (!update) {

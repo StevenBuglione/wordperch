@@ -6,6 +6,7 @@ import '../../kit.dart';
 import '../../speech/dictation.dart';
 import '../../ui/couch/field.dart';
 import '../i18n/language.dart';
+import 'phone_input.dart';
 import 'rows.dart';
 
 class CouchAsk extends StatefulWidget {
@@ -15,6 +16,7 @@ class CouchAsk extends StatefulWidget {
     this.answering,
     this.first,
     this.speech,
+    this.phone = PhoneHelp.away,
     super.key,
   });
   final ValueChanged<String> ask;
@@ -22,6 +24,7 @@ class CouchAsk extends StatefulWidget {
   final VoidCallback? answering;
   final FocusNode? first;
   final Dictation? speech;
+  final PhoneHelp phone;
 
   @override
   State<CouchAsk> createState() => CouchAskState();
@@ -100,18 +103,25 @@ class CouchAskState extends State<CouchAsk> {
     if (said.length >= 2) widget.ask(said);
   }
 
+  Widget _inset(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: CouchRow.inset),
+    child: child,
+  );
+
   @override
   Widget build(BuildContext context) {
     final words = context.words;
     if (widget.answering case final stop?) {
-      return Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: action(
-          words.settingsStop,
-          Icons.stop_rounded,
-          stop,
-          tv: true,
-          focusNode: widget.first,
+      return _inset(
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: action(
+            words.settingsStop,
+            Icons.stop_rounded,
+            stop,
+            tv: true,
+            focusNode: widget.first,
+          ),
         ),
       );
     }
@@ -120,10 +130,12 @@ class CouchAskState extends State<CouchAsk> {
         : _missed
         ? words.couchNotHeard
         : null;
-    if (_typing) return _writing(words);
+    if (_typing) return _inset(_writing(words));
+    final phone = widget.phone != PhoneHelp.away;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (phone) ...[_inset(PhoneLine(widget.phone)), gap(26)],
         for (final (i, idea) in widget.ideas.indexed)
           CouchRow(
             idea,
@@ -132,36 +144,42 @@ class CouchAskState extends State<CouchAsk> {
             focusNode: i == 0 ? widget.first : null,
           ),
         gap(18),
-        Row(
-          spacing: 20,
-          children: [
-            if (_hears)
+        _inset(
+          Row(
+            spacing: 20,
+            children: [
+              if (_hears)
+                action(
+                  words.couchAskAloud,
+                  Icons.mic_none_rounded,
+                  () => unawaited(_hear()),
+                  tv: true,
+                  focusNode: widget.ideas.isEmpty ? widget.first : null,
+                ),
               action(
-                words.couchAskAloud,
-                Icons.mic_none_rounded,
-                () => unawaited(_hear()),
+                phone ? words.couchTypeOnTv : words.couchTypeOnPhone,
+                phone ? Icons.keyboard_outlined : Icons.smartphone,
+                () => _write(board: phone),
                 tv: true,
-                focusNode: widget.ideas.isEmpty ? widget.first : null,
+                focusNode: _button,
               ),
-            action(
-              words.couchTypeOnPhone,
-              Icons.smartphone,
-              _write,
-              tv: true,
-              focusNode: _button,
-            ),
-          ],
-        ),
-        gap(18),
-        Semantics(
-          liveRegion: true,
-          child: text(
-            line ?? words.couchTalkOnPhone,
-            CouchText.small,
-            color: muted,
-            height: 1.4,
+            ],
           ),
         ),
+        if (line != null || !phone) ...[
+          gap(18),
+          _inset(
+            Semantics(
+              liveRegion: true,
+              child: text(
+                line ?? words.couchTalkOnPhone,
+                CouchText.small,
+                color: muted,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

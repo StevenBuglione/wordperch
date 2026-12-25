@@ -27,8 +27,9 @@ abstract final class TvPages {
   }
 
   static const head = 62.0, headLine = 34.0;
-  static const top = 142.0, foot = 154.0;
-  static const rowBottom = 62.0, rowHeight = 64.0, rowName = 28.0;
+  static const top = 142.0, foot = 186.0;
+  static const rowBottom = 54.0, rowHeight = 74.0, rowName = 28.0;
+  static const rowClear = 174.0;
   static const lightBehindWords = .045;
 
   static Color quiet(Color ink) => ink.withValues(alpha: .66);

@@ -5,6 +5,7 @@ use axum::body::Body;
 use axum::http::{Method, Request, header};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
+use wordperch_content::contents::{Contents, PageMark};
 use wordperch_intelligence_api::spaces::Ledgers;
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::{OWNER, READER};
@@ -13,6 +14,7 @@ use super::super::super::super::Api;
 use super::super::super::super::ai_accounts::Held;
 use super::super::super::super::ai_turns::Desk;
 use super::super::super::super::note_pages;
+use super::super::super::super::prepare::contents::tests::keep;
 use super::super::super::super::served::tests::api;
 use super::super::super::{route, serve};
 use super::script::{Script, Step, entry};
@@ -129,6 +131,19 @@ impl World {
         world.edition("e1", BOOK, &first_text());
         world.edition("e2", OTHER_BOOK, &first_text());
         world
+    }
+
+    pub(in crate::api) fn titled(&self, edition: &str, titles: &[(&str, &str)]) {
+        let digest = "a".repeat(64);
+        let source = "UPDATE reading_edition SET source_sha256=? WHERE id=?";
+        self.db.execute(source, [digest.as_str(), edition]).unwrap();
+        let places: Vec<(String, usize)> = titles.iter().map(|(href, _)| ((*href).to_owned(), 0)).collect();
+        let marks = titles.iter().enumerate().map(|(page, (_, title))| PageMark {
+            title: (*title).to_owned(),
+            parent: None,
+            page: Some(page),
+        });
+        keep(&self.api, &digest, &Contents::paged(&places, marks.collect()));
     }
 
     pub(in crate::api) fn edition(&self, id: &str, book: &str, sections: &[(&str, String)]) {

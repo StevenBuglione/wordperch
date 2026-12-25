@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-typedef AudioProgress = void Function(double fraction);
+typedef AudioProgress = void Function(double fraction, int at);
 
 abstract interface class AudioOutput {
   void prepare();

@@ -141,7 +141,7 @@ class TvGuest extends ChangeNotifier {
   }
 
   void withdraw(String id) {
-    if (_handoff?.id != id) return;
+    if (_closed || _handoff?.id != id) return;
     _offer?.cancel();
     _offer = null;
     _handoff = null;

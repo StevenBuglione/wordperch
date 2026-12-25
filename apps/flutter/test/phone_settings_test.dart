@@ -47,6 +47,7 @@ const placeFiles = {
     '$admin/libraries.dart',
     '$admin/lending.dart',
     '$admin/author_sources.dart',
+    '$admin/tidy_up.dart',
   ],
   OwnerPlace.music: ['$admin/music.dart'],
   OwnerPlace.plugins: [

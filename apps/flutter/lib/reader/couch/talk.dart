@@ -21,6 +21,7 @@ import 'answer.dart';
 import 'ask_bar.dart';
 import 'opening.dart';
 import 'panes.dart';
+import 'phone_input.dart';
 import 'rows.dart';
 
 class CouchTalk extends StatefulWidget {
@@ -57,6 +58,38 @@ class CouchTalkState extends State<CouchTalk> {
   FocusNode get entry => _beginning.context != null ? _beginning : _ask;
 
   final _asking = GlobalKey<CouchAskState>();
+  late final _phone = PhoneInput(
+    widget.session,
+    chat,
+    shown: _shownByPhone,
+    listens: _showListening,
+  );
+
+  void _showListening() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final at = _asking.currentContext;
+    if (at == null || !at.mounted) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        at,
+        alignment: .5,
+        duration: motion(at, 320),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  });
+
+  void _shownByPhone() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || !_top) return;
+    if (context.findAncestorStateOfType<CouchPanesState>() case final panes?) {
+      if (!panes.inDetail) panes.toDetail();
+    }
+  });
+
+  bool get _top => widget.active && (ModalRoute.of(context)?.isCurrent ?? true);
+
+  void _sit() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _phone.place(seated: _top);
+  });
 
   @override
   void initState() {
@@ -66,8 +99,22 @@ class CouchTalkState extends State<CouchTalk> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    ModalRoute.isCurrentOf(context);
+    _sit();
+  }
+
+  @override
+  void didUpdateWidget(CouchTalk oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sit();
+  }
+
+  @override
   void dispose() {
     chat.removeListener(_changed);
+    _phone.dispose();
     _beginning.dispose();
     _ask.dispose();
     _scroll.dispose();
@@ -164,8 +211,15 @@ class CouchTalkState extends State<CouchTalk> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([chat, widget.session.activity]),
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onFocusChange: (on) => _phone.engage(on: on),
+    child: _talk(),
+  );
+
+  Widget _talk() => ListenableBuilder(
+    listenable: Listenable.merge([chat, widget.session.activity, _phone]),
     builder: (context, _) {
       final words = context.words;
       if (chat.thread == null && chat.messages.isEmpty) {
@@ -181,6 +235,7 @@ class CouchTalkState extends State<CouchTalk> {
           waiting: chat.busy,
           speech: widget.speech,
           asking: _asking,
+          phone: _phone.help,
         );
       }
       final turns = chat.messages;
@@ -238,7 +293,9 @@ class CouchTalkState extends State<CouchTalk> {
               ),
             gap(24),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: ReadStep.inset),
+              padding: EdgeInsets.symmetric(
+                horizontal: chat.canAsk ? 0 : ReadStep.inset,
+              ),
               child: chat.canAsk
                   ? CouchAsk(
                       ask,
@@ -250,6 +307,7 @@ class CouchTalkState extends State<CouchTalk> {
                           : null,
                       first: _ask,
                       speech: widget.speech,
+                      phone: _phone.help,
                       key: _asking,
                     )
                   : text(

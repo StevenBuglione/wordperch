@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Cited, Line, Spot, Texts, Told};
+use crate::rules::numbers::Numbers;
 use crate::rules::scope::Scope;
 
 pub(super) const QUESTION: usize = 110;
@@ -42,5 +43,15 @@ impl Ask<Spot> {
                 .map(|point| point.cited(texts))
                 .collect::<Option<_>>()?,
         })
+    }
+}
+
+impl Ask<Cited> {
+    #[must_use]
+    pub fn numbered(mut self, numbers: &Numbers<'_>) -> Self {
+        for from in self.points.iter_mut().flat_map(|point| &mut point.from) {
+            numbers.put(&mut from.spot);
+        }
+        self
     }
 }

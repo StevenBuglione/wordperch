@@ -16,7 +16,7 @@ import 'phone_player.dart';
 import 'player.dart';
 import 'remote_player.dart';
 
-enum MusicHold { voice, call, away, rest, preview, parked, listen }
+enum MusicHold { voice, question, call, away, rest, preview, parked, listen }
 
 typedef MusicWords = ({String next, String play, String pause, String heading});
 
@@ -447,6 +447,15 @@ class ReadingMusic extends ChangeNotifier with WidgetsBindingObserver {
   void minimized({required bool on}) {
     _parked = on;
     park(on: on);
+  }
+
+  Future<T> during<T>(Future<T> question) async {
+    _hold(MusicHold.question, on: true);
+    try {
+      return await question;
+    } finally {
+      if (!_closed) _hold(MusicHold.question, on: false);
+    }
   }
 
   void rest() => _hold(MusicHold.rest, on: true);

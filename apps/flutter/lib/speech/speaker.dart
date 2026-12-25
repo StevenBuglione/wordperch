@@ -13,3 +13,14 @@ abstract interface class Speaker {
   void stop();
   void dispose();
 }
+
+abstract interface class ReadySpeaker implements Speaker {
+  Future<bool> speakOn(
+    String text,
+    double rate,
+    String? voice,
+    Boundary onWord, {
+    String? ahead,
+    void Function()? begun,
+  });
+}

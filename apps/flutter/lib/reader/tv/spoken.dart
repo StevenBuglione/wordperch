@@ -15,7 +15,7 @@ class TvSpoken extends StatelessWidget {
     final offset = player.r.offset, last = track.sentences.length - 1;
     final index = track.sentence(offset).clamp(0, last);
     final now = track.sentences[index];
-    final word = player.r.look.enabled('follow') && player.marksWords
+    final word = player.r.look.enabled('follow') && player.marksNow
         ? player.highlight
         : null;
     final inside =

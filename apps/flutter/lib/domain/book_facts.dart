@@ -30,6 +30,13 @@ class BookFacts {
 
   BookFact? of(String field) =>
       fields.where((fact) => fact.field == field).firstOrNull;
+  List<BookFact> get numbers => [
+    for (final fact in identifiers)
+      if (const {'isbn', 'doi'}.contains(fact.field)) fact,
+  ];
+  bool saidAlready(BookFact fact) =>
+      fact.field == 'firstPublished' &&
+      (of('date')?.words.startsWith(fact.words) ?? false);
   List<BookFact> get changed => [
     ...fields.where(
       (fact) => fact.origin == FactOrigin.person && fact.editable,

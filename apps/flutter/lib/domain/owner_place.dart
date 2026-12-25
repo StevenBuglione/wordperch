@@ -126,6 +126,12 @@ enum AdminTask {
     'reverseWorkDecision',
   }),
   lookUpAuthors(OwnerPlace.libraries, {'adminSources', 'adminSourceSwitch'}),
+  tidyUp(OwnerPlace.libraries, {
+    'adminTidy',
+    'adminTidyJoin',
+    'adminTidyKeepApart',
+    'adminTidyUndo',
+  }),
   lending(OwnerPlace.libraries, {'adminSettings', 'updateAdminSettings'}),
   runPlugins(OwnerPlace.plugins, {
     'getAdminPluginFolders',

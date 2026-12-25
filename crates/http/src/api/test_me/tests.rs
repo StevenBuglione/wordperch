@@ -5,12 +5,14 @@ use serde_json::{Value, json};
 use wordperch_contract::types::{TestJudged, TestRound};
 use wordperch_core::reading::units;
 use wordperch_crypto::tokens::verifier;
+use wordperch_intelligence_api::preferences::Preferences;
 use wordperch_intelligence_api::rules::scope::paragraphs;
 use wordperch_store::now;
 
 use super::super::ai::space::tests::world::{ANN, BOB, BOOK, World, cookie_of, lines};
 use super::{route, serve};
 
+const HREFS: [&str; 5] = ["one", "two", "three", "four", "five"];
 const LEDGER: &str = "work-ledger";
 const AT: i32 = 1_000;
 
@@ -96,6 +98,8 @@ impl World {
 
     fn tell(&self) {
         self.put("e1", BOOK);
+        let titles = ["Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4", "Chapter 5"];
+        self.titled("e1", &std::array::from_fn::<_, 5, _>(|at| (HREFS[at], titles[at])));
         for (href, text) in tale().iter().take(3) {
             self.read(ANN, "e1", href, i32::try_from(text.encode_utf16().count()).unwrap());
         }
@@ -177,6 +181,58 @@ async fn questions_come_from_what_was_read_and_ask_no_ai() {
         "past the place: {said}"
     );
     assert_eq!(world.requests(), 0);
+}
+
+#[tokio::test]
+async fn chapters_are_called_what_the_contents_call_them() {
+    let world = World::new();
+    world.tell();
+    world.keep();
+    let titles = [
+        "Chapter X: The Mill",
+        "Chapter XI",
+        "Chapter XII",
+        "Chapter XIII",
+        "Chapter XIV",
+    ];
+    world.titled("e1", &std::array::from_fn::<_, 5, _>(|at| (HREFS[at], titles[at])));
+    let round = world.phone(ANN).await;
+    let chapters = json!([{"number": 10, "title": "The Mill"}, {"number": 11}, {"number": 12}, {"number": 13}]);
+    assert_eq!(round["chapters"], chapters);
+    let order = round["questions"][0]["choices"].as_array().unwrap();
+    let mut told: Vec<i64> = order.iter().map(|one| one["chapter"].as_i64().unwrap()).collect();
+    told.sort_unstable();
+    assert_eq!(told, [10, 11, 12]);
+}
+
+#[tokio::test]
+async fn a_book_with_named_chapters_is_asked_about_without_numbers() {
+    let world = World::new();
+    world.tell();
+    world.keep();
+    let titles = ["The Mill", "The Rope", "The Oar", "The Magistrate", "The Wedding"];
+    world.titled("e1", &std::array::from_fn::<_, 5, _>(|at| (HREFS[at], titles[at])));
+    let round = world.phone(ANN).await;
+    assert_eq!(kinds(&round), ["order", "voice", "words"], "no chapter to pick");
+    assert_eq!(round["chapters"], json!([]));
+    assert_eq!(round["questions"][2]["prompt"], WHY);
+    for question in round["questions"].as_array().unwrap() {
+        assert_eq!(question["from"]["chapter"], 0);
+        let choices = question["choices"].as_array().unwrap();
+        assert!(choices.iter().all(|one| one.get("chapter").is_none()));
+    }
+}
+
+#[tokio::test]
+async fn an_answer_is_only_promised_a_judge_when_an_ai_is_there() {
+    let world = World::new();
+    world.tell();
+    let mut chosen = Preferences::default();
+    chosen.tasks.insert("quiz".to_owned(), "source".into());
+    let sql = "INSERT INTO ai_preference VALUES(?,1,?)";
+    world.db.execute(sql, params![ANN, chosen.encode()]).unwrap();
+    let round = world.phone(ANN).await;
+    assert_eq!(round["questions"][2]["judged"], false, "{round}");
 }
 
 #[tokio::test]

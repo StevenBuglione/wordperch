@@ -6,7 +6,7 @@ use unicode_general_category::{GeneralCategory as G, get_general_category};
 use wordperch_core::utf16;
 
 use super::forms::Forms;
-use chapters::chapters;
+pub(in crate::rules) use chapters::{chapters, numeral};
 use scripts::{han, kana, signs, unspaced};
 
 mod chapters;
