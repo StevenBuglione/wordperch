@@ -4,6 +4,7 @@ import '../navigation_mark.dart';
 import '../press.dart';
 import '../tones.dart';
 import '../typography.dart';
+import 'glass.dart';
 import 'standing.dart';
 
 typedef CouchTab = ({
@@ -48,27 +49,17 @@ class CouchBar extends StatelessWidget {
     ),
   );
 
-  Widget _pill(BuildContext context) {
-    final tone = Tones.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          tone.ink.withValues(alpha: .1),
-          tone.canvas,
-        ).withValues(alpha: .86),
-        borderRadius: BorderRadius.circular(height / 2),
-        border: Border.all(color: tone.ink.withValues(alpha: .1)),
+  Widget _pill(BuildContext context) => CouchGlass(
+    radius: height / 2,
+    child: Padding(
+      padding: const EdgeInsets.all(_pad),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [for (var i = 0; i < tabs.length; i++) _tab(context, i)],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(_pad),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 4,
-          children: [for (var i = 0; i < tabs.length; i++) _tab(context, i)],
-        ),
-      ),
-    );
-  }
+    ),
+  );
 
   Widget _tab(BuildContext context, int index) {
     final (:title, :icon, id: _, page: _, floats: _) = tabs[index];
@@ -86,12 +77,12 @@ class CouchBar extends StatelessWidget {
             alignment: Alignment.center,
             decoration: here && !Standing.of(context)
                 ? BoxDecoration(
-                    color: Tones.of(context).ink.withValues(alpha: .19),
+                    color: Tones.of(context).ink.withValues(alpha: .2),
                     borderRadius: BorderRadius.circular(height),
                   )
                 : null,
             child: icon == null
-                ? text(title, 28, weight: FontWeight.w500, tracking: -.3)
+                ? text(title, 29, weight: FontWeight.w500, tracking: -.3)
                 : NavigationMark(icon, Tones.of(context).ink, 31),
           ),
         ),

@@ -6,7 +6,12 @@ const recipes = <String, List<String>>{
   'BackdropFilter': [pane, 'lib/ui/page_blur.dart'],
   'BackdropFilterLayer': [pane],
   'ImageFilter.shader': [pane],
-  'GlassLook.': [pane, 'lib/ui/growing_glass.dart', 'lib/ui/phone_tabs.dart'],
+  'GlassLook.': [
+    pane,
+    'lib/ui/growing_glass.dart',
+    'lib/ui/phone_tabs.dart',
+    'lib/ui/couch/glass.dart',
+  ],
   'GlassPane(': [
     pane,
     'lib/ui/growing_glass.dart',
@@ -18,6 +23,7 @@ const recipes = <String, List<String>>{
     'lib/ui/backdrop_strip.dart',
     'lib/ui/page_blur.dart',
     'lib/ui/cover_light.dart',
+    'lib/ui/couch/glow_picture.dart',
     'lib/ui/cards/page.dart',
     'lib/ui/cards/lift_page.dart',
     'lib/reader/focus/chapter_turn.dart',
