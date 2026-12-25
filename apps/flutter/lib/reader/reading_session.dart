@@ -19,6 +19,7 @@ import '../domain/focus_line.dart';
 import '../domain/focus_turn.dart';
 import '../domain/note_facts.dart';
 import '../domain/print_layout.dart';
+import '../domain/printed_chapters.dart';
 import '../domain/reader_citation.dart';
 import '../domain/reading_pace.dart';
 import '../domain/study_forms.dart';
@@ -88,7 +89,21 @@ class ReadingSession extends ChangeNotifier {
   late final stopped = StoppedPlace(this);
   void refresh() => notifyListeners();
 
-  ChapterTime get remaining => look.pace.remaining(sections, href, offset);
+  PrintedChapters? get printed => chapters.printed;
+  ChapterTime get remaining =>
+      look.pace.remaining(sections, href, offset, printed);
+  Duration focusLeft({double? preview}) {
+    final whole = playback.timeLeft(preview: preview);
+    final at = preview == null
+        ? playback.position
+        : (text.length * preview).round();
+    final to = printed?.at(section, at)?.to;
+    if (to == null) return whole;
+    if (to.section == section) return whole - playback.timeFrom(to.offset);
+    final words = printed!.beyond(section, to).words;
+    return whole + Duration(milliseconds: words * 60000 ~/ playback.pace);
+  }
+
   int? _focusReturn;
   bool get returningToWord => _focusReturn == offset && !focus;
   ReadRange? _visiblePage;

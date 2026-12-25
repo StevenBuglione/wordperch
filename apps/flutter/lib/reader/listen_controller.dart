@@ -160,8 +160,16 @@ class ListenController extends ChangeNotifier implements Speaks {
   }
 
   static const wordsAMinute = AloudTime.wordsAMinute;
-  double get chapterMinutes =>
-      (track.words.length - track.word(r.offset)) / (wordsAMinute * rate);
+  double get chapterMinutes => _wordsLeft / (wordsAMinute * rate);
+  int get _wordsLeft {
+    final from = track.word(r.offset), printed = r.printed;
+    final to = printed?.at(r.section, r.offset)?.to;
+    if (printed == null || to == null) return track.words.length - from;
+    return to.section == r.section
+        ? track.word(to.offset) - from
+        : track.words.length - from + printed.beyond(r.section, to).words;
+  }
+
   int get minutesLeft => chapterMinutes.floor();
   String seekLabel(double f) {
     final total = track.words.length;

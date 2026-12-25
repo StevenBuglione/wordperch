@@ -46,10 +46,7 @@ class TvWord extends StatelessWidget {
                   share: r.fraction,
                   lead: chapterLine(context.words, r),
                   left: context.words.readerHoldMinutesLeft(
-                    (r.playback.timeLeft().inSeconds / 60).round().clamp(
-                      1,
-                      9999,
-                    ),
+                    (r.focusLeft().inSeconds / 60).round().clamp(1, 9999),
                   ),
                   right: context.words.settingsWordsAMinute(r.wpm),
                   ink: ink,

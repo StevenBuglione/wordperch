@@ -45,6 +45,12 @@ class PageNumbers {
   int leftIn(BookPage place) =>
       math.max(0, pagesIn(place.section) - 1 - place.index);
 
+  int leftUntil(BookPage place, BookPage last) =>
+      math.max(0, numberOf(last) - numberOf(place));
+
+  BookPage lastBefore(int section) =>
+      (section: section - 1, index: pagesIn(section - 1) - 1);
+
   int get shownTotal =>
       exact || total < 100 ? total : (total / 10).round() * 10;
 }

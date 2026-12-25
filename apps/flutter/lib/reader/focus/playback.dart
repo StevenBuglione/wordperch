@@ -39,17 +39,18 @@ class FocusPlayback {
       ? 1
       : settings.words;
   int get position => _line.length == 0 ? 0 : _line[_index].start;
-  Duration timeLeft({double? preview}) {
-    final index = preview == null
-        ? _index
-        : _line.wordAt((_line.text.length * preview).round());
-    return _line.timeLeft(
-      index,
-      sentences ? 1 : count,
-      voiced ? settings.speed.clamp(136, 425) : previewPace ?? speed,
-      linger: !voiced && !sentences && settings.linger,
-    );
-  }
+  int get pace =>
+      voiced ? settings.speed.clamp(136, 425) : previewPace ?? speed;
+  Duration timeLeft({double? preview}) => preview == null
+      ? _timeAfter(_index)
+      : timeFrom((_line.text.length * preview).round());
+  Duration timeFrom(int offset) => _timeAfter(_line.wordAt(offset));
+  Duration _timeAfter(int index) => _line.timeLeft(
+    index,
+    sentences ? 1 : count,
+    pace,
+    linger: !voiced && !sentences && settings.linger,
+  );
 
   String get word => _line.sample(_index, count);
   ({int start, int end, String text})? get place => _line.length == 0
