@@ -130,7 +130,9 @@ class _BookDetails extends State<BookDetails> {
     super.didChangeDependencies();
     if (asked || !displayOf(context).mobile) return;
     asked = true;
-    answers.ask();
+    answers
+      ..ask()
+      ..askMarks().ignore();
   }
 
   @override
