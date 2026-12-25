@@ -7,7 +7,7 @@ use rusqlite::Connection;
 use tokio::time::Instant;
 use wordperch_accounts_api::display::Display as _;
 use wordperch_contract::types::{
-    DisplayStateInput, DisplayWaiting, RemoteCommand, RemoteHandoff, RemoteScreen, RemoteScreens,
+    DisplayPhone, DisplayStateInput, DisplayWaiting, RemoteCommand, RemoteHandoff, RemoteScreen, RemoteScreens,
 };
 use wordperch_reading_api::remote::{Now, Remote as _, Report, Request};
 use wordperch_store::Error;
@@ -203,6 +203,17 @@ pub(super) async fn left<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resul
     Ok(no_content())
 }
 
+pub(super) async fn near<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
+    let token = token(api, parts, true).await?;
+    let reader = reader(api, token, true).await?;
+    if reader.device.is_none() {
+        return Err(Stop::Fail(Error::Failure("sign_in_required")));
+    }
+    Ok(ok(&DisplayPhone {
+        near: api.live.phones.near(&reader.grant.id),
+    }))
+}
+
 struct Screens {
     reader: String,
     seen: u64,
@@ -268,6 +279,8 @@ pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
     let started = Instant::now();
     let mut held = Duration::ZERO;
     let (mut place, mut ending) = (None, false);
+    let phone = query(&parts.uri, "input").as_deref() == Some("1");
+    let mut here = None;
     loop {
         let server = Arc::clone(api);
         let found = act(api, token.clone(), false, false, move |db, grant, now| {
@@ -281,6 +294,9 @@ pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
         let lives: String = found.all.iter().map(|tv| if tv.live { '1' } else { '0' }).collect();
         let version = format!("{}-{}-{lives}", api.live.boot(), found.seen);
         let line = api.live.reader(&found.reader);
+        if phone && here.is_none() {
+            here = Some(api.live.phones.here(&found.reader));
+        }
         let waits = !ending && !found.all.is_empty() && after.as_ref() == Some(&version) && Instant::now() < until;
         if waits && place.is_none() {
             place = api.live.place(&line);

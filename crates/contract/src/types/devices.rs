@@ -81,7 +81,7 @@ pub struct RemoteHandoff {
     #[wire(
         optional,
         nullable,
-        description = "What to open: the notebook page of a note, the conversation of a chat or the unfinished note of a draft. A note or chat without it starts a new one, about bookId when given."
+        description = "What to open: the notebook page of a note, the conversation of a chat or the unfinished note of a draft. A note or chat without it starts a new one, about bookId when given. For a chat the phone is the input only: what is asked there is shown on the TV."
     )]
     pub target: Option<String>,
     #[serde(default)]

@@ -8,15 +8,23 @@ import '../tv_controls.dart';
 
 enum HandKind { note, draft, chat, list, source, problem }
 
+abstract interface class GuestSeat {
+  void show(String thread);
+  void hear({required bool on});
+}
+
 class TvGuest extends ChangeNotifier {
-  TvGuest(this._controls);
+  TvGuest(this._controls, {Future<bool> Function()? phoneNear})
+    : _phoneNear = phoneNear;
   final ValueListenable<TvControls?> _controls;
+  final Future<bool> Function()? _phoneNear;
 
   static const offerLasts = Duration(minutes: 10);
 
   String? _thread;
   bool _hears = false, _takes = false, _closed = false;
   int _asked = 0;
+  GuestSeat? _seat;
   TvControls? _paused;
   RemoteHandoff? _handoff;
   Timer? _offer;
@@ -24,7 +32,7 @@ class TvGuest extends ChangeNotifier {
 
   String? get showing => _thread;
   bool get hears => _hears;
-  bool get open => _thread != null || _hears;
+  bool get open => _seat == null && (_thread != null || _hears);
   bool get waits => _paused != null && _paused == _controls.value;
   int get asked => _asked;
   RemoteHandoff? get handoff => _handoff;
@@ -36,19 +44,43 @@ class TvGuest extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<bool> phoneNear() async {
+    if (!_takes || _closed) return false;
+    return await _phoneNear?.call() ?? false;
+  }
+
+  void seat(GuestSeat seat) {
+    if (identical(seat, _seat) || _closed) return;
+    _seat = seat;
+    notifyListeners();
+  }
+
+  void unseat(GuestSeat seat) {
+    if (!identical(seat, _seat) || _closed) return;
+    _seat = null;
+    if (_thread != null || _hears || _paused != null) return _end();
+    notifyListeners();
+  }
+
   void show(String? thread) {
+    if (thread == null && _seat != null) {
+      _thread = null;
+      return notifyListeners();
+    }
     if (thread == null) return leave();
     _thread = thread;
     _asked++;
     _stop();
+    _seat?.show(thread);
     notifyListeners();
   }
 
   void hear({required bool on}) {
     if (on == _hears) return;
-    if (!on && _thread == null) return leave();
+    if (!on && _thread == null && _seat == null) return leave();
     _hears = on;
     if (on) _stop();
+    _seat?.hear(on: on);
     notifyListeners();
   }
 
@@ -66,7 +98,11 @@ class TvGuest extends ChangeNotifier {
   }
 
   void leave({bool goOn = true}) {
-    if (!open && _paused == null) return;
+    if (_seat != null || !open && _paused == null) return;
+    _end(goOn: goOn);
+  }
+
+  void _end({bool goOn = true}) {
     final again = waits && goOn ? _paused : null;
     _thread = null;
     _hears = false;
@@ -93,7 +129,7 @@ class TvGuest extends ChangeNotifier {
     );
     taken.value = null;
     _offer?.cancel();
-    _offer = Timer(offerLasts, () => _end(offer.id));
+    _offer = Timer(offerLasts, () => withdraw(offer.id));
     notifyListeners();
     return offer.id;
   }
@@ -101,10 +137,10 @@ class TvGuest extends ChangeNotifier {
   void took(String id) {
     if (_handoff?.id != id) return;
     taken.value = id;
-    _end(id);
+    withdraw(id);
   }
 
-  void _end(String id) {
+  void withdraw(String id) {
     if (_handoff?.id != id) return;
     _offer?.cancel();
     _offer = null;

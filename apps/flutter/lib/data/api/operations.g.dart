@@ -317,6 +317,7 @@ enum Operation {
   putDisplayNow('PUT', '/api/v2/display/now'),
   putDisplayState('PUT', '/api/v2/display/state'),
   deleteDisplayState('DELETE', '/api/v2/display/state'),
+  getDisplayPhone('GET', '/api/v2/display/phone'),
   getDisplayCommands('GET', '/api/v2/display/commands'),
   getDisplayCompletedChapters('GET', '/api/v2/display/editions/{edition}/chapters'),
   displayCompleteChapter('POST', '/api/v2/display/editions/{edition}/chapters/complete'),

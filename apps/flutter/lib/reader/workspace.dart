@@ -814,6 +814,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   void _offerTv({required bool on}) {
     if (_offers == on) return;
     _offers = on;
+    session.tvs.input = on;
     on
         ? session.tvOffer.addListener(changedSpot)
         : session.tvOffer.removeListener(changedSpot);

@@ -241,6 +241,13 @@ pub struct DisplayStateInput {
     pub handoff: Option<RemoteHandoff>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayPhone {
+    #[wire(description = "Whether a phone of this reader is open now, so it can be asked to be the TV's input.")]
+    pub near: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct DisplayWaiting {

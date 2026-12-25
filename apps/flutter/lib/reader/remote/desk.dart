@@ -90,6 +90,7 @@ class RemoteDesk extends ChangeNotifier {
     });
   }
 
+  bool occupied = false;
   bool _private = false;
   bool get private => _private;
   bool get shows => now?.can('show') ?? false;

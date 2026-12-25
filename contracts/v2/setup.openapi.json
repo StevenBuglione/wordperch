@@ -6744,6 +6744,20 @@
         }
       }
     },
+    "/api/v2/display/phone": {
+      "get": {
+        "operationId": "getDisplayPhone",
+        "description": "Whether a phone of this reader is open now, so the TV can ask it to be its input.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayPhone"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/commands": {
       "get": {
         "operationId": "getDisplayCommands",
@@ -7011,6 +7025,13 @@
             "required": false,
             "description": "Seconds to wait for a change, 0 without it.",
             "schema": {"type": "integer", "minimum": 0, "maximum": 25}
+          },
+          {
+            "name": "input",
+            "in": "query",
+            "required": false,
+            "description": "1 from a phone that can be talked to and typed on for a TV.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 1}
           }
         ],
         "responses": {
@@ -17059,6 +17080,16 @@
         "required": ["commands"],
         "properties": {"commands": {"type": "array", "items": {"$ref": "#/components/schemas/RemoteCommand"}}}
       },
+      "DisplayPhone": {
+        "type": "object",
+        "required": ["near"],
+        "properties": {
+          "near": {
+            "type": "boolean",
+            "description": "Whether a phone of this reader is open now, so it can be asked to be the TV's input."
+          }
+        }
+      },
       "DisplayProgressSave": {
         "type": "object",
         "required": ["href", "offset"],
@@ -21119,7 +21150,7 @@
           "bookId": {"type": ["string", "null"]},
           "target": {
             "type": ["string", "null"],
-            "description": "What to open: the notebook page of a note, the conversation of a chat or the unfinished note of a draft. A note or chat without it starts a new one, about bookId when given."
+            "description": "What to open: the notebook page of a note, the conversation of a chat or the unfinished note of a draft. A note or chat without it starts a new one, about bookId when given. For a chat the phone is the input only: what is asked there is shown on the TV."
           },
           "title": {"type": ["string", "null"], "description": "What the phone names it by: the book or the web page."},
           "link": {"type": ["string", "null"], "description": "The web page of a source, always https."}

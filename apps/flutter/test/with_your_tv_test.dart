@@ -191,6 +191,37 @@ void main() {
     },
   );
 
+  testWidgets('a chat chosen on the TV makes the phone its input', (
+    tester,
+  ) async {
+    Json offers(String id) => _tv(
+      extra: {
+        'handoff': {'id': id, 'kind': 'chat', 'bookId': '1'},
+      },
+    );
+    final house = _House([offers('h-1')]);
+    await phone(tester, house, (tour) async {
+      expect(find.byType(RemoteScreen), findsNothing);
+      await tester.tap(find.text('Talk or type here'));
+      await tour.settle(24);
+      expect(find.byType(RemoteScreen), findsOneWidget);
+      expect(find.text('Talk or type here'), findsNothing);
+      expect(house.sent, ['den took:h-1']);
+      await ask(tour, 'Who keeps the lamp?');
+      expect(house.sent.last, startsWith('den show:'));
+      await tester.tap(find.bySemanticsLabel('Only on this phone'));
+      await tour.settle(6);
+      house
+        ..sent.clear()
+        ..tvs = [offers('h-2')];
+      await tester.pump(const Duration(seconds: 16));
+      await tour.settle(24);
+      expect(house.sent, ['den took:h-2']);
+      await ask(tour, 'And who took it?');
+      expect(house.sent.last, startsWith('den show:'));
+    });
+  });
+
   testWidgets('an older server or TV keeps the page as it was', (tester) async {
     final house = _House([
       _tv(

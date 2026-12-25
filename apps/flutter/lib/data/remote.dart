@@ -137,11 +137,16 @@ class RemoteControl {
   Future<({List<RemoteNow> tvs, String version})> waitForNews({
     required String? after,
     required Duration wait,
+    bool input = false,
     Completer<void>? cancellation,
   }) async {
     final reply = await api.call(
       Operation.getDevicesNow,
-      query: {'after': ?after, 'wait': '${wait.inSeconds}'},
+      query: {
+        'after': ?after,
+        'wait': '${wait.inSeconds}',
+        if (input) 'input': '1',
+      },
       cancellation: cancellation,
       requestTimeout: wait + const Duration(seconds: 10),
     );

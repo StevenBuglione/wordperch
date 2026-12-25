@@ -109,9 +109,9 @@ pub use diagnostics::{
     ServerProblemDetail, ServerTiming, TelemetryCollector, TelemetryCollectorInput,
 };
 pub use display::{
-    DisplayBookOpen, DisplayNowInput, DisplayNowReply, DisplayProgressSave, DisplayReading, DisplaySaveReply,
-    DisplaySectionContent, DisplaySectionInfo, DisplayStateInput, DisplayWaiting, NoteDraft, RemoteCommand,
-    StudyOperation,
+    DisplayBookOpen, DisplayNowInput, DisplayNowReply, DisplayPhone, DisplayProgressSave, DisplayReading,
+    DisplaySaveReply, DisplaySectionContent, DisplaySectionInfo, DisplayStateInput, DisplayWaiting, NoteDraft,
+    RemoteCommand, StudyOperation,
 };
 pub use editions::{
     BlockDescriptor, ChapterCompleteInput, ChapterCompleteInputMode, ChapterMarkup, Checkpoint, CheckpointRecoveryCode,
@@ -350,6 +350,7 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<DisplaySectionContent>();
     registry.include::<DisplaySectionInfo>();
     registry.include::<DisplayStateInput>();
+    registry.include::<DisplayPhone>();
     registry.include::<DisplayWaiting>();
     registry.include::<EgressRefusalView>();
     registry.include::<EgressView>();

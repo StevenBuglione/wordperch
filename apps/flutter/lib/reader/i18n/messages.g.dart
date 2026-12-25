@@ -7134,6 +7134,7 @@ class ReaderStrings {
   String get withTvRemoteClose => _language == 'es' ? "Cerrar el mando" : kDebugMode && _language == 'en-XA' ? "⟦Çļöšé ţĥé ŕéɱöţé ŏñé ţ⟧" : "Close the remote";
   String get withTvRight => _language == 'es' ? "Derecha" : kDebugMode && _language == 'en-XA' ? "⟦Ŕîĝĥţ ŏñ⟧" : "Right";
   String get withTvTakeOff => _language == 'es' ? "Quitar de la TV" : kDebugMode && _language == 'en-XA' ? "⟦Ţåķé îţ öƒƒ ţĥé ŢṼ ŏñé ţ⟧" : "Take it off the TV";
+  String get withTvTalkHere => _language == 'es' ? "Habla o escribe aquí" : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ öŕ ţýþé ĥéŕé ŏñé ţ⟧" : "Talk or type here";
   String get withTvTitle => _language == 'es' ? "Con tu TV" : kDebugMode && _language == 'en-XA' ? "⟦Ŵîţĥ ýöûŕ ŢṼ ŏñé⟧" : "With your TV";
   String withTvType(Object? v1) => _language == 'es' ? "Escribir en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé öñ $v1 ŏñ⟧" : "Type on $v1";
   String get withTvUp => _language == 'es' ? "Arriba" : kDebugMode && _language == 'en-XA' ? "⟦Ûþ ŏ⟧" : "Up";

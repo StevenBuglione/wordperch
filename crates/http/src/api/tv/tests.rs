@@ -397,3 +397,20 @@ async fn what_the_tv_hands_over_waits_for_the_phone_and_ends_once() {
         assert_eq!(reply.status, 422, "{strange}");
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tv_knows_whether_a_phone_can_be_its_input() {
+    let (room, tv) = Room::new().await;
+    let near = async || room.house.call("GET", "display/phone", &tv, Value::Null).await;
+    assert_eq!(near().await.body, json!({ "near": false }));
+    let first = room.screens(&room.phone, "").await;
+    assert_eq!(near().await.body["near"], false);
+    let version = first.body["version"].as_str().unwrap();
+    let path = format!("devices/now?after={version}&wait=25&input=1");
+    let waiting = room.waits(&path, &room.phone);
+    settled().await;
+    assert_eq!(near().await.body["near"], true);
+    waiting.abort();
+    let other = room.house.call("GET", "display/phone", &room.phone, Value::Null).await;
+    assert_eq!(other.status, 401, "{}", other.body);
+}
