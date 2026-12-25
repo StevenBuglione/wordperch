@@ -163,6 +163,19 @@ class _CouchSettingsState extends State<CouchSettings> {
           now: _voices.any((v) => v.id == look.voice) ? look.voice! : '',
           choose: _hear,
         ),
+      'language': (
+        title: words.languageTitle,
+        note: words.languageNote,
+        choices: {
+          deviceLanguage: words.languageDevice,
+          'en': 'English',
+          'es': 'Español',
+        },
+        now: look.language,
+        choose: (v) => unawaited(
+          StyleScope.of(context)!.chooseLanguage(widget.session.account, v),
+        ),
+      ),
     };
   }
 
@@ -285,6 +298,7 @@ class _CouchSettingsState extends State<CouchSettings> {
         pick('theme'),
         pick('size'),
         pick('font'),
+        pick('language'),
         couchLabel(words.settingsFocusListen),
         pick('focus'),
         pick('listen'),

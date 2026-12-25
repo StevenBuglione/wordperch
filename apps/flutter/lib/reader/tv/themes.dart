@@ -80,6 +80,7 @@ class _TvThemesState extends State<TvThemes> {
                 if (TvPages.fits(context, r)) _pages(w),
                 _justify(w),
               ],
+              ..._spacing(w),
             ],
           ),
         ),
@@ -176,6 +177,58 @@ class _TvThemesState extends State<TvThemes> {
       more: turn,
       run: null,
     );
+  }
+
+  List<Widget> _spacing(ReaderStrings w) {
+    final look = edit.look;
+    Widget line(
+      String key,
+      String name,
+      double now, {
+      required double low,
+      required double high,
+      required double step,
+    }) {
+      void to(double next) =>
+          edit.space(key, next.clamp(low, high), low: low, high: high);
+      return TvLine(
+        name,
+        value: '${(now * 100).round()}%',
+        less: () => to(now - step),
+        more: () => to(now + step),
+        ends: (now <= low, now >= high),
+        run: null,
+      );
+    }
+
+    final letters = line(
+      'letters',
+      w.readerLayoutLetterSpacing,
+      look.letters,
+      low: 0,
+      high: .12,
+      step: .01,
+    );
+    if (r.focus) return [letters];
+    return [
+      line(
+        'spacing',
+        w.readerLayoutLineSpacing,
+        look.spacing,
+        low: .8,
+        high: 1.6,
+        step: .04,
+      ),
+      letters,
+      line(
+        'words',
+        w.readerLayoutWordSpacing,
+        look.wordSpace,
+        low: 0,
+        high: .5,
+        step: .05,
+      ),
+    ];
   }
 
   Widget _justify(ReaderStrings w) {

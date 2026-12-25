@@ -65,15 +65,15 @@ void main() {
     });
   });
 
-  testWidgets('settings are ten rows, all whole, and Back keeps the row', (
+  testWidgets('settings are eleven rows, all whole, and Back keeps the row', (
     tester,
   ) async {
     await Couch.app(tester, (couch) async {
       await _to(couch, 'Account');
       await couch.walk(
         'To Settings',
-        [Remote.select, Remote.arrowDown, Remote.select],
-        most: 3,
+        [Remote.select, Remote.arrowDown, Remote.arrowDown, Remote.select],
+        most: 4,
         to: 'Page color, Perch',
       );
       final seen = {couch.focused};
@@ -82,8 +82,8 @@ void main() {
         seen.add(couch.focused);
         expect(couch.place.bottom, lessThan(540 - 24));
       }
-      expect(seen, hasLength(10));
-      await couch.press(Remote.arrowUp, 9);
+      expect(seen, hasLength(11));
+      await couch.press(Remote.arrowUp, 10);
       await couch.walk(
         'Another page color',
         [Remote.select, Remote.arrowDown, Remote.select, Remote.goBack],
@@ -97,7 +97,7 @@ void main() {
     await Couch.app(tester, (couch) async {
       await _to(couch, 'Account');
       await couch.press(Remote.select);
-      await couch.press(Remote.arrowDown, 2);
+      await couch.press(Remote.arrowDown, 3);
       expect(couch.focused, 'Disconnect TV');
       await couch.press(Remote.select);
       expect(couch.focused, 'Stay');
