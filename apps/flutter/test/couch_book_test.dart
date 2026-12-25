@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -43,7 +44,11 @@ Json _book({List<Json> contents = const [], int percent = 40}) => {
 };
 
 void main() {
-  Future<(Couch, List<String>)> open(WidgetTester tester, Json json) async {
+  Future<(Couch, List<String>)> open(
+    WidgetTester tester,
+    Json json, {
+    bool doors = true,
+  }) async {
     final did = <String>[];
     final session = LibrarySession(
       Access(
@@ -65,9 +70,13 @@ void main() {
         read: (_) => did.add('read'),
         listen: (_) => did.add('listen'),
         section: did.add,
-        more: (_) => did.add('more'),
+        more: (_, doors) => did.addAll(doors.map((one) => one.name)),
         open: (_) {},
         retry: () {},
+        writer: doors ? (_) {} : null,
+        series: doors
+            ? (details) => details.series['id'] == null ? null : () {}
+            : null,
       ),
     );
     return (couch, did);
@@ -88,8 +97,9 @@ void main() {
     await couch.press(Remote.arrowDown);
     await couch.settle();
     expect(couch.focused, 'Chapter 7');
-    expect(couch.place.left, inInclusiveRange(40, 90));
-    expect(couch.place.top, inInclusiveRange(260, 310));
+    final place = couch.place, scale = tester.view.devicePixelRatio;
+    expect(place.left * scale, closeTo(80, 2));
+    expect(place.top * scale, closeTo(296, 6));
     expect(card('READING NOW'), findsOneWidget);
     expect(card('NEXT'), findsOneWidget);
     expect(card('The Tide'), findsOneWidget);
@@ -144,5 +154,25 @@ void main() {
     expect(card('READING NOW'), findsNothing);
     expect(card('READ'), findsNothing);
     expect(card('10m'), findsWidgets);
+  });
+
+  testWidgets('More leads to the author and the series when there is one', (
+    tester,
+  ) async {
+    Future<List<String>> told(Json json, {bool doors = true}) async {
+      final (couch, did) = await open(tester, json, doors: doors);
+      await couch.along(Remote.arrowRight, 'More', most: 4);
+      await couch.press(Remote.select);
+      await tester.pumpWidget(const SizedBox());
+      return did;
+    }
+
+    final series = {
+      ..._book(),
+      'series': {'id': 4, 'name': 'Shores', 'books': <Json>[]},
+    };
+    expect(await told(series), ['By A. Writer', 'Shores series']);
+    expect(await told(_book()), ['By A. Writer']);
+    expect(await told(series, doors: false), isEmpty);
   });
 }
