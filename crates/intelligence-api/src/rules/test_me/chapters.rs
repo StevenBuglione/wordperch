@@ -14,7 +14,7 @@ pub struct Chapters {
 pub fn chapters(limit: &Scope, kept: Kept<'_>, place: Option<(&str, i32)>, numbers: &Numbers<'_>) -> Chapters {
     let limit = numbers.scope(limit, place);
     Chapters {
-        named: numbers.read(&limit),
+        named: numbers.read(&limit, place),
         limit,
         path: kept.told.map_or_else(Vec::new, |told| told.path.clone()),
         ask: kept.ask.cloned(),
