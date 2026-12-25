@@ -22,6 +22,7 @@ import 'book_menu_answers.dart';
 import 'collections/membership.dart';
 import 'components.dart';
 import 'download_controls.dart';
+import 'guest/hand_panel.dart';
 import 'i18n/language.dart';
 import 'inbox.dart';
 import 'intelligence/book_privacy.dart';
@@ -203,7 +204,11 @@ class _BookActions extends State<BookActions> {
     );
   });
 
+  BookMenuPage? onPhone(HandKind kind) =>
+      bookOnPhone(widget.session.tv?.guest, kind, widget.book);
+
   void report() {
+    if (onPhone(HandKind.problem) case final page?) return open(page);
     final account = widget.session.account, book = widget.book.id;
     open((context) async {
       await openPreference<void>(context, FeedbackPage(account, book: book));
@@ -367,6 +372,12 @@ class _BookActions extends State<BookActions> {
                 Icons.playlist_add,
                 checked: next ? true : null,
               ),
+              if (onPhone(HandKind.list) case final page?)
+                GlassMenuItem(
+                  () => open(page),
+                  w.libraryMenuAddToList,
+                  Icons.playlist_add_check,
+                ),
               if (manage)
                 GlassMenuItem.submenu(
                   w.libraryMenuAdd,

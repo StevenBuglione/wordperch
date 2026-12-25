@@ -5,6 +5,7 @@
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Ask { pub source : String , pub question : Question , pub allowance : u32 , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Installed { pub id : String , pub name : String , pub on : bool , pub asks : Vec < String > , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Portrait { pub source : String , pub name : String , pub allowance : u32 , pub picture : PictureLink , }
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct SamePerson { pub connection : String , pub person : String , pub source : String , pub name : String , pub record : String , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Writer { pub connection : String , pub id : String , pub name : String , pub pictured : bool , }
 # [derive (Debug , Clone , PartialEq)] pub struct Finding { pub source : String , pub name : String , pub record : PersonRecord , }
 # [derive (Debug , Clone , PartialEq)] pub struct SourceFacts { pub name : String , pub link : Option < String > , pub facts : Vec < Fact > , }
@@ -95,6 +96,7 @@ trait Sources< D : Db >::fn portrait_fetched (db : & D :: Conn , who : Who < '_ 
 trait Sources< D : Db >::fn portrait_lost (db : & D :: Conn , who : Who < '_ > , source : & str) -> Result < () , D :: Error >
 trait Sources< D : Db >::fn progress (db : & D :: Conn , writers : & [Writer] , sources : & [& Introduction] , now : i64) -> Result < Progress , D :: Error >
 trait Sources< D : Db >::fn read_in (db : & D :: Conn , languages : & [& str] , now : i64) -> Result < () , D :: Error >
+trait Sources< D : Db >::fn same_people (db : & D :: Conn) -> Result < Vec < SamePerson > , D :: Error >
 trait Sources< D : Db >::fn set_order (db : & D :: Conn , subject : Subject , ids : & [String]) -> Result < () , D :: Error >
 trait Sources< D : Db >::fn spent (db : & D :: Conn , source : & str , requests : u32 , now : i64) -> Result < () , D :: Error >
 trait Sources< D : Db >::fn withdraw (db : & D :: Conn , source : & str) -> Result < () , D :: Error >

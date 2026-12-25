@@ -21,6 +21,7 @@ import 'filed_groups.dart';
 import 'find_entry.dart';
 import 'library_views.dart';
 import 'look.dart';
+import 'missed_shelf.dart';
 import 'shelved_grid.dart';
 
 class CouchLibrary extends StatefulWidget {
@@ -40,6 +41,7 @@ class _CouchLibraryState extends State<CouchLibrary> {
   final _filed = <GroupType, FiledGroups>{};
   final _side = GlobalKey<CouchSideListState>();
   final _handle = CouchGridHandle();
+  final _again = FocusNode(debugLabel: 'Try again');
   final _scrolls = <LibraryView, ScrollController>{};
   LibraryContents? _contents;
   Object? _problem;
@@ -59,6 +61,7 @@ class _CouchLibraryState extends State<CouchLibrary> {
   void dispose() {
     session.removeListener(_load);
     _handle.dispose();
+    _again.dispose();
     for (final feed in _feeds.values) {
       feed.dispose();
     }
@@ -71,7 +74,7 @@ class _CouchLibraryState extends State<CouchLibrary> {
   Future<void> _load() async {
     final now = ++_request;
     try {
-      final found = await LibraryContents.load(session);
+      final found = await LibraryContents.load(session, _contents);
       if (!mounted || now != _request) return;
       setState(() {
         _contents = found;
@@ -121,7 +124,29 @@ class _CouchLibraryState extends State<CouchLibrary> {
     return KeyEventResult.handled;
   }
 
+  void _into() {
+    if (!_handle.enter()) MissedShelf.enter(_again);
+  }
+
+  VoidCallback _retries(VoidCallback retry) => () {
+    _side.currentState?.enter();
+    retry();
+  };
+
+  bool _empty(LibraryContents contents) => switch (_view) {
+    PartView(part: LibraryPart.series) => contents.shelf.series.isEmpty,
+    PartView(part: LibraryPart.authors) => contents.shelf.authors.isEmpty,
+    PartView(part: LibraryPart.collections) =>
+      contents.shelf.collections.isEmpty,
+    _ => false,
+  };
+
   Widget _grid(LibraryContents contents) => switch (_view) {
+    _ when _empty(contents) => MissedShelf(
+      contents.missed(_view),
+      _retries(_load),
+      node: _again,
+    ),
     PartView(part: LibraryPart.series) => _groups(GroupType.series),
     PartView(part: LibraryPart.authors) => _groups(GroupType.author),
     PartView(part: LibraryPart.collections) => CollectionShelf(
@@ -136,6 +161,8 @@ class _CouchLibraryState extends State<CouchLibrary> {
       widget.open,
       memory: _view,
       handle: _handle,
+      missed: (problem, retry) =>
+          MissedShelf(problem, _retries(retry), node: _again),
     ),
   };
 
@@ -213,7 +240,7 @@ class _CouchLibraryState extends State<CouchLibrary> {
               items: contents.items(context),
               chosen: _view,
               choose: _choose,
-              into: _handle.enter,
+              into: _into,
               top: room.top + 23,
               bottom: room.bottom + 40,
               first: true,

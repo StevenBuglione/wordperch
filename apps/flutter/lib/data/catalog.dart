@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../domain/letter_steps.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
@@ -207,6 +208,12 @@ class ShelfPage {
       },
       syncing = data.syncing?.toJson(),
       arriving = Arrival.of(data.arriving, data.arrivingFrom),
+      letters = switch (data.letters) {
+        final marks? => LetterSteps([
+          for (final mark in marks) (letter: mark.letter, at: mark.at),
+        ]),
+        null => null,
+      },
       libraries = data.libraries;
   final List<CatalogBook> books;
   final String? cursor;
@@ -214,6 +221,7 @@ class ShelfPage {
   final Map<String, int> counts;
   final Json? syncing;
   final Arrival? arriving;
+  final LetterSteps? letters;
   final List<String> libraries;
 }
 
@@ -230,6 +238,8 @@ class Catalog {
     String status = 'all',
     String sort = 'added',
     int? wpm,
+    bool letters = false,
+    int? at,
   }) async => ShelfPage(
     await ApiCalls(api).readerShelf(
       cursor: cursor,
@@ -241,6 +251,8 @@ class Catalog {
       query: query.trim().isEmpty ? null : query.trim(),
       status: status == 'all' ? null : status,
       sort: sort == 'added' ? null : sort,
+      letters: letters ? 'true' : null,
+      at: at,
     ),
   );
   Future<CatalogBook> book(String id) async {

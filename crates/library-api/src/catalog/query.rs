@@ -74,6 +74,8 @@ pub struct Condition {
     pub args: Vec<Key>,
 }
 
+pub const BY_LETTER: &str = "letter";
+
 #[derive(Debug, Clone)]
 pub struct Query {
     pub text: Option<String>,
@@ -120,6 +122,7 @@ pub struct Page {
     pub rows: Vec<Book>,
     pub total: Option<i64>,
     pub keys: Vec<Vec<Key>>,
+    pub letters: Vec<(char, i64)>,
 }
 
 #[derive(Debug, Clone)]

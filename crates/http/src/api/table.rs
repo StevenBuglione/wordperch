@@ -2,7 +2,7 @@ use axum::extract::Request;
 use axum::http::Method;
 
 use super::routes::{Assisted, Library, Route};
-use super::{ai, ai_accounts, ask, catch_up, detail, fallback, home, study_ops, voice};
+use super::{ai, ai_accounts, ask, catch_up, detail, fallback, home, study_ops, test_me, voice};
 
 pub(super) fn admits(route: &Route, request: &Request) -> bool {
     !matches!(route, Route::Assisted(Assisted::Voice(voice::Route::Live))) || fallback::upgrading(request.headers())
@@ -23,6 +23,7 @@ pub(super) fn intelligence(method: &Method, local: &str) -> Option<Route> {
         .or_else(|| ask::route(method, local).map(Assisted::Ask))
         .or_else(|| study_ops::route(method, local).map(Assisted::StudyOps))
         .or_else(|| catch_up::route(method, local).map(Assisted::CatchUp))
+        .or_else(|| test_me::route(method, local).map(Assisted::TestMe))
         .map(Route::Assisted)
 }
 

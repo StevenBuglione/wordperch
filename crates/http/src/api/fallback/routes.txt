@@ -148,9 +148,6 @@ health
               (method:GET) *
             install
               (method:POST) *
-            access
-              (method:PUT) *
-              (method:DELETE) *
         plugins
           (method:GET) *
           (method:POST) *
@@ -180,6 +177,17 @@ health
               (method:PUT) *
           {subject}
             (method:PUT) *
+        tidy
+          (method:GET) *
+          join
+            (method:POST) *
+          suggestions
+            {id}
+              apart
+                (method:POST) *
+          steps
+            {id}
+              (method:DELETE) *
         authors
           {id}
             (method:GET) *
@@ -694,6 +702,8 @@ health
         (method:GET) *
         reading
           (method:GET) *
+        phone
+          (method:GET) *
         notebook
           review
             (method:POST) *
@@ -747,6 +757,10 @@ health
             catch-up
               (method:GET) *
               (method:POST) *
+            test-me
+              (method:GET) *
+              words
+                (method:POST) *
         series
           {id}
             (method:GET) *
@@ -1065,6 +1079,10 @@ health
           catch-up
             (method:GET) *
             (method:POST) *
+          test-me
+            (method:GET) *
+            words
+              (method:POST) *
           next-issue
             (method:GET) *
           notes

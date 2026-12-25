@@ -1214,6 +1214,18 @@ print({str(store)!r})
             ns["run"].reset_mock()
             sign(self.root, 202)
             self.assertEqual([first], [c.args[3] for c in ns["run"].call_args_list])
+            # An attempt that stopped after signing left its copy behind: the next one replaces it, never a link.
+            left = self.root / "apps/flutter/build/native/tv-household/household.apk"
+            left.parent.mkdir(parents=True)
+            left.write_text("the last attempt")
+            ns["output"].side_effect = [fingerprint, apk, fingerprint, apk]
+            sign(self.root, 202)
+            self.assertFalse(left.exists())
+            left.symlink_to(first)
+            ns["output"].side_effect = [fingerprint, apk]
+            with self.assertRaisesRegex(RuntimeError, "Unexpected household package"):
+                sign(self.root, 202)
+            self.assertTrue(first.exists())
 
     def test_flutter_browser_patch_stays_on_the_same_client_and_build(self):
         job = self.h["patch_web"]

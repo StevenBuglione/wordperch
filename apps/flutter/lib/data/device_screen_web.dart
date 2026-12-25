@@ -24,6 +24,9 @@ class _BrowserScreen implements DeviceScreen {
     return _settle();
   }
 
+  @override
+  Future<void> press(String key) async {}
+
   Future<void> _settle() async {
     _again = true;
     if (_asking) return;

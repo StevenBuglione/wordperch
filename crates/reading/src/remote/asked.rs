@@ -7,6 +7,7 @@ use super::{Request, is_uuid};
 const PLAIN: [&str; 4] = ["pause", "play", "next", "previous"];
 const TURNS: [&str; 5] = ["next", "previous", "back", "forward", "settle"];
 const WAYS: [&str; 3] = ["pages", "focus", "listen"];
+const KEYS: [&str; 8] = ["up", "down", "left", "right", "ok", "hold", "back", "home"];
 const TURN_SECONDS: i64 = 3;
 const CHANGE_SECONDS: i64 = 10;
 pub(super) const OPEN_SECONDS: i64 = 30;
@@ -28,6 +29,13 @@ pub fn opens(action: &str) -> Option<&str> {
 fn number(text: &str, range: std::ops::RangeInclusive<u32>) -> bool {
     let digits = (1..=9).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_digit());
     digits && text.parse().is_ok_and(|n| range.contains(&n))
+}
+
+fn marked(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
 }
 
 fn field(id: &str) -> bool {
@@ -57,6 +65,10 @@ pub fn skill(action: &str) -> Option<&'static str> {
         ("chapter", Some(section)) => number(section, 0..=100_000).then_some("chapter"),
         ("size", Some(step)) => matches!(step, "up" | "down").then_some("size"),
         ("submit", Some(id)) => field(id).then_some("text"),
+        ("show", Some(thread)) => marked(thread).then_some("show"),
+        ("hear", Some(on)) => matches!(on, "on" | "off").then_some("show"),
+        ("key", Some(key)) => KEYS.contains(&key).then_some("key"),
+        ("took", Some(id)) => field(id).then_some("handoff"),
         ("place", Some(place)) => place
             .split_once(':')
             .is_some_and(|(offset, href)| {
@@ -72,8 +84,12 @@ pub fn skill(action: &str) -> Option<&'static str> {
     }
 }
 
+pub(super) fn anywhere(action: &str) -> bool {
+    opens(action).is_some() || matches!(skill(action), Some("text" | "show" | "key" | "handoff"))
+}
+
 fn keeps(action: &str) -> i64 {
-    if TURNS.contains(&action) {
+    if TURNS.contains(&action) || action.starts_with("key:") {
         TURN_SECONDS
     } else if opens(action).is_some() {
         OPEN_SECONDS
@@ -187,7 +203,13 @@ mod tests {
             ("text:search-1:the lantern: a story", "text"),
             ("text:search-1:", "text"),
             ("submit:search-1", "text"),
+            (&format!("show:{BOOK}"), "show"),
+            ("show:none", "show"),
+            ("hear:on", "show"),
+            ("key:left", "key"),
+            ("took:note-1", "handoff"),
         ] {
+            assert!(!action.starts_with("show") || anywhere(action));
             assert_eq!(skill(action), Some(needs), "{action}");
         }
         let long = format!("text:a:{}", "x".repeat(2_001));
@@ -206,6 +228,11 @@ mod tests {
             "text:search",
             "text:a b:c",
             "submit:",
+            "show:",
+            "show:a b",
+            "hear:loud",
+            "key:power",
+            "took:a b",
             &long,
         ] {
             assert_eq!(skill(action), None, "{action}");
@@ -216,6 +243,7 @@ mod tests {
     fn a_late_page_turn_is_dropped_sooner_than_a_book() {
         assert_eq!(keeps("next"), 3);
         assert_eq!(keeps("settle"), 3);
+        assert_eq!(keeps("key:down"), 3);
         assert_eq!(keeps("mode:focus"), 10);
         assert_eq!(keeps(&format!("open:{BOOK}:focus")), 30);
     }

@@ -9,9 +9,14 @@ class PhoneScreen implements DeviceScreen {
   static const channel = MethodChannel('wordperch/screen');
 
   @override
-  Future<void> stayOn({required bool on}) async {
+  Future<void> stayOn({required bool on}) => _call('stayOn', on);
+
+  @override
+  Future<void> press(String key) => _call('press', key);
+
+  Future<void> _call(String method, Object argument) async {
     try {
-      await channel.invokeMethod<void>('stayOn', on);
+      await channel.invokeMethod<void>(method, argument);
     } on PlatformException catch (_) {
     } on MissingPluginException catch (_) {}
   }
