@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/catalog.dart';
 import '../../domain/answer_steps.dart';
 import '../../domain/note_facts.dart';
 import '../../domain/study_entry.dart';
@@ -10,7 +9,6 @@ import '../../kit.dart';
 import '../../ui/couch/button.dart';
 import '../chat/answer_text.dart';
 import '../components.dart';
-import '../front/couch/look.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import 'panes.dart';
@@ -33,24 +31,6 @@ class CouchNotePage extends StatefulWidget {
 
 class _CouchNotePageState extends State<CouchNotePage> {
   bool _opening = false;
-  CatalogBook? _book;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_light());
-  }
-
-  Future<void> _light() async {
-    final id = note.note['bookId'];
-    if (id is! String || id.isEmpty) return;
-    try {
-      final book = await widget.session.catalog.book(id);
-      if (mounted) setState(() => _book = book);
-    } on Object {
-      return;
-    }
-  }
 
   NoteFacts get note => widget.note;
   bool get _inBook {
@@ -78,10 +58,9 @@ class _CouchNotePageState extends State<CouchNotePage> {
   Widget build(BuildContext context) {
     final words = context.words;
     final body = noteText(note.body).trim();
-    return CouchPage(
-      widget.session,
-      _book,
-      SafeArea(
+    return Scaffold(
+      backgroundColor: Tones.of(context).canvas,
+      body: SafeArea(
         child: Center(
           child: SizedBox(
             width: 1300,

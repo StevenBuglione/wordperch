@@ -157,9 +157,9 @@ class CouchPanesState extends State<CouchPanes> {
   }
 
   KeyEventResult _fromDetail(FocusNode node, KeyEvent event) {
-    if (_upOrDown(node, event) == KeyEventResult.handled) {
-      return KeyEventResult.handled;
-    }
+    final moved = _upOrDown(node, event) == KeyEventResult.handled;
+    final up = event.logicalKey == LogicalKeyboardKey.arrowUp;
+    if (moved || up && event is! KeyUpEvent) return KeyEventResult.handled;
     final ltr = Directionality.of(context) == TextDirection.ltr;
     final behind = ltr
         ? LogicalKeyboardKey.arrowLeft
