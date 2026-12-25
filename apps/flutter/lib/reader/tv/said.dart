@@ -84,9 +84,12 @@ class TvSaid extends StatelessWidget {
                 box.maxHeight * _middle - height / 2,
                 box.maxHeight - height,
               )
-            : (box.maxHeight * _middle - caret.dy).clamp(
-                box.maxHeight * .9 - height,
-                box.maxHeight * .1,
+            : math.max(
+                math.min(box.maxHeight * .9 - height, box.maxHeight * .1),
+                math.min(
+                  box.maxHeight * _middle - caret.dy,
+                  box.maxHeight * .1,
+                ),
               );
         return _Edge(
           height > room,

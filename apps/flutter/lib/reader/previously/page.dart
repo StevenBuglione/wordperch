@@ -279,11 +279,11 @@ class _PreviouslyPageState extends State<PreviouslyPage> {
     return KeyEventResult.handled;
   }
 
-  double get _veil => _at < 0
-      ? .62
+  double get _dark => _at < 0
+      ? .56
       : _lines[_at].last
       ? 0
-      : .5 - .28 * _at / _lines.length;
+      : .44 - .3 * _at / _lines.length;
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -301,16 +301,25 @@ class _PreviouslyPageState extends State<PreviouslyPage> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                BookSky(widget.session, widget.book, veil: _veil),
+                BookSky(widget.session, widget.book),
+                AnimatedOpacity(
+                  opacity: _dark,
+                  duration: motion(context, 1100),
+                  child: const ColoredBox(color: Colors.black),
+                ),
                 Positioned(
                   left: TvSide.edge,
                   top: 0,
                   bottom: TvPages.foot + 20,
                   width: TvSide.words,
                   child: AnimatedSwitcher(
-                    duration: motion(context, 620),
-                    reverseDuration: motion(context, 260),
-                    switchInCurve: const Interval(.3, 1, curve: Curves.easeOut),
+                    duration: motion(context, 760),
+                    reverseDuration: motion(context, 300),
+                    switchInCurve: const Interval(.4, 1, curve: Curves.easeOut),
+                    layoutBuilder: (now, before) => Stack(
+                      fit: StackFit.expand,
+                      children: [...before, ?now],
+                    ),
                     child: _at < 0 ? _card(context) : _line(context),
                   ),
                 ),
@@ -387,26 +396,59 @@ class _PreviouslyPageState extends State<PreviouslyPage> {
     final told = line.said.isNotEmpty && line.words.isNotEmpty;
     final before = _at > 0 && line.last ? _lines[_at - 1] : null;
     return Semantics(
-      key: ValueKey((line.said, line.href, line.start)),
+      key: ValueKey(line.last ? 'last' : line),
       liveRegion: true,
       container: true,
       onTap: MediaQuery.accessibleNavigationOf(context) ? _on : null,
-      child: TvSaid(
-        _at,
-        line.words.isEmpty ? line.said : line.words,
-        before: told
-            ? text(
-                line.said,
-                40,
-                weight: FontWeight.w600,
-                tracking: -.5,
-                height: 1.3,
-                color: white.withValues(alpha: .84),
-              )
-            : before != null && before.last
-            ? TvSaid.near(context, before.words)
-            : null,
-      ),
+      child: told
+          ? _Told(line)
+          : TvSaid(
+              _at,
+              line.words.isEmpty ? line.said : line.words,
+              before: before != null && before.last
+                  ? TvSaid.near(context, before.words)
+                  : null,
+            ),
     );
   }
+}
+
+class _Told extends StatelessWidget {
+  const _Told(this.line);
+  final RecapLine line;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: TvSide.edge),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: SizedBox(
+        width: TvSide.words,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            text(
+              line.said,
+              40,
+              weight: FontWeight.w600,
+              tracking: -.5,
+              height: 1.3,
+              color: white.withValues(alpha: .84),
+            ),
+            gap(34),
+            text(
+              line.words,
+              TvSaid.size(line.words.length),
+              book: true,
+              weight: FontWeight.w500,
+              height: 1.2,
+              tracking: -.8,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

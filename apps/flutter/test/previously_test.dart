@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/returning.dart';
 import 'package:wordperch_playground/reader/previously/open.dart';
 import 'package:wordperch_playground/reader/previously/page.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/reader/tv/said.dart';
 import 'package:wordperch_playground/studio/sample_novel.dart';
 
 import 'support/phone_tour.dart';
@@ -191,6 +193,23 @@ void main() {
       });
     },
   );
+
+  testWidgets('a sentence of any length and size is drawn', (tester) async {
+    for (var letters = 20; letters < 700; letters += 20) {
+      for (final scale in [1.0, 1.4, 2.0]) {
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: TvSaid(letters, 'word ' * (letters ~/ 5)),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: '$letters at $scale');
+      }
+    }
+  });
 
   testWidgets('it all stays on the screen with the largest text', (
     tester,
