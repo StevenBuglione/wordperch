@@ -2,11 +2,17 @@ import 'package:wordperch_playground/data/api.dart';
 
 import 'server_inventory.dart';
 
-Json tidySide(String id, String name, int books) => {
+Json tidySide(
+  String id,
+  String name,
+  int books, [
+  List<String> titles = const [],
+]) => {
   'id': id,
   'name': name,
   'books': books,
   'covers': <String>[],
+  'titles': titles,
 };
 
 Json suggestion(
@@ -63,7 +69,14 @@ final bronte = suggestion('spelling-bronte', certainty: 'spelling', [
 ]);
 final linden = suggestion(
   'linden',
-  [tidySide('a6', 'Mae Linden', 5), tidySide('a7', 'M. Linden', 1)],
+  [
+    tidySide('a6', 'Mae Linden', 5, [
+      'The Far Bank',
+      'Low Water',
+      'Night Boats',
+    ]),
+    tidySide('a7', 'M. Linden', 1, ['The Glass Quay']),
+  ],
   why: [
     {'kind': 'source', 'source': 'Hello Facts'},
     {'kind': 'shortened'},

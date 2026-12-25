@@ -45,6 +45,13 @@ String _reason(ReaderStrings w, TidySuggestion one) {
   return sameAuthor ? w.tidyWhyAuthor : w.tidyWhyName;
 }
 
+String tidyBooks(ReaderStrings w, String count, TidySide side) =>
+    side.titles.isEmpty
+    ? count
+    : side.books > side.titles.length
+    ? w.tidySomeBooks(count, side.titles.join(', '))
+    : side.titles.join(', ');
+
 String tidyStep(ReaderStrings w, TidyStep step) {
   final others = step.otherNames.join(', ');
   return switch (step.outcome) {

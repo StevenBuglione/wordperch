@@ -26,6 +26,7 @@
     <string name="tidy_why_name">Los nombres son casi iguales.</string>
     <string name="tidy_guess">Es una suposición.</string>
     <string name="tidy_name_to_keep">Nombre que se queda</string>
+    <string name="tidy_some_books">%1$s, como %2$s</string>
     <string name="tidy_stays">Los archivos, las notas y tu lugar en cada libro no cambian.</string>
     <string name="tidy_join_as">Unir como %1$s</string>
     <string name="tidy_join">Unir</string>

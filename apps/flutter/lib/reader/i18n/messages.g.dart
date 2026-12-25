@@ -6776,6 +6776,7 @@ class ReaderStrings {
   String get tidySameAuthor => _language == 'es' ? "¿El mismo autor?" : kDebugMode && _language == 'en-XA' ? "⟦Šåɱé åûţĥöŕ? ŏñé⟧" : "Same author?";
   String get tidySameSeries => _language == 'es' ? "¿La misma serie?" : kDebugMode && _language == 'en-XA' ? "⟦Šåɱé šéŕîéš? ŏñé⟧" : "Same series?";
   String tidyShowAll(Object? v1) => _language == 'es' ? "Mostrar los $v1" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ åļļ $v1 ŏñé⟧" : "Show all $v1";
+  String tidySomeBooks(Object? v1, Object? v2) => _language == 'es' ? "$v1, como $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1, šûçĥ åš $v2 ŏñé⟧" : "$v1, such as $v2";
   String get tidyStays => _language == 'es' ? "Los archivos, las notas y tu lugar en cada libro no cambian." : kDebugMode && _language == 'en-XA' ? "⟦Ƒîļéš, ñöţéš åñđ ýöûŕ þļåçé îñ éåçĥ ƀööķ šţåý åš ţĥéý åŕé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Files, notes and your place in each book stay as they are.";
   String get tidyTitle => _language == 'es' ? "Poner en orden" : kDebugMode && _language == 'en-XA' ? "⟦Ţîđý ûþ ŏñ⟧" : "Tidy up";
   String tidyTwoNames(Object? v1, Object? v2) => _language == 'es' ? "$v1 y $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 åñđ $v2 ŏñ⟧" : "$v1 and $v2";

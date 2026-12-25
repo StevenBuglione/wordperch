@@ -52,7 +52,11 @@ class _TidyChoicePageState extends State<TidyChoicePage> {
         selected: chosen,
         child: SettingsLine(
           side.name_,
-          detail: bookCount(context, side.books),
+          detail: tidyBooks(
+            context.words,
+            bookCount(context, side.books),
+            side,
+          ),
           leading: tidyTile(one.about),
           trailing: SizedBox.square(
             dimension: 22,

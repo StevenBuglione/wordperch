@@ -26,6 +26,7 @@
     <string name="tidy_why_name">⟦Ţĥé ñåɱéš åŕé ñéåŕļý ţĥé šåɱé. ŏñé ţŵŏ ţ⟧</string>
     <string name="tidy_guess">⟦Ţĥîš îš å ĝûéšš. ŏñé ţ⟧</string>
     <string name="tidy_name_to_keep">⟦Ñåɱé ţö ķééþ ŏñé⟧</string>
+    <string name="tidy_some_books">⟦%1$s, šûçĥ åš %2$s ŏñé⟧</string>
     <string name="tidy_stays">⟦Ƒîļéš, ñöţéš åñđ ýöûŕ þļåçé îñ éåçĥ ƀööķ šţåý åš ţĥéý åŕé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="tidy_join_as">⟦Ĵöîñ åš %1$s ŏñ⟧</string>
     <string name="tidy_join">⟦Ĵöîñ ŏ⟧</string>

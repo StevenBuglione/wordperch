@@ -125,7 +125,11 @@ void main() {
     await _open(tester, server, (tour) async {
       await tour.tap('Mae Linden and M. Linden');
       expect(find.text('Same author?'), findsWidgets);
-      expect(_detail(tester, 'Mae Linden'), '5 books');
+      expect(
+        _detail(tester, 'Mae Linden'),
+        '5 books, such as The Far Bank, Low Water, Night Boats',
+      );
+      expect(_detail(tester, 'M. Linden'), 'The Glass Quay');
       expect(_line('Join as Mae Linden'), findsOne);
       await tester.tap(_line('M. Linden'));
       await tour.settle();

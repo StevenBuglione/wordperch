@@ -26,6 +26,7 @@
     <string name="tidy_why_name">The names are nearly the same.</string>
     <string name="tidy_guess">This is a guess.</string>
     <string name="tidy_name_to_keep">Name to keep</string>
+    <string name="tidy_some_books">%1$s, such as %2$s</string>
     <string name="tidy_stays">Files, notes and your place in each book stay as they are.</string>
     <string name="tidy_join_as">Join as %1$s</string>
     <string name="tidy_join">Join</string>
