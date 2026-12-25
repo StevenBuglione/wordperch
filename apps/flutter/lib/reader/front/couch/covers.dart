@@ -12,6 +12,7 @@ import '../parts.dart';
 import '../reading_length.dart';
 import '../seated_cover.dart';
 import 'hold_menu.dart';
+import 'lit.dart';
 import 'look.dart';
 
 class CoverCell extends StatelessWidget {
@@ -167,6 +168,18 @@ String bookName(BuildContext context, CatalogBook book, CoverWords says) => [
 ].join(', ');
 
 Widget bookCell(
+  BuildContext context,
+  LibrarySession session,
+  CatalogBook book,
+  CoverWords says,
+  Size cover,
+) => LightsPage(
+  session,
+  CoverRef.of(book),
+  _coverCell(context, session, book, says, cover),
+);
+
+Widget _coverCell(
   BuildContext context,
   LibrarySession session,
   CatalogBook book,
