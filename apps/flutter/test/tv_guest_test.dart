@@ -117,6 +117,23 @@ void main() {
     expect(find.text('Open on your phone'), findsNothing);
   });
 
+  testWidgets('the menu of a book on Home hands its list to the phone', (
+    tester,
+  ) async {
+    final line = TvLine();
+    await Couch.app(tester, (couch) async {
+      await couch.settle();
+      await tester.tap(find.bySemanticsLabel('More').first);
+      await couch.settle();
+      await tester.tap(find.text('Add to list'));
+      await couch.settle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Add to list'), findsNothing);
+      expect(find.text('Continue on your phone'), findsOneWidget);
+      expect((line.state['handoff'] as Map?)?['kind'], 'list');
+    }, replies: line.replies(_talk));
+  });
+
   test('an open chat page shows and hears for the phone itself', () async {
     var near = 0;
     final guest = TvGuest(

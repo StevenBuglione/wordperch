@@ -52,7 +52,8 @@ class AnswerWhere extends StatelessWidget {
                           run: () => _choose(on: true),
                         ),
                       ),
-                      Flexible(
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 170),
                         child: _Side(
                           w.withTvOnlyHere,
                           w.withTvAnswerHere,

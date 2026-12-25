@@ -106,7 +106,7 @@ class _GuestStageState extends State<GuestStage> {
     }
     final done = now.answer != null && !_writing && !guest.hears;
     pause.answered(done ? bodyText(now.answer!) : null);
-    final waiting = _thread != null && now.answer == null && !chat.responding;
+    final waiting = _thread != null && (now.answer == null || _writing);
     if (!waiting) {
       _again?.cancel();
       _again = null;

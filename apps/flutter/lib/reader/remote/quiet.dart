@@ -27,20 +27,23 @@ class RemoteQuiet extends StatelessWidget {
       final now when now.live => (w.remoteHomeTitle, w.remoteHomeNote),
       _ => (w.remoteOffTitle, w.remoteOffNote),
     };
+    final presses = now != null && now.live && desk.presses;
     final words = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 380),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           children: [
-            WpGlyph(Icons.tv, size: 54, color: tones.secondary),
-            gap(18),
+            if (!presses) ...[
+              WpGlyph(Icons.tv, size: 54, color: tones.secondary),
+              gap(18),
+            ],
             Text(
               title,
               textAlign: TextAlign.center,
               style: type(22, weight: FontWeight.w700, color: tones.ink),
             ),
-            if (note != null) ...[
+            if (note != null && !presses) ...[
               gap(8),
               Text(
                 note,
@@ -58,9 +61,9 @@ class RemoteQuiet extends StatelessWidget {
         children: [
           words,
           if (now != null && now.live) ...[
-            gap(24),
+            gap(presses ? 18 : 24),
             StartOnTv(session, desk, key: ValueKey(desk.id)),
-            if (desk.presses) ...[gap(20), RemotePad(desk)],
+            if (presses) ...[gap(28), RemotePad(desk), gap(20)],
           ],
         ],
       ),

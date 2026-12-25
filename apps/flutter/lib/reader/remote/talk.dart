@@ -22,7 +22,7 @@ class RemoteTalk extends StatefulWidget {
   static const _composer = 62.0;
 
   static double room(RemoteDesk desk) =>
-      _composer + (desk.shows ? AnswerWhere.height + 8 : 0);
+      _composer + (desk.shows ? AnswerWhere.height + 18 : 0);
 
   static double foot(BuildContext context) => math.max(
     MediaQuery.viewInsetsOf(context).bottom + 10,
