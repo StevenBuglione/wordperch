@@ -591,77 +591,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "wordperch-harness-antigravity"
-version = "0.0.0"
-dependencies = [
- "base64",
- "serde_json",
- "wordperch-harness",
-]
-
-[[package]]
-name = "wordperch-harness-claude"
-version = "0.0.0"
-dependencies = [
- "serde_json",
- "wit-bindgen",
- "wordperch-harness",
-]
-
-[[package]]
-name = "wordperch-harness-codex"
-version = "0.0.0"
-dependencies = [
- "base64",
- "serde_json",
- "wordperch-harness",
-]
-
-[[package]]
-name = "wordperch-harness-opencode"
-version = "0.0.0"
-dependencies = [
- "wordperch-harness",
-]
-
-[[package]]
-name = "wordperch-library-kavita"
-version = "0.0.0"
-dependencies = [
- "base64",
- "serde",
- "serde_json",
- "wit-bindgen",
-]
-
-[[package]]
-name = "wordperch-library-stump"
-version = "0.0.0"
-dependencies = [
- "base64",
- "serde_json",
- "wit-bindgen",
-]
-
-[[package]]
-name = "wordperch-music-files"
-version = "0.0.0"
-dependencies = [
- "serde",
- "serde_json",
- "wordperch-plugin",
-]
-
-[[package]]
-name = "wordperch-open-library"
-version = "0.0.0"
-dependencies = [
- "serde",
- "serde_json",
- "wordperch-plugin",
-]
-
-[[package]]
 name = "wordperch-plugin"
 version = "0.0.0"
 dependencies = [
@@ -690,13 +619,6 @@ dependencies = [
  "serde",
  "serde_json",
  "wit-bindgen",
- "wordperch-plugin",
-]
-
-[[package]]
-name = "wordperch-s3-storage"
-version = "0.0.0"
-dependencies = [
  "wordperch-plugin",
 ]
 
@@ -801,24 +723,6 @@ dependencies = [
 
 [[package]]
 name = "wordperch-sample-hello-voice"
-version = "0.0.0"
-dependencies = [
- "serde",
- "serde_json",
- "wordperch-plugin",
-]
-
-[[package]]
-name = "wordperch-voice-realtime"
-version = "0.0.0"
-dependencies = [
- "base64",
- "serde_json",
- "wordperch-harness",
-]
-
-[[package]]
-name = "wordperch-wikipedia"
 version = "0.0.0"
 dependencies = [
  "serde",

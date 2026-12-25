@@ -4,6 +4,8 @@
 mod install;
 #[path = "registry/private.rs"]
 mod private;
+#[path = "registry/recovery.rs"]
+mod recovery;
 
 use std::sync::{Arc, Mutex};
 
@@ -143,7 +145,7 @@ fn database(dir: &TempDir) -> Arc<Store> {
 }
 
 struct World {
-    _dir: TempDir,
+    dir: TempDir,
     store: Arc<Store>,
     registries: Registries,
     stand_in: Registry,
@@ -169,7 +171,7 @@ fn world(entries: Vec<Entry>) -> World {
         .unwrap()
         .id;
     World {
-        _dir: dir,
+        dir,
         store,
         registries,
         stand_in,

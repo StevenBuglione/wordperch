@@ -15,7 +15,7 @@ have no music screens yet.
 | Who makes the sound | The device being read on | Another app or device, such as a speaker |
 | What the source does | Sends the audio | Takes commands: play, pause and so on |
 | Who has the buttons | The app's own player | The app, for the commands the source declares |
-| Examples | [Music files](../../../plugins/music-files), [`hello-music`](../../../plugins/samples/hello-music) | [`hello-remote`](../../../plugins/samples/hello-remote) |
+| Examples | [Music files](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/wordperch-music-files), [`hello-music`](../../../plugins/samples/hello-music) | [`hello-remote`](../../../plugins/samples/hello-remote) |
 
 A source may do both. The API says which, so an app has no code for a particular service.
 
@@ -63,7 +63,7 @@ capability.
 
 ## The Music files plugin
 
-[`plugins/music-files`](../../../plugins/music-files) is installed, updated, turned off and removed like any other plugin.
+[`wordperch-plugins/plugins/wordperch-music-files`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/wordperch-music-files) is installed, updated, turned off and removed like any other plugin.
 It ships on the shelf, so the owner gets it under **Plugins** or from **Music**. Turned off or removed, no file plays
 anywhere. It asks for two permissions: `folders:read` and `storage`. It can't use the network.
 

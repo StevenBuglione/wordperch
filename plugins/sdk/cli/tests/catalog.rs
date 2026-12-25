@@ -14,12 +14,12 @@ fn listed() -> Result<Listed, String> {
 
 #[test]
 fn an_entry_says_what_the_package_says() {
-    let package = fixture("../open-library/openlibrary.wasm").expect("the Open Library package");
+    let package = fixture("../shelf/openlibrary.wasm").expect("the Open Library package");
     let listed = listed().unwrap();
     let entry = listed.entry(&package).unwrap();
     assert_eq!(listed.entry_with_publisher(&package, Some("Other")).unwrap(), entry);
     let manifest: Value =
-        serde_json::from_slice(&fixture("../open-library/plugin.json").expect("its manifest")).unwrap();
+        serde_json::from_slice(&fixture("../contract-fixtures/openlibrary.json").expect("its manifest")).unwrap();
     for (field, from) in [
         ("id", "id"),
         ("name", "name"),

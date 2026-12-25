@@ -90,11 +90,7 @@ fn candidate(c: &MetadataCandidate) -> Value {
 }
 
 async fn running(lab: &Lab) -> Arc<Running> {
-    let info = lab
-        .host
-        .install(shipped("../open-library/openlibrary.wasm"))
-        .await
-        .unwrap();
+    let info = lab.host.install(shipped("../shelf/openlibrary.wasm")).await.unwrap();
     assert_eq!(
         (info.file.as_str(), info.version.as_str()),
         ("openlibrary.wasm", "2.1.0")

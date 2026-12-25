@@ -4,12 +4,12 @@
 
 ## The shelf
 
-There is no WordPerch registry yet, and nothing has been published. So the server ships a **shelf**: a read-only folder of reviewed packages beside the program.
+The server ships a read-only [offline shelf](plugin-collection.md) of reviewed packages. WordPerch Plugins owns their source. An administrator can add signed catalogs separately. No public production channel has been enabled.
 
 - **Where.** `share/wordperch/shelf` beside the installed server. `WORDPERCH_SHELF_DIR` names another folder. `tools/dev/stack.py` and the integration scripts point it at [`plugins/shelf`](../../../plugins/shelf). Nix builds the folder as `wordperch-plugin-shelf` and links it into the server package.
 - **What's in it.** `shelf.json` lists each item's package, category, icon, name and plain words. `blocked.json` is the block list. The packages are the `.wasm` files.
 - **What makes a package reviewed.** Its SHA-256 has to be in the list built into the server ([`reviewed.rs`](../../../crates/plugins/src/reviewed.rs)). A file changed on disk is left out and logged. The folder can't vouch for itself.
-- **Adding an item** takes its package, its line in the reviewed list and its entry in `shelf.json`. An entry with `"offByDefault": true` stays hidden until the operator names its id in `WORDPERCH_SHELF_ENABLED` (comma-separated). Antigravity is the only such entry. It brings its own [`supply`](harness-contract.md), so its page shows the terms from its package before anything is installed.
+- **Adding an item** starts in the independent collection. Review the package, source pin, listing, block list and hash ledger together. An entry with `"offByDefault": true` stays hidden until the operator names its id in `WORDPERCH_SHELF_ENABLED` (comma-separated). Antigravity is the only such entry. It brings its own [`supply`](harness-contract.md), so its page shows the terms from its package before anything is installed.
 - **Shelf first.** The marketplace lists the shelf, then each registry the owner added. If both offer the same id, the shelf's is used. Items from an added registry say that WordPerch hasn't reviewed them, unless one of WordPerch's own keys signed them.
 
 No plugin is in the server binary. The AI connectors, [Kavita](kavita-component.md), [S3 storage](backup-storage.md), [music files](background-music.md) and the connector for an owner's own [voice service](voice-agents.md) are all on the shelf, and a new server has none of them installed. [The plugin kit](plugin-kit.md#every-plugin-is-on-the-plugins-page) has the rule and the checks behind it.

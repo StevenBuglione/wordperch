@@ -311,26 +311,16 @@ mod tests {
     #[test]
     fn every_tool_antigravitys_plugin_names_is_listed() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let source = std::fs::read_to_string(root.join("plugins/harnesses/antigravity/src/lib.rs")).unwrap();
-        let (_, tools) = source.split_once("const OWN_TOOLS").unwrap();
-        let (_, tools) = tools.split_once("= [").unwrap();
-        let (tools, _) = tools.split_once("];").unwrap();
-        let named: Vec<&str> = tools.split('"').skip(1).step_by(2).collect();
+        let tools = std::fs::read_to_string(root.join("plugins/contract-fixtures/tools.txt")).unwrap();
+        let named: Vec<_> = tools.lines().collect();
         assert_eq!(named, PROGRAM_TOOLS);
     }
 
     #[test]
     fn every_setting_claude_is_checked_for_is_listed() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let source = std::fs::read_to_string(root.join("plugins/harnesses/claude/src/events.rs")).unwrap();
-        let (_, checks) = source.split_once("let checks = [").unwrap();
-        let (checks, _) = checks.split_once("];").unwrap();
-        let mut checked: Vec<&str> = checks
-            .split('(')
-            .filter_map(|check| check.trim_start().strip_prefix('"')?.split_once("\","))
-            .map(|(name, _)| name)
-            .collect();
-        checked.dedup();
+        let checks = std::fs::read_to_string(root.join("plugins/contract-fixtures/settings.txt")).unwrap();
+        let checked: Vec<_> = checks.lines().collect();
         assert_eq!(checked, SETTINGS);
     }
 
@@ -369,17 +359,17 @@ mod tests {
     fn every_sentence_a_shipped_adapter_or_the_runner_gives_has_a_name() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut files = Vec::new();
-        for folder in [
-            "plugins/harnesses",
-            "plugins/voice-agents",
-            "plugins/sdk/harness/src",
-            "crates/providers/src/harness",
-        ] {
+        for folder in ["plugins/sdk/harness/src", "crates/providers/src/harness"] {
             sources(&root.join(folder), &mut files);
         }
         files.push(root.join("crates/providers/src/harness.rs"));
-        let mut told = 0;
-        let mut unnamed = Vec::new();
+        let shipped = std::fs::read_to_string(root.join("plugins/contract-fixtures/reasons.txt")).unwrap();
+        let mut told = shipped.lines().count();
+        let mut unnamed: Vec<String> = shipped
+            .lines()
+            .filter(|words| reason(words) == UNKNOWN)
+            .map(str::to_owned)
+            .collect();
         for file in files {
             let text = std::fs::read_to_string(&file).unwrap();
             let said: Vec<String> = text.split("Problem::").skip(1).filter_map(sentence).collect();

@@ -63,7 +63,7 @@ TREES = ("apps/flutter", "contracts", "design/brand", "crates")
 BUILD_TOOLS = "apps/flutter/build/android-sdk/libexec/android-sdk/build-tools/36.0.0"
 # The WebAssembly plugins the Preview runs (M9): each committed package with exactly the permissions it requests,
 # which the owner approved.
-PLUGINS = (("plugins/open-library/openlibrary.wasm", ("library:read", "network:openlibrary.org", "storage")),)
+PLUGINS = (("plugins/shelf/openlibrary.wasm", ("library:read", "network:openlibrary.org", "storage")),)
 
 
 def say(*parts):

@@ -1,30 +1,24 @@
 #!/usr/bin/env bash
-# Rebuilds the plugin packages from their Rust sources (#269) with `nix build .#plugin-fixtures` (flake.nix): nixpkgs'
-# rustc with the wasm32-unknown-unknown standard library and LLD, in the Nix sandbox, so the bytes don't depend on the
-# machine or the checkout's path. Normal builds never need it: the packages are committed.
-#
-#   plugins/fixtures/build            rebuild every package and SHA256SUMS
-#   plugins/fixtures/build --check    fail if a rebuilt byte differs from what is committed
-#
-# The packages are each test fixture here (<name>/<name>.wasm), Open Library (../open-library/openlibrary.wasm), the
-# samples (../samples/<dir>/<plugin id>.wasm) and each plugin tools/plugin-kit/new added to plugins/Cargo.toml
-# (../<dir>/<plugin id>.wasm); SHA256SUMS lists them all, relative to this folder. Each is a crate
-# with a plugin.json. The derivation builds the `wordperch-plugin` command (plugins/sdk/cli) and packs each module with
-# it: a component with plugin.json in its `wordperch-plugin` custom section.
+# Rebuild SDK fixtures and samples. Verify the separately reviewed offline collection before recording its hashes.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 check=false
 [[ ${1:-} == --check ]] && check=true
 built=$(nix build --no-link --print-out-paths "$("$repo/tools/dev/rust-flake" plugins)#plugin-fixtures")
+python3 "$repo/tools/plugin-kit/check-shelf" "$repo/plugins"
+ledger=$(mktemp)
+trap 'rm -f "$ledger"' EXIT
+cat "$built/fixtures/SHA256SUMS" >"$ledger"
+(cd "$here" && LC_ALL=C sha256sum -- ../shelf/*.wasm) >>"$ledger"
 if $check; then
   (cd "$here" && sha256sum --check --quiet SHA256SUMS)
-  diff -u "$here/SHA256SUMS" "$built/fixtures/SHA256SUMS"
-  echo "plugin packages: rebuilt bytes match SHA256SUMS"
+  diff -u "$here/SHA256SUMS" "$ledger"
+  echo "plugin packages: checked independent shelf and rebuilt fixtures"
   exit 0
 fi
 while read -r _ package; do
   install -m 644 -D "$built/fixtures/$package" "$here/$package"
 done <"$built/fixtures/SHA256SUMS"
-install -m 644 "$built/fixtures/SHA256SUMS" "$here/SHA256SUMS"
+install -m 644 "$ledger" "$here/SHA256SUMS"
 cat "$here/SHA256SUMS"

@@ -34,7 +34,7 @@ def account(work, env, user, secret):
 
 
 def publish(work, env, host, users):
-    from plugin_registry import CATALOG, SHELF, plugin_tool, run
+    from plugin_registry import CATALOG, SHELF, plugin_tool, run, wikipedia_candidate
     env = env | {"COSIGN_PASSWORD": "", "SSL_CERT_FILE": str(work / "ca.pem")}
     publisher = "publisher:" + users["publisher"]
     docker = work / ".docker"
@@ -75,6 +75,11 @@ def publish(work, env, host, users):
     private_channel(work, push, digest, wasm)
     plugin_tool("catalog", "School", work / "catalog.json", f"school/tools/wikipedia@{digest}={wasm}")
     push("school/tools", "--artifact-type", CATALOG, f"catalog.json:{CATALOG}")
+    candidate = wikipedia_candidate(work)
+    newer = push("school/tools/wikipedia", "--config", "wasm.json:application/vnd.wasm.config.v0+json",
+                 f"{candidate.name}:application/wasm", tag="upgrade")
+    plugin_tool("catalog", "School", work / "upgrade.json", f"school/tools/wikipedia@{newer}={candidate}")
+    push("school/tools/upgrade", "--artifact-type", CATALOG, f"upgrade.json:{CATALOG}")
 
 
 def private_channel(work, push, package, wasm):

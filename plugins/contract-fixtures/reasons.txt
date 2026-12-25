@@ -1,0 +1,37 @@
+did not say whether an account is signed in
+was stopped
+did not say which account is signed in
+sent something before it said how it started
+tried something WordPerch doesn't allow
+used a tool that isn't WordPerch's
+sent an answer WordPerch can't read
+answered with another model
+is signed out
+can't use this account
+reached your plan's limit
+is overloaded
+refused the request
+did not finish its answer
+has no live voice
+was stopped
+used a tool that isn't WordPerch's
+was stopped
+did not finish its answer
+printed a line that is not an event
+sent an item without a body
+used a tool that isn't WordPerch's
+has no account check
+reported the sign-in was refused
+reported a plan limit
+reported a failure
+has no sign-in
+isn't signed in with ChatGPT
+opened no conversation
+returned an unexpected voice session
+only holds live conversations
+closed the connection
+refused the key
+has no credit left
+is at its limit for now
+doesn't have that model
+ended the session

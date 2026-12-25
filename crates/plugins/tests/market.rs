@@ -534,3 +534,27 @@ async fn after_an_interrupted_origin_write_only_the_activated_hash_is_adopted() 
             .unwrap();
     }
 }
+
+#[test]
+fn contract_snapshots_match_the_offline_components() {
+    let shelf = repository();
+    let contracts = shelf.parent().unwrap().join("contract-fixtures");
+    let catalog: serde_json::Value = serde_json::from_slice(&std::fs::read(shelf.join(CATALOG_FILE)).unwrap()).unwrap();
+    let mut files: std::collections::BTreeSet<_> = std::fs::read_dir(&contracts)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "json"))
+        .collect();
+    for item in catalog["items"].as_array().unwrap() {
+        let id = item["id"].as_str().unwrap();
+        let file = contracts.join(format!("{id}.json"));
+        assert!(files.remove(&file), "{id}");
+        let expected: wordperch_plugins::manifest::Manifest =
+            serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap();
+        let bytes = std::fs::read(shelf.join(format!("{id}.wasm"))).unwrap();
+        let manifest = wordperch_plugins::package::manifest(&bytes).unwrap();
+        assert_eq!(id, manifest.id);
+        assert_eq!(expected, manifest, "{id}");
+    }
+    assert!(files.is_empty(), "{files:?}");
+}

@@ -26,7 +26,7 @@ fn translator(name: &str) -> Translator {
     let path = if name == "harness-lab" {
         "fixtures/harness-lab/harness-lab.wasm".to_owned()
     } else {
-        format!("harnesses/{name}/wordperch-{name}.wasm")
+        format!("shelf/wordperch-{name}.wasm")
     };
     compiled(&fixture(&path), Bounds::default()).unwrap()
 }
