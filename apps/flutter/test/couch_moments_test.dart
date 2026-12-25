@@ -311,6 +311,38 @@ void main() {
     });
   });
 
+  testWidgets('Home follows a voice that reads on behind it', (tester) async {
+    var asked = 0;
+    await Couch.app(
+      tester,
+      (couch) async {
+        final waiting = _session(tester).waiting!;
+        Future<void> saved(int times) async {
+          waiting.arrived.value = (book: '1', times: times);
+          await couch.settle(10);
+        }
+
+        await couch.settle();
+        final before = asked;
+        await saved(1);
+        expect(asked, before + 1);
+        await couch.along(Remote.arrowRight, 'About this book', most: 4);
+        await couch.press(Remote.select);
+        await couch.settle();
+        final covered = asked;
+        await saved(2);
+        expect(asked, covered);
+      },
+      replies: {
+        ..._replies(),
+        'display/books/1/catch-up': (http.BaseRequest _) {
+          asked++;
+          return jsonReply(_replies()['display/books/1/catch-up']! as Json);
+        },
+      },
+    );
+  });
+
   testWidgets('focus moves beside a choice that is gone', (tester) async {
     var away = 5;
     await Couch.app(

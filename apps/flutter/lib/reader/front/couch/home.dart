@@ -58,7 +58,10 @@ class CouchHome extends StatefulWidget {
 
 class _CouchHomeState extends State<CouchHome> {
   late HomeFeed _feed;
-  late final _evening = EveningDesk(session)..show(home.featured);
+  late final _evening = EveningDesk(
+    session,
+    seen: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+  )..show(home.featured);
   int? _wpm;
 
   LibrarySession get session => widget.session;

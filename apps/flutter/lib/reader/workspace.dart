@@ -961,7 +961,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             arrival: arrival,
             minimize: (player) {
               setState(() => listening.park((book: reading, player: player)));
-              if (session.api.isDisplay) controlDocked(player);
+              if (session.api.isDisplay) {
+                controlDocked(player);
+                unawaited(player.r.save().catchError((Object _) => false));
+              }
             },
             startListening: listen,
             speaks: speaks,

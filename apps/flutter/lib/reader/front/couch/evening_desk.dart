@@ -14,7 +14,8 @@ import '../../test_me/open.dart';
 import 'last_stop.dart';
 
 class EveningDesk extends ChangeNotifier {
-  EveningDesk(this.session) : stop = LastStop(session) {
+  EveningDesk(this.session, {required bool Function() seen})
+    : stop = LastStop(session, seen: seen) {
     stop.addListener(_stopped);
     session.pages.addListener(_notesChanged);
   }

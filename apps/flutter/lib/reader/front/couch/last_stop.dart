@@ -7,10 +7,12 @@ import '../../../domain/returning.dart';
 import '../../library_session.dart';
 
 class LastStop extends ChangeNotifier {
-  LastStop(this.session) {
+  LastStop(this.session, {required this.seen}) {
     session.readingSpot.addListener(_read);
+    session.waiting?.arrived.addListener(_arrived);
   }
   final LibrarySession session;
+  final bool Function() seen;
 
   static const _saving = Duration(seconds: 2);
 
@@ -44,6 +46,11 @@ class LastStop extends ChangeNotifier {
     _again = Timer(_saving, () => unawaited(_ask()));
   }
 
+  void _arrived() {
+    final book = session.waiting?.arrived.value?.book;
+    if (book != null && book == _book?.id && seen()) unawaited(_ask());
+  }
+
   Future<void> _ask() async {
     final (source, book) = (session.catchUps, _book?.id);
     if (source == null || book == null) return;
@@ -67,6 +74,7 @@ class LastStop extends ChangeNotifier {
     _gone = true;
     _again?.cancel();
     session.readingSpot.removeListener(_read);
+    session.waiting?.arrived.removeListener(_arrived);
     super.dispose();
   }
 }
