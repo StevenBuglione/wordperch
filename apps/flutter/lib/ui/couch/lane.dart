@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'bands.dart';
-import 'bump.dart';
 import 'follow.dart';
 import 'keeper.dart';
 import 'press.dart';
@@ -161,13 +160,8 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
           ? KeyEventResult.handled
           : KeyEventResult.ignored,
     _ when CouchEdge.of(context) == key => KeyEventResult.ignored,
-    _ => _end(key),
+    _ => KeyEventResult.handled,
   };
-
-  KeyEventResult _end(LogicalKeyboardKey key) {
-    if (repeats == 0) CouchBump.ring(key);
-    return KeyEventResult.handled;
-  }
 
   Widget cell(int index, String name, WidgetBuilder child) => Builder(
     builder: (context) {
@@ -186,10 +180,7 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
           onTap: () => open(index),
           onLongPress: menu,
           behavior: HitTestBehavior.opaque,
-          child: CouchBump(
-            on,
-            child: Standing(on, child: Builder(builder: child)),
-          ),
+          child: Standing(on, child: Builder(builder: child)),
         ),
       );
     },

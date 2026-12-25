@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'bands.dart';
-import 'bump.dart';
 import 'follow.dart';
 import 'keeper.dart';
 import 'rise.dart';
@@ -133,19 +132,16 @@ class _CouchPressState extends State<CouchPress> {
             onTap: widget.run,
             onLongPress: widget.hold,
             behavior: HitTestBehavior.opaque,
-            child: CouchBump(
+            child: Standing(
               _focused,
-              child: Standing(
-                _focused,
-                child: switch (widget.look) {
-                  FocusLook.own => widget.child,
-                  FocusLook.lift => Lifted(
-                    radius: widget.radius,
-                    child: widget.child,
-                  ),
-                  FocusLook.fill => _filled(context, lit),
-                },
-              ),
+              child: switch (widget.look) {
+                FocusLook.own => widget.child,
+                FocusLook.lift => Lifted(
+                  radius: widget.radius,
+                  child: widget.child,
+                ),
+                FocusLook.fill => _filled(context, lit),
+              },
             ),
           ),
         ),

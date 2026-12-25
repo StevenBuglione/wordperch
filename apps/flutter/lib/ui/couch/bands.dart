@@ -4,7 +4,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import 'bump.dart';
 import 'follow.dart';
 
 abstract interface class CouchLane {
@@ -67,7 +66,6 @@ class CouchBandsState extends State<CouchBands> {
     if (CouchKeys.moves(event) &&
         CouchKeys.upright(event.logicalKey) &&
         !CouchOutside.of(context)) {
-      if (event is KeyDownEvent) CouchBump.ring(event.logicalKey);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -263,7 +261,6 @@ class CouchBandState extends State<CouchBand> implements CouchLane {
       if (next < 0 || next >= open.length) {
         _last = open[at];
         if (CouchEdge.of(context) == key) return KeyEventResult.ignored;
-        CouchBump.ring(key);
         return KeyEventResult.handled;
       }
       _bands?.turned();

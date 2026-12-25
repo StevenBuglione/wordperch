@@ -13,7 +13,7 @@ import 'package:wordperch_playground/ui/couch/tile.dart';
 
 import 'support/couch.dart';
 
-const _box = SizedBox(width: 220, height: 200);
+const _box = Lifted(child: SizedBox(width: 220, height: 200));
 
 Widget _shelf(String name, {bool first = false}) => CouchBand(
   child: CouchShelf(
@@ -69,13 +69,19 @@ void main() {
       _page([SliverToBoxAdapter(child: _shelf('A', first: true))]),
     );
     final before = couch.place;
+    final box = find.descendant(
+      of: find.byType(Lifted).first,
+      matching: find.byType(SizedBox),
+    );
+    final rest = tester.getTopLeft(box.first);
     await tester.sendKeyDownEvent(Remote.arrowLeft, platform: 'android');
     await tester.pump();
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 110));
-    final during = tester.getTopLeft(find.byType(Standing).first);
+    final during = tester.getTopLeft(box.first);
     await tester.sendKeyUpEvent(Remote.arrowLeft, platform: 'android');
     await couch.settle();
-    expect(during.dx, lessThan(before.left - 2));
+    expect(during.dx, lessThan(rest.dx - 2));
     expect(couch.focused, 'A 0');
     expect(couch.place, before);
   });

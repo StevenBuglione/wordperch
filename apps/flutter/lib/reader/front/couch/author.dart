@@ -43,7 +43,6 @@ class CouchAuthor extends StatelessWidget {
               SliverList.list(children: _lanes(context, shelf, next)),
             ]),
           ),
-          dim: .08,
         );
       });
 
