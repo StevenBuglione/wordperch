@@ -20,6 +20,8 @@ const USAGE: &str = "usage: wordperch-plugin new <kind> <name> [--label <name ow
        wordperch-plugin repo validate
        wordperch-plugin release prepare <inputs.json> <package.wasm> <release.json>
        wordperch-plugin release check <release.json> <package.wasm>
+       wordperch-plugin shelf snapshot <folder> <source commit> <sdk sha256> <snapshot>
+       wordperch-plugin shelf restore <snapshot> <lock sha256> <new folder>
        wordperch-plugin catalog <registry name> <catalog.json> [--publisher <fallback>] <repository>@sha256:<digest>=<package.wasm>...";
 
 fn main() -> ExitCode {
@@ -52,6 +54,7 @@ fn main() -> ExitCode {
             }
         }
         "repo" => run_repository(&args),
+        "shelf" => run_shelf(&args),
         "release" => match args.as_slice() {
             [action, config, package, out] if action == "prepare" => Ok(run_release(config, package, Some(out))),
             [action, config, package] if action == "check" => Ok(run_release(config, package, None)),
@@ -326,4 +329,20 @@ fn run_repository(args: &[String]) -> Result<bool, Usage> {
             false
         }
     })
+}
+
+fn run_shelf(args: &[String]) -> Result<bool, Usage> {
+    use wordperch_plugin_cli::shelf;
+    let result = match args {
+        [action, input, revision, sdk, out] if action == "snapshot" => {
+            shelf::snapshot(Path::new(input), revision, sdk, Path::new(out)).map(|pin| say(format_args!("{pin}")))
+        }
+        [action, input, pin, out] if action == "restore" => shelf::restore(Path::new(input), pin, Path::new(out)),
+        _ => return Err(Usage),
+    };
+    if let Err(error) = result {
+        complain(format_args!("shelf: {error}"));
+        return Ok(false);
+    }
+    Ok(true)
 }

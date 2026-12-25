@@ -141,6 +141,20 @@ fn installed_item(info: &PluginInfo, manifest: &Manifest) -> MarketplaceItem {
     }
 }
 
+fn signed_update<'a>(item: &MarketplaceItem, offers: &'a [Offered]) -> Option<&'a Offered> {
+    offers
+        .iter()
+        .filter(|offer| {
+            item.program.is_none()
+                && offer.entry.id == item.id
+                && offer.reviewed
+                && offer.action == "update"
+                && offer.blocked.is_none()
+                && compare_versions(&offer.entry.version, &item.version).is_gt()
+        })
+        .max_by(|a, b| compare_versions(&a.entry.version, &b.entry.version))
+}
+
 fn listed(offered: &Offered) -> MarketplaceItem {
     let entry = &offered.entry;
     MarketplaceItem {
@@ -233,12 +247,23 @@ impl Market {
         let blocks = Blocks::of(&self.store)?;
         let stock = self.shelved().await;
         let mut installed = self.installed()?;
+        let all = self.registries.offered(&self.host).await?;
         let mut offers = Vec::new();
         for shelved in &stock {
             let mut item = shelf_item(shelved);
             let blocked = blocked(&blocks, shelved);
             let mut program = shelved.connects().map(str::to_owned);
-            if let Some((info, _)) = installed.remove(&item.id) {
+            let current = installed.remove(&item.id);
+            if let Some((info, _)) = &current
+                && shelved.manifest.harness.is_none()
+                && let Some(offered) = signed_update(&item, &all.offered)
+            {
+                item.registry = Some(offered.registry.id.clone());
+                item.version.clone_from(&offered.entry.version);
+                item.permissions.clone_from(&offered.entry.permissions);
+                item.size = offered.entry.package.size;
+                self.overlay_listed(&mut item, info, offered)?;
+            } else if let Some((info, _)) = current {
                 let newer = Some(shelved).filter(|shelved| blocked.is_none() && newer(shelved, &info));
                 self.overlay(&mut item, &info, newer)?;
                 program = program.or_else(|| self.host.program_of(&item.id));
@@ -248,7 +273,6 @@ impl Market {
             offers.push(Offer { program, item });
         }
         let known: Vec<String> = offers.iter().map(|offer| offer.item.id.clone()).collect();
-        let all = self.registries.offered(&self.host).await?;
         for offered in all.offered.iter().filter(|offered| !known.contains(&offered.entry.id)) {
             let mut item = listed(offered);
             let mut program = None;

@@ -57,10 +57,21 @@ impl Gate {
     }
 }
 
+pub type OwnerKey = Arc<dyn Fn() -> Option<Arc<wordperch_crypto::tink::Aead>> + Send + Sync>;
+
 pub trait Registries<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     type Host;
 
     fn new(store: Arc<D::Store>) -> Result<Self, Failure>;
+
+    #[must_use]
+    fn with_owner_key(self, key: OwnerKey) -> Self;
+
+    fn change_access(
+        &self,
+        id: &str,
+        input: Option<&wordperch_contract::types::PluginPullAccess>,
+    ) -> Result<(), Error<D::Failure>>;
 
     fn registries(&self) -> Result<RegistryList, Error<D::Failure>>;
 

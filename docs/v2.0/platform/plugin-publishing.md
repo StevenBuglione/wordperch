@@ -225,3 +225,34 @@ activation checks. The rehearsal API does not install anything.
 Run `python3 tests/integration/plugin_registry.py` to exercise the legacy catalog and the channel reader.
 This local rehearsal uses disposable keys and synthetic evidence. It checks the transport and trust decisions.
 It makes no statement about vendor behavior. A v1 catalog cannot be used as evidence for a v2 release.
+
+## Private pulls
+
+A server administrator can provide an optional `access` object when adding a source. Use the HTTPS admin API on a trusted connection. Set `path` to the narrowest repository prefix covering the index and all of its artifacts. Supply a dedicated pull-only `username` and `secret`, or omit the username for a bearer token. An optional `ca` is a PEM trust root for this source alone. The optional Unix timestamp `expiresAt` stops new pulls at expiry.
+
+For example, a catalog at `registry.example.org/school/science/catalog:beta` may use the prefix `school/science`. It cannot use a credential for `school/music`. A Basic challenge can use an HTTPS token endpoint on the same origin at `/token` or `/oauth2/token`. Private pulls refuse redirects. Registry users must have read permission for signature referrers as well as manifests and blobs. An administrator must enforce read-only privileges at the registry.
+
+Use `PUT /api/v2/admin/plugin-registries/{registry}/access` to rotate the entire object. Use `DELETE` on the same endpoint to erase the local credential and suspend new pulls. Removing the source also removes the encrypted record. Revoke the credential with its issuer separately. No operation removes installed files. An in-flight request may already have authenticated. Do not place passwords in catalog addresses, command lines or review logs.
+
+The server binds the encrypted record to both source ID and URL using the installation key. Keep the existing installation key with the recovery material. A restored database without that key cannot use private sources. Listings only disclose public keys by ID. Owner credentials never form part of a shelf snapshot.
+
+Run `python3 tests/integration/plugin_private.py` with Zot, OpenSSL, mkpasswd, ORAS and cosign on PATH. The rehearsal uses an ephemeral loopback port, a temporary CA, synthetic bcrypt accounts, local signing keys and a new database. It checks signed pulls, rejects other paths, verifies account and certificate failures, restarts, rotates, expires and revokes a grant and checks the installation survives. The separate `plugin_registry.py` rehearsal exercises plain loopback Distribution and the qualification channel.
+
+## Offline shelf snapshots
+
+Start with the reviewed folder containing `shelf.json`, `blocked.json` and each listed component named by plugin ID. Take the source commit and SDK archive digest from the independently reviewed build inputs.
+
+```sh
+wordperch-plugin shelf snapshot shelf "$source_commit" "$sdk_sha256" snapshot
+wordperch-plugin shelf restore snapshot "$approved_lock_sha256" restored
+```
+
+The first command returns the SHA-256 of the lock. Review and pin it separately in the consumer. The restore must use that approved value. A checksum supplied by an untrusted mirror cannot confer publisher trust. Both operations require a fresh destination. Restore verifies the lock, all object hashes, package contracts, plugin identifiers and catalog membership before exposing the directory. A partial download or a changed object leaves the previous shelf alone. These commands never connect to a registry, run a vendor program, approve new permissions or touch reader data.
+
+## Rehearse the Wikipedia cutover
+
+The independent collection builds Wikipedia with the pinned SDK. Set `WORDPERCH_TEST_WIKIPEDIA` to the absolute path of the independent `wikipedia.wasm` when running `tests/integration/plugin_registry.py`. The script compares the complete component with the reviewed shelf, creates an isolated patch candidate and exercises the standard OCI tools on loopback. Test keys exist only for the rehearsal.
+
+Bundled IDs remain reserved even before a plugin has been installed. A registry's own trusted key alone cannot take over a bundled ID. A curated update needs a recognized catalog signature and a separately checked package signature. The marketplace selects a newer reviewed component with the same ID, shows one entry and checks permissions again at install time. Programs with native dependencies use a separate qualification path. The existing registry binding of an installed plugin still limits which source may update it.
+
+The rehearsal checks the untrusted-publisher refusal, a cold install, a reviewed update, retained plugin storage and permissions, return to the previous component and refusal to apply the rejected version automatically. Do not add disposable publishers to the production trust store.
