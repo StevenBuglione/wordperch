@@ -2134,6 +2134,7 @@ class ReaderStrings {
   String get couchNotHeard => _language == 'es' ? "No te he oído bien. Pulsa Preguntar en voz alta e inténtalo de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Î đîđñ’ţ çåţçĥ ţĥåţ. Þŕéšš Åšķ åļöûđ åñđ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "I didn’t catch that. Press Ask aloud and try again.";
   String get couchNothingChanged => _language == 'es' ? "Todavía no ha cambiado nada en esta página." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ ĥåš çĥåñĝéđ öñ ţĥîš þåĝé ýéţ. ŏñé ţŵŏ ţĥŕ⟧" : "Nothing has changed on this page yet.";
   String get couchOpenInBook => _language == 'es' ? "Abrir en el libro" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ îñ ƀööķ ŏñé⟧" : "Open in book";
+  String get couchPause => _language == 'es' ? "Pausar" : kDebugMode && _language == 'en-XA' ? "⟦Þåûšé ŏñ⟧" : "Pause";
   String get couchPeopleAndThings => _language == 'es' ? "Quién y qué importó" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥö åñđ ŵĥåţ ɱåţţéŕéđ ŏñé ţŵ⟧" : "Who and what mattered";
   String get couchReader => _language == 'es' ? "Leyendo como" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ åš ŏñé⟧" : "Reading as";
   String couchSeriesNamed(Object? v1) => _language == 'es' ? "Serie $v1" : kDebugMode && _language == 'en-XA' ? "⟦$v1 šéŕîéš ŏñ⟧" : "$v1 series";

@@ -15,6 +15,7 @@ import '../../previously/open.dart';
 import '../../shelves.dart';
 import '../reading_button.dart';
 import 'here_time.dart';
+import 'listen_button.dart';
 import 'lit.dart';
 
 class CouchWays extends StatelessWidget {
@@ -85,24 +86,12 @@ class CouchWays extends StatelessWidget {
         spacing: 18,
         children: [
           if (run != null && aloud != null)
-            Builder(
-              builder: (button) => CouchButton(
-                words.settingsListen,
-                Icons.play_arrow_rounded,
-                () => aloud(book),
-                value: here?.time,
-                face: here == null
-                    ? null
-                    : HereLine(
-                        here,
-                        size: 29,
-                        bar: const Size(54, 7),
-                        gap: 16,
-                        timeless: words.settingsListen,
-                      ),
-                hold: () => unawaited(_choose(button)),
-                first: true,
-              ),
+            ListenButton(
+              session,
+              book,
+              here: here,
+              open: () => aloud(book),
+              hold: (button) => unawaited(_choose(button)),
             ),
           if (run != null)
             Builder(
