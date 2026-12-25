@@ -31,7 +31,7 @@ pub use declared::{
 };
 
 pub const API_MAJOR: i32 = 2;
-pub const API_MINOR: i32 = 8;
+pub const API_MINOR: i32 = 9;
 
 pub const ID_PATTERN: &str = r"[a-z][a-z0-9-]{1,39}(\.[a-z][a-z0-9-]{0,39}){0,4}";
 pub const VERSION_PATTERN: &str = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?";

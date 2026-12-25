@@ -48,6 +48,7 @@ pub const EXPORTS: &[&str] = &[
     "schedules",
 ];
 const SPEECH: &str = "speech";
+pub(super) const SPEECH_TIMES: &str = "speech-times";
 pub const TESTING: &str = "wordperch:plugin/testing@2.0.0";
 
 pub use wordperch_plugins_api::host::InvalidPlugin;
@@ -240,8 +241,12 @@ fn check_interfaces(engine: &Engine, component: &Component, testing: bool) -> Re
     Ok(())
 }
 
+pub(super) fn exports(engine: &Engine, component: &Component, interface: &str) -> bool {
+    let export = format!("wordperch:plugin/{interface}{VERSION}");
+    component.component_type().exports(engine).any(|(name, _)| name == export)
+}
+
 fn check_provided(engine: &Engine, component: &Component, manifest: &Manifest) -> Result<(), InvalidPlugin> {
-    let ty = component.component_type();
     for one in &manifest.provides {
         let interfaces = match one.contract.as_str() {
             READING_ALOUD => vec![SPEECH],
@@ -255,10 +260,9 @@ fn check_provided(engine: &Engine, component: &Component, manifest: &Manifest) -
             }
         };
         for interface in interfaces {
-            let export = format!("wordperch:plugin/{interface}{VERSION}");
-            if !ty.exports(engine).any(|(name, _)| name == export) {
+            if !exports(engine, component, interface) {
                 return Err(invalid(format!(
-                    "The manifest provides '{}', but the plugin does not export {export}.",
+                    "The manifest provides '{}', but the plugin does not export wordperch:plugin/{interface}{VERSION}.",
                     one.contract
                 )));
             }
