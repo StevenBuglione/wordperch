@@ -38,7 +38,7 @@ use crate::api::access::Token;
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     ChangeNote(String),
-    DeleteNote { display: bool, id: String },
+    DeleteNote(bool, String),
     NoteRevisions(String),
     RestoreNote(String),
     LeaveNote(String),
@@ -81,10 +81,7 @@ fn with_id(method: &Method, local: &str) -> Option<Route> {
         let note = segment(note)?;
         return Some(match (method, action) {
             (&Method::PATCH, "") => Route::ChangeNote(note),
-            (&Method::DELETE, "") => Route::DeleteNote {
-                display: false,
-                id: note,
-            },
+            (&Method::DELETE, "") => Route::DeleteNote(false, note),
             (&Method::GET, "revisions") => Route::NoteRevisions(note),
             (&Method::POST, "restore") => Route::RestoreNote(note),
             (&Method::POST, "leave") => Route::LeaveNote(note),
@@ -106,7 +103,7 @@ fn with_id(method: &Method, local: &str) -> Option<Route> {
         return segment(id).map(Route::DiscardDraft);
     }
     if let Some(id) = local.strip_prefix("display/notes/") {
-        return segment(id).map(|id| Route::DeleteNote { display: true, id });
+        return segment(id).map(|id| Route::DeleteNote(true, id));
     }
     let (display, id) = match local.strip_prefix("display/bookmarks/") {
         Some(id) => (true, id),
@@ -120,7 +117,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let mut call = Call { parts, body };
     let (private, result) = match route {
         Route::ChangeNote(id) => (Private::Before, change_note(api, &mut call, id).await),
-        Route::DeleteNote { display, id } => (Private::After, delete_note(api, &call.parts, display, id).await),
+        Route::DeleteNote(display, id) => (Private::After, delete_note(api, &call.parts, display, id).await),
         Route::NoteRevisions(id) => (Private::Before, revisions(api, &call.parts, id).await),
         Route::RestoreNote(id) => (Private::Before, restore_note(api, &mut call, id).await),
         Route::LeaveNote(id) => (Private::After, leave_note(api, &call.parts, id).await),
@@ -254,21 +251,16 @@ async fn change_note<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String
     Ok(ok(&note))
 }
 
-async fn delete_note<S: Services>(
-    api: &Arc<Api<S>>,
-    parts: &Parts,
-    display: bool,
-    id: String,
-) -> Result<Response, Stop> {
+async fn delete_note<S: Services>(api: &Arc<Api<S>>, parts: &Parts, tv: bool, id: String) -> Result<Response, Stop> {
     write_allowed(api, parts).await?;
     id_in(&id, 36..=36, "note_not_found")?;
     let revision = Query::of(parts).revision()?;
-    let token = token(api, parts, display).await?;
+    let token = token(api, parts, tv).await?;
     let gate = Gate {
         expected: expected(parts, "X-WordPerch-Reader"),
         ..Gate::default()
     };
-    let (reader, note, mut texts) = act(api, token, display, gate, true, move |db, g, _| {
+    let (reader, note, mut texts) = act(api, token, tv, gate, true, move |db, g, _| {
         let note = S::LibraryNotes::one(db, &g.id, &id)?.map(|(note, _)| note);
         let mut wordings = Vec::new();
         if note.is_some() {

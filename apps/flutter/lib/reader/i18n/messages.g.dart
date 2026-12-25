@@ -2106,6 +2106,7 @@ class ReaderStrings {
   String get couchVoiceNote => _language == 'es' ? "La voz que lee los libros en esta tele." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ʋöîçé ţĥåţ ŕéåđš ƀööķš åļöûđ öñ ţĥîš ŢṼ. ŏñé ţŵŏ ţĥŕéé⟧" : "The voice that reads books aloud on this TV.";
   String get couchVoiceUsual => _language == 'es' ? "La voz de esta tele" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŢṼ’š ʋöîçé ŏñé⟧" : "This TV’s voice";
   String get couchWhatToAsk => _language == 'es' ? "¿Qué te gustaría saber?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ŵöûļđ ýöû ļîķé ţö ķñöŵ? ŏñé ţŵŏ⟧" : "What would you like to know?";
+  String get couchWhereStopped => _language == 'es' ? "Donde te quedaste" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé ýöû šţöþþéđ ŏñé ţ⟧" : "Where you stopped";
   String get couchWriting => _language == 'es' ? "Escribiendo una respuesta" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕîţîñĝ åñ åñšŵéŕ ŏñé ţ⟧" : "Writing an answer";
   String get couchXrayNobodyHere => _language == 'es' ? "Nadie que conozcas aparece en esta página." : kDebugMode && _language == 'en-XA' ? "⟦Ñöƀöđý ýöû ķñöŵ îš öñ ţĥîš þåĝé. ŏñé ţŵŏ ţĥ⟧" : "Nobody you know is on this page.";
   String get couchXrayPassages => _language == 'es' ? "Pasajes" : kDebugMode && _language == 'en-XA' ? "⟦Þåššåĝéš ŏñ⟧" : "Passages";

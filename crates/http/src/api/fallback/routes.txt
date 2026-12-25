@@ -747,6 +747,9 @@ health
         covers
           {id}
             (method:GET) *
+        notes
+          {note}
+            (method:DELETE) *
         bookmarks
           {bookmark}
             (method:DELETE) *

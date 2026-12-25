@@ -7702,5 +7702,9 @@
   "couchTypeOnTv": {
     "en": "Use the TV’s keyboard",
     "es": "Usar el teclado de la TV"
+  },
+  "couchWhereStopped": {
+    "en": "Where you stopped",
+    "es": "Donde te quedaste"
   }
 }
