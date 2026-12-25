@@ -190,15 +190,20 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
     return [
       Center(child: SeatedCover(widget.session, book, 186)),
       gap(12),
-      Center(
-        child: text(
-          switch (cover) {
-            final own? => coverFrom(words, own),
-            null when item == null => '',
-            null => book.drawn ? words.addingCoverDrawn : words.addingFromFile,
-          },
-          PhoneText.note.size,
-          color: quiet(context),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+        child: Center(
+          child: text(
+            switch (cover) {
+              final own? => coverFrom(words, own),
+              null when item == null => '',
+              null =>
+                book.drawn ? words.addingCoverDrawn : words.addingFromFile,
+            },
+            PhoneText.note.size,
+            color: quiet(context),
+            align: TextAlign.center,
+          ),
         ),
       ),
       if (cover case final own? when own.editable) ...[

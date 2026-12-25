@@ -284,6 +284,21 @@ void main() {
     });
   });
 
+  testWidgets('the largest text centres the line under the cover', (
+    tester,
+  ) async {
+    final server = _CoverServer(found: _kavita);
+    await _visit(tester, server, textScale: 3.1, (page) async {
+      await page.press('Change cover');
+      await page.press('Drawn by WordPerch');
+      await page.press('Use this cover');
+      final line = find.text('Drawn by WordPerch');
+      expect(tester.widget<Text>(line).textAlign, TextAlign.center);
+      expect(tester.getCenter(line).dx, closeTo(201, 1));
+      expect(tester.getTopLeft(line).dx, greaterThanOrEqualTo(16));
+    });
+  });
+
   testWidgets('someone else’s picture isn’t called yours', (tester) async {
     final server = _CoverServer(version: 'v0', you: false);
     await _visit(tester, server, (page) async {
