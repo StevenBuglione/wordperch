@@ -1390,7 +1390,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         child: CouchShell(
           session,
           doors: [
-            for (final item in CouchShell.tabs(prefs, chats: chats))
+            for (final item in CouchShell.tabs(
+              prefs,
+              chats: chats,
+              selected: selected,
+            ))
               (
                 item: item,
                 page: used.contains(item)

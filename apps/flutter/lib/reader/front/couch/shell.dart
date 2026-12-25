@@ -37,9 +37,10 @@ class CouchShell extends StatelessWidget {
   static List<Destination> tabs(
     Personalization prefs, {
     required bool chats,
+    required Destination selected,
   }) => [
     for (final item in Destination.visible(prefs, phone: true, chats: chats))
-      if (_shown.contains(item)) item,
+      if (_shown.contains(item) || item == selected) item,
   ];
 
   static const _shown = {Destination.home, Destination.library};

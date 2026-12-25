@@ -86,7 +86,6 @@ class CouchHero extends StatelessWidget {
               book,
               run,
               aloud,
-              spot: saved,
               chapter: chapterWords(words, book, saved),
               stopped: hasWhereStopped(session, book)
                   ? () => unawaited(
@@ -107,10 +106,7 @@ class CouchHero extends StatelessWidget {
 String chapterWords(ReaderStrings words, CatalogBook book, ReadingSpot? saved) {
   final chapter = saved?.chapter ?? book.chapter;
   final title = saved == null ? book.chapterTitle : saved.chapterTitle;
-  return namedChapter(words, null, title) ??
-      (chapter == null || book.percent <= 0
-          ? book.title
-          : words.libraryChapter(chapter));
+  return namedChapter(words, null, title) ?? words.libraryChapter(chapter ?? 1);
 }
 
 class _Return extends StatelessWidget {

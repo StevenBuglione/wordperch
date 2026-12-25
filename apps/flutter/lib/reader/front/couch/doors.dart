@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/catalog.dart';
 import '../../../data/reading_settings.dart';
 import '../../../domain/focus_line.dart';
-import '../../../domain/sentences.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/button.dart';
 import '../../../ui/couch/glass.dart';
@@ -13,31 +12,11 @@ import '../../../ui/couch/standing.dart';
 import '../../../ui/glass_menu.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
-import '../../reading_spot.dart';
 import '../../shelves.dart';
 import '../reading_button.dart';
+import 'lit.dart';
 import 'opening.dart';
-
-({String? before, String line})? sentenceAt(ReadingSpot? spot) {
-  final ready = spot?.ready;
-  if (ready == null) return null;
-  final from = (ready.offset - 400).clamp(0, ready.source.length);
-  final to = (ready.offset + 500).clamp(0, ready.source.length);
-  final near = ready.source.substring(from, to);
-  String? before;
-  var end = 0;
-  for (final sentence in sentencesOf(near)) {
-    final start = near.indexOf(sentence, end);
-    if (start < 0) return null;
-    end = start + sentence.length;
-    final said = sentence.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (from + end > ready.offset && said.length >= 12) {
-      return said.length > 130 ? null : (before: before, line: said);
-    }
-    if (start > 0) before = said;
-  }
-  return null;
-}
+import 'said.dart';
 
 class CouchDoors extends StatefulWidget {
   const CouchDoors(
@@ -46,7 +25,6 @@ class CouchDoors extends StatefulWidget {
     this.read,
     this.listen, {
     required this.chapter,
-    this.spot,
     this.height = 296,
     this.more,
     this.stopped,
@@ -56,7 +34,6 @@ class CouchDoors extends StatefulWidget {
   final CatalogBook book;
   final BookAction read, listen;
   final String chapter;
-  final ReadingSpot? spot;
   final double height;
   final void Function(BuildContext button)? more;
   final VoidCallback? stopped;
@@ -67,6 +44,29 @@ class CouchDoors extends StatefulWidget {
 
 class _CouchDoorsState extends State<CouchDoors> {
   int _lit = 0;
+  Said? _said;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_hear());
+  }
+
+  @override
+  void didUpdateWidget(CouchDoors old) {
+    super.didUpdateWidget(old);
+    if (old.book.id != book.id ||
+        old.book.percent != book.percent ||
+        old.chapter != widget.chapter) {
+      unawaited(_hear());
+    }
+  }
+
+  Future<void> _hear() async {
+    final asked = book;
+    final said = await whereTheyStopped(widget.session, asked);
+    if (mounted && asked.id == book.id) setState(() => _said = said);
+  }
 
   static const _space = 26.0;
 
@@ -100,7 +100,7 @@ class _CouchDoorsState extends State<CouchDoors> {
   @override
   Widget build(BuildContext context) {
     final words = context.words;
-    final said = sentenceAt(widget.spot);
+    final said = _said;
     return LayoutBuilder(
       builder: (context, box) {
         final more = widget.more, stopped = widget.stopped;
@@ -130,7 +130,7 @@ class _CouchDoorsState extends State<CouchDoors> {
               words.settingsFocus,
               words.libraryCouchFocus,
               () => _go(ReadingWay.focus),
-              _OneWord(said?.line ?? widget.chapter),
+              _OneWord(said?.line ?? book.title),
             ),
             for (final (name, mark, run) in asides)
               Padding(
@@ -232,6 +232,7 @@ class _CouchDoorsState extends State<CouchDoors> {
       first: index == 0,
       onLongPress: () => unawaited(_choose(place)),
       focusChanged: (on) {
+        if (on) BookGlow.show(context, widget.session, CoverRef.of(book));
         if (on && _lit != index) setState(() => _lit = index);
       },
     ),
@@ -240,7 +241,7 @@ class _CouchDoorsState extends State<CouchDoors> {
 
 class _Said extends StatelessWidget {
   const _Said(this.said, this.chapter, {required this.broad});
-  final ({String? before, String line})? said;
+  final Said? said;
   final String chapter;
   final bool broad;
 
@@ -251,7 +252,8 @@ class _Said extends StatelessWidget {
     final size = switch (line.length) {
       < 28 => 58.0,
       < 60 => 46.0,
-      _ => 38.0,
+      < 110 => 38.0,
+      _ => 33.0,
     };
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 42, vertical: 22),
@@ -259,7 +261,7 @@ class _Said extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (broad && before != null && before.length < 50) ...[
+          if (broad && before != null && line.length < 75) ...[
             text(
               before,
               28,
@@ -277,7 +279,7 @@ class _Said extends StatelessWidget {
             weight: FontWeight.w500,
             tracking: -size * .018,
             height: 1.16,
-            lines: broad ? 3 : 4,
+            lines: line.length < 110 ? 3 : 4,
           ),
         ],
       ),
