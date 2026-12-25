@@ -13,6 +13,7 @@ import '../ui/clear_top.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'finished_parts.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_time.dart';
@@ -51,6 +52,7 @@ class _FinishedBook extends State<FinishedBook> {
 
   Future<void> marks({bool finish = false, String? choice}) async {
     final remote = widget.session.browse;
+    message = null;
     try {
       final values = finish
           ? await remote.change(widget.id, 'finished', true)
@@ -64,8 +66,12 @@ class _FinishedBook extends State<FinishedBook> {
       rating = values['rating'] as String?;
       if (finish || choice != null) widget.session.refresh();
     } on Object catch (e) {
+      if (!mounted) return;
+      final words = context.words;
       message = finish
-          ? 'Couldn’t mark this book finished. ${humanError(e)}'
+          ? words.libraryFinishedMarkFailed(humanError(e))
+          : choice != null
+          ? words.libraryFinishedRatingFailed(humanError(e))
           : humanError(e);
     } finally {
       if (mounted) setState(() => busy = false);
@@ -98,7 +104,7 @@ class _FinishedBook extends State<FinishedBook> {
             ),
           );
         final stats = summary(details, StyleScope.pace(context));
-        final bodySize = tv ? 23.0 : onPhone(context, 17, 16);
+        final bodySize = tv ? 26.0 : onPhone(context, 17, 16);
         return BookLight(
           widget.session,
           book,
@@ -190,39 +196,26 @@ class _FinishedBook extends State<FinishedBook> {
                                 lines: 2,
                                 align: TextAlign.center,
                               ),
-                              gap(8),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                alignment: WrapAlignment.center,
-                                children: [
-                                  for (final entry in const {
-                                    'loved': 'Loved it',
-                                    'liked': 'Liked it',
-                                    'not': 'Not for me',
-                                  }.entries)
-                                    ChoiceChip(
-                                      autofocus: tv && entry.key == 'loved',
-                                      label: Text(
-                                        entry.value,
-                                        style: TextStyle(fontSize: bodySize),
-                                      ),
-                                      selected: rating == entry.key,
-                                      onSelected: busy
-                                          ? null
-                                          : (_) {
-                                              setState(() => busy = true);
-                                              unawaited(
-                                                marks(choice: entry.key),
-                                              );
-                                            },
-                                    ),
-                                ],
+                              gap(tv ? 24 : 8),
+                              RatingChoices(
+                                rating,
+                                (choice) {
+                                  setState(() => busy = true);
+                                  unawaited(marks(choice: choice));
+                                },
+                                size: bodySize,
+                                busy: busy,
                               ),
                               if (message != null)
                                 Semantics(
                                   liveRegion: true,
-                                  child: Text(message!),
+                                  child: Text(
+                                    message!,
+                                    textAlign: TextAlign.center,
+                                    style: tv
+                                        ? TextStyle(fontSize: bodySize)
+                                        : null,
+                                  ),
                                 ),
                               if (next != null) ...[
                                 gap(18),
@@ -236,24 +229,38 @@ class _FinishedBook extends State<FinishedBook> {
                                     ),
                                   ),
                                   subtitle: Text(
-                                    'Next in ${details.series['name'] ?? 'the series'}, in your library',
+                                    switch (details.series['name']) {
+                                      final String name =>
+                                        context.words.libraryFinishedNextIn(
+                                          name,
+                                        ),
+                                      _ =>
+                                        context
+                                            .words
+                                            .libraryFinishedNextInTheSeries,
+                                    },
+                                    style: tv
+                                        ? const TextStyle(fontSize: 24)
+                                        : null,
                                   ),
-                                  onTap: () => visit(
-                                    ReaderLocation([
-                                      'book',
-                                      next.id,
-                                    ], next.title),
-                                  ),
+                                  onTap: tv
+                                      ? null
+                                      : () => visit(
+                                          ReaderLocation([
+                                            'book',
+                                            next.id,
+                                          ], next.title),
+                                        ),
                                 ),
                               ],
-                              gap(18),
+                              gap(tv ? 40 : 18),
                               Wrap(
                                 alignment: WrapAlignment.center,
-                                spacing: 12,
-                                runSpacing: 10,
+                                spacing: tv ? 24 : 12,
+                                runSpacing: tv ? 24 : 10,
                                 children: [
                                   if (next == null)
-                                    action(
+                                    FinishedStep(
                                       context.words.libraryFinishedBackHome,
                                       null,
                                       () => visit(
@@ -261,15 +268,16 @@ class _FinishedBook extends State<FinishedBook> {
                                         root: true,
                                       ),
                                       primary: true,
-                                      tv: tv,
                                     )
                                   else
-                                    action(
+                                    FinishedStep(
                                       d.short
                                           ? context
                                                 .words
                                                 .libraryFinishedStartNext
-                                          : 'Start ${next.title}',
+                                          : context.words.libraryStartTitle(
+                                              next.title,
+                                            ),
                                       Icons.play_arrow,
                                       () => visit(
                                         ReaderLocation([
@@ -278,10 +286,9 @@ class _FinishedBook extends State<FinishedBook> {
                                         ], next.title),
                                       ),
                                       primary: true,
-                                      tv: tv,
                                     ),
                                   if (next == null || !d.mobile || d.short)
-                                    action(
+                                    FinishedStep(
                                       context.words.libraryFinishedYourNotes,
                                       Icons.edit_note,
                                       () => visit(
@@ -290,7 +297,6 @@ class _FinishedBook extends State<FinishedBook> {
                                         ], 'Notebook'),
                                         root: true,
                                       ),
-                                      tv: tv,
                                     ),
                                 ],
                               ),
@@ -331,8 +337,8 @@ class _FinishedBook extends State<FinishedBook> {
     return [
       if (m != null)
         context.words.libraryFinishedAbout(spelledTime(context.words, m)),
-      if (chapters > 0) '$chapters ${chapters == 1 ? 'chapter' : 'chapters'}',
-      if (notes > 0) '$notes ${notes == 1 ? 'note' : 'notes'}',
+      if (chapters > 0) context.words.libraryChapterCount(chapters, chapters),
+      if (notes > 0) context.words.libraryNoteCount(notes, notes),
     ].join(', ');
   }
 }

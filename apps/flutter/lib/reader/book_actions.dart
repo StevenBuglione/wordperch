@@ -22,6 +22,7 @@ import 'book_menu_answers.dart';
 import 'collections/membership.dart';
 import 'components.dart';
 import 'download_controls.dart';
+import 'finished_parts.dart';
 import 'front/couch/add_to.dart';
 import 'guest/hand_panel.dart';
 import 'i18n/language.dart';
@@ -507,11 +508,7 @@ class _BookActions extends State<BookActions> {
           Wrap(
             spacing: 7,
             children: [
-              for (final entry in const {
-                'loved': 'Loved it',
-                'liked': 'Liked it',
-                'not': 'Not for me',
-              }.entries)
+              for (final entry in ratingNames(context.words).entries)
                 ChoiceChip(
                   label: Text(entry.value),
                   selected: marks['rating'] == entry.key,
