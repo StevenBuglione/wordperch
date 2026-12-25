@@ -47,6 +47,27 @@ tools/dev/look release MACHINE
 
 A reservation doesn't stop builds or phones that already run there. Compare frame times only with each other: same machine, same steps, several runs of each app, in turns. Even on a quiet machine, the profile app had 2 to 13 late frames of about 50 to 110 in the same scroll. In two sessions it drew without a pause on a page that stood still, and then had no late frames at all. The cause isn't known. Run `frames 3` without steps first: it must say "nothing moved". If it doesn't, stop the phone and start again.
 
+## When the app freezes
+
+On these emulated phones the app sometimes stops for good, mostly while the keyboard rises or falls. Android may then say "WordPerch isn't responding". Suspect the emulator first: `tools/dev/look stop`, then `start` and `open` again.
+
+To make sure, look at the app's threads before you stop the phone. Run this in the folder outside Git that holds the phones. `state/NAME/phone.json` has the phone's `port`, and `adb` uses the next number:
+
+```bash
+ANDROID_ADB_SERVER_PORT=5941 ADB_VENDOR_KEYS=$PWD/keys device/sdk/platform-tools/adb -s 127.0.0.1:PORT_PLUS_1 \
+  shell 'su 0 debuggerd -b $(pidof com.wordperch.app.preview)' >threads.txt
+```
+
+It is the emulator's fault when `RenderThread`, which draws Android's own parts, stands in `qemu_pipe_read`, called from `vkQueueWaitIdle` and `vkQueueSubmit`, each time you look. Android is then waiting for an answer that the emulator doesn't give. The thread that draws the app, `1.raster`, is either idle or waits for a lock in `vulkan.ranchu.so`, the emulator's Vulkan driver. If `RenderThread` stands anywhere else, look for the cause in the app.
+
+On 2026-12-24 two builds opened and closed the keyboard in Search 405 times each, on three machines. The older one, `80e4c31bc`, froze 9 times and the newer one, `bf84a849a`, 14 times. That difference can be chance. Of these freezes, 22 were recorded with their threads, and all 22 were this one. About 2.3 GB of the phone's memory was free each time.
+
+No setting that was tried is better, so `look` keeps its own:
+
+- **Impeller off** (`--ez enable-impeller false` when the app starts) froze 2 times in 150.
+- **Android's own parts through OpenGL** (`setprop debug.hwui.renderer skiagl`) didn't freeze in 145 on one machine. But the app crashed several times as it started, in Android's `libEGL.so`.
+- **The emulator's other graphics modes** (`-gpu`) weren't tried. Each needs a snapshot of its own.
+
 ## What a picture can tell you
 
 On 2026-12-24, Home, Library, a book's menu, Chats and Settings were compared with the iPhone simulator (iOS 27.2), in light and dark and with the same code. Glass was within 5 levels of 255, and positions matched to 1 point. Trust layout, spacing, safe areas, colours, covers, shadows, glass, the fade behind the clock and menus.
