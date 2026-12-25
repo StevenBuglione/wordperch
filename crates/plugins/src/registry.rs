@@ -1,4 +1,5 @@
 mod assess;
+pub mod channel;
 mod oci;
 mod offers;
 mod rows;

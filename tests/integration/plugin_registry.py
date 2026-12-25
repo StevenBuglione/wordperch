@@ -8,6 +8,7 @@ made for the run and thrown away. Nothing leaves the machine and no registry acc
   nix shell --inputs-from . nixpkgs#cosign nixpkgs#distribution nixpkgs#oras nixpkgs#wkg \\
     --command python3 tests/integration/plugin_registry.py
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -79,13 +80,50 @@ def start_registry(folder, port, env):
     sys.exit("the registry didn't start")
 
 
+def release_channel(folder, host, env, listed, sign):
+    def document(name, kind, role, data):
+        filename = f"{name}.json"
+        repository = f"example/{name}"
+        (folder / filename).write_bytes(data)
+        out = run("oras", "push", "--plain-http", "--format", "json", "--artifact-type", kind,
+                  f"{host}/{repository}:beta", f"{filename}:{kind}", env=env, cwd=folder)
+        digest = json.loads(out)["digest"]
+        sign(repository, digest, role)
+        return {"repository": repository, "digest": digest}
+
+    pin, file = listed.split("=", 1)
+    repository, digest = pin.split("@")
+    inputs = {"namespace": "example", "revision": 1, "minimumHost": "0.1.0", "platforms": ["wasm"],
+              "package": {"repository": repository, "digest": digest}}
+    (folder / "inputs.json").write_text(json.dumps(inputs))
+    descriptor = folder / "wikipedia.json"
+    plugin_tool("release", "prepare", folder / "inputs.json", file, descriptor)
+    plugin_tool("release", "check", descriptor, file)
+    body = descriptor.read_bytes()
+    release = document("release", "application/vnd.wordperch.plugin.release.v1+json", "publisher", body)
+    stamp = "1" * 64
+    checks = [{"check": name, "status": "passed"} for name in ["manifest", "contract", "facts@1"]]
+    statement = {
+        "_type": "https://in-toto.io/Statement/v1", "predicateType": "https://wordperch.org/qualification/v1",
+        "subject": [{"name": "wikipedia", "digest": {"sha256": hashlib.sha256(body).hexdigest()}}],
+        "predicate": {"issuedAt": 90, "expiresAt": 150, "host": stamp, "sdk": stamp, "platform": "wasm",
+                      "runner": stamp, "policy": stamp, "outcomes": checks},
+    }
+    evidence = document("qualification", "application/vnd.in-toto+json", "verifier", json.dumps(statement).encode())
+    channel = {
+        "namespace": "example", "channel": "beta", "serial": 3, "issuedAt": 80, "expiresAt": 170,
+        "plugins": [{"id": "wikipedia", "release": release, "evidence": [{"platform": "wasm", "statement": evidence}]}],
+    }
+    document("selection", "application/vnd.wordperch.plugin.channel.v2+json", "other", json.dumps(channel).encode())
+
+
 def publish(folder, host, env):
-    for name in ("publisher", "other"):
+    for name in ("publisher", "other", "verifier"):
         run("cosign", "generate-key-pair", "--output-key-prefix", name, env=env, cwd=folder)
     run("cosign", "signing-config", "create", "--out", "offline.json", env=env, cwd=folder)
 
-    def sign(repository, digest):
-        run("cosign", "sign", "--yes", "--key", "publisher.key", "--signing-config", "offline.json",
+    def sign(repository, digest, role="publisher"):
+        run("cosign", "sign", "--yes", "--key", f"{role}.key", "--signing-config", "offline.json",
             "--allow-http-registry", f"{host}/{repository}@{digest}", env=env, cwd=folder)
 
     def upload(repository, version, package):
@@ -98,6 +136,8 @@ def publish(folder, host, env):
     plugin_tool("catalog", "Example plugins", folder / "catalog.json", *listed)
     shelf = json.loads((SHELF / "shelf.json").read_text())
     packages = [upload("example/shelf/" + item["id"], "test", SHELF / item["file"]) for item in shelf["items"]]
+    wikipedia = next(item for item in packages if item.startswith("example/shelf/wikipedia@"))
+    release_channel(folder, host, env, wikipedia, sign)
     plugin_tool("catalog", "Shelf", folder / "shelf.json", "--publisher", "WordPerch", *packages)
     for repository in ("example/plugins", "example/unsigned", "example/shelf"):
         filename = "shelf.json" if repository == "example/shelf" else "catalog.json"
@@ -122,6 +162,7 @@ def main():
             live = os.environ | {
                 "WORDPERCH_LIVE_REGISTRY": host,
                 "WORDPERCH_LIVE_KEY": (folder / "publisher.pub").read_text(),
+                "WORDPERCH_LIVE_VERIFIER": (folder / "verifier.pub").read_text(),
                 "WORDPERCH_LIVE_OTHER_KEY": (folder / "other.pub").read_text(),
             }
             subprocess.run([ROOT / "tools/dev/cargo", "nextest", "run", "-p", "wordperch-plugins", "--test",

@@ -100,3 +100,62 @@ async fn what_the_standard_tools_publish_installs_and_updates() {
         "registry_unsigned"
     );
 }
+
+fn trust(name: &str) -> wordperch_artifacts::signing::Keys {
+    use wordperch_artifacts::signing::{Keys, decode_key, key_id};
+
+    let point = decode_key(&setting(name)).expect("a disposable cosign key");
+    Keys::from([(key_id(&point), point.to_vec())])
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs a registry filled by tests/integration/plugin_registry.py"]
+async fn a_channel_cannot_replace_the_release_its_verifier_tested() {
+    use wordperch_plugins::registry::channel::{Authorities, Request};
+    use wordperch_plugins::release::Platform;
+    use wordperch_plugins::release::evidence::Trust;
+
+    let lab = Lab::new(|_| {});
+    let registries = Registries::new(Arc::clone(&lab.store))
+        .unwrap()
+        .allowing_loopback_http_for_tests();
+    let stamp = "1".repeat(64);
+    let mut keys = Authorities {
+        curators: &trust("WORDPERCH_LIVE_OTHER_KEY"),
+        publishers: &trust("WORDPERCH_LIVE_KEY"),
+        verifiers: &trust("WORDPERCH_LIVE_VERIFIER"),
+        evidence: Trust {
+            now: 100,
+            maximum_age: 100,
+            runner: &stamp,
+            host: &stamp,
+            policy: &stamp,
+            sdk: &stamp,
+            helpers: None,
+            platform: Platform::Wasm,
+        },
+    };
+    let mut request = Request {
+        address: &format!("{}/example/selection:beta", setting("WORDPERCH_LIVE_REGISTRY")),
+        namespace: "example",
+        channel: "beta",
+        plugin: "wikipedia",
+        previous: None,
+    };
+    let verified = registries.verify_channel(&request, &keys).await.unwrap();
+    assert_eq!(verified.serial, 3);
+    assert!(verified.descriptor.program.is_none());
+    assert_eq!(verified.descriptor.sha256, wordperch_artifacts::sha256(&verified.bytes));
+    request.previous = Some((4, &verified.channel_digest));
+    assert!(registries.verify_channel(&request, &keys).await.is_err());
+    request.previous = Some((3, "different"));
+    assert!(registries.verify_channel(&request, &keys).await.is_err());
+    request.previous = Some((3, &verified.channel_digest));
+    keys.evidence.now = 150;
+    assert!(registries.verify_channel(&request, &keys).await.is_err());
+    keys.evidence.now = 100;
+    std::mem::swap(&mut keys.verifiers, &mut keys.publishers);
+    assert!(registries.verify_channel(&request, &keys).await.is_err());
+    keys.verifiers = keys.curators;
+    assert!(registries.verify_channel(&request, &keys).await.is_err());
+}

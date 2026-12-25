@@ -162,3 +162,66 @@ The owner adds your registry under Admin → Plugins → Custom plugins. Your pl
 [`tests/integration/plugin_registry.py`](../../../tests/integration/plugin_registry.py) runs these steps with the real tools against a registry on your own machine, then installs and updates the result.
 
 An owner can also upload a package directly in Admin → Plugins → Install a plugin, unsigned. Any plugin WordPerch hasn't reviewed, uploaded or from your registry, needs [developer plugins](wasm-runtime.md#developer-plugins) turned on first. Java plugins are not supported. A `.jar` is refused there with a reason, and one left in the plugins folder is listed as failed: "Built for the Java plugin system. Install its WebAssembly version."
+
+## Independent repository rehearsal
+
+Use a [verified offline SDK](../../../tools/plugin-kit/README.md#offline-sdk). Run the CLI inside the extracted folder.
+The repository it creates can be checked out under another extraction of that exact SDK. The tool reads the
+SDK identity and inventory digest from the parent folder. Verify the whole archive against your trusted
+digest and check SHA256SUMS before use. A repository's own lock alone cannot establish trust.
+
+```bash
+wordperch-plugin repo init school-tools
+cd school-tools
+wordperch-plugin new library school-reference
+wordperch-plugin repo validate
+wordperch-plugin test --offline plugins/school-reference
+```
+
+The last command runs code from the plugin. Use a clean, disposable builder with synthetic data and no
+publishing credentials. The configuration connects the plugin to the SDK through relative paths.
+The repository starts with empty channels. Review the publisher and plugin author before listing anything.
+
+### Bind a release to its inputs
+
+After pushing the component to a staging registry, record its **OCI manifest** digest in `inputs.json`.
+The repeated digits here stand for that digest. Keep registry host names out of artifact paths.
+
+```json
+{
+  "namespace": "school/tools",
+  "revision": 1,
+  "minimumHost": "0.1.0",
+  "package": {
+    "repository": "school/tools/packages/school-reference",
+    "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "platforms": ["wasm"]
+}
+```
+
+```bash
+wordperch-plugin release prepare inputs.json plugins/school-reference/target/wordperch/school-reference.wasm release.json
+wordperch-plugin release check release.json plugins/school-reference/target/wordperch/school-reference.wasm
+```
+
+The descriptor is a new file. The command inspects the actual component and records its raw digest,
+size, requested permissions and contracts. A harness requires native platforms in order
+(`linux-amd64`, `linux-arm64`) and exactly one source of program instructions. Use an immutable `recipe`
+reference for a separate program or retain the manifest's embedded supply. An optional `suite` reference
+adds checks. Both references follow the same path and digest rules as the package. The CLI checks the
+descriptor against the local bytes. It cannot certify that an external registry or test runner is trustworthy.
+
+### Verify an isolated channel
+
+The [channel reader](../../../crates/plugins/src/registry/channel.rs) checks a signed v2 channel, its
+publisher-signed descriptor, the publisher-signed Wasm package and an independently signed qualification
+statement. Each role has separate keys. The statement's in-toto subject digest covers the exact descriptor
+bytes. The qualification policy binds the runner, host, SDK, platform, helper hashes for native runs and a bounded
+validity period. All mandatory cases must pass. A caller supplies the last accepted channel serial and digest
+to detect rollback and replacement. Use the returned bytes only after the normal owner, block and program
+activation checks. The rehearsal API does not install anything.
+
+Run `python3 tests/integration/plugin_registry.py` to exercise the legacy catalog and the channel reader.
+This local rehearsal uses disposable keys and synthetic evidence. It checks the transport and trust decisions.
+It makes no statement about vendor behavior. A v1 catalog cannot be used as evidence for a v2 release.

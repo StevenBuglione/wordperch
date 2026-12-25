@@ -1,5 +1,9 @@
+use wordperch_plugin::manifest;
+
 pub mod catalog;
 pub mod package;
+pub mod release;
+pub mod repository;
 pub mod scaffold;
 pub mod trial;
 

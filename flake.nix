@@ -285,6 +285,15 @@
           cp "$package" "$out/alone/"
           cd ..
         done
+        "$command" repo init school-tools
+        (
+          cd school-tools
+          "$command" new library school-reference
+          "$command" repo validate
+          "$command" test --offline plugins/school-reference
+          printf 'wrong SDK' > sdk.lock
+          if "$command" repo validate; then exit 1; fi
+        )
         cd alone-reading-aloud
         sed -i 's/speech::voices(.*)$/Ok(Vec::new())/' src/lib.rs
         if "$command" test --offline 2>"$out/broken.txt"; then
@@ -385,6 +394,8 @@
           ./plugins/sdk/rust/src/manifest/terminal.rs
           ./plugins/sdk/rust/src/manifest/thinking.rs
           ./plugins/sdk/rust/src/manifest/voice.rs
+          ./plugins/sdk/cli/src/release.rs
+          ./plugins/sdk/cli/src/release
           ./plugins/sdk/harness/src/checks.rs
           ./plugins/voice-agents/realtime/src/service.rs
           ./VERSION
