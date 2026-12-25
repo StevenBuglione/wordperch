@@ -22,6 +22,8 @@ class Discovery {
   Discovery(wire.Home result)
     : canRead = result.canRead,
       offline = result.libraryOffline ?? false,
+      readerName = result.readerName,
+      deviceName = result.deviceName,
       noLibrary = result.noLibrary ?? false,
       arriving = Arrival.of(result.arriving, result.arrivingFrom),
       notes = [for (final n in result.notes) n.toJson()],
@@ -87,6 +89,8 @@ class Discovery {
     }
   }
   bool get hasBooks => featured != null || groups.isNotEmpty;
+  final String readerName;
+  final String? deviceName;
   final bool canRead, offline, noLibrary;
   final Arrival? arriving;
   final List<Json> notes, catchUp;
@@ -112,11 +116,12 @@ class Details {
       shared = data['shared'] == true,
       sections = items(data, 'sections'),
       notes = items(data, 'notes'),
+      contents = items(data, 'contents'),
       enrichments = items(data, 'enrichments'),
       about = data['about'] as Json? ?? {},
       series = data['series'] as Json? ?? {};
   final CatalogBook book;
   final bool canRead, shared;
-  final List<Json> sections, notes, enrichments;
+  final List<Json> sections, notes, contents, enrichments;
   final Json about, series;
 }

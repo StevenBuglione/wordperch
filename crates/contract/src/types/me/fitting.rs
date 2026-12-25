@@ -7,6 +7,7 @@ pub enum AddedBookAbout {
     Book,
     Series,
     Author,
+    Record,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
@@ -116,6 +117,15 @@ pub struct AddedBookCandidate {
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library: Option<String>,
+    #[wire(
+        optional,
+        description = "The outside source that has it, as people know it. Only when the question is about a record."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[wire(optional, description = "When it came out: a year or a date. Only with a source.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub published: Option<String>,
     pub why: Vec<AddedBookWhy>,
 }
 
@@ -124,7 +134,7 @@ pub struct AddedBookCandidate {
 pub struct AddedBookQuestion {
     pub id: String,
     pub about: AddedBookAbout,
-    #[wire(description = "What the file says: its title, its series or its author.")]
+    #[wire(description = "What the file says: its title, its series or its author. With record, its title.")]
     pub subject: String,
     #[wire(description = "One to four, the best first. None of them is always a possible answer too.")]
     pub candidates: Vec<AddedBookCandidate>,
@@ -164,6 +174,48 @@ pub struct SharedBook {
     pub stays: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "snake_case")]
+pub enum AddedBookIdentity {
+    Looking,
+    Certain,
+    Asking,
+    Unknown,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AddedBookLookup {
+    #[wire(description = "Whether the outside sources know which book this is.")]
+    pub identity: AddedBookIdentity,
+    #[wire(description = "Whether sources are still being asked for more about a book that is known.")]
+    pub filling: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AddedBookSearch {
+    #[wire(optional)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[wire(optional)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    #[wire(optional, description = "With it, only the number is looked for.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub isbn: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AddedBookSearched {
+    #[wire(description = "What to answer with, together with a candidate. Another search takes its place.")]
+    pub question: String,
+    pub candidates: Vec<AddedBookCandidate>,
+    #[wire(description = "The sources that could not answer now, as people know them.")]
+    pub silent: Vec<String>,
+}
+
 pub(in crate::types) fn include(registry: &mut Registry) {
     registry.include::<AddedBookAbout>();
     registry.include::<AddedBookAnswer>();
@@ -171,9 +223,13 @@ pub(in crate::types) fn include(registry: &mut Registry) {
     registry.include::<AddedBookChange>();
     registry.include::<AddedBookChangeKind>();
     registry.include::<AddedBookFitted>();
+    registry.include::<AddedBookIdentity>();
+    registry.include::<AddedBookLookup>();
     registry.include::<AddedBookOf>();
     registry.include::<AddedBookPlace>();
     registry.include::<AddedBookQuestion>();
+    registry.include::<AddedBookSearch>();
+    registry.include::<AddedBookSearched>();
     registry.include::<AddedBookWhy>();
     registry.include::<SharedBook>();
 }

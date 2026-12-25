@@ -22,7 +22,7 @@ const BETWEEN_WRITERS: Duration = Duration::from_millis(100);
 const LIST_LASTS: Duration = Duration::from_mins(5);
 const MOST_QUESTIONS: usize = 12;
 
-pub(super) type Asked = Arc<dyn Source>;
+pub(in crate::api) type Asked = Arc<dyn Source>;
 
 #[derive(Debug, Default)]
 pub(super) struct Queue {
@@ -90,12 +90,13 @@ pub(super) async fn arrange<S: Services>(api: &Arc<Api<S>>, installed: Vec<Insta
         said::fetch_missing(api).await?;
     }
     if changed || first {
+        api.adding.sources_changed();
         said::again(api).await?;
     }
     Ok(())
 }
 
-pub(super) async fn ordered<S: Services>(
+pub(in crate::api) async fn ordered<S: Services>(
     api: &Arc<Api<S>>,
     subject: Subject,
     sources: Vec<Asked>,
@@ -113,7 +114,7 @@ pub(super) async fn ordered<S: Services>(
     Ok(sources)
 }
 
-pub(super) async fn allowed<S: Services>(api: &Arc<Api<S>>, mut sources: Vec<Asked>) -> Result<Vec<Asked>> {
+pub(in crate::api) async fn allowed<S: Services>(api: &Arc<Api<S>>, mut sources: Vec<Asked>) -> Result<Vec<Asked>> {
     let asking = sources.clone();
     let allowed = api
         .db(move |store| store.read(|db| Ok(S::Sources::allowed(db, &introductions(&asking))?)))

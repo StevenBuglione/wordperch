@@ -4,12 +4,12 @@
 
 ## The shelf
 
-There is no WordPerch registry yet, and nothing has been published. So the server ships a **shelf**: a read-only folder of reviewed packages beside the program.
+The server ships a read-only [offline shelf](plugin-collection.md) of reviewed packages. WordPerch Plugins owns their source. An administrator can add signed catalogs separately. No public production channel has been enabled.
 
 - **Where.** `share/wordperch/shelf` beside the installed server. `WORDPERCH_SHELF_DIR` names another folder. `tools/dev/stack.py` and the integration scripts point it at [`plugins/shelf`](../../../plugins/shelf). Nix builds the folder as `wordperch-plugin-shelf` and links it into the server package.
 - **What's in it.** `shelf.json` lists each item's package, category, icon, name and plain words. `blocked.json` is the block list. The packages are the `.wasm` files.
 - **What makes a package reviewed.** Its SHA-256 has to be in the list built into the server ([`reviewed.rs`](../../../crates/plugins/src/reviewed.rs)). A file changed on disk is left out and logged. The folder can't vouch for itself.
-- **Adding an item** takes its package, its line in the reviewed list and its entry in `shelf.json`. An entry with `"offByDefault": true` stays hidden until the operator names its id in `WORDPERCH_SHELF_ENABLED` (comma-separated). Antigravity is the only such entry. It brings its own [`supply`](harness-contract.md), so its page shows the terms from its package before anything is installed.
+- **Adding an item** starts in the independent collection. Review the package, source pin, listing, block list and hash ledger together. An entry with `"offByDefault": true` stays hidden until the operator names its id in `WORDPERCH_SHELF_ENABLED` (comma-separated). Antigravity is the only such entry. It brings its own [`supply`](harness-contract.md), so its page shows the terms from its package before anything is installed.
 - **Shelf first.** The marketplace lists the shelf, then each registry the owner added. If both offer the same id, the shelf's is used. Items from an added registry say that WordPerch hasn't reviewed them, unless one of WordPerch's own keys signed them.
 
 No plugin is in the server binary. The AI connectors, [Kavita](kavita-component.md), [S3 storage](backup-storage.md), [music files](background-music.md) and the connector for an owner's own [voice service](voice-agents.md) are all on the shelf, and a new server has none of them installed. [The plugin kit](plugin-kit.md#every-plugin-is-on-the-plugins-page) has the rule and the checks behind it.
@@ -140,3 +140,13 @@ All with stand-in vendors, synthetic packages and keys, a fake container engine 
 - [`crates/http/src/api/marketplace/tests`](../../../crates/http/src/api/marketplace/tests): the install steps, cancelling, failures, removal, program updates, an AI's plugin and program updating and going back together, the overnight round, and an upgrade that starts from earlier data.
 - [`crates/architecture/tests/names.rs`](../../../crates/architecture/tests/names.rs): no text for people says Codex or OpenCode, apart from the listed exceptions.
 - [`apps/flutter/test/marketplace_test.dart`](../../../apps/flutter/test/marketplace_test.dart) and [`store_build_test.dart`](../../../apps/flutter/test/store_build_test.dart): what each state offers, and the store build.
+
+## Reviewing an exact release
+
+An owner can inspect the source and channel on the plugin page. For a package with release metadata the final sheet names the publisher, program, permission set, additions, signing key when present and package fingerprint. Cancel sends no install request. Studio uses synthetic Stump metadata. Store builds omit installation and private registry credential management.
+
+The reader echoes the opaque receipt from the listing or update. The server recomputes it from the source identity, signer, listing, permissions and immutable package descriptor. An approval cannot transfer to a different source, signer or package, even at the same version. On a conflict, refresh and review the new offer. A bundled package uses its file hash. Clients from before this change can still use the bundled shelf. Registry marketplace installations require a fresh receipt. An owner using the separate low-level registry API is authorizing that direct operation.
+
+Registry installations record their intent before activation. On the next marketplace scan or install, a pending origin is committed only if the installed file has the expected hash and the original registry is still present. A previous version or missing package does not acquire that origin. Completed origins can be displayed offline. No credential is included in receipts or pending records. Program preparation keeps its existing cancellation and failure handling. Going back uses the local retained version and preserves reader data.
+
+Run the marketplace and registry tests, including an interrupted database write and a substitution at the same version. The Flutter store tests open the actual plugin page at each Studio preset, cancel, then approve the original release. Remote focus uses simulated directional keys.

@@ -47,15 +47,20 @@ class HomeOpening extends StatelessWidget {
       (MediaQuery.sizeOf(context).height * (giantText(context) ? .27 : .355))
           .clamp(210.0, 330.0);
 
-  String _standing(BuildContext context, ReadingSpot? saved) {
+  static List<String> standing(
+    BuildContext context,
+    CatalogBook book,
+    ReadingSpot? saved, {
+    String? Function(int chapter, String? title)? named,
+  }) {
     final words = context.words;
     final chapter = saved?.chapter ?? book.chapter;
     final percent = saved?.percent ?? book.percent;
     if (percent <= 0 && saved == null) {
-      return _together(context, [?book.author, ?readingLength(context, book)]);
+      return [?book.author, ?readingLength(context, book)];
     }
     if (book.startedIn != null && saved?.share == null) {
-      return words.readSoFar(book);
+      return [words.readSoFar(book)];
     }
     final moved =
         saved != null &&
@@ -70,11 +75,13 @@ class HomeOpening extends StatelessWidget {
       null when moved || (book.chapterWordsLeft ?? 0) <= 0 => null,
       null => StyleScope.pace(context).minutes(book.chapterWordsLeft, null),
     };
-    return _together(context, [
-      if (chapter != null) words.libraryChapter(chapter),
+    final title = saved == null ? book.chapterTitle : saved.chapterTitle;
+    return [
+      if (chapter != null)
+        named?.call(chapter, title) ?? words.libraryChapter(chapter),
       _toGo(context, left) ??
           (guessed ? words.readSoFar(book) : words.libraryPercentRead(percent)),
-    ]);
+    ];
   }
 
   static String _together(BuildContext context, List<String> parts) {
@@ -125,16 +132,16 @@ class HomeOpening extends StatelessWidget {
           valueListenable: session.readingSpot,
           builder: (context, spot, _) {
             final saved = spot?.book.id == book.id ? spot : null;
-            final standing = _standing(context, saved);
+            final said = _together(context, standing(context, book, saved));
             final share = saved == null ? book.share : saved.share;
             return Column(
               children: [
-                if (standing.isNotEmpty) ...[
+                if (said.isNotEmpty) ...[
                   gap(5),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 32),
                     child: text(
-                      standing,
+                      said,
                       PhoneText.body.size,
                       tracking: -.35,
                       color: Tones.of(context).coverCaption,

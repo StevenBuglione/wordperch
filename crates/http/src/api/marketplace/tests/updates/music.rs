@@ -6,7 +6,10 @@ const FOLDERS: &str = "admin/plugins/wordperch-music-files/folders";
 const UPDATE: &str = "admin/plugin-updates/plugin/wordperch-music-files";
 
 fn manifest() -> Value {
-    serde_json::from_str(include_str!("../../../../../../../plugins/music-files/plugin.json")).unwrap()
+    serde_json::from_str(include_str!(
+        "../../../../../../../plugins/contract-fixtures/wordperch-music-files.json"
+    ))
+    .unwrap()
 }
 
 fn older_music_files(home: &Home) {

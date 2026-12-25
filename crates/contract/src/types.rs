@@ -53,20 +53,20 @@ pub use admin::{
     GroupPermission, HarnessCheck, HarnessCheckOutcome, HarnessInstall, HarnessInstallPhase, HarnessReadiness,
     HarnessReadinessState, IdentitySetup, IdentitySetupChange, LibraryChange, LibraryConfiguration, LibraryConfigured,
     LibraryKind, LibraryOrder, LocalProviderGrant, LocalProviderGrantUpdate, Marketplace, MarketplaceCategory,
-    MarketplaceGet, MarketplaceItem, MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep,
-    MarketplaceStepName, MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary, PersonRole,
-    PluginChange, PluginChangeHow, PluginContract, PluginData, PluginDeclaration, PluginDeveloper,
-    PluginDeveloperChange, PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList, PluginNeed,
-    PluginPayer, PluginProblem, PluginProgram, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction,
-    PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing,
-    PluginSignIn, PluginStatus, PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdateLater, PluginUpdates,
-    PluginUpdatesChange, PluginUpdatesStarted, ProviderId, ReaderInvitation, ReaderPermissions, ReaderPermissionsPage,
-    ReaderPermissionsPageLibrariesItem, ReaderUsage, RecoveryKeyConfirmation, RestoreStatus, RestoreStatusState,
-    SavedBackup, SentCopy, ServerAddress, ServerAlert, ServerAlerts, ServerBack, ServerBackups, ServerChange,
-    ServerChangeKind, ServerChangeState, ServerFault, ServerGlance, ServerGlanceBackups, ServerGlanceClock,
-    ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
-    ServerSettingsReaderOpenCode, ServerUpdate, ServerVersionChoice, SettingInfo, SettingSpec, SettingType,
-    SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
+    MarketplaceGet, MarketplaceItem, MarketplaceProgram, MarketplaceProgress, MarketplaceRelease, MarketplaceState,
+    MarketplaceStep, MarketplaceStepName, MarketplaceStepState, MarketplaceUnread, MatchBook, ModelOption, NewLibrary,
+    PersonRole, PluginChange, PluginChangeHow, PluginChannel, PluginContract, PluginData, PluginDeclaration,
+    PluginDeveloper, PluginDeveloperChange, PluginFolder, PluginFolderChoice, PluginFolders, PluginInfo, PluginList,
+    PluginNeed, PluginPayer, PluginProblem, PluginProgram, PluginPullAccess, PluginRegistry, PluginRegistryEntry,
+    PluginRegistryEntryAction, PluginRegistryInput, PluginRegistryInstall, PluginRegistryKey, PluginRegistryList,
+    PluginRegistryListing, PluginSignIn, PluginStatus, PluginUpdate, PluginUpdateFailure, PluginUpdateKind,
+    PluginUpdateLater, PluginUpdates, PluginUpdatesChange, PluginUpdatesStarted, ProviderId, ReaderInvitation,
+    ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderUsage, RecoveryKeyConfirmation,
+    RestoreStatus, RestoreStatusState, SavedBackup, SentCopy, ServerAddress, ServerAlert, ServerAlerts, ServerBack,
+    ServerBackups, ServerChange, ServerChangeKind, ServerChangeState, ServerFault, ServerGlance, ServerGlanceBackups,
+    ServerGlanceClock, ServerHealth, ServerInstall, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs,
+    ServerSettings, ServerSettingsReaderOpenCode, ServerUpdate, ServerVersionChoice, SettingInfo, SettingSpec,
+    SettingType, SettingsChange, SetupChange, SetupFound, SetupProgress, SetupStep, SourceReplacementInput,
     SourceReplacementPreview, SourceReplacementPreviewArchived, SourceReplacementResult, TrustedAdminDevice,
     TrustedAdminDevices, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches,
     WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
@@ -100,7 +100,7 @@ pub use books::{
 };
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
-pub use devices::{DisplayDevices, RemoteCommandInput, RemoteNow};
+pub use devices::{DisplayDevices, RemoteCommandInput, RemoteField, RemoteNow, RemoteScreen, RemoteScreens};
 pub use diagnostics::{
     DevelopmentMode, DeviceActionKind, DeviceReport, DeviceReportApp, DeviceReportKind, DeviceReports,
     DeviceReportsTaken, ProblemCode, ProblemStep, ReaderDiagnostics, ServerDiagnostics, ServerProblem,
@@ -108,7 +108,8 @@ pub use diagnostics::{
 };
 pub use display::{
     DisplayBookOpen, DisplayNowInput, DisplayNowReply, DisplayProgressSave, DisplayReading, DisplaySaveReply,
-    DisplaySectionContent, DisplaySectionInfo, NoteDraft, RemoteCommand, StudyOperation,
+    DisplaySectionContent, DisplaySectionInfo, DisplayStateInput, DisplayWaiting, NoteDraft, RemoteCommand,
+    StudyOperation,
 };
 pub use editions::{
     BlockDescriptor, ChapterCompleteInput, ChapterCompleteInputMode, ChapterMarkup, Checkpoint, CheckpointRecoveryCode,
@@ -138,33 +139,34 @@ pub use me::{
     AddedBook, AddedBookAbout, AddedBookAnswer, AddedBookAudience, AddedBookAudienceInput, AddedBookCandidate,
     AddedBookChange, AddedBookChangeKind, AddedBookDetail, AddedBookDetailInput, AddedBookDetailSource,
     AddedBookDetailSourceKind, AddedBookDetails, AddedBookDetailsLibrary, AddedBookFitted, AddedBookFound,
-    AddedBookIdentifier, AddedBookInput, AddedBookLimits, AddedBookOf, AddedBookPlace, AddedBookQuestion,
-    AddedBookReason, AddedBookSeries, AddedBookState, AddedBookWhy, AddedBooks, AgentActivity, AgentToken,
-    AgentTokenChange, AgentTokenCreated, AgentTokenInput, AgentTokenList, AiAccount, AiAccountState, AiAction,
-    AiAgreement, AiAnswer, AiBookSpace, AiCode, AiConnection, AiConnectionMethod, AiConnectionState, AiConnections,
-    AiContext, AiDisclosure, AiDisconnected, AiHandoff, AiHandoffRedeem, AiKnown, AiKnownChange, AiKnownSource,
-    AiMessage, AiMessageRole, AiModel, AiModelAccount, AiModelChoice, AiModelFavorites, AiModels, AiPart, AiPartSource,
-    AiPartState, AiPartType, AiQuestion, AiQuestionLink, AiQuestionState, AiQueue, AiReadEntry, AiReadLog, AiRefusal,
-    AiRefusalReason, AiScope, AiSend, AiSendResult, AiSent, AiSignInProgress, AiSignInProgressState, AiSignInStarted,
-    AiSpaceNote, AiSpaceNotes, AiStep, AiStepKind, AiTask, AiTaskError, AiTaskEvent, AiTaskEventSource,
-    AiTaskEventType, AiTaskKind, AiTaskOrigin, AiTaskProvider, AiTaskStatus, AiTaskStoppedBy, AiTasks, AiThread,
-    AiThreadChange, AiThreadPage, AiThreads, AiToolCall, Automation, AutomationChange, AutomationChangeEventsItem,
-    AutomationCreated, AutomationDeliveries, AutomationDelivery, AutomationDeliveryState, AutomationEventsItem,
-    AutomationInput, AutomationInputEventsItem, AutomationInputTarget, AutomationList, AutomationResult,
-    AutomationResultState, AutomationTarget, AutomationTarget2, AutomationTargetEventsItem, AutomationTestResult,
-    AutomationTestResultState, BookHistory, BookMarks, BookMarksChange, BookPrivacy, ConsentChange, ConsentTerms,
-    CredentialInput, CredentialList, CredentialSlot, CredentialSlotKind, CredentialSlotMethod, CredentialStatus,
-    CredentialStatusKind, CredentialStatusMethod, CredentialStatusState, ExportOptions, ExportOptionsFormat,
-    FeedbackInput, FeedbackInputKind, FeedbackItem, FeedbackItemKind, FeedbackItemState, FinishChange, FinishDates,
-    FontRename, GoalsChange, ImportReport, Inbox, InboxItem, InboxItemKind, IntelligenceChange,
-    IntelligencePreferences, IntelligenceState, LibraryAccount, LibraryAccountState, LibraryAccounts, ModelReceipt,
-    ModelReceiptCharge, ModelReview, NewAiThread, Owner, PushConfig, PushDeviceInput, PushDeviceInputForm,
-    PushDeviceInputTransport, PushTestResult, Reader, ReaderData, ReaderFont, ReaderFontFormat, ReaderFonts,
-    ReaderPlugin, ReaderPluginChange, ReaderPlugins, ReaderPreferences, ReaderPreferencesChange, ReaderShelf,
-    ReaderShelfKind, ReaderShelfSort, ReaderShelves, ReaderSignIn, ReaderSignInLinked, ReadingAppCreated,
-    ReadingAppDownload, ReadingAppInput, ReadingAppList, ReadingAppPassword, ReadingDay, ReadingGoals, ReadingListAdd,
-    ReadingListDetail, ReadingListSummary, ReadingLists, ReadingStats, ReadingStreak, ReceiptResolution, SharedBook,
-    ShelfBooksChange, ShelfInput, ShelfInputKind, ShelfInputSort, ShelfLibrary, ShelfOrder, ShelfPreview, ShelfRules,
+    AddedBookIdentifier, AddedBookIdentity, AddedBookInput, AddedBookLimits, AddedBookLookup, AddedBookOf,
+    AddedBookPlace, AddedBookQuestion, AddedBookReason, AddedBookSearch, AddedBookSearched, AddedBookSeries,
+    AddedBookState, AddedBookWhy, AddedBooks, AgentActivity, AgentToken, AgentTokenChange, AgentTokenCreated,
+    AgentTokenInput, AgentTokenList, AiAccount, AiAccountState, AiAction, AiAgreement, AiAnswer, AiBookSpace, AiCode,
+    AiConnection, AiConnectionMethod, AiConnectionState, AiConnections, AiContext, AiDisclosure, AiDisconnected,
+    AiHandoff, AiHandoffRedeem, AiKnown, AiKnownChange, AiKnownSource, AiMessage, AiMessageRole, AiModel,
+    AiModelAccount, AiModelChoice, AiModelFavorites, AiModels, AiPart, AiPartSource, AiPartState, AiPartType,
+    AiQuestion, AiQuestionLink, AiQuestionState, AiQueue, AiReadEntry, AiReadLog, AiRefusal, AiRefusalReason, AiScope,
+    AiSend, AiSendResult, AiSent, AiSignInProgress, AiSignInProgressState, AiSignInStarted, AiSpaceNote, AiSpaceNotes,
+    AiStep, AiStepKind, AiTask, AiTaskError, AiTaskEvent, AiTaskEventSource, AiTaskEventType, AiTaskKind, AiTaskOrigin,
+    AiTaskProvider, AiTaskStatus, AiTaskStoppedBy, AiTasks, AiThread, AiThreadChange, AiThreadPage, AiThreads,
+    AiToolCall, Automation, AutomationChange, AutomationChangeEventsItem, AutomationCreated, AutomationDeliveries,
+    AutomationDelivery, AutomationDeliveryState, AutomationEventsItem, AutomationInput, AutomationInputEventsItem,
+    AutomationInputTarget, AutomationList, AutomationResult, AutomationResultState, AutomationTarget,
+    AutomationTarget2, AutomationTargetEventsItem, AutomationTestResult, AutomationTestResultState, BookHistory,
+    BookMarks, BookMarksChange, BookPrivacy, ConsentChange, ConsentTerms, CredentialInput, CredentialList,
+    CredentialSlot, CredentialSlotKind, CredentialSlotMethod, CredentialStatus, CredentialStatusKind,
+    CredentialStatusMethod, CredentialStatusState, ExportOptions, ExportOptionsFormat, FeedbackInput,
+    FeedbackInputKind, FeedbackItem, FeedbackItemKind, FeedbackItemState, FinishChange, FinishDates, FontRename,
+    GoalsChange, ImportReport, Inbox, InboxItem, InboxItemKind, IntelligenceChange, IntelligencePreferences,
+    IntelligenceState, LibraryAccount, LibraryAccountState, LibraryAccounts, ModelReceipt, ModelReceiptCharge,
+    ModelReview, NewAiThread, Owner, PushConfig, PushDeviceInput, PushDeviceInputForm, PushDeviceInputTransport,
+    PushTestResult, Reader, ReaderData, ReaderFont, ReaderFontFormat, ReaderFonts, ReaderPlugin, ReaderPluginChange,
+    ReaderPlugins, ReaderPreferences, ReaderPreferencesChange, ReaderShelf, ReaderShelfKind, ReaderShelfSort,
+    ReaderShelves, ReaderSignIn, ReaderSignInLinked, ReadingAppCreated, ReadingAppDownload, ReadingAppInput,
+    ReadingAppList, ReadingAppPassword, ReadingDay, ReadingGoals, ReadingListAdd, ReadingListDetail,
+    ReadingListSummary, ReadingLists, ReadingStats, ReadingStreak, ReceiptResolution, SharedBook, ShelfBooksChange,
+    ShelfInput, ShelfInputKind, ShelfInputSort, ShelfLibrary, ShelfOrder, ShelfPreview, ShelfRules,
     ShelfRulesFormatsItem, ShelfRulesRatingsItem, ShelfRulesStatesItem, SpendBounds, SpendConsent, StatsPeriod,
     UpNextOrder, VoiceAvailability,
 };
@@ -345,6 +347,8 @@ fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<DisplaySaveReply>();
     registry.include::<DisplaySectionContent>();
     registry.include::<DisplaySectionInfo>();
+    registry.include::<DisplayStateInput>();
+    registry.include::<DisplayWaiting>();
     registry.include::<EgressRefusalView>();
     registry.include::<EgressView>();
     registry.include::<Error>();
@@ -425,6 +429,7 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PluginProblem>();
     registry.include::<PluginRegistry>();
     registry.include::<PluginRegistryEntry>();
+    registry.include::<PluginPullAccess>();
     registry.include::<PluginRegistryInput>();
     registry.include::<PluginRegistryInstall>();
     registry.include::<PluginRegistryKey>();
@@ -489,7 +494,10 @@ fn register_re_to_sa(registry: &mut crate::wire::Registry) {
     registry.include::<ReceiptResolution>();
     registry.include::<RemoteCommand>();
     registry.include::<RemoteCommandInput>();
+    registry.include::<RemoteField>();
     registry.include::<RemoteNow>();
+    registry.include::<RemoteScreen>();
+    registry.include::<RemoteScreens>();
     registry.include::<SavedParagraph>();
 }
 

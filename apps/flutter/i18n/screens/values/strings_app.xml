@@ -176,7 +176,7 @@
     <string name="setup_pair_title">Scan to sign in</string>
     <string name="setup_pair_camera">Use your phone's camera.</string>
     <string name="setup_pair_step_point">Point your camera at the code</string>
-    <string name="setup_pair_step_approve">Tap Approve. This TV opens your shelf</string>
+    <string name="setup_pair_step_approve">Allow this TV there. It opens your library by itself</string>
     <string name="setup_pair_qr">Code to scan with your phone's camera</string>
     <!-- %1$s is the server's address. -->
     <string name="setup_pair_enter_at">Or enter this code at %1$s</string>

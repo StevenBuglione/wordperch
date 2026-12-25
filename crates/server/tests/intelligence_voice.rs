@@ -9,7 +9,7 @@
 mod actions;
 #[path = "intelligence_voice/agents.rs"]
 mod agents;
-#[path = "../../../plugins/harnesses/codex/src/service.rs"]
+#[path = "../../../plugins/contract-fixtures/codex.rs"]
 mod app_server;
 #[path = "intelligence_voice/asking.rs"]
 mod asking;
@@ -117,7 +117,8 @@ async fn a_spoken_question_is_heard_answered_and_ends_with_a_receipt() {
         (Some(24_000), Some(1), Some(960))
     );
     assert_eq!(audio["data"], base64(&[0; 1_920]));
-    let manifest: Value = serde_json::from_str(include_str!("../../../plugins/harnesses/codex/plugin.json")).unwrap();
+    let manifest: Value =
+        serde_json::from_str(include_str!("../../../plugins/contract-fixtures/wordperch-codex.json")).unwrap();
     let arguments = manifest["harness"]["conversation"]["arguments"].as_array().unwrap();
     let created = world.engine.created();
     let wanted: Vec<&Value> = arguments.iter().filter(|argument| argument.is_string()).collect();

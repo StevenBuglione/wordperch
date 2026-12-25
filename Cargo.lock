@@ -7363,6 +7363,7 @@ dependencies = [
  "wordperch-backup-storage-api",
  "wordperch-contract",
  "wordperch-core",
+ "wordperch-crypto",
  "wordperch-library-provider-api",
  "wordperch-music-api",
  "wordperch-sources-api",
@@ -7545,6 +7546,7 @@ name = "wordperch-sources"
 version = "0.0.0"
 dependencies = [
  "rusqlite",
+ "serde",
  "serde_json",
  "wordperch-content",
  "wordperch-sources-api",

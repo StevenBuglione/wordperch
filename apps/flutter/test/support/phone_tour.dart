@@ -49,6 +49,8 @@ class SampleReplies extends http.BaseClient {
       final http.Response? Function(http.BaseRequest) asked => asked(request),
       final http.Response? Function() now => now(),
       final Future<http.Response> Function() later => await later(),
+      final Future<http.Response?> Function(http.BaseRequest) later =>
+        await later(request),
       _ => null,
     };
     if (answer == null && reply is! Json && path == 'admin/glance') {
@@ -122,6 +124,7 @@ class PhoneTour {
     SampleNovel? novel,
     Map<String, String> settings = const {},
     bool store = storeBuild,
+    bool tv = false,
     Widget Function(Widget app, StudioLibrary library)? around,
     ChatPreviewState? chats,
     DeviceReports? reports,
@@ -157,7 +160,7 @@ class PhoneTour {
       );
       late final ChatPreviewClient talks;
       final api = library.open(
-        tv: false,
+        tv: tv,
         store: store,
         watch: reports,
         wrap: (inner) => SampleReplies(

@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Verify the committed source pin and every offline object without contacting a registry."""
+from pathlib import Path
+import hashlib
+import json
+import re
+import sys
+
+
+def require(valid, message):
+    if not valid:
+        raise SystemExit(f"Invalid offline plugin shelf. {message}")
+
+
+def unique(pairs):
+    result = dict(pairs)
+    require(len(result) == len(pairs), "Duplicate field")
+    return result
+
+
+def check(folder):
+    shelf = folder / "shelf"
+    lock = json.loads((folder / "shelf.lock").read_text(), object_pairs_hook=unique)
+    require(set(lock) == {"format", "revision", "sdk", "files"} and lock["format"] == 1, "Unrecognized lock")
+    require(re.fullmatch("[a-f0-9]{40}", lock["revision"]), "Missing collection revision")
+    require(re.fullmatch("[a-f0-9]{64}", lock["sdk"]), "Missing SDK archive fingerprint")
+    require(not shelf.is_symlink() and shelf.is_dir(), "Expected a directory")
+    pins = lock["files"]
+    require(set(pins) == {p.name for p in shelf.iterdir()}, "Unexpected or missing file")
+    require({"shelf.json", "blocked.json"} <= pins.keys(), "Missing listing or block list")
+    for name, expected in pins.items():
+        path = shelf / name
+        require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 64 * 1024 * 1024, name)
+        require(hashlib.sha256(path.read_bytes()).hexdigest() == expected, f"Wrong digest for {name}")
+    listing = json.loads((shelf / "shelf.json").read_text(), object_pairs_hook=unique)
+    require(listing["format"] == 1 and listing["items"], "Expected a non-empty shelf")
+    files = {"shelf.json", "blocked.json"}
+    for item in listing["items"]:
+        name = item["file"]
+        require(name not in files and name == item["id"] + ".wasm", "Duplicate or mismatched id")
+        files.add(name)
+    require(files == set(pins), "Listing and packages differ")
+    ledger = folder / "fixtures" / "SHA256SUMS"
+    require(ledger.is_file() and not ledger.is_symlink(), "Missing host approval list")
+    approved = [line for line in ledger.read_text().splitlines() if "  ../shelf/" in line]
+    expected = [f"{v}  ../shelf/{k}" for k, v in pins.items() if k.endswith(".wasm")]
+    require(sorted(approved) == sorted(expected), "Host approval list differs")
+    print(f"Verified {len(files) - 2} packages from {lock['revision']}")
+
+
+if __name__ == "__main__":
+    check(Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2] / "plugins")

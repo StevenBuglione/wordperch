@@ -62,6 +62,7 @@ fn unlisted(id: &str, name: String, entry: Option<Entry>) -> MarketplaceItem {
         |entry| (entry.icon, entry.category, entry.summary),
     );
     MarketplaceItem {
+        release: None,
         id: id.to_owned(),
         name,
         icon,

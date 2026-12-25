@@ -166,7 +166,7 @@ fn a_turns_tools_are_named_and_titled() {
 fn antigravitys_voice_loads_every_tool_a_turn_may_offer_up_front() {
     let source = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../plugins/harnesses/antigravity/plugin.json"
+        "/../../plugins/contract-fixtures/wordperch-antigravity.json"
     );
     let plugin: Value = serde_json::from_slice(&std::fs::read(source).unwrap()).unwrap();
     let files = &plugin["harness"]["terminal"]["files"];

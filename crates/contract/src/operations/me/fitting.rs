@@ -85,6 +85,102 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/me/added-books/{id}/search",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "searchAddedBook",
+            summary: None,
+            description: Some(
+                "Asks the outside sources that are on which book this could be. Answer with one of the candidates to take it. Nothing changes before that.",
+            ),
+            needs: Needs::Permission(Permission::ChangeOwn),
+            parameters: &[ID],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::AddedBookSearch>(),
+                }],
+            }),
+            responses: &[
+                reply(
+                    "200",
+                    "What they found, in the admin's order of sources",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::AddedBookSearched>(),
+                    }],
+                ),
+                error("400"),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("422"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/me/added-books/{id}/lookup",
+        parameters: &[],
+        operations: &[
+            Operation {
+                method: Method::Post,
+                id: "lookUpAddedBook",
+                summary: None,
+                description: Some(
+                    "Looks the book up again in every source that is on. What a person changed stays, and no question comes back.",
+                ),
+                needs: Needs::Permission(Permission::ChangeOwn),
+                parameters: &[ID],
+                body: None,
+                responses: &[
+                    reply(
+                        "200",
+                        "The book, being looked up",
+                        &[Media {
+                            media_type: "application/json",
+                            schema: Schema::of::<t::AddedBook>(),
+                        }],
+                    ),
+                    error("401"),
+                    error("403"),
+                    error("404"),
+                    error("503"),
+                ],
+                display: Display::No,
+            },
+            Operation {
+                method: Method::Delete,
+                id: "leaveAddedBookAsItIs",
+                summary: None,
+                description: Some(
+                    "Goes back to what the file says: everything people changed and sources found is taken off, and the book is not looked up again by itself.",
+                ),
+                needs: Needs::Permission(Permission::ChangeOwn),
+                parameters: &[ID],
+                body: None,
+                responses: &[
+                    reply(
+                        "200",
+                        "The book as its file has it",
+                        &[Media {
+                            media_type: "application/json",
+                            schema: Schema::of::<t::AddedBook>(),
+                        }],
+                    ),
+                    error("401"),
+                    error("403"),
+                    error("404"),
+                    error("503"),
+                ],
+                display: Display::No,
+            },
+        ],
+    },
+    PathItem {
         path: "/api/v2/admin/shared-books/{id}",
         parameters: &[],
         operations: &[

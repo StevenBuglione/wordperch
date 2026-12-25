@@ -7,7 +7,7 @@ use wordperch_architecture::{Workspace, tracked_rust_files};
 const RULE: &str = "Every plugin is installed from the Plugins page. See docs/v2.0/platform/plugin-kit.md#every-plugin-is-on-the-plugins-page";
 const RUNS_PACKAGES: &str = "crates/plugins/src/host/package.rs";
 const TOOLING: [&str; 3] = ["crates/architecture/", "crates/conformance/", "crates/testkit/"];
-const NOT_PLUGINS: [&str; 5] = ["fixtures", "samples", "sdk", "shelf", "wit"];
+const NOT_PLUGINS: [&str; 6] = ["contract-fixtures", "fixtures", "samples", "sdk", "shelf", "wit"];
 const OPENS: [&str; 7] = [
     "Component::new(",
     "Component::from_file(",
@@ -132,11 +132,11 @@ fn a_package_built_into_the_server_is_found() {
     let component = |file: &Path| is_component(&root, file);
     let host = "crates/plugins/src/host/storages.rs";
     for planted in [
-        r#"const S3: &[u8] = include_bytes!("../../../../plugins/s3-storage/s3-storage.wasm");"#,
+        r#"const S3: &[u8] = include_bytes!("../../../../plugins/shelf/s3-storage.wasm");"#,
         r#"const S3: &[u8] = include_bytes!( "../../../../plugins/shelf/s3-storage.wasm" );"#,
         r#"const S3: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/kept/s3.bin"));"#,
         r#"static PLUGINS: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/kept");"#,
-        r#"let bytes = std::fs::read("../../plugins/kavita/wordperch-kavita.wasm");"#,
+        r#"let bytes = std::fs::read("../../plugins/shelf/wordperch-kavita.wasm");"#,
         r#"let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/shelf");"#,
         "let component = Component::new(&engine, bytes)?;",
         "let component = Component::from_file(&engine, path)?;",

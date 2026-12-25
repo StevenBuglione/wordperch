@@ -6,7 +6,9 @@ use std::process::ExitCode;
 use wordperch_plugin::manifest;
 use wordperch_plugin_cli::catalog::{Listed, document};
 use wordperch_plugin_cli::package::{encode, inspect, pack, sha256_hex};
+use wordperch_plugin_cli::release::Descriptor;
 use wordperch_plugin_cli::report_text;
+use wordperch_plugin_cli::repository;
 use wordperch_plugin_cli::scaffold::{self, Order, Place};
 use wordperch_plugin_cli::trial::{self, Installed};
 
@@ -14,7 +16,13 @@ const USAGE: &str = "usage: wordperch-plugin new <kind> <name> [--label <name ow
        wordperch-plugin test [--offline] [<plugin folder>]
        wordperch-plugin pack [--fixture] [--unchecked] <module.wasm> <plugin.json> <package.wasm>
        wordperch-plugin check [--fixture] <plugin.json, plugin folder or package.wasm>...
-       wordperch-plugin catalog <registry name> <catalog.json> <repository>@sha256:<digest>=<package.wasm>...";
+       wordperch-plugin repo init <name>
+       wordperch-plugin repo validate
+       wordperch-plugin release prepare <inputs.json> <package.wasm> <release.json>
+       wordperch-plugin release check <release.json> <package.wasm>
+       wordperch-plugin shelf snapshot <folder> <source commit> <sdk sha256> <snapshot>
+       wordperch-plugin shelf restore <snapshot> <lock sha256> <new folder>
+       wordperch-plugin catalog <registry name> <catalog.json> [--publisher <fallback>] <repository>@sha256:<digest>=<package.wasm>...";
 
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -45,8 +53,17 @@ fn main() -> ExitCode {
                 Ok(run_check(&args, fixture))
             }
         }
-        "catalog" => match args.as_slice() {
-            [name, out, packages @ ..] if !packages.is_empty() => Ok(run_catalog(name, out, packages)),
+        "repo" => run_repository(&args),
+        "shelf" => run_shelf(&args),
+        "release" => match args.as_slice() {
+            [action, config, package, out] if action == "prepare" => Ok(run_release(config, package, Some(out))),
+            [action, config, package] if action == "check" => Ok(run_release(config, package, None)),
+            _ => Err(Usage),
+        },
+        "catalog" => match (value(&mut args, "--publisher"), args.as_slice()) {
+            (Ok(publisher), [name, out, packages @ ..]) if !packages.is_empty() => {
+                Ok(run_catalog(name, out, packages, publisher.as_deref()))
+            }
             _ => Err(Usage),
         },
         _ => Err(Usage),
@@ -100,6 +117,16 @@ fn run_new(args: &mut Vec<String>) -> Result<bool, Usage> {
             into: into.unwrap_or_else(|| "plugins".to_owned()).into(),
             register,
         },
+        None if register && into.is_none() && sdk.is_none() && Path::new(repository::FILE).is_file() => {
+            if let Err(error) = repository::check_pin(Path::new(".")) {
+                complain(format_args!("{error}"));
+                return Ok(false);
+            }
+            Place::Alone {
+                into: "plugins".into(),
+                sdk: None,
+            }
+        }
         None if register => Place::Alone {
             into: into.unwrap_or_default().into(),
             sdk,
@@ -230,14 +257,14 @@ fn run_check(targets: &[String], fixture: bool) -> bool {
     all_ok
 }
 
-fn run_catalog(name: &str, out: &str, packages: &[String]) -> bool {
+fn run_catalog(name: &str, out: &str, packages: &[String], publisher: Option<&str>) -> bool {
     let mut entries = Vec::new();
     for text in packages {
         let read = Listed::read(text).and_then(|listed| Ok((read(&listed.file)?, listed)));
         let Some((package, listed)) = or_refuse(text, read.map_err(|e| vec![e])) else {
             return false;
         };
-        let Some(entry) = or_refuse(&listed.file, listed.entry(&package)) else {
+        let Some(entry) = or_refuse(&listed.file, listed.entry_with_publisher(&package, publisher)) else {
             return false;
         };
         entries.push(entry);
@@ -248,4 +275,74 @@ fn run_catalog(name: &str, out: &str, packages: &[String]) -> bool {
     }
     say(format_args!("wrote {out}: {} packages", entries.len()));
     true
+}
+
+fn release(config: &str, package: &str, output: Option<&str>) -> Result<(), String> {
+    let bytes = read(package)?;
+    let found = inspect(&bytes, false);
+    let Some(manifest) = found.manifest.filter(|_| found.report.ok()) else {
+        return Err(report_text(package, &found.report));
+    };
+    let data = read(config)?;
+    let problem = |error: serde_json::Error| error.to_string();
+    if let Some(path) = output {
+        let inputs = serde_json::from_slice(&data).map_err(problem)?;
+        let descriptor = Descriptor::prepare(inputs, &manifest, &bytes)?;
+        let json = serde_json::to_vec_pretty(&descriptor).map_err(problem)?;
+        let mut file = fs::File::create_new(path).map_err(|error| error.to_string())?;
+        file.write_all(&json).map_err(|error| error.to_string())?;
+        say(format_args!("release {path}: sha256 {}", sha256_hex(&json)));
+    } else {
+        let descriptor: Descriptor = serde_json::from_slice(&data).map_err(problem)?;
+        descriptor.check(&manifest, &bytes)?;
+        say(format_args!("component matches {config}"));
+    }
+    Ok(())
+}
+
+fn run_release(config: &str, package: &str, output: Option<&str>) -> bool {
+    match release(config, package, output) {
+        Ok(()) => true,
+        Err(reason) => {
+            complain(format_args!("{config}: {reason}"));
+            false
+        }
+    }
+}
+
+fn run_repository(args: &[String]) -> Result<bool, Usage> {
+    let here = Path::new(".");
+    let result = match args {
+        [action, name] if action == "init" => repository::init(here, name).map(|()| format!("Created {name}")),
+        [action] if action == "validate" => {
+            repository::validate(here).map(|plugins| format!("Checked {} plugin manifests.", plugins.len()))
+        }
+        _ => return Err(Usage),
+    };
+    Ok(match result {
+        Ok(message) => {
+            say(format_args!("{message}"));
+            true
+        }
+        Err(message) => {
+            complain(format_args!("{message}"));
+            false
+        }
+    })
+}
+
+fn run_shelf(args: &[String]) -> Result<bool, Usage> {
+    use wordperch_plugin_cli::shelf;
+    let result = match args {
+        [action, input, revision, sdk, out] if action == "snapshot" => {
+            shelf::snapshot(Path::new(input), revision, sdk, Path::new(out)).map(|pin| say(format_args!("{pin}")))
+        }
+        [action, input, pin, out] if action == "restore" => shelf::restore(Path::new(input), pin, Path::new(out)),
+        _ => return Err(Usage),
+    };
+    if let Err(error) = result {
+        complain(format_args!("shelf: {error}"));
+        return Ok(false);
+    }
+    Ok(true)
 }

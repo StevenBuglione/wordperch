@@ -19,6 +19,8 @@ pub(super) struct Oci(Registry);
 #[derive(Debug)]
 pub(super) struct Opened {
     pub catalog: Catalog,
+    pub channel: String,
+    pub stamp: String,
     pub signed_by: String,
 }
 
@@ -36,6 +38,14 @@ pub(super) struct BlockedList {
 }
 
 impl Oci {
+    pub(super) fn transport(&self) -> &Registry {
+        &self.0
+    }
+
+    pub(super) fn private(pull: wordperch_artifacts::registry::PullAccess, ca: Option<&str>) -> Result<Self, Failure> {
+        Registry::restricted(MAX_PACKAGE, pull, ca).map(Self).map_err(failure)
+    }
+
     pub(super) fn new() -> Result<Self, Failure> {
         Registry::new(MAX_PACKAGE).map(Self).map_err(failure)
     }
@@ -78,7 +88,12 @@ impl Oci {
         if catalog.plugins.len() > MAX_ENTRIES {
             return Err(refuse("The registry lists more than 500 packages."));
         }
-        Ok(Opened { catalog, signed_by })
+        Ok(Opened {
+            catalog,
+            signed_by,
+            channel: "catalog".into(),
+            stamp: String::new(),
+        })
     }
 
     pub(super) async fn blocked(&self, address: &str, keys: &Keys) -> Result<Option<BlockedList>, Failure> {
@@ -137,7 +152,7 @@ impl Oci {
     }
 }
 
-fn failure(problem: Problem) -> Failure {
+pub(super) fn failure(problem: Problem) -> Failure {
     let (code, status) = match problem {
         Problem::NoAnswer | Problem::Answered(_) | Problem::SignIn => ("registry_unreachable", 502),
         Problem::TooLarge => ("registry_too_large", 502),

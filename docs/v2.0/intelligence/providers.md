@@ -145,7 +145,7 @@ The developer lab for it is a separate `src/lab` run.
 
 #### The operator's voice
 
-The [Codex plugin](../../../plugins/harnesses/codex) drives Codex App Server's experimental realtime voice, as one of WordPerch's [voice agents](../platform/voice-agents.md). The [voice routes](../../../crates/http/src/api/voice) serve it to the operator's own device. The protocol follows Codex 0.180.0's `app-server-protocol` (`v2/realtime.rs`), checked against its source.
+The [Codex plugin](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/wordperch-codex) drives Codex App Server's experimental realtime voice, as one of WordPerch's [voice agents](../platform/voice-agents.md). The [voice routes](../../../crates/http/src/api/voice) serve it to the operator's own device. The protocol follows Codex 0.180.0's `app-server-protocol` (`v2/realtime.rs`), checked against its source.
 
 - **Owner's switch.** Admin › AI and X-Ray › “Allow the operator's ChatGPT voice through Codex” is off by default. It needs the plan's switch on, and turning the plan off turns the voice off too. Its points cover non-commercial use, the microphone opening only after Talk, no audio kept, and the plan's allowance.
 - **Where it runs.** `codex app-server --listen stdio://` runs in the same sandbox as Explain, with the same image, egress and volume rules. It holds the reader's single Codex step for the whole session, so Explain and sign-in wait for it and a refreshed sign-in is never lost. On close the sign-in is written back by #175's rules and the volume is removed.
@@ -342,7 +342,7 @@ The owner chose to keep the Antigravity connection in their Google Account after
 
 #### Antigravity plugin
 
-[`plugins/harnesses/antigravity`](../../../plugins/harnesses/antigravity) holds everything WordPerch knows about the program. The server has no Antigravity code, so there is no signed recipe in `crates/agents/recipes`: the pinned download is in the plugin's [`supply`](../platform/harness-contract.md).
+[`wordperch-plugins/plugins/wordperch-antigravity`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/wordperch-antigravity) holds everything WordPerch knows about the program. The server has no Antigravity code, so there is no signed recipe in `crates/agents/recipes`: the pinned download is in the plugin's [`supply`](../platform/harness-contract.md).
 
 | Part | Choice |
 | --- | --- |
@@ -420,7 +420,7 @@ These parts use documented interfaces: the settings file, the status line, `AGY_
 **Why nothing is typed once voice is on.** So Antigravity can't speak first, and a [call that starts with a recap](../platform/voice-agents.md#a-conversation-with-a-purpose) waits until the reader says "catch me up".
 
 * The owner's decision covers typing the voice command, and no more. Google's terms don't name typing into the terminal as a supported interface, so WordPerch keeps to the least that starts voice.
-* The code allows nothing else. The manifest's `terminal.keys` has `start` and `stop`, the helper can press only those (`press` in [`serve.go`](../../../tools/dev/opencode/terminal/serve.go)), and the plugin ignores text (`only_the_voice_command_is_typed_and_only_once` in [`tests/voice.rs`](../../../plugins/harnesses/antigravity/src/tests/voice.rs)). A manifest with a terminal can't declare `opens`.
+* The code allows nothing else. The manifest's `terminal.keys` has `start` and `stop`, the helper can press only those (`press` in [`serve.go`](../../../tools/dev/opencode/terminal/serve.go)), and the plugin ignores text (`only_the_voice_command_is_typed_and_only_once` in [`tests/voice.rs`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/wordperch-antigravity/src/tests/voice.rs)). A manifest with a terminal can't declare `opens`.
 * Whether the program would answer a typed line aloud while voice is on is unproven. Google documents no other way to make the voice begin.
 
 Look again when Google documents typed input during voice, a first line for `/voice live`, or live audio in ACP or its SDK. The plugin could then declare `opens`, and nothing in the app would have to change.

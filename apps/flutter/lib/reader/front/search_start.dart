@@ -37,10 +37,10 @@ class SearchStart extends StatefulWidget {
   final ValueChanged<RecentFind> visit;
 
   @override
-  State<SearchStart> createState() => _SearchStartState();
+  SearchStartState createState() => SearchStartState();
 }
 
-class _SearchStartState extends State<SearchStart> {
+class SearchStartState extends State<SearchStart> {
   static const _each = 4;
   ShelfPage? page;
   Arrival? arriving;
@@ -98,11 +98,11 @@ class _SearchStartState extends State<SearchStart> {
         browse.index(GroupType.series, covers: 3),
       ).wait;
       if (!mounted || current != request) return;
-      setState(() => tiles = _mixed(authors, series));
+      setState(() => tiles = mixed(authors, series));
     } on Object catch (_) {}
   }
 
-  static List<CollectionRef> _mixed(
+  static List<CollectionRef> mixed(
     List<CollectionRef> authors,
     List<CollectionRef> series,
   ) {

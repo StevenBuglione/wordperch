@@ -28,7 +28,13 @@ use crate::Services;
 const MOST_LISTENERS: usize = 64;
 
 #[derive(Debug, Clone)]
-pub(super) enum Route {
+pub(super) struct Route {
+    display: bool,
+    wanted: Wanted,
+}
+
+#[derive(Debug, Clone)]
+enum Wanted {
     Overview,
     Readers(String),
     Sources,
@@ -46,40 +52,57 @@ pub(super) enum Route {
     Chapter(String),
 }
 
-fn administered(method: &Method, rest: &str) -> Option<Route> {
-    if let Some(source) = rest.strip_prefix("sources/").and_then(|s| s.strip_suffix("/readers")) {
-        return (*method == Method::PUT)
-            .then(|| super::segment(source).map(Route::Readers))
-            .flatten();
+impl Wanted {
+    const fn on_a_display(&self) -> bool {
+        !matches!(
+            self,
+            Self::Overview | Self::Readers(_) | Self::Choose(_) | Self::Leave(_)
+        )
     }
-    (*method == Method::GET && rest.is_empty()).then_some(Route::Overview)
 }
 
-fn of_source(method: &Method, rest: &str) -> Option<Route> {
+fn administered(method: &Method, rest: &str) -> Option<Wanted> {
+    if let Some(source) = rest.strip_prefix("sources/").and_then(|s| s.strip_suffix("/readers")) {
+        return (*method == Method::PUT)
+            .then(|| super::segment(source).map(Wanted::Readers))
+            .flatten();
+    }
+    (*method == Method::GET && rest.is_empty()).then_some(Wanted::Overview)
+}
+
+fn of_source(method: &Method, rest: &str) -> Option<Wanted> {
     let (source, rest) = rest.split_once('/')?;
     let source = super::segment(source)?;
     if let Some(rest) = rest.strip_prefix("items/") {
         let (item, part) = rest.split_once('/').unwrap_or((rest, ""));
         let item = super::segment(item)?;
         return match (method, part) {
-            (&Method::GET, "") => Some(Route::Item(source, item)),
-            (&Method::GET, "artwork") => Some(Route::Artwork(source, item)),
-            (&Method::GET, "audio") => Some(Route::Audio(source, item)),
+            (&Method::GET, "") => Some(Wanted::Item(source, item)),
+            (&Method::GET, "artwork") => Some(Wanted::Artwork(source, item)),
+            (&Method::GET, "audio") => Some(Wanted::Audio(source, item)),
             _ => None,
         };
     }
     match (method, rest) {
-        (&Method::GET, "items") => Some(Route::Items(source)),
-        (&Method::GET, "player") => Some(Route::Playing(source)),
-        (&Method::POST, "player") => Some(Route::Command(source)),
-        (&Method::GET, "destinations") => Some(Route::Destinations(source)),
-        (&Method::PUT, "destinations") => Some(Route::Choose(source)),
-        (&Method::DELETE, "destinations") => Some(Route::Leave(source)),
+        (&Method::GET, "items") => Some(Wanted::Items(source)),
+        (&Method::GET, "player") => Some(Wanted::Playing(source)),
+        (&Method::POST, "player") => Some(Wanted::Command(source)),
+        (&Method::GET, "destinations") => Some(Wanted::Destinations(source)),
+        (&Method::PUT, "destinations") => Some(Wanted::Choose(source)),
+        (&Method::DELETE, "destinations") => Some(Wanted::Leave(source)),
         _ => None,
     }
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
+    let (display, local) = local
+        .strip_prefix("display/")
+        .map_or((false, local), |rest| (true, rest));
+    let wanted = wanted(method, local)?;
+    (!display || wanted.on_a_display()).then_some(Route { display, wanted })
+}
+
+fn wanted(method: &Method, local: &str) -> Option<Wanted> {
     if let Some(rest) = local.strip_prefix("admin/music") {
         let rest = if rest.is_empty() { rest } else { rest.strip_prefix('/')? };
         return administered(method, rest);
@@ -87,15 +110,15 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if let Some(rest) = local.strip_prefix("me/books/") {
         let (book, rest) = rest.split_once('/')?;
         return match (method, rest) {
-            (&Method::GET, "music") => super::segment(book).map(Route::Book),
-            (&Method::PUT, "music") => super::segment(book).map(Route::SetBook),
-            (&Method::POST, "music/chapter") => super::segment(book).map(Route::Chapter),
+            (&Method::GET, "music") => super::segment(book).map(Wanted::Book),
+            (&Method::PUT, "music") => super::segment(book).map(Wanted::SetBook),
+            (&Method::POST, "music/chapter") => super::segment(book).map(Wanted::Chapter),
             _ => None,
         };
     }
     let rest = local.strip_prefix("me/music")?;
     if rest.is_empty() {
-        return (*method == Method::GET).then_some(Route::Sources);
+        return (*method == Method::GET).then_some(Wanted::Sources);
     }
     of_source(method, rest.strip_prefix('/')?)
 }
@@ -103,22 +126,23 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
-    let result = match route {
-        Route::Overview => owner::overview(api).await,
-        Route::Readers(source) => owner::readers(api, &mut call, source).await,
-        Route::Sources => sources(api, &call.parts).await,
-        Route::Items(source) => shelf::items(api, &call.parts, &source).await,
-        Route::Item(source, item) => shelf::item(api, &call.parts, &source, &item).await,
-        Route::Artwork(source, item) => shelf::artwork(api, &call.parts, &source, &item).await,
-        Route::Audio(source, item) => audio::track(api, &call.parts, &source, &item).await,
-        Route::Playing(source) => player::playing(api, &call.parts, &source).await,
-        Route::Command(source) => player::command(api, &mut call, &source).await,
-        Route::Destinations(source) => player::destinations(api, &call.parts, &source).await,
-        Route::Choose(source) => player::choose(api, &mut call, &source).await,
-        Route::Leave(source) => player::leave(api, &call.parts, &source).await,
-        Route::Book(book) => books::chosen(api, &call.parts, book).await,
-        Route::SetBook(book) => books::set(api, &mut call, book).await,
-        Route::Chapter(book) => books::follow(api, &mut call, book).await,
+    let Route { display, wanted } = route;
+    let result = match wanted {
+        Wanted::Overview => owner::overview(api).await,
+        Wanted::Readers(source) => owner::readers(api, &mut call, source).await,
+        Wanted::Sources => sources(api, &call.parts, display).await,
+        Wanted::Items(source) => shelf::items(api, &call.parts, display, &source).await,
+        Wanted::Item(source, item) => shelf::item(api, &call.parts, display, &source, &item).await,
+        Wanted::Artwork(source, item) => shelf::artwork(api, &call.parts, display, &source, &item).await,
+        Wanted::Audio(source, item) => audio::track(api, &call.parts, display, &source, &item).await,
+        Wanted::Playing(source) => player::playing(api, &call.parts, display, &source).await,
+        Wanted::Command(source) => player::command(api, &mut call, display, &source).await,
+        Wanted::Destinations(source) => player::destinations(api, &call.parts, display, &source).await,
+        Wanted::Choose(source) => player::choose(api, &mut call, &source).await,
+        Wanted::Leave(source) => player::leave(api, &call.parts, &source).await,
+        Wanted::Book(book) => books::chosen(api, &call.parts, display, book).await,
+        Wanted::SetBook(book) => books::set(api, &mut call, display, book).await,
+        Wanted::Chapter(book) => books::follow(api, &mut call, display, book).await,
     };
     Ok(finish(Private::Before, result))
 }
@@ -194,8 +218,13 @@ async fn one<S: Services>(api: &Arc<Api<S>>, reader: &str, source: &str) -> Resu
     found.into_iter().find(|found| found.id == source).ok_or_else(no_source)
 }
 
-async fn asked<S: Services>(api: &Arc<Api<S>>, parts: &Parts, source: &str) -> Result<(String, Found), Stop> {
-    let reader = signed_in(api, parts, false, true).await?.grant.id;
+async fn asked<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    source: &str,
+) -> Result<(String, Found), Stop> {
+    let reader = signed_in(api, parts, display, true).await?.grant.id;
     let found = one(api, &reader, source).await?;
     Ok((reader, found))
 }
@@ -231,8 +260,8 @@ fn capabilities(can: &Capabilities) -> MusicCapabilities {
     }
 }
 
-async fn sources<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    let reader = signed_in(api, parts, false, true).await?;
+async fn sources<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+    let reader = signed_in(api, parts, display, true).await?;
     let found = everyone(api, &reader.grant.id).await?;
     let sources = found.into_iter().map(|found| MusicSource {
         can: capabilities(&found.can()),

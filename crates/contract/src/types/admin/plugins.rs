@@ -267,6 +267,60 @@ pub struct PluginRegistryInput {
         schema = r#"{"type": "array", "minItems": 1, "maxItems": 5, "items": {"type": "string", "description": "A cosign public key: P-256, in PEM"}}"#
     )]
     pub public_keys: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub access: Option<PluginPullAccess>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub channel: Option<PluginChannel>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PluginChannel {
+    pub namespace: String,
+    pub name: String,
+    #[wire(description = "Plugin identifiers resolved from this channel on this server")]
+    pub plugins: Vec<String>,
+    pub curators: Vec<String>,
+    pub verifiers: Vec<String>,
+    #[wire(description = "Maximum validity of a channel and its qualification, in seconds")]
+    pub maximum_age: i64,
+    pub host: String,
+    pub sdk: String,
+    pub runner: String,
+    pub policy: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "Local helper bundle digest when checking a native channel")]
+    pub helpers: Option<String>,
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PluginPullAccess {
+    #[wire(description = "Authorized repository path on this registry, including its children")]
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub username: Option<String>,
+    #[wire(
+        description = "Pull-only password or bearer token, write only",
+        min_length = 1,
+        max_length = 8192
+    )]
+    pub secret: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub ca: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub expires_at: Option<i64>,
+}
+
+impl std::fmt::Debug for PluginPullAccess {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PluginPullAccess").finish_non_exhaustive()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

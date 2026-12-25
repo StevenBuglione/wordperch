@@ -11,7 +11,10 @@ import '../i18n/language.dart';
 BoxDecoration _card(BuildContext context) {
   final tones = Tones.of(context);
   final fill = switch (tones) {
-    Tones.dark || Tones.phoneDark => const Color(0x0affffff),
+    Tones.dark ||
+    Tones.phoneDark ||
+    Tones.couch ||
+    Tones.focused => const Color(0x0affffff),
     Tones.paper => const Color(0x081d1b18),
     Tones.contrast => tones.control,
   };

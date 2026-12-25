@@ -1,0 +1,10 @@
+claude_code_version
+tools
+mcp_servers
+slash_commands
+skills
+apiKeySource
+permissionMode
+cwd
+additional_directories
+plugins

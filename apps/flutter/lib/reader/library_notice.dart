@@ -9,6 +9,7 @@ import '../domain/home_shape.dart';
 import '../domain/owner_place.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/couch/button.dart';
 import '../ui/top_row.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart' show Notice, ReaderLocation, showPage;
@@ -131,13 +132,20 @@ class HomeStatus extends StatelessWidget {
   );
 }
 
-Future<void> openOwnerLibraries(
+Future<void> openOwnerLibraries(BuildContext context, LibrarySession session) =>
+    _openOwner(context, session, OwnerPlace.libraries);
+
+Future<void> openOwnerPlugins(BuildContext context, LibrarySession session) =>
+    _openOwner(context, session, OwnerPlace.plugins);
+
+Future<void> _openOwner(
   BuildContext context,
   LibrarySession session,
+  OwnerPlace place,
 ) async {
   await showPage<void>(
     context,
-    OwnerPage(session.access, reader: true, initial: OwnerPlace.libraries.path),
+    OwnerPage(session.access, reader: true, initial: place.path),
     location: ReaderLocation.admin,
   );
   session.refresh();
@@ -295,10 +303,19 @@ class LibraryNotice extends StatelessWidget {
             ),
             gap(12),
           ],
-          if (!loading)
+          if (!loading && tv)
+            CouchButton(
+              failed || arriving != null
+                  ? w.commonTryAgain
+                  : w.libraryCheckAgain,
+              null,
+              session.refresh,
+              first: true,
+            )
+          else if (!loading)
             GlassSurface(
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: tv ? 24 : 14),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: action(
                   failed || arriving != null
                       ? w.commonTryAgain
@@ -306,9 +323,7 @@ class LibraryNotice extends StatelessWidget {
                   null,
                   session.refresh,
                   flat: true,
-                  tint: tv ? tone.ink : tone.accent,
-                  tv: tv,
-                  first: tv,
+                  tint: tone.accent,
                 ),
               ),
             ),

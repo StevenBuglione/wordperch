@@ -9,25 +9,26 @@ import 'page_room.dart';
 import 'page_shape.dart';
 import 'page_type.dart';
 import 'reading_session.dart';
+import 'tv/pages.dart';
 
 class PageFormat {
   PageFormat(BuildContext context, this.r) {
     final d = displayOf(context), look = r.look;
     final turns = pagesTurn(context, look);
-    paragraphGap =
-        look.paragraphGap ??
-        (d.couch
-            ? .8
-            : d.mobile
-            ? .9
-            : .82);
-    continuous = d.couch || !turns;
-    columns = !d.couch && turns && d.w >= 980 && look.columns == 2 ? 2 : 1;
+    paragraphGap = look.paragraphGap ?? (d.mobile ? .9 : .82);
+    continuous = !turns;
+    columns = d.couch
+        ? TvPages.beside(context, r)
+        : turns && d.w >= 980 && look.columns == 2
+        ? 2
+        : 1;
     final tabletSpread =
         columns == 2 && d.sidePanels && look.get('margins') == null;
     const columnWidth = 525.0, outerMargin = 98.0;
     final measure = tabletSpread ? columnWidth : look.measure(d.mobile);
-    gutter = tabletSpread
+    gutter = d.couch
+        ? TvPages.gutter
+        : tabletSpread
         ? (d.w - 2 * (measure + outerMargin)).clamp(64.0, 120.0)
         : 64.0;
     inset = d.couch
@@ -36,13 +37,13 @@ class PageFormat {
         ? d.inset
         : look.pageMargin(d.mobile).clamp(8.0, d.w * .22);
     style = pageTextStyle(context, r);
-    spacing = pageMeetsEdges(context) ? pageSpacing(r.look) : null;
+    spacing = d.couch || pageMeetsEdges(context) ? pageSpacing(r.look) : null;
     title = d.readerChrome
         ? chapterTitleStyle(style, tablet: d.panelLayout)
         : null;
     scaler = MediaQuery.textScalerOf(context);
     maxWidth = d.couch
-        ? look.tvMeasure
+        ? TvPages.width(look, columns)
         : measure * columns + (columns - 1) * gutter + 2 * inset;
   }
 

@@ -55,6 +55,15 @@ impl Host {
 impl registry::Host for Host {
     type Info = PluginInfo;
 
+    fn installed_hash(&self, id: &str) -> Option<String> {
+        self.info(id).ok().flatten().and_then(|item| item.sha256)
+    }
+
+    fn shipped(&self, id: &str) -> bool {
+        self.installed_hash(id)
+            .is_some_and(|hash| crate::reviewed::shipped(&hash))
+    }
+
     fn plugins(&self) -> Vec<Installed> {
         let listed = self.list().unwrap_or_else(|error| {
             (self.0.services.log)(&format!("plugin list for a registry failed: {error}"));

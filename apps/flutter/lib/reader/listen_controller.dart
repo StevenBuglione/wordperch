@@ -78,6 +78,7 @@ class ListenController extends ChangeNotifier implements Speaks {
   double get rate => listenRates.contains(r.look.rate) ? r.look.rate! : 1;
   String? get voice => r.look.voice;
   ServerVoice? get serverVoice => ServerVoice.parse(voice);
+  bool get marksWords => serverVoice == null || serverFailure != null;
   double get position => track.fraction(r.offset);
 
   double get seekStep {
@@ -181,6 +182,14 @@ class ListenController extends ChangeNotifier implements Speaks {
     final index = track.sentence(r.offset) + sign;
     if (index >= track.sentences.length) return;
     _go(track.sentences[index.clamp(0, track.sentences.length - 1)].start);
+  }
+
+  void step(Duration by) {
+    final total = track.words.length;
+    if (total == 0) return;
+    final words = by.inMilliseconds * wordsAMinute * rate / 60000;
+    final next = track.word(r.offset) + words.round();
+    _go(track.words[next.clamp(0, total - 1)].start);
   }
 
   void seek(double fraction) => _go(track.target(fraction));

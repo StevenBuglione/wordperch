@@ -35,7 +35,7 @@ impl World {
 
     async fn on_tv(&self, reader: &str, book: &str, body: Option<Value>) -> (u16, Vec<Value>) {
         let cookie = format!("wordperch-display={}", tv_of(reader));
-        self.called(&format!("display/books/{book}/catch-up"), cookie, body)
+        self.called(&format!("display/books/{book}/catch-up"), &cookie, body)
             .await
     }
 }
@@ -122,11 +122,7 @@ async fn only_a_paired_tv_gets_in() {
     let phone = format!("wordperch-reader={}", cookie_of(ANN));
     for body in [None, Some(asking())] {
         assert_eq!(world.on_tv(ANN, BOOK, body.clone()).await.0, 401, "never paired");
-        assert_eq!(
-            world.called(&local, phone.clone(), body).await.0,
-            401,
-            "a phone's sign-in"
-        );
+        assert_eq!(world.called(&local, &phone, body).await.0, 401, "a phone's sign-in");
     }
     world.pair(ANN, now() - 1);
     assert_eq!(world.on_tv(ANN, BOOK, None).await.0, 401, "expired");

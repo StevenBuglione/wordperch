@@ -1,5 +1,5 @@
 mod calls;
-#[path = "../../../plugins/voice-agents/realtime/src/service.rs"]
+#[path = "../../../plugins/contract-fixtures/realtime.rs"]
 mod realtime;
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};

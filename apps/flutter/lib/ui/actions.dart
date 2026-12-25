@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'couch/standing.dart';
 import 'navigation_mark.dart';
 import 'press.dart';
 import 'surfaces.dart';
@@ -29,7 +30,6 @@ Widget action(
   BoxDecoration? surface,
 }) {
   final h = size ?? (tv ? UiSize.tvAction : UiSize.action);
-  final ink = tint ?? (primary ? base : white);
   return Press(
     name,
     run,
@@ -38,6 +38,9 @@ Widget action(
     Builder(
       builder: (c) {
         final tones = Tones.of(c);
+        final couch = televisionOf(c), lit = couch && Standing.of(c);
+        final main = primary && !couch;
+        final ink = tint ?? (main ? base : white);
         return Container(
           height: h,
           width: only ? h : null,
@@ -52,11 +55,11 @@ Widget action(
                 ? 24
                 : 16,
           ),
-          decoration: flat
+          decoration: flat || lit
               ? null
               : (AccessScope.opaque(c) ? null : surface) ??
                     pane(
-                      fill: primary ? tones.ink : tones.surface(c),
+                      fill: main ? tones.ink : tones.surface(c),
                       line: tones.ink.withValues(alpha: .095),
                     ),
           child: Row(

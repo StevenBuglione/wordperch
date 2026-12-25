@@ -15,7 +15,7 @@ use super::super::access::{self, Admitted};
 use super::super::account::{Stop, personal};
 use super::super::{Api, catalog};
 use super::placed::{self, Asked, Landed};
-use super::{count, fitting, may_share, place, wire_audience};
+use super::{count, fitting, looking, may_share, place, wire_audience};
 use crate::Services;
 
 pub(super) struct Shown {
@@ -68,21 +68,21 @@ async fn look<S: Services>(
     view: Option<View>,
 ) -> Result<Found, Stop> {
     let who = access::of(parts)?.clone();
-    let places = api.places();
+    let (places, looks_up) = (api.places(), api.adding.looking.on());
     personal(api, parts, false, false, move |db, grant, now| {
         let at = At {
             places: &places,
             reader: &grant.id,
             now,
         };
-        found::<S>(db, at, &who, id.as_deref(), view.as_ref())
+        found::<S>(db, (at, looks_up), &who, id.as_deref(), view.as_ref())
     })
     .await
 }
 
 fn found<S: Services>(
     db: &Connection,
-    at: At<'_>,
+    (at, looks_up): (At<'_>, bool),
     who: &Admitted,
     id: Option<&str>,
     view: Option<&View>,
@@ -115,6 +115,7 @@ fn found<S: Services>(
                     editable: item.audience == Audience::Private || edits,
                 };
                 let mut landed = placed::landed::<S>(db, &asked, view, &names)?;
+                (landed.lookup, landed.record) = looking::shown::<S>(db, &asked, &book.title, looks_up)?;
                 placed |= landed.fitted.is_some();
                 book.series = landed.series.take().or(book.series.take());
                 landed
@@ -233,7 +234,8 @@ fn wire(item: Added, book: Option<t::AddedBookFound>, landed: Landed, may_share:
         added_at: item.created_at,
         book,
         fitted: landed.fitted,
-        question: landed.question,
+        question: landed.question.or(landed.record),
+        lookup: landed.lookup,
     }
 }
 

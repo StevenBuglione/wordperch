@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
@@ -220,7 +221,10 @@ class _Blank extends StatelessWidget {
 CoverRef choiceCover(BookChoice choice, QuestionAbout about) => CoverRef(
   id: choice.cover ?? choice.id,
   title: choice.name,
-  author: about == QuestionAbout.book ? choice.authors.join(', ') : null,
+  author: switch (about) {
+    QuestionAbout.book || QuestionAbout.record => choice.author,
+    _ => null,
+  },
   drawn: choice.cover == null,
 );
 
@@ -232,6 +236,7 @@ class Field extends StatelessWidget {
     this.lines = 1,
     this.keyboard,
     this.changed,
+    this.search,
     this.ready = false,
     super.key,
   });
@@ -242,6 +247,7 @@ class Field extends StatelessWidget {
   final int lines;
   final TextInputType? keyboard;
   final ValueChanged<String>? changed;
+  final VoidCallback? search;
 
   @override
   Widget build(BuildContext context) {
@@ -253,6 +259,8 @@ class Field extends StatelessWidget {
       maxLines: lines,
       keyboardType: keyboard,
       onChanged: changed,
+      textInputAction: search == null ? null : TextInputAction.search,
+      onSubmitted: search == null ? null : (_) => search!(),
       cursorColor: GlassSurface.selection(context),
       style: type(
         PhoneText.body.size,
@@ -323,3 +331,36 @@ Future<T?> smallSheet<T>(BuildContext context, Widget child) =>
         ],
       ),
     );
+
+class WayToTop {
+  WayToTop._(this._position, this._top, this._time);
+  final ScrollPosition _position;
+  final double _top;
+  final Duration _time;
+
+  static WayToTop? of(BuildContext context) {
+    final position = Scrollable.maybeOf(context)?.position;
+    final box = context.findRenderObject();
+    if (position == null || box == null || !position.hasPixels) return null;
+    final view = RenderAbstractViewport.maybeOf(box);
+    if (view == null) return null;
+    final bars = MediaQuery.viewPaddingOf(context).top + 100;
+    return WayToTop._(
+      position,
+      view.getOffsetToReveal(box, 0).offset - bars,
+      motion(context, 320),
+    );
+  }
+
+  void go() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!_position.hasPixels || !_position.context.storageContext.mounted) {
+      return;
+    }
+    final to = _top.clamp(_position.minScrollExtent, _position.maxScrollExtent);
+    if (_position.pixels <= to) return;
+    if (_time == Duration.zero) return _position.jumpTo(to);
+    unawaited(
+      _position.animateTo(to, duration: _time, curve: Curves.easeOutCubic),
+    );
+  });
+}

@@ -3,8 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wordperch_playground/data/adding/queue.dart';
-import 'package:wordperch_playground/data/adding/shown.dart';
 import 'package:wordperch_playground/domain/arrival.dart';
 import 'package:wordperch_playground/reader/adding/batch.dart';
 import 'package:wordperch_playground/reader/adding/card.dart';
@@ -16,6 +14,7 @@ import 'package:wordperch_playground/reader/front/series_page.dart';
 import 'package:wordperch_playground/reader/front/series_place.dart';
 
 import 'support/adding_door.dart';
+import 'support/adding_visit.dart';
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
 
@@ -35,60 +34,6 @@ const _who = BookQuestion('q2', QuestionAbout.author, [
   BookChoice('c2', 'Lena Park', books: 2),
 ]);
 
-class _Visit {
-  _Visit(this.tour, this.door, this.files, this.queue);
-  final PhoneTour tour;
-  final AddingStandIn door;
-  final PaperFiles files;
-  final AddingQueue queue;
-
-  Future<void> pick(List<String> names) async {
-    files.next = [for (final name in names) PaperFile(name)];
-    await tour.tap('Add books');
-    await tour.tester.pump(const Duration(seconds: 2));
-    await tour.settle();
-  }
-}
-
-Future<void> _visit(
-  WidgetTester tester,
-  AddingStandIn door,
-  Future<void> Function(_Visit visit) body, {
-  int books = 30,
-  double textScale = 1,
-  String appearance = 'DARK',
-  Size screen = _phone,
-  Map<String, Object?> saga = const {},
-  Map<String, Object?> found = const {},
-}) {
-  final server = FrontServer(
-    books == 0 ? [] : FrontServer.shelf(books),
-    saga: saga,
-    found: found,
-  );
-  return PhoneTour.run(
-    tester,
-    screen: screen,
-    textScale: textScale,
-    appearance: appearance,
-    replies: {'*': server.call},
-    (tour) async {
-      final files = PaperFiles();
-      final session = tour.session;
-      final queue = AddingQueue(
-        door,
-        files,
-        ShownArrivals(null, 'ada'),
-        arrived: session.refresh,
-      );
-      session.takeBooks(queue);
-      await tour.settle();
-      await tour.tap('Library');
-      await body(_Visit(tour, door, files, queue));
-    },
-  );
-}
-
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
@@ -98,7 +43,7 @@ void main() {
         'crossing.epub': Landing(title: 'The Winter Crossing', fit: _series),
       },
     );
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       door.checked = false;
       await visit.pick(['crossing.epub']);
       expect(find.text('Almost there.'), findsOneWidget);
@@ -124,7 +69,7 @@ void main() {
         'crossing.epub': Landing(title: 'The Winter Crossing', fit: _series),
       },
     );
-    await _visit(
+    await visitAdding(
       tester,
       door,
       saga: {
@@ -185,7 +130,7 @@ void main() {
         'crossing.epub': Landing(title: 'The Winter Crossing', fit: _series),
       },
     );
-    await _visit(
+    await visitAdding(
       tester,
       door,
       saga: {
@@ -225,7 +170,7 @@ void main() {
   });
 
   testWidgets('a new card is in view even from far down', (tester) async {
-    await _visit(tester, AddingStandIn(), (visit) async {
+    await visitAdding(tester, AddingStandIn(), (visit) async {
       final page = tester.state<ScrollableState>(
         find
             .descendant(
@@ -247,7 +192,7 @@ void main() {
     tester,
   ) async {
     final door = AddingStandIn();
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       door.reachable = false;
       await visit.pick(['river.epub']);
       expect(
@@ -268,7 +213,7 @@ void main() {
         'watch.epub': Landing(problem: ArrivalProblem.protected),
       },
     );
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       await visit.pick(['watch.epub']);
       expect(find.textContaining('Locked by the shop'), findsOneWidget);
       expect(find.text('Read'), findsNothing);
@@ -289,7 +234,7 @@ void main() {
         ),
       },
     );
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       await visit.pick(['quay.epub']);
       expect(find.text('Where does it belong?'), findsOneWidget);
       expect(find.text('The Glass Quay, by Mae Linden'), findsOneWidget);
@@ -306,7 +251,7 @@ void main() {
     final door = AddingStandIn(
       landings: const {'quay.epub': Landing(question: _where)},
     );
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       await visit.pick(['quay.epub']);
       await visit.tour.tap('On its own');
       await visit.tour.settle();
@@ -321,7 +266,7 @@ void main() {
         'hours.epub': Landing(authors: ['J. Park'], question: _who),
       },
     );
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       await visit.pick(['hours.epub']);
       expect(find.text('Is J. Park one of these?'), findsOneWidget);
       expect(find.text('You have two writers it could be.'), findsOneWidget);
@@ -363,7 +308,7 @@ void main() {
       'series': [writer('The Park Mysteries')],
       'authors': [writer('J. Park'), writer('Jo Park'), writer('Lena Park')],
     };
-    await _visit(tester, door, found: found, (visit) async {
+    await visitAdding(tester, door, found: found, (visit) async {
       await visit.pick(['hours.epub']);
       expect(find.text('Is this J. Park?'), findsOneWidget);
       expect(find.text('Small Hours, by Nora Vale, J. Park'), findsOneWidget);
@@ -395,7 +340,7 @@ void main() {
     final door = AddingStandIn(
       landings: const {'quay.epub': Landing(question: twins)},
     );
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       await visit.pick(['quay.epub']);
       expect(find.text('5 books'), findsOneWidget);
       expect(find.text('1 book'), findsOneWidget);
@@ -413,7 +358,7 @@ void main() {
         'again.epub': Landing(title: '${refused['title']}', question: question),
       },
     );
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       await visit.pick(['again.epub']);
       expect(find.text('Is it this one?'), findsOneWidget);
       await visit.tour.tap('A different book');
@@ -437,7 +382,7 @@ void main() {
         'quay.epub': Landing(title: 'The Glass Quay', question: _where),
       },
     );
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       await visit.pick(['quay.epub']);
       await tester.drag(find.byType(ArrivalCard), const Offset(-380, 0));
       await visit.tour.settle();
@@ -450,7 +395,7 @@ void main() {
 
   testWidgets('holding a card on its way can stop it', (tester) async {
     final door = AddingStandIn();
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       door.reachable = false;
       await visit.pick(['river.epub']);
       await tester.longPress(find.byType(ArrivalCard));
@@ -470,7 +415,7 @@ void main() {
 
   testWidgets('many on their way are stopped together', (tester) async {
     final door = AddingStandIn();
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       door.reachable = false;
       await visit.pick([for (var i = 0; i < 5; i++) 'book$i.epub']);
       expect(
@@ -493,7 +438,7 @@ void main() {
   });
 
   testWidgets('a card can be put away without a swipe', (tester) async {
-    await _visit(tester, AddingStandIn(), (visit) async {
+    await visitAdding(tester, AddingStandIn(), (visit) async {
       await visit.pick(['river.epub']);
       const act = CustomSemanticsAction(label: 'Put away');
       final node = find.byWidgetPredicate(
@@ -519,7 +464,7 @@ void main() {
         ),
       },
     );
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       await visit.pick(['a.epub', 'b.epub', 'c.epub', 'd.epub', 'e.epub']);
       expect(find.byType(ArrivalCard), findsNothing);
       expect(find.text('4 books added'), findsOneWidget);
@@ -550,7 +495,7 @@ void main() {
     final door = AddingStandIn(
       landings: const {'river.epub': Landing(title: 'river gate')},
     );
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       await visit.pick(['river.epub']);
       await visit.tour.tap('More');
       await visit.tour.settle();
@@ -583,7 +528,7 @@ void main() {
 
   testWidgets('a book others hang on can’t be made private', (tester) async {
     final door = AddingStandIn()..joined = true;
-    await _visit(tester, door, (visit) async {
+    await visitAdding(tester, door, (visit) async {
       await visit.pick(['river.epub']);
       await visit.tour.tap('More');
       await visit.tour.settle();
@@ -603,7 +548,7 @@ void main() {
   testWidgets('the first book of an empty library has its card', (
     tester,
   ) async {
-    await _visit(tester, AddingStandIn(everyone: false), books: 0, (
+    await visitAdding(tester, AddingStandIn(everyone: false), books: 0, (
       visit,
     ) async {
       await visit.pick(['river.epub']);
@@ -614,7 +559,7 @@ void main() {
   });
 
   testWidgets('who may not add sees no plus', (tester) async {
-    await _visit(tester, AddingStandIn(mayAdd: false), (visit) async {
+    await visitAdding(tester, AddingStandIn(mayAdd: false), (visit) async {
       expect(find.bySemanticsLabel('Add books'), findsNothing);
     });
   });
@@ -628,7 +573,7 @@ void main() {
           'b.epub': Landing(title: 'The Glass Quay', question: _where),
         },
       );
-      await _visit(tester, door, textScale: scale, appearance: look, (
+      await visitAdding(tester, door, textScale: scale, appearance: look, (
         visit,
       ) async {
         await visit.pick(['a.epub']);

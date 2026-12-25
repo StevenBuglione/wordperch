@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../data/api.dart';
 import '../../data/api/calls.g.dart';
 import '../../data/api/models.g.dart' as wire;
@@ -62,6 +64,7 @@ class LibraryShelf {
     LibrarySession session,
     String sort, {
     void Function(LibraryShelf shelf)? early,
+    int rows = _rows,
   }) async {
     final kept = await _kept(session);
     final ShelfPage page;
@@ -91,7 +94,7 @@ class LibraryShelf {
       _tiles(session, kept),
       _quietly(session.browse.index(GroupType.series, covers: 3)),
       _quietly(session.browse.index(GroupType.author, covers: 3)),
-      _quietly(_collections(session)),
+      _quietly(named(session)),
     ).wait;
     return LibraryShelf(
       newest: page.books.take(_grid).toList(),
@@ -99,9 +102,11 @@ class LibraryShelf {
       syncing: page.syncing,
       arriving: page.arriving,
       tiles: tiles,
-      series: seriesFirst(series ?? const []).take(_stacks).toList(),
-      authors: authorsFirst(authors ?? const []).take(_rows).toList(),
-      collections: (collections ?? const []).take(_rows).toList(),
+      series: seriesFirst(
+        series ?? const [],
+      ).take(math.max(rows, _stacks)).toList(),
+      authors: authorsFirst(authors ?? const []).take(rows).toList(),
+      collections: (collections ?? const []).take(rows).toList(),
     );
   }
 
@@ -174,7 +179,7 @@ class LibraryShelf {
     ]..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  static Future<List<NamedShelf>> _collections(LibrarySession session) async {
+  static Future<List<NamedShelf>> named(LibrarySession session) async {
     final (shelves, lists) = await (
       ApiCalls(session.api).readerShelves(covers: 3),
       _quietly(session.shelves.lists()),

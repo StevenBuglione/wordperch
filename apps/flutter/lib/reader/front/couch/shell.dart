@@ -1,0 +1,144 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../domain/personalization.dart';
+import '../../../kit.dart';
+import '../../../ui/couch/frame.dart';
+import '../../../ui/couch/standing.dart';
+import '../../destinations.dart';
+import '../../device_style.dart';
+import '../../i18n/language.dart';
+import '../../library_session.dart';
+import '../../primary_bar.dart';
+import 'lit.dart';
+
+typedef CouchDoor = ({Destination item, Widget page});
+
+class CouchShell extends StatelessWidget {
+  const CouchShell(
+    this.session, {
+    required this.doors,
+    required this.search,
+    required this.selected,
+    required this.searching,
+    required this.select,
+    required this.find,
+    required this.step,
+    required this.name,
+    required this.profile,
+    required this.settings,
+    this.activity,
+    this.player,
+    super.key,
+  });
+  final LibrarySession session;
+  final List<CouchDoor> doors;
+  final Widget search;
+  final Destination selected;
+  final bool searching;
+  final ValueChanged<Destination> select;
+  final VoidCallback find;
+  final bool Function() step;
+  final String name;
+  final VoidCallback profile, settings;
+  final Widget? activity, player;
+
+  static List<Destination> tabs(Personalization prefs, {required bool chats}) =>
+      Destination.visible(prefs, phone: true, chats: chats);
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words;
+    final device = StyleScope.of(context)?.settings;
+    final at = doors.indexWhere((door) => door.item == selected);
+    return CouchFrame(
+      tabs: [
+        for (final (:item, :page) in doors)
+          (
+            id: item,
+            title: item.title(words),
+            icon: item.icon,
+            page: page,
+            floats: item != Destination.ask && item != Destination.notebook,
+          ),
+        (
+          id: 'search',
+          title: words.appTabSearch,
+          icon: Icons.search,
+          page: search,
+          floats: true,
+        ),
+      ],
+      chosen: searching
+          ? doors.length
+          : at < 0
+          ? 0
+          : at,
+      choose: (index) =>
+          index == doors.length ? find() : select(doors[index].item),
+      step: step,
+      order: [doors.length, for (var i = 0; i < doors.length; i++) i],
+      more: [
+        (
+          title: words.settingsTitle,
+          icon: Icons.settings_outlined,
+          run: settings,
+        ),
+      ],
+      reader: _Reader(name, profile),
+      extra: activity,
+      hint: device?.menuLearned == false ? words.couchBackForMenu : null,
+      learned: device?.learnMenu,
+      light: (tab, atTop) => tab == Destination.home
+          ? _HomeSky(session, veil: atTop ? 0 : 1)
+          : null,
+      dock: player,
+    );
+  }
+}
+
+class _HomeSky extends StatelessWidget {
+  const _HomeSky(this.session, {required this.veil});
+  final LibrarySession session;
+  final double veil;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (_, _) => FutureBuilder(
+      future: session.home,
+      builder: (_, found) => BookSky(session, found.data?.featured, veil: veil),
+    ),
+  );
+}
+
+class _Reader extends StatelessWidget {
+  const _Reader(this.name, this.open);
+  final String name;
+  final VoidCallback open;
+
+  @override
+  Widget build(BuildContext context) => Press(
+    [name, context.words.settingsAccount].join(', '),
+    open,
+    Builder(
+      builder: (context) => Row(
+        spacing: 14,
+        children: [
+          AccountPortrait(name, 50),
+          Expanded(
+            child: text(
+              name,
+              27,
+              weight: Standing.of(context) ? FontWeight.w600 : FontWeight.w500,
+              tracking: -.3,
+              lines: 1,
+            ),
+          ),
+        ],
+      ),
+    ),
+    radius: 33,
+    grow: false,
+    beyond: const EdgeInsets.all(8),
+  );
+}

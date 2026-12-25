@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../domain/arrival.dart';
 import '../../domain/book_facts.dart';
+import '../../domain/record_search.dart';
 import '../api.dart';
 import '../api/calls.g.dart';
 import '../api/models.g.dart';
@@ -22,6 +23,7 @@ class ServerAdding implements AddingDoor {
         formats: shelf.limits.formats,
       ),
       mayAdd: shelf.mayAdd,
+      mayLookUp: shelf.mayLookUp ?? false,
     );
   }
 
@@ -76,6 +78,29 @@ class ServerAdding implements AddingDoor {
   @override
   Future<Arrival> undo(String id) async =>
       arrivalOf(await _calls.undoAddedBook(id: id));
+
+  @override
+  Future<RecordsFound> search(String id, RecordSearch wanted) async {
+    final found = await _calls.searchAddedBook(
+      id: id,
+      body: AddedBookSearch(
+        title: wanted.title,
+        author: wanted.author,
+        isbn: wanted.isbn,
+      ),
+    );
+    return RecordsFound(found.question, [
+      for (final one in found.candidates) _choice(one),
+    ], silent: found.silent);
+  }
+
+  @override
+  Future<Arrival> lookAgain(String id) async =>
+      arrivalOf(await _calls.lookUpAddedBook(id: id));
+
+  @override
+  Future<Arrival> backToFile(String id) async =>
+      arrivalOf(await _calls.leaveAddedBookAsItIs(id: id));
 
   @override
   Future<BookFacts> facts(String id) async =>
@@ -148,21 +173,32 @@ Arrival arrivalOf(AddedBook item) => Arrival(
         AddedBookAbout.book => QuestionAbout.book,
         AddedBookAbout.series => QuestionAbout.series,
         AddedBookAbout.author => QuestionAbout.author,
+        AddedBookAbout.record => QuestionAbout.record,
       },
-      [
-        for (final one in asked.candidates)
-          BookChoice(
-            one.id,
-            one.name_,
-            authors: one.authors,
-            books: one.books,
-            number: one.number,
-            cover: one.cover,
-          ),
-      ],
+      [for (final one in asked.candidates) _choice(one)],
       subject: asked.subject,
     ),
   },
+  lookup: switch (item.lookup) {
+    null => null,
+    final lookup => BookLookup(switch (lookup.identity) {
+      AddedBookIdentity.looking => BookIdentity.looking,
+      AddedBookIdentity.certain => BookIdentity.certain,
+      AddedBookIdentity.asking => BookIdentity.asking,
+      AddedBookIdentity.unknown => BookIdentity.unknown,
+    }, filling: lookup.filling),
+  },
+);
+
+BookChoice _choice(AddedBookCandidate one) => BookChoice(
+  one.id,
+  one.name_,
+  authors: one.authors,
+  books: one.books,
+  number: one.number,
+  cover: one.cover,
+  source: one.source,
+  published: one.published,
 );
 
 FitChange? _change(AddedBookChange change) => switch (change) {
@@ -217,7 +253,13 @@ BookFact _fact(
   },
   source: source.kind == AddedBookDetailSourceKind.connection
       ? library
-      : source.id,
+      : source.name_ ?? source.id,
+  link: _page(source.link),
   yours: source.you ?? false,
   editable: editable,
 );
+
+Uri? _page(String? link) => switch (Uri.tryParse(link ?? '')) {
+  final page? when page.isScheme('https') || page.isScheme('http') => page,
+  _ => null,
+};

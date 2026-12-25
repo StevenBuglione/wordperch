@@ -118,6 +118,8 @@ class ReadingSettings {
           'reader.way',
           'reader.wpm',
           'reader.focusTried',
+          'reader.holdHints',
+          'reader.tvMenu',
           ?wayKey,
           if (own != null) 'reader.offered.$own',
           'listen.voice',
@@ -211,6 +213,18 @@ class ReadingSettings {
   void welcome() => _apply({'welcomed': '1'});
   bool get focusTried => _values.containsKey('reader.focusTried');
   void tryFocus() => _apply({'reader.focusTried': '1'});
+  int get _holdHints => int.tryParse(_values['reader.holdHints'] ?? '') ?? 0;
+  bool get holdLearned => _holdHints >= 3;
+  void hintHold() => _apply({'reader.holdHints': '${_holdHints + 1}'});
+  void learnHold() {
+    if (!holdLearned) _apply({'reader.holdHints': '3'});
+  }
+
+  bool get menuLearned => _values['reader.tvMenu'] == '1';
+  void learnMenu() {
+    if (!menuLearned) _apply({'reader.tvMenu': '1'});
+  }
+
   Appearance get appearance =>
       Appearance.values.where((m) => m.key == _values['mode']).firstOrNull ??
       Appearance.dark;

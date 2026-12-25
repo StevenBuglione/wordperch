@@ -9,7 +9,6 @@ abstract final class UiMotion {
 
 abstract final class UiScale {
   static const pressed = .96;
-  static const focused = 1.055;
   static const hovered = 1.025;
 }
 

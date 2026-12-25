@@ -1,0 +1,192 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../data/catalog.dart';
+import '../../../kit.dart';
+import '../../../ui/couch/bands.dart';
+import '../../i18n/language.dart';
+import '../../library_session.dart';
+import '../../shelves.dart';
+import 'here_time.dart';
+import 'hero.dart';
+import 'hold_menu.dart';
+import 'lit.dart';
+import 'tales.dart';
+import 'ways.dart';
+
+typedef HeroBook = ({CatalogBook book, String reason});
+
+class HomeHero extends StatefulWidget {
+  const HomeHero(
+    this.session,
+    this.books, {
+    required this.details,
+    this.read,
+    this.listen,
+    super.key,
+  });
+  final LibrarySession session;
+  final List<HeroBook> books;
+  final BookAction details;
+  final BookAction? read, listen;
+
+  @override
+  State<HomeHero> createState() => _HomeHeroState();
+}
+
+class _HomeHeroState extends State<HomeHero> {
+  final _group = FocusNode(
+    debugLabel: 'Hero',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+  int _at = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ahead();
+  }
+
+  @override
+  void didUpdateWidget(HomeHero old) {
+    super.didUpdateWidget(old);
+    final shown = old.books[_at].book.id;
+    final now = widget.books.indexWhere((one) => one.book.id == shown);
+    _at = now < 0 ? 0 : now;
+  }
+
+  @override
+  void dispose() {
+    _group.dispose();
+    super.dispose();
+  }
+
+  void _ahead() {
+    if (_at + 1 < widget.books.length) {
+      unawaited(BookTales.of(widget.session).read(widget.books[_at + 1].book));
+    }
+  }
+
+  void _turn(int to) {
+    setState(() => _at = to);
+    BookGlow.show(
+      context,
+      widget.session,
+      CoverRef.of(widget.books[to].book),
+      after: const Duration(milliseconds: 120),
+    );
+    _ahead();
+  }
+
+  KeyEventResult _key(FocusNode _, KeyEvent event) {
+    if (!CouchKeys.moves(event) || !CouchKeys.sideways(event.logicalKey)) {
+      return KeyEventResult.ignored;
+    }
+    final open = [
+      for (final node in _group.traversalDescendants)
+        if (node.canRequestFocus && node.context != null) node,
+    ]..sort((a, b) => a.rect.center.dx.compareTo(b.rect.center.dx));
+    final right = event.logicalKey == LogicalKeyboardKey.arrowRight;
+    final edge = right ? open.lastOrNull : open.firstOrNull;
+    if (edge == null || !edge.hasPrimaryFocus) return KeyEventResult.ignored;
+    final next = _at + (right ? 1 : -1);
+    if (next < 0 || next >= widget.books.length) {
+      return right ? KeyEventResult.handled : KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent) _turn(next);
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: widget.session.readingSpot,
+    builder: (context, spot, _) {
+      final (:book, :reason) = widget.books[_at];
+      final saved = spot?.book.id == book.id ? spot : null;
+      return CouchEdge(
+        LogicalKeyboardKey.arrowLeft,
+        child: CouchBand(
+          child: GoesWithScroll(
+            child: Stack(
+              alignment: Alignment.topCenter,
+              children: [
+                CouchHeroPage(
+                  widget.session,
+                  book,
+                  badge: (_, _) => [reason],
+                  first: (_, tale) => [?book.author, ...tale.genres],
+                  second: (context, tale) => [
+                    if (tale.year case final year?) '$year',
+                    ?tale.aloud(context.words),
+                    ?tale.place(context.words),
+                  ],
+                  ways: Focus(
+                    focusNode: _group,
+                    includeSemantics: false,
+                    onKeyEvent: _key,
+                    child: CouchWays(
+                      widget.session,
+                      book,
+                      read: widget.read,
+                      listen: widget.listen,
+                      here: HereTime.of(context, book, percent: saved?.percent),
+                      stopped: false,
+                      about: () => widget.details(book),
+                      more: (button) => unawaited(
+                        showHoldMenu(
+                          button,
+                          widget.session,
+                          book,
+                          widget.details,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (widget.books.length > 1)
+                  Positioned(top: 872, child: _Dots(widget.books.length, _at)),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _Dots extends StatelessWidget {
+  const _Dots(this.count, this.at);
+  final int count, at;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0x2e000000),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 9,
+        children: [
+          for (var i = 0; i < count; i++)
+            AnimatedContainer(
+              duration: motion(context, 240),
+              width: i == at ? 26 : 9,
+              height: 9,
+              decoration: BoxDecoration(
+                color: Tones.of(
+                  context,
+                ).ink.withValues(alpha: i == at ? 1 : .5),
+                borderRadius: BorderRadius.circular(5),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}

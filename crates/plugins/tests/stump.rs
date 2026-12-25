@@ -50,7 +50,7 @@ impl Upstream for Release {
 
 fn provider(version: &'static str) -> WasmLibraryProvider {
     let engine = wordperch_plugins::engine::ticking().expect("an engine");
-    let package = include_bytes!("../../../plugins/stump/wordperch-stump.wasm");
+    let package = include_bytes!("../../../plugins/shelf/wordperch-stump.wasm");
     let component = Component::new(&engine, package).expect("a component");
     WasmLibraryProvider::new(engine, &component, Arc::new(Release(version))).expect("load provider")
 }

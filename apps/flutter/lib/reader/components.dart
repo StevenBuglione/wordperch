@@ -10,15 +10,14 @@ import '../domain/ai_problems.dart';
 import '../domain/chosen_files.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/couch/button.dart';
 import '../ui/glass_notice.dart';
 import '../ui/reader_sheet.dart';
-
 import 'i18n/language.dart';
 import 'navigation.dart';
 import 'settings/heading.dart';
 
 export '../ui/adaptive.dart';
-
 export 'navigation.dart';
 
 String humanError(Object e) {
@@ -140,31 +139,73 @@ class Notice extends StatelessWidget {
   final String message;
   final VoidCallback? retry, alternative;
   @override
+  Widget build(BuildContext context) => televisionOf(context)
+      ? _CouchNotice(this)
+      : Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(26),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                text(
+                  message,
+                  18,
+                  color: muted,
+                  align: TextAlign.center,
+                  phone: PhoneText.body,
+                ),
+                if (retry != null) ...[
+                  gap(20),
+                  action(context.words.commonTryAgain, Icons.refresh, retry!),
+                ],
+                if (alternative != null) ...[
+                  gap(12),
+                  action(
+                    context.words.appChangeServer,
+                    Icons.dns_outlined,
+                    alternative!,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+}
+
+class _CouchNotice extends StatelessWidget {
+  const _CouchNotice(this.notice);
+  final Notice notice;
+
+  @override
   Widget build(BuildContext context) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(26),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 900),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           text(
-            message,
-            18,
-            color: muted,
+            notice.message,
+            29,
+            color: Tones.of(context).secondary,
             align: TextAlign.center,
-            phone: PhoneText.body,
           ),
-          if (retry != null) ...[
-            gap(20),
-            action(context.words.commonTryAgain, Icons.refresh, retry!),
-          ],
-          if (alternative != null) ...[
-            gap(12),
-            action(
-              context.words.appChangeServer,
-              Icons.dns_outlined,
-              alternative!,
-            ),
-          ],
+          gap(34),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 20,
+            runSpacing: 16,
+            children: [
+              if (notice.retry case final retry?)
+                CouchButton(
+                  context.words.commonTryAgain,
+                  Icons.refresh,
+                  retry,
+                  first: true,
+                ),
+              if (notice.alternative case final other?)
+                CouchButton(context.words.appChangeServer, null, other),
+            ],
+          ),
         ],
       ),
     ),

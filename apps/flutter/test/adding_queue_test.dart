@@ -249,6 +249,34 @@ void main() {
     },
   );
 
+  _run(
+    'a book being looked up is watched until it is done, then left alone',
+    () => AddingStandIn(
+      landings: const {
+        'river.epub': Landing(lookup: BookLookup(BookIdentity.looking)),
+      },
+    ),
+    (desk, time) async {
+      await desk.pick([PaperFile('river.epub')]);
+      await time.pump(const Duration(seconds: 2));
+      expect(desk.only.readable, isTrue);
+      expect(desk.only.looking, isTrue);
+      await time.pump(const Duration(minutes: 5));
+      desk.door.learn('a1', const BookLookup(BookIdentity.certain));
+      await time.pump(const Duration(seconds: 31));
+      expect(desk.only.lookup!.identity, BookIdentity.certain);
+      await time.pump(const Duration(minutes: 2));
+      final asked = desk.door.said.length;
+      await time.pump(const Duration(minutes: 5));
+      expect(desk.door.said.length, asked);
+      await desk.queue.lookAgain(desk.only.key);
+      expect(desk.only.looking, isTrue);
+      desk.door.learn('a1', const BookLookup(BookIdentity.unknown));
+      await time.pump(const Duration(seconds: 4));
+      expect(desk.only.lookup!.identity, BookIdentity.unknown);
+    },
+  );
+
   testWidgets('a closed app goes on with what it kept', (time) async {
     final door = AddingStandIn(), files = PaperFiles(), store = MemoryStore();
     final first = await _open(time, door, files: files, store: store);

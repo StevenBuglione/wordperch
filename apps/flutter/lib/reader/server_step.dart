@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/scan_code.dart';
+import 'front/couch/connect.dart';
 import 'i18n/language.dart';
 import 'page_icons.dart';
 
@@ -17,8 +18,10 @@ class ServerStep extends StatelessWidget {
     this.alternate,
     this.problem,
     this.focusButton = false,
+    this.typed,
     super.key,
   });
+  final TextEditingController? typed;
   final bool tv, focusButton;
   final String title, body, button;
   final String? problem;
@@ -27,33 +30,18 @@ class ServerStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (tv) return CouchServerStep(this);
     final tones = Tones.of(context);
     final quiet = tones.isDark ? const Color(0xffa1a1a6) : tones.secondary;
-    final phone = !tv && MediaQuery.sizeOf(context).shortestSide < 600;
-    final space = tv
-        ? 20.0
-        : phone
-        ? 10.0
-        : 12.0;
-    final height = tv
-        ? 64.0
-        : phone
-        ? 50.0
-        : 46.0;
-    final label = tv ? 24.0 : 16.0;
+    final phone = MediaQuery.sizeOf(context).shortestSide < 600;
+    final space = phone ? 10.0 : 12.0;
+    final height = phone ? 50.0 : 46.0;
+    const label = 16.0;
     return LayoutBuilder(
       builder: (context, bounds) {
         final padding = EdgeInsets.symmetric(
-          horizontal: tv
-              ? 90
-              : phone
-              ? 20
-              : 40,
-          vertical: tv
-              ? 60
-              : phone
-              ? 59
-              : 24,
+          horizontal: phone ? 20 : 40,
+          vertical: phone ? 59 : 24,
         );
         return SingleChildScrollView(
           padding: padding,
@@ -66,17 +54,14 @@ class ServerStep extends StatelessWidget {
             ),
             child: Center(
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: tv ? 900 : 520),
+                constraints: const BoxConstraints(maxWidth: 520),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: space,
                   children: [
                     Center(
-                      child: PageIcon.bookOpen.glyph(
-                        tones.secondary,
-                        size: tv ? 56 : 40,
-                      ),
+                      child: PageIcon.bookOpen.glyph(tones.secondary, size: 40),
                     ),
                     Semantics(
                       header: true,
@@ -84,11 +69,7 @@ class ServerStep extends StatelessWidget {
                         title,
                         style:
                             type(
-                              tv
-                                  ? 56
-                                  : phone
-                                  ? 34
-                                  : 30,
+                              phone ? 34 : 30,
                               color: tones.ink,
                               bold: true,
                             ).copyWith(
@@ -104,7 +85,7 @@ class ServerStep extends StatelessWidget {
                     Text(
                       body,
                       style: type(
-                        tv ? 26 : onPhone(context, 17, 16),
+                        onPhone(context, 17, 16),
                         color: quiet,
                       ).copyWith(letterSpacing: 0),
                       textAlign: TextAlign.center,
@@ -116,7 +97,7 @@ class ServerStep extends StatelessWidget {
                         child: Text(
                           problem!,
                           style: type(
-                            tv ? 22 : onPhone(context, 13, 14),
+                            onPhone(context, 13, 14),
                             color: Theme.of(context).colorScheme.error,
                           ),
                           textAlign: TextAlign.center,
@@ -134,10 +115,7 @@ class ServerStep extends StatelessWidget {
                           ).copyWith(
                             side: WidgetStateProperty.resolveWith(
                               (s) => s.contains(WidgetState.focused)
-                                  ? BorderSide(
-                                      color: tones.accent,
-                                      width: tv ? 5 : 3,
-                                    )
+                                  ? BorderSide(color: tones.accent, width: 3)
                                   : null,
                             ),
                           ),
@@ -187,21 +165,23 @@ class FinishOnWeb extends StatelessWidget {
       tv: tv,
       title: w.setupFinishWebTitle,
       body: tv ? w.setupFinishWebBodyTv : w.setupFinishWebBody,
-      content: Column(
-        spacing: tv ? 20 : 10,
-        children: [
-          ScanCode(link, w.setupFinishWebQr, side: tv ? 220 : 168),
-          SelectableText(
-            link,
-            style: type(
-              tv ? 26 : onPhone(context, 17, 16),
-              color: Tones.of(context).ink,
-              bold: true,
+      content: tv
+          ? CouchLink(link)
+          : Column(
+              spacing: 10,
+              children: [
+                ScanCode(link, w.setupFinishWebQr, side: 168),
+                SelectableText(
+                  link,
+                  style: type(
+                    onPhone(context, 17, 16),
+                    color: Tones.of(context).ink,
+                    bold: true,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
       problem: problem,
       button: busy ? w.setupChecking : w.setupCheckAgain,
       submit: busy ? null : retry,

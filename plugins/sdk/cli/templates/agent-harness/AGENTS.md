@@ -37,7 +37,7 @@ program and that following the terms is their responsibility.
    `wordperch_harness::translator!(wordperch_harness::acp::Acp);`
    `Acp` expects the model and instructions in the program's own settings. For a program that takes them in the protocol,
    wrap `Acp::over_the_protocol` instead: it sends the instructions first, picks and confirms the model, lists models and
-   refuses to start in a mode you don't name. `plugins/harnesses/antigravity` does this.
+   refuses to start in a mode you don't name. [`wordperch-plugins/plugins/wordperch-antigravity`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/wordperch-antigravity) does this.
 3. **Fill in `harness.task`**: `arguments` starts the program. `$model`, `$instructions` and `$schema` are filled in. Put
    an argument that may be missing in a list of its own, such as `["--model", "$model"]`.
    **Connect WordPerch's tools.** Every task must get them, or the plugin is refused. Put `$toolsUrl` and `$toolsToken`

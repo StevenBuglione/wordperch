@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../domain/arrival.dart';
 import '../../domain/book_facts.dart';
+import '../../domain/record_search.dart';
 import '../../domain/wire_values.dart' show ApiFailure;
 import 'door.dart';
 import 'files.dart';
@@ -14,7 +15,8 @@ class AddingQueue extends ChangeNotifier {
   AddingQueue(this.door, this.files, this.shown, {this.arrived});
   static const atOnce = 2, steady = 1024 * 1024;
   static const _checks = Duration(seconds: 1), _looks = Duration(seconds: 3);
-  static const _lasting = 10;
+  static const _seldom = Duration(seconds: 30);
+  static const _lasting = 10, _patience = 40;
 
   final AddingDoor door;
   final AddingFiles files;
@@ -27,9 +29,9 @@ class AddingQueue extends ChangeNotifier {
   final _busy = <String>{};
   final _leaving = <String, String?>{};
   AddingLimits limits = const AddingLimits();
-  bool mayAdd = false;
+  bool mayAdd = false, mayLookUp = false;
   bool _closed = false, _away = false, _started = false;
-  int _tick = 0, _failures = 0, _looking = 0;
+  int _tick = 0, _failures = 0, _looking = 0, _waited = 0;
   Timer? _next, _poll, _tell;
 
   bool get away => _away;
@@ -261,7 +263,7 @@ class AddingQueue extends ChangeNotifier {
   }
 
   Future<void> answer(String key, {BookChoice? choice, String? chosen}) =>
-      _change(
+      _seek(
         key,
         (item) => door.answer(
           item.id!,
@@ -270,6 +272,30 @@ class AddingQueue extends ChangeNotifier {
           chosen: chosen,
         ),
       );
+
+  Future<RecordsFound> search(String key, RecordSearch wanted) =>
+      door.search(_items[key]!.id!, wanted);
+
+  Future<void> choose(String key, RecordsFound among, BookChoice choice) =>
+      _seek(
+        key,
+        (item) => door.answer(item.id!, among.question, candidate: choice.id),
+      );
+
+  Future<void> lookAgain(String key) =>
+      _seek(key, (item) => door.lookAgain(item.id!));
+
+  Future<void> backToFile(String key) =>
+      _change(key, (item) => door.backToFile(item.id!));
+
+  Future<void> _seek(
+    String key,
+    Future<Arrival> Function(Arrival item) ask,
+  ) async {
+    await _change(key, ask);
+    _waited = 0;
+    _watch();
+  }
 
   Future<void> undo(String key) => _change(key, (item) => door.undo(item.id!));
 
@@ -332,6 +358,7 @@ class AddingQueue extends ChangeNotifier {
     if (_closed) return;
     limits = shelf.limits;
     mayAdd = shelf.mayAdd;
+    mayLookUp = shelf.mayLookUp;
     final there = {for (final item in shelf.items) item.key: item};
     bool stale(String key) =>
         _busy.contains(key) ||
@@ -501,20 +528,27 @@ class AddingQueue extends ChangeNotifier {
 
   void _watch() {
     if (_closed || _poll != null) return;
-    final checking = _items.values.any(
-      (item) => item.stage == ArrivalStage.checking,
-    );
-    if (checking) {
-      _looking = _lasting;
-    } else if (_looking <= 0) {
-      return;
-    }
-    _poll = Timer(checking ? _checks : _looks, () async {
+    final wait = _pause();
+    if (wait == null) return;
+    _poll = Timer(wait, () async {
       _looking--;
       await look();
       _poll = null;
       _watch();
     });
+  }
+
+  Duration? _pause() {
+    if (_items.values.any((item) => item.stage == ArrivalStage.checking)) {
+      _looking = _lasting;
+      _waited = 0;
+      return _checks;
+    }
+    if (_items.values.any((item) => item.looking)) {
+      return _waited++ < _patience ? _looks : _seldom;
+    }
+    _waited = 0;
+    return _looking > 0 ? _looks : null;
   }
 
   @override

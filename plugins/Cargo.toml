@@ -6,11 +6,10 @@
 # sdk/rust is the `wordperch-plugin` SDK plugins build on, and sdk/library the one for library plugins, whose components
 # have a world of their own. sdk/cli is the `wordperch-plugin` command that makes, tests, packs and checks plugins (native
 # only). A plugin made outside this repository copies its lints, release profile and dependency versions from this file.
-# open-library is the plugin the server ships, and samples the plugin kit's samples; their packages are built and checked
-# with the fixtures'.
+# This workspace contains the SDK, the CLI, fixtures and examples. The reviewed shelf is an offline input.
 [workspace]
 resolver = "3"
-members = ["stump", "s3-storage", "kavita", "fixtures/*", "open-library", "wikipedia", "music-files", "samples/*", "sdk/rust", "sdk/library", "sdk/harness", "sdk/cli", "harnesses/opencode", "harnesses/codex", "harnesses/claude", "harnesses/antigravity", "voice-agents/realtime"]
+members = ["fixtures/*", "samples/*", "sdk/rust", "sdk/library", "sdk/harness", "sdk/cli"]
 
 [workspace.package]
 version = "0.0.0"

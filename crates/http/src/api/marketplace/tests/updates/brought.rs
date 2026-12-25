@@ -81,7 +81,7 @@ struct Brought {
 
 fn package(change: impl Fn(&mut Value)) -> Arc<[u8]> {
     let bytes = std::fs::read(shelf().join("wordperch-antigravity.wasm")).unwrap();
-    let manifest = include_str!("../../../../../../../plugins/harnesses/antigravity/plugin.json");
+    let manifest = include_str!("../../../../../../../plugins/contract-fixtures/wordperch-antigravity.json");
     let mut manifest: Value = serde_json::from_str(manifest).unwrap();
     manifest["version"] = json!(OLDER);
     change(&mut manifest);
@@ -89,7 +89,7 @@ fn package(change: impl Fn(&mut Value)) -> Arc<[u8]> {
 }
 
 fn newest() -> Value {
-    let manifest = include_str!("../../../../../../../plugins/harnesses/antigravity/plugin.json");
+    let manifest = include_str!("../../../../../../../plugins/contract-fixtures/wordperch-antigravity.json");
     serde_json::from_str::<Value>(manifest).unwrap()["version"].clone()
 }
 

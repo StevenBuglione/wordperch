@@ -39,7 +39,7 @@ struct Replayed {
 }
 
 async fn replay(frames: &[Value]) -> Replayed {
-    let package = read("../../plugins/harnesses/antigravity/wordperch-antigravity.wasm");
+    let package = read("../../plugins/shelf/wordperch-antigravity.wasm");
     let engine = wordperch_plugins::engine::ticking().unwrap();
     let component = Component::new(&engine, package).unwrap();
     let translator = Translator::of(engine, &component, Bounds::default()).unwrap();

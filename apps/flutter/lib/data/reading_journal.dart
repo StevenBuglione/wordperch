@@ -113,16 +113,10 @@ class ReadingJournal {
     conflicted = true;
   }
 
-  Future<void> checkDisplay(bool Function(Checkpoint) ahead) => _run(() async {
-    if (!progress.api.isDisplay || conflicted || _save != null) return;
+  Future<Checkpoint?> newer() => _run(() async {
+    if (!progress.api.isDisplay || conflicted || _save != null) return null;
     final current = await progress.current();
-    if (current == null || current.revision == revision) return;
-    if (ahead(current)) {
-      remote = current;
-      conflicted = true;
-    } else {
-      revision = current.revision;
-    }
+    return current == null || current.revision == revision ? null : current;
   });
 
   Future<bool> save(Location place) => _run(() async {
@@ -138,7 +132,11 @@ class ReadingJournal {
       );
       _save = null;
       await _release();
-      if (result.moved) {
+      final arrived =
+          progress.api.isDisplay &&
+          result.current?.href == attempt.place.href &&
+          result.current?.offset == attempt.place.offset;
+      if (result.moved && !arrived) {
         conflicted = true;
         remote = result.current;
         return false;

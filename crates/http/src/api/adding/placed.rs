@@ -16,6 +16,8 @@ pub(super) struct Landed {
     pub(super) fitted: Option<t::AddedBookFitted>,
     pub(super) question: Option<t::AddedBookQuestion>,
     pub(super) series: Option<t::AddedBookSeries>,
+    pub(super) lookup: Option<t::AddedBookLookup>,
+    pub(super) record: Option<t::AddedBookQuestion>,
 }
 
 pub(super) struct Asked<'a> {
@@ -46,6 +48,7 @@ pub(super) fn landed<S: Services>(
         question: question
             .filter(|_| asked.editable)
             .map(|(id, question)| wire_question(id, question, names)),
+        ..Landed::default()
     })
 }
 
@@ -142,6 +145,8 @@ fn wire_candidate(candidate: Candidate, about: About, names: &Names) -> t::Added
         number: candidate.number,
         cover: candidate.cover,
         library: library(candidate.library, names),
+        source: None,
+        published: None,
         why: candidate
             .why
             .into_iter()

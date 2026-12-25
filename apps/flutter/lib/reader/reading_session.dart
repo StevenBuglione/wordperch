@@ -14,6 +14,7 @@ import '../data/reader_fonts.dart';
 import '../data/reader_lookup.dart';
 import '../data/reading_journal.dart';
 import '../data/reading_settings.dart';
+import '../data/waiting_places.dart';
 import '../domain/focus_line.dart';
 import '../domain/focus_turn.dart';
 import '../domain/note_facts.dart';
@@ -315,6 +316,7 @@ class ReadingSession extends ChangeNotifier {
     CatalogBook? book,
     bool offline = false,
     ReadyChapter? ready,
+    WaitingPlaces? waiting,
   }) async {
     Future<ReadingSession> read(SavedCopy? saved) => openReading(
       api,
@@ -326,6 +328,7 @@ class ReadingSession extends ChangeNotifier {
       downloads: downloads,
       book: book,
       ready: ready,
+      waiting: waiting,
     );
     if (!offline) {
       try {
@@ -546,6 +549,12 @@ class ReadingSession extends ChangeNotifier {
         there == section && checkpoint.offset > offset + StoppedPlace.apart;
   }
 
+  bool near(Checkpoint checkpoint) =>
+      checkpoint.href == href &&
+      (checkpoint.offset - offset).abs() <= StoppedPlace.apart;
+
+  WaitingPlaces? waiting;
+  Future<bool> get unsent async => await waiting?.of(bookId) != null;
   late final saving = SavedReading(this);
   Future<bool> save() => saving.save();
 
@@ -556,6 +565,7 @@ class ReadingSession extends ChangeNotifier {
     await load(chapter, place?.offset ?? 0);
     journal.acceptRevision();
     changed = false;
+    await waiting?.sent(bookId);
   }
 
   @override

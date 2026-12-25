@@ -61,12 +61,12 @@ pub(crate) fn set_order(db: &Connection, subject: Subject, ids: &[String]) -> ru
     Ok(())
 }
 
-pub(crate) fn enabled(db: &Connection) -> rusqlite::Result<Vec<String>> {
+pub(crate) fn enabled(db: &Connection, subject: Subject) -> rusqlite::Result<Vec<String>> {
     let ids: Vec<String> = db
         .prepare_cached("SELECT source FROM source_state WHERE enabled=1")?
         .query_map([], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
-    ordered(db, Subject::People, &ids)
+    ordered(db, subject, &ids)
 }
 
 pub(crate) fn allowance(db: &Connection, source: &Introduction, now: i64) -> rusqlite::Result<u32> {

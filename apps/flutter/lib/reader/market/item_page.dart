@@ -17,6 +17,7 @@ import 'custom_plugins_page.dart';
 import 'live.dart';
 import 'parts.dart';
 import 'progress.dart';
+import 'release_review.dart';
 import 'sign_in_after.dart';
 
 class PluginItemPage extends StatefulWidget {
@@ -43,9 +44,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
     final found = await shop.browse();
     final registry = widget.item.registry;
     return found.items.firstWhere(
-      (item) =>
-          item.id == widget.item.id &&
-          (item.registry == registry || item.registry == null),
+      (item) => item.id == widget.item.id && item.registry == registry,
       orElse: () => widget.item,
     );
   }
@@ -188,7 +187,31 @@ class _PluginItemPageState extends State<PluginItemPage> {
     final action = item.allowed(shop.powers);
     final change = live.changing
         ? null
-        : () => live.change(() => shop.get(item));
+        : () async {
+            final release = item.release;
+            if (release != null) {
+              final program = item.program;
+              final agreed = await reviewRelease(
+                context,
+                release,
+                title: item.name_,
+                version: item.version,
+                maker: item.maker,
+                permissions: item.permissions,
+                additions: item.asks,
+                program: program == null
+                    ? null
+                    : '${program.name_} ${program.version} · ${program.vendor}',
+                confirm: action == MarketplaceAction.update
+                    ? w.marketUpdate
+                    : action == MarketplaceAction.approve
+                    ? w.marketAllow
+                    : w.marketInstall,
+              );
+              if (!agreed || !live.mounted) return;
+            }
+            await live.change(() => shop.get(item));
+          };
     return [
       if (item.problem case final problem?
           when progress == null && action != MarketplaceAction.follow)
@@ -205,6 +228,8 @@ class _PluginItemPageState extends State<PluginItemPage> {
           padding: const EdgeInsets.only(bottom: 14),
           child: _Problem(w.marketNeedsNote, item.state),
         ),
+      if (item.release case final release? when shop.powers.install)
+        ReleaseOrigin(release),
       if (item.asks.isNotEmpty && action.installs)
         MarketPoints(
           action == MarketplaceAction.approve ? w.marketAsks : w.marketAsksNew,
@@ -272,7 +297,11 @@ class _PluginItemPageState extends State<PluginItemPage> {
         ]),
       MarketPoints(w.marketYouGet, item.gets, icon: Icons.check),
       MarketPoints(w.marketKnow, item.know, icon: Icons.info_outline),
-      MarketPoints(w.marketSees, item.sees, icon: Icons.visibility_outlined),
+      MarketPoints(w.marketSees, [
+        ...item.sees,
+        if (item.category == MarketplaceCategory.bookDetails)
+          w.addingPrivateIncluded,
+      ], icon: Icons.visibility_outlined),
       if (data != null)
         PhoneGroup([
           PhoneRow(w.marketDataTo, subtitle: data.to),
