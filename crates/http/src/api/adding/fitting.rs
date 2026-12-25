@@ -152,7 +152,7 @@ fn write_authors<S: Services>(
     S::Adding::fitted(db, entry, &fields, now)
 }
 
-fn fit_one<S: Services>(db: &Connection, item: &Added, shelf: &Shelf, now: i64) -> Result<bool> {
+fn fit_one<S: Services>(db: &Connection, item: &Added, view: &View, shelf: &Shelf, now: i64) -> Result<bool> {
     let Some(entry) = &item.entry else { return Ok(false) };
     let Some(listed) = listed::<S>(db, entry, item.audience, now)? else {
         return Ok(false);
@@ -171,7 +171,23 @@ fn fit_one<S: Services>(db: &Connection, item: &Added, shelf: &Shelf, now: i64) 
         leave_authors(&mut fit);
     }
     let placement = S::LibraryPlacing::place(db, listed.copy(), &fit, ask)?;
-    write_authors::<S>(db, entry, &said.book.authors, &placement, now)
+    let authors = &said.book.authors;
+    credit::<S>(db, view, &listed, authors, &placement)?;
+    write_authors::<S>(db, entry, authors, &placement, now)
+}
+
+fn credit<S: Services>(
+    db: &Connection,
+    view: &View,
+    listed: &Listed,
+    authors: &[String],
+    placement: &Placement,
+) -> Result<()> {
+    let writers: Vec<(String, String)> = S::LibraryFitting::credits(authors, &placement.authors)
+        .into_iter()
+        .map(|name| (S::Adding::writer(&name), name))
+        .collect();
+    S::LibraryPlacing::credit(db, view, listed.copy(), &writers)
 }
 
 fn leave_authors(fit: &mut Fit) {
@@ -194,7 +210,7 @@ fn fit<S: Services>(db: &Connection, view: &View, items: &[Added], now: i64) -> 
         }
         let shelf = S::LibraryPlacing::shelf(db, view, audience == Audience::Private)?;
         for item in wanted {
-            renamed |= fit_one::<S>(db, item, &shelf, now)?;
+            renamed |= fit_one::<S>(db, item, view, &shelf, now)?;
         }
     }
     Ok(renamed)
@@ -311,14 +327,10 @@ pub(super) async fn answer<S: Services>(
     if input.candidate.is_some() && input.chosen.is_some() {
         return Err(Stop::Fail(Error::Failure("invalid_answer")));
     }
-    let view = match &input.chosen {
-        Some(_) => Some(
-            checking::view(api, asking(api, &call.parts).await)
-                .await
-                .ok_or_else(unavailable)?,
-        ),
-        None => None,
-    };
+    let view = checking::view(api, asking(api, &call.parts).await).await;
+    if view.is_none() && input.chosen.is_some() {
+        return Err(unavailable());
+    }
     let who = access::of(&call.parts)?.clone();
     let (places, item) = (api.places(), id.clone());
     personal(api, &call.parts, false, true, move |db, grant, now| {
@@ -344,6 +356,9 @@ pub(super) async fn answer<S: Services>(
         }
         let placement = S::LibraryPlacing::answer(db, listed.copy(), &input.question, chosen.as_ref())?;
         let said = said::<S>(db, &own.entry, &listed.book)?.ok_or(Error::Failure("added_book_not_found"))?;
+        if let Some(view) = &view {
+            credit::<S>(db, view, &listed, &said.book.authors, &placement)?;
+        }
         write_authors::<S>(db, &own.entry, &said.book.authors, &placement, now)
     })
     .await?;

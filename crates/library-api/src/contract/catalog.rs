@@ -158,11 +158,14 @@ where
     assert_eq!(
         held(
             "series of",
-            <L as QueryCalls<D>>::series_of(db, SOURCE, &strings(&[BOOK]))
+            <L as QueryCalls<D>>::series_of(&view(SEEDED, None), db, SOURCE, &strings(&[BOOK]))
         )?,
         [(BOOK.to_owned(), "900".to_owned())]
     );
-    let writers = held("writers of", <L as QueryCalls<D>>::writers_of(db, &strings(&[BOOK])))?;
+    let writers = held(
+        "writers of",
+        <L as QueryCalls<D>>::writers_of(&view(SEEDED, None), db, &strings(&[BOOK])),
+    )?;
     assert_eq!(writers.get(BOOK).map(Vec::as_slice), Some(strings(&["7"]).as_slice()));
     Ok(())
 }

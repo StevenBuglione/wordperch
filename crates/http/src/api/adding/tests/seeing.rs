@@ -4,9 +4,9 @@ const LISTS: [&str; 7] = [
     "books",
     "series",
     "authors",
-    "search?q=Lantern",
-    "search?q=Ellison",
-    "search?q=River",
+    "search?query=Lantern",
+    "search?query=Ellison",
+    "search?query=River",
     "me/libraries",
 ];
 

@@ -121,4 +121,8 @@ impl Adding<Sqlite> for Folders {
     fn free(folder: &Path) -> Result<u64> {
         files::free(folder)
     }
+    #[inline]
+    fn writer(name: &str) -> String {
+        crate::provider::stable(name)
+    }
 }

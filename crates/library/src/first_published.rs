@@ -59,17 +59,28 @@ pub fn series_published(view: &View, db: &Connection) -> rusqlite::Result<HashMa
     if !any_known(db)? {
         return Ok(HashMap::new());
     }
-    db.prepare_cached(&format!(
-        "SELECT source, series, min(year), max(year) FROM (
+    let mut published: HashMap<String, (i32, i32)> = db
+        .prepare_cached(&format!(
+            "SELECT source, series, min(year), max(year) FROM (
              SELECT b.connection_id AS source, b.upstream_series AS series, {} AS year {JOINED}
              WHERE s.book_count > 1 AND {}
          ) GROUP BY source, series HAVING count(*) = count(year)",
-        year_of("b.book_id"),
-        view_visible(view)
-    ))?
-    .query_map([], |row| {
-        let id = scoped(row.get_ref(0)?.as_str()?, row.get_ref(1)?.as_str()?);
-        Ok((id, (row.get(2)?, row.get(3)?)))
-    })?
-    .collect()
+            year_of("b.book_id"),
+            view_visible(view)
+        ))?
+        .query_map([], |row| {
+            let id = scoped(row.get_ref(0)?.as_str()?, row.get_ref(1)?.as_str()?);
+            Ok((id, (row.get(2)?, row.get(3)?)))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    for (series, books) in crate::catalog::query::placements(view, db)?.books() {
+        published.remove(&series);
+        let years = first_published(db, &books)?;
+        let every = books.iter().all(|book| years.contains_key(*book));
+        let span = years.values().min().copied().zip(years.values().max().copied());
+        if let Some(span) = span.filter(|_| every) {
+            published.insert(series, span);
+        }
+    }
+    Ok(published)
 }

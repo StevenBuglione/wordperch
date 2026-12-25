@@ -101,13 +101,18 @@ impl wordperch_library_api::catalog::query::QueryCalls<Sqlite> for crate::Librar
     }
 
     #[inline]
-    fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlite::Result<Vec<(String, String)>> {
-        super::series_of(db, connection, books)
+    fn series_of(
+        this: &View,
+        db: &Connection,
+        connection: &str,
+        books: &[String],
+    ) -> rusqlite::Result<Vec<(String, String)>> {
+        super::series_of(this, db, connection, books)
     }
 
     #[inline]
-    fn writers_of(db: &Connection, books: &[String]) -> rusqlite::Result<HashMap<String, Vec<String>>> {
-        super::writers_of(db, books)
+    fn writers_of(this: &View, db: &Connection, books: &[String]) -> rusqlite::Result<HashMap<String, Vec<String>>> {
+        super::writers_of(this, db, books)
     }
 
     #[inline]

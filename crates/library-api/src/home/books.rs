@@ -19,11 +19,23 @@ pub struct Book {
     pub writers: Vec<(String, String)>,
     pub age_rating: i64,
     pub connection: String,
+    pub shown_in: Option<String>,
+    pub credited: Vec<(String, String)>,
 }
 
 impl Book {
     pub fn author(&self) -> Option<&str> {
         self.writers.first().map(|(_, name)| name.as_str())
+    }
+
+    pub fn writer_ids(&self) -> Vec<String> {
+        self.writers
+            .iter()
+            .map(|(id, _)| {
+                let known = self.credited.iter().find(|(own, _)| own == id);
+                known.map_or(id, |(_, author)| author).clone()
+            })
+            .collect()
     }
 
     pub fn allowed(&self, libraries: &[String], age: Option<AgeLimit>, shown: &Shown) -> bool {
@@ -135,6 +147,8 @@ mod tests {
                     writers: Vec::new(),
                     age_rating: 0,
                     connection: String::new(),
+                    shown_in: None,
+                    credited: Vec::new(),
                 })
                 .into(),
         );

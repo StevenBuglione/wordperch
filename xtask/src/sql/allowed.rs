@@ -122,6 +122,21 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the reader's visible-libraries condition",
     ),
     allow(
+        "crates/library/src/catalog/query/credits.rs",
+        "Written::kept",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/catalog/query/credits.rs",
+        "linked",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/catalog/query/placements.rs",
+        "placements",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
         "crates/library/src/catalog/query/groups.rs",
         "view_groups",
         "the catalogue query builder: filters and order chosen per request",
@@ -159,6 +174,11 @@ pub(crate) const BUILT: &[Allowed] = &[
     allow(
         "crates/library/src/cover_checks.rs",
         "ever_seen",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/fitting/crediting.rs",
+        "author_named",
         "the reader's visible-libraries condition",
     ),
     allow(

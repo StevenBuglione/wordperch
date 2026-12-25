@@ -86,7 +86,7 @@ pub(in crate::api) fn series_groups<S: Services>(
     matched: Option<&str>,
 ) -> rusqlite::Result<Vec<SeriesGroup>> {
     let ids: Vec<String> = states.keys().cloned().collect();
-    let of = S::LibraryCatalogQuery::series_of(db, connection, &ids)?;
+    let of = S::LibraryCatalogQuery::series_of(view, db, connection, &ids)?;
     let published = S::LibraryFirstPublished::series_published(view, db)?;
     Ok(S::LibraryCatalogQuery::view_series(view, db, matched)?
         .into_iter()

@@ -1,14 +1,16 @@
+mod credits;
 mod genres;
 mod groups;
 mod lookup;
 mod order;
+mod placements;
 mod rules;
 mod service;
 mod terms;
 mod totals;
 mod visible;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, Row};
@@ -18,10 +20,13 @@ use wordperch_core::{
 };
 
 use super::text;
+use credits::{Credits, Rows, credits};
 pub use genres::{genre_spellings, view_genres};
 pub use groups::{view_briefs, view_groups, view_ids, view_writers};
 pub use lookup::{book, book_by_copy, series_of, writers_of};
 use order::{COPY, Direction, Part, Sql, key_read, order_of};
+use placements::Placements;
+pub(crate) use placements::placements;
 pub use rules::rule_condition;
 pub use terms::{fts_query, search_terms};
 pub use totals::{keep_series_total, series_total};
@@ -53,7 +58,7 @@ pub(crate) const JOINED_BY_BOOK: &str = "FROM catalog_book b INDEXED BY catalog_
 const WRITTEN_BY: &str = " AND b.rowid IN (SELECT a.rowid FROM catalog_writer w INDEXED BY catalog_writer_person
         CROSS JOIN catalog_book a ON a.connection_id=w.connection_id AND a.upstream_series=w.upstream_series
             AND a.upstream_chapter=w.upstream_chapter
-        WHERE w.connection_id=? AND w.person_id=?)";
+        WHERE w.connection_id=? AND w.person_id=?";
 
 const BOOK_COLUMNS: &str = "
         b.book_id, b.title, b.upstream_series, b.upstream_chapter, b.number, b.position, b.summary, b.genres, b.release_year, b.language,
@@ -113,19 +118,71 @@ fn marks(n: usize) -> String {
     vec!["?"; n].join(",")
 }
 
-fn view_condition(this: &View, query: &Query) -> Option<Sql> {
+fn in_the_series(sql: &mut Sql, place: (String, String), placements: &Placements) {
+    if let Some(rows) = placements.rows(&place) {
+        of_rows(sql, &rows);
+        return;
+    }
+    let (from, series) = place;
+    sql.add(
+        " AND b.connection_id=? AND b.upstream_series=?",
+        [Key::Text(from), Key::Text(series)],
+    );
+}
+
+#[derive(Default)]
+struct Added {
+    placements: Placements,
+    credits: Credits,
+    written: Option<Rows>,
+}
+
+fn added(this: &View, db: &Connection) -> rusqlite::Result<Added> {
+    let placements = placements(this, db)?;
+    let credits = credits(this, db, &placements)?;
+    Ok(Added {
+        placements,
+        credits,
+        written: None,
+    })
+}
+
+fn added_to(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Added> {
+    let mut added = added(this, db)?;
+    if let Some(id) = &query.author {
+        added.written = added.credits.rows(this, db, &view_parsed(this, id))?;
+    }
+    Ok(added)
+}
+
+fn by_the_author(sql: &mut Sql, person: (String, String), moved: Option<&Rows>) {
+    let person = [Key::Text(person.0), Key::Text(person.1)];
+    let Some(moved) = moved else {
+        sql.add(&format!("{WRITTEN_BY})"), person);
+        return;
+    };
+    let rows = [&moved.leaving, &moved.arriving].map(|rows| Key::Text(serde_json::to_string(rows).unwrap_or_default()));
+    sql.add(
+        &format!(
+            "{WRITTEN_BY} AND a.rowid NOT IN (SELECT value FROM json_each(?)) UNION SELECT value FROM json_each(?))"
+        ),
+        person.into_iter().chain(rows),
+    );
+}
+
+fn of_rows(sql: &mut Sql, rows: &[i64]) {
+    let rows = serde_json::to_string(rows).unwrap_or_default();
+    sql.add(" AND b.rowid IN (SELECT value FROM json_each(?))", [Key::Text(rows)]);
+}
+
+fn view_condition(this: &View, query: &Query, added: &Added) -> Option<Sql> {
     let mut sql = Sql::default();
     sql.text(&view_visible(this));
     if let Some(id) = &query.author {
-        let (from, person) = view_parsed(this, id);
-        sql.add(WRITTEN_BY, [Key::Text(from), Key::Text(person)]);
+        by_the_author(&mut sql, view_parsed(this, id), added.written.as_ref());
     }
     if let Some(id) = &query.series {
-        let (from, series) = view_parsed(this, id);
-        sql.add(
-            " AND b.connection_id=? AND b.upstream_series=?",
-            [Key::Text(from), Key::Text(series)],
-        );
+        in_the_series(&mut sql, view_parsed(this, id), &added.placements);
     }
     if let Some(spellings) = &query.genres {
         let list = if spellings.is_empty() {
@@ -207,8 +264,21 @@ fn view_parsed(this: &View, id: &str) -> (String, String) {
     resolve(primary, id).map_or_else(Default::default, |(source, local)| (source, local.to_owned()))
 }
 
+fn arrange(this: &View, query: &Query, added: &Added, moved: &HashSet<String>, page: &mut Page) {
+    if query.after.is_some() || query.offset > 0 {
+        return;
+    }
+    if let Some(id) = query.series.as_ref().filter(|_| query.sort == "series") {
+        added.placements.arrange(&view_parsed(this, id), page);
+    }
+    if query.author.is_some() && query.sort == "author-page" && !moved.is_empty() {
+        credits::arrange(page, moved);
+    }
+}
+
 pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Page> {
-    let Some(condition) = view_condition(this, query) else {
+    let added = added_to(this, db, query)?;
+    let Some(condition) = view_condition(this, query, &added) else {
         return Ok(Page {
             total: query.counted.then_some(0),
             ..Page::default()
@@ -242,10 +312,20 @@ pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Resu
         marks(keys.len())
     );
     let mut by_row: HashMap<i64, Book> = HashMap::new();
+    let mut moved: HashSet<String> = HashSet::new();
     let mut statement = db.prepare_cached(&sql)?;
     let mut rows = statement.query(rusqlite::params_from_iter(keys.iter().map(|(row, _)| row)))?;
     while let Some(r) = rows.next()? {
-        by_row.insert(r.get(21)?, read_book(r, 22)?);
+        let row = r.get(21)?;
+        let mut book = read_book(r, 22)?;
+        if !added.placements.is_empty() {
+            added.placements.show(row, &(r.get(19)?, r.get(2)?), &mut book);
+        }
+        added.credits.show(row, &mut book);
+        if added.placements.moved(row) || added.credits.moved(row) {
+            moved.insert(book.id.clone());
+        }
+        by_row.insert(row, book);
     }
     let mut page = Page {
         total,
@@ -257,11 +337,21 @@ pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Resu
             page.keys.push(key);
         }
     }
+    arrange(this, query, &added, &moved, &mut page);
     Ok(page)
 }
 
+fn added_for(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Added> {
+    if query.series.is_some() || query.author.is_some() {
+        added_to(this, db, query)
+    } else {
+        Ok(Added::default())
+    }
+}
+
 pub fn view_counts(this: &View, db: &Connection, query: &Query, groups: &[&[String]]) -> rusqlite::Result<Vec<i64>> {
-    let Some(condition) = view_condition(this, query) else {
+    let added = added_for(this, db, query)?;
+    let Some(condition) = view_condition(this, query, &added) else {
         return Ok(vec![0; groups.len() + 1]);
     };
     let mut sql = Sql::default();
@@ -340,6 +430,12 @@ fn page_keys(
     Ok(keys)
 }
 
+fn matching_rows(db: &Connection, words: &str) -> rusqlite::Result<HashSet<i64>> {
+    db.prepare_cached("SELECT rowid FROM catalog_search WHERE catalog_search MATCH ?")?
+        .query_map([words], |row| row.get(0))?
+        .collect()
+}
+
 pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusqlite::Result<Vec<Series>> {
     let filter = if matched.is_some() {
         "AND (s.connection_id, s.upstream_id) IN (SELECT m.connection_id, m.upstream_series FROM catalog_search f
@@ -371,6 +467,11 @@ pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusql
         Some(m) => statement.query_map([m], read)?.collect::<rusqlite::Result<_>>()?,
         None => statement.query_map([], read)?.collect::<rusqlite::Result<_>>()?,
     };
+    let placements = placements(this, db)?;
+    if !placements.is_empty() {
+        let rows = matched.map(|words| matching_rows(db, words)).transpose()?;
+        placements.series(&mut found, rows.as_ref());
+    }
     found.sort_by(|(a, _), (b, _)| a.order().cmp(&b.order()));
     Ok(found.into_iter().map(|(_, series)| series).collect())
 }
@@ -430,6 +531,7 @@ pub(super) fn view_authors_of(
             Ok((filed, author))
         })?
         .collect::<rusqlite::Result<_>>()?;
+    added(this, db)?.credits.authors(this, db, &mut authors)?;
     authors.sort_by(|(a, one), (b, other)| (a.order(), &one.name).cmp(&(b.order(), &other.name)));
     Ok(authors.into_iter().map(|(_, author)| author).collect())
 }

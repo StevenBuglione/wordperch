@@ -38,7 +38,7 @@ struct Group {
     books: Vec<Entry>,
 }
 
-fn stable(name: &str) -> String {
+pub(crate) fn stable(name: &str) -> String {
     wordperch_content::blocks::hex(&Sha256::digest(name.as_bytes()))
 }
 
