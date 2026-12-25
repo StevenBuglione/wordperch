@@ -21,6 +21,7 @@ use wordperch_store::{Error, now};
 use super::Api;
 use super::account::Stop;
 use super::catalog::{Reader, Upstream, current, library_failed, with_upstream_and};
+use super::own_cover::{self, Chosen};
 use super::prepare::access::{lent_copy, lost};
 use crate::Services;
 
@@ -288,13 +289,17 @@ pub(super) async fn book_cover<S: Services>(
                     book: &asked,
                     copy: &wanted,
                 };
-                super::own_cover::chosen::<S>(db, seen)
+                own_cover::chosen::<S>(db, seen)
             })
         })
         .await?;
-    if let Some(cover) = own.filter(|_| which == Which::Shown) {
+    if let Some(own) = own.filter(|_| which == Which::Shown) {
         current(api, &upstream.source).await?;
-        return closed(api, reader, loan.as_ref(), Ok(cover)).await;
+        let cover = match own {
+            Chosen::Picture(cover) => Ok(cover),
+            Chosen::Drawn => Err(hidden()),
+        };
+        return closed(api, reader, loan.as_ref(), cover).await;
     }
     let chapter = (chapter != WHOLE_SERIES).then_some(chapter.as_str());
     let cover = match upstream.kavita.cover(&upstream.key, &series.id, chapter).await {

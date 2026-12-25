@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::body::to_bytes;
 use axum::http::request::Parts;
-use axum::http::{StatusCode, header};
+use axum::http::{Method, StatusCode, header};
 use axum::response::Response;
 use rusqlite::Connection;
 use wordperch_content::picture::{LARGEST_FILE, portrait};
@@ -27,14 +27,21 @@ fn may<S: Services>(who: Option<&Admitted>, target: &Target, lent: bool) -> bool
     !lent && who.is_some_and(|who| target.private || who.may::<S>(Permission::EditDetails))
 }
 
-pub(super) fn chosen<S: Services>(db: &Connection, seen: Seen<'_>) -> wordperch_store::Result<Option<Cover>> {
+pub(super) enum Chosen {
+    Drawn,
+    Picture(Cover),
+}
+
+pub(super) fn chosen<S: Services>(db: &Connection, seen: Seen<'_>) -> wordperch_store::Result<Option<Chosen>> {
     let Some(own) = S::LibraryOwnCovers::shown(db, seen)? else {
         return Ok(None);
     };
-    let picture = S::LibraryOwnCovers::picture(db, &own.copy)?;
-    Ok(picture.map(|bytes| Cover {
-        content_type: DRAWN,
-        bytes,
+    Ok(Some(match S::LibraryOwnCovers::picture(db, &own.copy)? {
+        Some(bytes) => Chosen::Picture(Cover {
+            content_type: DRAWN,
+            bytes,
+        }),
+        None => Chosen::Drawn,
     }))
 }
 
@@ -68,7 +75,8 @@ fn told<S: Services>(
         you: own
             .as_ref()
             .is_some_and(|own| own.by.as_deref() == Some(seen.principal)),
-        version: own.map(|own| own.version),
+        drawn: own.as_ref().is_some_and(|own| own.version.is_none()),
+        version: own.and_then(|own| own.version),
         editable: may::<S>(who, &target, place.lent),
         found: beneath::<S>(db, place)?,
     })
@@ -121,12 +129,18 @@ pub(super) async fn place<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: &
     Ok((reader.grant.id, Place::of(&own, loan.is_some())))
 }
 
+enum Wanted {
+    Found,
+    Drawn,
+    Picture { version: String, bytes: Vec<u8> },
+}
+
 async fn change<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
     book: String,
     place: Place,
-    picture: Option<(String, Vec<u8>)>,
+    wanted: Wanted,
 ) -> Result<Response, Stop> {
     let who = access::of(parts)?.clone();
     let assets = api.config.assets.clone();
@@ -140,11 +154,17 @@ async fn change<S: Services>(
         if !may::<S>(Some(&who), &target, place.lent) {
             return Err(Error::Failure("permission_denied"));
         }
-        match &picture {
-            Some((version, bytes)) => {
-                S::LibraryOwnCovers::choose(db, &target.copy, Picture { version, bytes }, &grant.id, now())?;
+        let choose = |picture| S::LibraryOwnCovers::choose(db, &target, picture, &grant.id, now());
+        match &wanted {
+            Wanted::Picture { version, bytes } => choose(Some(Picture { version, bytes }))?,
+            Wanted::Drawn => {
+                S::LibraryOwnCovers::take_back(db, &target)?;
+                let bare = beneath::<S>(db, &place)?.kind == BookFoundCoverKind::None;
+                if !bare || S::LibraryOwnCovers::shown(db, seen)?.is_some() {
+                    choose(None)?;
+                }
             }
-            None => S::LibraryOwnCovers::take_back(db, &target.copy)?,
+            Wanted::Found => S::LibraryOwnCovers::take_back(db, &target)?,
         }
         S::LibraryShowcase::forget(&assets, &book)
             .map_err(|_| Error::Internal("the cover before could not be taken off the sign-in page"))?;
@@ -155,7 +175,7 @@ async fn change<S: Services>(
     Ok(ok(&told))
 }
 
-pub(super) async fn replace<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
+async fn replace<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
     sent_from_here(api, &call.parts)?;
     let kind = call.parts.headers.get(header::CONTENT_TYPE);
     if kind.is_none_or(|kind| kind != "application/octet-stream") {
@@ -179,11 +199,50 @@ pub(super) async fn replace<S: Services>(api: &Arc<Api<S>>, call: &mut Call, boo
         .and_then(Result::ok)
         .ok_or(Stop::Fail(Error::Internal("a cover could not be drawn")))?
         .ok_or(Stop::Fail(Error::Failure("invalid_cover")))?;
-    change(api, &call.parts, book, place, Some((drawn.version, drawn.large))).await
+    change(
+        api,
+        &call.parts,
+        book,
+        place,
+        Wanted::Picture {
+            version: drawn.version,
+            bytes: drawn.large,
+        },
+    )
+    .await
 }
 
-pub(super) async fn take_back<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
+async fn settle<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String, wanted: Wanted) -> Result<Response, Stop> {
     sent_from_here(api, parts)?;
     let (_, place) = place(api, parts, &book).await?;
-    change(api, parts, book, place, None).await
+    change(api, parts, book, place, wanted).await
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Asked {
+    Replace,
+    Draw,
+    TakeBack,
+}
+
+pub(super) fn asked(method: &Method, action: &str) -> Option<Asked> {
+    match (method, action) {
+        (&Method::PUT, "own-cover") => Some(Asked::Replace),
+        (&Method::DELETE, "own-cover") => Some(Asked::TakeBack),
+        (&Method::PUT, "drawn-cover") => Some(Asked::Draw),
+        _ => None,
+    }
+}
+
+pub(super) async fn serve<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    book: String,
+    asked: Asked,
+) -> Result<Response, Stop> {
+    match asked {
+        Asked::Replace => replace(api, call, book).await,
+        Asked::Draw => settle(api, &call.parts, book, Wanted::Drawn).await,
+        Asked::TakeBack => settle(api, &call.parts, book, Wanted::Found).await,
+    }
 }

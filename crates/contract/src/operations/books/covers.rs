@@ -114,7 +114,9 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             Operation {
                 method: Method::Delete,
                 id: "takeBackOwnCover",
-                summary: Some("Takes the chosen picture away, so that the library's own cover shows again."),
+                summary: Some(
+                    "Takes the chosen picture or the drawn cover away, so that the library's own cover shows again.",
+                ),
                 description: None,
                 needs: Needs::Permission(Permission::ChangeOwn),
                 parameters: &[Parameter {
@@ -143,5 +145,42 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 display: Display::No,
             },
         ],
+    },
+    PathItem {
+        path: "/api/v2/books/{id}/drawn-cover",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Put,
+            id: "chooseDrawnCover",
+            summary: Some("Shows the cover the app draws instead of the book's picture."),
+            description: Some(
+                "Takes the place of a chosen picture, and that picture is deleted. A book that has no cover beneath it only loses the chosen picture. Taking the own cover back undoes it.",
+            ),
+            needs: Needs::Permission(Permission::ChangeOwn),
+            parameters: &[Parameter {
+                name: "id",
+                location: Location::Path,
+                required: Some(true),
+                description: None,
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string"}"#),
+            }],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "The book's own cover as this reader sees it now",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::BookOwnCover>(),
+                    }],
+                ),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
     },
 ];

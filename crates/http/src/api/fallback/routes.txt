@@ -1015,6 +1015,8 @@ health
           own-cover
             (method:PUT) *
             (method:DELETE) *
+          drawn-cover
+            (method:PUT) *
           details
             (method:GET) *
             {field}

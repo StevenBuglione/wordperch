@@ -432,7 +432,7 @@ fn a_switch_that_is_off_refuses_exactly_what_it_names() {
             let named = operation.needs.permission() == Some(*permission) && !refused(on);
             let content_of_a_book = *permission == Permission::Download && off == "403 download_denied";
             let edit_of_a_librarys_book = *permission == Permission::EditDetails
-                && ["takeBackOwnCover", "restoreBookDetail"].contains(&operation.id)
+                && ["takeBackOwnCover", "chooseDrawnCover", "restoreBookDetail"].contains(&operation.id)
                 && off == "403 permission_denied";
             let right = if named {
                 off == "403 permission_denied"

@@ -20,12 +20,18 @@ impl OwnCovers<Sqlite> for crate::Library {
         super::target(db, seen)
     }
     #[inline]
-    fn choose(db: &Connection, copy: &str, picture: Picture<'_>, by: &str, now: i64) -> rusqlite::Result<()> {
-        super::choose(db, copy, picture, by, now)
+    fn choose(
+        db: &Connection,
+        target: &Target,
+        picture: Option<Picture<'_>>,
+        by: &str,
+        now: i64,
+    ) -> rusqlite::Result<()> {
+        super::choose(db, target, picture, by, now)
     }
     #[inline]
-    fn take_back(db: &Connection, copy: &str) -> rusqlite::Result<()> {
-        super::take_back(db, copy)
+    fn take_back(db: &Connection, target: &Target) -> rusqlite::Result<()> {
+        super::take_back(db, target)
     }
     #[inline]
     fn removed(db: &Connection, entry: &str) -> rusqlite::Result<()> {

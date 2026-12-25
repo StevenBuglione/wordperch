@@ -7316,7 +7316,25 @@
       },
       "delete": {
         "operationId": "takeBackOwnCover",
-        "summary": "Takes the chosen picture away, so that the library's own cover shows again.",
+        "summary": "Takes the chosen picture or the drawn cover away, so that the library's own cover shows again.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "The book's own cover as this reader sees it now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookOwnCover"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/books/{id}/drawn-cover": {
+      "put": {
+        "operationId": "chooseDrawnCover",
+        "summary": "Shows the cover the app draws instead of the book's picture.",
+        "description": "Takes the place of a chosen picture, and that picture is deleted. A book that has no cover beneath it only loses the chosen picture. Taking the own cover back undoes it.",
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {
           "200": {
@@ -12928,10 +12946,14 @@
       "AdminApprovalStatus": {"type": "string", "enum": ["waiting", "approved", "refused"]},
       "AdminAuthor": {
         "type": "object",
-        "required": ["id", "choices"],
+        "required": ["id", "choices", "found"],
         "properties": {
           "id": {"type": "string"},
           "choices": {"$ref": "#/components/schemas/AuthorChoices"},
+          "found": {
+            "$ref": "#/components/schemas/AuthorFound",
+            "description": "What the library and the sources have, also while an admin shows something else or nothing."
+          },
           "biography": {
             "$ref": "#/components/schemas/AuthorBiography",
             "description": "What readers see now. Left out when there is none."
@@ -14814,6 +14836,19 @@
           "facts": {"type": "array", "items": {"$ref": "#/components/schemas/AuthorFact"}}
         }
       },
+      "AuthorFound": {
+        "type": "object",
+        "properties": {
+          "biography": {
+            "$ref": "#/components/schemas/AuthorSource",
+            "description": "Where the best biography that was found comes from. Left out when there is none."
+          },
+          "portrait": {
+            "$ref": "#/components/schemas/AuthorSource",
+            "description": "Where the best portrait that was found comes from. Left out when there is none."
+          }
+        }
+      },
       "AuthorPortrait": {
         "type": "object",
         "required": ["version", "width", "height", "source"],
@@ -15422,9 +15457,16 @@
         "properties": {
           "version": {
             "type": "string",
-            "description": "Names the chosen picture and changes with it, so that a kept one can be fetched again. Absent while the library's own cover shows."
+            "description": "Names the chosen picture and changes with it, so that a kept one can be fetched again. Absent while the library's own or a drawn cover shows."
           },
-          "you": {"type": "boolean", "description": "This reader chose the picture. Left out for anyone else's."},
+          "drawn": {
+            "type": "boolean",
+            "description": "Someone chose the cover the app draws, although there is a picture. Left out otherwise."
+          },
+          "you": {
+            "type": "boolean",
+            "description": "This reader chose the picture or the drawn cover. Left out for anyone else's."
+          },
           "editable": {
             "type": "boolean",
             "description": "This reader may choose another cover, or take the chosen one back."

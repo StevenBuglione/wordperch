@@ -51,8 +51,7 @@ pub(super) enum Route {
     Lend(String),
     Mark { display: bool, book: String },
     ChooseCover(String),
-    OwnCover(String),
-    LibraryCover(String),
+    OwnCover { book: String, asked: own_cover::Asked },
     Details { book: String, asked: details::Asked },
     StartOver { display: bool, book: String },
     Finish,
@@ -80,11 +79,12 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::POST, "bookmarks") => Route::AddBookmark { display, book },
         (&Method::GET, "loans") if !display => Route::Loans(book),
         (&Method::POST, "loans") if !display => Route::Lend(book),
-        (&Method::PUT, "own-cover") if !display => Route::OwnCover(book),
-        (&Method::DELETE, "own-cover") if !display => Route::LibraryCover(book),
-        (method, action) if !display => Route::Details {
-            asked: details::asked(method, action)?,
-            book,
+        (method, action) if !display => match own_cover::asked(method, action) {
+            Some(asked) => Route::OwnCover { book, asked },
+            None => Route::Details {
+                asked: details::asked(method, action)?,
+                book,
+            },
         },
         _ => return None,
     })
@@ -126,8 +126,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Lend(book) => (Private::Before, lend(api, c, book).await),
         Route::Mark { display, book } => (Private::Before, mark(api, c, display, book).await),
         Route::ChooseCover(book) => (Private::Before, choose_cover(api, c, book).await),
-        Route::OwnCover(book) => (Private::Before, own_cover::replace(api, c, book).await),
-        Route::LibraryCover(book) => (Private::Before, own_cover::take_back(api, &c.parts, book).await),
+        Route::OwnCover { book, asked } => (Private::Before, own_cover::serve(api, c, book, asked).await),
         Route::Details { book, asked } => (Private::Before, details::serve(api, c, book, asked).await),
         Route::StartOver { display, book } => (Private::After, start_over(api, &c.parts, display, book).await),
         Route::Finish => (Private::Before, change_finish(api, c).await),

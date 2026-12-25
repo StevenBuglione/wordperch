@@ -15,6 +15,11 @@ impl People<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn found(db: &Connection, person: Person<'_>, language: &str) -> Result<Details> {
+        super::found(db, person, language)
+    }
+
+    #[inline]
     fn library_said(db: &Connection, connection: &str, people: &[PersonDetail], now: i64) -> Result<()> {
         super::library_said(db, connection, people, now)
     }

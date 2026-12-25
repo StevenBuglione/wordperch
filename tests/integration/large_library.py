@@ -151,6 +151,18 @@ class Install:
             db.execute("UPDATE catalog_sync SET finished_at=finished_at+864000")
         time.sleep(max(0, self.signed_in + HOME_CHOSEN_AFTER + 2 - time.monotonic()))
 
+    def edited(self):
+        """Gives two books what people change by hand, a cover and a title, so that every list pays for looking them up."""
+        with sqlite3.connect(self.folder / "db/wordperch.sqlite3", timeout=30) as db:
+            pictured, drawn = [row[0] for row in db.execute("SELECT copy_id FROM catalog_book ORDER BY copy_id LIMIT 2")]
+            db.execute("INSERT INTO own_cover(copy_id,version,chosen_at,picture) VALUES(?,'large',1,?)",
+                       (pictured, bytes(200_000)))
+            db.execute("INSERT INTO own_cover(copy_id,chosen_at) VALUES(?,1)", (drawn,))
+            db.execute("INSERT INTO own_detail(copy_id,field,value,edited_at) VALUES(?,'title','\"A title of our own\"',1)",
+                       (pictured,))
+            db.execute("UPDATE catalog_book SET title='A title of our own',sort_title='title of our own' WHERE copy_id=?",
+                       (pictured,))
+
     def settle(self, still=1.0, patience=120):
         """Waits until the server does nothing by itself: its jobs have ended, the check of every cover after the first
         sync among them, and it has come to rest, as a finished sync still builds Home's snapshot, for one. A busy
@@ -201,6 +213,7 @@ def count(install, passes):
     """Each path's user-space instructions and Kavita calls per request, and how often kept copies were compared."""
     perf = os.environ.get("PERF") or "perf"
     install.stay_fresh()
+    install.edited()
     found = {}
     for path in PATHS:
         ask = ("--path", path, "--passes")
