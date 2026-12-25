@@ -26,5 +26,6 @@ void main() {
   twoReaders(
     PlatformStore.new,
     (key, value) => web.window.localStorage.setItem('wordperch.$key', value),
+    () => web.window.localStorage.clear(),
   );
 }

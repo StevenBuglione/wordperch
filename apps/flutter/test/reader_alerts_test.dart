@@ -149,7 +149,9 @@ void main() {
   late Values local;
   late DeviceAlerts alerts;
   late Api api;
+  var preferencesFail = false;
   void create({bool tv = false}) {
+    preferencesFail = false;
     calls = [];
     local = {'push.device': 'prior-device'};
     phone = _Phone();
@@ -158,6 +160,9 @@ void main() {
       isDisplay: tv,
       client: MockClient((r) async {
         calls.add(r);
+        if (preferencesFail && r.url.path.endsWith('preferences')) {
+          return http.Response('{}', 503);
+        }
         return http.Response(
           jsonEncode(
             r.url.path.endsWith('preferences')
@@ -210,12 +215,30 @@ void main() {
     expect(phone.reminder, 'Pick up The Harbor where you left off.');
     expect(local['alerts.reader'], 'https://reader.invalid.reader.reader');
   });
-  test('nor one kept without a name', () async {
-    create();
-    local.addAll({'alerts.device': 'on', 'alerts.book': 'The Lantern'});
-    await alerts.start();
-    expect(phone.reminder, 'Your library is waiting.');
-  });
+  for (final (whose, reminder) in [
+    (null, '18:00'),
+    ('https://reader.invalid.reader.ann', null),
+  ]) {
+    test('${whose ?? 'no name'} leaves reminder choice $reminder', () async {
+      create();
+      preferencesFail = true;
+      local.addAll({
+        'alerts.device': 'on',
+        'alerts.reader': ?whose,
+        'alerts.pref.notify.reminder': '18:00',
+        'alerts.book': 'The Lantern',
+        'alerts.readDay': '1',
+        'alerts.remindedDay': '1',
+      });
+      await alerts.start();
+      expect(local['alerts.pref.notify.reminder'], reminder);
+      expect(local['alerts.reader'], 'https://reader.invalid.reader.reader');
+      for (final key in ['book', 'readDay', 'remindedDay']) {
+        expect(local.containsKey('alerts.$key'), isFalse);
+      }
+      expect(phone.reminder, isNot(contains('The Lantern')));
+    });
+  }
   test(
     'permission first, no old notifications and removal on sign-out',
     () async {

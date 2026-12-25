@@ -92,7 +92,8 @@ class DeviceAlerts extends ChangeNotifier {
     if (_closed) return;
     if (_local[_whose] != owner) {
       await _save({
-        for (final p in AlertPolicy.preferences) 'alerts.pref.$p': null,
+        if (_local[_whose] != null)
+          for (final p in AlertPolicy.preferences) 'alerts.pref.$p': null,
         'alerts.book': null,
         'alerts.readDay': null,
         'alerts.remindedDay': null,

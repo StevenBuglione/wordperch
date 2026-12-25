@@ -112,7 +112,11 @@ void expectOwnChats(Seen seen) {
   expect(seen.unread, {'a'});
 }
 
-void twoReaders(QueueStore Function() open, void Function(String, String) put) {
+void twoReaders(
+  QueueStore Function() open,
+  void Function(String, String) put,
+  void Function() reset,
+) {
   test('the next reader sees nothing the last one did', () async {
     final device = Device(open());
     await device.arrive(device.ann);
@@ -178,6 +182,55 @@ void twoReaders(QueueStore Function() open, void Function(String, String) put) {
       unorderedEquals(['harbor', 'quay']),
     );
   });
+
+  for (final waiting in [false, true]) {
+    for (final listed in [false, true]) {
+      test('an older version’s books stay with their reader only '
+          '(place ${waiting ? 'waiting' : 'sent'}, '
+          '${listed ? 'listed' : 'not listed'})', () async {
+        for (final same in [true, false]) {
+          final device = Device(open());
+          put('notes.lastReader', device.ann);
+          put(
+            'saved.books',
+            jsonEncode([
+              {
+                'bookId': 'harbor',
+                'title': 'The Harbor',
+                'editionId': 'new',
+                'savedAt': 1,
+                'bytes': 1,
+                if (waiting && listed) 'placeUnsent': true,
+              },
+            ]),
+          );
+          if (listed) put('saved.placesListed', '1');
+          device.files.contents['book-harbor'] = jsonEncode({
+            ..._saved,
+            if (waiting) 'placeUnsent': true,
+            if (waiting) 'place': {'href': 'b', 'offset': 7, 'revision': 2},
+          });
+          if (!same) {
+            await device.arrive(device.bob);
+            expectNothing(await device.look(device.bob));
+            await device.leave();
+          }
+          await device.arrive(device.ann);
+          expect(
+            (await device.look(device.ann)).books,
+            same || waiting || !listed ? ['harbor'] : isEmpty,
+          );
+          await device.leave();
+          await device.arrive(device.ann);
+          expect(
+            (await device.look(device.ann)).books,
+            same || waiting || !listed ? ['harbor'] : isEmpty,
+          );
+          reset();
+        }
+      });
+    }
+  }
 
   test('books nobody can be named for are dropped', () async {
     final device = Device(open());

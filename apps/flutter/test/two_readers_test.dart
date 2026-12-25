@@ -8,7 +8,11 @@ void main() {
     group(name, () {
       late PhoneStore store;
       setUp(() => store = open());
-      twoReaders(() => store, (key, value) => store.data[key] = value);
+      twoReaders(
+        () => store,
+        (key, value) => store.data[key] = value,
+        () => store.data.clear(),
+      );
     });
   }
 }

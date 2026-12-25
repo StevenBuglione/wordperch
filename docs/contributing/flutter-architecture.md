@@ -21,7 +21,7 @@ Two people can use one phone or browser, one after the other. Anything stored on
 - **Cleared on a change.** Recent searches and found books are erased when a reader signs out or another arrives.
 - **Shared by the device.** Page look, fonts, themes, voice, speed and layout.
 
-A value stored without a name by an older version is dropped, because nobody can know whose it was. Notes are the exception: Settings asks before it adds them to an account.
+A value stored without a name by an older version is dropped, because nobody can know whose it was. Reminder choices are kept, since they say nothing about anyone. Notes are the exception: Settings asks before it adds them to an account.
 
 A new key also belongs in both native lists, `displayKey` in `MainActivity.java` and `AppDelegate.swift`. If it can hold unsent work, add it to `LockBridge` on both phones and to `UnsentWork`. `test/support/two_readers.dart` signs two readers in on both phones' rules. It runs against the browser's own store with:
 
