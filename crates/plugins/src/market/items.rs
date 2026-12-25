@@ -246,6 +246,22 @@ impl Market {
         Ok(())
     }
 
+    fn record_origin(&self, item: &mut MarketplaceItem) -> Result<(), Error> {
+        if item.state != MarketplaceState::Update
+            && let Some(hash) = self.host.info(&item.id).map_err(failure)?.and_then(|info| info.sha256)
+            && let Some((registry, release)) = self.registries.recorded(&item.id, &hash)?
+        {
+            item.registry = Some(registry);
+            item.release = Some(
+                item.release
+                    .take()
+                    .filter(|shown| shown.digest == release.digest)
+                    .unwrap_or(release),
+            );
+        }
+        Ok(())
+    }
+
     pub async fn offers(&self) -> Result<Offers, Error> {
         let blocks = Blocks::of(&self.store)?;
         let stock = self.shelved().await;
@@ -302,15 +318,7 @@ impl Market {
             });
         }
         for Offer { item, .. } in offers.iter_mut().filter(|offer| offer.item.installed.is_some()) {
-            if item.state != MarketplaceState::Update
-                && let Some(hash) = self.host.info(&item.id).map_err(failure)?.and_then(|info| info.sha256)
-                && let Some((registry, release)) = self.registries.recorded(&item.id, &hash)?
-            {
-                item.registry = Some(registry);
-                if item.release.as_ref().is_none_or(|shown| shown.digest != release.digest) {
-                    item.release = Some(release);
-                }
-            }
+            self.record_origin(item)?;
             item.keeps = state::keeps(&self.store, &item.id)?.then_some(true);
             if item.state == MarketplaceState::NeedsApproval
                 && item.asks.is_empty()

@@ -507,9 +507,7 @@ async fn after_an_interrupted_origin_write_only_the_activated_hash_is_adopted() 
         assert_eq!(shop.lab.host.info(LAB).unwrap().unwrap().version, "1.0.0");
         store.write(|db| -> Result<(), Error> {
             db.execute_batch("DROP TRIGGER interrupt;")?;
-            if !matches {
-                db.execute("UPDATE server_setting SET value=json_set(value,'$.sha256','different') WHERE name='plugin.registry.activating'",[])?;
-            }
+            db.execute("UPDATE server_setting SET value=json_set(value,'$.sha256','different') WHERE name='plugin.registry.activating' AND NOT ?",[matches])?;
             Ok(())
         }).unwrap();
         shop.shipping().offers().await.unwrap();

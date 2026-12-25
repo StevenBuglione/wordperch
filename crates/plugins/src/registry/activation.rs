@@ -57,9 +57,9 @@ impl Registries {
         row: InstallRow,
         package: Vec<u8>,
         grants: Vec<String>,
-        reviewed: bool,
         consent: Consent,
     ) -> Result<H::Info, Error> {
+        let reviewed = self.wordperch.contains_key(&row.key_id);
         let value = serde_json::to_string(&row).map_err(|_| unreadable())?;
         let (source, keys, _) = self.trusted(&row.registry).await?;
         if source.url != row.registry_url || !keys.contains_key(&row.key_id) {

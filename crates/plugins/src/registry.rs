@@ -380,7 +380,6 @@ impl Registries {
         if receipt.is_some() && download.signed_by != opened.signed_by {
             return Err(receipt::changed().into());
         }
-        let reviewed = self.wordperch.contains_key(&download.signed_by);
         let grants = manifest.permissions.clone();
         let mut permissions = manifest.permissions;
         permissions.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
@@ -396,8 +395,7 @@ impl Registries {
             approved_at: (self.now)(),
             manifest_digest: entry.package.digest.clone(),
         };
-        self.activate(host, row, download.package, grants, reviewed, consent)
-            .await
+        self.activate(host, row, download.package, grants, consent).await
     }
 
     pub fn uninstalled(&self, plugin: &str, delete_data: bool) -> Result<(), Error> {
