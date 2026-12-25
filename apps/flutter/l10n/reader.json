@@ -7686,5 +7686,29 @@
   "couchNoChats": {
     "en": "No chats yet. Ask about a book on your phone, and the chat shows up here.",
     "es": "Aún no hay chats. Pregunta por un libro en tu teléfono y el chat aparecerá aquí."
+  },
+  "couchAboutAnHour": {
+    "en": "About 1 hour",
+    "es": "Alrededor de 1 hora"
+  },
+  "couchAboutHours": {
+    "en": "About %1$s hours",
+    "es": "Unas %1$s horas"
+  },
+  "couchAboutMinutes": {
+    "en": "About %1$s minutes",
+    "es": "Unos %1$s minutos"
+  },
+  "couchBookOf": {
+    "en": "%1$s, book %2$s",
+    "es": "%1$s, libro %2$s"
+  },
+  "couchBookOfSeries": {
+    "en": "%1$s series, book %2$s",
+    "es": "Serie %1$s, libro %2$s"
+  },
+  "couchBackForMenu": {
+    "en": "Press Back for Menu",
+    "es": "Pulsa Atrás para el menú"
   }
 }

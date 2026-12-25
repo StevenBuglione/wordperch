@@ -14,7 +14,6 @@ import '../parts.dart';
 import '../portrait.dart';
 import '../seated_cover.dart';
 import 'covers.dart';
-import 'lit.dart';
 import 'look.dart';
 
 abstract final class PileSize {
@@ -45,8 +44,7 @@ class PileCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cell = _cell(context, Standing.of(context));
-    return books.isEmpty ? cell : LightsPage(session, books.first, cell);
+    return _cell(context, Standing.of(context));
   }
 
   Widget _cell(BuildContext context, bool up) {
@@ -210,10 +208,7 @@ class AuthorCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cell = _cell(context, Standing.of(context));
-    return author.covers.isEmpty
-        ? cell
-        : LightsPage(session, author.covers.first, cell);
+    return _cell(context, Standing.of(context));
   }
 
   Widget _cell(BuildContext context, bool up) {

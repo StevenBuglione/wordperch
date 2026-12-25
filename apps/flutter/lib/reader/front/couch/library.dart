@@ -21,7 +21,6 @@ import 'book_feed.dart';
 import 'feed_grid.dart';
 import 'group_cells.dart';
 import 'groups.dart';
-import 'lit.dart';
 import 'look.dart';
 
 class CouchLibrary extends StatefulWidget {
@@ -233,9 +232,7 @@ class _States extends StatelessWidget {
         ],
       ),
     );
-    return tile.books.isEmpty
-        ? card
-        : LightsPage(session, tile.books.first, card);
+    return card;
   }
 }
 

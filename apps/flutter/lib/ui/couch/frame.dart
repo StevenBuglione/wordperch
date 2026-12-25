@@ -3,17 +3,24 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../tones.dart';
 import 'bands.dart';
-import 'bar.dart';
+import 'glass.dart';
 import 'keeper.dart';
+import 'menu.dart';
 
 class CouchFrame extends StatefulWidget {
   const CouchFrame({
     required this.tabs,
     required this.chosen,
     required this.choose,
-    required this.account,
+    required this.reader,
     required this.light,
+    this.order,
+    this.more = const [],
+    this.extra,
+    this.hint,
+    this.learned,
     this.dock,
     this.step,
     super.key,
@@ -21,12 +28,17 @@ class CouchFrame extends StatefulWidget {
   final List<CouchTab> tabs;
   final int chosen;
   final ValueChanged<int> choose;
-  final Widget account;
-  final Widget Function(bool atTop) light;
+  final Widget reader;
+  final List<int>? order;
+  final List<({String title, IconData icon, VoidCallback run})> more;
+  final Widget? extra;
+  final String? hint;
+  final VoidCallback? learned;
+  final Widget? Function(Object tab, bool atTop) light;
   final Widget? dock;
   final bool Function()? step;
 
-  static const pageTop = 164.0, dockRoom = 118.0;
+  static const pageTop = 136.0, dockRoom = 118.0;
 
   @override
   State<CouchFrame> createState() => CouchFrameState();
@@ -39,9 +51,10 @@ class CouchFrameState extends State<CouchFrame> {
     skipTraversal: true,
   );
   final _bar = FocusNode(
-    debugLabel: 'Tab bar',
+    debugLabel: 'Menu',
     canRequestFocus: false,
     skipTraversal: true,
+    descendantsAreFocusable: false,
   );
   final _dock = FocusNode(
     debugLabel: 'Player',
@@ -56,15 +69,12 @@ class CouchFrameState extends State<CouchFrame> {
   final _nodes = <Object, FocusNode>{};
   final _scopes = <Object, FocusScopeNode>{};
   final _down = <Object, bool>{};
-  Timer? _resting, _entering;
+  Timer? _entering;
   bool _inBar = false;
-
-  static const _rest = Duration(milliseconds: 340);
 
   Object get _here => widget.tabs[widget.chosen].id;
 
-  FocusNode _node(Object id) =>
-      _nodes[id] ??= FocusNode(debugLabel: 'Tab $id')..addListener(_lookAtTabs);
+  FocusNode _node(Object id) => _nodes[id] ??= FocusNode(debugLabel: 'Tab $id');
 
   FocusScopeNode _scope(Object id) =>
       _scopes[id] ??= FocusScopeNode(debugLabel: 'Page $id');
@@ -74,7 +84,6 @@ class CouchFrameState extends State<CouchFrame> {
     super.didUpdateWidget(oldWidget);
     final before = oldWidget.tabs[oldWidget.chosen].id;
     if (before == _here) return;
-    _resting?.cancel();
     final wasInside = _scopes[before]?.hasFocus ?? false;
     if (!wasInside) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -84,7 +93,6 @@ class CouchFrameState extends State<CouchFrame> {
 
   @override
   void dispose() {
-    _resting?.cancel();
     _entering?.cancel();
     for (final node in [_keys, _bar, _dock, _gate]) {
       node.dispose();
@@ -98,32 +106,22 @@ class CouchFrameState extends State<CouchFrame> {
     super.dispose();
   }
 
-  void _lookAtTabs() {
-    _resting?.cancel();
-    if (!mounted || FocusKeeper.standing) return;
-    final at = widget.tabs.indexWhere(
-      (tab) => _nodes[tab.id]?.hasPrimaryFocus ?? false,
-    );
-    if (at < 0 || at == widget.chosen) return;
-    _resting = Timer(_rest, () {
-      if (mounted && (_nodes[widget.tabs[at].id]?.hasPrimaryFocus ?? false)) {
-        widget.choose(at);
-      }
-    });
-  }
-
   void _barChanged(bool inside) {
     if (inside && !FocusKeeper.standing) _gate.descendantsAreFocusable = false;
-    if (inside != _inBar) setState(() => _inBar = inside);
+    if (inside == _inBar) return;
+    setState(() => _inBar = inside);
+    if (inside) widget.learned?.call();
   }
 
   void toBar() {
     _entering?.cancel();
+    _bar.descendantsAreFocusable = true;
     _node(_here).requestFocus();
   }
 
   void enter() {
     _entering?.cancel();
+    _bar.descendantsAreFocusable = false;
     _gate.descendantsAreFocusable = true;
     final scope = _scope(_here);
     final known = scope.focusedChild;
@@ -155,8 +153,10 @@ class CouchFrameState extends State<CouchFrame> {
       return known ? _fromBar(key) : KeyEventResult.ignored;
     }
     if (!CouchKeys.upright(key)) {
-      return known && _dock.hasFocus
-          ? _along(_dock, key)
+      if (!known) return KeyEventResult.ignored;
+      if (_dock.hasFocus) return _along(_dock, key);
+      return _gate.hasFocus && key == _towardMenu
+          ? _leftOfPage(event)
           : KeyEventResult.ignored;
     }
     if (_dock.hasFocus) {
@@ -165,6 +165,22 @@ class CouchFrameState extends State<CouchFrame> {
     }
     if (!_gate.hasFocus) return KeyEventResult.ignored;
     return _outOfPage(key);
+  }
+
+  LogicalKeyboardKey get _towardMenu =>
+      Directionality.of(context) == TextDirection.rtl
+      ? LogicalKeyboardKey.arrowRight
+      : LogicalKeyboardKey.arrowLeft;
+
+  KeyEventResult _leftOfPage(KeyEvent event) {
+    final now = FocusManager.instance.primaryFocus;
+    final place = now?.context;
+    final banded = place != null && CouchBands.of(place) != null;
+    if (!banded && (now?.focusInDirection(TraversalDirection.left) ?? false)) {
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent) toBar();
+    return KeyEventResult.handled;
   }
 
   KeyEventResult _outOfPage(LogicalKeyboardKey key) {
@@ -188,14 +204,17 @@ class CouchFrameState extends State<CouchFrame> {
   }
 
   KeyEventResult _fromBar(LogicalKeyboardKey key) {
-    if (key == LogicalKeyboardKey.arrowUp) {
+    if (CouchKeys.sideways(key)) {
+      if (key != _towardMenu) enter();
       return KeyEventResult.handled;
     }
-    if (key != LogicalKeyboardKey.arrowDown) return _along(_bar, key);
-    final at = widget.tabs.indexWhere(
-      (tab) => _nodes[tab.id]?.hasPrimaryFocus ?? false,
-    );
-    _openTab(at < 0 ? widget.chosen : at);
+    final open = [
+      for (final node in _bar.traversalDescendants)
+        if (node.canRequestFocus && node.context != null) node,
+    ]..sort((a, b) => a.rect.center.dy.compareTo(b.rect.center.dy));
+    final at = open.indexWhere((node) => node.hasPrimaryFocus);
+    final next = at + (key == LogicalKeyboardKey.arrowDown ? 1 : -1);
+    if (at >= 0 && next >= 0 && next < open.length) open[next].requestFocus();
     return KeyEventResult.handled;
   }
 
@@ -215,13 +234,8 @@ class CouchFrameState extends State<CouchFrame> {
   }
 
   void _back() {
-    if (!_inBar) {
-      if (widget.step?.call() ?? false) return;
-      return toBar();
-    }
-    if (widget.chosen == 0) return;
-    widget.choose(0);
-    _node(widget.tabs.first.id).requestFocus();
+    if (_inBar || (widget.step?.call() ?? false)) return;
+    toBar();
   }
 
   bool _scrolled(ScrollNotification note) {
@@ -236,11 +250,13 @@ class CouchFrameState extends State<CouchFrame> {
   @override
   Widget build(BuildContext context) {
     final tab = widget.tabs[widget.chosen];
-    final shown = _inBar || !tab.floats || !(_down[_here] ?? false);
+    final atTop = !(_down[_here] ?? false);
+    final shown = !_inBar && (!tab.floats || atTop);
+    final light = widget.light(_here, atTop);
     final still = MediaQuery.disableAnimationsOf(context);
     final time = still ? Duration.zero : const Duration(milliseconds: 260);
     return PopScope(
-      canPop: _inBar && widget.chosen == 0,
+      canPop: _inBar,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _back();
       },
@@ -252,9 +268,7 @@ class CouchFrameState extends State<CouchFrame> {
           fit: StackFit.expand,
           children: [
             Positioned.fill(
-              child: IgnorePointer(
-                child: widget.light(!(_down[_here] ?? false)),
-              ),
+              child: IgnorePointer(child: light ?? const _FlatGround()),
             ),
             Positioned.fill(
               child: Focus(
@@ -282,24 +296,41 @@ class CouchFrameState extends State<CouchFrame> {
                   ),
                 ),
               ),
-            Positioned(
-              left: 0,
-              right: 0,
-              top: CouchBar.top,
+            PositionedDirectional(
+              start: 38,
+              top: CouchLabel.top,
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: shown ? 1 : 0,
+                  duration: time,
+                  child: AnimatedSlide(
+                    offset: Offset(0, shown || _inBar ? 0 : -1.4),
+                    duration: time,
+                    curve: Curves.easeOutCubic,
+                    child: FlatGlass(
+                      light == null || !atTop,
+                      child: CouchLabel(
+                        tab.title,
+                        tab.icon,
+                        hint: widget.chosen == 0 ? widget.hint : null,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              start: CouchMenu.inset,
+              top: CouchMenu.inset,
               child: Focus(
                 focusNode: _bar,
                 includeSemantics: false,
                 onFocusChange: _barChanged,
-                child: AnimatedSlide(
-                  offset: Offset(0, shown ? 0 : -1.8),
-                  duration: time,
-                  curve: Curves.easeOutCubic,
-                  child: CouchBar(
-                    tabs: widget.tabs,
-                    chosen: widget.chosen,
-                    nodes: [for (final tab in widget.tabs) _node(tab.id)],
-                    open: _openTab,
-                    account: widget.account,
+                child: MenuDoor(
+                  open: _inBar,
+                  child: FlatGlass(
+                    light == null || !atTop,
+                    child: _menu(context),
                   ),
                 ),
               ),
@@ -309,6 +340,39 @@ class CouchFrameState extends State<CouchFrame> {
       ),
     );
   }
+
+  Widget _menu(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height - CouchMenu.inset * 2,
+    ),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.topLeft,
+      child: CouchMenu(
+        reader: widget.reader,
+        extra: widget.extra,
+        doors: [
+          for (final i
+              in widget.order ?? List.generate(widget.tabs.length, (i) => i))
+            (
+              title: widget.tabs[i].title,
+              icon: widget.tabs[i].icon,
+              here: i == widget.chosen,
+              node: _node(widget.tabs[i].id),
+              open: () => _openTab(i),
+            ),
+          for (final (:title, :icon, :run) in widget.more)
+            (
+              title: title,
+              icon: icon,
+              here: false,
+              node: _node(title),
+              open: run,
+            ),
+        ],
+      ),
+    ),
+  );
 
   Widget _pages(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -335,9 +399,12 @@ class CouchFrameState extends State<CouchFrame> {
                     child: FocusScope(
                       node: _scope(tab.id),
                       child: CouchOutside(
-                        child: tab.floats
-                            ? tab.page
-                            : SafeArea(child: tab.page),
+                        child: FlatGlass(
+                          widget.light(tab.id, true) == null,
+                          child: tab.floats
+                              ? tab.page
+                              : SafeArea(child: tab.page),
+                        ),
                       ),
                     ),
                   ),
@@ -348,4 +415,12 @@ class CouchFrameState extends State<CouchFrame> {
       ),
     );
   }
+}
+
+class _FlatGround extends StatelessWidget {
+  const _FlatGround();
+
+  @override
+  Widget build(BuildContext context) =>
+      ColoredBox(color: Tones.of(context).canvas);
 }
