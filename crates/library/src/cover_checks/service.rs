@@ -1,4 +1,4 @@
-use super::{Connection, CoverState, Due, HashMap, Seen, View};
+use super::{Connection, CoverState, Due, HashMap, Judged, Printed, Seen, View};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::cover_checks::CoverChecks<Sqlite> for crate::Library {
@@ -28,8 +28,13 @@ impl wordperch_library_api::cover_checks::CoverChecks<Sqlite> for crate::Library
     }
 
     #[inline]
-    fn find_borrowed(db: &Connection) -> rusqlite::Result<usize> {
-        super::find_borrowed(db)
+    fn printed(db: &Connection) -> rusqlite::Result<Vec<Printed>> {
+        super::printed(db)
+    }
+
+    #[inline]
+    fn keep_borrowed(db: &Connection, judged: &[Judged]) -> rusqlite::Result<usize> {
+        super::keep_borrowed(db, judged)
     }
 
     #[inline]

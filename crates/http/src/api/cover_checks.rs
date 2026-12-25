@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use sha2::{Digest as _, Sha256};
@@ -12,7 +13,7 @@ use wordperch_kavita_api::client::{Adapt as _, Client};
 use wordperch_kavita_api::cover::Cover;
 use wordperch_library_api::catalog::query::{Listed, Scope, View};
 use wordperch_library_api::catalog::text::WHOLE_SERIES;
-use wordperch_library_api::cover_checks::{CoverChecks as _, Due, Seen};
+use wordperch_library_api::cover_checks::{CoverChecks as _, Due, Judged, Seen, judged_anew};
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::{Error, Result, now};
 
@@ -25,6 +26,7 @@ use crate::Services;
 const AT_ONCE: usize = 4;
 const PER_ROUND: usize = 32;
 const MOST_UNREACHABLE: usize = 12;
+const KEPT_AT_ONCE: usize = 100;
 
 #[derive(Debug)]
 enum Ended {
@@ -126,11 +128,10 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
 }
 
 async fn launch<S: Services>(api: &Arc<Api<S>>, run: Run) {
-    let checked = diagnostics::job(COVER_CHECK.id, check_all(api, &run), |_| None).await;
+    let checked = diagnostics::job(COVER_CHECK.id, check_and_compare(api, &run), |_| None).await;
     let written = api
         .db(move |store| {
             store.write(|tx| {
-                S::LibraryCoverChecks::find_borrowed(tx)?;
                 match checked {
                     Ok(()) => S::Jobs::finish(tx, &run, "done", None, now())?,
                     Err(Ended::Failed(reason)) => S::Jobs::finish(tx, &run, "failed", Some(reason), now())?,
@@ -143,6 +144,57 @@ async fn launch<S: Services>(api: &Arc<Api<S>>, run: Run) {
     if let Err(error) = written {
         tracing::warn!(%error, "The end of a cover check could not be recorded");
     }
+}
+
+#[derive(Debug, Default)]
+pub(super) struct Comparing {
+    turn: tokio::sync::Mutex<()>,
+    wanted: AtomicBool,
+}
+
+pub(super) async fn judged<S: Services>(api: &Arc<Api<S>>) -> Result<Vec<Judged>> {
+    let printed = api
+        .db(|store| store.read(|db| Ok(S::LibraryCoverChecks::printed(db)?)))
+        .await?;
+    tokio::task::spawn_blocking(move || judged_anew(printed))
+        .await
+        .map_err(|_| Error::Internal("the covers could not be compared"))
+}
+
+pub(super) async fn compare<S: Services>(api: &Arc<Api<S>>) -> Result<()> {
+    let comparing = &api.prepare.comparing;
+    comparing.wanted.store(true, Ordering::SeqCst);
+    let _turn = comparing.turn.lock().await;
+    if !comparing.wanted.swap(false, Ordering::SeqCst) {
+        return Ok(());
+    }
+    let compared = compare_now(api).await;
+    if compared.is_err() {
+        comparing.wanted.store(true, Ordering::SeqCst);
+    }
+    compared
+}
+
+async fn compare_now<S: Services>(api: &Arc<Api<S>>) -> Result<()> {
+    let judged = judged(api).await?;
+    keep_judged(api, judged).await
+}
+
+pub(super) async fn keep_judged<S: Services>(api: &Arc<Api<S>>, judged: Vec<Judged>) -> Result<()> {
+    api.db(move |store| {
+        for some in judged.chunks(KEPT_AT_ONCE) {
+            store.write(|tx| Ok::<_, Error>(S::LibraryCoverChecks::keep_borrowed(tx, some)?))?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+async fn check_and_compare<S: Services>(api: &Arc<Api<S>>, run: &Run) -> std::result::Result<(), Ended> {
+    let checked = check_all(api, run).await;
+    let compared = compare(api).await;
+    checked?;
+    Ok(compared?)
 }
 
 struct Source<K> {
@@ -368,11 +420,14 @@ pub(super) fn served<S: Services>(api: &Arc<Api<S>>, copy: String, cover: Cover)
             .db(move |store| {
                 store.write(|tx| {
                     S::LibraryCoverChecks::keep(tx, &book, Some(&seen), now())?;
-                    S::LibraryCoverChecks::find_borrowed(tx)?;
                     Ok(())
                 })
             })
             .await;
+        let kept = match kept {
+            Ok(()) => compare(&api).await,
+            Err(error) => Err(error),
+        };
         if let Err(error) = kept {
             tracing::warn!(%error, "A replaced cover's check could not be kept");
         }
