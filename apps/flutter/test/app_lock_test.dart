@@ -244,7 +244,7 @@ void main() {
       'cards.waiting.https://two.example.reader.2': '[{"reviewId":"r"}]',
       'saved.books': '[{"bookId":"x","placeUnsent":true},{"bookId":"y"}]',
       'notebook.unsent.https://one.example.reader.1': '["p","q"]',
-      'chat.drafts':
+      'chat.drafts.https://one.example.reader.1':
           '{"a":{"text":"Why?"},"b":{"text":"","spot":40},"c":{"text":"","queue":[{"text":"And then?"}]}}',
       'notes.lastReader': 'someone',
     });
@@ -256,6 +256,11 @@ void main() {
     expect(UnsentWork.count({'notes.waiting.a': 'damaged'}).notes, 1);
     expect(UnsentWork.count({'saved.books': 'damaged'}).places, 1);
     expect(UnsentWork.count({'notebook.unsent.a': 'damaged'}).pages, 1);
-    expect(UnsentWork.count({'chat.drafts': 'damaged'}).chats, 1);
+    expect(
+      UnsentWork.count({
+        'chat.drafts.https://one.example.reader.1': 'damaged',
+      }).chats,
+      1,
+    );
   });
 }

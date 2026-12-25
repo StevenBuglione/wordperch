@@ -121,7 +121,7 @@ class ChatDesk extends ChangeNotifier {
   late final _drafts = ChatDrafts.of(
     session,
     () => ChatDrafts(
-      _store ?? platformStore(),
+      _store ?? (session.api.isDisplay ? null : platformStore()),
       ownerKey(session.api.server, session.reader.id, display: false),
     ),
   );

@@ -38,6 +38,7 @@ class _Phone implements AlertDevice {
   bool permission = true;
   int prompts = 0, unsubscribed = 0;
   List<int> due = [];
+  String reminder = '';
   bool watching = false;
   List<String> shown = [];
   Completer<void>? delayed;
@@ -56,6 +57,7 @@ class _Phone implements AlertDevice {
   @override
   Future<void> reminders(List<int> times, String title, String body) async {
     due = times;
+    reminder = body;
   }
 
   @override
@@ -193,6 +195,27 @@ void main() {
     });
   }
 
+  test('a reminder never names a book someone else was reading', () async {
+    create();
+    local.addAll({
+      'alerts.device': 'on',
+      'alerts.reader': 'https://reader.invalid.reader.ann',
+      'alerts.book': 'The Lantern',
+      'alerts.readDay': '1',
+    });
+    await alerts.start();
+    expect(phone.reminder, 'Your library is waiting.');
+    expect(local.containsKey('alerts.readDay'), isFalse);
+    await alerts.opened('The Harbor');
+    expect(phone.reminder, 'Pick up The Harbor where you left off.');
+    expect(local['alerts.reader'], 'https://reader.invalid.reader.reader');
+  });
+  test('nor one kept without a name', () async {
+    create();
+    local.addAll({'alerts.device': 'on', 'alerts.book': 'The Lantern'});
+    await alerts.start();
+    expect(phone.reminder, 'Your library is waiting.');
+  });
   test(
     'permission first, no old notifications and removal on sign-out',
     () async {

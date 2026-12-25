@@ -6,6 +6,7 @@ import '../../domain/alert_policy.dart';
 import '../native_settings.dart'
     if (dart.library.js_interop) '../web_settings.dart'
     as store;
+import '../offline/storage.dart' show ownerKey;
 import '../reader_account.dart';
 import 'device.dart';
 import 'host.dart' if (dart.library.js_interop) 'web.dart' as platform;
@@ -19,9 +20,11 @@ class DeviceAlerts extends ChangeNotifier {
     this.read = store.read,
     this.write = store.write,
     this.clock = DateTime.now,
-  }) : registration = AlertRegistration(account.api, reader);
+  }) : registration = AlertRegistration(account.api, reader),
+       owner = ownerKey(account.api.server, reader, display: false);
   final ReaderAccount account;
   final AlertRegistration registration;
+  final String owner;
   final Future<AlertDevice?> Function() locate;
   final Future<Values> Function(List<String>) read;
   final Future<void> Function(Map<String, String?>) write;
@@ -38,7 +41,9 @@ class DeviceAlerts extends ChangeNotifier {
   Future<void> _tail = Future.value();
   int get _now => clock().millisecondsSinceEpoch ~/ 1000;
   int get _minutes => clock().timeZoneOffset.inMinutes;
+  static const _whose = 'alerts.reader';
   static const _keys = [
+    _whose,
     'alerts.device',
     'alerts.seen',
     'alerts.readDay',
@@ -84,6 +89,16 @@ class DeviceAlerts extends ChangeNotifier {
         for (final p in AlertPolicy.preferences) 'alerts.pref.$p',
       ]),
     );
+    if (_closed) return;
+    if (_local[_whose] != owner) {
+      await _save({
+        for (final p in AlertPolicy.preferences) 'alerts.pref.$p': null,
+        'alerts.book': null,
+        'alerts.readDay': null,
+        'alerts.remindedDay': null,
+        _whose: owner,
+      });
+    }
     if (_closed) return;
     _device = host;
     notifyListeners();
