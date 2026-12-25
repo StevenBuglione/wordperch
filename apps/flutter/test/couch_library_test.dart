@@ -36,8 +36,7 @@ Future<void> _library(
   },
   settings: settings,
   (couch) async {
-    await couch.back();
-    await couch.along(Remote.arrowRight, 'Library');
+    await couch.menu('Library');
     expect(find.byType(CouchLibrary), findsOneWidget);
     await body(couch);
   },
@@ -179,11 +178,7 @@ void main() {
 
   testWidgets('the account menu is one row per press', (tester) async {
     await _library(tester, (couch) async {
-      await couch.back();
-      await couch.press(Remote.arrowUp);
-      await couch.press(Remote.arrowRight, 6);
-      await couch.press(Remote.select);
-      await couch.settle();
+      await couch.menu('Account');
       expect(couch.focused, 'Reading activity');
       await couch.press(Remote.arrowDown);
       expect(couch.focused, 'Settings');
