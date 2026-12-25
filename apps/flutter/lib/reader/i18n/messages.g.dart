@@ -2094,8 +2094,13 @@ class ReaderStrings {
   String get couchThinking => _language == 'es' ? "Pensando…" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîñķîñĝ… ŏñé⟧" : "Thinking…";
   String get couchToday => _language == 'es' ? "Minutos hoy" : kDebugMode && _language == 'en-XA' ? "⟦Ṁîñûţéš ţöđåý ŏñé⟧" : "Minutes today";
   String get couchTvName => _language == 'es' ? "Nombre de esta tele" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŢṼ’š ñåɱé ŏñé⟧" : "This TV’s name";
-  String get couchTypeHow => _language == 'es' ? "Abre WordPerch en tu teléfono y toca la TV. Lo que escribas allí se pregunta aquí." : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ŴöŕđÞéŕçĥ öñ ýöûŕ þĥöñé åñđ ţåþ ţĥé ŢṼ. Ŵĥåţ ýöû ţýþé ţĥéŕé îš åšķéđ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "Open WordPerch on your phone and tap the TV. What you type there is asked here.";
+  String get couchTypeHere => _language == 'es' ? "Tu pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ǫûéšţîöñ ŏñé⟧" : "Your question";
+  String get couchTypeHow => _language == 'es' ? "Abre WordPerch en tu teléfono y toca esta TV. Lo que escribas aparece aquí." : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ŴöŕđÞéŕçĥ öñ ýöûŕ þĥöñé åñđ ţåþ ţĥîš ŢṼ. Ŵĥåţ ýöû ţýþé åþþéåŕš ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "Open WordPerch on your phone and tap this TV. What you type appears here.";
   String get couchTypeOnPhone => _language == 'es' ? "Escribir en el teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé öñ ýöûŕ þĥöñé ŏñé ţ⟧" : "Type on your phone";
+  String get couchTypeOnTv => _language == 'es' ? "Usar el teclado de la TV" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ţĥé ŢṼ’š ķéýƀöåŕđ ŏñé ţŵ⟧" : "Use the TV’s keyboard";
+  String get couchVeilChats => _language == 'es' ? "Tus chats están ocultos" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ çĥåţš åŕé ĥîđđéñ ŏñé ţŵ⟧" : "Your chats are hidden";
+  String get couchVeilHow => _language == 'es' ? "Pulsa OK para verlos en esta pantalla." : kDebugMode && _language == 'en-XA' ? "⟦Þŕéšš ÖĶ ţö šĥöŵ ţĥéɱ öñ ţĥîš šçŕééñ. ŏñé ţŵŏ ţĥŕ⟧" : "Press OK to show them on this screen.";
+  String get couchVeilNotes => _language == 'es' ? "Tus notas están ocultas" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ñöţéš åŕé ĥîđđéñ ŏñé ţŵ⟧" : "Your notes are hidden";
   String get couchVersion => _language == 'es' ? "Versión" : kDebugMode && _language == 'en-XA' ? "⟦Ṽéŕšîöñ ŏñ⟧" : "Version";
   String get couchVoice => _language == 'es' ? "Voz" : kDebugMode && _language == 'en-XA' ? "⟦Ṽöîçé ŏñ⟧" : "Voice";
   String get couchVoiceNote => _language == 'es' ? "La voz que lee los libros en esta tele." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ʋöîçé ţĥåţ ŕéåđš ƀööķš åļöûđ öñ ţĥîš ŢṼ. ŏñé ţŵŏ ţĥŕéé⟧" : "The voice that reads books aloud on this TV.";

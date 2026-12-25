@@ -7452,8 +7452,8 @@
     "es": "No te he oído bien. Pulsa Preguntar en voz alta e inténtalo de nuevo."
   },
   "couchTypeHow": {
-    "en": "Open WordPerch on your phone and tap the TV. What you type there is asked here.",
-    "es": "Abre WordPerch en tu teléfono y toca la TV. Lo que escribas allí se pregunta aquí."
+    "en": "Open WordPerch on your phone and tap this TV. What you type appears here.",
+    "es": "Abre WordPerch en tu teléfono y toca esta TV. Lo que escribas aparece aquí."
   },
   "couchAskAloud": {
     "en": "Ask aloud",
@@ -7674,5 +7674,25 @@
   "couchMusicNone": {
     "en": "There is no music on your server yet.",
     "es": "Todavía no hay música en tu servidor."
+  },
+  "couchVeilChats": {
+    "en": "Your chats are hidden",
+    "es": "Tus chats están ocultos"
+  },
+  "couchVeilNotes": {
+    "en": "Your notes are hidden",
+    "es": "Tus notas están ocultas"
+  },
+  "couchVeilHow": {
+    "en": "Press OK to show them on this screen.",
+    "es": "Pulsa OK para verlos en esta pantalla."
+  },
+  "couchTypeHere": {
+    "en": "Your question",
+    "es": "Tu pregunta"
+  },
+  "couchTypeOnTv": {
+    "en": "Use the TV’s keyboard",
+    "es": "Usar el teclado de la TV"
   }
 }

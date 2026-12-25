@@ -1432,18 +1432,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     );
   }
 
-  bool couchStep() {
-    if (selected == Destination.ask && showingHistory) {
-      showHistory(false);
-      return true;
-    }
-    if (selected != Destination.notebook) return false;
-    if (highlights) {
-      if (highlightView.currentState?.clear() != true) setHighlights(false);
-      return true;
-    }
-    return notebookKey.currentState?.back() == true;
-  }
+  bool couchStep() => switch (selected) {
+    Destination.ask => couchChats.currentState?.back() ?? false,
+    Destination.notebook => couchNotes.currentState?.back() ?? false,
+    _ => false,
+  };
 
   @override
   void searchFor(String words) {
@@ -1464,20 +1457,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       if (showingHistory && rooms.room != null) return rooms.leave();
       return tab(Destination.home);
     }
-    if (selected == Destination.ask &&
-        couchChats.currentState?.back() == true) {
-      return;
-    }
     if (selected == Destination.ask && showingHistory) {
       showHistory(false);
       return;
     }
     if (selected == Destination.library && search.searching) {
       leaveSearch();
-      return;
-    }
-    if (selected == Destination.notebook &&
-        couchNotes.currentState?.back() == true) {
       return;
     }
     if (selected == Destination.notebook && highlights) {

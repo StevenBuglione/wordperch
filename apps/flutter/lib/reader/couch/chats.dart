@@ -14,6 +14,7 @@ import '../library_session.dart';
 import 'panes.dart';
 import 'rows.dart';
 import 'talk.dart';
+import 'veil.dart';
 
 class CouchChats extends StatefulWidget {
   const CouchChats(
@@ -162,7 +163,9 @@ class CouchChatsState extends State<CouchChats> {
     });
   }
 
-  bool back() => _panes.currentState?.back() ?? false;
+  bool back() =>
+      (_talk.currentState?.back() ?? false) ||
+      (_panes.currentState?.back() ?? false);
 
   FocusNode? get _home => _rows[_open] ?? _new;
 
@@ -178,18 +181,22 @@ class CouchChatsState extends State<CouchChats> {
   };
 
   @override
-  Widget build(BuildContext context) => CouchPanes(
-    key: _panes,
-    home: () => _home,
-    enter: () => _talk.currentState?.entry,
-    list: _list(context),
-    detail: CouchTalk(
-      widget.session,
-      _chat,
-      active: widget.active,
-      openChat: _show,
-      speech: widget.speech,
-      key: _talk,
+  Widget build(BuildContext context) => CouchVeil(
+    context.words.couchVeilChats,
+    active: widget.active,
+    child: CouchPanes(
+      key: _panes,
+      home: () => _home,
+      enter: () => _talk.currentState?.entry,
+      list: _list(context),
+      detail: CouchTalk(
+        widget.session,
+        _chat,
+        active: widget.active,
+        openChat: _show,
+        speech: widget.speech,
+        key: _talk,
+      ),
     ),
   );
 

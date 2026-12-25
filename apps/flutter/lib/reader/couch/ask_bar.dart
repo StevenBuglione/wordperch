@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../speech/dictation.dart';
+import '../../ui/couch/field.dart';
 import '../i18n/language.dart';
 import 'rows.dart';
 
@@ -23,12 +24,16 @@ class CouchAsk extends StatefulWidget {
   final Dictation? speech;
 
   @override
-  State<CouchAsk> createState() => _CouchAskState();
+  State<CouchAsk> createState() => CouchAskState();
 }
 
-class _CouchAskState extends State<CouchAsk> {
+class CouchAskState extends State<CouchAsk> {
   late final _speech = widget.speech ?? Dictation();
-  bool _hears = false, _listening = false, _missed = false, _phone = false;
+  final _input = TextEditingController();
+  final _field = FocusNode(debugLabel: 'Question');
+  final _type = FocusNode(debugLabel: 'Type');
+  bool _hears = false, _listening = false, _missed = false;
+  bool _typing = false, _board = false;
 
   @override
   void initState() {
@@ -44,7 +49,40 @@ class _CouchAskState extends State<CouchAsk> {
   @override
   void dispose() {
     if (_listening) _speech.cancel();
+    _input.dispose();
+    _field.dispose();
+    _type.dispose();
     super.dispose();
+  }
+
+  FocusNode? get _button =>
+      widget.ideas.isEmpty && !_hears ? widget.first ?? _type : _type;
+
+  void _write({bool board = false}) {
+    setState(() {
+      _typing = true;
+      _board = board;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _field.requestFocus();
+    });
+  }
+
+  bool back() {
+    if (!_typing) return false;
+    setState(() => _typing = _board = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _button?.requestFocus();
+    });
+    return true;
+  }
+
+  void _send(String words) {
+    final said = words.trim();
+    if (said.length < 2) return _field.requestFocus();
+    _input.clear();
+    setState(() => _typing = _board = false);
+    widget.ask(said);
   }
 
   Future<void> _hear() async {
@@ -81,9 +119,8 @@ class _CouchAskState extends State<CouchAsk> {
         ? words.tvNoteListening
         : _missed
         ? words.couchNotHeard
-        : _phone
-        ? words.couchTypeHow
         : null;
+    if (_typing) return _writing(words);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -109,9 +146,9 @@ class _CouchAskState extends State<CouchAsk> {
             action(
               words.couchTypeOnPhone,
               Icons.smartphone,
-              () => setState(() => _phone = !_phone),
+              _write,
               tv: true,
-              focusNode: widget.ideas.isEmpty && !_hears ? widget.first : null,
+              focusNode: _button,
             ),
           ],
         ),
@@ -128,4 +165,34 @@ class _CouchAskState extends State<CouchAsk> {
       ],
     );
   }
+
+  Widget _writing(ReaderStrings words) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      gap(84),
+      CouchField(
+        _input,
+        _field,
+        hint: words.couchTypeHere,
+        icon: Icons.smartphone,
+        keyboard: _board ? TextInputType.text : TextInputType.none,
+        submit: _send,
+        key: ValueKey(_board),
+      ),
+      gap(24),
+      text(words.couchTypeHow, CouchText.small, color: muted, height: 1.4),
+      if (!_board) ...[
+        gap(20),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: action(
+            words.couchTypeOnTv,
+            Icons.keyboard_outlined,
+            () => _write(board: true),
+            tv: true,
+          ),
+        ),
+      ],
+    ],
+  );
 }

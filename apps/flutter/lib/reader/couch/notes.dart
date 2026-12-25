@@ -7,6 +7,7 @@ import '../../domain/note_facts.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../speech/dictation.dart';
+import '../../ui/couch/standing.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -15,6 +16,7 @@ import '../notebook_index.dart';
 import 'note_page.dart';
 import 'panes.dart';
 import 'rows.dart';
+import 'veil.dart';
 
 typedef VisitNote = Future<void> Function(Json note);
 
@@ -45,6 +47,7 @@ class CouchNotesState extends State<CouchNotes> {
   final _going = <String, Timer>{};
   Timer? _settle;
   String? _source;
+  bool _reading = false;
 
   @override
   void initState() {
@@ -139,16 +142,25 @@ class CouchNotesState extends State<CouchNotes> {
     if (mounted) _refresh();
   }
 
+  void _putAway() {
+    if (_reading) Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
   Future<void> _read(NoteFacts note) async {
+    _reading = true;
     final done = await showPage<CouchNoteDeed>(
       context,
       CouchNotePage(
         widget.session,
         note,
-        visit: () => widget.visit(note.note),
+        visit: () {
+          _reading = false;
+          return widget.visit(note.note);
+        },
         speech: widget.speech,
       ),
     );
+    _reading = false;
     if (!mounted) return;
     if (done == CouchNoteDeed.deleted) _delete(note.id);
     if (done == CouchNoteDeed.added) _refresh();
@@ -206,11 +218,16 @@ class CouchNotesState extends State<CouchNotes> {
         ],
       );
     }
-    return CouchPanes(
-      key: _panes,
-      home: () => _sources[_source],
-      list: _books(context),
-      detail: _entries(context),
+    return CouchVeil(
+      words.couchVeilNotes,
+      active: widget.active,
+      closed: _putAway,
+      child: CouchPanes(
+        key: _panes,
+        home: () => _sources[_source],
+        list: _books(context),
+        detail: _entries(context),
+      ),
     );
   }
 
@@ -363,36 +380,52 @@ class CouchEntry extends StatelessWidget {
   final FocusNode? focusNode;
 
   @override
-  Widget build(BuildContext context) => Press(
-    [quote, note, where].where((part) => part.isNotEmpty).join('. '),
-    run,
-    Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: CouchRow.inset,
-        vertical: 22,
-      ),
-      child: SizedBox(
-        width: double.infinity,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: [
-            if (quote.isNotEmpty)
-              text(quote, CouchText.name, book: true, lines: 3, height: 1.4),
-            if (note.isNotEmpty)
-              text(
-                note.replaceAll(RegExp(r'\s*\n\s*'), ' '),
-                CouchText.body,
-                lines: 2,
-                height: 1.35,
-              ),
-            text(where, CouchText.small, color: muted, lines: 1),
-          ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 24),
+    child: Press(
+      [quote, note, where].where((part) => part.isNotEmpty).join('. '),
+      run,
+      Builder(
+        builder: (context) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: Tones.of(
+              context,
+            ).ink.withValues(alpha: Standing.of(context) ? .2 : .07),
+            borderRadius: BorderRadius.circular(UiCorner.group),
+          ),
+          child: _words(),
         ),
       ),
+      focusNode: focusNode,
+      radius: UiCorner.group,
+      look: FocusLook.lift,
+      grow: false,
     ),
-    focusNode: focusNode,
-    radius: UiCorner.group,
-    grow: false,
+  );
+
+  Widget _words() => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: CouchRow.inset,
+      vertical: 22,
+    ),
+    child: SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
+        children: [
+          if (quote.isNotEmpty)
+            text(quote, CouchText.name, book: true, lines: 3, height: 1.4),
+          if (note.isNotEmpty)
+            text(
+              note.replaceAll(RegExp(r'\s*\n\s*'), ' '),
+              CouchText.body,
+              lines: 2,
+              height: 1.35,
+            ),
+          text(where, CouchText.small, color: muted, lines: 1),
+        ],
+      ),
+    ),
   );
 }

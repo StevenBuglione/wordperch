@@ -29,6 +29,7 @@ class CouchOpening extends StatelessWidget {
     required this.first,
     this.waiting = false,
     this.speech,
+    this.asking,
     super.key,
   });
   final LibrarySession session;
@@ -37,6 +38,7 @@ class CouchOpening extends StatelessWidget {
   final FocusNode first;
   final bool waiting;
   final Dictation? speech;
+  final GlobalKey<CouchAskState>? asking;
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
@@ -113,6 +115,7 @@ class CouchOpening extends StatelessWidget {
                             ],
                       first: first,
                       speech: speech,
+                      key: asking,
                     ),
             ),
           ],

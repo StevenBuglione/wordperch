@@ -55,26 +55,17 @@ class CouchTalkState extends State<CouchTalk> {
 
   FocusNode get entry => _beginning.context != null ? _beginning : _ask;
 
+  final _asking = GlobalKey<CouchAskState>();
+
   @override
   void initState() {
     super.initState();
     chat.addListener(_changed);
-    if (widget.active) widget.session.typed.open(ask);
     _changed();
   }
 
   @override
-  void didUpdateWidget(CouchTalk oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.active == widget.active) return;
-    widget.active
-        ? widget.session.typed.open(ask)
-        : widget.session.typed.close(ask);
-  }
-
-  @override
   void dispose() {
-    widget.session.typed.close(ask);
     chat.removeListener(_changed);
     _beginning.dispose();
     _ask.dispose();
@@ -103,6 +94,8 @@ class CouchTalkState extends State<CouchTalk> {
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
+
+  bool back() => _asking.currentState?.back() ?? false;
 
   void ask(String words) => unawaited(_send(words));
 
@@ -173,6 +166,7 @@ class CouchTalkState extends State<CouchTalk> {
           first: _ask,
           waiting: chat.busy,
           speech: widget.speech,
+          asking: _asking,
         );
       }
       final turns = chat.messages;
@@ -242,6 +236,7 @@ class CouchTalkState extends State<CouchTalk> {
                           : null,
                       first: _ask,
                       speech: widget.speech,
+                      key: _asking,
                     )
                   : text(
                       words.clientConnectAnAIAccountOnYourPhone,

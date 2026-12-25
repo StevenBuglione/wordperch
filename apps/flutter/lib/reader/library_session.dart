@@ -36,7 +36,6 @@ import '../data/reading_settings.dart';
 import '../data/shelf_repository.dart';
 import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
-import 'couch/typed.dart';
 import 'focus/profile.dart';
 import 'music/desk.dart';
 import 'reading_spot.dart';
@@ -48,7 +47,6 @@ class LibrarySession extends ChangeNotifier {
   final bool offline;
   Downloads? downloads;
   TvLink? tv;
-  final typed = TypedWords();
   void Function()? cancelReconnect;
   Future<void> _connect(QueueStore store) async {
     if (api.isDisplay) {
