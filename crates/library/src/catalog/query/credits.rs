@@ -22,6 +22,7 @@ struct Link {
 pub(super) struct Credits {
     links: Vec<Link>,
     by_row: HashMap<i64, Vec<usize>>,
+    names: HashMap<Place, String>,
 }
 
 struct Kept {
@@ -126,6 +127,12 @@ impl<'a> Written<'a> {
         Ok(found.is_some())
     }
 
+    fn name(&self, author: &Place) -> rusqlite::Result<String> {
+        self.db
+            .prepare_cached("SELECT name FROM catalog_writer WHERE connection_id=? AND person_id=? LIMIT 1")?
+            .query_row([&author.0, &author.1], |row| row.get(0))
+    }
+
     fn first(&self, author: &Place) -> rusqlite::Result<Option<String>> {
         let mut first: Option<String> = None;
         self.kept(author, OF_ANYTHING, (&author.0, &author.1), |kept| {
@@ -142,7 +149,7 @@ fn linked(this: &View, db: &Connection, placements: &Placements) -> rusqlite::Re
     let sql = format!(
         "SELECT b.rowid, b.book_id, b.number, b.connection_id, b.upstream_series, s.book_count,
              k.person_id, k.connection_id, k.author_id
-         FROM copy_writer k CROSS JOIN catalog_book b ON b.copy_id=k.copy_id
+         FROM shown_writer k CROSS JOIN catalog_book b ON b.copy_id=k.copy_id
          CROSS JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
          CROSS JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
              AND w.upstream_chapter=b.upstream_chapter AND w.person_id=k.person_id
@@ -174,18 +181,24 @@ pub(super) fn credits(this: &View, db: &Connection, placements: &Placements) -> 
         return Ok(Credits::default());
     }
     let written = Written::new(this, db, &links);
-    let mut open: HashMap<Place, bool> = HashMap::new();
+    let mut names: HashMap<Place, String> = HashMap::new();
+    let mut closed: HashSet<Place> = HashSet::new();
     for link in &links {
-        if !open.contains_key(&link.author) {
-            open.insert(link.author.clone(), written.has_any(&link.author)?);
+        if names.contains_key(&link.author) || closed.contains(&link.author) {
+            continue;
+        }
+        if written.has_any(&link.author)? {
+            names.insert(link.author.clone(), written.name(&link.author)?);
+        } else {
+            closed.insert(link.author.clone());
         }
     }
-    links.retain(|link| open.get(&link.author).copied().unwrap_or_default());
+    links.retain(|link| names.contains_key(&link.author));
     let mut by_row: HashMap<i64, Vec<usize>> = HashMap::new();
     for (at, link) in links.iter().enumerate() {
         by_row.entry(link.row).or_default().push(at);
     }
-    Ok(Credits { links, by_row })
+    Ok(Credits { links, by_row, names })
 }
 
 fn name(place: &Place) -> String {
@@ -212,6 +225,11 @@ fn slot<'a>(
         after = Some(at + 1);
     }
     after
+}
+
+pub(super) fn once(writers: &mut Vec<(String, String)>) {
+    let mut seen = HashSet::new();
+    writers.retain(|(id, _)| seen.insert(id.clone()));
 }
 
 fn many(count: usize) -> i64 {
@@ -253,21 +271,24 @@ impl Credits {
         Ok(left.then_some(found))
     }
 
-    pub(super) fn author_of(&self, row: i64, own: &str) -> Option<String> {
-        self.by_row
+    pub(super) fn author_of(&self, row: i64, own: &str) -> Option<(String, String)> {
+        let link = self
+            .by_row
             .get(&row)?
             .iter()
             .filter_map(|at| self.links.get(*at))
             .find(|link| name(&link.own) == own)
-            .map(|link| name(&link.author))
+?;
+        Some((name(&link.author), self.names.get(&link.author)?.clone()))
     }
 
     pub(super) fn show(&self, row: i64, book: &mut Book) {
-        for (id, _) in &mut book.writers {
-            if let Some(author) = self.author_of(row, id) {
-                *id = author;
+        for writer in &mut book.writers {
+            if let Some(author) = self.author_of(row, &writer.0) {
+                *writer = author;
             }
         }
+        once(&mut book.writers);
     }
 
     pub(super) fn moved(&self, row: i64) -> bool {

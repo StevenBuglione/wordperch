@@ -5,7 +5,7 @@ use wordperch_library_api::fitting::{Numbers, Shelf};
 
 const WIDEST_GAP: usize = 50;
 
-pub(super) fn numbers(shelf: &Shelf, series: &str) -> Numbers {
+pub(crate) fn numbers(shelf: &Shelf, series: &str) -> Numbers {
     let mut held = shelf
         .books
         .iter()
@@ -44,6 +44,6 @@ pub(super) fn numbers(shelf: &Shelf, series: &str) -> Numbers {
     }
 }
 
-fn whole(number: f64) -> Option<i64> {
+pub(crate) fn whole(number: f64) -> Option<i64> {
     (number.fract().abs() < f64::EPSILON && number.abs() < 1_000_000.0).then(|| number.saturate())
 }

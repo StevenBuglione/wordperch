@@ -25,6 +25,7 @@ pub mod shelves;
 pub mod showcase;
 pub mod source;
 pub mod suggestions;
+pub mod tidy;
 pub mod works;
 
 #[derive(Debug, Clone, Copy)]

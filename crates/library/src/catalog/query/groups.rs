@@ -125,13 +125,15 @@ pub fn view_ids(this: &View, db: &Connection, query: &Query) -> rusqlite::Result
 
 pub fn view_briefs(this: &View, db: &Connection, books: &[&str]) -> rusqlite::Result<HashMap<String, Brief>> {
     let mut found = HashMap::new();
-    let placements = placements(this, db)?;
+    let Added {
+        placements, credits, ..
+    } = added(this, db)?;
     for chunk in books.chunks(500) {
         let sql = format!(
-            "SELECT b.book_id, b.title, (SELECT w.name FROM catalog_writer w WHERE w.connection_id=b.connection_id
-                 AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1),
-                 b.connection_id, b.upstream_series, b.rowid
-             {JOINED_BY_BOOK} WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}",
+            "SELECT b.book_id, b.title, w.name, b.connection_id, b.upstream_series, b.rowid, w.person_id
+             {JOINED_BY_BOOK} LEFT JOIN catalog_writer w ON w.connection_id=b.connection_id
+                 AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
+             WHERE {} AND b.book_id IN ({}) ORDER BY b.book_id, {PREFERENCE}, w.position",
             view_visible(this),
             marks(chunk.len())
         );
@@ -176,7 +178,10 @@ pub fn view_writers(this: &View, db: &Connection, books: &[&str]) -> rusqlite::R
             let credited = Credited {
                 copy: row.get(1)?,
                 position: row.get(2)?,
-                writer: (credits.author_of(row.get(6)?, &writer).unwrap_or(writer), row.get(5)?),
+                writer: match credits.author_of(row.get(6)?, &writer) {
+                    Some(author) => author,
+                    None => (writer, row.get(5)?),
+                },
             };
             let book = row.get_ref(0)?.as_str()?;
             match found.last_mut() {
@@ -204,7 +209,9 @@ pub fn view_writers(this: &View, db: &Connection, books: &[&str]) -> rusqlite::R
                 writers.retain(|writer| writer.copy == copy);
             }
             writers.sort_by_key(|writer| writer.position);
-            (book, writers.into_iter().map(|writer| writer.writer).collect())
+            let mut writers = writers.into_iter().map(|writer| writer.writer).collect();
+            once(&mut writers);
+            (book, writers)
         })
         .collect())
 }

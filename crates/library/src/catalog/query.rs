@@ -255,7 +255,7 @@ fn preferred(this: &View) -> String {
     )
 }
 
-fn view_parsed(this: &View, id: &str) -> (String, String) {
+pub(crate) fn view_parsed(this: &View, id: &str) -> (String, String) {
     let primary = this
         .sources
         .iter()
