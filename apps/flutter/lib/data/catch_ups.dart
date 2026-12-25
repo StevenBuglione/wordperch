@@ -41,6 +41,14 @@ BookReturn bookReturn(wire.BookCatchUp found) => BookReturn(
   lastRead: _at(found.lastReadAt),
   read: Duration(minutes: found.minutesRead),
   again: found.again,
+  stopped: switch (found.place) {
+    final place? => (
+      href: place.href,
+      offset: place.offset,
+      chapter: place.chapter,
+    ),
+    null => null,
+  },
   answer: switch (found.state) {
     wire.CatchUpState.unasked => CatchUpAnswer.unasked,
     wire.CatchUpState.making => CatchUpAnswer.making,

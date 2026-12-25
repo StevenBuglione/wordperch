@@ -8006,5 +8006,17 @@
   "couchSeriesNamed": {
     "en": "%1$s series",
     "es": "Serie %1$s"
+  },
+  "couchHighlights": {
+    "en": "From Your Highlights",
+    "es": "De tus subrayados"
+  },
+  "couchYourWeek": {
+    "en": "Your Week",
+    "es": "Tu semana"
+  },
+  "couchStoppedRow": {
+    "en": "Where You Stopped",
+    "es": "Donde te quedaste"
   }
 }

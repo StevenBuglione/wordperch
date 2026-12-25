@@ -2097,6 +2097,7 @@ class ReaderStrings {
   String get couchFocusNote => _language == 'es' ? "A qué ritmo llegan las palabras en Focus. Siempre puedes cambiarlo mientras lees." : kDebugMode && _language == 'en-XA' ? "⟦Ĥöŵ ƒåšţ ŵöŕđš çöɱé îñ Ƒöçûš. Ýöû çåñ åļŵåýš çĥåñĝé îţ ŵĥîļé ýöû ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧" : "How fast words come in Focus. You can always change it while you read.";
   String get couchFocusSpeed => _language == 'es' ? "Velocidad de Focus" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöçûš šþééđ ŏñé⟧" : "Focus speed";
   String get couchFontNote => _language == 'es' ? "La letra con la que se muestra un libro." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ļéţţéŕš å ƀööķ îš šéţ îñ. ŏñé ţŵŏ ţ⟧" : "The letters a book is set in.";
+  String get couchHighlights => _language == 'es' ? "De tus subrayados" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ Ýöûŕ Ĥîĝĥļîĝĥţš ŏñé ţŵ⟧" : "From Your Highlights";
   String couchHoursMinutesShort(Object? v1, Object? v2) => _language == 'es' ? "$v1 h $v2 min" : kDebugMode && _language == 'en-XA' ? "⟦$v1ĥ $v2ɱ ŏ⟧" : "${v1}h ${v2}m";
   String couchHoursShort(Object? v1) => _language == 'es' ? "$v1 h" : kDebugMode && _language == 'en-XA' ? "⟦$v1ĥ ŏ⟧" : "${v1}h";
   String get couchIdeaNext => _language == 'es' ? "¿Qué debería leer ahora?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ šĥöûļđ Î ŕéåđ ñéхţ? ŏñé ţŵŏ⟧" : "What should I read next?";
@@ -2130,6 +2131,7 @@ class ReaderStrings {
   String get couchSources => _language == 'es' ? "De dónde sale" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé ţĥîš çöɱéš ƒŕöɱ ŏñé ţŵ⟧" : "Where this comes from";
   String get couchStart => _language == 'es' ? "Empezar" : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţ ŏñ⟧" : "Start";
   String get couchStay => _language == 'es' ? "Quedarse" : kDebugMode && _language == 'en-XA' ? "⟦Šţåý ŏ⟧" : "Stay";
+  String get couchStoppedRow => _language == 'es' ? "Donde te quedaste" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé Ýöû Šţöþþéđ ŏñé ţ⟧" : "Where You Stopped";
   String get couchStreak => _language == 'es' ? "Días seguidos" : kDebugMode && _language == 'en-XA' ? "⟦Đåýš îñ å ŕöŵ ŏñé⟧" : "Days in a row";
   String get couchTalkOnPhone => _language == 'es' ? "Para hablar con tu libro en voz alta, empieza una conversación en vivo en tu teléfono." : kDebugMode && _language == 'en-XA' ? "⟦Ţö ţåļķ ŵîţĥ ýöûŕ ƀööķ öûţ ļöûđ, šţåŕţ å ļîʋé çöñʋéŕšåţîöñ öñ ýöûŕ þĥöñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "To talk with your book out loud, start a live conversation on your phone.";
   String get couchTheme => _language == 'es' ? "Color de la página" : kDebugMode && _language == 'en-XA' ? "⟦Þåĝé çöļöŕ ŏñé⟧" : "Page color";
@@ -2151,6 +2153,7 @@ class ReaderStrings {
   String get couchXrayNobodyHere => _language == 'es' ? "Nadie que conozcas aparece en esta página." : kDebugMode && _language == 'en-XA' ? "⟦Ñöƀöđý ýöû ķñöŵ îš öñ ţĥîš þåĝé. ŏñé ţŵŏ ţĥ⟧" : "Nobody you know is on this page.";
   String get couchXrayPassages => _language == 'es' ? "Pasajes" : kDebugMode && _language == 'en-XA' ? "⟦Þåššåĝéš ŏñ⟧" : "Passages";
   String get couchXraySoFar => _language == 'es' ? "Hasta ahora en el libro" : kDebugMode && _language == 'en-XA' ? "⟦Ṁéţ šö ƒåŕ ŏñé⟧" : "Met so far";
+  String get couchYourWeek => _language == 'es' ? "Tu semana" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ Ŵééķ ŏñé⟧" : "Your Week";
   String get currentPassword => _language == 'es' ? "Contraseña actual" : kDebugMode && _language == 'en-XA' ? "⟦Çûŕŕéñţ þåššŵöŕđ ŏñé ţ⟧" : "Current password";
   String dateDayMonth(Object? v1, Object? v2) => _language == 'es' ? "$v2 $v1" : kDebugMode && _language == 'en-XA' ? "⟦$v1 $v2 ŏ⟧" : "$v1 $v2";
   String dateDayMonthYear(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "$v2 $v1 $v3" : kDebugMode && _language == 'en-XA' ? "⟦$v1 $v2, $v3 ŏ⟧" : "$v1 $v2, $v3";
