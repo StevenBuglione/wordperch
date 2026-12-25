@@ -10,6 +10,7 @@ mod pages;
 mod purpose;
 pub(in crate::api) mod ranges;
 pub(super) mod routes;
+pub(in crate::api) mod sized;
 mod verified;
 
 use std::collections::{HashMap, HashSet};
@@ -96,7 +97,8 @@ pub(in crate::api) struct State {
     converting: Mutex<()>,
     evicting: tokio::sync::Mutex<()>,
     prefetching: Mutex<HashSet<String>>,
-    covering: tokio::sync::Semaphore,
+    pub(in crate::api) covering: tokio::sync::Semaphore,
+    pub(in crate::api) sized: sized::Sized,
     pub(in crate::api) comparing: super::cover_checks::Comparing,
     pub(in crate::api) pages: pages::Caches,
     contents: contents::Kept,
@@ -112,8 +114,10 @@ impl std::fmt::Debug for State {
 impl State {
     pub(in crate::api) fn new(staging: std::path::PathBuf) -> Self {
         let helper = Helper::locate(Limits::default()).ok();
+        let dirs = Dirs::new(staging);
         Self {
-            dirs: Dirs::new(staging),
+            sized: sized::Sized::new(&dirs),
+            dirs,
             helper,
             verified: Mutex::default(),
             checks: Mutex::default(),

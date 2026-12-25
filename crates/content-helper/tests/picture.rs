@@ -2,13 +2,18 @@ use std::io::Cursor;
 
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
 use wordperch_content::helper::{Helper, Limits};
-use wordperch_content::picture::{Drawn, portrait};
+use wordperch_content::picture::{Drawn, Sizes, portrait, sizes};
 
 type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
 
 fn drawn(bytes: &[u8]) -> Outcome<Option<Drawn>> {
     let helper = Helper::new(env!("CARGO_BIN_EXE_wordperch-content-helper"), Limits::default());
     Ok(portrait(&helper, bytes)?)
+}
+
+fn sized(bytes: &[u8]) -> Outcome<Option<Sizes>> {
+    let helper = Helper::new(env!("CARGO_BIN_EXE_wordperch-content-helper"), Limits::default());
+    Ok(sizes(&helper, bytes)?)
 }
 
 fn encoded(picture: &DynamicImage, format: ImageFormat) -> Outcome<Vec<u8>> {
@@ -66,5 +71,24 @@ fn what_is_not_a_usable_picture_is_no_portrait() -> Outcome<()> {
     ] {
         assert_eq!(drawn(&bytes)?, None);
     }
+    Ok(())
+}
+
+#[test]
+fn a_cover_is_made_small_and_medium_and_never_enlarged_or_heavier() -> Outcome<()> {
+    let byte = |n: u32| u8::try_from(n % 251).unwrap_or_default();
+    let large = DynamicImage::ImageRgb8(RgbImage::from_fn(1000, 1500, |x, y| {
+        Rgb([byte(x), byte(y), byte(x * y)])
+    }));
+    let source = encoded(&large, ImageFormat::Png)?;
+    let found = sized(&source)?.ok_or("two sizes")?;
+    assert_eq!((sides(&found.small)?, sides(&found.medium)?), ((240, 360), (540, 810)));
+    assert!(found.small.len() < found.medium.len() && found.medium.len() < source.len());
+    let plain = DynamicImage::ImageRgb8(RgbImage::from_pixel(320, 455, Rgb([40, 80, 120])));
+    let source = encoded(&plain, ImageFormat::Png)?;
+    let found = sized(&source)?.ok_or("two sizes")?;
+    assert_eq!(sides(&found.small)?, (240, 341));
+    assert_eq!(found.medium, source, "a light picture that already fits stays as it is");
+    assert_eq!(sized(b"no picture")?, None);
     Ok(())
 }

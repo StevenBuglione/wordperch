@@ -55,6 +55,7 @@ pub(in crate::api) fn clear<S: Services>(
         .books
         .iter()
         .try_for_each(|book| S::LibraryShowcase::forget(&api.config.assets, book));
+    let sizes = leaving.books.iter().try_for_each(|book| api.prepare.sized.forget(book));
     let dirs = &api.prepare.dirs;
     let files = if leaving.file {
         absent(&dirs.converted(leaving.digest))
@@ -64,6 +65,7 @@ pub(in crate::api) fn clear<S: Services>(
         Ok(())
     };
     covers
+        .and(sizes)
         .and(files)
         .map_err(|_| Error::Internal("what was kept from a removed book could not be deleted"))
 }
