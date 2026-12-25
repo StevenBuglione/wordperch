@@ -6,7 +6,9 @@ use axum::response::Response;
 use rusqlite::Connection;
 use tokio::time::Instant;
 use wordperch_accounts_api::display::Display as _;
-use wordperch_contract::types::{DisplayStateInput, DisplayWaiting, RemoteCommand, RemoteScreen, RemoteScreens};
+use wordperch_contract::types::{
+    DisplayStateInput, DisplayWaiting, RemoteCommand, RemoteHandoff, RemoteScreen, RemoteScreens,
+};
 use wordperch_reading_api::remote::{Now, Remote as _, Report, Request};
 use wordperch_store::Error;
 
@@ -23,6 +25,9 @@ const TV_WAITS: u64 = 15;
 const PHONE_WAITS: u64 = 25;
 const STATE_BYTES: usize = 16_384;
 const LAPSES: i64 = 21;
+const TAKES: [&str; 2] = ["showing", "handoff"];
+const HANDED: [&str; 6] = ["note", "draft", "chat", "list", "source", "problem"];
+const AIMED: [&str; 3] = ["note", "draft", "chat"];
 
 struct Wait {
     after: Option<String>,
@@ -95,19 +100,49 @@ pub(super) async fn commands<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> R
     let reply = DisplayWaiting {
         commands: requests(waiting),
         server: api.live.boot().to_owned(),
+        takes: TAKES.map(str::to_owned).to_vec(),
     };
     Ok(waited(ok(&reply), started.elapsed()))
 }
 
+fn named(id: &str) -> bool {
+    (1..=40).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+fn marked(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+}
+
+fn handed(handoff: &RemoteHandoff) -> bool {
+    let web = |link: &str| {
+        link.len() <= 2_000
+            && link.strip_prefix("https://").is_some_and(|rest| !rest.is_empty())
+            && !link.contains(|c: char| c.is_whitespace() || c.is_control())
+    };
+    named(&handoff.id)
+        && HANDED.contains(&handoff.kind.as_str())
+        && handoff.title.as_ref().is_none_or(|title| title.len() <= 2_000)
+        && handoff.link.is_some() == (handoff.kind == "source")
+        && handoff.link.as_deref().is_none_or(web)
+        && handoff.book_id.as_deref().is_none_or(marked)
+        && handoff.target.as_deref().is_none_or(marked)
+        && (handoff.book_id.is_some() || handoff.kind != "list")
+        && (handoff.target.is_some() || handoff.kind != "draft")
+        && (handoff.target.is_none() || AIMED.contains(&handoff.kind.as_str()))
+}
+
 fn small(state: &DisplayStateInput) -> bool {
     let fits = |text: &Option<String>, most: usize| text.as_deref().is_none_or(|text| text.len() <= most);
-    let field = state.field.as_ref().is_none_or(|field| {
-        (1..=40).contains(&field.id.len())
-            && field.id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-            && field.label.len() <= 400
-            && field.text.len() <= 8_000
-    });
+    let field = state
+        .field
+        .as_ref()
+        .is_none_or(|field| named(&field.id) && field.label.len() <= 400 && field.text.len() <= 8_000);
     field
+        && state.showing.as_deref().is_none_or(marked)
+        && state.handoff.as_ref().is_none_or(handed)
         && fits(&state.title, 2_000)
         && fits(&state.chapter, 2_000)
         && state.can.len() <= 24
@@ -218,6 +253,8 @@ fn screen(now: Now, state: Option<Arc<DisplayStateInput>>) -> RemoteScreen {
         bookmarked: state.and_then(|s| s.bookmarked),
         can: state.map_or_else(Vec::new, |s| s.can.clone()),
         field: state.and_then(|s| s.field.clone()),
+        showing: state.and_then(|s| s.showing.clone()),
+        handoff: state.and_then(|s| s.handoff.clone()),
         passage: now.passage.filter(|_| shown),
         passage_start: now.passage_start.filter(|_| shown).map(i64::from),
         passage_end: now.passage_end.filter(|_| shown).map(i64::from),
@@ -281,6 +318,15 @@ pub(super) fn able<S: Services>(api: &Api<S>, device: &str, reader: &str, action
         .as_ref()
         .is_some_and(|state| state.can.iter().any(|can| can == skill))
     {
+        return Err(Error::Failure("display_cannot"));
+    }
+    let answered = action.strip_prefix("took:").is_some_and(|id| {
+        state
+            .as_ref()
+            .and_then(|state| state.handoff.as_ref())
+            .is_none_or(|h| h.id != id)
+    });
+    if answered {
         return Err(Error::Failure("display_cannot"));
     }
     let open = state

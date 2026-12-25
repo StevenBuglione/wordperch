@@ -100,7 +100,9 @@ pub use books::{
 };
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
-pub use devices::{DisplayDevices, RemoteCommandInput, RemoteField, RemoteNow, RemoteScreen, RemoteScreens};
+pub use devices::{
+    DisplayDevices, RemoteCommandInput, RemoteField, RemoteHandoff, RemoteNow, RemoteScreen, RemoteScreens,
+};
 pub use diagnostics::{
     DevelopmentMode, DeviceActionKind, DeviceReport, DeviceReportApp, DeviceReportKind, DeviceReports,
     DeviceReportsTaken, ProblemCode, ProblemStep, ReaderDiagnostics, ServerDiagnostics, ServerProblem,
@@ -495,6 +497,7 @@ fn register_re_to_sa(registry: &mut crate::wire::Registry) {
     registry.include::<RemoteCommand>();
     registry.include::<RemoteCommandInput>();
     registry.include::<RemoteField>();
+    registry.include::<RemoteHandoff>();
     registry.include::<RemoteNow>();
     registry.include::<RemoteScreen>();
     registry.include::<RemoteScreens>();

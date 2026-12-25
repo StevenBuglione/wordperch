@@ -9472,6 +9472,8 @@ final class DisplayStateInput {
     this.bookmarked,
     this.can,
     this.field,
+    this.showing,
+    this.handoff,
   });
 
   factory DisplayStateInput.fromJson(Json json) => DisplayStateInput(
@@ -9492,6 +9494,8 @@ final class DisplayStateInput {
     bookmarked: switch (json['bookmarked']) { null => null, final v => v as bool },
     can: switch (json['can']) { null => null, final v => [for (final e in v as List) e as String] },
     field: switch (json['field']) { null => null, final v => RemoteField.fromJson(v as Json) },
+    showing: switch (json['showing']) { null => null, final v => v as String },
+    handoff: switch (json['handoff']) { null => null, final v => RemoteHandoff.fromJson(v as Json) },
   );
 
   final String mode;
@@ -9511,6 +9515,8 @@ final class DisplayStateInput {
   final bool? bookmarked;
   final List<String>? can;
   final RemoteField? field;
+  final String? showing;
+  final RemoteHandoff? handoff;
 
   Json toJson() => {
     'mode': mode,
@@ -9530,6 +9536,8 @@ final class DisplayStateInput {
     if (bookmarked != null) 'bookmarked': bookmarked!,
     if (can != null) 'can': can!,
     if (field != null) 'field': field!.toJson(),
+    if (showing != null) 'showing': showing!,
+    if (handoff != null) 'handoff': handoff!.toJson(),
   };
 }
 
@@ -9537,19 +9545,23 @@ final class DisplayWaiting {
   const DisplayWaiting({
     required this.commands,
     required this.server,
+    this.takes,
   });
 
   factory DisplayWaiting.fromJson(Json json) => DisplayWaiting(
     commands: switch (json['commands']) { final v? => [for (final e in v as List) RemoteCommand.fromJson(e as Json)], _ => throw const FormatException('commands') },
     server: switch (json['server']) { final v? => v as String, _ => throw const FormatException('server') },
+    takes: switch (json['takes']) { null => null, final v => [for (final e in v as List) e as String] },
   );
 
   final List<RemoteCommand> commands;
   final String server;
+  final List<String>? takes;
 
   Json toJson() => {
     'commands': [for (final e in commands) e.toJson()],
     'server': server,
+    if (takes != null) 'takes': takes!,
   };
 }
 
@@ -18987,6 +18999,42 @@ final class RemoteField {
   };
 }
 
+final class RemoteHandoff {
+  const RemoteHandoff({
+    required this.id,
+    required this.kind,
+    this.bookId,
+    this.target,
+    this.title,
+    this.link,
+  });
+
+  factory RemoteHandoff.fromJson(Json json) => RemoteHandoff(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+    bookId: switch (json['bookId']) { null => null, final v => v as String },
+    target: switch (json['target']) { null => null, final v => v as String },
+    title: switch (json['title']) { null => null, final v => v as String },
+    link: switch (json['link']) { null => null, final v => v as String },
+  );
+
+  final String id;
+  final String kind;
+  final String? bookId;
+  final String? target;
+  final String? title;
+  final String? link;
+
+  Json toJson() => {
+    'id': id,
+    'kind': kind,
+    if (bookId != null) 'bookId': bookId!,
+    if (target != null) 'target': target!,
+    if (title != null) 'title': title!,
+    if (link != null) 'link': link!,
+  };
+}
+
 final class RemoteNow {
   const RemoteNow({
     required this.deviceId,
@@ -19077,6 +19125,8 @@ final class RemoteScreen {
     this.bookmarked,
     required this.can,
     this.field,
+    this.showing,
+    this.handoff,
     this.passage,
     this.passageStart,
     this.passageEnd,
@@ -19104,6 +19154,8 @@ final class RemoteScreen {
     bookmarked: switch (json['bookmarked']) { null => null, final v => v as bool },
     can: switch (json['can']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('can') },
     field: switch (json['field']) { null => null, final v => RemoteField.fromJson(v as Json) },
+    showing: switch (json['showing']) { null => null, final v => v as String },
+    handoff: switch (json['handoff']) { null => null, final v => RemoteHandoff.fromJson(v as Json) },
     passage: switch (json['passage']) { null => null, final v => v as String },
     passageStart: switch (json['passageStart']) { null => null, final v => (v as num).toInt() },
     passageEnd: switch (json['passageEnd']) { null => null, final v => (v as num).toInt() },
@@ -19130,6 +19182,8 @@ final class RemoteScreen {
   final bool? bookmarked;
   final List<String> can;
   final RemoteField? field;
+  final String? showing;
+  final RemoteHandoff? handoff;
   final String? passage;
   final int? passageStart;
   final int? passageEnd;
@@ -19156,6 +19210,8 @@ final class RemoteScreen {
     if (bookmarked != null) 'bookmarked': bookmarked!,
     'can': can,
     if (field != null) 'field': field!.toJson(),
+    if (showing != null) 'showing': showing!,
+    if (handoff != null) 'handoff': handoff!.toJson(),
     if (passage != null) 'passage': passage!,
     if (passageStart != null) 'passageStart': passageStart!,
     if (passageEnd != null) 'passageEnd': passageEnd!,

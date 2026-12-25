@@ -234,7 +234,7 @@ pub fn command(db: &Connection, principal: &str, device: &str, action: &str, id:
         return Err(Error::Failure("invalid_display_request"));
     }
     device_name(db, principal, device, now)?;
-    let anywhere = open.is_some() || field_of(action).is_some();
+    let anywhere = asked::anywhere(action);
     let reading = if anywhere { "" } else { " AND mode<>'home'" };
     let reported: Option<i64> = db
         .query_row_cached(
