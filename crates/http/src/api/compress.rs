@@ -61,7 +61,7 @@ const fn shown(route: &Library) -> bool {
         ),
         Library::BookPage(route) => matches!(
             route,
-            detail::Route::Shelf(_) | detail::Route::Detail { .. } | detail::Route::NextIssue { .. }
+            detail::Route::Shelf { .. } | detail::Route::Detail { .. } | detail::Route::NextIssue { .. }
         ),
         Library::Book(route) => matches!(route, books::Route::Notes { .. } | books::Route::Bookmarks { .. }),
         Library::Annotation(route) => matches!(

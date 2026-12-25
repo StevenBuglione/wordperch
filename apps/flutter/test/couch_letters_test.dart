@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,10 +50,16 @@ Future<void> _list(
   );
 }
 
-Future<void> _held(WidgetTester tester, Remote key, Duration time) async {
+Future<void> _held(
+  WidgetTester tester,
+  Remote key,
+  Duration time, {
+  Duration busy = Duration.zero,
+}) async {
   const step = Duration(milliseconds: 50);
   for (var gone = Duration.zero; gone < time; gone += step) {
     await tester.pump(step);
+    sleep(busy);
     await tester.sendKeyRepeatEvent(key, platform: 'android');
   }
   await tester.pump();
@@ -120,6 +128,69 @@ void main() {
       await _up(tester, Remote.arrowUp);
       await couch.settle();
       expect(couch.focused, 'Find an author');
+    });
+  });
+
+  testWidgets('a busy machine changes nothing about a hold', (tester) async {
+    await _list(tester, (couch) async {
+      await _down(tester, Remote.arrowDown);
+      await _held(
+        tester,
+        Remote.arrowDown,
+        const Duration(milliseconds: 1100),
+        busy: const Duration(milliseconds: 110),
+      );
+      expect(_letter(tester), 'B');
+      await _up(tester, Remote.arrowDown);
+      await couch.settle();
+      expect(couch.focused, startsWith('B000den'));
+    });
+  });
+
+  testWidgets('no letter is passed before the last one was drawn', (
+    tester,
+  ) async {
+    await _list(tester, (couch) async {
+      await _down(tester, Remote.arrowDown);
+      await _held(tester, Remote.arrowDown, const Duration(milliseconds: 1050));
+      expect(_letter(tester), 'B');
+      Future<void> frozen() async {
+        for (var i = 0; i < 12; i++) {
+          await tester.sendKeyRepeatEvent(
+            Remote.arrowDown,
+            platform: 'android',
+          );
+          await tester.binding.delayed(const Duration(milliseconds: 50));
+        }
+      }
+
+      await frozen();
+      expect(_letter(tester), 'D');
+      await frozen();
+      expect(_letter(tester), 'D');
+      await _held(
+        tester,
+        Remote.arrowDown,
+        LetterRun.each + const Duration(milliseconds: 50),
+      );
+      expect(_letter(tester), 'Z');
+      await _up(tester, Remote.arrowDown);
+    });
+  });
+
+  testWidgets('a hold begun on the entry above goes by letters too', (
+    tester,
+  ) async {
+    await _list(tester, (couch) async {
+      await couch.press(Remote.arrowUp);
+      expect(couch.lit, ['Find an author']);
+      await _down(tester, Remote.arrowDown);
+      await _held(tester, Remote.arrowDown, const Duration(milliseconds: 1150));
+      expect(_letter(tester), 'B');
+      await _up(tester, Remote.arrowDown);
+      await couch.settle();
+      expect(couch.focused, startsWith('B000den'));
+      expect(_letter(tester), isNull);
     });
   });
 

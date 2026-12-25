@@ -136,8 +136,12 @@ class BookTales {
       final found = await _session.catalog.details(book.id);
       return BookTale.whole(book, Details.fromJson(found));
     }
-    if (api.isDisplay) return BookTale.of(book);
-    final found = await api.get(Operation.bookDetail, path: {'id': book.id});
-    return BookTale.light(book, found);
+    try {
+      final found = await api.get(Operation.bookDetail, path: {'id': book.id});
+      return BookTale.light(book, found);
+    } on ApiFailure catch (failure) {
+      if (failure.status != 404) rethrow;
+      return BookTale.of(book);
+    }
   }
 }

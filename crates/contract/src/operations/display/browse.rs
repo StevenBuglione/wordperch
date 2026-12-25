@@ -41,6 +41,41 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/display/books/{id}",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "displayBook",
+            summary: Some("One book, with what it is about. Looking at it prepares and records nothing."),
+            description: None,
+            needs: Needs::Permission(Permission::ReadLibrary),
+            parameters: &[Parameter {
+                name: "id",
+                location: Location::Path,
+                required: Some(true),
+                description: None,
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string", "format": "uuid"}"#),
+            }],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "The book for a paired display",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::ShelfBook>(),
+                    }],
+                ),
+                error("401"),
+                error("404"),
+                error("409"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/display/books",
         parameters: &[],
         operations: &[Operation {
