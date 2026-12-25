@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:uuid/uuid.dart';
 
 import 'api.dart';
@@ -7,9 +9,34 @@ import 'catalog.dart';
 import 'notes.dart';
 import 'pairing.dart';
 
+bool olderServer(ApiFailure e) => e.status == 404 || e.status == 405;
+
+typedef RemoteTyping = ({String id, String label, String text});
+
 class RemoteNow {
   RemoteNow(this.data);
   final Json data;
+  bool can(String skill) => (data['can'] as List?)?.contains(skill) ?? false;
+  bool get follows => (data['can'] as List?)?.isNotEmpty ?? false;
+  int? get section => (data['section'] as num?)?.toInt();
+  int? get percent => (data['percent'] as num?)?.toInt();
+  int? get speed => (data['speed'] as num?)?.toInt();
+  int? get slowest => (data['slowest'] as num?)?.toInt();
+  int? get fastest => (data['fastest'] as num?)?.toInt();
+  String? get href => data['href'] as String?;
+  int? get offset => (data['offset'] as num?)?.toInt();
+  bool get saved => data['saved'] == true;
+  bool get bookmarked => data['bookmarked'] == true;
+  int get updatedAt => (data['updatedAt'] as num?)?.toInt() ?? 0;
+  RemoteTyping? get field => switch (data['field']) {
+    {
+      'id': final String id,
+      'label': final String label,
+      'text': final String text,
+    } =>
+      (id: id, label: label, text: text),
+    _ => null,
+  };
   String get id => data['deviceId'] as String;
   String get name => data['device'] as String;
   String? get mode => data['mode'] as String?;
@@ -43,6 +70,11 @@ class RemoteNow {
     return playing ? text : '$text, paused';
   }
 
+  int? get _number => switch (section) {
+    final at? => at + 1,
+    null => int.tryParse(chapter?.replaceAll(RegExp('[^0-9]'), '') ?? ''),
+  };
+
   Future<Annotation> note(Annotations notes, String body) {
     if (!anchored || body.trim().isEmpty) {
       throw const ApiFailure(400, 'invalid_anchor');
@@ -62,7 +94,7 @@ class RemoteNow {
       'end': start + count,
       'quote': passage!.substring(0, count),
       'body': body.trim(),
-      'chapter': ?int.tryParse(chapter?.replaceAll(RegExp('[^0-9]'), '') ?? ''),
+      'chapter': ?_number,
     });
   }
 }
@@ -80,13 +112,48 @@ class RemoteControl {
   Future<RemoteNow> now(String id) async =>
       RemoteNow(await api.get(Operation.getDevicesIdNow, path: {'id': id}));
 
+  Future<({List<RemoteNow> tvs, String version})> waitForNews({
+    required String? after,
+    required Duration wait,
+    Completer<void>? cancellation,
+  }) async {
+    final reply = await api.call(
+      Operation.getDevicesNow,
+      query: {'after': ?after, 'wait': '${wait.inSeconds}'},
+      cancellation: cancellation,
+      requestTimeout: wait + const Duration(seconds: 10),
+    );
+    final body = reply.object;
+    return (
+      tvs: [
+        for (final tv in body['devices'] as List) RemoteNow((tv as Map).cast()),
+      ],
+      version: body['version'] as String,
+    );
+  }
+
   Future<List<RemoteNow>> live() async {
     if (api.isDisplay) return [];
+    try {
+      final news = await waitForNews(after: null, wait: Duration.zero);
+      return [
+        for (final tv in news.tvs)
+          if (tv.live) tv,
+      ];
+    } on ApiFailure catch (e) {
+      if (!olderServer(e)) rethrow;
+      return [
+        for (final tv in await askedOneByOne())
+          if (tv.live) tv,
+      ];
+    }
+  }
+
+  Future<List<RemoteNow>> askedOneByOne() async {
     final result = <RemoteNow>[];
     for (final device in await Pairing(api).devices()) {
       try {
-        final current = await now(device['id'] as String);
-        if (current.live) result.add(current);
+        result.add(await now(device['id'] as String));
       } on ApiFailure catch (e) {
         if (e.signedOut) rethrow;
       }

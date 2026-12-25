@@ -7450,5 +7450,133 @@
   "tvHoldForMore": {
     "en": "Hold OK for more",
     "es": "Mantén pulsado OK para ver más"
+  },
+  "remoteOnYourTv": {
+    "en": "On your TV",
+    "es": "En tu TV"
+  },
+  "remoteOnNamed": {
+    "en": "On %1$s",
+    "es": "En %1$s"
+  },
+  "remoteTypeOnTv": {
+    "en": "Type on your TV",
+    "es": "Escribe en tu TV"
+  },
+  "remoteOpen": {
+    "en": "Open the remote",
+    "es": "Abrir el mando"
+  },
+  "remoteContinue": {
+    "en": "Continue on this phone",
+    "es": "Continuar en este teléfono"
+  },
+  "remoteChooseTv": {
+    "en": "Choose a TV",
+    "es": "Elegir una TV"
+  },
+  "remoteLargerText": {
+    "en": "Larger text",
+    "es": "Texto más grande"
+  },
+  "remoteSmallerText": {
+    "en": "Smaller text",
+    "es": "Texto más pequeño"
+  },
+  "remoteFaster": {
+    "en": "Faster",
+    "es": "Más rápido"
+  },
+  "remoteSlower": {
+    "en": "Slower",
+    "es": "Más lento"
+  },
+  "remoteWords": {
+    "en": "%1$s words a minute",
+    "es": "%1$s palabras por minuto"
+  },
+  "remoteBackSentence": {
+    "en": "Back a sentence",
+    "es": "Una frase atrás"
+  },
+  "remoteOnSentence": {
+    "en": "On a sentence",
+    "es": "Una frase adelante"
+  },
+  "remoteBackSeconds": {
+    "en": "Back 15 seconds",
+    "es": "15 segundos atrás"
+  },
+  "remoteOnSeconds": {
+    "en": "On 15 seconds",
+    "es": "15 segundos adelante"
+  },
+  "remoteAsleep": {
+    "en": "%1$s can’t be reached. Trying again.",
+    "es": "No se puede conectar con %1$s. Se intentará de nuevo."
+  },
+  "remoteLeft": {
+    "en": "%1$s is no longer connected.",
+    "es": "%1$s ya no está conectada."
+  },
+  "remoteCannot": {
+    "en": "%1$s can’t do that right now.",
+    "es": "%1$s no puede hacer eso ahora."
+  },
+  "remoteHomeTitle": {
+    "en": "On Home",
+    "es": "En Inicio"
+  },
+  "remoteHomeNote": {
+    "en": "Choose a book to read on the TV, or hold any book in your library.",
+    "es": "Elige un libro para leerlo en la TV, o mantén pulsado cualquier libro de tu biblioteca."
+  },
+  "remoteOffTitle": {
+    "en": "Not on right now",
+    "es": "No está encendida"
+  },
+  "remoteOffNote": {
+    "en": "Open WordPerch on the TV, and it shows here.",
+    "es": "Abre WordPerch en la TV y aparecerá aquí."
+  },
+  "remotePercent": {
+    "en": "%1$s% read",
+    "es": "%1$s % leído"
+  },
+  "remoteTypeHere": {
+    "en": "Type here",
+    "es": "Escribe aquí"
+  },
+  "tvTypeOnPhone": {
+    "en": "Type on your phone",
+    "es": "Escribe en tu teléfono"
+  },
+  "remoteScan": {
+    "en": "Scan the code",
+    "es": "Escanear el código"
+  },
+  "remoteScanWrong": {
+    "en": "That isn’t a TV’s code. Open WordPerch on your TV and point at the code there.",
+    "es": "Ese no es el código de una TV. Abre WordPerch en tu TV y apunta al código que aparece allí."
+  },
+  "remoteCodeEnded": {
+    "en": "That code has ended. The TV shows a new one now.",
+    "es": "Ese código ha caducado. La TV muestra ahora uno nuevo."
+  },
+  "remoteConnected": {
+    "en": "Connected. Your TV opens your library.",
+    "es": "Conectada. Tu TV abre tu biblioteca."
+  },
+  "tvPairType": {
+    "en": "Or in WordPerch on your phone, open Settings, Devices, Connect TV and type",
+    "es": "O en WordPerch, en tu teléfono, abre Ajustes, Dispositivos, Conectar televisor y escribe"
+  },
+  "tvPairNew": {
+    "en": "The last code ended. Here is a new one.",
+    "es": "El código anterior caducó. Aquí tienes uno nuevo."
+  },
+  "remoteTvFound": {
+    "en": "Found your TV",
+    "es": "Encontramos tu TV"
   }
 }

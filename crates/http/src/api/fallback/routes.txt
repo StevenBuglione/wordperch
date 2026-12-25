@@ -730,6 +730,9 @@ health
                 (method:POST) *
             recap-scopes
               (method:GET) *
+            catch-up
+              (method:GET) *
+              (method:POST) *
         series
           {id}
             (method:GET) *
@@ -788,6 +791,11 @@ health
         (method:DELETE) *
         now
           (method:PUT) *
+        state
+          (method:PUT) *
+          (method:DELETE) *
+        commands
+          (method:GET) *
         intelligence
           (method:GET) *
         me
@@ -866,6 +874,8 @@ health
         jobs
           (method:GET) *
       devices
+        now
+          (method:GET) *
         {id}
           now
             (method:GET) *

@@ -183,6 +183,14 @@ class ListenController extends ChangeNotifier implements Speaks {
     _go(track.sentences[index.clamp(0, track.sentences.length - 1)].start);
   }
 
+  void step(Duration by) {
+    final total = track.words.length;
+    if (total == 0) return;
+    final words = by.inMilliseconds * wordsAMinute * rate / 60000;
+    final next = track.word(r.offset) + words.round();
+    _go(track.words[next.clamp(0, total - 1)].start);
+  }
+
   void seek(double fraction) => _go(track.target(fraction));
   void _go(int offset) {
     final resume = playing;

@@ -68,6 +68,7 @@ import 'returning/desk.dart';
 import 'returning/over.dart';
 import 'returning/talk.dart';
 import 'themes/air.dart';
+import 'tv_controls.dart';
 import 'tv_page.dart';
 import 'tv_places.dart';
 import 'voice/deeds.dart';
@@ -332,6 +333,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
   ListenController? listener;
   TvPlaces? tvPlaces;
+  TvControls? tvControls;
   bool busy = false, controls = false, showModes = false, carried = false;
   bool listeningIndex = false, arrived = false;
 
@@ -464,16 +466,20 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       r.openAnother = (book) => close(next: book);
       bool active() =>
           mounted && !busy && ModalRoute.of(context)?.isCurrent == true;
-      widget.session.tv?.attach(
-        r,
-        () => active() && (!controls || pageMeetsEdges(context)),
-      );
+      widget.session.tv?.attach(r, active);
       widget.session.openPage(
         this,
         () => (book: widget.book.id, href: r.href, offset: r.offset),
       );
       if (widget.session.api.isDisplay) {
         tvPlaces = TvPlaces(r, active, () => offerFurther(context, r));
+        final tv = tvControls = TvControls(
+          r,
+          words: () => context.words,
+          places: places,
+          voice: listener,
+        );
+        widget.session.showOnTv(tv);
       }
       if (returning == null) {
         WidgetsBinding.instance.addPostFrameCallback(
@@ -701,6 +707,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     final reports = DeviceReports.of(widget.session.api);
     if (reports?.focusing == _focusing) reports?.focusing = null;
     tvPlaces?.dispose();
+    if (tvControls case final tv?) {
+      widget.session.leaveTv(tv);
+      tv.dispose();
+    }
     _chat?.dispose();
     _returned?.dispose();
     widget.session.tv?.detach(reader);
@@ -1254,7 +1264,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           resume: returning,
           minimize: widget.minimize == null ? null : minimize,
           transferred: () => transferred,
-          ready: (now) => setState(() => listener = now),
+          ready: (now) => setState(() {
+            listener = now;
+            tvControls?.voice = now;
+          }),
           tapped: () => controls ? hide() : reveal(),
         ),
       );

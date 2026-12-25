@@ -4997,6 +4997,46 @@
         }
       }
     },
+    "/api/v2/display/books/{id}/catch-up": {
+      "get": {
+        "operationId": "displayCatchUp",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "For the paired TV's reader: where they stopped, their last lines and highlights, and the written catch-up if one that fits is kept. Never asks an AI.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookCatchUp"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "displayAskCatchUp",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CatchUpAsk"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "One or two BookCatchUp lines. The first comes at once. When its state is making, a second one follows with the written catch-up, or with failed.",
+            "content": {"application/x-ndjson": {"schema": {"$ref": "#/components/schemas/BookCatchUp"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/books/{id}/study": {
       "post": {
         "operationId": "displayStudy",
@@ -6147,6 +6187,69 @@
         }
       }
     },
+    "/api/v2/display/state": {
+      "put": {
+        "operationId": "putDisplayState",
+        "description": "What the TV shows now, for the reader's phone. A TV sends it when something changes.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayStateInput"}}}
+        },
+        "responses": {
+          "204": {"description": "Done"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteDisplayState",
+        "description": "The TV app is closing or the screen went off.",
+        "responses": {
+          "204": {"description": "Done"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/commands": {
+      "get": {
+        "operationId": "getDisplayCommands",
+        "description": "What the reader's phone asked this TV to do. The answer waits until there is something.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "The last request this TV carried out. It and the ones before it are not sent again.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "required": false,
+            "description": "Seconds to wait for a request, 0 without it.",
+            "schema": {"type": "integer", "minimum": 0, "maximum": 15}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayWaiting"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/editions/{edition}/chapters": {
       "get": {
         "operationId": "getDisplayCompletedChapters",
@@ -6360,6 +6463,38 @@
           "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/devices/now": {
+      "get": {
+        "operationId": "getDevicesNow",
+        "description": "What every TV of this reader shows. The answer waits until something changes.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "The version this phone knows.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "required": false,
+            "description": "Seconds to wait for a change, 0 without it.",
+            "schema": {"type": "integer", "minimum": 0, "maximum": 25}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RemoteScreens"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -7494,7 +7629,8 @@
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayCatchUp"
       },
       "post": {
         "operationId": "readerAskCatchUp",
@@ -7517,7 +7653,8 @@
           "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
-        }
+        },
+        "x-wordperch-display": "displayAskCatchUp"
       }
     },
     "/api/v2/books/{id}/intelligence/prepare": {
@@ -16359,6 +16496,51 @@
           }
         }
       },
+      "DisplayStateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["mode"],
+        "properties": {
+          "mode": {"type": "string", "description": "home, pages, focus or listen."},
+          "bookId": {"type": ["string", "null"]},
+          "editionId": {"type": ["string", "null"]},
+          "title": {"type": ["string", "null"]},
+          "chapter": {"type": ["string", "null"], "description": "The chapter's name."},
+          "section": {"type": ["integer", "null"], "description": "The section on screen, from 0."},
+          "href": {"type": ["string", "null"]},
+          "offset": {"type": ["integer", "null"]},
+          "percent": {"type": ["integer", "null"]},
+          "playing": {"type": ["boolean", "null"]},
+          "speed": {
+            "type": ["integer", "null"],
+            "description": "Words a minute in Focus, percent of the voice's own speed while listening."
+          },
+          "slowest": {"type": ["integer", "null"]},
+          "fastest": {"type": ["integer", "null"]},
+          "saved": {"type": ["boolean", "null"], "description": "Whether the place on screen is the saved one."},
+          "bookmarked": {"type": ["boolean", "null"], "description": "Whether the place on screen is bookmarked."},
+          "can": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The skills this TV takes requests for, as RemoteCommandInput names them."
+          },
+          "field": {
+            "oneOf": [{"$ref": "#/components/schemas/RemoteField"}, {"type": "null"}],
+            "description": "The text field on screen. Never a password."
+          }
+        }
+      },
+      "DisplayWaiting": {
+        "type": "object",
+        "required": ["commands", "server"],
+        "properties": {
+          "commands": {"type": "array", "items": {"$ref": "#/components/schemas/RemoteCommand"}},
+          "server": {
+            "type": "string",
+            "description": "Changes when the server starts again. The TV then sends its state again."
+          }
+        }
+      },
       "EgressRefusalView": {
         "type": "object",
         "additionalProperties": false,
@@ -20179,8 +20361,21 @@
         "properties": {
           "action": {
             "type": "string",
-            "description": "pause, play, next or previous for a TV that is reading; open:<book id> asks a TV that is on to open that book at the reader's place (409 display_not_on when it is off)."
+            "description": "pause, play, next or previous for a TV that is reading; open:<book id> asks a TV that is on to open that book at the reader's place (409 display_not_on when it is off). A TV that lists the skill in its state also takes open:<book id>:<pages, focus or listen>, back, forward, bookmark:<on or off>, settle (save the place now and pause), speed:<number>, mode:<pages, focus or listen>, chapter:<section, from 0>, place:<offset>:<href>, size:<up or down>, and text:<field id>:<all its text> or submit:<field id> for the text field it shows (409 display_cannot or display_field_closed otherwise). A page turn waits 3 seconds at most, a book 30 and the rest 10."
           }
+        }
+      },
+      "RemoteField": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "text"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Names the field while it is open: letters, digits and hyphens, 40 at most."
+          },
+          "label": {"type": "string"},
+          "text": {"type": "string", "description": "What the field holds now."}
         }
       },
       "RemoteNow": {
@@ -20201,6 +20396,54 @@
           "passageStart": {"type": ["integer", "null"]},
           "passageEnd": {"type": ["integer", "null"]},
           "updatedAt": {"type": ["integer", "null"]}
+        }
+      },
+      "RemoteScreen": {
+        "type": "object",
+        "required": ["deviceId", "device", "live", "can"],
+        "properties": {
+          "deviceId": {"type": "string"},
+          "device": {"type": "string"},
+          "live": {"type": "boolean"},
+          "mode": {"type": ["string", "null"]},
+          "bookId": {"type": ["string", "null"]},
+          "editionId": {"type": ["string", "null"]},
+          "title": {"type": ["string", "null"]},
+          "chapter": {"type": ["string", "null"], "description": "The chapter's name."},
+          "section": {"type": ["integer", "null"], "description": "The section on screen, from 0."},
+          "href": {"type": ["string", "null"]},
+          "offset": {"type": ["integer", "null"]},
+          "percent": {"type": ["integer", "null"]},
+          "playing": {"type": ["boolean", "null"]},
+          "speed": {
+            "type": ["integer", "null"],
+            "description": "Words a minute in Focus, percent of the voice's own speed while listening."
+          },
+          "slowest": {"type": ["integer", "null"]},
+          "fastest": {"type": ["integer", "null"]},
+          "saved": {"type": ["boolean", "null"], "description": "Whether the place on screen is the saved one."},
+          "bookmarked": {"type": ["boolean", "null"], "description": "Whether the place on screen is bookmarked."},
+          "can": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The skills this TV takes requests for. Empty for a TV app from before them."
+          },
+          "field": {
+            "oneOf": [{"$ref": "#/components/schemas/RemoteField"}, {"type": "null"}],
+            "description": "The text field the TV shows, which the phone can type in."
+          },
+          "passage": {"type": ["string", "null"]},
+          "passageStart": {"type": ["integer", "null"]},
+          "passageEnd": {"type": ["integer", "null"]},
+          "updatedAt": {"type": ["integer", "null"]}
+        }
+      },
+      "RemoteScreens": {
+        "type": "object",
+        "required": ["version", "devices"],
+        "properties": {
+          "version": {"type": "string", "description": "Send it back as after to wait for the next change."},
+          "devices": {"type": "array", "items": {"$ref": "#/components/schemas/RemoteScreen"}}
         }
       },
       "RestoreStatus": {
