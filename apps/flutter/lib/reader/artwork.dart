@@ -501,11 +501,13 @@ class BookLight extends StatelessWidget {
     this.playing = false,
     this.detailsScroll,
     this.navigation = false,
+    this.ceiling,
   });
   final LibrarySession session;
   final CatalogBook? book;
   final Widget child;
   final double dim;
+  final double? ceiling;
   final bool immersive, playing, navigation;
   final ScrollController? detailsScroll;
   @override
@@ -581,6 +583,7 @@ class BookLight extends StatelessWidget {
                         detailsScroll: detailsScroll,
                         immediate: immediate,
                         spotlight: spotlight,
+                        ceiling: ceiling,
                         soft: displayOf(context).couch,
                         ground: navigation && mobile
                             ? Tones.of(context).navigationCanvas

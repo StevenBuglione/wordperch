@@ -2,6 +2,9 @@ package com.wordperch.app;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.speech.RecognizerIntent;
 import io.flutter.plugin.common.BinaryMessenger;
 import io.flutter.plugin.common.MethodChannel;
@@ -19,7 +22,8 @@ final class DictationBridge {
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             switch (call.method) {
                 case "available":
-                    result.success(!activity.getPackageManager().queryIntentActivities(intent, 0).isEmpty());
+                    result.success(hears(activity)
+                            && !activity.getPackageManager().queryIntentActivities(intent, 0).isEmpty());
                     return;
                 case "listen":
                     if (pending != null || activity.isFinishing()) {
@@ -39,6 +43,25 @@ final class DictationBridge {
                     result.notImplemented();
             }
         });
+    }
+
+    private static boolean hears(Activity activity) {
+        PackageManager device = activity.getPackageManager();
+        if (!device.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) return true;
+        if (device.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)) return true;
+        AudioManager audio = activity.getSystemService(AudioManager.class);
+        for (AudioDeviceInfo input : audio.getDevices(AudioManager.GET_DEVICES_INPUTS)) {
+            switch (input.getType()) {
+                case AudioDeviceInfo.TYPE_BUILTIN_MIC:
+                case AudioDeviceInfo.TYPE_BLUETOOTH_SCO:
+                case AudioDeviceInfo.TYPE_USB_DEVICE:
+                case AudioDeviceInfo.TYPE_USB_HEADSET:
+                case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+                    return true;
+                default:
+            }
+        }
+        return false;
     }
 
     boolean handle(int request, int result, Intent data) {

@@ -10,7 +10,8 @@ class ListenPassage extends StatelessWidget {
   final ListenController player;
   final bool couch;
   final double? preview;
-  static const _beside = .32, _spokenOnLight = Color(0xff784d00);
+  static const _beside = .32, _besideFar = .64;
+  static const _spokenOnLight = Color(0xff784d00);
 
   @override
   Widget build(BuildContext context) {
@@ -23,20 +24,20 @@ class ListenPassage extends StatelessWidget {
         : player.r.look.enabled('follow')
         ? player.highlight
         : null;
-    final textAlign = couch ? TextAlign.center : TextAlign.start;
+    final beside = couch ? 30.0 : 18.0;
     final range = track.sentences[index];
     final length = range.end - range.start;
     final tones = Tones.of(context);
     final base = type(
       couch
           ? (length > 360
-                ? 36
+                ? 40
                 : length > 190
                 ? 46
-                : 58)
+                : 52)
           : onPhone(context, 22, 24),
       book: true,
-      height: couch ? 1.35 : 1.52,
+      height: couch ? 1.38 : 1.52,
     ).copyWith(color: tones.ink);
     TextSpan line(ReadRange r, bool current) {
       if (!current ||
@@ -47,7 +48,11 @@ class ListenPassage extends StatelessWidget {
           text: track.text.substring(r.start, r.end),
           style: current
               ? base
-              : base.copyWith(color: tones.ink.withValues(alpha: _beside)),
+              : base.copyWith(
+                  color: tones.ink.withValues(
+                    alpha: couch ? _besideFar : _beside,
+                  ),
+                ),
         );
       }
       return TextSpan(
@@ -69,7 +74,7 @@ class ListenPassage extends StatelessWidget {
 
     return Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: couch ? 1440 : 700),
+        constraints: BoxConstraints(maxWidth: couch ? 1240 : 700),
         child: LayoutBuilder(
           builder: (c, box) {
             if (box.maxHeight <= 0) return const SizedBox.shrink();
@@ -77,7 +82,6 @@ class ListenPassage extends StatelessWidget {
             final painter = TextPainter(
               text: span,
               textDirection: TextDirection.ltr,
-              textAlign: textAlign,
               textScaler: MediaQuery.textScalerOf(c),
             )..layout(maxWidth: box.maxWidth);
             final relative = ((word?.start ?? offset) - range.start).clamp(
@@ -88,26 +92,22 @@ class ListenPassage extends StatelessWidget {
               TextPosition(offset: relative),
               Rect.zero,
             );
-            final top = couch && painter.height <= box.maxHeight
-                ? (box.maxHeight - painter.height) / 2
-                : box.maxHeight * (couch ? .5 : .44) -
-                      pos.dy -
-                      painter.preferredLineHeight / 2;
+            final top =
+                box.maxHeight * .44 - pos.dy - painter.preferredLineHeight / 2;
             final bottom = top + painter.height;
             painter.dispose();
             return ClipRect(
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (!couch && index > 0)
+                  if (index > 0)
                     Positioned(
-                      bottom: box.maxHeight - top + 18,
+                      bottom: box.maxHeight - top + beside,
                       left: 0,
                       right: 0,
                       child: ExcludeSemantics(
                         child: Text.rich(
                           line(track.sentences[index - 1], false),
-                          textAlign: textAlign,
                         ),
                       ),
                     ),
@@ -115,17 +115,16 @@ class ListenPassage extends StatelessWidget {
                     top: top,
                     left: 0,
                     right: 0,
-                    child: Text.rich(span, textAlign: textAlign),
+                    child: Text.rich(span),
                   ),
-                  if (!couch && index + 1 < track.sentences.length)
+                  if (index + 1 < track.sentences.length)
                     Positioned(
-                      top: bottom + 18,
+                      top: bottom + beside,
                       left: 0,
                       right: 0,
                       child: ExcludeSemantics(
                         child: Text.rich(
                           line(track.sentences[index + 1], false),
-                          textAlign: textAlign,
                         ),
                       ),
                     ),

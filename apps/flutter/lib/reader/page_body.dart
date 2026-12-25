@@ -98,21 +98,6 @@ class _PageBody extends State<PageBody> {
   final _turner = GlobalKey<BookTurnerState>();
   bool get _turns => _turner.currentState != null;
 
-  void _ended() {
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    unawaited(
-      showDialog<void>(
-        context: context,
-        builder: (c) => Dialog(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 940),
-            child: widget.end,
-          ),
-        ),
-      ),
-    );
-  }
-
   final _flow = GlobalKey<BookScrollState>();
 
   void adopt(int section) {
@@ -191,7 +176,7 @@ class _PageBody extends State<PageBody> {
     final turns =
         room != null &&
         !continuous &&
-        columns == 1 &&
+        (columns == 1 || d.couch) &&
         !widget.still &&
         widget.endOf != null;
     final flows =
@@ -276,11 +261,9 @@ class _PageBody extends State<PageBody> {
                 }
               }
 
-              if (!d.couch) {
-                r.turnPage = (next) {
-                  if (mounted) turn(next);
-                };
-              }
+              r.turnPage = (next) {
+                if (mounted) turn(next);
+              };
               PickedWord? picked(TextSelection? s) {
                 if (widget.lookup == null ||
                     s == null ||
@@ -466,9 +449,7 @@ class _PageBody extends State<PageBody> {
                 );
               }
 
-              final tailContent = d.couch
-                  ? const SizedBox(height: 200)
-                  : KeyedSubtree(key: _tail, child: widget.end);
+              final tailContent = KeyedSubtree(key: _tail, child: widget.end);
               final surface = flows
                   ? BookScroll(
                       r,
@@ -492,8 +473,6 @@ class _PageBody extends State<PageBody> {
                       room: room,
                       selection: question,
                       showContext: linked,
-                      remote: d.couch ? (fn) => r.turnPage = fn : null,
-                      endReached: d.couch ? _ended : null,
                     )
                   : spread();
               Widget pageSurface = continuous
@@ -518,85 +497,84 @@ class _PageBody extends State<PageBody> {
                   ),
                 );
               }
-              if (!d.couch) {
-                if (turns) {
-                  pageSurface = BookTurner(
-                    r,
-                    current,
-                    key: _turner,
-                    writing: writing,
-                    endOf: widget.endOf!,
-                    margins: EdgeInsets.fromLTRB(side, above, side, below),
-                    enabled: selection?.isCollapsed != false,
-                    started: () {
-                      widget.turned?.call();
-                      if (selection != null) letGo();
-                    },
-                  );
-                } else if (!continuous) {
-                  pageSurface = Padding(
-                    padding: EdgeInsets.fromLTRB(side, above, side, below),
-                    child: PageFade(
-                      key: ValueKey((r.href, current)),
-                      start: page.start,
-                      child: pageSurface,
-                    ),
-                  );
-                }
-                final canSwipe =
-                    !continuous && !turns && selection?.isCollapsed != false;
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Listener(
-                      onPointerDown: (e) {
-                        tapX = e.position.dx / d.w;
-                        touchStart = touchEnd = e.localPosition.dy;
-                        _pendingTap?.cancel();
-                        _dismissing = selection?.isCollapsed == false;
-                      },
-                      onPointerMove: (e) => touchEnd = e.localPosition.dy,
-                      child: GestureDetector(
-                        excludeFromSemantics: true,
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => tap(continuous, turn),
-                        child: pageSurface,
-                      ),
-                    ),
-                    if (canSwipe)
-                      PageSwipe(
-                        key: ValueKey(visible),
-                        width: b.maxWidth,
-                        turn: turn,
-                      ),
-                    if (selected != null &&
-                        !selected.isCollapsed &&
-                        (tools.isNotEmpty || !pageMeetsEdges(context)))
-                      PickedTools(
-                        tools: tools,
-                        ink: ink,
-                        paper: PageTone.of(
-                          context,
-                          r,
-                        ).palette(context).background,
-                        margins: EdgeInsets.fromLTRB(side, above, side, below),
-                        placed: d.mobile && !d.short
-                            ? passageAlignment(
-                                touchStart - above,
-                                touchEnd - above,
-                                height,
-                              )
-                            : Alignment.bottomCenter,
-                        close: letGo,
-                        note: annotate,
-                        lookUp: pickedWord == null
-                            ? null
-                            : () => widget.lookup!(pickedWord),
-                      ),
-                  ],
+              if (turns) {
+                pageSurface = BookTurner(
+                  r,
+                  current,
+                  key: _turner,
+                  columns: columns,
+                  gutter: gutter,
+                  writing: writing,
+                  endOf: widget.endOf!,
+                  margins: EdgeInsets.fromLTRB(side, above, side, below),
+                  enabled: selection?.isCollapsed != false,
+                  started: () {
+                    widget.turned?.call();
+                    if (selection != null) letGo();
+                  },
+                );
+              } else if (!continuous) {
+                pageSurface = Padding(
+                  padding: EdgeInsets.fromLTRB(side, above, side, below),
+                  child: PageFade(
+                    key: ValueKey((r.href, current)),
+                    start: page.start,
+                    child: pageSurface,
+                  ),
                 );
               }
-              return pageSurface;
+              final canSwipe =
+                  !continuous && !turns && selection?.isCollapsed != false;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Listener(
+                    onPointerDown: (e) {
+                      tapX = e.position.dx / d.w;
+                      touchStart = touchEnd = e.localPosition.dy;
+                      _pendingTap?.cancel();
+                      _dismissing = selection?.isCollapsed == false;
+                    },
+                    onPointerMove: (e) => touchEnd = e.localPosition.dy,
+                    child: GestureDetector(
+                      excludeFromSemantics: true,
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => tap(continuous, turn),
+                      child: pageSurface,
+                    ),
+                  ),
+                  if (canSwipe)
+                    PageSwipe(
+                      key: ValueKey(visible),
+                      width: b.maxWidth,
+                      turn: turn,
+                    ),
+                  if (selected != null &&
+                      !selected.isCollapsed &&
+                      (tools.isNotEmpty || !pageMeetsEdges(context)))
+                    PickedTools(
+                      tools: tools,
+                      ink: ink,
+                      paper: PageTone.of(
+                        context,
+                        r,
+                      ).palette(context).background,
+                      margins: EdgeInsets.fromLTRB(side, above, side, below),
+                      placed: d.mobile && !d.short
+                          ? passageAlignment(
+                              touchStart - above,
+                              touchEnd - above,
+                              height,
+                            )
+                          : Alignment.bottomCenter,
+                      close: letGo,
+                      note: annotate,
+                      lookUp: pickedWord == null
+                          ? null
+                          : () => widget.lookup!(pickedWord),
+                    ),
+                ],
+              );
             },
           ),
         ),

@@ -19,6 +19,7 @@ import '../kit.dart';
 import '../ui/couch/resume_key.dart';
 import 'activity_page.dart';
 import 'ask.dart';
+import 'awake.dart';
 import 'book_route.dart';
 import 'chat/ask_workspace.dart';
 import 'chats/rooms.dart';
@@ -76,7 +77,7 @@ import 'shelf_player.dart';
 import 'shelves.dart';
 import 'step_aside.dart';
 import 'tablet_sidebar.dart';
-import 'tv_controls.dart';
+import 'tv/dock.dart';
 import 'tv_link.dart';
 import 'tv_type_hint.dart';
 import 'workspace_control.dart';
@@ -603,6 +604,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         try {
           final current = await widget.access.restore();
           if (mounted && current?.id != widget.reader.id) widget.exit();
+          await session.waiting?.send();
         } on Object catch (_) {}
       });
     }
@@ -629,6 +631,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _hub?.desk.writing.removeListener(wrote);
     _hub?.dispose();
     calling.dispose();
+    _tvDock?.dispose();
     listening.dispose();
     typeHint?.dispose();
     session.dispose();
@@ -971,17 +974,20 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     await reading.openAnother?.call(book);
   }
 
+  TvDock? _tvDock;
+
   void controlDocked(ListenController player) {
-    final docked = TvControls(
-      player.r,
-      words: () => context.words,
-      voice: player,
+    final docked = _tvDock = TvDock(
+      session,
+      player,
+      () => context.words,
+      AwakeScope.of(context),
     );
-    session.showOnTv(docked);
     void left() {
       if (listening.item?.player == player) return;
       listening.removeListener(left);
-      session.leaveTv(docked);
+      if (_tvDock != docked) return;
+      _tvDock = null;
       docked.dispose();
     }
 

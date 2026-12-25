@@ -7578,5 +7578,57 @@
   "remoteTvFound": {
     "en": "Found your TV",
     "es": "Encontramos tu TV"
+  },
+  "tvListenStartsIn": {
+    "en": "Next in %1$d seconds",
+    "es": "Sigue en %1$d segundos"
+  },
+  "tvReaderBookmarksHint": {
+    "en": "Choose the bookmark in the controls to keep a page.",
+    "es": "Elige el marcador en los controles para guardar una página."
+  },
+  "tvReaderHighlightsHint": {
+    "en": "What you highlight on your phone shows here.",
+    "es": "Lo que resaltes en el teléfono aparece aquí."
+  },
+  "tvPlaceTwo": {
+    "en": "Two places in this book",
+    "es": "Dos lugares en este libro"
+  },
+  "tvPlaceTwoNamed": {
+    "en": "%1$s is at “%2$s”. This TV is at “%3$s”.",
+    "es": "%1$s está en «%2$s». Esta tele está en «%3$s»."
+  },
+  "tvPlaceTwoBody": {
+    "en": "Another device is at “%1$s”. This TV is at “%2$s”.",
+    "es": "Otro dispositivo está en «%1$s». Esta tele está en «%2$s»."
+  },
+  "tvPlaceStay": {
+    "en": "Stay here",
+    "es": "Quedarse aquí"
+  },
+  "tvPlaceFollowed": {
+    "en": "Continuing from another device · %1$s",
+    "es": "Seguimos desde otro dispositivo · %1$s"
+  },
+  "tvPlaceFollowedNamed": {
+    "en": "Continuing from %2$s · %1$s",
+    "es": "Seguimos desde %2$s · %1$s"
+  },
+  "tvPlaceOnNamed": {
+    "en": "%1$s is further on in this chapter.",
+    "es": "%1$s va más adelante en este capítulo."
+  },
+  "tvPlaceBackNamed": {
+    "en": "%1$s is further back in this chapter.",
+    "es": "%1$s va más atrás en este capítulo."
+  },
+  "tvPlaceOn": {
+    "en": "Another device is further on in this chapter.",
+    "es": "Otro dispositivo va más adelante en este capítulo."
+  },
+  "tvPlaceBack": {
+    "en": "Another device is further back in this chapter.",
+    "es": "Otro dispositivo va más atrás en este capítulo."
   }
 }
