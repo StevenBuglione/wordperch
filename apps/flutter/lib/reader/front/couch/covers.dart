@@ -111,8 +111,10 @@ class BookLane extends StatelessWidget {
     this.first = false,
     this.start = 0,
     this.memory,
+    this.room = CouchBand.roomAbove,
     super.key,
   });
+  final double room;
   final LibrarySession session;
   final String title;
   final String? why;
@@ -128,6 +130,7 @@ class BookLane extends StatelessWidget {
   Widget build(BuildContext context) {
     final cover = CouchSize.cover;
     return CouchBand(
+      room: room,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -183,14 +186,13 @@ String? posterLine(
   CatalogBook book,
   CoverWords says,
 ) => switch (says) {
-  CoverWords.place => placeStanding(context, book) ?? book.author,
-  CoverWords.time => readingLength(context, book) ?? book.author,
+  CoverWords.place => placeStanding(context, book),
+  CoverWords.time => readingLength(context, book),
   CoverWords.author when book.percent > 0 && !book.estimate => placeStanding(
     context,
     book,
   ),
-  CoverWords.author =>
-    BookTales.of(session).now(book).aloud(context.words) ?? book.author,
+  CoverWords.author => BookTales.of(session).now(book).aloud(context.words),
 };
 
 class AllCell extends StatelessWidget {
