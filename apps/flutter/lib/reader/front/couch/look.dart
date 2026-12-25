@@ -11,15 +11,15 @@ import 'lit.dart';
 abstract final class CouchSize {
   static const hero = 72.0;
   static const page = 64.0;
-  static const heading = 37.0;
+  static const heading = 31.0;
   static const name = 31.0;
   static const body = 29.0;
   static const title = 26.0;
   static const note = 24.0;
-  static const edge = 96.0;
+  static const edge = 80.0;
   static const between = 62.0;
-  static const cover = Size(220, 330);
-  static const space = 44.0;
+  static const cover = Size(260, 390);
+  static const space = 40.0;
 
   static double lines(BuildContext context, double size, int count) =>
       MediaQuery.textScalerOf(context).scale(size) * 1.26 * count;
@@ -42,22 +42,36 @@ class CouchHeading extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: text(
-            title,
-            CouchSize.heading,
-            weight: FontWeight.w700,
-            tracking: -.8,
-            height: 1.15,
-            lines: 1,
-          ),
-        ),
+        Semantics(header: true, child: _line(context)),
         if (why case final line?)
           text(line, CouchSize.note, color: quiet(context), lines: 1),
       ],
     ),
   );
+
+  Widget _line(BuildContext context) {
+    final ink = Tones.of(context).ink;
+    Widget said(bool lit) => TweenAnimationBuilder<double>(
+      tween: Tween(end: lit ? 1 : .62),
+      duration: motion(context, 180),
+      builder: (_, strength, _) => text(
+        title,
+        CouchSize.heading,
+        weight: FontWeight.w700,
+        tracking: -.4,
+        height: 1.2,
+        color: ink.withValues(alpha: strength),
+        lines: 1,
+      ),
+    );
+    final lit = CouchBand.of(context)?.lit;
+    return lit == null
+        ? said(true)
+        : ValueListenableBuilder(
+            valueListenable: lit,
+            builder: (_, on, _) => said(on),
+          );
+  }
 }
 
 class CouchScroll extends StatelessWidget {

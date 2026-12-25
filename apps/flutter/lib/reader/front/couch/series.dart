@@ -17,11 +17,10 @@ import '../fact_strip.dart';
 import '../reading_length.dart';
 import '../seated_cover.dart';
 import '../series_order.dart';
-import 'covers.dart';
 import 'group_head.dart';
 import 'hold_menu.dart';
-import 'lit.dart';
 import 'look.dart';
+import 'poster.dart';
 
 class CouchSeries extends StatelessWidget {
   const CouchSeries(this.session, this.series, this.open, {super.key});
@@ -175,7 +174,6 @@ class VolumeLane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = CouchSize.cover;
-    final numbered = volumes.any((volume) => volume.spoken != null);
     return Padding(
       padding: const EdgeInsets.only(bottom: CouchSize.between),
       child: CouchBand(
@@ -188,12 +186,7 @@ class VolumeLane extends StatelessWidget {
               count: volumes.length,
               start: start < 0 ? 0 : start,
               width: size.width,
-              height: CoverCell.extent(
-                context,
-                size.height,
-                over: numbered,
-                shares: true,
-              ),
+              height: size.height,
               name: (i) => _said(context, volumes[i]),
               open: (i) {
                 if (volumes[i].book case final book?) open(book);
@@ -218,29 +211,13 @@ class VolumeLane extends StatelessWidget {
       null => null,
     };
     return switch (volume.book) {
-      final book? => LightsPage(
+      final book? => Poster(
         session,
         CoverRef.of(book),
-        CoverCell(
-          cover: SeatedCover(
-            session,
-            CoverRef.of(book),
-            size.height,
-            seat: size,
-          ),
-          height: size.height,
-          title: book.title,
-          over: over,
-          note: stepStanding(context, book),
-          share: book.status == 'reading' ? book.share : null,
-        ),
+        size.width,
+        says: [?over, ?stepStanding(context, book)].join(' \u00b7 '),
       ),
-      null => CoverCell(
-        cover: _Missing(volume.spoken ?? '', size),
-        height: size.height,
-        title: words.libraryNotOnShelf,
-        over: over,
-      ),
+      null => _Missing(volume.spoken ?? '', size),
     };
   }
 }

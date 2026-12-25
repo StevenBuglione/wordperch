@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/personalization.dart';
+import '../../../kit.dart';
 import '../../../ui/couch/frame.dart';
+import '../../../ui/couch/standing.dart';
 import '../../destinations.dart';
+import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../primary_bar.dart';
 import 'lit.dart';
 
 typedef CouchDoor = ({Destination item, Widget page});
@@ -19,7 +23,10 @@ class CouchShell extends StatelessWidget {
     required this.select,
     required this.find,
     required this.step,
-    required this.account,
+    required this.name,
+    required this.profile,
+    required this.settings,
+    this.activity,
     this.player,
     super.key,
   });
@@ -31,23 +38,17 @@ class CouchShell extends StatelessWidget {
   final ValueChanged<Destination> select;
   final VoidCallback find;
   final bool Function() step;
-  final Widget account;
-  final Widget? player;
+  final String name;
+  final VoidCallback profile, settings;
+  final Widget? activity, player;
 
-  static List<Destination> tabs(
-    Personalization prefs, {
-    required bool chats,
-    required Destination selected,
-  }) => [
-    for (final item in Destination.visible(prefs, phone: true, chats: chats))
-      if (_floating.contains(item) || item == selected) item,
-  ];
-
-  static const _floating = {Destination.home, Destination.library};
+  static List<Destination> tabs(Personalization prefs, {required bool chats}) =>
+      Destination.visible(prefs, phone: true, chats: chats);
 
   @override
   Widget build(BuildContext context) {
     final words = context.words;
+    final device = StyleScope.of(context)?.settings;
     final at = doors.indexWhere((door) => door.item == selected);
     return CouchFrame(
       tabs: [
@@ -55,9 +56,9 @@ class CouchShell extends StatelessWidget {
           (
             id: item,
             title: item.title(words),
-            icon: null,
+            icon: item.icon,
             page: page,
-            floats: _floating.contains(item),
+            floats: item != Destination.ask && item != Destination.notebook,
           ),
         (
           id: 'search',
@@ -75,13 +76,21 @@ class CouchShell extends StatelessWidget {
       choose: (index) =>
           index == doors.length ? find() : select(doors[index].item),
       step: step,
-      account: account,
-      light: (atTop) => _HomeSky(
-        session,
-        veil: selected == Destination.home || selected == Destination.library
-            ? 0
-            : .3,
-      ),
+      order: [doors.length, for (var i = 0; i < doors.length; i++) i],
+      more: [
+        (
+          title: words.settingsTitle,
+          icon: Icons.settings_outlined,
+          run: settings,
+        ),
+      ],
+      reader: _Reader(name, profile),
+      extra: activity,
+      hint: device?.menuLearned == false ? words.couchBackForMenu : null,
+      learned: device?.learnMenu,
+      light: (tab, atTop) => tab == Destination.home
+          ? _HomeSky(session, veil: atTop ? 0 : 1)
+          : null,
       dock: player,
     );
   }
@@ -99,5 +108,37 @@ class _HomeSky extends StatelessWidget {
       future: session.home,
       builder: (_, found) => BookSky(session, found.data?.featured, veil: veil),
     ),
+  );
+}
+
+class _Reader extends StatelessWidget {
+  const _Reader(this.name, this.open);
+  final String name;
+  final VoidCallback open;
+
+  @override
+  Widget build(BuildContext context) => Press(
+    [name, context.words.settingsAccount].join(', '),
+    open,
+    Builder(
+      builder: (context) => Row(
+        spacing: 14,
+        children: [
+          AccountPortrait(name, 50),
+          Expanded(
+            child: text(
+              name,
+              27,
+              weight: Standing.of(context) ? FontWeight.w600 : FontWeight.w500,
+              tracking: -.3,
+              lines: 1,
+            ),
+          ),
+        ],
+      ),
+    ),
+    radius: 33,
+    grow: false,
+    beyond: const EdgeInsets.all(8),
   );
 }
