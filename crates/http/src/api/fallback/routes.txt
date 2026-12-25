@@ -909,6 +909,8 @@ health
             (method:GET) *
             {id}
               (method:GET) *
+              books
+                (method:POST) *
           books
             {id}
               marks
