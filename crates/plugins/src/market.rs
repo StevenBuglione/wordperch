@@ -190,7 +190,11 @@ impl Market {
         let left = self.host.info(id).map_err(failure)?;
         let info = self.host.go_back(id).await.map_err(failure)?;
         if let Some((version, sha256)) = left.and_then(|left| Some((left.version, left.sha256?))) {
-            let key = format!("{version}@{}", &sha256[..12]);
+            let key = if self.shelf.package(id).is_ok_and(|shelved| shelved.sha256 == sha256) {
+                format!("{version}@{}", &sha256[..12])
+            } else {
+                version
+            };
             self.choose(PluginUpdateKind::Plugin, id, &key, Some(Choice::Rejected))?;
         }
         Ok(info)

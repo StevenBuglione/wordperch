@@ -82,6 +82,8 @@ impl Registries {
             let reviewed = self.wordperch.contains_key(&opened.signed_by);
             for entry in opened.catalog.plugins {
                 let context = Context {
+                    official: reviewed,
+                    shipped: installed.contains_key(&entry.id) && host.shipped(&entry.id),
                     installed: installed.get(&entry.id),
                     origin: origins.get(&entry.id),
                     registry: &registry.id,

@@ -77,7 +77,8 @@ async fn what_the_standard_tools_publish_installs_and_updates() {
     assert_eq!(code(older), "plugin_downgrade");
 
     let shelf = add("example/shelf", "WORDPERCH_LIVE_KEY");
-    let packages = registries.listing(&shelf, &lab.host).await.unwrap().plugins;
+    let official = registries.clone().trusting_for_tests(trust("WORDPERCH_LIVE_KEY"));
+    let packages = official.listing(&shelf, &lab.host).await.unwrap().plugins;
     assert_eq!(packages.len(), 11);
     for item in packages {
         assert_eq!(item.action, "install", "{}: {:?}", item.id, item.problem);
@@ -86,7 +87,7 @@ async fn what_the_standard_tools_publish_installs_and_updates() {
             version: item.version,
             permissions: item.permissions,
         };
-        let info = registries.install(&shelf, &wanted, &lab.host).await.unwrap();
+        let info = official.install(&shelf, &wanted, &lab.host).await.unwrap();
         assert_eq!(info.id, item.id);
     }
 
@@ -159,4 +160,83 @@ async fn a_channel_cannot_replace_the_release_its_verifier_tested() {
     assert!(registries.verify_channel(&request, &keys).await.is_err());
     keys.verifiers = keys.curators;
     assert!(registries.verify_channel(&request, &keys).await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "requires the local signed Wikipedia pilot"]
+async fn only_the_original_publisher_can_update_a_bundled_id_and_the_reader_can_return_to_the_shelf() {
+    use wordperch_contract::types::{MarketplaceGet, MarketplaceState, PluginChangeHow};
+    use wordperch_plugins::market::Market;
+    use wordperch_plugins::shelf::Shelf;
+
+    let lab = Lab::new(|_| {});
+    let registries = Registries::new(Arc::clone(&lab.store))
+        .unwrap()
+        .allowing_loopback_http_for_tests();
+    let source = registries
+        .add(&RegistryInput {
+            access: None,
+            label: "Independent pilot".into(),
+            url: format!("{}/example/pilot", setting("WORDPERCH_LIVE_REGISTRY")),
+            public_keys: vec![setting("WORDPERCH_LIVE_KEY")],
+        })
+        .unwrap();
+    let refused = registries
+        .listing(&source.id, &lab.host)
+        .await
+        .unwrap()
+        .plugins
+        .remove(0);
+    assert_eq!(refused.action, "unavailable");
+    let request = InstallRequest {
+        plugin: refused.id.clone(),
+        version: refused.version.clone(),
+        permissions: refused.permissions.clone(),
+    };
+    assert_eq!(
+        code(registries.install(&source.id, &request, &lab.host).await),
+        "plugin_id_reserved"
+    );
+    let registries = registries.trusting_for_tests(trust("WORDPERCH_LIVE_KEY"));
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/shelf");
+    let shelf = Shelf::new(Some(path), &[]);
+    let original = shelf.package("wikipedia").unwrap();
+    let market = Market::with_shelf(Arc::clone(&lab.store), lab.host.clone(), registries, shelf);
+    let mut wanted = MarketplaceGet {
+        version: original.manifest.version.clone(),
+        permissions: original.manifest.permissions.clone(),
+        allow: true,
+        registry: None,
+        terms: None,
+    };
+    let first = market.get("wikipedia", &wanted, PluginChangeHow::Owner).await.unwrap();
+    wordperch_plugins::state::put(&lab.store, "wikipedia", "test", "keep").unwrap();
+    let mut offers = market
+        .offers()
+        .await
+        .unwrap()
+        .offers
+        .into_iter()
+        .map(|offer| offer.item)
+        .filter(|item| item.id == "wikipedia");
+    let offer = offers.next().unwrap();
+    assert!(offers.next().is_none());
+    assert_eq!(offer.state, MarketplaceState::Update);
+    assert_eq!(offer.registry.as_deref(), Some(source.id.as_str()));
+    assert_eq!(offer.asks.len(), 0);
+    wanted.version = offer.version.clone();
+    wanted.registry = offer.registry;
+    let next = market.get("wikipedia", &wanted, PluginChangeHow::Owner).await.unwrap();
+    assert_eq!(next.id, first.id);
+    assert_eq!(next.version, offer.version);
+    assert_eq!(next.granted, first.granted);
+    let restored = market.go_back("wikipedia").await.unwrap();
+    assert_eq!(restored.sha256, first.sha256);
+    assert_eq!(restored.granted, first.granted);
+    assert_eq!(restored.status, first.status);
+    assert_eq!(restored.version, first.version);
+    let state = wordperch_plugins::state::get(&lab.store, "wikipedia", "test").unwrap();
+    assert_eq!(state.as_deref(), Some("keep"));
+    let retry = market.get("wikipedia", &wanted, PluginChangeHow::Automatic).await;
+    assert_eq!(code(retry), "update_rejected");
 }

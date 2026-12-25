@@ -248,3 +248,11 @@ wordperch-plugin shelf restore snapshot "$approved_lock_sha256" restored
 ```
 
 The first command returns the SHA-256 of the lock. Review and pin it separately in the consumer. The restore must use that approved value. A checksum supplied by an untrusted mirror cannot confer publisher trust. Both operations require a fresh destination. Restore verifies the lock, all object hashes, package contracts, plugin identifiers and catalog membership before exposing the directory. A partial download or a changed object leaves the previous shelf alone. These commands never connect to a registry, run a vendor program, approve new permissions or touch reader data.
+
+## Rehearse the Wikipedia cutover
+
+The independent collection builds Wikipedia with the pinned SDK. Set `WORDPERCH_TEST_WIKIPEDIA` to the absolute path of the independent `wikipedia.wasm` when running `tests/integration/plugin_registry.py`. The script compares the complete component with the reviewed shelf, creates an isolated patch candidate and exercises the standard OCI tools on loopback. Test keys exist only for the rehearsal.
+
+Bundled IDs remain reserved even before a plugin has been installed. A registry's own trusted key alone cannot take over a bundled ID. A curated update needs a recognized catalog signature and a separately checked package signature. The marketplace selects a newer reviewed component with the same ID, shows one entry and checks permissions again at install time. Programs with native dependencies use a separate qualification path. The existing registry binding of an installed plugin still limits which source may update it.
+
+The rehearsal checks the untrusted-publisher refusal, a cold install, a reviewed update, retained plugin storage and permissions, return to the previous component and refusal to apply the rejected version automatically. Do not add disposable publishers to the production trust store.
