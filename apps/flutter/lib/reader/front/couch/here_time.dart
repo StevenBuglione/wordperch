@@ -49,17 +49,20 @@ class HereLine extends StatelessWidget {
     this.bar = const Size(44, 6),
     this.gap = 8,
     this.weight = FontWeight.w600,
+    this.timeless,
     super.key,
   });
   final HereTime? here;
   final double size, gap;
   final Size bar;
   final FontWeight weight;
+  final String? timeless;
 
   @override
   Widget build(BuildContext context) {
     final ink = Tones.of(context).ink;
     final now = here;
+    final says = now == null ? context.words.couchStart : now.time ?? timeless;
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: gap,
@@ -80,15 +83,9 @@ class HereLine extends StatelessWidget {
               ),
             ),
           ),
-        if (now == null || now.time != null)
+        if (says != null)
           Flexible(
-            child: text(
-              now?.time ?? context.words.couchStart,
-              size,
-              weight: weight,
-              tracking: -.2,
-              lines: 1,
-            ),
+            child: text(says, size, weight: weight, tracking: -.2, lines: 1),
           ),
       ],
     );
