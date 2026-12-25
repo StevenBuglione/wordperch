@@ -7922,5 +7922,17 @@
   "couchContinueReading": {
     "en": "Continue Reading",
     "es": "Seguir leyendo"
+  },
+  "couchSeriesRow": {
+    "en": "The %1$s Series",
+    "es": "Serie %1$s"
+  },
+  "couchMoreBooks": {
+    "en": "More Books",
+    "es": "Más libros"
+  },
+  "couchMore": {
+    "en": "MORE",
+    "es": "MÁS"
   }
 }
