@@ -156,7 +156,9 @@ class CouchMenu extends StatelessWidget {
     child: CouchGlass(
       radius: 44,
       child: SizedBox(
-        width: width,
+        width:
+            width *
+            (MediaQuery.textScalerOf(context).scale(27) / 27).clamp(1, 2),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 26, 20, 22),
           child: Column(
@@ -287,19 +289,16 @@ class MenuDoor extends StatelessWidget {
     ignoring: !open,
     child: ExcludeSemantics(
       excluding: !open,
-      child: TickerMode(
-        enabled: open,
-        child: AnimatedOpacity(
-          opacity: open ? 1 : 0,
-          duration: motion(context, open ? 200 : 150),
-          curve: Curves.easeOut,
-          child: AnimatedScale(
-            scale: open ? 1 : .94,
-            alignment: Alignment.topLeft,
-            duration: motion(context, 260),
-            curve: Curves.easeOutCubic,
-            child: child,
-          ),
+      child: AnimatedOpacity(
+        opacity: open ? 1 : 0,
+        duration: motion(context, open ? 200 : 150),
+        curve: Curves.easeOut,
+        child: AnimatedScale(
+          scale: open ? 1 : .94,
+          alignment: Alignment.topLeft,
+          duration: motion(context, 260),
+          curve: Curves.easeOutCubic,
+          child: TickerMode(enabled: open, child: child),
         ),
       ),
     ),

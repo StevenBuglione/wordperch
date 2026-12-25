@@ -31,10 +31,11 @@ class CouchKeypad extends StatefulWidget {
 }
 
 class CouchKeypadState extends State<CouchKeypad> {
-  static const _pace = 90, _erasing = 70;
+  static const _pace = 90;
   final _node = FocusNode(debugLabel: 'Keypad');
   final _steps = Stopwatch()..start();
   bool _digits = false;
+  int _held = 0;
   late var _plan = KeypadPlan(digits: _digits, extra: widget.extra);
   late KeypadCap _at = _plan.first;
   late double _line = _at.column;
@@ -86,11 +87,11 @@ class CouchKeypadState extends State<CouchKeypad> {
     final key = event.logicalKey;
     if (OkKey.keys.contains(key)) {
       if (event is KeyDownEvent) {
-        _steps.reset();
+        _held = 0;
         _press(_at);
       } else if (event is KeyRepeatEvent &&
           _at.act == KeypadAct.erase &&
-          _paced(_erasing)) {
+          ++_held % 3 > 0) {
         widget.erase();
       }
       return KeyEventResult.handled;

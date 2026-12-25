@@ -11,17 +11,28 @@ class SearchChips extends StatelessWidget {
   final List<SearchCompletion> all;
   final ValueChanged<String> choose;
 
-  static const _room = 1250.0, _letter = 16.5, _around = 110.0;
+  static const _room = 1250.0, _around = 112.0;
 
   List<SearchCompletion> _fitting(BuildContext context) {
-    final letter = MediaQuery.textScalerOf(context).scale(_letter);
+    final measure = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    final style = DefaultTextStyle.of(
+      context,
+    ).style.merge(type(31, weight: FontWeight.w500));
     final shown = <SearchCompletion>[];
     var used = 0.0;
     for (final one in all) {
-      used += one.whole.length * letter + _around;
+      measure
+        ..text = TextSpan(text: one.whole, style: style)
+        ..layout();
+      used += measure.width + _around;
       if (used > _room && shown.isNotEmpty) break;
       shown.add(one);
     }
+    measure.dispose();
     return shown;
   }
 
@@ -70,19 +81,23 @@ class _Chip extends StatelessWidget {
           spacing: 14,
           children: [
             WpGlyph(Icons.search, size: 28, color: ink),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: one.before),
-                  TextSpan(
-                    text: one.typed,
-                    style: TextStyle(color: ink),
-                  ),
-                  TextSpan(text: one.after),
-                ],
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: one.before),
+                    TextSpan(
+                      text: one.typed,
+                      style: TextStyle(color: ink),
+                    ),
+                    TextSpan(text: one.after),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: quiet,
               ),
-              maxLines: 1,
-              style: quiet,
             ),
           ],
         ),

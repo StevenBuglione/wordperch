@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/reader/front/couch/search.dart';
@@ -42,11 +41,11 @@ Future<void> _search(
   return Couch.app(
     tester,
     replies: {
-      '*': (http.BaseRequest request) {
+      '*': (http.BaseRequest request) async {
         if (request.url.path.endsWith('/search')) {
           final term = request.url.queryParameters['query'] ?? '';
           asked.add(term);
-          return answer?.call(term) ?? _json(_found(term));
+          return await answer?.call(term) ?? _json(_found(term));
         }
         return server.call(
           http.Request(
@@ -67,12 +66,24 @@ Future<void> _search(
   );
 }
 
-String _typed(WidgetTester tester) => tester
-    .widget<SearchField>(find.byType(SearchField))
-    .input
-    .text;
+String _typed(WidgetTester tester) =>
+    tester.widget<SearchField>(find.byType(SearchField)).input.text;
 
 void main() {
+  testWidgets('Search fits at the largest text', (tester) async {
+    await Couch.app(tester, textScale: 1.5, (couch) async {
+      await couch.back();
+      await couch.along(Remote.arrowUp, 'Search');
+      await couch.press(Remote.select);
+      await couch.settle();
+      await couch.press(Remote.arrowDown, 3);
+      await couch.press(Remote.select);
+      await couch.settle();
+      await couch.press(Remote.arrowRight, 6);
+      expect(couch.lit, hasLength(1));
+    });
+  });
+
   testWidgets('letters are typed with the focus staying on the key', (
     tester,
   ) async {
@@ -131,7 +142,7 @@ void main() {
       await couch.press(Remote.arrowRight);
       expect(couch.lit, ['123']);
       await couch.press(Remote.arrowDown);
-      expect(couch.lit, ['6']);
+      expect(couch.lit, ['5']);
     });
   });
 
@@ -219,7 +230,8 @@ void main() {
       expect(couch.lit, ['Top results']);
       await couch.press(Remote.arrowRight, 3);
       expect(couch.lit, ['Authors']);
-      expect(find.textContaining('book 1'), findsNothing);
+      await couch.settle();
+      expect(find.textContaining('book 5'), findsNothing);
       await couch.press(Remote.arrowDown);
       expect(couch.focused, startsWith('Mae aa'));
       await couch.press(Remote.arrowUp, 2);

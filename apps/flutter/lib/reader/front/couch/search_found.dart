@@ -220,29 +220,35 @@ class CouchFoundState extends State<CouchFound> {
         ),
       ),
       const SizedBox(width: 40),
-      Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(40),
-          border: Border.all(color: const Color(0x0dffffff)),
-          color: const Color(0xff2c2c2e),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x33000000),
-              blurRadius: 20,
-              offset: Offset(0, 6),
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1190),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(40),
+              border: Border.all(color: const Color(0x0dffffff)),
+              color: const Color(0xff2c2c2e),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x33000000),
+                  blurRadius: 20,
+                  offset: Offset(0, 6),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: CouchChoices(
-          memory: 'search-tabs',
-          space: 0,
-          names: [for (final scope in scopes) _name(scope)],
-          chosen: scopes.indexOf(_scope),
-          reached: (i) => _show(scopes[i]),
-          open: (i) => _show(scopes[i]),
-          cell: (context, i) =>
-              _Tab(_name(scopes[i]), chosen: scopes[i] == _scope),
+            child: CouchChoices(
+              memory: 'search-tabs',
+              space: 0,
+              names: [for (final scope in scopes) _name(scope)],
+              chosen: scopes.indexOf(_scope),
+              reached: (i) => _show(scopes[i]),
+              open: (i) => _show(scopes[i]),
+              cell: (context, i) =>
+                  _Tab(_name(scopes[i]), chosen: scopes[i] == _scope),
+            ),
+          ),
         ),
       ),
     ],

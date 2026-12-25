@@ -70,7 +70,7 @@ class CouchFrameState extends State<CouchFrame> {
   final _scopes = <Object, FocusScopeNode>{};
   final _down = <Object, bool>{};
   Timer? _entering;
-  bool _inBar = false;
+  bool _inBar = false, _opened = false;
 
   Object get _here => widget.tabs[widget.chosen].id;
 
@@ -109,7 +109,10 @@ class CouchFrameState extends State<CouchFrame> {
   void _barChanged(bool inside) {
     if (inside && !FocusKeeper.standing) _gate.descendantsAreFocusable = false;
     if (inside == _inBar) return;
-    setState(() => _inBar = inside);
+    setState(() {
+      _inBar = inside;
+      _opened |= inside;
+    });
     if (inside) widget.learned?.call();
   }
 
@@ -164,7 +167,7 @@ class CouchFrameState extends State<CouchFrame> {
       return KeyEventResult.handled;
     }
     if (!_gate.hasFocus) return KeyEventResult.ignored;
-    return _outOfPage(key);
+    return _outOfPage(key, held: event is KeyRepeatEvent);
   }
 
   LogicalKeyboardKey get _towardMenu =>
@@ -183,7 +186,7 @@ class CouchFrameState extends State<CouchFrame> {
     return KeyEventResult.handled;
   }
 
-  KeyEventResult _outOfPage(LogicalKeyboardKey key) {
+  KeyEventResult _outOfPage(LogicalKeyboardKey key, {required bool held}) {
     final up = key == LogicalKeyboardKey.arrowUp;
     final now = FocusManager.instance.primaryFocus;
     final place = now?.context;
@@ -196,7 +199,7 @@ class CouchFrameState extends State<CouchFrame> {
       return KeyEventResult.handled;
     }
     if (up) {
-      toBar();
+      if (!held) toBar();
     } else if (widget.dock != null) {
       _open(_dock).firstOrNull?.requestFocus();
     }
@@ -312,7 +315,9 @@ class CouchFrameState extends State<CouchFrame> {
                       child: CouchLabel(
                         tab.title,
                         tab.icon,
-                        hint: widget.chosen == 0 ? widget.hint : null,
+                        hint: widget.chosen == 0 && !_opened
+                            ? widget.hint
+                            : null,
                       ),
                     ),
                   ),
