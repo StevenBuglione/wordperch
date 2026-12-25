@@ -12,7 +12,9 @@ import '../../corners/icons.dart' show CornerIcons;
 import '../../couch/book_notes.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../previously/open.dart';
 import '../../shelves.dart';
+import '../../test_me/open.dart';
 import 'evening_desk.dart';
 import 'here_time.dart';
 import 'hero.dart';
@@ -110,6 +112,13 @@ class _HomeHeroState extends State<HomeHero> {
     return KeyEventResult.handled;
   }
 
+  Future<void> _test(CatalogBook book) async {
+    final round = widget.evening.round;
+    if (round == null) return;
+    await openTestMe(context, widget.session, book, round);
+    await widget.evening.askRound();
+  }
+
   List<Widget> _choices(BuildContext context, CatalogBook book) => [
     if (widget.evening.leads(book))
       for (final choice in widget.evening.choicesAt(DateTime.now()))
@@ -132,7 +141,16 @@ class _HomeHeroState extends State<HomeHero> {
       ),
       round: true,
     ),
-    EveningChoice.catchUp || EveningChoice.testMe => const SizedBox.shrink(),
+    EveningChoice.catchUp => CouchButton(
+      context.words.couchCatchUp,
+      null,
+      () => openCatchUp(widget.session, book),
+    ),
+    EveningChoice.testMe => CouchButton(
+      context.words.testMe,
+      null,
+      () => unawaited(_test(book)),
+    ),
   };
 
   @override

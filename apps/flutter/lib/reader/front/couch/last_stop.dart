@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../data/catalog.dart';
-import '../../../data/catch_ups.dart';
 import '../../../domain/returning.dart';
 import '../../library_session.dart';
 
@@ -46,13 +45,11 @@ class LastStop extends ChangeNotifier {
   }
 
   Future<void> _ask() async {
+    final (source, book) = (session.catchUps, _book?.id);
+    if (source == null || book == null) return;
     final asked = ++_asked;
-    final book = _book!.id;
     try {
-      final found = await ServerCatchUps(
-        session.api,
-        session.reader.id,
-      ).look(book);
+      final found = await source.look(book);
       if (asked == _asked && book == _book?.id) _set(found);
     } on Object catch (_) {
       return;

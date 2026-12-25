@@ -1,16 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/couch/activity.dart';
+import 'package:wordperch_playground/reader/couch/book_notes.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
 import 'package:wordperch_playground/reader/front/couch/moments.dart';
 import 'package:wordperch_playground/reader/front/couch/ways.dart';
+import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/reading_spot.dart';
+import 'package:wordperch_playground/reader/test_me/couch/page.dart';
 import 'package:wordperch_playground/studio/library.dart' show jsonReply;
 import 'package:wordperch_playground/ui/couch/button.dart';
 
 import 'support/couch.dart';
+import 'support/test_rounds.dart';
 
 Map<String, Object> _book(int id, String title, {int percent = 0}) => {
   'id': '$id',
@@ -28,6 +33,9 @@ const _quote = 'A light left burning is a kind of letter.';
 const _today = 20812;
 
 Map<String, Object> _replies({
+  int daysAway = 0,
+  int offset = 1200,
+  bool notes = false,
   int percent = 41,
   String? lines = _lines,
   bool marked = true,
@@ -65,9 +73,14 @@ Map<String, Object> _replies({
         },
     },
     'display/books/1/catch-up': {
+      'lastReadAt':
+          DateTime.now()
+              .subtract(Duration(days: daysAway))
+              .millisecondsSinceEpoch ~/
+          1000,
       'minutesRead': 90,
       'again': false,
-      'place': {'href': 'c4', 'offset': 1200, 'chapter': 4},
+      'place': {'href': 'c4', 'offset': offset, 'chapter': 4},
       'state': 'none',
       'plain': {
         if (lines != null)
@@ -82,6 +95,19 @@ Map<String, Object> _replies({
         'notes': <Object>[],
         'chapters': <Object>[],
       },
+    },
+    'display/me/notebook': {
+      'recent': <Object>[],
+      'books': [
+        if (notes)
+          {
+            'book': '1',
+            'title': 'Salt Roads',
+            'pages': 1,
+            'notes': 2,
+            'updatedAt': 1795000000,
+          },
+      ],
     },
     'display/me/stats': {
       'today': _today,
@@ -115,6 +141,31 @@ Future<void> _set(
   StyleScope.of(tester.element(find.byType(CouchWays)))!.change(change);
   await tester.pump();
 }
+
+LibrarySession _session(WidgetTester tester) =>
+    tester.widget<CouchWays>(find.byType(CouchWays)).session;
+
+Future<void> _testable(
+  WidgetTester tester,
+  Couch couch, {
+  required bool tests,
+}) async {
+  final session = _session(tester)
+    ..testRounds = SampleRounds(found: tests ? sampleRound() : null)
+    ..readingSpot.value = null;
+  session.refresh();
+  await couch.settle(30);
+}
+
+List<String> _choices(WidgetTester tester) => [
+  for (final button in tester.widgetList<CouchButton>(
+    find.descendant(
+      of: find.byType(CouchWays),
+      matching: find.byType(CouchButton),
+    ),
+  ))
+    button.name,
+];
 
 void main() {
   testWidgets('Home shows the last lines, one quote and the week', (
@@ -197,20 +248,76 @@ void main() {
     );
   });
 
-  testWidgets('the row of choices stays whole without an evening choice', (
+  for (final (evening, replies, tests, names) in [
+    ('an ordinary evening', _replies(), true, <String>[]),
+    ('some days away', _replies(daysAway: 5), true, ['Catch me up']),
+    ('a finished chapter', _replies(offset: 0), true, ['Test me']),
+    ('a chapter without questions', _replies(offset: 0), false, <String>[]),
+    (
+      'days away with notes',
+      _replies(daysAway: 5, notes: true),
+      true,
+      ['Catch me up', 'Notes'],
+    ),
+  ]) {
+    testWidgets('Home offers the right choices after $evening', (tester) async {
+      await Couch.app(tester, (couch) async {
+        await _testable(tester, couch, tests: tests);
+        expect(_choices(tester), [
+          'Listen',
+          'Focus',
+          ...names,
+          'About this book',
+          'More',
+        ]);
+        expect(couch.focused, startsWith('Listen'));
+        for (final name in names) {
+          await couch.along(Remote.arrowRight, name, most: 5);
+        }
+        expect(tester.takeException(), isNull);
+      }, replies: replies);
+    });
+  }
+
+  testWidgets('Test me and Notes open and Back returns to them', (
     tester,
   ) async {
     await Couch.app(tester, (couch) async {
-      final names = tester
-          .widgetList<CouchButton>(
-            find.descendant(
-              of: find.byType(CouchWays),
-              matching: find.byType(CouchButton),
-            ),
-          )
-          .map((button) => button.name);
-      expect(names, ['Listen', 'Focus', 'About this book', 'More']);
-    }, replies: _replies());
+      await _testable(tester, couch, tests: true);
+      await couch.along(Remote.arrowRight, 'Test me', most: 3);
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(find.byType(CouchTestPage), findsOneWidget);
+      await couch.back();
+      expect(couch.focused, 'Test me');
+      await couch.press(Remote.arrowRight);
+      expect(couch.focused, 'Notes');
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(find.byType(CouchBookNotes), findsOneWidget);
+      await couch.back();
+      expect(couch.focused, 'Notes');
+    }, replies: _replies(offset: 0, notes: true));
+  });
+
+  testWidgets('focus moves beside a choice that is gone', (tester) async {
+    var away = 5;
+    await Couch.app(
+      tester,
+      (couch) async {
+        await couch.along(Remote.arrowRight, 'Catch me up', most: 3);
+        away = 0;
+        await _testable(tester, couch, tests: false);
+        expect(_choices(tester), isNot(contains('Catch me up')));
+        expect(couch.lit, ['Focus']);
+      },
+      replies: {
+        ..._replies(),
+        'display/books/1/catch-up': (http.BaseRequest _) => jsonReply(
+          _replies(daysAway: away)['display/books/1/catch-up']! as Json,
+        ),
+      },
+    );
   });
 
   testWidgets('the cards hold larger text and Spanish', (tester) async {
@@ -219,13 +326,19 @@ void main() {
       (couch) async {
         await _set(tester, (settings) => settings.setLanguage('es'));
         await couch.settle();
+        final more = find.widgetWithIcon(CouchButton, Icons.more_horiz);
+        expect(tester.getTopRight(more).dx, lessThan(1250 / 2));
         await _down(couch, 'Donde te quedaste');
         await _down(couch, '“$_quote”');
         await couch.press(Remote.arrowDown, 6);
         expect(find.text('Tu semana'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
-      replies: _replies(lines: List.filled(6, _lines).join(' ')),
+      replies: _replies(
+        daysAway: 5,
+        notes: true,
+        lines: List.filled(6, _lines).join(' '),
+      ),
       textScale: 1.5,
     );
   });
