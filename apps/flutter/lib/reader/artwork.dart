@@ -395,9 +395,11 @@ class CoverImage extends StatelessWidget {
     required this.fallback,
     this.reveal = false,
     this.fit = BoxFit.cover,
+    this.pending,
     super.key,
   });
   final BoxFit fit;
+  final Widget? pending;
   final LibrarySession session;
   final String id;
   final double width;
@@ -424,12 +426,9 @@ class CoverImage extends StatelessWidget {
                     : (height! * pixels).ceil().clamp(1, 2048),
                 policy: ResizeImagePolicy.fit,
               );
-        final pending = reveal
-            ? ColoredBox(
-                color: Tones.of(context).control,
-                child: const SizedBox.expand(),
-              )
-            : fallback;
+        final blank = ColoredBox(color: Tones.of(context).control);
+        final pending =
+            this.pending ?? (reveal ? SizedBox.expand(child: blank) : fallback);
         if (provider == null) {
           return s.connectionState == ConnectionState.waiting
               ? pending

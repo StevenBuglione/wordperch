@@ -351,6 +351,8 @@ void main() {
       await couch.settle();
       expect(couch.focused, 'Reading activity');
       await couch.press(Remote.arrowDown);
+      expect(couch.focused, 'What’s new');
+      await couch.press(Remote.arrowDown);
       expect(couch.focused, 'Settings');
       await couch.press(Remote.arrowRight);
       expect(couch.lit, ['Settings']);

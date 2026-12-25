@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use super::*;
+use crate::rules::numbers::tests::contents;
 use crate::rules::scope::ask_scope;
 use wordperch_core::reading::units;
 
@@ -146,4 +147,23 @@ fn a_quote_is_never_cut_out_of_the_middle_of_someone_talking() {
             ),
         ]
     );
+}
+
+#[test]
+fn a_chapter_begins_where_the_book_says_and_not_where_the_stored_text_was_cut() {
+    let sections = [("book".to_owned(), format!("{FERRY}{MILL}"))];
+    let (mill, end) = (int(units(FERRY).len()), int(units(&sections[0].1).len()));
+    let blocks = HashMap::from([("book".to_owned(), vec![(0, 60), (60, end)])]);
+    let place = ("book", mill + after(MILL, "at home."));
+    let limit = ask_scope(&sections, &blocks, Some(place), &[]).unwrap();
+    assert_eq!(limit.passages.len(), 2);
+    let rows = [
+        ("Chapter 1", None, "book", 0),
+        ("Chapter 2", None, "book", FERRY.encode_utf16().count()),
+    ];
+    let contents = contents(&rows, &sections);
+    let found = chapter_people(&limit, &Numbers::of(Some(&contents)), place);
+    let apart = seen(&[("ferry", FERRY), ("mill", MILL)], ("mill", after(MILL, "at home.")));
+    assert_eq!(told(&found), told(&apart));
+    assert!(found.people.iter().all(|one| one.here == (one.start >= mill)));
 }

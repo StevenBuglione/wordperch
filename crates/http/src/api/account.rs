@@ -138,8 +138,8 @@ fn with_id(method: &Method, rest: &str, display: bool) -> Option<Route> {
             .then(|| super::segment(id).map(|id| Route::Shelves(shelf_routes::Route::OrderBooks(id))))?;
     }
     if let Some(id) = path.strip_suffix("/books") {
-        return (*method == Method::POST && reader)
-            .then(|| super::segment(id).map(|id| Route::Shelves(shelf_routes::Route::ChangeBooks(id))))?;
+        return (*method == Method::POST)
+            .then(|| super::segment(id).map(|id| Route::Shelves(shelf_routes::Route::ChangeBooks { display, id })))?;
     }
     let id = super::segment(path)?;
     match *method {

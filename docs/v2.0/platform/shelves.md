@@ -42,6 +42,7 @@ Every route names the reader, so another reader, the owner and other apps can't 
 | `POST /api/v2/me/shelves`, `PUT …/{id}`, `DELETE …/{id}` | Make, change or delete one of the reader's own. A shelf's kind never changes |
 | `PUT /api/v2/me/shelves/order` | Puts every one of the reader's shelves in order |
 | `POST /api/v2/me/shelves/{id}/books`, `PUT …/{id}/books/order` | Adds books to the end of a collection or takes them out, and orders all of them |
+| `POST /api/v2/display/me/shelves/{id}/books` | The same for the reader a TV is paired with. A TV can't make, rename, order or delete a collection |
 | `POST /api/v2/me/shelves/preview?wpm=` | How many books rules would hold now |
 | `GET /api/v2/books?shelf=&wpm=`, `GET /api/v2/display/books?shelf=` | A shelf's books, paged like the rest of the catalog. `sort=shelf`, the default with a shelf, is the shelf's own order |
 

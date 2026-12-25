@@ -49,6 +49,8 @@ A chapter's number is always the one the book prints. `rules/numbers.rs` reads i
 - The numbers have to go up through the whole book. When they start again in each part, or the chapters only have names, or there is no table of contents, no number is known.
 - A prologue and an epilogue have no number. Neither do chapters whose links all lead to the same place.
 
+The server stores a book's text in pieces of 8,192 UTF-16 units that run across headings and sentences. Test me joins them, cuts them into paragraphs again, and cuts a paragraph where a chapter begins. `chapters` holds every numbered chapter that begins at or before the reader's place, also one without any text.
+
 `from.chapter` is 0 where no number is known, and a choice in `order` leaves it out. Such a passage can still be asked about in `voice`, `order` and a kept question. `place` and the question about a whole chapter need a printed number. A book without any gets neither, so without a catch-up it usually has fewer than two questions and nothing is offered.
 
 Measured on 25 December without AI: 1,328 questions at every chapter of four EPUBs, two each of *Pride and Prejudice* and *On the Origin of Species*, all with the chapter whose heading stands before the passage in the text.

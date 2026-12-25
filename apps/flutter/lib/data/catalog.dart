@@ -273,6 +273,7 @@ class Catalog {
     final result = await api.call(
       Operation.bookCover,
       path: {'id': id},
+      query: {if (api.isDisplay) 'size': 'medium'},
       allow: {404},
     );
     return result.status == 404 ? null : result.bytes;

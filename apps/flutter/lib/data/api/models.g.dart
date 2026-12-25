@@ -711,19 +711,27 @@ final class AddedBookLookup {
   const AddedBookLookup({
     required this.identity,
     required this.filling,
+    this.silent,
+    this.nobodyAnswered,
   });
 
   factory AddedBookLookup.fromJson(Json json) => AddedBookLookup(
     identity: switch (json['identity']) { final v? => AddedBookIdentity.fromJson(v), _ => throw const FormatException('identity') },
     filling: switch (json['filling']) { final v? => v as bool, _ => throw const FormatException('filling') },
+    silent: switch (json['silent']) { null => null, final v => [for (final e in v as List) e as String] },
+    nobodyAnswered: switch (json['nobodyAnswered']) { null => null, final v => v as bool },
   );
 
   final AddedBookIdentity identity;
   final bool filling;
+  final List<String>? silent;
+  final bool? nobodyAnswered;
 
   Json toJson() => {
     'identity': identity.toJson(),
     'filling': filling,
+    if (silent != null) 'silent': silent!,
+    if (nobodyAnswered != null) 'nobodyAnswered': nobodyAnswered!,
   };
 }
 

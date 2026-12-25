@@ -295,7 +295,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 error("415"),
                 error("422"),
             ],
-            display: Display::No,
+            display: Display::Twin("displayChangeShelfBooks"),
         }],
     },
     PathItem {

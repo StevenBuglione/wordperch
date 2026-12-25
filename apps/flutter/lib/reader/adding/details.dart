@@ -27,6 +27,7 @@ import 'cover_choice.dart';
 import 'desk.dart';
 import 'edit_fact.dart';
 import 'find_record.dart';
+import 'nothing_found.dart';
 import 'pieces.dart';
 import 'question.dart';
 import 'words.dart';
@@ -284,9 +285,13 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
           item?.stage == ArrivalStage.added &&
           item?.closed == null &&
           item?.lookup?.identity == BookIdentity.unknown) ...[
-        _NothingFound(
-          () => unawaited(findRecord(context, arrival.desk, arrival.key)),
-          admin
+        NothingFound(
+          item!.lookup!,
+          again: arrival.desk.queue.mayLookUp
+              ? () => unawaited(_lookAgain(arrival))
+              : null,
+          look: () => unawaited(findRecord(context, arrival.desk, arrival.key)),
+          more: admin
               ? () => unawaited(openOwnerPlugins(context, widget.session))
               : null,
         ),
@@ -619,55 +624,4 @@ class _ActionRow extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _NothingFound extends StatelessWidget {
-  const _NothingFound(this.look, this.more);
-  final VoidCallback look;
-  final VoidCallback? more;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = context.words;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: tabFill(Tones.of(context)),
-        borderRadius: BorderRadius.circular(UiCorner.lifted),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            container: true,
-            child: text(
-              words.addingNothingFound,
-              PhoneText.body.size,
-              weight: FontWeight.w700,
-              tracking: -.35,
-            ),
-          ),
-          gap(4),
-          text(
-            words.addingNothingFoundNote,
-            PhoneText.second.size,
-            color: quietOnTint(context),
-            tracking: -.2,
-            height: 1.32,
-          ),
-          gap(16),
-          Semantics(
-            explicitChildNodes: true,
-            child: PillRow([
-              Pill(words.addingLookYourself, look),
-              if (more case final open?) Pill(words.addingAnotherPlace, open),
-            ]),
-          ),
-        ],
-      ),
-    );
-  }
 }

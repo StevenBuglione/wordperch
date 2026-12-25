@@ -16,6 +16,9 @@ class FlatGlass extends InheritedWidget {
   static bool of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<FlatGlass>()?.flat ?? false;
 
+  static bool at(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<FlatGlass>()?.flat ?? false;
+
   @override
   bool updateShouldNotify(FlatGlass old) => old.flat != flat;
 }

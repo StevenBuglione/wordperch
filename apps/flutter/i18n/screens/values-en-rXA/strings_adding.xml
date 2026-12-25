@@ -12,6 +12,7 @@
     <string name="adding_looking">⟦Öñ ýöûŕ šĥéļƒ. Ļööķîñĝ ƒöŕ îţš đéţåîļš. ŏñé ţŵŏ ţĥŕé⟧</string>
     <string name="adding_filled">⟦Îţš đéţåîļš åŕé îñ. ŏñé ţŵ⟧</string>
     <string name="adding_unknown">⟦Öñ ýöûŕ šĥéļƒ. Ñöţĥîñĝ ɱöŕé ŵåš ƒöûñđ åƀöûţ îţ. ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="adding_unreached">⟦Öñ ýöûŕ šĥéļƒ. Ţĥé ļööķûþ çöûļđñ’ţ ƀé ŕéåçĥéđ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="adding_ask_record">⟦Ŵĥîçĥ ƀööķ îš ţĥîš? ŏñé ţŵ⟧</string>
     <string name="adding_file_only_says">⟦Ţĥé ƒîļé öñļý šåýš “%1$s”. ŏñé ţŵŏ⟧</string>
     <string name="adding_find_record_where">⟦Ţýþé îţš ţîţļé åñđ åûţĥöŕ, öŕ îţš ÎŠƁÑ. ŏñé ţŵŏ ţĥŕé⟧</string>
@@ -25,6 +26,9 @@
     <string name="adding_record_from">⟦%1$s, ƒŕöɱ %2$s ŏñ⟧</string>
     <string name="adding_nothing_found">⟦Ñöţĥîñĝ ɱöŕé ŵåš ƒöûñđ ŏñé ţŵŏ⟧</string>
     <string name="adding_nothing_found_note">⟦Îţ ĥåš ŵĥåţ ţĥé ƒîļé šåýš. Ýöû çåñ ţýþé îñ ŵĥåţ ýöû ķñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
+    <string name="adding_lookup_unreached">⟦Ţĥé ļööķûþ çöûļđñ’ţ ƀé ŕéåçĥéđ ŏñé ţŵŏ ţ⟧</string>
+    <string name="adding_lookup_unreached_note">⟦Ñö åñšŵéŕ ƒŕöɱ %1$s. Ýöûŕ šéŕʋéŕ åšķš åĝåîñ ļåţéŕ, öŕ ýöû çåñ ţŕý ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
+    <string name="adding_try_again">⟦Ţŕý åĝåîñ ŏñé⟧</string>
     <string name="adding_look_yourself">⟦Ļööķ ƒöŕ îţ ýöûŕšéļƒ ŏñé ţŵ⟧</string>
     <string name="adding_another_place">⟦Åđđ åñöţĥéŕ þļåçé ţö ļööķ ŏñé ţŵŏ⟧</string>
     <string name="adding_look_again">⟦Ļööķ îţ ûþ åĝåîñ ŏñé ţ⟧</string>

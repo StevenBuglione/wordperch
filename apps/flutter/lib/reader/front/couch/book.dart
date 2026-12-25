@@ -22,6 +22,7 @@ import '../parts.dart';
 import 'chapter_place.dart';
 import 'chapters.dart';
 import 'covers.dart';
+import 'details.dart';
 import 'here_time.dart';
 import 'hero.dart';
 import 'look.dart';
@@ -224,6 +225,17 @@ class _CouchBookState extends State<CouchBook> {
           icon: Icons.collections_bookmark_outlined,
           open: series,
         ),
+      (
+        name: words.addingDetails,
+        icon: Icons.info_outline,
+        open: () => unawaited(
+          showCouchPanel<void>(
+            context,
+            dismiss: words.commonClose,
+            builder: (_) => CouchDetails(details),
+          ),
+        ),
+      ),
     ];
   }
 

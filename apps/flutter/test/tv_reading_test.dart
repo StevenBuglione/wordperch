@@ -174,6 +174,9 @@ void main() {
     await sofa.press(right);
     await sofa.press(ok);
     await sofa.press(down);
+    await sofa.hold(ok, 14);
+    expect(focused(sofa), w.readerHoldRead);
+    expect(sofa.controls.r.section, 0);
     await sofa.tester.sendKeyDownEvent(ok, platform: 'android');
     await sofa.tour.settle();
     for (var i = 0; i < 6; i++) {
@@ -186,6 +189,35 @@ void main() {
     expect(sofa.controls.r.section, 1);
     expect(sofa.controls.r.offset, 0);
     expect(row(sofa).shown, isFalse);
+  });
+
+  sofa('a held chapter can be listened to from its beginning', (sofa) async {
+    await sofa.press(ok);
+    await sofa.press(right);
+    await sofa.press(ok);
+    await sofa.press(down);
+    await sofa.hold(ok, 14);
+    await sofa.press(down);
+    expect(focused(sofa), w.readerHoldListen);
+    expect(find.text(w.readerChapterLookBack), findsNothing);
+    await sofa.press(ok);
+    await sofa.tour.settle();
+    expect(find.byType(TvContents), findsNothing);
+    expect(sofa.controls.r.section, 1);
+    expect(sofa.controls.way, ReadingWay.listen);
+  });
+
+  sofa('Back from a held chapter keeps the Contents open', (sofa) async {
+    await sofa.press(ok);
+    await sofa.press(right);
+    await sofa.press(ok);
+    await sofa.press(down);
+    await sofa.hold(ok, 14);
+    await sofa.press(back);
+    await sofa.tour.settle();
+    expect(find.byType(TvContents), findsOneWidget);
+    expect(focused(sofa), startsWith('The House on the Far Bank'));
+    expect(sofa.controls.r.section, 0);
   });
 
   sofa('Back from Contents returns to the page', (sofa) async {

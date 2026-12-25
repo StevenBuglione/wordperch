@@ -378,7 +378,10 @@ async fn after_none_of_them_a_search_by_hand_can_still_say_which_book_it_is() {
         "{}",
         none.body
     );
-    assert_eq!(none.body["lookup"], lookup("unknown", false));
+    assert_eq!(
+        none.body["lookup"],
+        json!({ "identity": "unknown", "filling": false, "silent": ["The quiet"] })
+    );
 
     let nothing = home.searches(&home.bea, &item, json!({ "author": "Ellison" })).await;
     assert_eq!(nothing.status, 422);
@@ -414,10 +417,10 @@ async fn a_source_that_is_down_or_goes_away_leaves_a_whole_book() {
     let item = home.add(&home.bea, "a.epub", &with_isbn()).await;
     home.looks().await;
     let item = home.now(&home.bea, &item).await;
-    assert_eq!(
-        (&item["state"], &item["lookup"]),
-        (&json!("added"), &lookup("unknown", false))
-    );
+    let unreached = json!({
+        "identity": "unknown", "filling": false, "silent": ["The shelf"], "nobodyAnswered": true
+    });
+    assert_eq!((&item["state"], &item["lookup"]), (&json!("added"), &unreached));
 
     source.down.store(false, Ordering::Relaxed);
     let path = format!("{PATH}/{}/lookup", text(&item, "id"));

@@ -1320,6 +1320,11 @@ final class ApiCalls {
     return _decode(() => ReaderShelf.fromJson(_json(reply) as Json));
   }
 
+  Future<ReaderShelf> displayChangeShelfBooks({required String id, required ShelfBooksChange body, String? reader}) async {
+    final reply = await api.call(Operation.displayChangeShelfBooks, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => ReaderShelf.fromJson(_json(reply) as Json));
+  }
+
   Future<ReaderFonts> displayReaderFonts({String? reader}) async {
     final reply = await api.call(Operation.displayReaderFonts, reader: reader);
     return _decode(() => ReaderFonts.fromJson(_json(reply) as Json));
@@ -3266,6 +3271,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayChangePreferences, 200) => ReaderPreferences.fromJson(json as Json),
     (Operation.displayReaderShelves, 200) => ReaderShelves.fromJson(json as Json),
     (Operation.displayReaderShelfInfo, 200) => ReaderShelf.fromJson(json as Json),
+    (Operation.displayChangeShelfBooks, 200) => ReaderShelf.fromJson(json as Json),
     (Operation.displayReaderFonts, 200) => ReaderFonts.fromJson(json as Json),
     (Operation.displayReadingStats, 200) => ReadingStats.fromJson(json as Json),
     (Operation.displayData, 200) => ReaderData.fromJson(json as Json),
