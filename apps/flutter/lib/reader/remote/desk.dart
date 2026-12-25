@@ -27,7 +27,7 @@ class RemoteDesk extends ChangeNotifier {
   Timer? _guessing;
   Future<void> _queue = Future.value();
   String? _typed;
-  bool _typing = false, _closed = false, leaving = false;
+  bool _typing = false, _closed = false, leaving = false, _met = false;
   ApiFailure? _trouble;
 
   RemoteNow? get now {
@@ -36,7 +36,7 @@ class RemoteDesk extends ChangeNotifier {
     return RemoteNow({...shown.data, ..._guess});
   }
 
-  bool get known => _shown != null || session.tvs.all.isNotEmpty;
+  bool get known => _met || _shown != null || session.tvs.all.isNotEmpty;
   bool get reachable => session.tvs.failure == null;
 
   ApiFailure? takeTrouble() {
@@ -50,6 +50,7 @@ class RemoteDesk extends ChangeNotifier {
     final next = session.tvs.named(id);
     final sameField = next?.field?.id == _shown?.field?.id;
     if (!sameField) _typed = null;
+    _met |= _shown != null || next != null;
     _shown = next;
     _guess.removeWhere((key, value) => next?.data[key] == value);
     notifyListeners();
