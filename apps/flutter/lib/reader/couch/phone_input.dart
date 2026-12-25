@@ -15,8 +15,12 @@ import 'rows.dart';
 enum PhoneHelp { away, near, ready, hearing }
 
 class PhoneInput extends ChangeNotifier implements GuestSeat {
-  PhoneInput(LibrarySession session, this.chat, {required this.shown})
-    : guest = session.tv?.guest {
+  PhoneInput(
+    LibrarySession session,
+    this.chat, {
+    required this.shown,
+    required this.listens,
+  }) : guest = session.tv?.guest {
     chat.addListener(_changed);
     guest
       ?..addListener(_changed)
@@ -31,7 +35,7 @@ class PhoneInput extends ChangeNotifier implements GuestSeat {
 
   final AskController chat;
   final TvGuest? guest;
-  final VoidCallback shown;
+  final VoidCallback shown, listens;
 
   CatalogBook? _about;
   Timer? _soon, _look, _again;
@@ -169,7 +173,11 @@ class PhoneInput extends ChangeNotifier implements GuestSeat {
   }
 
   @override
-  void hear({required bool on}) => notifyListeners();
+  void hear({required bool on}) {
+    if (on) _taken = _near = true;
+    notifyListeners();
+    if (on) listens();
+  }
 
   @override
   void dispose() {

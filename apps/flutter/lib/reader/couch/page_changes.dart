@@ -11,6 +11,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook/titles.dart';
+import 'jacket.dart';
 import 'notes.dart' show CouchRetry;
 import 'panes.dart';
 import 'reading.dart';
@@ -132,9 +133,11 @@ class _CouchPageChangesState extends State<CouchPageChanges> {
   Widget build(BuildContext context) {
     final words = context.words;
     final changes = _changes;
-    return Scaffold(
-      backgroundColor: Tones.of(context).canvas,
-      body: _unread
+    return CouchSheet(
+      widget.session,
+      book: widget.card.book,
+      title: pageTitle(words, widget.card),
+      child: _unread
           ? CouchRetry(words.pagesUnread, () => unawaited(_read()))
           : changes == null
           ? const Center(child: CircularProgressIndicator())

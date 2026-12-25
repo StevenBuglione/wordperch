@@ -14,6 +14,7 @@ import '../notebook/doors.dart';
 import '../notebook/shelf.dart';
 import 'book_entries.dart';
 import 'cards.dart';
+import 'jacket.dart';
 import 'note_page.dart';
 import 'notebook_page.dart';
 import 'panes.dart';
@@ -30,6 +31,7 @@ Future<void> openKeptNote(
 ) => showPage<void>(
   context,
   CouchNotePage(
+    doors.session,
     note,
     visit: () => doors.passage(
       note.note['bookId'] as String? ?? '',
@@ -170,6 +172,7 @@ class CouchNotesState extends State<CouchNotes> {
               words.pagesEmptyTitle,
               words.couchNoNotesHow,
               icon: Icons.bookmark_outline,
+              alone: true,
             );
     }
     return CouchPanes(
@@ -184,16 +187,22 @@ class CouchNotesState extends State<CouchNotes> {
     final words = context.words;
     final books = _books;
     final due = shelf.due;
-    Widget row(String key, String title, {String? detail, String? value}) =>
-        CouchRow(
-          title,
-          () => _enter(key),
-          detail: detail,
-          value: value,
-          here: _at == key,
-          focusNode: _node(_places, key),
-          focusChanged: (on) => _look(key, on),
-        );
+    Widget row(
+      String key,
+      String title, {
+      String? detail,
+      String? value,
+      Widget? cover,
+    }) => CouchRow(
+      title,
+      () => _enter(key),
+      detail: detail,
+      picture: cover,
+      value: value,
+      here: _at == key,
+      focusNode: _node(_places, key),
+      focusChanged: (on) => _look(key, on),
+    );
     return ListView(
       padding: EdgeInsets.only(
         top: CouchScroll.lead,
@@ -220,7 +229,12 @@ class CouchNotesState extends State<CouchNotes> {
           ),
         if (books.isNotEmpty) couchLabel(words.couchByBook),
         for (final book in books)
-          row(book.key, book.title, detail: book.count(words)),
+          row(
+            book.key,
+            book.title,
+            detail: book.count(words),
+            cover: CouchJacket(widget.session, book.id, book.title, 60),
+          ),
       ],
     );
   }
@@ -251,7 +265,7 @@ class CouchNotesState extends State<CouchNotes> {
         catalog.filter(''),
         read: _read,
         node: (id) => _node(_entries, id),
-        named: true,
+        covers: widget.session,
       ),
       _ => bookEntries(
         context,
@@ -279,19 +293,28 @@ class CouchNotesState extends State<CouchNotes> {
             CouchRow.inset,
             20,
           ),
-          child: Semantics(
-            header: true,
-            child: text(
-              switch (at) {
-                _recent => words.pagesRecent,
-                _all => words.couchAllNotes,
-                _ => book!.title,
-              },
-              CouchText.head,
-              bold: true,
-              tracking: -.6,
-              lines: 1,
-            ),
+          child: Row(
+            spacing: 32,
+            children: [
+              if (book != null)
+                CouchJacket(widget.session, book.id, book.title, 128),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: text(
+                    switch (at) {
+                      _recent => words.pagesRecent,
+                      _all => words.couchAllNotes,
+                      _ => book!.title,
+                    },
+                    CouchText.head,
+                    bold: true,
+                    tracking: -.6,
+                    lines: book == null ? 1 : 2,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         ...rows,
@@ -342,10 +365,12 @@ class CouchEntry extends StatelessWidget {
     required this.note,
     required this.where,
     required this.run,
+    this.cover,
     this.focusNode,
     super.key,
   });
   final String quote, note, where;
+  final Widget? cover;
   final VoidCallback run;
   final FocusNode? focusNode;
 
@@ -377,24 +402,29 @@ class CouchEntry extends StatelessWidget {
       horizontal: CouchRow.inset,
       vertical: 22,
     ),
-    child: SizedBox(
-      width: double.infinity,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 10,
-        children: [
-          if (quote.isNotEmpty)
-            text(quote, CouchText.name, book: true, lines: 3, height: 1.4),
-          if (note.isNotEmpty)
-            text(
-              note.replaceAll(RegExp(r'\s*\n\s*'), ' '),
-              CouchText.body,
-              lines: 2,
-              height: 1.35,
-            ),
-          text(where, CouchText.small, color: muted, lines: 1),
-        ],
-      ),
+    child: Row(
+      spacing: 28,
+      children: [
+        ?cover,
+        Expanded(child: _lines()),
+      ],
     ),
+  );
+
+  Widget _lines() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 10,
+    children: [
+      if (quote.isNotEmpty)
+        text(quote, CouchText.quote, book: true, lines: 4, height: 1.36),
+      if (note.isNotEmpty)
+        text(
+          note.replaceAll(RegExp(r'\s*\n\s*'), ' '),
+          CouchText.body,
+          lines: 2,
+          height: 1.35,
+        ),
+      text(where, CouchText.small, color: muted, lines: 1),
+    ],
   );
 }

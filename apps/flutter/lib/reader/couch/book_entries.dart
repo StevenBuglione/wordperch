@@ -7,6 +7,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook/search.dart' show pageIcon;
 import '../notebook/titles.dart';
+import 'jacket.dart';
 import 'notes.dart' show CouchEntry, previewOf;
 import 'on_phone.dart';
 import 'rows.dart';
@@ -44,10 +45,10 @@ List<Widget> noteEntries(
   List<NoteFacts> notes, {
   required void Function(NoteFacts note) read,
   required NodeFor node,
-  bool named = false,
+  LibrarySession? covers,
 }) => [
   for (final note in notes)
-    _KeptNote(note, read, node, named: named, key: ValueKey(note.id)),
+    _KeptNote(note, read, node, covers: covers, key: ValueKey(note.id)),
 ];
 
 class _KeptNote extends StatelessWidget {
@@ -55,20 +56,29 @@ class _KeptNote extends StatelessWidget {
     this.note,
     this.read,
     this.node, {
-    required this.named,
+    required this.covers,
     super.key,
   });
   final NoteFacts note;
   final void Function(NoteFacts note) read;
   final NodeFor node;
-  final bool named;
+  final LibrarySession? covers;
 
   @override
   Widget build(BuildContext context) => CouchEntry(
     quote: note.quote.trim(),
     note: previewOf(note),
+    cover: switch (covers) {
+      final session? when note.book.isNotEmpty => CouchJacket(
+        session,
+        note.note['bookId'] as String?,
+        note.book,
+        96,
+      ),
+      _ => null,
+    },
     where: [
-      if (named && note.book.isNotEmpty) note.book,
+      if (covers != null && note.book.isNotEmpty) note.book,
       if (note.location.isNotEmpty) note.location,
       if (note.time > 1000000)
         MaterialLocalizations.of(context).formatMediumDate(

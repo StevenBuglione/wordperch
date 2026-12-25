@@ -96,7 +96,7 @@ class CouchOpening extends StatelessWidget {
             gap(36),
             Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: chat.canAsk || waiting ? ReadStep.inset : 0,
+                horizontal: waiting ? ReadStep.inset : 0,
               ),
               child: waiting
                   ? StepsLine(words.couchThinking)

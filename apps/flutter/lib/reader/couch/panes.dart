@@ -40,7 +40,7 @@ class CouchPanesState extends State<CouchPanes> {
     canRequestFocus: false,
     skipTraversal: true,
   );
-  FocusNode? _listAt, _detailAt;
+  FocusNode? _listAt, _detailAt, _first;
   bool _within = false;
 
   bool get inDetail => _detail.hasFocus;
@@ -49,22 +49,39 @@ class CouchPanesState extends State<CouchPanes> {
   void initState() {
     super.initState();
     FocusManager.instance.addListener(_remember);
+    _offer();
   }
+
+  @override
+  void didUpdateWidget(CouchPanes oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _offer();
+  }
+
+  void _offer() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    final home = widget.home?.call();
+    if (home == _first) return;
+    if (_first case final old?) FocusKeeper.forget(old);
+    _first = home;
+    if (home != null) FocusKeeper.want(home);
+  });
 
   @override
   void dispose() {
     FocusManager.instance.removeListener(_remember);
+    if (_first case final old?) FocusKeeper.forget(old);
     _whole.dispose();
     _list.dispose();
     _detail.dispose();
     super.dispose();
   }
 
-  void _arrived(FocusNode now) {
-    if (now == _listAt || now == _detailAt) return;
+  bool _arrived(FocusNode now) {
+    if (now == _listAt || now == _detailAt) return false;
     final wanted = widget.home?.call();
     final known = _list.traversalDescendants.contains(_listAt);
-    _go(known ? _listAt : wanted, _list);
+    return _go(known ? _listAt : wanted, _list);
   }
 
   void _remember() {
@@ -72,7 +89,7 @@ class CouchPanesState extends State<CouchPanes> {
     final was = _within;
     _within = _whole.hasFocus;
     if (now == null) return;
-    if (_within && !was) _arrived(now);
+    if (_within && !was && _arrived(now) && !_list.hasFocus) return;
     if (_list.hasFocus) _listAt = now;
     if (_detail.hasFocus) _detailAt = now;
   }
@@ -213,7 +230,7 @@ class CouchScroll extends StatelessWidget {
   const CouchScroll({required this.child, super.key});
   final Widget child;
 
-  static const lead = 34.0;
+  static const lead = 34.0, tail = 92.0;
   static final double _below = Display.tv.bottom;
   static double foot(BuildContext context) => _below + 72;
 
@@ -232,7 +249,18 @@ class CouchScroll extends StatelessWidget {
             end: Alignment.bottomCenter,
             colors: [Color(0x00000000), Color(0xff000000)],
           ).createShader(Rect.fromLTWH(0, 0, area.width, lead)),
-          child: child,
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (area) =>
+                const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xff000000), Color(0x00000000)],
+                ).createShader(
+                  Rect.fromLTWH(0, area.height - tail, area.width, tail),
+                ),
+            child: child,
+          ),
         ),
       ),
     );

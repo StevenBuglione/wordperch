@@ -58,7 +58,25 @@ class CouchTalkState extends State<CouchTalk> {
   FocusNode get entry => _beginning.context != null ? _beginning : _ask;
 
   final _asking = GlobalKey<CouchAskState>();
-  late final _phone = PhoneInput(widget.session, chat, shown: _shownByPhone);
+  late final _phone = PhoneInput(
+    widget.session,
+    chat,
+    shown: _shownByPhone,
+    listens: _showListening,
+  );
+
+  void _showListening() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final at = _asking.currentContext;
+    if (at == null || !at.mounted) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        at,
+        alignment: .5,
+        duration: motion(at, 320),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+  });
 
   void _shownByPhone() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted || !_top) return;
@@ -275,7 +293,9 @@ class CouchTalkState extends State<CouchTalk> {
               ),
             gap(24),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: ReadStep.inset),
+              padding: EdgeInsets.symmetric(
+                horizontal: chat.canAsk ? 0 : ReadStep.inset,
+              ),
               child: chat.canAsk
                   ? CouchAsk(
                       ask,
