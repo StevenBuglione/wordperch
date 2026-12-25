@@ -43,6 +43,7 @@ mod setup;
 mod showcase;
 mod signed_in;
 mod speech;
+mod test_me;
 mod voice;
 
 const PATHS: &[&[PathItem]] = &[
@@ -76,6 +77,7 @@ const PATHS: &[&[PathItem]] = &[
     display::browse::PATHS,
     display::bookmarks::PATHS,
     display::recaps::PATHS,
+    display::note_pages::PATHS,
     display::speech::PATHS,
     display::study::PATHS,
     display::ai::PATHS,
@@ -96,6 +98,7 @@ const PATHS: &[&[PathItem]] = &[
     books::details::PATHS,
     books::intelligence::PATHS,
     books::xray::PATHS,
+    test_me::PATHS,
     admin::setup::PATHS,
     admin::upkeep::PATHS,
     admin::address::PATHS,

@@ -408,7 +408,8 @@ fn administered(method: &Method, local: &str) -> Found {
     if local.starts_with("me/push/") {
         return Found::of(push::route(method, local).map(|route| Route::Linked(Linked::Push(route))));
     }
-    if local == "me/notebook" || local.starts_with("me/notebook/") {
+    if matches!(local.strip_prefix("display/").unwrap_or(local).strip_prefix("me/notebook"), Some(rest) if rest.is_empty() || rest.starts_with('/'))
+    {
         return Found::of(note_pages::route(method, local).map(|route| Route::Linked(Linked::NotePages(route))));
     }
     if local.starts_with("me/automations") {

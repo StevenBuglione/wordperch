@@ -21,7 +21,7 @@ macro_rules! body {
     };
 }
 
-const PAGE: Parameter = Parameter {
+pub(super) const PAGE: Parameter = Parameter {
     name: "page",
     location: Location::Path,
     required: Some(true),
@@ -30,7 +30,7 @@ const PAGE: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
 };
 
-const CHANGE: Parameter = Parameter {
+pub(super) const CHANGE: Parameter = Parameter {
     name: "change",
     location: Location::Path,
     required: Some(true),
@@ -39,7 +39,7 @@ const CHANGE: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
 };
 
-const BOOK: Parameter = Parameter {
+pub(super) const BOOK: Parameter = Parameter {
     name: "book",
     location: Location::Path,
     required: Some(true),
@@ -75,7 +75,7 @@ const KIND: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "maxLength": 32}"#),
 };
 
-const BEFORE: Parameter = Parameter {
+pub(super) const BEFORE: Parameter = Parameter {
     name: "before",
     location: Location::Query,
     required: Some(false),
@@ -84,7 +84,7 @@ const BEFORE: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "maxLength": 100}"#),
 };
 
-const BEFORE_CHANGE: Parameter = Parameter {
+pub(super) const BEFORE_CHANGE: Parameter = Parameter {
     name: "before",
     location: Location::Query,
     required: Some(false),
@@ -113,7 +113,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 error("403"),
                 error("503"),
             ],
-            display: Display::No,
+            display: Display::Twin("displayNotebookHome"),
         }],
     },
     PathItem {
@@ -184,7 +184,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     error("404"),
                     error("503"),
                 ],
-                display: Display::No,
+                display: Display::Twin("displayNotePage"),
             },
             Operation {
                 method: Method::Delete,
@@ -231,7 +231,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     error("404"),
                     error("503"),
                 ],
-                display: Display::No,
+                display: Display::Twin("displayNotePageHistory"),
             },
             Operation {
                 method: Method::Post,
@@ -315,7 +315,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 error("404"),
                 error("503"),
             ],
-            display: Display::No,
+            display: Display::Twin("displayUndoNotePageChange"),
         }],
     },
     PathItem {
@@ -339,7 +339,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 error("404"),
                 error("503"),
             ],
-            display: Display::No,
+            display: Display::Twin("displayBookJournal"),
         }],
     },
     PathItem {

@@ -36,6 +36,7 @@ import '../data/reading_settings.dart';
 import '../data/shelf_repository.dart';
 import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
+import '../data/test_rounds.dart';
 import '../data/waiting_places.dart';
 import 'focus/profile.dart';
 import 'held_book.dart';
@@ -178,9 +179,10 @@ class LibrarySession extends ChangeNotifier {
   late final answerSaves = AnswerSaves(notes);
   late final keptAnswers = KeptAnswers(notes);
   late final notes = Annotations(api, reader.id);
-  late CatchUps? catchUps = offline || api.isDisplay
+  late CatchUps? catchUps = offline ? null : ServerCatchUps(api, reader.id);
+  late TestRounds? testRounds = offline
       ? null
-      : ServerCatchUps(api, reader.id);
+      : ServerTestRounds(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
   final _personal = <int, Future<Map<String, BookRow>>>{};
   Future<Map<String, BookRow>> personal(int wpm) =>
@@ -190,6 +192,7 @@ class LibrarySession extends ChangeNotifier {
   bool hasOpenedBook = false, phoneResume = false;
   void Function(CatalogBook book)? readBook;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
+  ValueChanged<CatalogBook>? catchUpOn;
   Future<void> Function(String book)? keepDocked;
   late final tvs = TvWatch(api);
   final _pages =

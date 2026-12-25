@@ -22,6 +22,7 @@ use super::support::{private, private_json, query};
 use super::tidying::whole::{by_hand, offered};
 use crate::{Ports, Services};
 
+mod tv;
 mod way;
 
 const LARGEST: usize = 4_000_000;
@@ -40,6 +41,7 @@ pub(super) enum Route {
     Journal(String),
     OnePage(String),
     Way(way::Route),
+    Tv(tv::Route),
 }
 
 impl Route {
@@ -47,12 +49,16 @@ impl Route {
         match self {
             Self::Create | Self::Delete(_) | Self::Change(_) | Self::Undo(_) | Self::OnePage(_) => true,
             Self::Way(route) => route.writes(),
+            Self::Tv(route) => route.writes(),
             Self::Home | Self::List | Self::Page(_) | Self::History(_) | Self::Markdown(_) | Self::Journal(_) => false,
         }
     }
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
+    if let Some(rest) = local.strip_prefix("display/me/notebook") {
+        return tv::route(method, rest).map(Route::Tv);
+    }
     let rest = local.strip_prefix("me/notebook")?;
     if rest.is_empty() {
         return (method == Method::GET).then_some(Route::Home);
@@ -136,6 +142,7 @@ async fn answered<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: &Route
         }
         Route::OnePage(book) => one_page(api, call, book).await,
         Route::Way(route) => way::answered(api, call, route).await,
+        Route::Tv(route) => tv::answered(api, &call.parts, route).await,
     }
 }
 

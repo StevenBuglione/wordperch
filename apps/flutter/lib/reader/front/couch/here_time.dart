@@ -68,7 +68,7 @@ class HereLine extends StatelessWidget {
       spacing: gap,
       children: [
         WpGlyph(Icons.play_arrow_rounded, size: size * 1.05, color: ink),
-        if (now != null)
+        if (now != null && !bar.isEmpty)
           ClipRRect(
             borderRadius: BorderRadius.circular(bar.height),
             child: SizedBox.fromSize(

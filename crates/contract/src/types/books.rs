@@ -2,6 +2,7 @@ mod annotations;
 mod ask;
 pub(super) mod catch_up;
 mod study;
+pub(super) mod test_me;
 mod words;
 mod xray;
 
@@ -19,6 +20,9 @@ pub use catch_up::{
 pub use study::{
     Challenge, ChapterDebrief, DebriefMoment, PreparedStudy, RecapBoundary, RecapScopes, StudyBlock, StudyCost,
     StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, TrialChoice,
+};
+pub use test_me::{
+    TestChapter, TestChoice, TestJudge, TestJudged, TestJudging, TestKind, TestQuestion, TestRound, TestSpan,
 };
 pub use words::{WordLocation, WordLookup, WordMoment, WordRequest};
 pub use xray::{XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson};

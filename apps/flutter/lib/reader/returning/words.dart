@@ -28,6 +28,8 @@ class ReturnWords implements CatchUpWords {
   @override
   String get talk => words.catchUpTalk;
   @override
+  String get test => words.testMe;
+  @override
   String get leaf => words.catchUpLeaf;
 
   String ago(Duration away) {

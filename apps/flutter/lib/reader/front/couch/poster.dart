@@ -98,10 +98,17 @@ class WholeCover extends StatelessWidget {
 }
 
 class SoftCover extends StatelessWidget {
-  const SoftCover(this.session, this.book, {this.light = .8, super.key});
+  const SoftCover(
+    this.session,
+    this.book, {
+    this.light = .8,
+    this.fit = BoxFit.fill,
+    super.key,
+  });
   final LibrarySession session;
   final CoverRef book;
   final double light;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
@@ -111,7 +118,7 @@ class SoftCover extends StatelessWidget {
       if (cover == null) return const SizedBox.expand();
       return Image(
         image: ResizeImage(cover, width: 6, height: 9),
-        fit: BoxFit.fill,
+        fit: fit,
         filterQuality: FilterQuality.high,
         gaplessPlayback: true,
         excludeFromSemantics: true,
