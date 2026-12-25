@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../domain/wire_values.dart';
 import '../kit.dart';
+import '../ui/couch/standing.dart';
 import '../ui/cover_lift.dart';
 import '../ui/cover_menu.dart';
 import '../ui/glass_menu.dart';
 import '../ui/menu_look.dart';
 import 'book_actions.dart';
 import 'components.dart';
+import 'front/couch/hold_menu.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 
@@ -96,8 +98,10 @@ class _CoverPressState extends State<CoverPress> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final holds = displayOf(context).mobile && !widget.session.offline;
-    final lifts = holds && widget.lifts;
+    final couch = displayOf(context).couch;
+    final holds =
+        (displayOf(context).mobile || couch) && !widget.session.offline;
+    final lifts = holds && widget.lifts && !couch;
     final still = MediaQuery.disableAnimationsOf(context);
     return Listener(
       onPointerDown: lifts ? (touch) => _hold.press(touch, still: still) : null,
@@ -114,7 +118,17 @@ class _CoverPressState extends State<CoverPress> with TickerProviderStateMixin {
           grow: widget.grow,
           pointerFeedback: !lifts,
           holdAfter: lifts ? LiftLook.wait : null,
-          onLongPress: holds ? _preview : null,
+          look: couch && widget.lifts ? FocusLook.own : FocusLook.fill,
+          onLongPress: !holds
+              ? null
+              : couch
+              ? () => showHoldMenu(
+                  context,
+                  widget.session,
+                  widget.book,
+                  (_) => widget.open(),
+                )
+              : _preview,
         ),
       ),
     );

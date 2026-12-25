@@ -16,6 +16,7 @@ import 'cover_grid.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
 import 'device_style.dart';
+import 'front/couch/home.dart';
 import 'front/home_page.dart';
 import 'home_hero.dart';
 import 'i18n/language.dart';
@@ -112,6 +113,18 @@ class DiscoveryView extends StatelessWidget {
         talk: talk,
         refresh: refresh,
         scroll: scroll,
+      );
+    }
+    if (d.couch) {
+      return CouchHome(
+        session,
+        home,
+        rows: chosen.arranged(phone: true),
+        details: details,
+        read: read,
+        listen: listen,
+        library: library,
+        passage: passage,
       );
     }
     if (!home.hasBooks) return HomeStatus(session, home: home);

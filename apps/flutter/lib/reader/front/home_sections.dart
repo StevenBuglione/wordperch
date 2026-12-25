@@ -118,44 +118,8 @@ class _NextCard extends StatelessWidget {
     );
   }
 
-  static num? _number(Object? value) => value is num ? value : null;
-
-  String? _before(BuildContext context, Json? series) {
-    final here = _number(series?['number']);
-    if (here == null) return null;
-    final earlier = [
-      for (final row in objects(series, 'books'))
-        if (row['status'] == 'finished' &&
-            (_number(row['number']) ?? here) < here)
-          row,
-    ]..sort((a, b) => (a['number'] as num).compareTo(b['number'] as num));
-    final last = earlier.lastOrNull;
-    if (last == null) return null;
-    final words = context.words;
-    final title = last['title'] as String;
-    final ended = last['finishedAt'] as int?;
-    if (ended == null) return words.libraryYouFinished(title);
-    final day = DateTime.fromMillisecondsSinceEpoch(ended * 1000);
-    final now = DateTime.now();
-    final locale = MaterialLocalizations.of(context);
-    if (daysSince(day, now) >= 180) return words.libraryYouFinished(title);
-    return words.libraryYouFinishedOn(
-      title,
-      daysSince(day, now) < 7
-          ? locale.formatFullDate(day).split(',').first
-          : locale.formatShortMonthDay(day),
-    );
-  }
-
   Widget _words(BuildContext context, Json? series) {
     final words = context.words;
-    final number = _number(series?['number']);
-    final count = objects(series, 'books').length;
-    final spoken = number == null
-        ? null
-        : number % 1 == 0
-        ? '${number.toInt()}'
-        : '$number';
     final note = quietOnTint(context);
     final large = largeText(context);
     return Column(
@@ -180,23 +144,64 @@ class _NextCard extends StatelessWidget {
           lines: large ? 6 : 4,
         ),
         gap(6),
-        if (_before(context, series) ?? book.author case final line?)
+        if (finishedBefore(context, series) ?? book.author case final line?)
           text(line, PhoneText.second.size, height: 1.3, tracking: -.2),
         gap(12),
         text(
-          [
-            if (spoken != null)
-              number! <= count
-                  ? words.libraryVolumeOf(spoken, '$count')
-                  : words.libraryVolume(spoken),
-            ?readingLength(context, book),
-          ].join('  ·  '),
+          nextStanding(context, book, series),
           PhoneText.note.size,
           color: note,
         ),
       ],
     );
   }
+}
+
+num? _number(Object? value) => value is num ? value : null;
+
+String? finishedBefore(BuildContext context, Json? series) {
+  final here = _number(series?['number']);
+  if (here == null) return null;
+  final earlier = [
+    for (final row in objects(series, 'books'))
+      if (row['status'] == 'finished' &&
+          (_number(row['number']) ?? here) < here)
+        row,
+  ]..sort((a, b) => (a['number'] as num).compareTo(b['number'] as num));
+  final last = earlier.lastOrNull;
+  if (last == null) return null;
+  final words = context.words;
+  final title = last['title'] as String;
+  final ended = last['finishedAt'] as int?;
+  if (ended == null) return words.libraryYouFinished(title);
+  final day = DateTime.fromMillisecondsSinceEpoch(ended * 1000);
+  final now = DateTime.now();
+  final locale = MaterialLocalizations.of(context);
+  if (daysSince(day, now) >= 180) return words.libraryYouFinished(title);
+  return words.libraryYouFinishedOn(
+    title,
+    daysSince(day, now) < 7
+        ? locale.formatFullDate(day).split(',').first
+        : locale.formatShortMonthDay(day),
+  );
+}
+
+String nextStanding(BuildContext context, CatalogBook book, Json? series) {
+  final words = context.words;
+  final number = _number(series?['number']);
+  final count = objects(series, 'books').length;
+  final spoken = number == null
+      ? null
+      : number % 1 == 0
+      ? '${number.toInt()}'
+      : '$number';
+  return [
+    if (spoken != null)
+      number! <= count
+          ? words.libraryVolumeOf(spoken, '$count')
+          : words.libraryVolume(spoken),
+    ?readingLength(context, book),
+  ].join('  ·  ');
 }
 
 List<Json> objects(Json? data, String key) => [

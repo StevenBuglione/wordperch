@@ -195,6 +195,7 @@ class AccountBadge extends StatelessWidget {
                 ],
               )
             : portrait,
+        beyond: d.couch ? const EdgeInsets.all(8) : EdgeInsets.zero,
       ),
     );
     return unread == null

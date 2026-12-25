@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../data/location.dart';
 
 class SearchRoute {
@@ -5,6 +7,7 @@ class SearchRoute {
   bool _returnHome = false;
   bool _browsed = false;
   int _revision = 0;
+  final asked = ValueNotifier('');
 
   int get revision => _revision;
   String? get query => _query;
@@ -24,6 +27,14 @@ class SearchRoute {
     _query = term;
     _revision++;
   }
+
+  void ask(String words) {
+    enter(words, fromHome: false);
+    asked.value = '';
+    asked.value = words;
+  }
+
+  void dispose() => asked.dispose();
 
   void edit(String value) {
     if (searching) _query = value;

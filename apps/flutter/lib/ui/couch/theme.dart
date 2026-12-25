@@ -32,6 +32,20 @@ ThemeData couchTheme(ThemeData theme) {
     filledButtonTheme: FilledButtonThemeData(style: style(quiet)),
     elevatedButtonTheme: ElevatedButtonThemeData(style: style(quiet)),
     outlinedButtonTheme: OutlinedButtonThemeData(style: style(null)),
+    switchTheme: SwitchThemeData(
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.focused) ? ink : Colors.white,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.focused)
+            ? fill
+            : states.contains(WidgetState.selected)
+            ? const Color(0xff30d158)
+            : rest.withValues(alpha: .3),
+      ),
+    ),
     iconButtonTheme: IconButtonThemeData(style: style(null, words: false)),
   );
 }
