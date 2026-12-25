@@ -31,6 +31,14 @@ fn a_writers_cover_is_one_of_their_books() {
 }
 
 #[test]
+fn a_screens_answers_differ_only_in_the_servers_start() {
+    let told = |start: &str, count: &str| json!({"server": start, "version": format!("{start}-{count}")});
+    let shown = |body: &Value| chosen_by_id("/api/v2/display/commands?wait=1", body).into_owned();
+    assert_eq!(shown(&told("f4ca4942", "5-1")), shown(&told("316c1cb9", "5-1")));
+    assert_ne!(shown(&told("f4ca4942", "5-1")), shown(&told("316c1cb9", "6-1")));
+}
+
+#[test]
 fn json_in_mcp_text_is_masked() {
     let reply = |at: &str| {
         let inner = json!({"id": "7d1f0c2a-4b8e-4c1d-9a3e-5f6b7c8d9e01", "updatedAt": at, "text": "a note"});
