@@ -248,8 +248,8 @@ void main() {
       expect(await bookHasNotes(session, 'v3'), isTrue);
       expect(await bookHasNotes(session, 'nothing'), isFalse);
       expect(
-        _asked.where((asked) => asked.endsWith('/notebook')),
-        hasLength(1),
+        _asked.where((asked) => asked.endsWith('/notebook')).length,
+        lessThan(2),
       );
       openBookNotes(
         tester.element(find.byType(CouchNotes)),

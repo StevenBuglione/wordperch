@@ -300,6 +300,17 @@ void main() {
     }, replies: _replies(offset: 0, notes: true));
   });
 
+  testWidgets('the notebook still shows every highlight after Home asked', (
+    tester,
+  ) async {
+    await Couch.app(tester, (couch) async {
+      await couch.settle();
+      await couch.menu('Notebook');
+      await couch.press(Remote.arrowDown);
+      expect(couch.focused, startsWith('Everything'));
+    });
+  });
+
   testWidgets('focus moves beside a choice that is gone', (tester) async {
     var away = 5;
     await Couch.app(

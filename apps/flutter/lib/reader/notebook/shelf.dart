@@ -20,7 +20,7 @@ class NotesShelf extends ChangeNotifier {
   bool _closed = false, _wanted = false, _reading = false;
   bool unread = false;
   bool active = false;
-  bool _late = false;
+  bool _late = true;
   final _asked = <String>{};
   final lost = <String>{};
 
