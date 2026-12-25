@@ -38,7 +38,7 @@ impl Home {
         self.ask(who, "DELETE", &path, Value::Null).await
     }
 
-    async fn writers(&self, who: &str) -> Vec<(String, String)> {
+    pub(super) async fn writers(&self, who: &str) -> Vec<(String, String)> {
         let authors = self.get(who, "authors").await;
         let mut names = authors["authors"]
             .as_array()
@@ -64,7 +64,7 @@ impl Home {
     }
 }
 
-fn names(authors: &[(String, String)]) -> Vec<&str> {
+pub(super) fn names(authors: &[(String, String)]) -> Vec<&str> {
     authors.iter().map(|(name, _)| name.as_str()).collect()
 }
 

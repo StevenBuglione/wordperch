@@ -6,6 +6,8 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use wordperch_contract::types::DisplayStateInput;
 use wordperch_reading_api::remote::Report;
 
+use super::near::Phones;
+
 const MOST_HELD: usize = 512;
 const HELD_BY_A_READER: usize = 12;
 const HELD_BY_A_TV: usize = 3;
@@ -74,6 +76,7 @@ pub(in crate::api) struct Live {
     held: Arc<Semaphore>,
     readers: Mutex<HashMap<String, Arc<Line>>>,
     tvs: Mutex<HashMap<String, Arc<Tv>>>,
+    pub(super) phones: Phones,
 }
 
 impl std::fmt::Debug for Live {
@@ -95,6 +98,7 @@ impl Default for Live {
             held: Arc::new(Semaphore::new(MOST_HELD)),
             readers: Mutex::default(),
             tvs: Mutex::default(),
+            phones: Phones::default(),
         }
     }
 }

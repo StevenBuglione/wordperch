@@ -1,11 +1,17 @@
 #![expect(clippy::expect_used, reason = "contract tests fail by panicking")]
 
 mod choices;
+mod times;
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use crate::{Audio, Failure, MOST_TEXT, Reading, Request, Speaker};
+
+pub use times::{
+    WORDS, a_voice_without_times_says_so, a_word_past_the_sound_is_never_told, silence,
+    word_times_arrive_with_the_audio,
+};
 
 pub use choices::{a_changed_destination_needs_a_new_yes, the_service_keeps_its_key_until_it_is_replaced};
 
@@ -19,6 +25,8 @@ const SOON: Duration = Duration::from_secs(10);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reply {
     Audio,
+    Timed,
+    Late,
     Cut,
     Page,
     Refuses { status: u16, code: &'static str },
@@ -161,6 +169,17 @@ macro_rules! speech_contract {
                 $crate::contract::$name(bench).await;
             }
         )*
+    };
+}
+
+#[macro_export]
+macro_rules! speech_times_contract {
+    ($bench:path) => {
+        $crate::speech_contract!(@tests $bench;
+            word_times_arrive_with_the_audio,
+            a_word_past_the_sound_is_never_told,
+            a_voice_without_times_says_so,
+        );
     };
 }
 

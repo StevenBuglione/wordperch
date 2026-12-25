@@ -93,7 +93,7 @@ class CouchAnswer extends StatelessWidget {
       SourceKind.web => (source.label, source.site),
       SourceKind.chat => (source.chatTitle ?? words.appTabChats, source.quote),
     };
-    final go = source.kind == SourceKind.web ? null : open(source);
+    final go = open(source);
     if (go == null) {
       return ReadStep(
         Column(
@@ -108,11 +108,17 @@ class CouchAnswer extends StatelessWidget {
       );
     }
     return CouchRow(
-      line == null ? name : '“$line”',
+      line == null || source.kind == SourceKind.web ? name : '“$line”',
       go,
-      detail: line == null ? null : name,
+      detail: source.kind == SourceKind.web
+          ? words.tvHandSource
+          : line == null
+          ? null
+          : name,
       serif: source.kind == SourceKind.book && line != null,
-      trailing: Icons.chevron_right,
+      trailing: source.kind == SourceKind.web
+          ? Icons.phone_iphone
+          : Icons.chevron_right,
       lines: 3,
     );
   }

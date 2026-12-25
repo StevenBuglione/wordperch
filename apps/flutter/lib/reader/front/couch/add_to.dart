@@ -2,30 +2,38 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../data/api.dart';
+import '../../../data/catalog.dart';
 import '../../../data/discovery.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/panel.dart';
 import '../../components.dart';
 import '../../couch/rows.dart';
+import '../../guest/hand_panel.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 
-Future<T?> showAddTo<T>(
+Future<Null> showAddTo(
   BuildContext context,
   LibrarySession session,
-  String book,
-) => showCouchPanel<T>(
-  context,
-  dismiss: context.words.commonClose,
-  builder: (_) => AddTo(session, book),
-);
+  CatalogBook book,
+) async {
+  final phone = bookOnPhone(session.tv?.guest, HandKind.list, book);
+  final over = await showCouchPanel<bool>(
+    context,
+    dismiss: context.words.commonClose,
+    builder: (_) => AddTo(session, book.id, phone: phone != null),
+  );
+  if (over == true && context.mounted) await phone?.call(context);
+}
 
 typedef _Holder = ({String id, String name, bool holds});
 
 class AddTo extends StatefulWidget {
-  const AddTo(this.session, this.book, {super.key});
+  const AddTo(this.session, this.book, {this.phone = false, super.key});
   final LibrarySession session;
   final String book;
+  final bool phone;
 
   @override
   State<AddTo> createState() => _AddToState();
@@ -36,8 +44,23 @@ class _AddToState extends State<AddTo> {
   List<_Holder> _own = const [];
   final _busy = <String>{};
 
+  bool _older(Object error) =>
+      widget.phone &&
+      error is ApiFailure &&
+      const {404, 405}.contains(error.status) &&
+      !const {'shelf_not_found', 'book_not_found'}.contains(error.code);
+
+  void _overToPhone() => Navigator.pop(context, true);
+
   Future<bool> _load() async {
-    final data = await widget.session.shelves.shelves(book: widget.book);
+    final Json data;
+    try {
+      data = await widget.session.shelves.shelves(book: widget.book);
+    } on ApiFailure catch (error) {
+      if (!mounted || !_older(error)) rethrow;
+      _overToPhone();
+      return false;
+    }
     _own = [
       for (final one in items(data, 'mine'))
         if (one['kind'] == 'collection')
@@ -65,6 +88,7 @@ class _AddToState extends State<AddTo> {
     } on Object catch (error) {
       if (mounted) {
         setState(() => _mark(one.id, holds: one.holds));
+        if (_older(error)) return _overToPhone();
         toast(context, humanError(error));
       }
     } finally {
@@ -94,6 +118,7 @@ class _AddToState extends State<AddTo> {
               color: Tones.of(context).secondary,
               height: 1.4,
             ),
+            ?_lists(first: true),
           ],
         ),
       );
@@ -119,6 +144,7 @@ class _AddToState extends State<AddTo> {
                     first: i == 0,
                     key: ValueKey(one.id),
                   ),
+                if (_lists() case final row?) ...[gap(28), row],
               ],
             ),
           ),
@@ -126,6 +152,16 @@ class _AddToState extends State<AddTo> {
       ),
     );
   }
+
+  Widget? _lists({bool first = false}) => widget.phone
+      ? CouchRow(
+          context.words.libraryMenuAddToList,
+          _overToPhone,
+          detail: context.words.tvHandTitle,
+          icon: Icons.smartphone,
+          first: first,
+        )
+      : null;
 
   Widget _title(String words) => Semantics(
     header: true,

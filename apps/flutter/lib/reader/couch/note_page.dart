@@ -10,20 +10,13 @@ import '../../ui/couch/button.dart';
 import '../chat/answer_text.dart';
 import '../components.dart';
 import '../i18n/language.dart';
-import '../library_session.dart';
 import 'panes.dart';
 import 'rows.dart';
 
 class CouchNotePage extends StatefulWidget {
-  const CouchNotePage(
-    this.session,
-    this.note, {
-    required this.visit,
-    super.key,
-  });
-  final LibrarySession session;
+  const CouchNotePage(this.note, {required this.visit, super.key});
   final NoteFacts note;
-  final Future<void> Function() visit;
+  final Future<bool> Function() visit;
 
   @override
   State<CouchNotePage> createState() => _CouchNotePageState();
@@ -45,13 +38,9 @@ class _CouchNotePageState extends State<CouchNotePage> {
   Future<void> _open() async {
     if (_opening) return;
     _opening = true;
-    try {
-      await widget.visit();
-    } on Object catch (e) {
-      if (mounted) toast(context, humanError(e));
-    } finally {
-      _opening = false;
-    }
+    final opened = await widget.visit();
+    _opening = false;
+    if (!opened && mounted) toast(context, context.words.pagesPassageAway);
   }
 
   @override

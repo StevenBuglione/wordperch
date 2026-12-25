@@ -114,6 +114,7 @@ fn classify(error: &wasmtime::Error) -> CallError {
 pub(crate) struct ReadsAloud {
     pub(crate) destination: String,
     pub(crate) data: Option<PluginData>,
+    pub(crate) tells_times: bool,
 }
 
 pub(crate) struct Start {

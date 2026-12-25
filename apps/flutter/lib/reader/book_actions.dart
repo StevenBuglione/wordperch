@@ -23,6 +23,7 @@ import 'collections/membership.dart';
 import 'components.dart';
 import 'download_controls.dart';
 import 'front/couch/add_to.dart';
+import 'guest/hand_panel.dart';
 import 'i18n/language.dart';
 import 'inbox.dart';
 import 'intelligence/book_privacy.dart';
@@ -205,11 +206,12 @@ class _BookActions extends State<BookActions> {
   });
 
   void report() {
-    final account = widget.session.account, book = widget.book.id;
-    open((context) async {
-      await openPreference<void>(context, FeedbackPage(account, book: book));
-      return null;
-    });
+    final BookActions(:session, :book) = widget;
+    final sheet = FeedbackPage(session.account, book: book.id);
+    open(
+      bookOnPhone(session.tv?.guest, HandKind.problem, book) ??
+          (context) => openPreference<Null>(context, sheet),
+    );
   }
 
   Widget get privacy => BookPrivacySwitch(
@@ -237,16 +239,14 @@ class _BookActions extends State<BookActions> {
   }
 
   void addTo() {
-    final session = widget.session, book = widget.book.id;
+    final BookActions(:session, :book) = widget;
     open((context) => showAddTo(context, session, book));
   }
 
   void membership(bool lists) {
     final session = widget.session, book = widget.book.id;
-    open((context) async {
-      await showPage<void>(context, Membership(session, book, lists: lists));
-      return null;
-    });
+    final page = Membership(session, book, lists: lists);
+    open((context) => showPage<Null>(context, page));
   }
 
   void openLoans(Lending lending, BookLoans loans) {

@@ -80,7 +80,7 @@ pub(super) fn alike(a: &str, b: &str) -> Option<Alike> {
     (title_key(main_a) == title_key(main_b) && !tells_books_apart(rest)).then_some(Alike::WithoutSubtitle)
 }
 
-pub(super) fn series_core(name: &str) -> String {
+pub(crate) fn series_core(name: &str) -> String {
     let key = title_key(name);
     let mut words = key.split(' ').collect::<Vec<_>>();
     while words.len() > 1 && words.last().is_some_and(|last| SERIES_WORDS.contains(last)) {

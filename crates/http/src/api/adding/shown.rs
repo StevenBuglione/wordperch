@@ -116,6 +116,9 @@ fn found<S: Services>(
                 };
                 let mut landed = placed::landed::<S>(db, &asked, view, &names)?;
                 (landed.lookup, landed.record) = looking::shown::<S>(db, &asked, &book.title, looks_up)?;
+                if looks_up {
+                    landed.closed = looking::closed::<S>(db, at.reader, entry, &book.id)?;
+                }
                 placed |= landed.fitted.is_some();
                 book.series = landed.series.take().or(book.series.take());
                 landed
@@ -236,6 +239,7 @@ fn wire(item: Added, book: Option<t::AddedBookFound>, landed: Landed, may_share:
         fitted: landed.fitted,
         question: landed.question.or(landed.record),
         lookup: landed.lookup,
+        not_looked_up: landed.closed,
     }
 }
 

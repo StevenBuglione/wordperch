@@ -577,6 +577,23 @@ suggestions::trait Suggestions< D : Db >::fn forget_book_results (db : & D :: Co
 suggestions::trait Suggestions< D : Db >::fn list < S : std :: hash :: BuildHasher > (db : & D :: Conn , principal : & str , books : Option < & HashSet < String , S > > , now : i64 ,) -> Result < Vec < Suggestion > , D :: Failure >
 suggestions::trait Suggestions< D : Db >::fn noted_books (db : & D :: Conn , principal : & str) -> Result < Vec < String > , D :: Error >
 suggestions::trait Suggestions< D : Db >::fn skip (db : & D :: Conn , principal : & str , id : & str , now : i64) -> Result < () , D :: Failure >
+tidy::# [derive (Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord , Hash)] pub enum About { Author , Series , }
+tidy::# [derive (Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord , Hash)] pub enum Certainty { Spelling , Likely , Guess , }
+tidy::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Decision { Join { stays : usize } , KeepApart , }
+tidy::# [derive (Debug , Clone , PartialEq , Default)] pub struct Tidied { pub suggestions : Vec < Suggestion > , pub steps : Vec < Step > , }
+tidy::# [derive (Debug , Clone , PartialEq , Eq , PartialOrd , Ord , Hash)] pub struct Place { pub connection : String , pub id : String , }
+tidy::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Recorded { pub place : Place , pub source : String , pub record : String , }
+tidy::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Side { pub place : Place , pub name : String , pub books : usize , pub covers : Vec < String > , pub titles : Vec < String > , }
+tidy::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Step { pub id : String , pub about : About , pub apart : bool , pub name : String , pub names : Vec < String > , pub books : usize , pub at : i64 , }
+tidy::# [derive (Debug , Clone , PartialEq)] pub enum Reason { Spelling , Shortened , Turned , Name , Author , Fills (i64) , Source (String) , }
+tidy::# [derive (Debug , Clone , PartialEq)] pub struct Suggestion { pub id : String , pub about : About , pub certainty : Certainty , pub sides : Vec < Side > , pub stays : usize , pub why : Vec < Reason > , }
+tidy::const MOST_COVERS: usize
+tidy::const MOST_SUGGESTED: usize
+tidy::impl About::const fn name (self) -> & 'static str
+tidy::trait Tidy< D : Db >
+tidy::trait Tidy< D : Db >::fn decide (db : & D :: Conn , suggestion : & Suggestion , decision : Decision , now : i64) -> Result < () , D :: Failure >
+tidy::trait Tidy< D : Db >::fn look (db : & D :: Conn , active : & str , recorded : & [Recorded]) -> Result < Tidied , D :: Failure >
+tidy::trait Tidy< D : Db >::fn undo (db : & D :: Conn , step : & str) -> Result < bool , D :: Failure >
 works::# [derive (Debug , Clone , Serialize)] pub struct MatchBook { pub work : String , pub title : String , pub library : String , pub writers : Vec < String > , }
 works::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct AutoLink { pub work : String , pub copy : String , pub title : String , pub library : String , pub joined : String , pub link : String , pub linked_at : i64 , }
 works::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct Decision { pub a : MatchBook , pub b : MatchBook , pub decision : String , pub decided_by : Option < String > , pub decided_at : i64 , }

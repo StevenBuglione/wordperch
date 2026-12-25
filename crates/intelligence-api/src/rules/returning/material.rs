@@ -3,6 +3,7 @@ use std::fmt::Write as _;
 
 use serde_json::{Value, json};
 
+use super::ask::{LEAST_POINTS, MOST_POINTS};
 use super::{MOST_FROM, MOST_OPEN, MOST_PATH, MOST_PRESENT, index};
 use crate::rules::ahead::owner;
 use crate::rules::ask::sentences;
@@ -43,7 +44,12 @@ has asked and not yet answered. A question of yours isn't one of theirs. At most
 - present: who is in the last scene, with the few words that place them. In a book that explains: the ideas needed \
 for the last page. At most three, 55 characters each. name is the name or the idea alone.
 - path: how it came to this, one step to a line, in the book's order, only the steps that led here. At most six, 45 \
-characters each.";
+characters each.
+- ask: one question for a reader who wants to see what they remember. It is about something that matters in what they \
+read, a why or a how, and the passages answer it. Not a name, a number or a yes or no. The question doesn't give its \
+answer away. At most 90 characters.
+- ask.points: what a good answer says, one thing to a point. Two to four, 70 characters each. If the passages don't \
+answer a question like that, leave ask.text empty and ask.points without any.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Material {
@@ -243,7 +249,7 @@ fn schema() -> Value {
     let numbers = json!({"type": "array", "items": {"type": "integer"}});
     let sourced = [("text", text.clone()), ("passages", numbers), ("quote", text.clone())];
     let line = object(&sourced);
-    let someone = object(&[&[("name", text)], sourced.as_slice()].concat());
+    let someone = object(&[&[("name", text.clone())], sourced.as_slice()].concat());
     let list = |of: &Value| json!({"type": "array", "items": of});
     object(&[
         ("ideas", json!({"type": "boolean"})),
@@ -252,6 +258,7 @@ fn schema() -> Value {
         ("open", list(&line)),
         ("present", list(&someone)),
         ("path", list(&line)),
+        ("ask", object(&[("text", text), ("points", list(&line))])),
     ])
 }
 
@@ -277,8 +284,8 @@ pub fn material(limit: &Scope, title: &str) -> Option<Material> {
         prompt: prompt.collect::<Vec<_>>().join("\n\n"),
         passages: [before, marked, last].concat(),
         instructions: format!(
-            "{INSTRUCTIONS}\n\nMore than {MOST_OPEN} open, {MOST_PRESENT} present, {MOST_PATH} path or {MOST_FROM} \
-             passages are thrown away."
+            "{INSTRUCTIONS}\n\nMore than {MOST_OPEN} open, {MOST_PRESENT} present, {MOST_PATH} path, {MOST_POINTS} \
+             ask.points or {MOST_FROM} passages are thrown away, and an ask with fewer than {LEAST_POINTS} points is too."
         ),
         schema: schema(),
     })

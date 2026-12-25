@@ -183,6 +183,16 @@ pub enum AddedBookIdentity {
     Unknown,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "snake_case")]
+#[wire(
+    description = "kept_from_ai: the person asking keeps this book private from AI. unavailable: it can't be looked up for another reason."
+)]
+pub enum AddedBookNotLookedUp {
+    KeptFromAi,
+    Unavailable,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AddedBookLookup {
@@ -225,6 +235,7 @@ pub(in crate::types) fn include(registry: &mut Registry) {
     registry.include::<AddedBookFitted>();
     registry.include::<AddedBookIdentity>();
     registry.include::<AddedBookLookup>();
+    registry.include::<AddedBookNotLookedUp>();
     registry.include::<AddedBookOf>();
     registry.include::<AddedBookPlace>();
     registry.include::<AddedBookQuestion>();

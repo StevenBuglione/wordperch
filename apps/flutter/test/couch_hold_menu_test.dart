@@ -7,6 +7,7 @@ import 'package:wordperch_playground/reader/front/couch/add_to.dart';
 
 import 'support/couch.dart';
 import 'support/front_library.dart';
+import 'support/tv_line.dart';
 
 http.Response _json(Object body, [int status = 200]) => http.Response(
   jsonEncode(body),
@@ -29,12 +30,15 @@ Future<void> _held(
   Future<void> Function(Couch couch, List<String> sent) body, {
   Set<String>? held,
   int refused = 200,
+  String refusal = 'shelf_full',
+  TvLine? line,
 }) {
   final server = FrontServer(FrontServer.shelf(20));
   final sent = <String>[];
   return Couch.app(
     tester,
     replies: {
+      ...?line?.replies(const {}),
       '*': (http.BaseRequest asked) {
         final path = asked.url.path.split('/display/').last;
         if (path == 'me/shelves' && held != null) {
@@ -58,7 +62,7 @@ Future<void> _held(
             return _json(jsonDecode(said) as Object);
           }
           if (path.endsWith('/books')) {
-            if (refused != 200) return _json({'code': 'shelf_full'}, refused);
+            if (refused != 200) return _json({'code': refusal}, refused);
             final id = path.split('/')[2];
             said.contains('add') ? held?.add(id) : held?.remove(id);
             return _json(_shelf(id, 'Evenings', held ?? {}));
@@ -150,6 +154,50 @@ void main() {
         isNot(isSemantics(isSelected: true)),
       );
     });
+  });
+
+  testWidgets('reading lists are handed to the phone from the last row', (
+    tester,
+  ) async {
+    final line = TvLine();
+    await _held(tester, held: {}, line: line, (couch, sent) async {
+      await couch.along(Remote.arrowDown, 'Add to collection', most: 4);
+      await couch.press(Remote.select);
+      await couch.settle();
+      await couch.along(
+        Remote.arrowDown,
+        'Add to list, Continue on your phone',
+        most: 3,
+      );
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(find.byType(AddTo), findsNothing);
+      expect((line.state['handoff'] as Map?)?['kind'], 'list');
+      expect(sent, isEmpty);
+    });
+  });
+
+  testWidgets('an older server that cannot do it leaves it to the phone', (
+    tester,
+  ) async {
+    final line = TvLine();
+    await _held(
+      tester,
+      held: {},
+      refused: 404,
+      refusal: 'not_found',
+      line: line,
+      (couch, sent) async {
+        await couch.along(Remote.arrowDown, 'Add to collection', most: 4);
+        await couch.press(Remote.select);
+        await couch.settle();
+        await couch.press(Remote.select);
+        await couch.settle();
+        expect(sent, hasLength(1));
+        expect(find.byType(AddTo), findsNothing);
+        expect((line.state['handoff'] as Map?)?['kind'], 'list');
+      },
+    );
   });
 
   testWidgets('without collections the panel says where to make one', (

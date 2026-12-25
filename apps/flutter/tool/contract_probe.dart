@@ -340,27 +340,18 @@ Future<void> verifyPairing(Api reader, Uri server, String book) async {
     final editions = Editions(display);
     final e = await editions.prepare(book);
     final study = Study(display, id, book);
-    final quiz = await study.start().read({
-      'mode': 'quiz',
+    final run = study.start();
+    final recap = await run.read({
+      'mode': 'recap',
       'choice': 'source',
-      'count': 3,
+      'depth': 'standard',
     });
-    check(quiz.questions.isNotEmpty && checkedStudy(quiz), 'shared quiz');
-    final first = await study.grade(
-      quiz.session!,
-      0,
-      (quiz.questions.first['correct'] as List).cast<int>(),
+    check(recap.blocks.isNotEmpty && checkedStudy(recap), 'shared recap');
+    check(
+      (await study.restore(run.plan!.forReturn())).blocks.length ==
+          recap.blocks.length,
+      'shared restore',
     );
-    check(first.results.single, 'shared grade');
-    if (quiz.questions.length > 1) {
-      final resumed = await study.start().read(studyIntent('Resume my quiz.')!);
-      check(
-        resumed.session == quiz.session &&
-            resumed.results.single &&
-            resumed.resumable,
-        'shared resume',
-      );
-    }
     final href = e.chapters.single;
     final story = await editions.chapter(e, href);
     check(story.contains('lantern'), 'TV chapter');

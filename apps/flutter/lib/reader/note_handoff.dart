@@ -138,6 +138,7 @@ Future<void> handOff(
   int start,
   String quote, {
   bool speak = false,
+  ValueChanged<String>? handed,
 }) async {
   final reply = await showDialog<String>(
     context: context,
@@ -150,6 +151,7 @@ Future<void> handOff(
       start,
       quote,
       speech: speak ? Dictation() : null,
+      handed: handed,
     ),
   );
   if (reply != null && context.mounted) toast(context, reply);

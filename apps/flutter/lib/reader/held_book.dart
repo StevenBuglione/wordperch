@@ -19,7 +19,8 @@ enum HeldMove {
   page(ReadingWay.page),
   bookmark(null),
   contents(null),
-  about(null);
+  about(null),
+  tv(null);
 
   const HeldMove(this.way);
   final ReadingWay? way;
@@ -112,8 +113,11 @@ class HeldBook {
 
   static String joined(List<String> parts) => parts.join(' · ');
 
-  static Set<HeldMove> _moves(LibrarySession session) =>
-      {...HeldMove.values}..removeAll({if (session.offline) HeldMove.bookmark});
+  static Set<HeldMove> _moves(LibrarySession session) => {...HeldMove.values}
+    ..removeAll({
+      if (session.offline) HeldMove.bookmark,
+      if (!session.tvOffer.on) HeldMove.tv,
+    });
 
   static String? _chapterLeft(ReaderStrings words, int? minutes) =>
       switch (minutes) {

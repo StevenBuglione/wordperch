@@ -15,7 +15,7 @@ use crate::catalog::query::{JOINED, view_visible};
 use crate::{Library, works};
 
 const UNREADABLE: Error = Error::Internal("a placement could not be read");
-const PLACED: &str = "LEFT JOIN copy_series p ON p.copy_id=b.copy_id
+const PLACED: &str = "LEFT JOIN shown_series p ON p.copy_id=b.copy_id
     LEFT JOIN catalog_series t ON t.connection_id=p.connection_id AND t.upstream_id=p.upstream_series";
 
 pub(super) const NATIVE: &str = "native-folders";
@@ -84,7 +84,9 @@ fn read<T: DeserializeOwned>(text: Option<String>) -> Result<Option<T>> {
 fn writers(db: &Connection, visible: &str) -> rusqlite::Result<HashMap<String, Vec<String>>> {
     let mut found: HashMap<String, Vec<String>> = HashMap::new();
     let mut query = db.prepare_cached(&format!(
-        "SELECT b.copy_id,w.name {JOINED} JOIN catalog_writer w ON w.connection_id=b.connection_id
+        "SELECT b.copy_id,COALESCE((SELECT n.name FROM tidy_joined j JOIN catalog_writer n ON n.connection_id=j.shown_connection
+            AND n.person_id=j.shown_id WHERE j.about='author' AND j.connection_id=w.connection_id
+            AND j.upstream_id=w.person_id LIMIT 1),w.name) {JOINED} JOIN catalog_writer w ON w.connection_id=b.connection_id
             AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
          WHERE {visible} ORDER BY b.copy_id,w.position"
     ))?;
@@ -112,7 +114,7 @@ fn identifiers(db: &Connection) -> rusqlite::Result<HashMap<String, Vec<Known>>>
     Ok(found)
 }
 
-pub(super) fn seen(view: &View, private: bool) -> String {
+pub(crate) fn seen(view: &View, private: bool) -> String {
     let mut visible = view_visible(view);
     if !private {
         visible.push_str(" AND NOT EXISTS (SELECT 1 FROM private_copy own WHERE own.id=b.copy_id)");
@@ -124,7 +126,7 @@ fn connected(connection: String) -> Option<String> {
     (connection != NATIVE).then_some(connection)
 }
 
-fn shelf(db: &Connection, view: &View, private: bool) -> Result<Shelf> {
+pub(crate) fn shelf(db: &Connection, view: &View, private: bool) -> Result<Shelf> {
     let visible = seen(view, private);
     let mut writers = writers(db, &visible)?;
     let mut identifiers = identifiers(db)?;
@@ -188,7 +190,7 @@ fn held(db: &Connection, view: &View, main_library: &str, series: &str) -> Resul
         books,
         ..Shelf::default()
     };
-    Ok(numbers::numbers(&shelf, series))
+    Ok(numbers(&shelf, series))
 }
 
 pub(super) fn refused(db: &Connection, copy: &str) -> Result<Refused> {

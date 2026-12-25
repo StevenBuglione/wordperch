@@ -31,6 +31,14 @@ pub mod aloud {
     });
 }
 
+pub mod speech_times {
+    wasmtime::component::bindgen!({
+        world: "speech-times-host",
+        path: "../../plugins/wit",
+        exports: { default: async },
+    });
+}
+
 pub mod music {
     wasmtime::component::bindgen!({
         world: "background-music-host",

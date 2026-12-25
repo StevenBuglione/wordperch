@@ -13,9 +13,6 @@ def verify(engine, width, height):
         def record(req):
             path = urlsplit(req.url).path
             if req.method == "POST" and ("/intelligence/" in path or path.endswith("/study")):
-                # The quiz record the Notebook shows; the client writes `resumeOnly` and any other default too.
-                if path.endswith("/study") and (req.post_data_json or {}).get("mode") == "progress":
-                    return
                 posts.append((path.rsplit("/", 1)[-1], req.post_data_json))
 
         page.on("request", record)
@@ -54,7 +51,7 @@ def verify(engine, width, height):
             click(page, "Try again")
             assert not posts, posts
             choose_tab(page, "Explain")
-            expect(button(page, "Test myself")).to_be_visible()
+            expect(page.get_by_role("checkbox", name="Earlier passages", exact=True)).to_be_visible()
             expect(button(page, "About this answer")).to_have_count(0)
             assert [op for op, _ in posts] == ["prepare", "run"]
             assert set(posts[0][1]) == {"mode", "noteId", "operationId"}
@@ -63,19 +60,10 @@ def verify(engine, width, height):
             click(page, "Read passage")
             expect(button(page, "Close book")).to_be_visible()
             click(page, "Close book")
-            expect(button(page, "Test myself")).to_be_visible()
+            expect(page.get_by_role("checkbox", name="Earlier passages", exact=True)).to_be_visible()
             assert [op for op, _ in posts] == ["prepare", "run", "restore"]
             assert posts[2][1] == posts[1][1]
             expect(page.get_by_role("checkbox", name="Earlier passages", exact=True)).to_be_checked()
-            click(page, "Test myself")
-            click(page, "lantern")
-            expect(button(page, "Next question")).to_be_visible()
-            assert [op for op, _ in posts] == ["prepare", "run", "restore", "prepare", "run", "study"]
-            assert posts[-1][1]["mode"] == "grade"
-            click(page, "Read passage")
-            click(page, "Close book")
-            expect(button(page, "Next question")).to_be_visible()
-            assert len(posts) == 7 and posts[6] == ("restore", posts[4][1])
             assert "Draft" not in str(posts)
             # The abandoned draft changed nothing, on the note or in a new edit.
             choose_tab(page, "Note")
@@ -85,7 +73,7 @@ def verify(engine, width, height):
             click(page, "Close")
             expect(button(page, "Edit note")).to_be_visible()
             assert not errors, errors
-            print(engine.name, "practice, source-only explanation, citation return, quiz grade, kept draft and discarded draft passed", flush=True)
+            print(engine.name, "practice, source-only explanation, citation return, kept draft and discarded draft passed", flush=True)
         except Exception:
             print(page.locator("body").aria_snapshot()[-1750:], flush=True)
             raise

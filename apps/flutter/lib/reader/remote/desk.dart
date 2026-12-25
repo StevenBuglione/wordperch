@@ -14,6 +14,12 @@ class RemoteDesk extends ChangeNotifier {
   RemoteDesk(this.session, this.id) {
     session.tvs.lookClosely(_news);
     _shown = session.tvs.named(id);
+    _page(on: true);
+  }
+
+  void _page({required bool on}) {
+    final offer = session.tvOffer;
+    scheduleMicrotask(() => offer.pageOpened(on: on));
   }
 
   static const patience = Duration(milliseconds: 1500);
@@ -89,6 +95,22 @@ class RemoteDesk extends ChangeNotifier {
       }
     });
   }
+
+  bool occupied = false;
+  bool _private = false;
+  bool get private => _private;
+  bool get shows => now?.can('show') ?? false;
+  bool get presses => now?.can('key') ?? false;
+
+  void keepPrivate({required bool on}) {
+    if (_private == on) return;
+    _private = on;
+    notifyListeners();
+  }
+
+  void last(String action) => unawaited(
+    _remote.command(id, action).then<void>((_) {}, onError: (Object _) {}),
+  );
 
   ReadingWay? get way => wayNamed(now?.mode);
 
@@ -186,6 +208,7 @@ class RemoteDesk extends ChangeNotifier {
     _closed = true;
     _guessing?.cancel();
     session.tvs.lookAway(_news);
+    _page(on: false);
     super.dispose();
   }
 }
