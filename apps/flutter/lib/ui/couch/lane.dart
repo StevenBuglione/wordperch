@@ -98,7 +98,7 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
 
   @override
   double? get across => switch (_seat) {
-    final box? => box.localToGlobal(box.size.center(Offset.zero)).dx,
+    final box? => CouchBands.lineOf(box),
     null => null,
   };
 
