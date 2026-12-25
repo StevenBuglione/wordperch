@@ -5,39 +5,40 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/browse.dart';
 import '../../../ui/couch/bands.dart';
+import '../../../ui/couch/big_letter.dart';
 import '../../../ui/couch/grid.dart';
 import '../../../ui/couch/side_list.dart';
-import '../../../ui/couch/strip.dart';
 import '../../collection_page.dart' show showGroup;
 import '../../components.dart';
-import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../looks_again.dart';
+import '../../search/results_model.dart';
 import '../../shelves.dart';
+import '../covers_once_still.dart';
 import '../empty_shelf.dart';
-import '../groups_page.dart' show GroupSort, fileGroups;
-import '../lettered_list.dart';
 import 'book_feed.dart';
+import 'filed_groups.dart';
+import 'find_entry.dart';
 import 'library_views.dart';
 import 'look.dart';
 import 'shelved_grid.dart';
 
 class CouchLibrary extends StatefulWidget {
-  const CouchLibrary(this.session, this.open, {super.key});
+  const CouchLibrary(this.session, this.open, {required this.find, super.key});
   final LibrarySession session;
   final BookAction open;
+  final ValueChanged<Scope> find;
 
   @override
   State<CouchLibrary> createState() => _CouchLibraryState();
 }
 
 class _CouchLibraryState extends State<CouchLibrary> {
-  static const _list = 360.0, _pill = 50.0, _stripUp = 56.0;
+  static const _list = 360.0, _pill = 50.0;
 
   final _feeds = <LibraryView, BookFeed>{};
-  final _filed = <GroupType, List<LetteredRow<CollectionRef>>>{};
+  final _filed = <GroupType, FiledGroups>{};
   final _side = GlobalKey<CouchSideListState>();
-  final _strip = GlobalKey<CouchStripState>();
   final _handle = CouchGridHandle();
   final _scrolls = <LibraryView, ScrollController>{};
   LibraryContents? _contents;
@@ -57,6 +58,7 @@ class _CouchLibraryState extends State<CouchLibrary> {
   @override
   void dispose() {
     session.removeListener(_load);
+    _handle.dispose();
     for (final feed in _feeds.values) {
       feed.dispose();
     }
@@ -92,8 +94,15 @@ class _CouchLibraryState extends State<CouchLibrary> {
     });
   }
 
-  List<LetteredRow<CollectionRef>> _rows(GroupType type) =>
-      _filed[type] ??= fileGroups(_contents!.groups(type), GroupSort.filed);
+  FiledGroups _rows(GroupType type) =>
+      _filed[type] ??= FiledGroups(_contents!.groups(type));
+
+  Scope? get _finds => switch (_view) {
+    PartView(part: LibraryPart.all) => Scope.books,
+    PartView(part: LibraryPart.series) => Scope.series,
+    PartView(part: LibraryPart.authors) => Scope.authors,
+    _ => null,
+  };
 
   void _group(CollectionRef one) =>
       unawaited(showGroup(context, session, widget.open, one.type, one.id));
@@ -104,44 +113,12 @@ class _CouchLibraryState extends State<CouchLibrary> {
       return KeyEventResult.ignored;
     }
     if (_side.currentState?.here ?? false) return KeyEventResult.ignored;
-    if (!_handle.focused || event is KeyRepeatEvent) {
-      return KeyEventResult.handled;
-    }
+    if (event is KeyRepeatEvent) return KeyEventResult.handled;
     final outward = Directionality.of(context) == TextDirection.rtl
         ? LogicalKeyboardKey.arrowRight
         : LogicalKeyboardKey.arrowLeft;
-    if (key == outward) {
-      _side.currentState?.enter();
-    } else if (_lettered case final type?) {
-      _strip.currentState?.enter(_letterAt(type, _handle.at));
-    }
+    if (key == outward) _side.currentState?.enter();
     return KeyEventResult.handled;
-  }
-
-  GroupType? get _lettered => switch (_view) {
-    PartView(part: LibraryPart.series) => _worth(GroupType.series),
-    PartView(part: LibraryPart.authors) => _worth(GroupType.author),
-    _ => null,
-  };
-
-  GroupType? _worth(GroupType type) {
-    final rows = _rows(type);
-    return rows.length >= 24 &&
-            rows.every((row) => row.letter != null) &&
-            _letters(type).length > 3
-        ? type
-        : null;
-  }
-
-  List<String> _letters(GroupType type) =>
-      {for (final row in _rows(type)) row.letter!}.toList();
-
-  int _letterAt(GroupType type, int index) =>
-      _letters(type).indexOf(_rows(type)[index].letter!);
-
-  void _toLetter(GroupType type, int index) {
-    final letter = _letters(type)[index];
-    _handle.bring(_rows(type).indexWhere((row) => row.letter == letter));
   }
 
   Widget _grid(LibraryContents contents) => switch (_view) {
@@ -164,8 +141,9 @@ class _CouchLibraryState extends State<CouchLibrary> {
 
   Widget _groups(GroupType type) => GroupShelf(
     session,
-    [for (final row in _rows(type)) row.item],
+    _rows(type).items,
     _group,
+    letters: _rows(type).letters,
     memory: _view,
     handle: _handle,
   );
@@ -200,7 +178,7 @@ class _CouchLibraryState extends State<CouchLibrary> {
 
   Widget _page(BuildContext context, LibraryContents contents) {
     final room = MediaQuery.paddingOf(context);
-    final lettered = _lettered;
+    final finds = _finds;
     return Stack(
       children: [
         Positioned.fill(
@@ -214,9 +192,12 @@ class _CouchLibraryState extends State<CouchLibrary> {
               memory: ('tv-library', _view),
               [
                 SliverToBoxAdapter(
-                  child: SizedBox(height: room.top + _down(_view)),
+                  child: SizedBox(
+                    height: room.top + _down(_view),
+                    child: finds == null ? null : FindEntry(finds, widget.find),
+                  ),
                 ),
-                _grid(contents),
+                PassingRow(held: _handle.run.passing, _grid(contents)),
               ],
             ),
           ),
@@ -239,20 +220,7 @@ class _CouchLibraryState extends State<CouchLibrary> {
             ),
           ),
         ),
-        if (lettered != null)
-          Positioned(
-            right: 24,
-            top: room.top + 24,
-            bottom: _stripUp,
-            width: CouchStrip.wide,
-            child: CouchStrip(
-              _letters(lettered),
-              go: (index) => _toLetter(lettered, index),
-              leave: _handle.enter,
-              name: context.words.libraryLetters,
-              key: _strip,
-            ),
-          ),
+        Positioned.fill(child: CouchBigLetter(_handle.run.letter)),
       ],
     );
   }

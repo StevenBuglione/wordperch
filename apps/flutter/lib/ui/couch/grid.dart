@@ -3,17 +3,21 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../domain/letter_steps.dart';
 import 'bands.dart';
 import 'follow.dart';
 import 'lane.dart';
+import 'letter_run.dart';
 
 class CouchGridHandle {
   _CouchGridState? _grid;
+  final run = LetterRun();
 
   int get at => _grid?.at ?? 0;
   bool enter() => _grid?.enter() ?? false;
   bool get focused => _grid?.node.hasPrimaryFocus ?? false;
   void bring(int index) => _grid?._bring(index);
+  void dispose() => run.dispose();
 }
 
 class CouchGrid extends StatefulWidget {
@@ -34,6 +38,8 @@ class CouchGrid extends StatefulWidget {
     this.roomAbove = CouchBand.roomAbove,
     this.first = false,
     this.start = 0,
+    this.letters,
+    this.stays = false,
     super.key,
   });
   final Object memory;
@@ -45,7 +51,8 @@ class CouchGrid extends StatefulWidget {
   final CouchHold? hold;
   final ValueChanged<int>? reached;
   final CouchGridHandle? handle;
-  final bool first;
+  final bool first, stays;
+  final LetterSteps? letters;
 
   static double cellWidth(
     double width,
@@ -58,7 +65,7 @@ class CouchGrid extends StatefulWidget {
   State<CouchGrid> createState() => _CouchGridState();
 }
 
-class _CouchGridState extends LaneState<CouchGrid> {
+class _CouchGridState extends LaneState<CouchGrid> implements LetterGrid {
   double? _start;
   int? _column;
 
@@ -96,8 +103,69 @@ class _CouchGridState extends LaneState<CouchGrid> {
 
   @override
   void dispose() {
+    _run?.leave(this);
     if (widget.handle?._grid == this) widget.handle?._grid = null;
     super.dispose();
+  }
+
+  LetterRun? get _run => widget.handle?.run;
+  @override
+  LetterSteps? get letters => widget.letters;
+
+  @override
+  void pass(int index) {
+    final from = at;
+    _column = null;
+    bands?.turned();
+    setState(() => at = index.clamp(0, count - 1));
+    bands?.remember(memory, at);
+    if (!MediaQuery.disableAnimationsOf(context)) _glide(from);
+  }
+
+  @override
+  void land() {
+    if (!mounted) return;
+    widget.reached?.call(at);
+    if (MediaQuery.disableAnimationsOf(context)) _glide(at);
+  }
+
+  void _glide(int from) {
+    final scroll = Scrollable.maybeOf(context, axis: Axis.vertical);
+    final start = _start;
+    if (scroll == null || start == null) return;
+    final position = scroll.position;
+    final goal = (start + at ~/ widget.columns * _pitch - widget.roomAbove)
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    final near = position.viewportDimension * .7;
+    if ((goal - position.pixels).abs() > near) {
+      position.jumpTo(goal > position.pixels ? goal - near : goal + near);
+    }
+    Follow.to(scroll.context, position, goal, firm: true);
+  }
+
+  @override
+  void left() => _run?.release();
+
+  @override
+  KeyEventResult key(FocusNode node, KeyEvent event) {
+    final run = _run;
+    if (run == null) return super.key(node, event);
+    if (event is KeyDownEvent) run.release();
+    if (CouchKeys.upright(event.logicalKey)) {
+      switch (event) {
+        case KeyDownEvent():
+          run.press(
+            this,
+            down: event.logicalKey == LogicalKeyboardKey.arrowDown,
+          );
+        case KeyRepeatEvent():
+          run.again();
+          if (run.passing.value) return KeyEventResult.handled;
+        case KeyUpEvent():
+          run.release();
+      }
+    }
+    return super.key(node, event);
   }
 
   void _bring(int index) {
@@ -184,6 +252,8 @@ class _CouchGridState extends LaneState<CouchGrid> {
           quick: quick,
         )
         ? KeyEventResult.handled
+        : quick && widget.stays
+        ? KeyEventResult.handled
         : leave(key);
   }
 
@@ -200,16 +270,26 @@ class _CouchGridState extends LaneState<CouchGrid> {
   static final _pageUp = {
     LogicalKeyboardKey.pageUp,
     LogicalKeyboardKey.channelUp,
+    LogicalKeyboardKey.mediaRewind,
   };
   static final _pageDown = {
     LogicalKeyboardKey.pageDown,
     LogicalKeyboardKey.channelDown,
+    LogicalKeyboardKey.mediaFastForward,
+  };
+  static final _plain = {
+    LogicalKeyboardKey.pageUp,
+    LogicalKeyboardKey.pageDown,
   };
 
   @override
-  KeyEventResult page(LogicalKeyboardKey key) {
+  KeyEventResult page(LogicalKeyboardKey key, {required bool quick}) {
     final down = _pageDown.contains(key);
     if (!down && !_pageUp.contains(key)) return KeyEventResult.ignored;
+    if (!_plain.contains(key) && (widget.letters?.useful ?? false)) {
+      if (!quick) _run?.jump(this, down: down);
+      return KeyEventResult.handled;
+    }
     final screen = MediaQuery.sizeOf(context).height;
     final rows = math.max(1, (screen - widget.roomAbove) ~/ _pitch);
     _rows(down ? rows : -rows, quick: true);

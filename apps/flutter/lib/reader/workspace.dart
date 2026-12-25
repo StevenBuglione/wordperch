@@ -1186,6 +1186,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     Destination.library when displayOf(context).couch => CouchLibrary(
       session,
       open,
+      find: (scope) {
+        search.narrow(scope);
+        findBooks();
+      },
     ),
     Destination.library => LibraryTab(
       session,
@@ -1527,8 +1531,14 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   bool couchStep() => switch (selected) {
     Destination.ask => couchChats.currentState?.back() ?? false,
     Destination.notebook => couchNotes.currentState?.back() ?? false,
+    Destination.library when search.narrowed => listFromSearch(),
     _ => false,
   };
+
+  bool listFromSearch() {
+    leaveSearch();
+    return true;
+  }
 
   @override
   void searchFor(String words) {
