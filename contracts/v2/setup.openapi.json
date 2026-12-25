@@ -7023,7 +7023,15 @@
     "/api/v2/books/{id}/prepare": {
       "post": {
         "operationId": "prepareBook",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {
+            "name": "opening",
+            "in": "query",
+            "description": "Whether the reader is opening the book, which is the default. Send `false` to download or export it. Its place and percentage then stay as they were.",
+            "schema": {"type": "boolean"}
+          }
+        ],
         "responses": {
           "200": {
             "description": "Prepared edition identity",
@@ -15191,11 +15199,19 @@
           "offset": {"type": "integer", "minimum": 0},
           "revision": {
             "type": "integer",
-            "description": "0 when a device opens at Kavita's place and the reader has saved none here yet.",
+            "description": "0 when a device opens at the library's place and the reader has saved none here yet.",
             "minimum": 0
           },
           "savedBy": {"type": ["string", "null"]},
-          "savedAt": {"type": ["integer", "null"]}
+          "savedAt": {"type": ["integer", "null"]},
+          "estimate": {
+            "type": "boolean",
+            "description": "True when the reader has saved no place here and this one comes from their library."
+          },
+          "library": {
+            "$ref": "#/components/schemas/LibraryPlace",
+            "description": "A newer place in the reader's library, further from this one than it could be wrong by."
+          }
         }
       },
       "CheckpointRecoveryCode": {
@@ -16461,6 +16477,14 @@
             "enum": ["none", "replaced", "original"],
             "description": "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
           },
+          "startedIn": {
+            "type": "string",
+            "description": "The library the reader started the book in, when their place in the text isn't known yet. Say so instead of showing progressPercent, which is only a share of that library's pages."
+          },
+          "estimate": {
+            "type": "boolean",
+            "description": "True when the place comes from the reader's library and is only as close as it can tell."
+          },
           "returning": {
             "$ref": "#/components/schemas/HomeReturning",
             "description": "Only on the featured book, for a reader who may be coming back to it (#385)."
@@ -16824,6 +16848,18 @@
             "items": {"type": "string", "maxLength": 128},
             "description": "Every library beside the first, once each."
           }
+        }
+      },
+      "LibraryPlace": {
+        "type": "object",
+        "required": ["name", "href", "offset", "progressPercent", "readAt"],
+        "properties": {
+          "name": {"type": "string", "description": "The library's name, such as Kavita."},
+          "href": {"type": "string"},
+          "offset": {"type": "integer", "minimum": 0},
+          "progressPercent": {"type": "integer", "minimum": 0, "maximum": 100},
+          "chapterTitle": {"type": "string", "maxLength": 200},
+          "readAt": {"type": "integer", "description": "Unix seconds of the last reading there."}
         }
       },
       "LoanCandidate": {
@@ -20448,6 +20484,14 @@
             "type": "string",
             "enum": ["none", "replaced", "original"],
             "description": "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
+          },
+          "startedIn": {
+            "type": "string",
+            "description": "The library the reader started the book in, when their place in the text isn't known yet. Say so instead of showing progressPercent, which is only a share of that library's pages."
+          },
+          "estimate": {
+            "type": "boolean",
+            "description": "True when the place comes from the reader's library and is only as close as it can tell."
           }
         }
       },
