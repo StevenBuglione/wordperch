@@ -13,6 +13,7 @@ import '../corners/room.dart';
 import '../display_options.dart';
 import '../i18n/language.dart';
 import '../page_tone.dart';
+import '../test_me/open.dart';
 import 'desk.dart';
 import 'talk.dart';
 import 'visit.dart';
@@ -32,6 +33,18 @@ class ReturnOver extends StatelessWidget {
     if (section < 0) return;
     desk.turned.currentState?.turn();
     unawaited(go(section, line.start));
+  }
+
+  Future<void> _test(BuildContext context) async {
+    final left = await openTestMe(
+      context,
+      desk.session,
+      desk.book,
+      desk.test!,
+      reads: true,
+    );
+    if (left == null) return;
+    left.line == null ? desk.turned.currentState?.turn() : _open(left.line!);
   }
 
   void _start(ValueChanged<VoicePurpose> talk, VoicePurpose kind) {
@@ -77,6 +90,9 @@ class ReturnOver extends StatelessWidget {
                   talk: talks == null
                       ? null
                       : () => _start(talks.start, VoicePurpose.catchUp),
+                  test: desk.test == null
+                      ? null
+                      : () => unawaited(_test(context)),
                   held: talks == null || !talks.remembers
                       ? null
                       : (anchor) => unawaited(

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
+import '../domain/test_me.dart';
 import '../domain/wire_values.dart';
 import '../kit.dart';
 import 'components.dart';
@@ -13,6 +14,7 @@ import 'i18n/language.dart';
 import 'kept_place.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
+import 'test_me/open.dart';
 import 'tv/go.dart';
 
 class ChapterEnd extends StatefulWidget {
@@ -33,6 +35,33 @@ class ChapterEnd extends StatefulWidget {
 
 class _ChapterEnd extends State<ChapterEnd> {
   bool busy = false;
+  TestRound? test;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.closing) unawaited(_tests());
+  }
+
+  Future<void> _tests() async {
+    final found = await testRoundFor(widget.session, widget.book);
+    if (mounted && found != null) setState(() => test = found);
+  }
+
+  Future<void> _test(TestRound round) async {
+    final r = widget.reader;
+    final left = await openTestMe(
+      context,
+      widget.session,
+      widget.book,
+      round,
+      reads: true,
+    );
+    final line = left?.line;
+    if (line == null || !mounted) return;
+    await _readAt(context, r, (line.href, line.start));
+  }
+
   Future<void> finish() async {
     if (busy) return;
     setState(() => busy = true);
@@ -209,6 +238,13 @@ class _ChapterEnd extends State<ChapterEnd> {
                     ),
                     tint: ink,
                   ),
+                if (test case final round? when number != null)
+                  action(
+                    context.words.testMe,
+                    null,
+                    () => unawaited(_test(round)),
+                    tint: ink,
+                  ),
               ],
             ),
         ],
@@ -266,6 +302,14 @@ Future<void> lookBack(
   final end = await showReview(context, session, book, number);
   final target = end?.passage;
   if (!context.mounted || target == null) return;
+  await _readAt(context, r, target);
+}
+
+Future<void> _readAt(
+  BuildContext context,
+  ReadingSession r,
+  (String, int) target,
+) async {
   try {
     final index = r.edition.chapters.indexOf(target.$1);
     if (index >= 0) await r.load(index, target.$2);
