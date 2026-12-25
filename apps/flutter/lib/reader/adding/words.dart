@@ -82,6 +82,8 @@ Said? said(BuildContext context, Arrival arrival, AddingLimits limits) {
       null => Said(switch (arrival.lookup?.identity) {
         BookIdentity.looking => words.addingLooking,
         BookIdentity.certain => words.addingFilled,
+        BookIdentity.unknown when arrival.lookup!.unreached =>
+          words.addingUnreached,
         BookIdentity.unknown => words.addingUnknown,
         BookIdentity.asking || null => words.addingOnShelf,
       }),

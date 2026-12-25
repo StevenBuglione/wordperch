@@ -143,10 +143,11 @@ impl<'a> Numbers<'a> {
         }
     }
 
-    pub fn read(&self, numbered: &Scope) -> Vec<Chapter> {
+    pub fn read(&self, numbered: &Scope, place: Option<(&str, i32)>) -> Vec<Chapter> {
+        let now = place.and_then(|(href, offset)| self.at(href, offset));
         let every = self.divisions.iter().filter_map(|division| division.chapter.as_ref());
         let begun = |chapter: &&Chapter| {
-            numbered.up_to == Some(chapter.number)
+            now == Some(*chapter)
                 || numbered
                     .passages
                     .iter()

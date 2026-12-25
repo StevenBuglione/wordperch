@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../domain/reading_pace.dart';
 import '../book_standing.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -21,9 +22,9 @@ String? spellMinutes(BuildContext context, int? minutes) {
 int? readingMinutes(BuildContext context, CatalogBook book) =>
     StyleScope.pace(context).minutes(book.words, book.minutes);
 
-int? minutesLeft(BuildContext context, CatalogBook book) {
+int? minutesLeft(BuildContext context, CatalogBook book, [ReadingPace? told]) {
   if (book.status == 'finished') return 0;
-  final pace = StyleScope.pace(context);
+  final pace = told ?? StyleScope.pace(context);
   return book.wordsLeft != null || book.minutesLeft != null
       ? pace.minutes(book.wordsLeft, book.minutesLeft)
       : pace.minutes(book.words, book.minutes, fraction: book.percent / 100);

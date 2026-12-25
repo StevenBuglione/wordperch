@@ -14,7 +14,7 @@ books::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Choice { Done
 books::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Known { Looking , Certain , Asking , Unknown , Left , }
 books::# [derive (Debug , Clone , Default , PartialEq)] pub struct Said { pub title : String , pub named_after_file : bool , pub authors : Vec < String > , pub identifiers : Vec < Identifier > , pub language : Option < String > , pub published : Option < String > , pub series : Option < String > , pub number : Option < f64 > , }
 books::# [derive (Debug , Clone , PartialEq)] pub struct BookFinding { pub source : String , pub version : String , pub record : BookRecord , }
-books::# [derive (Debug , Clone , PartialEq)] pub struct Lookup { pub known : Known , pub filling : bool , pub asked : bool , pub question : Option < Offer > , }
+books::# [derive (Debug , Clone , PartialEq)] pub struct Lookup { pub known : Known , pub filling : bool , pub asked : bool , pub question : Option < Offer > , pub silent : Vec < String > , pub nobody_answered : bool , }
 books::# [derive (Debug , Clone , PartialEq)] pub struct Offer { pub id : String , pub books : Vec < Offered > , }
 books::# [derive (Debug , Clone , PartialEq)] pub struct Offered { pub id : String , pub source : String , pub name : String , pub record : BookRecord , }
 books::# [derive (Debug)] pub struct Heard < 'a > { pub ask : & 'a Ask , pub source : & 'a Introduction , pub answer : Answer < Vec < BookRecord > > , }

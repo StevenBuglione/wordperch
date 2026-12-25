@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'text_anchor.dart';
 
 const listenRates = [.8, 1.0, 1.2, 1.5, 1.8];
+double listenRate(double? kept) => listenRates.contains(kept) ? kept! : 1;
 const listenTimers = [0, -1, 15, 30, 60];
 
 List<ReadRange> utterances(String chapter) {
@@ -63,6 +64,14 @@ class NarrationTrack {
   }
 
   int sentence(int offset) => _index(sentences, offset);
+
+  ReadRange? rest(int offset) {
+    final index = sentence(offset);
+    if (index >= sentences.length) return null;
+    final range = sentences[index];
+    return (start: offset.clamp(range.start, range.end), end: range.end);
+  }
+
   int word(int offset) => _index(words, offset);
   double fraction(int offset) =>
       words.isEmpty ? 0 : word(offset) / words.length;
