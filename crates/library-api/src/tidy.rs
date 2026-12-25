@@ -39,6 +39,7 @@ pub struct Side {
     pub name: String,
     pub books: usize,
     pub covers: Vec<String>,
+    pub titles: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
