@@ -8,27 +8,22 @@ import '../chapter_name.dart';
 import '../device_style.dart';
 import '../focus/canvas.dart';
 import '../focus/chapter_turn.dart';
-import '../focus/mobile_word.dart';
 import '../focus/palette.dart';
+import '../focus/profile.dart';
 import '../focus/word.dart';
+import '../front/couch/lit.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../reading_session.dart';
-import 'pages.dart';
+import 'foot.dart';
+import 'one_word.dart';
 import 'scale.dart';
 
 class TvWord extends StatelessWidget {
-  const TvWord(
-    this.session,
-    this.book,
-    this.r, {
-    required this.covered,
-    super.key,
-  });
+  const TvWord(this.session, this.book, this.r, {super.key});
   final LibrarySession session;
   final CatalogBook book;
   final ReadingSession r;
-  final bool covered;
 
   static const _size = 2.0;
 
@@ -41,6 +36,7 @@ class TvWord extends StatelessWidget {
       r,
       playing: r.playing || r.turns.dark,
       turning: r.turns.active,
+      sky: BookSky(session, book, veil: .55),
       child: Builder(
         builder: (context) {
           final ink = PhoneFocusStyle.of(context)?.paint.text ?? white;
@@ -50,60 +46,42 @@ class TvWord extends StatelessWidget {
             children: [
               TvScale(
                 _size,
-                child: ChapterTurn(r, ink: ink, far: true, child: _Word(r)),
-              ),
-              _quiet(
-                context,
-                shown: resting,
-                top: TvPages.head,
-                [book.title, ?chapterLine(context.words, r)].join('  ·  '),
-                ink,
-              ),
-              _quiet(
-                context,
-                shown: resting && !covered,
-                bottom: TvPages.rowBottom + 16,
-                context.words.readerHoldMinutesLeft(
-                  (r.playback.timeLeft().inSeconds / 60).round().clamp(1, 9999),
+                child: ChapterTurn(
+                  r,
+                  ink: ink,
+                  far: true,
+                  child: TvScale(
+                    1 / _size,
+                    child: _Word(r, session.focusProfile),
+                  ),
                 ),
-                ink,
               ),
+              if (!r.turns.active)
+                TvFoot(
+                  share: r.fraction,
+                  lead: chapterLine(context.words, r),
+                  left: context.words.readerHoldMinutesLeft(
+                    (r.playback.timeLeft().inSeconds / 60).round().clamp(
+                      1,
+                      9999,
+                    ),
+                  ),
+                  right: context.words.settingsWordsAMinute(r.wpm),
+                  ink: ink,
+                  strength: resting ? 1 : .62,
+                ),
             ],
           );
         },
       ),
     ),
   );
-
-  Widget _quiet(
-    BuildContext context,
-    String value,
-    Color ink, {
-    required bool shown,
-    double? top,
-    double? bottom,
-  }) => Positioned(
-    left: 96,
-    right: 96,
-    top: top,
-    bottom: bottom,
-    child: AnimatedOpacity(
-      opacity: shown ? 1 : 0,
-      duration: motion(context, shown ? 420 : 140),
-      child: text(
-        value,
-        26,
-        color: TvPages.quiet(ink),
-        align: TextAlign.center,
-        lines: 1,
-      ),
-    ),
-  );
 }
 
 class _Word extends StatefulWidget {
-  const _Word(this.r);
+  const _Word(this.r, this.profile);
   final ReadingSession r;
+  final FocusProfile profile;
 
   @override
   State<_Word> createState() => _WordState();
@@ -111,7 +89,6 @@ class _Word extends StatefulWidget {
 
 class _WordState extends State<_Word> {
   Record? _layout;
-  static const _middle = .5;
 
   @override
   Widget build(BuildContext context) {
@@ -123,13 +100,14 @@ class _WordState extends State<_Word> {
     final serif = focusTypeface(context, r.look) == 'serif';
     return LayoutBuilder(
       builder: (context, box) {
-        final metrics = MobileWord.metrics(
+        final golden =
+            !widget.profile.collection.own &&
+            style.paint.text.computeLuminance() > .5;
+        final metrics = TvOneWord.metrics(
           style.paint,
           scaler,
-          defaultSerif: serif,
-          landscape: false,
-          phrase: false,
-          anchor: _middle,
+          serif: serif,
+          golden: golden,
         );
         final splits = !spoken && (r.look.focusVoice || r.look.words == 1);
         final now = (
@@ -142,7 +120,7 @@ class _WordState extends State<_Word> {
         );
         if (_layout != now) {
           _layout = now;
-          final room = box.maxWidth - 2 * WordMetrics.mobileInset - 4;
+          final room = box.maxWidth - 2 * WordMetrics.mobileInset - 4 - 192;
           play.layout(
             FocusLine(
               r.text,
@@ -153,16 +131,14 @@ class _WordState extends State<_Word> {
           );
         }
         if (spoken) return _sentence(r.word, style.paint.text);
-        return MobileWord(
+        return TvOneWord(
           r.word,
           style.paint,
-          defaultSerif: serif,
+          serif: serif,
+          golden: golden,
           phrase: play.count > 1,
-          landscape: false,
           resting: !r.playing && !r.turns.active,
           place: play.place,
-          side: 150,
-          anchor: _middle,
         );
       },
     );
@@ -170,16 +146,16 @@ class _WordState extends State<_Word> {
 
   Widget _sentence(String value, Color ink) => Center(
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 90, vertical: 70),
+      padding: const EdgeInsets.symmetric(horizontal: 180, vertical: 140),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: SizedBox(
-          width: 780,
+          width: 1500,
           child: Semantics(
             liveRegion: true,
             child: Text(
               value,
-              style: type(24, book: true, height: 1.45).copyWith(color: ink),
+              style: type(48, book: true, height: 1.45).copyWith(color: ink),
               textAlign: TextAlign.center,
             ),
           ),

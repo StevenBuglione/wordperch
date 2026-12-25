@@ -7630,5 +7630,13 @@
   "tvPlaceBack": {
     "en": "Another device is further back in this chapter.",
     "es": "Otro dispositivo va más atrás en este capítulo."
+  },
+  "tvListenEndsAt": {
+    "en": "Ends at %1$s",
+    "es": "Termina a las %1$s"
+  },
+  "tvListenPaused": {
+    "en": "Paused",
+    "es": "En pausa"
   }
 }

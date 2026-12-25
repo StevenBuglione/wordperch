@@ -4,15 +4,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
-import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'chapter_name.dart';
+import 'front/couch/lit.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
-import 'listen_passage.dart';
+import 'tv/foot.dart';
 import 'tv/go.dart';
 import 'tv/pages.dart';
+import 'tv/spoken.dart';
 
 class TvListen extends StatelessWidget {
   const TvListen(this.session, this.book, this.player, {super.key});
@@ -20,93 +21,75 @@ class TvListen extends StatelessWidget {
   final CatalogBook book;
   final ListenController player;
 
-  static const _cover = 443.0, _between = 104.0;
+  static const _cover = Size(394, 590), _wide = 1210.0;
 
   @override
-  Widget build(BuildContext context) => BookLight(
-    session,
-    book,
-    Padding(
-      padding: const EdgeInsets.fromLTRB(96, TvPages.head, 96, TvPages.foot),
-      child: Row(
+  Widget build(BuildContext context) => ToneScope(
+    Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.couch,
+    child: Builder(
+      builder: (context) => Stack(
+        fit: StackFit.expand,
         children: [
-          SizedBox(width: _cover, child: _side(context)),
-          const SizedBox(width: _between),
-          Expanded(child: _words(context)),
+          BookSky(session, book),
+          Positioned(
+            left: 96,
+            top: 0,
+            bottom: TvPages.foot + 20,
+            width: _wide,
+            child: _words(context),
+          ),
+          Positioned(
+            right: 96,
+            top: 140,
+            width: _cover.width,
+            child: _side(context),
+          ),
+          _foot(context),
         ],
       ),
     ),
-    immersive: true,
-    dim: .25,
-    ceiling: TvPages.lightBehindWords,
   );
 
-  Widget _side(BuildContext context) {
-    final words = context.words, r = player.r;
+  Widget _foot(BuildContext context) {
+    final words = context.words;
     final minutes = math.max(1, player.chapterMinutes.round());
+    final ends = DateTime.now().add(Duration(minutes: minutes));
+    return TvFoot(
+      share: player.position,
+      left: words.readerMinutesLeftInChapter(minutes),
+      right: player.canPause
+          ? words.tvListenEndsAt(
+              MaterialLocalizations.of(
+                context,
+              ).formatTimeOfDay(TimeOfDay.fromDateTime(ends)),
+            )
+          : words.tvListenPaused,
+    );
+  }
+
+  Widget _side(BuildContext context) {
+    final words = context.words;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Flexible(
-            child: LayoutBuilder(
-              builder: (context, box) => BookCover(
-                session,
-                book,
-                math.min(_cover / .704, box.maxHeight),
-                lifted: true,
-                alignment: Alignment.centerLeft,
-              ),
-            ),
+          BookCover(
+            session,
+            book,
+            _cover.height,
+            lifted: true,
+            alignment: Alignment.topLeft,
           ),
-          gap(34),
+          gap(36),
           text(
-            chapterLine(words, r) ?? words.readerOpeningPages,
-            31,
+            chapterLine(words, player.r) ?? words.readerOpeningPages,
+            33,
             weight: FontWeight.w600,
             lines: 2,
           ),
-          gap(6),
-          text(book.title, 26, color: muted, lines: 1),
-          gap(26),
-          Semantics(
-            label: words.clientChapterProgress,
-            value: words.libraryPercentRead((player.position * 100).round()),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: SizedBox(
-                height: 7,
-                width: double.infinity,
-                child: ColoredBox(
-                  color: const Color(0x3dffffff),
-                  child: FractionallySizedBox(
-                    alignment: AlignmentDirectional.centerStart,
-                    widthFactor: player.position.clamp(0.0, 1.0),
-                    child: const ColoredBox(color: Colors.white),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          gap(16),
-          Row(
-            children: [
-              if (!player.canPause) ...[
-                const WpGlyph(Icons.pause, size: 26, color: muted),
-                gap(12),
-              ],
-              Expanded(
-                child: text(
-                  words.readerMinutesLeftInChapter(minutes),
-                  26,
-                  color: muted,
-                  lines: 1,
-                ),
-              ),
-            ],
-          ),
+          gap(8),
+          text(book.title, 27, color: white.withValues(alpha: .84), lines: 1),
         ],
       ),
     );
@@ -141,9 +124,9 @@ class TvListen extends StatelessWidget {
             Color(0xff000000),
             Color(0x00000000),
           ],
-          stops: [0, .16, .84, 1],
+          stops: [.03, .17, .8, 1],
         ).createShader(box),
-        child: ListenPassage(player, true),
+        child: TvSpoken(player),
       ),
     );
   }
@@ -152,9 +135,9 @@ class TvListen extends StatelessWidget {
     mainAxisAlignment: MainAxisAlignment.center,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      text(above, 29, color: muted, lines: 1),
+      text(above, 31, color: white.withValues(alpha: .84), lines: 1),
       gap(14),
-      text(title, 57, book: true, weight: FontWeight.w500, lines: 3),
+      text(title, 88, book: true, weight: FontWeight.w500, lines: 3),
       gap(38),
       TvGo(doing),
     ],

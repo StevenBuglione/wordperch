@@ -8,6 +8,7 @@ import '../reading_session.dart';
 import '../tv_controls.dart';
 import '../tv_page.dart';
 import 'desk.dart';
+import 'foot.dart';
 import 'word.dart';
 
 class TvBook extends StatelessWidget {
@@ -41,25 +42,28 @@ class TvBook extends StatelessWidget {
     reveal: reveal,
     hide: hide,
     acts: acts,
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        TweenAnimationBuilder<double>(
-          key: ValueKey(tv.way),
-          tween: Tween(begin: 0, end: 1),
-          duration: motion(context, 260),
-          curve: curve,
-          builder: (_, value, child) => Opacity(opacity: value, child: child),
-          child: RepaintBoundary(child: _stage()),
-        ),
-        if (busy) const _Wait(),
-      ],
+    child: TvShown(
+      shown,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          TweenAnimationBuilder<double>(
+            key: ValueKey(tv.way),
+            tween: Tween(begin: 0, end: 1),
+            duration: motion(context, 260),
+            curve: curve,
+            builder: (_, value, child) => Opacity(opacity: value, child: child),
+            child: RepaintBoundary(child: _stage()),
+          ),
+          if (busy) const _Wait(),
+        ],
+      ),
     ),
   );
 
   Widget _stage() => switch (tv.way) {
     ReadingWay.page => TvPage(book, r, covered: shown, child: page()),
-    ReadingWay.focus => TvWord(session, book, r, covered: shown),
+    ReadingWay.focus => TvWord(session, book, r),
     ReadingWay.listen => listen(),
   };
 }
