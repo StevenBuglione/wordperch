@@ -231,6 +231,16 @@ print({str(store)!r})
             self.h["promote"](201)
         self.assertEqual("200", (self.root / "current").resolve().name)
 
+    def test_the_tv_app_can_join_a_release_that_was_built_without_it(self):
+        folder = self.h["release"](201)
+        app = self.root / "signed.apk"
+        app.write_text("signed for the TV")
+        self.h["add_to_release"](201, app, "tv.apk")
+        self.assertEqual("signed for the TV", (self.h["release"](201) / "tv.apk").read_text())
+        (folder / "tv.apk").write_text("tampered")
+        with self.assertRaisesRegex(RuntimeError, "verification"):
+            self.h["release"](201)
+
     def test_a_retry_rechecks_the_reader_even_when_its_checksums_were_rewritten(self):
         candidate = self.h["release"](201)
         (candidate / "web/reader.wasm").unlink()
