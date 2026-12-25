@@ -28,8 +28,9 @@
         extensions = [ "rustfmt" "clippy" "rust-src" "rust-analyzer" "rustc-codegen-cranelift-preview" ];
         targets = [ "wasm32-wasip2" ];
       };
-      # Everything that is checked by the gate or shipped.
-      stableToolchain = pkgs: more: pkgs.rust-bin.stable."1.100.1".minimal.override {
+      # Everything that is checked by the gate or shipped. Named once: rust-gate and builder-setup read it here.
+      stableRust = pkgs: pkgs.rust-bin.stable."1.100.1".minimal;
+      stableToolchain = pkgs: more: (stableRust pkgs).override {
         extensions = [ "rustfmt" "clippy" ] ++ more;
         targets = [ "wasm32-wasip2" ];
       };
@@ -41,7 +42,7 @@
       coverageTool = pkgs: pkgs.cargo-llvm-cov.overrideAttrs { doCheck = false; };
 
       # The programs of a bundle (#343), for both processors, from one x86-64 or ARM builder.
-      bundleToolchain = pkgs: pkgs.rust-bin.stable."1.100.1".minimal.override {
+      bundleToolchain = pkgs: (stableRust pkgs).override {
         targets = map (cpu: "${cpu}-unknown-linux-gnu") bundleProcessors;
       };
       bundleProcessors = [ "x86_64" "aarch64" ];
