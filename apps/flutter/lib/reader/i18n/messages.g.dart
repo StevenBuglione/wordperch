@@ -2393,6 +2393,8 @@ class ReaderStrings {
   String get libraryContinueReading => _language == 'es' ? "Seguir leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé ŕéåđîñĝ ŏñé ţ⟧" : "Continue reading";
   String get libraryContinueReadingHeading => _language == 'es' ? "Seguir leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé Ŕéåđîñĝ ŏñé ţ⟧" : "Continue Reading";
   String libraryContinueTitle(Object? v1) => _language == 'es' ? "Seguir con $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé $v1 ŏñé⟧" : "Continue $v1";
+  String get libraryCouchFocus => _language == 'es' ? "Palabra por palabra" : kDebugMode && _language == 'en-XA' ? "⟦Öñé ŵöŕđ åţ å ţîɱé ŏñé ţ⟧" : "One word at a time";
+  String get libraryCouchListen => _language == 'es' ? "Escúchalo y sigue las palabras" : kDebugMode && _language == 'en-XA' ? "⟦Ĥéåŕ îţ åñđ ƒöļļöŵ ţĥé ŵöŕđš ŏñé ţŵŏ⟧" : "Hear it and follow the words";
   String get libraryDetails => _language == 'es' ? "Detalles" : kDebugMode && _language == 'en-XA' ? "⟦Đéţåîļš ŏñ⟧" : "Details";
   String get libraryDied => _language == 'es' ? "Muerte" : kDebugMode && _language == 'en-XA' ? "⟦Đîéđ ŏ⟧" : "Died";
   String get libraryEditBiography => _language == 'es' ? "Editar la biografía" : kDebugMode && _language == 'en-XA' ? "⟦Éđîţ ƀîöĝŕåþĥý ŏñé⟧" : "Edit biography";

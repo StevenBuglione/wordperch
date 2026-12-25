@@ -23,6 +23,7 @@ import '../../reading_spot.dart';
 import '../../shelves.dart';
 import '../home_opening.dart';
 import 'covers.dart';
+import 'doors.dart';
 import 'home_hero.dart';
 import 'look.dart';
 import 'opening.dart';
@@ -62,10 +63,13 @@ class CouchBook extends StatelessWidget {
         final details = found.data;
         return CouchScroll([
           SliverToBoxAdapter(
-            child: CouchOpening(
-              session,
-              details?.book ?? book,
-              children: _words(context, details),
+            child: ValueListenableBuilder(
+              valueListenable: session.readingSpot,
+              builder: (context, spot, _) => _scene(
+                context,
+                details,
+                spot?.book.id == book.id ? spot : null,
+              ),
             ),
           ),
           if (found.hasError && details == null)
@@ -77,75 +81,56 @@ class CouchBook extends StatelessWidget {
     ),
   );
 
-  List<Widget> _words(BuildContext context, Details? details) {
+  Widget _scene(BuildContext context, Details? details, ReadingSpot? saved) {
+    final words = context.words;
     final shown = details?.book ?? book;
     final author = shown.author ?? details?.writers.firstOrNull;
     final about = details?.about['summary'];
-    return [
-      CouchTitle(
-        shown.title,
-        over: details?.seriesLine(context.words, short: true),
-      ),
-      if (author != null) ...[
-        gap(14),
-        text(
-          author,
-          35,
-          weight: FontWeight.w500,
-          tracking: -.5,
-          color: Tones.of(context).coverCaption,
-          lines: 1,
-        ),
-      ],
-      gap(22),
-      ValueListenableBuilder(
-        valueListenable: session.readingSpot,
-        builder: (context, spot, _) => _place(
-          context,
-          shown,
-          details,
-          spot?.book.id == shown.id ? spot : null,
-        ),
-      ),
-      if (about is String && about.trim().isNotEmpty) ...[
-        gap(20),
-        _Synopsis(about.trim(), details!),
-      ],
-      gap(30),
-      if (details != null && !details.canRead)
-        CouchBand(
-          child: CouchButton(
-            context.words.libraryMore,
-            Icons.more_horiz,
-            () => more(context),
-            first: true,
-          ),
-        )
-      else
-        CouchWays(session, shown, read, listen, null, more: more),
-      gap(44),
-    ];
-  }
-
-  Widget _place(
-    BuildContext context,
-    CatalogBook shown,
-    Details? details,
-    ReadingSpot? saved,
-  ) {
-    final share = saved == null ? shown.share : saved.share;
     final facts = details?.facts(context) ?? '';
-    if (shown.percent <= 0 && saved == null && facts.isNotEmpty) {
-      return CouchStanding(facts, null);
-    }
-    return CouchStanding(
-      HomeOpening.standing(
-        context,
-        shown,
-        saved,
-        named: (chapter, title) => namedChapter(context.words, chapter, title),
-      ).join('  ·  '),
-      share,
+    final fresh = shown.percent <= 0 && saved == null;
+    final standing = HomeOpening.standing(
+      context,
+      shown,
+      saved,
+      named: (chapter, title) => namedChapter(words, chapter, title),
+    ).join('  ·  ');
+    return CouchOpening(
+      session,
+      shown,
+      words: [
+        CouchTitle(shown.title, over: details?.seriesLine(words, short: true)),
+        gap(8),
+        CouchPlace(
+          fresh
+              ? [?author, if (facts.isNotEmpty) facts].join('  ·  ')
+              : standing,
+          fresh
+              ? null
+              : saved == null
+              ? shown.share
+              : saved.share,
+        ),
+        if (about is String && about.trim().isNotEmpty) ...[
+          gap(10),
+          _Synopsis(about.trim(), details!),
+        ],
+      ],
+      ways: details != null && !details.canRead
+          ? CouchButton(
+              words.libraryMore,
+              Icons.more_horiz,
+              () => more(context),
+              first: true,
+            )
+          : CouchDoors(
+              session,
+              shown,
+              read,
+              listen,
+              chapter: chapterWords(words, shown, saved),
+              height: about is String && about.trim().isNotEmpty ? 196 : 270,
+              more: more,
+            ),
     );
   }
 
@@ -214,8 +199,8 @@ class _Synopsis extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Transform.translate(
     offset: Offset(-_room.left, 0),
-    child: CouchBand(
-      child: Press(
+    child: Builder(
+      builder: (context) => Press(
         '${context.words.readerAboutBook}, $words',
         () => unawaited(
           showCouchPanel<void>(

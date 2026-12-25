@@ -645,4 +645,6 @@
     <string name="library_own_biography_goes">Tu texto se eliminará.</string>
     <string name="library_no_picture_found">No se encontró ninguna imagen de este autor.</string>
     <string name="library_no_biography_found">No se encontró ninguna biografía de este autor.</string>
+    <string name="library_couch_listen">Escúchalo y sigue las palabras</string>
+    <string name="library_couch_focus">Palabra por palabra</string>
 </resources>

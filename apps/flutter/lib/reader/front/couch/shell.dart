@@ -37,12 +37,13 @@ class CouchShell extends StatelessWidget {
   static List<Destination> tabs(
     Personalization prefs, {
     required bool chats,
+    required Destination selected,
   }) => [
     for (final item in Destination.visible(prefs, phone: true, chats: chats))
-      if (_shown.contains(item)) item,
+      if (_floating.contains(item) || item == selected) item,
   ];
 
-  static const _shown = {Destination.home, Destination.library};
+  static const _floating = {Destination.home, Destination.library};
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +57,7 @@ class CouchShell extends StatelessWidget {
             title: item.title(words),
             icon: null,
             page: page,
-            floats: true,
+            floats: _floating.contains(item),
           ),
         (
           id: 'search',
@@ -75,7 +76,12 @@ class CouchShell extends StatelessWidget {
           index == doors.length ? find() : select(doors[index].item),
       step: step,
       account: account,
-      light: (atTop) => _HomeSky(session, veil: 0),
+      light: (atTop) => _HomeSky(
+        session,
+        veil: selected == Destination.home || selected == Destination.library
+            ? 0
+            : .3,
+      ),
       dock: player,
     );
   }
