@@ -7,6 +7,7 @@ import '../../../ui/wp_symbol.dart' show WpSymbol;
 enum PausePart { line, buttons, pills, cards }
 
 abstract interface class PauseTrack {
+  int get first;
   int get count;
   int get here;
   void playFrom(int step);
@@ -138,7 +139,10 @@ class PauseDesk extends ChangeNotifier {
     final track = this.track;
     if (track == null || track.count == 0) return;
     _part = PausePart.line;
-    final next = ((_step ?? track.here) + by).clamp(0, track.count - 1);
+    final next = ((_step ?? track.here) + by).clamp(
+      track.first,
+      track.first + track.count - 1,
+    );
     _step = next == track.here ? null : next;
     _changed();
   }
@@ -147,7 +151,9 @@ class PauseDesk extends ChangeNotifier {
     final track = this.track;
     if (track == null) return;
     _part = PausePart.line;
-    _step = step == track.here ? null : step.clamp(0, track.count - 1);
+    _step = step == track.here
+        ? null
+        : step.clamp(track.first, track.first + track.count - 1);
     _changed();
   }
 

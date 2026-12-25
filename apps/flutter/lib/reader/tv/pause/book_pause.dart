@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
 import '../../../data/discovery.dart';
+import '../../../domain/book_outline.dart';
 import '../../../kit.dart';
 import '../../artwork.dart';
 import '../../chapter_name.dart';
+import '../../contents/names.dart';
 import '../../front/couch/lit.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
@@ -130,25 +133,45 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
     });
   }
 
-  @override
-  int get count => source.track.sentences.length;
+  ChapterSpan get _span => chapterSpan(
+    BookNames(r, context.words).outline,
+    r.section,
+    _place.offset,
+    source.track.text.length,
+  );
 
   @override
-  int get here =>
-      count == 0 ? 0 : source.track.sentence(_place.offset).clamp(0, count - 1);
+  int get first => source.track.sentences.isEmpty
+      ? 0
+      : source.track
+            .sentence(_span.start)
+            .clamp(0, source.track.sentences.length - 1);
+
+  @override
+  int get count => source.track.sentences.isEmpty
+      ? 0
+      : math.max(1, source.track.sentence(_span.end) - first);
+
+  @override
+  int get here => count == 0
+      ? 0
+      : source.track
+            .sentence(_place.offset)
+            .clamp(0, source.track.sentences.length - 1);
 
   @override
   void playFrom(int step) => r.seek(source.track.sentences[step].start);
 
   int get _at => switch (desk.step) {
-    final step? when step < count => source.track.sentences[step].start,
+    final step? when step < source.track.sentences.length =>
+      source.track.sentences[step].start,
     _ => _place.offset,
   };
 
   void _draw(BuildContext context) {
     final track = source.track;
     if (track.sentences.isEmpty || track.text != _place.text) return;
-    final step = desk.step?.clamp(0, count - 1);
+    final step = desk.step?.clamp(0, track.sentences.length - 1);
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
     final ink = Tones.couch.ink;
     final now = (
@@ -235,7 +258,7 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
         open: open,
         lead: chapterLine(words, r),
         title: widget.book.title,
-        time: source.time(words, _place.offset, _at),
+        time: source.time(words, _span, _place.offset, _at),
         picture: Stack(
           fit: StackFit.expand,
           children: [

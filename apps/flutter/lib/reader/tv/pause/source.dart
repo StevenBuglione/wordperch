@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../../../domain/book_outline.dart';
 import '../../../domain/narration.dart';
 import '../../../domain/text_anchor.dart';
 import '../../front/couch/here_time.dart';
@@ -21,9 +22,11 @@ abstract class PauseSource {
   bool get paused;
   NarrationTrack get track;
   PausePlace get place;
-  PauseTime time(ReaderStrings words, int place, int at);
+  PauseTime time(ReaderStrings words, ChapterSpan span, int place, int at);
 
-  double share(int offset) => r.text.isEmpty ? 0 : offset / r.text.length;
+  double share(ChapterSpan span, int offset) => span.end <= span.start
+      ? 0
+      : ((offset - span.start) / (span.end - span.start)).clamp(0, 1);
 
   @override
   bool operator ==(Object other) =>
@@ -58,14 +61,18 @@ class FocusSource extends PauseSource {
   );
 
   @override
-  PauseTime time(ReaderStrings words, int place, int at) {
-    final all = r.playback.timeLeft(preview: 0);
-    final left = r.playback.timeLeft(preview: share(at));
+  PauseTime time(ReaderStrings words, ChapterSpan span, int place, int at) {
+    Duration from(int offset) => offset >= r.text.length
+        ? Duration.zero
+        : r.playback.timeLeft(preview: offset / r.text.length);
+    final now = from(at);
     return (
-      place: share(place),
-      at: share(at),
-      gone: pauseClock(all - left),
-      left: words.tvPauseTimeLeft(pauseClock(left)),
+      place: share(span, place),
+      at: share(span, at),
+      gone: span.begins ? pauseClock(from(span.start) - now) : '',
+      left: span.ends
+          ? words.tvPauseTimeLeft(pauseClock(now - from(span.end)))
+          : '',
     );
   }
 }
@@ -90,16 +97,18 @@ class ListenSource extends PauseSource {
   );
 
   @override
-  PauseTime time(ReaderStrings words, int place, int at) {
-    final total = track.words.length, done = track.word(at);
+  PauseTime time(ReaderStrings words, ChapterSpan span, int place, int at) {
+    final done = track.word(at);
     final speed = ListenController.wordsAMinute * player.rate;
     String minutes(int count) =>
-        shortTime(words, count == 0 ? 0 : math.max(1, (count / speed).round()));
+        shortTime(words, count <= 0 ? 0 : math.max(1, (count / speed).round()));
     return (
-      place: track.fraction(place),
-      at: track.fraction(at),
-      gone: minutes(done),
-      left: words.tvPauseTimeLeft(minutes(total - done)),
+      place: share(span, place),
+      at: share(span, at),
+      gone: span.begins ? minutes(done - track.word(span.start)) : '',
+      left: span.ends
+          ? words.tvPauseTimeLeft(minutes(track.word(span.end) - done))
+          : '',
     );
   }
 }
