@@ -31,11 +31,14 @@ APP = "apps/flutter/lib"
 # The last version before a server could update itself. Every release tag joins it.
 FIRST = "500fab1085e62e418ab8193f48123de700fb9adc"
 UPDATES = "apps/flutter/test/server_updates_test.dart"
+RECEIPTS = ("apps/flutter/test/plugin_receipt_test.dart", "a server that gave no receipt is sent none")
 HANDLED = {
     "GET /api/v2/admin/server-update: answer ServerUpdate.install may be managed, which the other side doesn't know":
         (UPDATES, "an install this app has no word for shows the version alone"),
     "GET /api/v2/admin/server-update: answer ServerUpdate.whatsNew is needed but never sent":
         (UPDATES, "a server from before Updates shows its version and no button"),
+    "POST /api/v2/admin/marketplace/{id}/get: request MarketplaceGet.receipt is refused": RECEIPTS,
+    "POST /api/v2/admin/plugin-updates/{kind}/{id}/update: request MarketplaceGet.receipt is refused": RECEIPTS,
 }
 
 
