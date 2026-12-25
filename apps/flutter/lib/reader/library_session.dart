@@ -33,6 +33,7 @@ import '../data/offline/storage.dart';
 import '../data/reader_account.dart';
 import '../data/reader_fonts.dart';
 import '../data/reading_settings.dart';
+import '../data/remote.dart';
 import '../data/shelf_repository.dart';
 import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
@@ -43,6 +44,7 @@ import 'held_book.dart';
 import 'music/desk.dart';
 import 'reading_spot.dart';
 import 'ready_chapter.dart';
+import 'remote/offer.dart';
 import 'tv_controls.dart';
 import 'tv_link.dart';
 import 'tv_watch.dart';
@@ -192,9 +194,11 @@ class LibrarySession extends ChangeNotifier {
   bool hasOpenedBook = false, phoneResume = false;
   void Function(CatalogBook book)? readBook;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
+  void Function(RemoteNow tv)? takeHanded;
   ValueChanged<CatalogBook>? catchUpOn;
   Future<void> Function(String book)? keepDocked;
   late final tvs = TvWatch(api);
+  late final tvOffer = TvOffer(tvs);
   final _pages =
       <Object, ({String book, String href, int offset}) Function()>{};
   void openPage(

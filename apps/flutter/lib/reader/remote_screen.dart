@@ -18,11 +18,14 @@ import 'corners/room.dart';
 import 'corners/view_button.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'remote/bring.dart';
 import 'remote/contents.dart';
 import 'remote/desk.dart';
+import 'remote/handed.dart';
 import 'remote/note.dart';
+import 'remote/pad.dart';
 import 'remote/parts.dart';
-import 'remote/start_here.dart';
+import 'remote/quiet.dart';
 import 'remote/talk.dart';
 import 'remote/typing.dart';
 
@@ -30,31 +33,43 @@ void showRemote(
   BuildContext context,
   LibrarySession session,
   String id,
-  String name,
-) {
+  String name, {
+  RemoteHanded? ask,
+}) {
   unawaited(
     showPage<void>(
       context,
-      RemoteScreen(session, id, name),
+      RemoteScreen(session, id, name, ask: ask),
       location: ReaderLocation(['remote', id], 'Remote'),
     ),
   );
 }
 
 class RemoteScreen extends StatefulWidget {
-  const RemoteScreen(this.session, this.id, this.name, {super.key});
+  const RemoteScreen(this.session, this.id, this.name, {this.ask, super.key});
   final LibrarySession session;
   final String id, name;
+  final RemoteHanded? ask;
   @override
   State<RemoteScreen> createState() => _RemoteScreenState();
 }
 
 class _RemoteScreenState extends State<RemoteScreen> {
   late final desk = RemoteDesk(widget.session, widget.id)..addListener(_heard);
-  bool _follows = false;
+  bool _follows = false, _pad = false;
+  late RemoteHanded? _asked = widget.ask;
+  late String? _askedAt = _bookOnTv;
+
+  String? get _bookOnTv => desk.now?.data['bookId'] as String?;
 
   LibrarySession get session => widget.session;
   String get name => desk.now?.name ?? widget.name;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
+  }
 
   @override
   void dispose() {
@@ -64,7 +79,31 @@ class _RemoteScreenState extends State<RemoteScreen> {
     super.dispose();
   }
 
+  void _takeChat(RemoteHanded chat) {
+    tookHanded(session, desk.id, chat.id);
+    desk.keepPrivate(on: false);
+    setState(() {
+      _asked = chat;
+      _askedAt = _bookOnTv;
+    });
+  }
+
+  void _follow() {
+    if (!mounted) return;
+    if (_asked != null && _askedAt != _bookOnTv) {
+      setState(() => _asked = null);
+    }
+    final offer = desk.now?.handoff;
+    if (offer?.kind == 'chat' &&
+        !desk.occupied &&
+        ModalRoute.of(context)?.isCurrent == true &&
+        !session.tvOffer.declined(offer!.id)) {
+      _takeChat(offer);
+    }
+  }
+
   void _heard() {
+    _follow();
     final trouble = desk.takeTrouble();
     if (trouble == null || !mounted) return;
     Haptics.warning();
@@ -165,7 +204,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([desk, session.tvs]),
+    listenable: Listenable.merge([desk, session.tvs, session.tvOffer]),
     builder: (context, _) {
       final now = desk.now;
       final reading = now != null && now.reading;
@@ -194,7 +233,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
         now.live &&
         field == null;
     final lift = asks
-        ? RemoteTalk.foot(context) + RemoteTalk.room - room.foot
+        ? RemoteTalk.foot(context) + RemoteTalk.room(desk) - room.foot
         : 0.0;
     return GlassGroup(
       child: Stack(
@@ -208,12 +247,36 @@ class _RemoteScreenState extends State<RemoteScreen> {
               reading ? room.bottom + lift : room.foot + lift,
               keys + 12,
             ),
-            child: Center(
-              child: field != null
-                  ? _typing(field)
-                  : reading
-                  ? _reading(context, now)
-                  : _quiet(context, now),
+            child: Column(
+              children: [
+                if (now case RemoteNow(
+                  :final handoff?,
+                ) when now.live && !session.tvOffer.declined(handoff.id))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 455),
+                      child: HandedCard(
+                        session,
+                        now,
+                        take: handoff.kind == 'chat'
+                            ? () => _takeChat(handoff)
+                            : null,
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: Center(
+                    child: field != null
+                        ? _typing(field)
+                        : reading && _pad
+                        ? _keys(context, now)
+                        : reading
+                        ? _reading(context, now)
+                        : RemoteQuiet(session, desk, name),
+                  ),
+                ),
+              ],
             ),
           ),
           Positioned.fromRect(
@@ -269,7 +332,12 @@ class _RemoteScreenState extends State<RemoteScreen> {
                 width: room.middleWidth,
                 top: room.more.top - lift,
                 height: CornerRoom.size,
-                child: Center(child: _bring(context)),
+                child: Center(
+                  child: BringHere(
+                    leaving: desk.leaving,
+                    () => unawaited(_here()),
+                  ),
+                ),
               ),
             if (now.can('mode') && way != null && !typing)
               ViewButton(
@@ -280,55 +348,15 @@ class _RemoteScreenState extends State<RemoteScreen> {
           ],
           if (asks)
             Positioned.fill(
-              key: ValueKey((desk.id, reading ? now.book.id : null)),
+              key: ValueKey((desk.id, _asked?.id, _bookOnTv)),
               child: RemoteTalk(
                 session,
                 reading ? now.book : null,
-                quiet: desk.hush,
-                goOn: desk.goOn,
+                desk,
+                asked: _asked,
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  Widget _bring(BuildContext context) {
-    final d = displayOf(context), w = context.words;
-    final label = d.mobile
-        ? w.remoteContinue
-        : d.name == 'web'
-        ? w.tvRemoteReadOnDevice
-        : w.tvRemoteReadOnTablet;
-    return AnimatedOpacity(
-      opacity: desk.leaving ? .5 : 1,
-      duration: motion(context, 140),
-      child: GlassSurface(
-        child: Press(
-          label,
-          () => unawaited(_here()),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: SizedBox(
-              height: CornerRoom.size,
-              child: Center(
-                widthFactor: 1,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: type(
-                      16,
-                      weight: FontWeight.w600,
-                      color: Tones.of(context).ink,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -384,56 +412,6 @@ class _RemoteScreenState extends State<RemoteScreen> {
     ),
   );
 
-  Widget _quiet(BuildContext context, RemoteNow? now) {
-    final w = context.words, tones = Tones.of(context);
-    if (now == null && !desk.known && desk.reachable) {
-      return const CircularProgressIndicator.adaptive();
-    }
-    final (title, note) = switch (now) {
-      null when desk.reachable => (w.remoteLeft(name), null),
-      null => (w.remoteAsleep(name), null),
-      final now when now.live => (w.remoteHomeTitle, w.remoteHomeNote),
-      _ => (w.remoteOffTitle, w.remoteOffNote),
-    };
-    final words = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 380),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          children: [
-            WpGlyph(Icons.tv, size: 54, color: tones.secondary),
-            gap(18),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: type(22, weight: FontWeight.w700, color: tones.ink),
-            ),
-            if (note != null) ...[
-              gap(8),
-              Text(
-                note,
-                textAlign: TextAlign.center,
-                style: type(17, color: tones.secondary, height: 1.35),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          words,
-          if (now != null && now.live) ...[
-            gap(28),
-            StartOnTv(session, desk, key: ValueKey(desk.id)),
-          ],
-        ],
-      ),
-    );
-  }
-
   Widget _reading(BuildContext context, RemoteNow now) => LayoutBuilder(
     builder: (context, box) {
       final wide = box.maxHeight < 420 && box.maxWidth > 530;
@@ -443,7 +421,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
       final heard = !wide && !_follows && words.isNotEmpty;
       final rest =
           92 +
-          (paced ? 64.0 : 0) +
+          (paced || desk.presses ? 64.0 : 0) +
           (58 + (heard ? 82 : 0)) * scale +
           (heard ? 62 : 48);
       final height = wide
@@ -464,7 +442,17 @@ class _RemoteScreenState extends State<RemoteScreen> {
           if (heard) ...[const SizedBox(height: 14), _heardNow(words)],
           const SizedBox(height: 18),
           SizedBox(height: 92, child: RemoteTransport(desk, now)),
-          if (paced) ...[const SizedBox(height: 14), RemotePace(desk, now)],
+          if (paced || desk.presses) ...[
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 12,
+              children: [
+                if (paced) Flexible(child: RemotePace(desk, now)),
+                if (desk.presses) _padKey(context),
+              ],
+            ),
+          ],
         ],
       );
       return SingleChildScrollView(
@@ -493,6 +481,43 @@ class _RemoteScreenState extends State<RemoteScreen> {
               ),
       );
     },
+  );
+
+  Widget _padKey(BuildContext context) => GlassSurface(
+    child: Press(
+      _pad ? context.words.withTvRemoteClose : context.words.withTvRemote,
+      () {
+        Haptics.set();
+        setState(() => _pad = !_pad);
+      },
+      SizedBox.square(
+        dimension: 48,
+        child: Center(
+          child: WpGlyph(
+            _pad ? Icons.close : Icons.phonelink,
+            size: 22,
+            color: Tones.of(context).ink,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _keys(BuildContext context, RemoteNow now) => SingleChildScrollView(
+    padding: const EdgeInsets.symmetric(horizontal: 26),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 455),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _titles(context, now),
+          const SizedBox(height: 26),
+          RemotePad(desk),
+          const SizedBox(height: 18),
+          _padKey(context),
+        ],
+      ),
+    ),
   );
 
   Widget _heardNow(String words) => Press(

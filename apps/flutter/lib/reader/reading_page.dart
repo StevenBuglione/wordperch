@@ -37,6 +37,7 @@ import 'finished_book.dart';
 import 'focus/next.dart';
 import 'focus/turn_stage.dart';
 import 'grown_from.dart';
+import 'guest/guest.dart';
 import 'held_book.dart';
 import 'i18n/language.dart';
 import 'library_offer.dart';
@@ -953,6 +954,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         range.start,
         r.text.substring(range.start, range.end),
         speak: speak,
+        handed: (draft) => widget.session.tv?.guest.handOver(
+          HandKind.draft,
+          book: widget.book.id,
+          target: draft,
+          title: widget.book.title,
+        ),
       );
       return;
     }
