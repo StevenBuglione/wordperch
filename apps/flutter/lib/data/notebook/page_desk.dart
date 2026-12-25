@@ -140,9 +140,9 @@ class PageDesk extends ChangeNotifier {
     return change;
   }
 
-  Future<UndoResult> undo(String change) async {
+  Future<UndoResult> undo(String change, {String? page}) async {
     try {
-      final undone = await remote.undo(change);
+      final undone = await remote.undo(change, page: page);
       _tell();
       return undone.kept > 0 ? UndoResult.some : UndoResult.all;
     } on ApiFailure catch (error) {

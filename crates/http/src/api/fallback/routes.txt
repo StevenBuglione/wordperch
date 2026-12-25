@@ -805,6 +805,19 @@ health
         intelligence
           (method:GET) *
         me
+          notebook
+            (method:GET) *
+            books
+              {book}
+                (method:GET) *
+            pages
+              {page}
+                (method:GET) *
+                changes
+                  (method:GET) *
+                  {change}
+                    undo
+                      (method:POST) *
           diagnostics
             reports
               (method:POST) *

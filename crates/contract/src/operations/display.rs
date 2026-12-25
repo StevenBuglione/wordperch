@@ -5,6 +5,7 @@ pub(super) mod browse;
 pub(super) mod lists;
 pub(super) mod me;
 pub(super) mod music;
+pub(super) mod note_pages;
 pub(super) mod pages;
 pub(super) mod progress;
 pub(super) mod recaps;

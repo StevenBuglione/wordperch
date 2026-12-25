@@ -238,6 +238,11 @@ enum Operation {
   displayStudyRun('POST', '/api/v2/display/books/{id}/intelligence/run'),
   displayStudyStatus('GET', '/api/v2/display/intelligence/operations/{id}'),
   displayStudyCancel('POST', '/api/v2/display/intelligence/operations/{id}/cancel'),
+  displayNotebookHome('GET', '/api/v2/display/me/notebook'),
+  displayBookJournal('GET', '/api/v2/display/me/notebook/books/{book}'),
+  displayNotePage('GET', '/api/v2/display/me/notebook/pages/{page}'),
+  displayNotePageHistory('GET', '/api/v2/display/me/notebook/pages/{page}/changes'),
+  displayUndoNotePageChange('POST', '/api/v2/display/me/notebook/pages/{page}/changes/{change}/undo'),
   displaySpeech('GET', '/api/v2/display/me/speech'),
   displaySpeechVoices('GET', '/api/v2/display/me/speech/{speaker}/voices'),
   displayReadSpeech('POST', '/api/v2/display/me/speech/{speaker}/readings'),
@@ -739,6 +744,11 @@ Operation forDisplay(Operation operation) {
     Operation.readerHighlights => Operation.displayHighlights,
     Operation.readerStudyStatus => Operation.displayStudyStatus,
     Operation.readerStudyCancel => Operation.displayStudyCancel,
+    Operation.readerNotebookHome => Operation.displayNotebookHome,
+    Operation.readerNotePage => Operation.displayNotePage,
+    Operation.notePageHistory => Operation.displayNotePageHistory,
+    Operation.undoNotePageChange => Operation.displayUndoNotePageChange,
+    Operation.readerBookJournal => Operation.displayBookJournal,
     _ => throw UnsupportedError('Unavailable on a shared display'),
   };
 }
