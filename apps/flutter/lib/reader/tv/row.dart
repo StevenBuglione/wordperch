@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/couch/glass.dart';
 import '../../ui/couch/standing.dart';
 import '../../ui/symbol_view.dart';
 import '../../ui/wp_glyph.dart';
@@ -45,8 +46,7 @@ class _TvRowState extends State<TvRow> {
     final shown = widget.shown;
     final capsules = [
       for (final group in widget.groups)
-        GlassSurface(
-          overArtwork: true,
+        CouchGlass(
           child: Padding(
             padding: const EdgeInsets.all(6),
             child: Row(

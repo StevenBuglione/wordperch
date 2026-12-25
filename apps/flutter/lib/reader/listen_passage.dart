@@ -10,8 +10,7 @@ class ListenPassage extends StatelessWidget {
   final ListenController player;
   final bool couch;
   final double? preview;
-  static const _beside = .32, _besideFar = .64;
-  static const _spokenOnLight = Color(0xff784d00);
+  static const _beside = .32, _spokenOnLight = Color(0xff784d00);
 
   @override
   Widget build(BuildContext context) {
@@ -48,11 +47,7 @@ class ListenPassage extends StatelessWidget {
           text: track.text.substring(r.start, r.end),
           style: current
               ? base
-              : base.copyWith(
-                  color: tones.ink.withValues(
-                    alpha: couch ? _besideFar : _beside,
-                  ),
-                ),
+              : base.copyWith(color: tones.ink.withValues(alpha: _beside)),
         );
       }
       return TextSpan(

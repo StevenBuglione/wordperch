@@ -55,10 +55,9 @@ class _TvDeskState extends State<TvDesk> {
   final _node = FocusNode(debugLabel: 'the book');
   final _held = HeldKey();
   final _pressed = <LogicalKeyboardKey>{};
-  Timer? _idle, _pace, _swap;
+  Timer? _idle, _swap;
   int _at = 0;
   bool _carriesOn = false, _went = false;
-  num? _speed;
 
   static const _patience = Duration(seconds: 6);
   static const _page = Duration(milliseconds: 420);
@@ -69,19 +68,8 @@ class _TvDeskState extends State<TvDesk> {
   ReadingSession get r => tv.r;
 
   @override
-  void initState() {
-    super.initState();
-    tv.addListener(_changed);
-    _speed = tv.speed;
-  }
-
-  @override
   void didUpdateWidget(TvDesk old) {
     super.didUpdateWidget(old);
-    if (old.tv != tv) {
-      old.tv.removeListener(_changed);
-      tv.addListener(_changed);
-    }
     if (widget.shown && !old.shown) {
       _at = CornerView.order.indexOf(switch (tv.way) {
         ReadingWay.focus => ReadingWay.listen,
@@ -94,22 +82,6 @@ class _TvDeskState extends State<TvDesk> {
       _idle?.cancel();
       if (old.shown) _went = false;
     }
-  }
-
-  void _changed() {
-    if (!mounted) return;
-    final speed = tv.speed;
-    if (speed == _speed) return;
-    final told = _speed != null && speed != null && tv.way == ReadingWay.focus;
-    _speed = speed;
-    if (!told) return;
-    _pace?.cancel();
-    setState(
-      () => _pace = Timer(
-        const Duration(milliseconds: 1500),
-        () => setState(() => _pace = null),
-      ),
-    );
   }
 
   void _wait() {
@@ -126,9 +98,7 @@ class _TvDeskState extends State<TvDesk> {
 
   @override
   void dispose() {
-    tv.removeListener(_changed);
     _idle?.cancel();
-    _pace?.cancel();
     _swap?.cancel();
     _held.dispose();
     _node.dispose();
@@ -429,20 +399,6 @@ class _TvDeskState extends State<TvDesk> {
         fit: StackFit.expand,
         children: [
           widget.child,
-          if (_pace != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: TvPages.rowBottom + 16,
-              child: Center(
-                child: text(
-                  words.readerWpm(r.wpm),
-                  31,
-                  weight: FontWeight.w600,
-                  color: muted,
-                ),
-              ),
-            ),
           Positioned(
             left: 96,
             right: 96,

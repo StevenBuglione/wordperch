@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/couch/glass.dart';
 import '../../ui/couch/standing.dart';
 import '../../ui/wp_glyph.dart';
 
@@ -26,14 +27,15 @@ Future<T?> showTvPanel<T>(
         child: SizedBox(
           width: tvPanelWidth,
           height: double.infinity,
-          child: Material(
-            color: const Color(0xff1f1f21),
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.circular(44),
-              side: const BorderSide(color: Color(0x24ffffff)),
+          child: CouchGlass(
+            radius: 44,
+            child: Material(
+              type: MaterialType.transparency,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(44),
+                child: builder(context),
+              ),
             ),
-            child: builder(context),
           ),
         ),
       ),
