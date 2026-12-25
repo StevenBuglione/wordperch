@@ -49,7 +49,7 @@ class CouchShell extends StatelessWidget {
             title: item.title(words),
             icon: null,
             page: page,
-            floats: true,
+            floats: item != Destination.ask && item != Destination.notebook,
           ),
         (
           id: 'search',

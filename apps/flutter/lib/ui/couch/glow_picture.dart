@@ -18,7 +18,7 @@ abstract final class GlowPicture {
 
   static Future<ui.Image> draw(GlowSource source) async {
     final soft = switch (source.cover) {
-      final cover? => await _softened(cover),
+      final cover? => await softened(cover, _small, 13, 9),
       _ => null,
     };
     final recorder = ui.PictureRecorder();
@@ -81,17 +81,22 @@ abstract final class GlowPicture {
         : math.pow(_lightest / most, 1 / 2.2).toDouble();
   }
 
-  static Future<ui.Image> _softened(ui.Image cover) async {
+  static Future<ui.Image> softened(
+    ui.Image cover,
+    Size size,
+    double across,
+    double down,
+  ) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    final frame = Offset.zero & _small;
+    final frame = Offset.zero & size;
     canvas
       ..saveLayer(
         frame,
         Paint()
           ..imageFilter = ui.ImageFilter.blur(
-            sigmaX: 13,
-            sigmaY: 9,
+            sigmaX: across,
+            sigmaY: down,
             tileMode: TileMode.clamp,
           ),
       )
@@ -104,7 +109,7 @@ abstract final class GlowPicture {
       ..restore();
     final picture = recorder.endRecording();
     try {
-      return await picture.toImage(_small.width.ceil(), _small.height.ceil());
+      return await picture.toImage(size.width.ceil(), size.height.ceil());
     } finally {
       picture.dispose();
     }
