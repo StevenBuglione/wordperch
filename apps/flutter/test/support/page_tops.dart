@@ -236,7 +236,13 @@ void checkPageTops(
     });
   }
   test('Every page in the source is opened or named', () {
-    if (opened < phonePages.length) return;
+    if (opened < phonePages.length) {
+      markTestSkipped(
+        'Only $opened of ${phonePages.length} pages cleared their bars in '
+        'this run. Run the whole file to check that every page is opened.',
+      );
+      return;
+    }
     expect(pageClasses().difference(seen), unopened.keys.toSet());
   });
 }
