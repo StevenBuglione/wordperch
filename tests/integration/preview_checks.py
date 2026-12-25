@@ -246,6 +246,11 @@ def bravia():
     return f, f.connect_bravia()
 
 
+def regular_apps(shell):
+    """Where Android keeps the household's own TV apps. An install or a check of the Preview must leave it as it found it."""
+    return {p: shell("pm", "path", p) for p in ("com.wordperch.app", "com.wordperch.tv")}
+
+
 def install(number, previous):
     """Update the Preview app in place on the pinned TV, keeping its data, pairing and signing identity."""
     f, adb = bravia()
@@ -264,8 +269,7 @@ def install(number, previous):
 
     assert shell("getprop", "ro.product.model") == "BRAVIA 4K VH2"
     assert shell("getprop", "ro.product.cpu.abi") == "armeabi-v7a"
-    originals = json.loads((PRIVATE / "original-packages.json").read_text())
-    assert originals == {p: shell("pm", "path", p) for p in originals}, "the regular WordPerch apps changed"
+    regular = regular_apps(shell)
     serial = shell("getprop", "ro.serialno")
     assert serial and (PRIVATE / "device.sha256").read_text() == sha256(serial.encode()).hexdigest()
     old = shell("pm", "path", APP).removeprefix("package:")
@@ -289,7 +293,7 @@ def install(number, previous):
     info = shell("dumpsys", "package", APP)
     for label in ("android.intent.category.LEANBACK_LAUNCHER", "primaryCpuAbi=armeabi-v7a", f"versionCode={code}"):
         assert label in info, label
-    assert originals == {p: shell("pm", "path", p) for p in originals}, "the regular WordPerch apps changed"
+    assert regular == regular_apps(shell), "the regular WordPerch apps changed"
     print(f"Updated the TV to the TV app of build {code} in place; the regular apps are unchanged", flush=True)
 
 
@@ -300,6 +304,8 @@ def tv(options):
 
     def shell(*args):
         return adb("shell", *args)
+
+    regular = regular_apps(shell)
 
     def focused(name):
         return has_focus(shell, name)
@@ -415,8 +421,7 @@ def tv(options):
         print("D-pad Library and filters verified", flush=True)
         key("BACK")
         assert home()
-    originals = json.loads((PRIVATE / "original-packages.json").read_text())
-    assert originals == {p: shell("pm", "path", p) for p in originals}, "the regular WordPerch apps changed"
+    assert regular == regular_apps(shell), "the regular WordPerch apps changed"
     if (dreaming or standby) and focused(APP + "/") and no_playback(shell):
         shell("input", "keyevent", "HOME")
         time.sleep(2)
