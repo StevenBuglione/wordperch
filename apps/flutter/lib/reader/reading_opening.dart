@@ -10,6 +10,7 @@ import '../data/print_pages.dart';
 import '../data/progress.dart';
 import '../data/reading_journal.dart';
 import '../data/reading_settings.dart';
+import '../data/waiting_places.dart';
 import '../domain/text_anchor.dart';
 import 'page_layout.dart';
 import 'reading_session.dart';
@@ -27,6 +28,7 @@ Future<ReadingSession> openReading(
   Downloads? downloads,
   CatalogBook? book,
   ReadyChapter? ready,
+  WaitingPlaces? waiting,
 }) async {
   final editions = Editions(api, saved: saved);
   final edition = await editions.prepare(id);
@@ -53,17 +55,43 @@ Future<ReadingSession> openReading(
     ),
   );
   r.downloads = downloads;
+  r.waiting = waiting;
   r.book = book;
   if (book != null) r.saving.details = r.chapters.read();
   r.notes = annotations ?? Annotations(api, reader);
   r.print = print;
   try {
-    await _start(r, target, place, ready);
+    final left = await _left(waiting, id, edition, place);
+    await _start(r, target, left ?? place, ready);
+    if (left != null && target == null) r.changed = true;
     return r;
   } on Object catch (_) {
     r.dispose();
     rethrow;
   }
+}
+
+Future<Checkpoint?> _left(
+  WaitingPlaces? waiting,
+  String book,
+  Edition edition,
+  Checkpoint? place,
+) async {
+  final left = await waiting?.of(book);
+  if (left == null) return null;
+  if (left.edition != edition.id ||
+      !edition.chapters.contains(left.href) ||
+      (place?.at ?? 0) > left.at) {
+    await waiting?.sent(book);
+    return null;
+  }
+  return (
+    href: left.href,
+    offset: left.offset,
+    revision: place?.revision ?? 0,
+    device: null,
+    at: left.at,
+  );
 }
 
 Future<void> _start(

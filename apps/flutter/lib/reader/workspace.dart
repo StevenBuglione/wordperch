@@ -73,6 +73,7 @@ import 'step_aside.dart';
 import 'tablet_sidebar.dart';
 import 'tv_controls.dart';
 import 'tv_link.dart';
+import 'tv_places.dart';
 import 'workspace_control.dart';
 import 'workspace_frame.dart';
 import 'workspace_links.dart';
@@ -594,6 +595,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         try {
           final current = await widget.access.restore();
           if (mounted && current?.id != widget.reader.id) widget.exit();
+          await session.waiting?.send();
         } on Object catch (_) {}
       });
     }
@@ -931,9 +933,15 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       voice: player,
     );
     session.showOnTv(docked);
+    final places = TvPlaces(player.r, () => mounted, () async {
+      player.r.journal.acceptRevision();
+      player.r.changed = true;
+      await player.r.save();
+    });
     void left() {
       if (listening.item?.player == player) return;
       listening.removeListener(left);
+      places.dispose();
       session.leaveTv(docked);
       docked.dispose();
     }

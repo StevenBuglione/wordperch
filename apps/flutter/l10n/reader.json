@@ -7454,5 +7454,29 @@
   "tvReaderHighlightsHint": {
     "en": "What you highlight on your phone shows here.",
     "es": "Lo que resaltes en el teléfono aparece aquí."
+  },
+  "tvPlaceTwo": {
+    "en": "Two places in this book",
+    "es": "Dos lugares en este libro"
+  },
+  "tvPlaceTwoNamed": {
+    "en": "%1$s is at “%2$s”. This TV is at “%3$s”.",
+    "es": "%1$s está en «%2$s». Esta tele está en «%3$s»."
+  },
+  "tvPlaceTwoBody": {
+    "en": "Another device is at “%1$s”. This TV is at “%2$s”.",
+    "es": "Otro dispositivo está en «%1$s». Esta tele está en «%2$s»."
+  },
+  "tvPlaceStay": {
+    "en": "Stay here",
+    "es": "Quedarse aquí"
+  },
+  "tvPlaceFollowed": {
+    "en": "Continuing at “%1$s”, from another device",
+    "es": "Seguimos en «%1$s», desde otro dispositivo"
+  },
+  "tvPlaceFollowedNamed": {
+    "en": "Continuing at “%1$s”, from %2$s",
+    "es": "Seguimos en «%1$s», desde %2$s"
   }
 }

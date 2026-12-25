@@ -429,6 +429,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           book: widget.book,
           downloads: widget.session.downloads,
           offline: widget.session.offline,
+          waiting: widget.session.waiting,
         );
     if (widget.startListening && !r.original) {
       r.focus = false;
@@ -486,7 +487,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         () => (book: widget.book.id, href: r.href, offset: r.offset),
       );
       if (widget.session.api.isDisplay || displayOf(context).couch) {
-        tvPlaces = TvPlaces(r, active, () => offerFurther(context, r));
+        tvPlaces = TvPlaces(
+          r,
+          active,
+          () => offerFurther(context, r),
+          followed: (place) => sayFollowed(context, r, place),
+        );
         final tv = tvControls = TvControls(
           r,
           words: () => context.words,
