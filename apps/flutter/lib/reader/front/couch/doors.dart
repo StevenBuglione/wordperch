@@ -10,6 +10,7 @@ import '../../../ui/couch/button.dart';
 import '../../../ui/couch/glass.dart';
 import '../../../ui/couch/standing.dart';
 import '../../../ui/glass_menu.dart';
+import '../../desk/open.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../shelves.dart';
@@ -27,7 +28,6 @@ class CouchDoors extends StatefulWidget {
     required this.chapter,
     this.height = 296,
     this.more,
-    this.stopped,
     super.key,
   });
   final LibrarySession session;
@@ -36,7 +36,6 @@ class CouchDoors extends StatefulWidget {
   final String chapter;
   final double height;
   final void Function(BuildContext button)? more;
-  final VoidCallback? stopped;
 
   @override
   State<CouchDoors> createState() => _CouchDoorsState();
@@ -101,7 +100,7 @@ class _CouchDoorsState extends State<CouchDoors> {
   Widget build(BuildContext context) {
     final words = context.words;
     final said = _said;
-    final more = widget.more, stopped = widget.stopped;
+    final more = widget.more;
     final listen = _door(
       0,
       words.settingsListen,
@@ -127,12 +126,21 @@ class _CouchDoorsState extends State<CouchDoors> {
           children: [
             Expanded(flex: broad, child: listen),
             Expanded(flex: 10000 - broad, child: focus),
-            if (stopped != null)
+            if (hasWhereStopped(widget.session, book))
               CouchButton(
                 words.couchWhereStopped,
                 Icons.history,
-                stopped,
+                () => unawaited(
+                  openWhereStopped(
+                    context,
+                    widget.session,
+                    book,
+                    read: widget.read,
+                    listen: widget.listen,
+                  ),
+                ),
                 round: true,
+                edge: more == null,
               ),
             if (more != null)
               Builder(
