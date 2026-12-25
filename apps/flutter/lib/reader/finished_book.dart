@@ -164,8 +164,8 @@ class _FinishedBook extends State<FinishedBook> {
                                     : d.mobile
                                     ? 28
                                     : 38,
-                                book: !d.mobile,
-                                weight: d.mobile ? FontWeight.w700 : null,
+                                book: !d.mobile && !tv,
+                                weight: d.mobile || tv ? FontWeight.w700 : null,
                                 tracking: d.mobile ? -.85 : 0,
                                 lines: 3,
                                 align: TextAlign.center,
