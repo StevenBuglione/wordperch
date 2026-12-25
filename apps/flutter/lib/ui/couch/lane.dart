@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'bands.dart';
 import 'follow.dart';
 import 'keeper.dart';
+import 'key_pace.dart';
 import 'press.dart';
 import 'standing.dart';
 
@@ -28,7 +29,7 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   BuildContext? _cell;
   bool lit = false;
   CouchBandState? _band;
-  final _steps = Stopwatch()..start();
+  final _steps = KeyPace();
   int repeats = 0;
 
   bool get nested => _band != null;
@@ -68,6 +69,7 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   @override
   void dispose() {
     keys.cancel();
+    _steps.dispose();
     bands?.remove(this);
     _band?.release(node);
     FocusKeeper.forget(node);
@@ -134,11 +136,10 @@ abstract class LaneState<T extends StatefulWidget> extends State<T>
   bool paced(KeyEvent event, int milliseconds) {
     if (event is KeyDownEvent) {
       repeats = 0;
-      _steps.reset();
+      _steps.begin(milliseconds);
       return true;
     }
-    if (_steps.elapsedMilliseconds < milliseconds) return false;
-    _steps.reset();
+    if (!_steps.step(milliseconds)) return false;
     repeats++;
     return true;
   }
