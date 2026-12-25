@@ -28,3 +28,16 @@ fn a_saved_model_choice_keeps_the_id_it_was_saved_with() {
     assert_eq!(choice.model.as_deref(), Some("Codex"));
     assert_eq!(crate::catalog::shown("gpt-5.6"), "gpt-5.6");
 }
+
+#[test]
+fn plan_use_is_told_only_when_the_program_says_it() {
+    let mut provider = saved("Claude", None, None);
+    for mode in [Mode::Lean, Mode::Full] {
+        assert_eq!(provider.wire(mode).get("plan"), None);
+    }
+    provider.plan = Some(Plan {
+        used: 40,
+        resets_at: None,
+    });
+    assert_eq!(provider.wire(Mode::Full)["plan"]["used"], 40);
+}
