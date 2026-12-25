@@ -274,9 +274,9 @@ class CouchEntry extends StatelessWidget {
       Builder(
         builder: (context) => DecoratedBox(
           decoration: BoxDecoration(
-            color: Tones.of(
-              context,
-            ).ink.withValues(alpha: Standing.of(context) ? .2 : .07),
+            color: Standing.of(context)
+                ? null
+                : Tones.of(context).ink.withValues(alpha: .07),
             borderRadius: BorderRadius.circular(UiCorner.group),
           ),
           child: _words(),
@@ -284,7 +284,6 @@ class CouchEntry extends StatelessWidget {
       ),
       focusNode: focusNode,
       radius: UiCorner.group,
-      look: FocusLook.lift,
       grow: false,
     ),
   );
