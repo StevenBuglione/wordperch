@@ -18,6 +18,7 @@ pub mod returning;
 pub mod scope;
 pub mod spaces;
 pub mod study;
+pub mod test_me;
 mod text;
 pub mod titles;
 pub mod turns;

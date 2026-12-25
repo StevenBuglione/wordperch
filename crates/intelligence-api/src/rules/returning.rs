@@ -6,11 +6,14 @@ use wordperch_core::reading::at as index;
 use super::scope::{Note, Passage, Scope};
 use super::text::string;
 
+mod ask;
 mod check;
 mod material;
 mod plain;
 
-pub use check::told;
+pub use ask::{Ask, Page};
+pub(super) use check::points;
+pub use check::{asked, told};
 pub use material::{Material, material};
 pub use plain::{Named, Plain, Remark, last_lines, plain};
 
