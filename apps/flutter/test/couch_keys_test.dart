@@ -17,25 +17,27 @@ void main() {
     });
   });
 
-  testWidgets('Up goes to the open tab and Down returns to Listen', (
+  testWidgets('Back opens the menu and Right returns to Listen', (
     tester,
   ) async {
     await Couch.app(tester, (couch) async {
-      await couch.walk('To the tab bar', [Remote.arrowUp], most: 1, to: 'Home');
-      await couch.walk('And in', [Remote.arrowDown], most: 1, to: 'Listen');
+      await couch.walk('To the menu', [Remote.goBack], most: 1, to: 'Home');
+      await couch.walk('And in', [Remote.arrowRight], most: 1, to: 'Listen');
     });
   });
 
-  testWidgets('another tab is Back once and then sideways', (tester) async {
+  testWidgets('another page is Back once and then Down', (tester) async {
     await Couch.app(tester, (couch) async {
       await couch.press(Remote.arrowDown, 3);
       expect(couch.focused, isNot('Listen'));
       await couch.walk(
         'From deep in Home to Library',
-        [Remote.goBack, Remote.arrowRight],
+        [Remote.goBack, Remote.arrowDown],
         most: 2,
         to: 'Library',
       );
+      await couch.press(Remote.select);
+      await couch.settle();
       expect(find.byType(CouchLibrary), findsOneWidget);
     });
   });
