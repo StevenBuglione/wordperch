@@ -83,6 +83,8 @@ class BookLookup {
   int get hashCode => Object.hash(identity, filling);
 }
 
+enum LookupClosed { keptFromAi, unsaid }
+
 class NewBook {
   const NewBook({
     required this.id,
@@ -165,6 +167,7 @@ class Arrival {
     this.fit,
     this.question,
     this.lookup,
+    this.closed,
   });
   final String key, file;
   final String? id;
@@ -176,6 +179,7 @@ class Arrival {
   final ArrivalFit? fit;
   final BookQuestion? question;
   final BookLookup? lookup;
+  final LookupClosed? closed;
 
   String get name => file.replaceFirst(RegExp(r'\.[A-Za-z0-9]{2,4}$'), '');
   bool get readable =>
@@ -229,6 +233,7 @@ class Arrival {
     fit: fit,
     question: question,
     lookup: lookup,
+    closed: closed,
   );
 }
 
