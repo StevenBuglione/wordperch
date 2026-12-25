@@ -1421,6 +1421,19 @@ final class ApiCalls {
     return _decode(() => DisplayNowReply.fromJson(_json(reply) as Json));
   }
 
+  Future<void> putDisplayState({required DisplayStateInput body, String? reader}) async {
+    await api.call(Operation.putDisplayState, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> deleteDisplayState({String? reader}) async {
+    await api.call(Operation.deleteDisplayState, reader: reader);
+  }
+
+  Future<DisplayWaiting> getDisplayCommands({String? after, int? wait, String? reader}) async {
+    final reply = await api.call(Operation.getDisplayCommands, query: {'after': ?after, 'wait': ?wait?.toString()}, reader: reader);
+    return _decode(() => DisplayWaiting.fromJson(_json(reply) as Json));
+  }
+
   Future<CompletedChapters> getDisplayCompletedChapters({required String edition, String? reader}) async {
     final reply = await api.call(Operation.getDisplayCompletedChapters, path: {'edition': edition}, reader: reader);
     return _decode(() => CompletedChapters.fromJson(_json(reply) as Json));
@@ -1466,6 +1479,11 @@ final class ApiCalls {
 
   Future<void> revokeDisplay({required String id, String? reader}) async {
     await api.call(Operation.revokeDisplay, path: {'id': id}, reader: reader);
+  }
+
+  Future<RemoteScreens> getDevicesNow({String? after, int? wait, String? reader}) async {
+    final reply = await api.call(Operation.getDevicesNow, query: {'after': ?after, 'wait': ?wait?.toString()}, reader: reader);
+    return _decode(() => RemoteScreens.fromJson(_json(reply) as Json));
   }
 
   Future<RemoteNow> getDevicesIdNow({required String id, String? reader}) async {
@@ -3059,6 +3077,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.postDisplayEditionsEditionReadRanges, 200) => ReadingAck.fromJson(json as Json),
     (Operation.postDisplayEditionsEditionReadRangesWriter, 200) => ReadingWriter.fromJson(json as Json),
     (Operation.putDisplayNow, 200) => DisplayNowReply.fromJson(json as Json),
+    (Operation.getDisplayCommands, 200) => DisplayWaiting.fromJson(json as Json),
     (Operation.getDisplayCompletedChapters, 200) => CompletedChapters.fromJson(json as Json),
     (Operation.displayCompleteChapter, 200) => CompletedChapters.fromJson(json as Json),
     (Operation.displayChapterDebrief, 200) => ChapterDebrief.fromJson(json as Json),
@@ -3066,6 +3085,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayPdfWords, 200) => PdfWords.fromJson(json as Json),
     (Operation.displayReaderChapterMarkup, 200) => ChapterMarkup.fromJson(json as Json),
     (Operation.listDisplays, 200) => DisplayDevices.fromJson(json),
+    (Operation.getDevicesNow, 200) => RemoteScreens.fromJson(json as Json),
     (Operation.getDevicesIdNow, 200) => RemoteNow.fromJson(json as Json),
     (Operation.readerDiagnostics, 200) => ReaderDiagnostics.fromJson(json as Json),
     (Operation.reportDiagnostics, 200) => DeviceReportsTaken.fromJson(json as Json),

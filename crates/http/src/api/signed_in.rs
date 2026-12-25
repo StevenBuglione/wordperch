@@ -184,20 +184,24 @@ async fn rename<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> 
     sent_origin(api, &call.parts)?;
     let token = session_token::<S>(&call.parts)?;
     let input: DeviceName = call.json(1_000, "invalid_device_name").await?;
-    api.db(move |store| {
-        store.write(|tx| {
-            let now = now();
-            let grant = person::<S>(tx, &token, now)?;
-            S::AccountsDevices::rename(tx, &grant.id, &id, &input.name, now)
+    let reader = api
+        .db(move |store| {
+            store.write(|tx| {
+                let now = now();
+                let grant = person::<S>(tx, &token, now)?;
+                S::AccountsDevices::rename(tx, &grant.id, &id, &input.name, now)?;
+                Ok(grant.id)
+            })
         })
-    })
-    .await?;
+        .await?;
+    api.live.told(&reader);
     Ok(no_content())
 }
 
 async fn end<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     let origin = sent_origin(api, parts)?;
     let token = session_token::<S>(parts)?;
+    let device = id.clone();
     let (reader, ended, here) = api
         .db(move |store| {
             store.write(|tx| {
@@ -215,6 +219,7 @@ async fn end<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Resul
     if let Some(session) = ended {
         api.study.forget_ended(&reader, &session);
     }
+    api.live.ended(&reader, &device);
     Ok(if here {
         super::sessions::cleared(api, &origin)
     } else {
@@ -244,6 +249,7 @@ async fn end_others<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<R
     for session in &ended {
         api.study.forget_ended(&reader, session);
     }
+    api.live.all_ended(&reader);
     Ok(no_content())
 }
 

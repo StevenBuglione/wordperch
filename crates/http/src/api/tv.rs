@@ -1,3 +1,9 @@
+mod held;
+pub(super) mod live;
+#[cfg(test)]
+#[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
+mod tests;
+
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
@@ -31,12 +37,20 @@ pub(super) enum Route {
     Reading,
     Report,
     Request(String),
+    State,
+    Left,
+    Commands,
+    Screens,
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     match (method, local) {
         (&Method::GET, "display/reading") => return Some(Route::Reading),
         (&Method::PUT, "display/now") => return Some(Route::Report),
+        (&Method::PUT, "display/state") => return Some(Route::State),
+        (&Method::DELETE, "display/state") => return Some(Route::Left),
+        (&Method::GET, "display/commands") => return Some(Route::Commands),
+        (&Method::GET, "devices/now") => return Some(Route::Screens),
         _ => {}
     }
     if let Some(device) = local.strip_prefix("devices/").and_then(|d| d.strip_suffix("/commands")) {
@@ -59,6 +73,10 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Reading => (Private::After, reading(api, &call.parts).await),
         Route::Report => (Private::Before, report(api, &mut call).await),
         Route::Request(device) => (Private::After, ask(api, &mut call, device).await),
+        Route::State => (Private::Before, held::state(api, &mut call).await),
+        Route::Left => (Private::Before, held::left(api, &call.parts).await),
+        Route::Commands => (Private::Before, held::commands(api, &call.parts).await),
+        Route::Screens => (Private::Before, held::devices(api, &call.parts).await),
     };
     Ok(finish(private, result))
 }
@@ -263,6 +281,25 @@ struct Requests {
     commands: Vec<remote::Request>,
 }
 
+async fn book_known<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    device: &str,
+    book: Option<&str>,
+) -> Result<(), Stop> {
+    let Some(book) = book else {
+        return Ok(());
+    };
+    let device = device.to_owned();
+    let known = api
+        .db(move |store| store.read(|db| S::ReadingRemote::book_of(db, &device)))
+        .await?;
+    if known.as_deref() == Some(book) {
+        return Ok(());
+    }
+    with_book(api, reader, book).await
+}
+
 async fn report<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -274,15 +311,7 @@ async fn report<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
         .device
         .clone()
         .ok_or(Stop::Fail(Error::Failure("sign_in_required")))?;
-    if let Some(book) = &body.book_id {
-        let d = device.clone();
-        let known = api
-            .db(move |store| store.read(|db| S::ReadingRemote::book_of(db, &d)))
-            .await?;
-        if known.as_ref() != Some(book) {
-            with_book(api, &reader, book).await?;
-        }
-    }
+    book_known(api, &reader, &device, body.book_id.as_deref()).await?;
     let report = Report {
         mode: body.mode,
         book_id: body.book_id,
@@ -294,11 +323,15 @@ async fn report<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
         playing: body.playing,
     };
     let principal = reader.grant.id.clone();
+    let (tv, told) = (device.clone(), report.clone());
     let commands = api
         .db(move |store| store.write(|tx| S::ReadingRemote::report(tx, &device, &principal, &report, now())))
         .await?;
+    api.live.reported(&tv, &reader.grant.id, told);
     Ok(ok(&Requests { commands }))
 }
+
+const REQUEST_BYTES: usize = 16_384;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -311,7 +344,7 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, device: String) ->
         return Err(untrusted());
     }
     let token = token(api, &call.parts, false).await?;
-    let body: RequestBody = call.json(2048, "invalid_display_request").await?;
+    let body: RequestBody = call.json(REQUEST_BYTES, "invalid_display_request").await?;
     if !S::ReadingRemote::is_uuid(&device) {
         return Err(invalid());
     }
@@ -320,10 +353,13 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, device: String) ->
         with_book(api, &reader, book).await?;
     }
     let id = wordperch_store::uuid()?;
+    let (server, tv) = (Arc::clone(api), device.clone());
     in_edition(api, &reader, move |db, user, now| {
-        S::ReadingRemote::command(db, user, &device, &body.action, &id, now)
+        S::ReadingRemote::command(db, user, &device, &body.action, &id, now)?;
+        held::able(&server, &device, user, &body.action)
     })
     .await?;
+    api.live.asked(&tv);
     let mut reply = StatusCode::ACCEPTED.into_response();
     private(reply.headers_mut());
     Ok(reply)

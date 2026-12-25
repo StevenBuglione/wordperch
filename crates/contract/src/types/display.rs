@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::Checkpoint;
+use super::{Checkpoint, RemoteField};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -163,4 +163,74 @@ pub struct RemoteCommand {
 pub struct StudyOperation {
     pub operation: String,
     pub status: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DisplayStateInput {
+    #[wire(description = "home, pages, focus or listen.")]
+    pub mode: String,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub book_id: Option<String>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub edition_id: Option<String>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub title: Option<String>,
+    #[serde(default)]
+    #[wire(optional, nullable, description = "The chapter's name.")]
+    pub chapter: Option<String>,
+    #[serde(default)]
+    #[wire(optional, nullable, description = "The section on screen, from 0.")]
+    pub section: Option<i64>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub href: Option<String>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub offset: Option<i64>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub percent: Option<i64>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub playing: Option<bool>,
+    #[serde(default)]
+    #[wire(
+        optional,
+        nullable,
+        description = "Words a minute in Focus, percent of the voice's own speed while listening."
+    )]
+    pub speed: Option<i64>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub slowest: Option<i64>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub fastest: Option<i64>,
+    #[serde(default)]
+    #[wire(optional, nullable, description = "Whether the place on screen is the saved one.")]
+    pub saved: Option<bool>,
+    #[serde(default)]
+    #[wire(optional, nullable, description = "Whether the place on screen is bookmarked.")]
+    pub bookmarked: Option<bool>,
+    #[serde(default)]
+    #[wire(
+        optional,
+        description = "The skills this TV takes requests for, as RemoteCommandInput names them."
+    )]
+    pub can: Vec<String>,
+    #[serde(default)]
+    #[wire(optional, nullable, description = "The text field on screen. Never a password.")]
+    pub field: Option<RemoteField>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayWaiting {
+    pub commands: Vec<RemoteCommand>,
+    #[wire(description = "Changes when the server starts again. The TV then sends its state again.")]
+    pub server: String,
 }

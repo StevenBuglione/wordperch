@@ -9225,6 +9225,106 @@ final class DisplaySectionInfo {
   };
 }
 
+final class DisplayStateInput {
+  const DisplayStateInput({
+    required this.mode,
+    this.bookId,
+    this.editionId,
+    this.title,
+    this.chapter,
+    this.section,
+    this.href,
+    this.offset,
+    this.percent,
+    this.playing,
+    this.speed,
+    this.slowest,
+    this.fastest,
+    this.saved,
+    this.bookmarked,
+    this.can,
+    this.field,
+  });
+
+  factory DisplayStateInput.fromJson(Json json) => DisplayStateInput(
+    mode: switch (json['mode']) { final v? => v as String, _ => throw const FormatException('mode') },
+    bookId: switch (json['bookId']) { null => null, final v => v as String },
+    editionId: switch (json['editionId']) { null => null, final v => v as String },
+    title: switch (json['title']) { null => null, final v => v as String },
+    chapter: switch (json['chapter']) { null => null, final v => v as String },
+    section: switch (json['section']) { null => null, final v => (v as num).toInt() },
+    href: switch (json['href']) { null => null, final v => v as String },
+    offset: switch (json['offset']) { null => null, final v => (v as num).toInt() },
+    percent: switch (json['percent']) { null => null, final v => (v as num).toInt() },
+    playing: switch (json['playing']) { null => null, final v => v as bool },
+    speed: switch (json['speed']) { null => null, final v => (v as num).toInt() },
+    slowest: switch (json['slowest']) { null => null, final v => (v as num).toInt() },
+    fastest: switch (json['fastest']) { null => null, final v => (v as num).toInt() },
+    saved: switch (json['saved']) { null => null, final v => v as bool },
+    bookmarked: switch (json['bookmarked']) { null => null, final v => v as bool },
+    can: switch (json['can']) { null => null, final v => [for (final e in v as List) e as String] },
+    field: switch (json['field']) { null => null, final v => RemoteField.fromJson(v as Json) },
+  );
+
+  final String mode;
+  final String? bookId;
+  final String? editionId;
+  final String? title;
+  final String? chapter;
+  final int? section;
+  final String? href;
+  final int? offset;
+  final int? percent;
+  final bool? playing;
+  final int? speed;
+  final int? slowest;
+  final int? fastest;
+  final bool? saved;
+  final bool? bookmarked;
+  final List<String>? can;
+  final RemoteField? field;
+
+  Json toJson() => {
+    'mode': mode,
+    if (bookId != null) 'bookId': bookId!,
+    if (editionId != null) 'editionId': editionId!,
+    if (title != null) 'title': title!,
+    if (chapter != null) 'chapter': chapter!,
+    if (section != null) 'section': section!,
+    if (href != null) 'href': href!,
+    if (offset != null) 'offset': offset!,
+    if (percent != null) 'percent': percent!,
+    if (playing != null) 'playing': playing!,
+    if (speed != null) 'speed': speed!,
+    if (slowest != null) 'slowest': slowest!,
+    if (fastest != null) 'fastest': fastest!,
+    if (saved != null) 'saved': saved!,
+    if (bookmarked != null) 'bookmarked': bookmarked!,
+    if (can != null) 'can': can!,
+    if (field != null) 'field': field!.toJson(),
+  };
+}
+
+final class DisplayWaiting {
+  const DisplayWaiting({
+    required this.commands,
+    required this.server,
+  });
+
+  factory DisplayWaiting.fromJson(Json json) => DisplayWaiting(
+    commands: switch (json['commands']) { final v? => [for (final e in v as List) RemoteCommand.fromJson(e as Json)], _ => throw const FormatException('commands') },
+    server: switch (json['server']) { final v? => v as String, _ => throw const FormatException('server') },
+  );
+
+  final List<RemoteCommand> commands;
+  final String server;
+
+  Json toJson() => {
+    'commands': [for (final e in commands) e.toJson()],
+    'server': server,
+  };
+}
+
 final class EgressRefusalView {
   const EgressRefusalView({
     required this.at,
@@ -18495,6 +18595,30 @@ final class RemoteCommandInput {
   };
 }
 
+final class RemoteField {
+  const RemoteField({
+    required this.id,
+    required this.label,
+    required this.text,
+  });
+
+  factory RemoteField.fromJson(Json json) => RemoteField(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    label: switch (json['label']) { final v? => v as String, _ => throw const FormatException('label') },
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+  );
+
+  final String id;
+  final String label;
+  final String text;
+
+  Json toJson() => {
+    'id': id,
+    'label': label,
+    'text': text,
+  };
+}
+
 final class RemoteNow {
   const RemoteNow({
     required this.deviceId,
@@ -18560,6 +18684,134 @@ final class RemoteNow {
     if (passageStart != null) 'passageStart': passageStart!,
     if (passageEnd != null) 'passageEnd': passageEnd!,
     if (updatedAt != null) 'updatedAt': updatedAt!,
+  };
+}
+
+final class RemoteScreen {
+  const RemoteScreen({
+    required this.deviceId,
+    required this.device,
+    required this.live,
+    this.mode,
+    this.bookId,
+    this.editionId,
+    this.title,
+    this.chapter,
+    this.section,
+    this.href,
+    this.offset,
+    this.percent,
+    this.playing,
+    this.speed,
+    this.slowest,
+    this.fastest,
+    this.saved,
+    this.bookmarked,
+    required this.can,
+    this.field,
+    this.passage,
+    this.passageStart,
+    this.passageEnd,
+    this.updatedAt,
+  });
+
+  factory RemoteScreen.fromJson(Json json) => RemoteScreen(
+    deviceId: switch (json['deviceId']) { final v? => v as String, _ => throw const FormatException('deviceId') },
+    device: switch (json['device']) { final v? => v as String, _ => throw const FormatException('device') },
+    live: switch (json['live']) { final v? => v as bool, _ => throw const FormatException('live') },
+    mode: switch (json['mode']) { null => null, final v => v as String },
+    bookId: switch (json['bookId']) { null => null, final v => v as String },
+    editionId: switch (json['editionId']) { null => null, final v => v as String },
+    title: switch (json['title']) { null => null, final v => v as String },
+    chapter: switch (json['chapter']) { null => null, final v => v as String },
+    section: switch (json['section']) { null => null, final v => (v as num).toInt() },
+    href: switch (json['href']) { null => null, final v => v as String },
+    offset: switch (json['offset']) { null => null, final v => (v as num).toInt() },
+    percent: switch (json['percent']) { null => null, final v => (v as num).toInt() },
+    playing: switch (json['playing']) { null => null, final v => v as bool },
+    speed: switch (json['speed']) { null => null, final v => (v as num).toInt() },
+    slowest: switch (json['slowest']) { null => null, final v => (v as num).toInt() },
+    fastest: switch (json['fastest']) { null => null, final v => (v as num).toInt() },
+    saved: switch (json['saved']) { null => null, final v => v as bool },
+    bookmarked: switch (json['bookmarked']) { null => null, final v => v as bool },
+    can: switch (json['can']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('can') },
+    field: switch (json['field']) { null => null, final v => RemoteField.fromJson(v as Json) },
+    passage: switch (json['passage']) { null => null, final v => v as String },
+    passageStart: switch (json['passageStart']) { null => null, final v => (v as num).toInt() },
+    passageEnd: switch (json['passageEnd']) { null => null, final v => (v as num).toInt() },
+    updatedAt: switch (json['updatedAt']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String deviceId;
+  final String device;
+  final bool live;
+  final String? mode;
+  final String? bookId;
+  final String? editionId;
+  final String? title;
+  final String? chapter;
+  final int? section;
+  final String? href;
+  final int? offset;
+  final int? percent;
+  final bool? playing;
+  final int? speed;
+  final int? slowest;
+  final int? fastest;
+  final bool? saved;
+  final bool? bookmarked;
+  final List<String> can;
+  final RemoteField? field;
+  final String? passage;
+  final int? passageStart;
+  final int? passageEnd;
+  final int? updatedAt;
+
+  Json toJson() => {
+    'deviceId': deviceId,
+    'device': device,
+    'live': live,
+    if (mode != null) 'mode': mode!,
+    if (bookId != null) 'bookId': bookId!,
+    if (editionId != null) 'editionId': editionId!,
+    if (title != null) 'title': title!,
+    if (chapter != null) 'chapter': chapter!,
+    if (section != null) 'section': section!,
+    if (href != null) 'href': href!,
+    if (offset != null) 'offset': offset!,
+    if (percent != null) 'percent': percent!,
+    if (playing != null) 'playing': playing!,
+    if (speed != null) 'speed': speed!,
+    if (slowest != null) 'slowest': slowest!,
+    if (fastest != null) 'fastest': fastest!,
+    if (saved != null) 'saved': saved!,
+    if (bookmarked != null) 'bookmarked': bookmarked!,
+    'can': can,
+    if (field != null) 'field': field!.toJson(),
+    if (passage != null) 'passage': passage!,
+    if (passageStart != null) 'passageStart': passageStart!,
+    if (passageEnd != null) 'passageEnd': passageEnd!,
+    if (updatedAt != null) 'updatedAt': updatedAt!,
+  };
+}
+
+final class RemoteScreens {
+  const RemoteScreens({
+    required this.version,
+    required this.devices,
+  });
+
+  factory RemoteScreens.fromJson(Json json) => RemoteScreens(
+    version: switch (json['version']) { final v? => v as String, _ => throw const FormatException('version') },
+    devices: switch (json['devices']) { final v? => [for (final e in v as List) RemoteScreen.fromJson(e as Json)], _ => throw const FormatException('devices') },
+  );
+
+  final String version;
+  final List<RemoteScreen> devices;
+
+  Json toJson() => {
+    'version': version,
+    'devices': [for (final e in devices) e.toJson()],
   };
 }
 

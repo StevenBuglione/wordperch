@@ -788,6 +788,11 @@ health
         (method:DELETE) *
         now
           (method:PUT) *
+        state
+          (method:PUT) *
+          (method:DELETE) *
+        commands
+          (method:GET) *
         intelligence
           (method:GET) *
         me
@@ -866,6 +871,8 @@ health
         jobs
           (method:GET) *
       devices
+        now
+          (method:GET) *
         {id}
           now
             (method:GET) *

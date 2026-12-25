@@ -205,6 +205,7 @@ fn execute<S: Services>(
             let token = reader.ok_or(Error::Failure("sign_in_required"))?;
             let id = store.write(|tx| S::AccountsLocal::revoke(tx, token, time))?;
             api.invalidate_study(&id, token);
+            api.live.all_ended(&id);
             Ok(super::sessions::cleared(api, &request.origin))
         }
     }
