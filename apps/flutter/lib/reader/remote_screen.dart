@@ -1,19 +1,28 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
-import '../data/catalog.dart';
 import '../data/remote.dart';
 import '../kit.dart';
+import '../ui/glass_menu.dart';
+import '../ui/haptics.dart';
+import '../ui/symbol_view.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'asking_page.dart';
 import 'components.dart';
+import 'corners/icons.dart';
+import 'corners/room.dart';
+import 'corners/view_button.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
-import 'reading_page.dart';
-import 'study/phone_page.dart';
+import 'remote/contents.dart';
+import 'remote/desk.dart';
+import 'remote/note.dart';
+import 'remote/parts.dart';
+import 'remote/typing.dart';
 
 void showRemote(
   BuildContext context,
@@ -35,352 +44,437 @@ class RemoteScreen extends StatefulWidget {
   final LibrarySession session;
   final String id, name;
   @override
-  State<RemoteScreen> createState() => _RemoteScreen();
+  State<RemoteScreen> createState() => _RemoteScreenState();
 }
 
-class _RemoteScreen extends State<RemoteScreen> {
-  late final remote = RemoteControl(widget.session.api);
-  RemoteNow? now, writing;
-  Timer? timer;
-  String? error;
-  bool busy = false;
-  final note = TextEditingController();
+class _RemoteScreenState extends State<RemoteScreen> {
+  late final desk = RemoteDesk(widget.session, widget.id)..addListener(_heard);
+  bool _follows = false;
 
-  @override
-  void initState() {
-    super.initState();
-    unawaited(poll());
-  }
+  LibrarySession get session => widget.session;
+  String get name => desk.now?.name ?? widget.name;
 
   @override
   void dispose() {
-    timer?.cancel();
-    note.dispose();
+    desk
+      ..removeListener(_heard)
+      ..dispose();
     super.dispose();
   }
 
-  Future<void> poll() async {
-    timer?.cancel();
-    try {
-      final value = await remote.now(widget.id);
-      if (mounted) {
-        setState(() {
-          now = value;
-          error = null;
-        });
-      }
-    } on Object catch (e) {
-      if (mounted) setState(() => error = humanError(e));
-    }
-    if (mounted) timer = Timer(const Duration(seconds: 2), poll);
+  void _heard() {
+    final trouble = desk.takeTrouble();
+    if (trouble == null || !mounted) return;
+    Haptics.warning();
+    toast(context, _said(trouble));
   }
 
-  Future<void> command(String action) async {
-    if (busy) return;
-    setState(() => busy = true);
-    try {
-      await remote.command(widget.id, action);
-      if (!mounted) return;
-      if (now != null && (action == 'pause' || action == 'play')) {
-        now = RemoteNow({...now!.data, 'playing': action == 'play'});
-      }
-    } on Object catch (e) {
-      if (mounted) {
-        toast(
-          context,
-          e is ApiFailure && e.code == 'display_not_reading'
-              ? "${widget.name} isn't reading right now."
-              : humanError(e),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
+  String _said(ApiFailure trouble) => switch (trouble.code) {
+    'display_not_reading' => context.words.tvRemoteNotReading(name),
+    'display_cannot' ||
+    'display_field_closed' => context.words.remoteCannot(name),
+    _ => humanError(trouble),
+  };
+
+  Future<void> _here() async {
+    Haptics.open();
+    final open = await desk.bringHere();
+    if (open == null || !mounted) return;
+    Navigator.pop(context);
+    open();
   }
 
-  Future<void> save() async {
-    if (busy || writing == null || note.text.trim().isEmpty) return;
-    setState(() => busy = true);
-    try {
-      final notes = widget.session.notes;
-      final saved = await writing!.note(notes, note.text);
-      if (!mounted) return;
-      writing = null;
-      note.clear();
-      toast(
-        context,
-        notes.queue?.contains(saved.id) == true
-            ? context.words.readerNoteSavedOnDevice
-            : context.words.tvRemoteNoteSaved,
-      );
-    } on Object catch (e) {
-      if (mounted) toast(context, humanError(e));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
+  Future<void> _contents(RemoteNow now) async {
+    final place = await showTvContents(
+      context,
+      session,
+      now.book,
+      section: now.section ?? 0,
+      offset: now.offset ?? 0,
+    );
+    if (place != null && mounted) desk.goTo(place.href, place.offset);
   }
 
-  Future<void> read(CatalogBook book) async {
-    CatalogBook? next = book;
-    while (mounted && next != null) {
-      next = await showPage<CatalogBook>(
-        context,
-        ReadingPage(widget.session, next, null),
-        location: ReaderLocation(['reader', next.id], next.title),
-      );
-    }
-    widget.session.refresh();
+  void _ask(RemoteNow now) => unawaited(
+    showPage<void>(
+      context,
+      askingPage(context, session, context.words.appTabAsk, book: now.book),
+    ),
+  );
+
+  Future<void> _more(BuildContext anchor, RemoteNow now) async {
+    final w = context.words;
+    final chosen = await showGlassMenu<VoidCallback>(
+      anchor,
+      dismiss: w.commonClose,
+      origin: AlignmentDirectional.bottomEnd,
+      items: [
+        if (now.can('place'))
+          GlassMenuItem(
+            () => unawaited(_contents(now)),
+            w.readerContents,
+            CornerIcons.contents,
+          ),
+        if (now.can('size')) ...[
+          GlassMenuItem(
+            () => unawaited(desk.send('size:up')),
+            w.remoteLargerText,
+            Icons.text_increase,
+          ),
+          GlassMenuItem(
+            () => unawaited(desk.send('size:down')),
+            w.remoteSmallerText,
+            Icons.text_decrease,
+          ),
+        ],
+        if (now.anchored)
+          GlassMenuItem(
+            () => unawaited(showTvNote(context, session, now)),
+            w.tvRemoteSaveNote,
+            CornerIcons.notebook,
+          ),
+        if (session.reader.canAsk)
+          GlassMenuItem(() => _ask(now), w.tvRemoteAsk, CornerIcons.ask),
+      ],
+    );
+    if (mounted) chosen?.call();
+  }
+
+  Future<void> _pick(BuildContext anchor, List<RemoteNow> tvs) async {
+    final chosen = await showGlassMenu<String>(
+      anchor,
+      dismiss: context.words.commonClose,
+      heading: context.words.remoteChooseTv,
+      origin: AlignmentDirectional.topCenter,
+      items: [
+        for (final tv in tvs)
+          GlassMenuItem(
+            tv.id,
+            tv.name,
+            Icons.tv,
+            checked: tv.id == desk.id,
+            detail: tv.reading ? tv.book.title : null,
+          ),
+      ],
+    );
+    if (chosen == null || !mounted) return;
+    Haptics.set();
+    desk.turnTo(chosen);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final state = now;
-    final d = displayOf(context);
-    final immersive =
-        !d.short && d.readerChrome && state != null && state.reading;
-    Widget control(String label, IconData icon, String name) => immersive
-        ? GlassSurface(
-            child: IconButton(
-              tooltip: label,
-              icon: WpGlyph(icon),
-              iconSize: 32,
-              constraints: const BoxConstraints.tightFor(width: 64, height: 64),
-              onPressed: busy || error != null ? null : () => command(name),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([desk, session.tvs]),
+    builder: (context, _) {
+      final now = desk.now;
+      final reading = now != null && now.reading;
+      return Scaffold(
+        backgroundColor: Tones.of(context).canvas,
+        resizeToAvoidBottomInset: false,
+        body: BookLight(
+          session,
+          reading ? now.book : null,
+          Builder(builder: (context) => _page(context, now)),
+          immersive: true,
+          playing: now?.playing ?? false,
+        ),
+      );
+    },
+  );
+
+  Widget _page(BuildContext context, RemoteNow? now) {
+    final room = CornerRoom.of(context), w = context.words;
+    final reading = now != null && now.reading;
+    final field = now?.field, way = desk.way;
+    final keys = MediaQuery.viewInsetsOf(context).bottom;
+    return GlassGroup(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: room.top,
+            bottom: math.max(room.bottom, keys + 12),
+            child: Center(
+              child: field != null
+                  ? _typing(field)
+                  : reading
+                  ? _reading(context, now)
+                  : _quiet(context, now),
             ),
-          )
-        : Semantics(
-            label: label,
-            button: true,
-            enabled: !busy && error == null,
-            child: IconButton.filledTonal(
-              icon: WpGlyph(icon),
-              iconSize: 32,
-              constraints: const BoxConstraints.tightFor(width: 64, height: 64),
-              onPressed: busy || error != null ? null : () => command(name),
-            ),
-          );
-    Widget body(BuildContext context) => state == null
-        ? error == null
-              ? const Center(child: CircularProgressIndicator.adaptive())
-              : Notice(error!, retry: poll)
-        : Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: ListView(
-                padding: flowInsets(
-                  context,
-                  EdgeInsets.fromLTRB(
-                    onPhone(context, UiEdge.page, 22),
-                    18,
-                    onPhone(context, UiEdge.page, 22),
-                    90,
-                  ),
-                ),
-                children: [
-                  if (immersive)
-                    Center(
-                      child: ExcludeSemantics(
-                        child: BookCover(widget.session, state.book, 96),
-                      ),
-                    ),
-                  if (immersive) gap(18),
-                  text(
-                    error ?? state.label,
-                    16,
-                    color: muted,
-                    align: immersive ? TextAlign.center : null,
-                    phone: PhoneText.second,
-                  ),
-                  if (state.reading) ...[
-                    gap(14),
-                    text(
-                      state.book.title,
-                      32,
-                      book: !displayOf(context).mobile,
-                      weight: displayOf(context).mobile
-                          ? FontWeight.w700
-                          : FontWeight.w400,
-                      align: immersive ? TextAlign.center : null,
-                      phone: PhoneText.title,
-                    ),
-                    if (state.chapter case final chapter?)
-                      text(
-                        chapter,
-                        18,
-                        color: muted,
-                        align: immersive ? TextAlign.center : null,
-                        phone: PhoneText.body,
-                      ),
-                    if (state.passage case final passage?) ...[
-                      gap(18),
-                      DecoratedBox(
-                        decoration: pane(
-                          fill: Tones.of(context).surface(context),
-                          radius: onPhone(context, UiCorner.card, 22),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              text(
-                                context.words.tvRemoteOnTvNow,
-                                13,
-                                color: muted,
-                              ),
-                              gap(8),
-                              text(
-                                passage,
-                                20,
-                                book: true,
-                                lines: 8,
-                                height: 1.5,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                    gap(16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: state.mode == 'pages'
-                          ? [
-                              control(
-                                context.words.tvRemotePreviousPage,
-                                Icons.chevron_left,
-                                'previous',
-                              ),
-                              gap(28),
-                              control(
-                                context.words.tvRemoteNextPage,
-                                Icons.chevron_right,
-                                'next',
-                              ),
-                            ]
-                          : [
-                              state.playing
-                                  ? control(
-                                      context.words.readerPlaybackPause,
-                                      Icons.pause,
-                                      'pause',
-                                    )
-                                  : control(
-                                      context.words.settingsPlay,
-                                      Icons.play_arrow,
-                                      'play',
-                                    ),
-                            ],
-                    ),
-                    gap(20),
-                    Wrap(
-                      alignment: immersive
-                          ? WrapAlignment.center
-                          : WrapAlignment.start,
-                      spacing: 12,
-                      runSpacing: 8,
-                      children: [
-                        if (widget.session.reader.canAsk)
-                          action(
-                            context.words.tvRemoteAsk,
-                            Icons.auto_awesome_outlined,
-                            () => showPage<void>(
-                              context,
-                              askingPage(
-                                context,
-                                widget.session,
-                                context.words.appTabAsk,
-                                book: state.book,
-                              ),
-                            ),
-                          ),
-                        TextButton.icon(
-                          onPressed: state.anchored && !busy
-                              ? () => setState(() {
-                                  writing = writing == null ? state : null;
-                                  note.clear();
-                                })
-                              : null,
-                          icon: const WpGlyph(Icons.edit_note),
-                          label: Text(context.words.tvRemoteSaveNote),
-                        ),
-                      ],
-                    ),
-                  ],
-                  if (writing case final anchor?) ...[
-                    gap(16),
-                    if (anchor.passage != state.passage)
-                      text(
-                        anchor.passage!,
-                        16,
-                        book: true,
-                        lines: 4,
-                        phone: PhoneText.body,
-                      ),
-                    gap(14),
-                    TextField(
-                      key: const ValueKey('remote-note'),
-                      controller: note,
-                      minLines: 3,
-                      maxLines: 4,
-                      autofocus: true,
-                      decoration: InputDecoration(
-                        labelText: context.words.tvRemoteNoteHint,
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    gap(12),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: FilledButton(
-                        onPressed: busy || note.text.trim().isEmpty
-                            ? null
-                            : save,
-                        child: Text(context.words.readerSaveNote),
-                      ),
-                    ),
-                    gap(8),
-                    text(context.words.tvRemoteNotePinned, 13, color: muted),
-                  ],
-                  if (state.reading) ...[
-                    gap(22),
-                    Align(
-                      alignment: immersive
-                          ? Alignment.center
-                          : Alignment.centerLeft,
-                      child: action(
-                        d.mobile
-                            ? context.words.tvRemoteReadOnPhone
-                            : d.name == 'web'
-                            ? context.words.tvRemoteReadOnDevice
-                            : context.words.tvRemoteReadOnTablet,
-                        Icons.menu_book_outlined,
-                        () => read(state.book),
-                        primary: true,
-                      ),
-                    ),
-                    gap(8),
-                    text(
-                      context.words.tvRemotePicksUp,
-                      14,
-                      color: muted,
-                      align: immersive ? TextAlign.center : null,
-                      phone: PhoneText.second,
-                    ),
-                  ],
-                ],
+          ),
+          Positioned.fromRect(
+            rect: room.close,
+            child: GlassSurface(
+              child: Press(
+                w.commonClose,
+                () => Navigator.maybePop(context),
+                const CornerSymbol(WpSymbol.close),
+                feel: true,
               ),
             ),
-          );
-    return immersive
-        ? studyPage(
-            context,
-            widget.session,
-            state.book,
-            state.name,
-            Builder(builder: body),
-          )
-        : Subpage.flowing(state?.name ?? widget.name, body);
+          ),
+          Positioned(
+            left: (room.screen.width - room.topWidth) / 2,
+            width: room.topWidth,
+            top: room.close.top,
+            height: CornerRoom.size,
+            child: Center(child: _named(context)),
+          ),
+          if (reading && now.can('bookmark'))
+            Positioned.fromRect(
+              rect: room.bookmark,
+              child: GlassSurface(
+                child: Press(
+                  now.bookmarked ? w.readerRemoveBookmark : w.clientAddBookmark,
+                  () {
+                    Haptics.set();
+                    desk.bookmark();
+                  },
+                  CornerBookmark(set: now.bookmarked),
+                ),
+              ),
+            ),
+          if (reading && field == null) ...[
+            Positioned.fromRect(
+              rect: room.more,
+              child: Builder(
+                builder: (anchor) => GlassSurface(
+                  child: Press(
+                    w.readerChromeMore,
+                    () => unawaited(_more(anchor, now)),
+                    const CornerSymbol(WpSymbol.more),
+                    menu: true,
+                    feel: true,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: (room.screen.width - room.middleWidth) / 2,
+              width: room.middleWidth,
+              top: room.more.top,
+              height: CornerRoom.size,
+              child: Center(child: _bring(context)),
+            ),
+            if (now.can('mode') && way != null)
+              ViewButton(way: way, home: room.view.center, choose: desk.choose),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _bring(BuildContext context) {
+    final d = displayOf(context), w = context.words;
+    final label = d.mobile
+        ? w.remoteContinue
+        : d.name == 'web'
+        ? w.tvRemoteReadOnDevice
+        : w.tvRemoteReadOnTablet;
+    return AnimatedOpacity(
+      opacity: desk.leaving ? .5 : 1,
+      duration: motion(context, 140),
+      child: GlassSurface(
+        child: Press(
+          label,
+          () => unawaited(_here()),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: SizedBox(
+              height: CornerRoom.size,
+              child: Center(
+                widthFactor: 1,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: type(
+                      16,
+                      weight: FontWeight.w600,
+                      color: Tones.of(context).ink,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _named(BuildContext context) {
+    final tones = Tones.of(context);
+    final others = session.tvs.on.toList();
+    final several = others.any((tv) => tv.id != desk.id);
+    final face = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.5,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            WpGlyph(Icons.tv, size: 18, color: tones.secondary),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type(16, weight: FontWeight.w600, color: tones.ink),
+              ),
+            ),
+            if (several) ...[
+              const SizedBox(width: 4),
+              WpGlyph(Icons.expand_more, size: 18, color: tones.secondary),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (!several) return Semantics(header: true, child: face);
+    return Builder(
+      builder: (anchor) => GlassSurface(
+        child: Press(
+          '$name. ${context.words.remoteChooseTv}',
+          () => unawaited(_pick(anchor, others)),
+          SizedBox(height: CornerRoom.size, child: face),
+          menu: true,
+          feel: true,
+        ),
+      ),
+    );
+  }
+
+  Widget _typing(RemoteTyping field) => SingleChildScrollView(
+    padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 455),
+      child: TypeOnTv(desk, field, key: ValueKey((desk.id, field.id))),
+    ),
+  );
+
+  Widget _quiet(BuildContext context, RemoteNow? now) {
+    final w = context.words, tones = Tones.of(context);
+    if (now == null && !desk.known && desk.reachable) {
+      return const CircularProgressIndicator.adaptive();
+    }
+    final (title, note) = switch (now) {
+      null when desk.reachable => (w.remoteLeft(name), null),
+      null => (w.remoteAsleep(name), null),
+      final now when now.live => (w.remoteHomeTitle, w.remoteHomeNote),
+      _ => (w.remoteOffTitle, w.remoteOffNote),
+    };
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: Column(
+          children: [
+            WpGlyph(Icons.tv, size: 54, color: tones.secondary),
+            gap(18),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: type(22, weight: FontWeight.w700, color: tones.ink),
+            ),
+            if (note != null) ...[
+              gap(8),
+              Text(
+                note,
+                textAlign: TextAlign.center,
+                style: type(17, color: tones.secondary, height: 1.35),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _reading(BuildContext context, RemoteNow now) => LayoutBuilder(
+    builder: (context, box) {
+      final wide = box.maxHeight < 420 && box.maxWidth > 530;
+      final scale = MediaQuery.textScalerOf(context).scale(1);
+      final paced = now.can('speed') && now.speed != null;
+      final rest = 92 + (paced ? 64.0 : 0) + 58 * scale + 48;
+      final height = wide
+          ? box.maxHeight * .86
+          : math.max(120.0, math.min(box.maxHeight - rest, 360.0));
+      final stage = RemoteStage(
+        session,
+        now.book,
+        now.passage,
+        height: height,
+        reads: _follows,
+        turn: () => setState(() => _follows = !_follows),
+      );
+      final below = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _titles(context, now),
+          const SizedBox(height: 18),
+          SizedBox(height: 92, child: RemoteTransport(desk, now)),
+          if (paced) ...[const SizedBox(height: 14), RemotePace(desk, now)],
+        ],
+      );
+      return SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 26),
+        child: wide
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: math.min(box.maxWidth * .36, 280),
+                    child: stage,
+                  ),
+                  SizedBox(width: box.maxWidth * .045),
+                  SizedBox(
+                    width: math.min(348, box.maxWidth * .46),
+                    child: below,
+                  ),
+                ],
+              )
+            : ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 455),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [stage, const SizedBox(height: 22), below],
+                ),
+              ),
+      );
+    },
+  );
+
+  Widget _titles(BuildContext context, RemoteNow now) {
+    final w = context.words, tones = Tones.of(context);
+    final under = [
+      ?now.chapter,
+      if (now.percent case final percent?) w.remotePercent(percent),
+    ].join(' · ');
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            now.book.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: type(20, weight: FontWeight.w600, color: tones.ink),
+          ),
+          if (under.isNotEmpty)
+            Text(
+              under,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: type(18, color: tones.ink.withValues(alpha: .77)),
+            ),
+        ],
+      ),
+    );
   }
 }

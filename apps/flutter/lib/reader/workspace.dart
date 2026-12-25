@@ -581,7 +581,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.readBook = (book) => unawaited(read(book));
     session.readFrom = (book, {place, way}) =>
         unawaited(read(book, place, null, false, null, null, null, null, way));
-    session.keepDocked = () async => await listening.item?.player.r.save();
+    session.keepDocked = (book) async {
+      final player = listening.item?.player;
+      if (player == null || player.r.bookId != book) return;
+      player.pause();
+      await player.r.save();
+    };
     if (widget.access.api.isDisplay) {
       session.tv = TvLink(session.api, session.onTv, openOnTv)..start();
       watcher = Timer.periodic(const Duration(minutes: 1), (_) async {

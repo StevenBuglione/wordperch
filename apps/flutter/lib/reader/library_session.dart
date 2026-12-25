@@ -191,7 +191,7 @@ class LibrarySession extends ChangeNotifier {
   bool hasOpenedBook = false, phoneResume = false;
   void Function(CatalogBook book)? readBook;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
-  Future<void> Function()? keepDocked;
+  Future<void> Function(String book)? keepDocked;
   late final tvs = TvWatch(api);
   final _pages =
       <Object, ({String book, String href, int offset}) Function()>{};
