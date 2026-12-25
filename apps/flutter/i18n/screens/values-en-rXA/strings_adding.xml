@@ -33,6 +33,8 @@
     <string name="adding_wrong_book_note">⟦Ƒîñđ ţĥé ŕîĝĥţ öñé ŏñé ţ⟧</string>
     <string name="adding_see_page">⟦Šéé îţ åţ %1$s ŏñé⟧</string>
     <string name="adding_drop_found_ask">⟦Éʋéŕýţĥîñĝ ƒöûñđ öŕ çĥåñĝéđ ƀý ĥåñđ ĝöéš åŵåý. Ýöû çåñ’ţ ûñđö ţĥîš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
+    <string name="adding_private_sent">⟦Ţĥé ţîţļé, åûţĥöŕ åñđ ÎŠƁÑ öƒ ƀööķš öñļý öñé þéŕšöñ çåñ šéé åŕé šéñţ ţöö. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
+    <string name="adding_private_included">⟦Ɓööķš öñļý öñé þéŕšöñ çåñ šéé åŕé îñçļûđéđ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="adding_already_there">⟦Åļŕéåđý öñ ýöûŕ šĥéļƒ. Ñöţĥîñĝ ŵåš åđđéđ. ŏñé ţŵŏ ţĥŕé⟧</string>
     <string name="adding_to_series">⟦Åđđéđ ţö %1$s ŏñé⟧</string>
     <string name="adding_to_series_number">⟦Åđđéđ ţö %1$s, ƀööķ %2$s ŏñé ţ⟧</string>

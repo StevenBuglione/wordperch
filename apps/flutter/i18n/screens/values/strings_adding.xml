@@ -33,6 +33,8 @@
     <string name="adding_wrong_book_note">Find the right one</string>
     <string name="adding_see_page">See it at %1$s</string>
     <string name="adding_drop_found_ask">Everything found or changed by hand goes away. You can’t undo this.</string>
+    <string name="adding_private_sent">The title, author and ISBN of books only one person can see are sent too.</string>
+    <string name="adding_private_included">Books only one person can see are included.</string>
     <string name="adding_already_there">Already on your shelf. Nothing was added.</string>
     <string name="adding_to_series">Added to %1$s</string>
     <string name="adding_to_series_number">Added to %1$s, book %2$s</string>

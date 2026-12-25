@@ -33,6 +33,8 @@
     <string name="adding_wrong_book_note">Buscar el correcto</string>
     <string name="adding_see_page">Verlo en %1$s</string>
     <string name="adding_drop_found_ask">Se quita todo lo encontrado y lo cambiado a mano. No se puede deshacer.</string>
+    <string name="adding_private_sent">También se envían el título, el autor y el ISBN de los libros que solo ve una persona.</string>
+    <string name="adding_private_included">Incluye los libros que solo ve una persona.</string>
     <string name="adding_already_there">Ya estaba en tu estante. No se añadió nada.</string>
     <string name="adding_to_series">Añadido a %1$s</string>
     <string name="adding_to_series_number">Añadido a %1$s, libro %2$s</string>
