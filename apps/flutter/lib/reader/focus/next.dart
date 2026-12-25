@@ -4,22 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../i18n/language.dart';
-import 'palette.dart';
-import 'profile.dart';
 
 enum NextChoice { proceed, stay, review }
 
 class FocusNext extends StatefulWidget {
-  const FocusNext(
-    this.chapter, {
-    required this.review,
-    required this.tv,
-    this.appearance,
-    super.key,
-  });
-  final FocusProfile? appearance;
+  const FocusNext(this.chapter, {required this.review, super.key});
   final int chapter;
-  final bool review, tv;
+  final bool review;
   @override
   State<FocusNext> createState() => _FocusNextState();
 }
@@ -72,15 +63,14 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final tv = widget.tv, w = context.words;
-    final gapSize = tv ? 36.0 : 18.0;
-    final ring = tv ? 96.0 : 56.0;
+    final w = context.words;
+    const gapSize = 18.0, ring = 56.0;
     return SafeArea(
       child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: tv ? 1040 : 444),
+            constraints: const BoxConstraints(maxWidth: 444),
             child: ToneScope(
               Tones.dark,
               child: GestureDetector(
@@ -93,7 +83,7 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
                   color: Tones.dark.raised,
                   borderRadius: BorderRadius.circular(30),
                   child: Padding(
-                    padding: EdgeInsets.all(tv ? 44 : 22),
+                    padding: const EdgeInsets.all(22),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -109,30 +99,19 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
                                     child: Padding(
                                       padding: const EdgeInsets.all(3),
                                       child: CircularProgressIndicator(
-                                        strokeWidth: tv ? 5 : 3,
+                                        strokeWidth: 3,
                                         strokeCap: StrokeCap.round,
                                         value: left / 10,
-                                        color: widget.appearance == null
-                                            ? gold
-                                            : readableInk(
-                                                FocusPaint(
-                                                  widget.appearance!.design,
-                                                ).accent,
-                                                base,
-                                              ),
+                                        color: gold,
                                         backgroundColor: glass,
                                       ),
                                     ),
                                   ),
-                                  text(
-                                    '$left',
-                                    tv ? 36 : 21,
-                                    phone: PhoneText.lead,
-                                  ),
+                                  text('$left', 21, phone: PhoneText.lead),
                                 ],
                               ),
                             ),
-                            gap(tv ? 32 : 16),
+                            gap(16),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -141,7 +120,7 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
                                     w.readerPlaybackChapterComplete(
                                       widget.chapter,
                                     ),
-                                    tv ? 25 : 14,
+                                    14,
                                     color: muted,
                                     lines: 1,
                                     phone: PhoneText.note,
@@ -149,7 +128,7 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
                                   gap(6),
                                   text(
                                     w.readerChapterNext,
-                                    tv ? 74 : 30,
+                                    30,
                                     label: true,
                                     lines: 1,
                                     phone: PhoneText.title,
@@ -167,8 +146,6 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
                                 w.readerChapterContinue,
                                 Icons.play_arrow_rounded,
                                 () => finish(NextChoice.proceed),
-                                first: tv,
-                                tv: tv,
                                 primary: true,
                               ),
                             ),
@@ -178,7 +155,6 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
                                 w.readerPlaybackPause,
                                 null,
                                 () => finish(NextChoice.stay),
-                                tv: tv,
                               ),
                             ),
                           ],
@@ -189,7 +165,6 @@ class _FocusNextState extends State<FocusNext> with WidgetsBindingObserver {
                             w.readerPlaybackLookBack(widget.chapter),
                             Icons.history,
                             () => finish(NextChoice.review),
-                            tv: tv,
                           ),
                         ],
                       ],

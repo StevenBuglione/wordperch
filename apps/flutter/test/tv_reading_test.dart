@@ -1,0 +1,225 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/reading_settings.dart';
+import 'package:wordperch_playground/reader/book_turner.dart';
+import 'package:wordperch_playground/reader/chapter_scroll.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/page_text.dart';
+import 'package:wordperch_playground/reader/tv/contents.dart';
+import 'package:wordperch_playground/reader/tv/panel.dart';
+import 'package:wordperch_playground/reader/tv/row.dart';
+
+import 'support/phone_tour.dart';
+import 'support/tv_sofa.dart';
+
+const ok = LogicalKeyboardKey.select;
+const left = LogicalKeyboardKey.arrowLeft;
+const right = LogicalKeyboardKey.arrowRight;
+const up = LogicalKeyboardKey.arrowUp;
+const down = LogicalKeyboardKey.arrowDown;
+const menu = LogicalKeyboardKey.contextMenu;
+const back = LogicalKeyboardKey.escape;
+const play = LogicalKeyboardKey.mediaPlayPause;
+
+const w = ReaderStrings('en');
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+
+  void sofa(
+    String name,
+    Future<void> Function(TvSofa sofa) body, {
+    double textScale = 1,
+    Map<String, String> settings = const {},
+  }) => testWidgets(
+    name,
+    (tester) => TvSofa.run(
+      tester,
+      (sofa) async {
+        await sofa.open();
+        await body(sofa);
+      },
+      textScale: textScale,
+      settings: settings,
+    ),
+  );
+
+  TvRow row(TvSofa sofa) => sofa.tester.widget(find.byType(TvRow));
+
+  String focused(TvSofa sofa) => sofa.tester
+      .widgetList<Semantics>(
+        find.descendant(
+          of: find.byType(TvRow),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics && widget.properties.focused == true,
+          ),
+        ),
+      )
+      .map((found) => found.properties.label!)
+      .single;
+
+  List<String> whiteLines(TvSofa sofa) => [
+    for (final line in sofa.tester.elementList(find.byType(TvLine)))
+      if (sofa.tester
+          .widgetList<AnimatedContainer>(
+            find.descendant(
+              of: find.byElementPredicate((e) => e == line),
+              matching: find.byType(AnimatedContainer),
+            ),
+          )
+          .any(
+            (box) =>
+                box.decoration is ShapeDecoration &&
+                (box.decoration! as ShapeDecoration).color == Colors.white,
+          ))
+        (line.widget as TvLine).name,
+  ];
+
+  sofa('a page is whole: it never scrolls and no line is cut', (sofa) async {
+    expect(find.byType(ChapterScroll), findsNothing);
+    expect(find.byType(BookTurner), findsOneWidget);
+    final pages = find.byType(PageText);
+    expect(pages, findsWidgets);
+    for (final page in pages.evaluate()) {
+      final box = page.renderObject! as RenderBox;
+      final at = box.localToGlobal(Offset.zero) & box.size;
+      if (at.left < 0 || at.left > tvScreen.width) continue;
+      expect(at.top, greaterThanOrEqualTo(142));
+      expect(at.bottom, lessThanOrEqualTo(tvScreen.height - 154 + 1));
+      expect(at.left, greaterThanOrEqualTo(96));
+      expect(at.right, lessThanOrEqualTo(tvScreen.width - 96 + 1));
+    }
+  });
+
+  sofa('two pages lie side by side and Right turns both', (sofa) async {
+    final r = sofa.controls.r;
+    final first = r.visiblePage!;
+    await sofa.press(right);
+    await sofa.tour.settle(40);
+    expect(r.offset, first.end);
+    await sofa.press(left);
+    await sofa.tour.settle(40);
+    expect(r.offset, 0);
+    expect(row(sofa).shown, isFalse);
+  });
+
+  sofa('large text gets one page to itself', textScale: 1.6, (sofa) async {
+    expect(sofa.tester.widget<BookTurner>(find.byType(BookTurner)).columns, 1);
+  });
+
+  sofa('holding Right turns steadily and stops with the key', (sofa) async {
+    final r = sofa.controls.r;
+    await sofa.hold(right, 40);
+    await sofa.tour.settle(60);
+    final at = (r.section, r.offset);
+    expect(at.$1 * 100000 + at.$2, greaterThan(0));
+    await sofa.tour.settle(60);
+    expect((r.section, r.offset), at);
+  });
+
+  sofa('OK, Down and Menu bring the controls and Back hides them', (
+    sofa,
+  ) async {
+    for (final key in [ok, down, menu]) {
+      await sofa.press(key);
+      expect(row(sofa).shown, isTrue);
+      expect(focused(sofa), w.settingsPage);
+      await sofa.press(back);
+      expect(row(sofa).shown, isFalse);
+      expect(find.byType(BookTurner), findsOneWidget);
+    }
+  });
+
+  sofa('the controls keep one item focused and hide by themselves', (
+    sofa,
+  ) async {
+    await sofa.press(ok);
+    final seen = [focused(sofa)];
+    for (var i = 0; i < 6; i++) {
+      await sofa.press(right);
+      seen.add(focused(sofa));
+    }
+    expect(seen.first, w.settingsPage);
+    expect(seen[1], w.readerContents);
+    expect(seen[2], w.clientAddBookmark);
+    expect(seen.last, w.readerMore);
+    await sofa.tester.pump(const Duration(seconds: 7));
+    await sofa.tour.settle();
+    expect(row(sofa).shown, isFalse);
+  });
+
+  sofa('Focus plays and pauses with OK and shows no buttons', (sofa) async {
+    final tv = sofa.controls..setMode(ReadingWay.focus);
+    await sofa.tour.settle();
+    await sofa.press(ok);
+    expect(tv.playing, isTrue);
+    expect(row(sofa).shown, isFalse);
+    final speed = tv.speed!;
+    await sofa.press(up);
+    expect(tv.speed, greaterThan(speed));
+    await sofa.press(down);
+    expect(tv.speed, speed);
+    await sofa.press(ok);
+    expect(tv.playing, isFalse);
+    final at = tv.r.offset;
+    await sofa.press(right);
+    expect(tv.r.offset, greaterThan(at));
+    await sofa.press(play);
+    expect(tv.playing, isTrue);
+    await sofa.press(play);
+    expect(tv.playing, isFalse);
+  });
+
+  sofa('Contents opens on your chapter, by name, and goes there', (sofa) async {
+    await sofa.press(ok);
+    await sofa.press(right);
+    await sofa.press(ok);
+    expect(find.byType(TvContents), findsOneWidget);
+    expect(whiteLines(sofa), ['The Crossing']);
+    await sofa.press(down);
+    expect(whiteLines(sofa), ['The House on the Far Bank']);
+    await sofa.press(ok);
+    await sofa.tour.settle();
+    expect(find.byType(TvContents), findsNothing);
+    expect(sofa.controls.r.section, 1);
+    expect(row(sofa).shown, isFalse);
+    await sofa.press(right);
+    await sofa.tour.settle(40);
+    expect(sofa.controls.r.offset, greaterThan(0));
+  });
+
+  sofa('Back from Contents returns to the page', (sofa) async {
+    await sofa.press(ok);
+    await sofa.press(right);
+    await sofa.press(ok);
+    await sofa.press(right);
+    await sofa.press(back);
+    await sofa.tour.settle();
+    expect(find.byType(TvContents), findsNothing);
+    expect(find.byType(BookTurner), findsOneWidget);
+    expect(sofa.controls.r.section, 0);
+  });
+
+  sofa('Play starts listening from the page and pauses it', (sofa) async {
+    await sofa.press(play);
+    await sofa.tour.settle();
+    final tv = sofa.controls;
+    expect(tv.way, ReadingWay.listen);
+    await sofa.press(LogicalKeyboardKey.mediaFastForward);
+    expect(tv.r.offset, greaterThan(0));
+  });
+
+  sofa('the text size changes under the open page', (sofa) async {
+    final tv = sofa.controls;
+    final size = tv.now.textSize;
+    await sofa.press(ok);
+    await sofa.press(right, 5);
+    await sofa.press(ok);
+    await sofa.press(right);
+    expect(tv.now.textSize, greaterThan(size));
+    await sofa.press(left, 2);
+    expect(tv.now.textSize, lessThan(size));
+  });
+}

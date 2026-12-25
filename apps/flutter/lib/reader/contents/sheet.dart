@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/api.dart' show Json;
 import '../../data/bookmarks.dart';
 import '../../data/notes.dart';
 import '../../data/reading_settings.dart' show ReadingWay;
@@ -22,6 +21,7 @@ import '../place_store.dart';
 import '../plugins/views.dart';
 import '../reading_session.dart';
 import '../themes/controls.dart';
+import 'names.dart';
 import 'panel.dart';
 import 'rows.dart';
 import 'undo.dart';
@@ -89,6 +89,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
   Object? _trouble;
 
   ReadingSession get r => widget.r;
+  BookNames get _names => BookNames(r, context.words);
 
   @override
   void initState() {
@@ -114,7 +115,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
       return;
     }
     final scroll = _scrolls[ContentsTab.contents]!;
-    final rows = _outline, at = outlineAt(rows, r.section, r.offset);
+    final rows = _names.outline, at = outlineAt(rows, r.section, r.offset);
     if (!scroll.hasClients || at < 1) return;
     final all = scroll.position;
     final share = at / rows.length;
@@ -139,18 +140,11 @@ class _ContentsSheetState extends State<ContentsSheet> {
           for (final note in found)
             if (note.quote.trim().isNotEmpty && !_leaving.contains(note.id))
               note,
-        ]..sort(_inBookOrder);
+        ]..sort(_names.inBookOrder);
       });
     } on Object catch (e) {
       if (mounted) setState(() => _trouble = e);
     }
-  }
-
-  int _section(String href) => r.edition.chapters.indexOf(href);
-
-  int _inBookOrder(Annotation a, Annotation b) {
-    final by = _section(a.href).compareTo(_section(b.href));
-    return by == 0 ? a.start.compareTo(b.start) : by;
   }
 
   void _removeNote(BuildContext context, Annotation note) {
@@ -180,7 +174,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
 
   void _putBack(Annotation note) => setState(() {
     _leaving.remove(note.id);
-    _notes = [..._notes!, note]..sort(_inBookOrder);
+    _notes = [..._notes!, note]..sort(_names.inBookOrder);
   });
 
   void _removePlace(BuildContext context, Bookmark mark) {
@@ -201,47 +195,6 @@ class _ContentsSheetState extends State<ContentsSheet> {
     }
   }
 
-  String _title(int section) {
-    final raw = _facts(section)?['title'];
-    return raw is String && raw.trim().isNotEmpty
-        ? raw.trim()
-        : context.words.libraryChapter(section + 1);
-  }
-
-  String _words(String excerpt, String title) {
-    final lines = excerpt.trim().split(RegExp(r'\s*\n\s*'));
-    final titled =
-        lines.length > 1 && lines.first.toLowerCase() == title.toLowerCase();
-    return lines.skip(titled ? 1 : 0).join(' ');
-  }
-
-  String? _page(int section, int offset) =>
-      section < 0 ? null : r.numbered.pageOf(section, offset)?.toString();
-
-  List<OutlineEntry> get _outline {
-    final named = outlineOf(r.contents, r.edition.chapters);
-    if (named.isNotEmpty) return named;
-    return [
-      for (var i = 0; i < r.edition.chapters.length; i++)
-        (
-          title: _title(i),
-          depth: outlineDepth(_facts(i)?['depth']),
-          section: i,
-          offset: 0,
-        ),
-    ];
-  }
-
-  String _chapterAt(int section, int offset) {
-    if (section < 0) return context.words.clientEarlierEdition;
-    final rows = _outline, at = outlineAt(rows, section, offset);
-    return at < 0 ? _title(section) : rows[at].title;
-  }
-
-  Json? _facts(int section) => r.sections
-      .where((part) => part['href'] == r.edition.chapters[section])
-      .firstOrNull;
-
   Color _ground(BuildContext context) =>
       ReadingPanel.groundOf(r, context, Tones.of(context));
 
@@ -251,7 +204,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
   @override
   Widget build(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height;
-    final natural = 150.0 + 49 * _outline.length;
+    final natural = 150.0 + 49 * _names.outline.length;
     return ReadingPanel(
       r,
       height: natural.clamp(height * .6, height * .84),
@@ -415,21 +368,21 @@ class _ContentsSheetState extends State<ContentsSheet> {
           ? _go(r.section, r.offset, ReadingWay.page)
           : Navigator.pop(context);
     }
-    final section = _section(place.$1);
+    final section = _names.section(place.$1);
     if (section >= 0) _go(section, place.$2);
   }
 
   Widget _chapters(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([r, r.numbered]),
     builder: (context, _) {
-      final rows = _outline, here = outlineAt(rows, r.section, r.offset);
+      final rows = _names.outline, here = outlineAt(rows, r.section, r.offset);
       final extra = widget.offline ? 0 : 1;
       return _list(ContentsTab.contents, rows.length + extra, (i) {
         if (i == rows.length) return _plugins();
         final row = rows[i];
         return ChapterRow(
           row.title,
-          _pageOf(row) ?? _minutes(context, rows, row),
+          _names.pageOf(row) ?? _names.minutes(rows, row),
           () => _go(row.section, row.offset),
           read: () => _go(
             row.section,
@@ -447,23 +400,6 @@ class _ContentsSheetState extends State<ContentsSheet> {
       }, plain: {here, here - 1, rows.length - 1});
     },
   );
-
-  String? _pageOf(OutlineEntry row) => row.offset == 0
-      ? r.numbered.numbers?.firstOf(row.section).toString()
-      : _page(row.section, row.offset);
-
-  String? _minutes(
-    BuildContext context,
-    List<OutlineEntry> rows,
-    OutlineEntry row,
-  ) {
-    if (r.numbered.numbers != null || r.listening) return null;
-    if (rows.where((other) => other.section == row.section).length > 1) {
-      return null;
-    }
-    final time = r.look.pace.section(_facts(row.section));
-    return time == null ? null : context.words.libraryMinutesShort(time);
-  }
 
   Widget _plugins() => PluginSurface(
     PluginViews(
@@ -500,10 +436,13 @@ class _ContentsSheetState extends State<ContentsSheet> {
       return PlaceRow(
         (
           id: mark.id,
-          quote: _words(mark.excerpt, _chapterAt(section, mark.offset)),
+          quote: _names.excerpt(
+            mark.excerpt,
+            _names.chapterAt(section, mark.offset),
+          ),
           note: null,
-          chapter: _chapterAt(section, mark.offset),
-          page: _page(section, mark.offset),
+          chapter: _names.chapterAt(section, mark.offset),
+          page: _names.page(section, mark.offset),
           marked: false,
           open: section < 0 ? null : () => _go(section, mark.offset),
           write: null,
@@ -532,15 +471,15 @@ class _ContentsSheetState extends State<ContentsSheet> {
       listenable: r.numbered,
       builder: (context, _) => _list(ContentsTab.highlights, notes.length, (i) {
         final note = notes[i];
-        final section = note.anchoredHere ? _section(note.href) : -1;
+        final section = note.anchoredHere ? _names.section(note.href) : -1;
         final body = withoutTags(notePiece(note.body));
         return PlaceRow(
           (
             id: note.id,
             quote: note.quote.trim(),
             note: body.isEmpty ? null : body,
-            chapter: _chapterAt(section, note.start),
-            page: _page(section, note.start),
+            chapter: _names.chapterAt(section, note.start),
+            page: _names.page(section, note.start),
             marked: true,
             open: section < 0 ? null : () => _go(section, note.start),
             write: widget.acts.write == null

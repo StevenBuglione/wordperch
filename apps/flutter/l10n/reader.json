@@ -7442,5 +7442,17 @@
   "authorSourcesAlso": {
     "en": "Also ask %1$s",
     "es": "Preguntar también a %1$s"
+  },
+  "tvListenStartsIn": {
+    "en": "Next in %1$d seconds",
+    "es": "Sigue en %1$d segundos"
+  },
+  "tvReaderBookmarksHint": {
+    "en": "Choose the bookmark in the controls to keep a page.",
+    "es": "Elige el marcador en los controles para guardar una página."
+  },
+  "tvReaderHighlightsHint": {
+    "en": "What you highlight on your phone shows here.",
+    "es": "Lo que resaltes en el teléfono aparece aquí."
   }
 }

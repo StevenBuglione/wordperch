@@ -69,13 +69,35 @@ class TvControls extends ChangeNotifier {
   static const stride = Duration(seconds: 15);
   static const quicken = 25;
 
+  bool _speaks = false;
+
   ListenController? get voice => _voice;
   set voice(ListenController? next) {
     if (next == _voice) return;
     _voice?.removeListener(_changed);
     _voice = next?..addListener(_changed);
+    if (_speaks && next != null) {
+      _speaks = false;
+      play();
+    }
     _changed();
   }
+
+  void startListening() {
+    if (r.original) return;
+    if (way == ReadingWay.listen) return play();
+    _speaks = true;
+    r.listen();
+  }
+
+  bool get finished => switch (way) {
+    ReadingWay.page =>
+      r.section + 1 == r.edition.chapters.length &&
+          r.text.isNotEmpty &&
+          r.offset >= r.text.length,
+    ReadingWay.listen => _voice?.ended ?? false,
+    ReadingWay.focus => false,
+  };
 
   void _changed() {
     if (!_closed) notifyListeners();
@@ -158,7 +180,9 @@ class TvControls extends ChangeNotifier {
       case ReadingWay.focus:
         r.toggle();
       case ReadingWay.listen:
-        _voice?.toggle();
+        final voice = _voice;
+        if (voice == null) return;
+        voice.remaining > 0 ? unawaited(voice.advance()) : voice.toggle();
       case ReadingWay.page:
     }
   }

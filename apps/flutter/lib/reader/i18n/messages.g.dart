@@ -6579,6 +6579,7 @@ class ReaderStrings {
   String get tvComicSelectToRead => _language == 'es' ? "Selecciona para leerlo" : kDebugMode && _language == 'en-XA' ? "⟦Šéļéçţ ţö ŕéåđ îţ ŏñé ţ⟧" : "Select to read it";
   String get tvHintZoom => _language == 'es' ? "Seleccionar para ampliar · Abajo para Visualización" : kDebugMode && _language == 'en-XA' ? "⟦Šéļéçţ ţö žööɱ · Đöŵñ ƒöŕ Đîšþļåý ŏñé ţŵŏ ţĥ⟧" : "Select to zoom · Down for Display";
   String get tvHintZoomed => _language == 'es' ? "Flechas para moverte · Atrás para ver la página entera" : kDebugMode && _language == 'en-XA' ? "⟦Åŕŕöŵš ţö ɱöʋé · Ɓåçķ ƒöŕ ţĥé ŵĥöļé þåĝé ŏñé ţŵŏ ţĥŕé⟧" : "Arrows to move · Back for the whole page";
+  String tvListenStartsIn(Object? v1) => _language == 'es' ? "Sigue en $v1 segundos" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ îñ $v1 šéçöñđš ŏñé ţ⟧" : "Next in $v1 seconds";
   String get tvNoteAgain => _language == 'es' ? "Volver a decirla" : kDebugMode && _language == 'en-XA' ? "⟦Šåý îţ åĝåîñ ŏñé⟧" : "Say it again";
   String get tvNoteBack => _language == 'es' ? "Atrás cierra sin guardar." : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ çļöšéš ŵîţĥöûţ šåʋîñĝ. ŏñé ţŵŏ⟧" : "Back closes without saving.";
   String get tvNoteClosing => _language == 'es' ? "Se cierra cuando tu servidor la recibe." : kDebugMode && _language == 'en-XA' ? "⟦Çļöšéš öñçé ýöûŕ šéŕʋéŕ ĥåš îţ. ŏñé ţŵŏ ţ⟧" : "Closes once your server has it.";
@@ -6605,6 +6606,7 @@ class ReaderStrings {
   String tvReaderBookmarkFailed(Object? v1) => _language == 'es' ? "No se pudo añadir el marcador. $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ'ţ åđđ ţĥé ƀööķɱåŕķ. $v1 ŏñé ţŵŏ⟧" : "Couldn't add the bookmark. $v1";
   String get tvReaderBookmarks => _language == 'es' ? "Marcadores" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķš ŏñé⟧" : "Bookmarks";
   String get tvReaderBookmarksEmpty => _language == 'es' ? "Los marcadores que añadas aquí, en tu teléfono o en la web aparecen en todas las copias de este libro." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķš ýöû åđđ ĥéŕé, öñ ýöûŕ þĥöñé öŕ öñ ţĥé ŵéƀ šĥöŵ ûþ îñ éʋéŕý çöþý öƒ ţĥîš ƀööķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧" : "Bookmarks you add here, on your phone or on the web show up in every copy of this book.";
+  String get tvReaderBookmarksHint => _language == 'es' ? "Elige el marcador en los controles para guardar una página." : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšé ţĥé ƀööķɱåŕķ îñ ţĥé çöñţŕöļš ţö ķééþ å þåĝé. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Choose the bookmark in the controls to keep a page.";
   String tvReaderChapter(Object? v1) => _language == 'es' ? "Capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1 ŏñ⟧" : "Chapter $v1";
   String tvReaderChapterCount(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 capítulo" : "$v1 capítulos") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 çĥåþţéŕ ŏñ⟧" : "⟦$v1 çĥåþţéŕš ŏñé⟧") : (count == 1 ? "$v1 chapter" : "$v1 chapters");
   String tvReaderChapterOf(Object? v1, Object? v2) => _language == 'es' ? "Capítulo $v1 de $v2" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕ $v1 öƒ $v2 ŏñé⟧" : "Chapter $v1 of $v2";
@@ -6620,6 +6622,7 @@ class ReaderStrings {
   String get tvReaderDisplayNote => _language == 'es' ? "Los cambios se ven en la página" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝéš šĥöŵ öñ ţĥé þåĝé ŏñé ţŵŏ⟧" : "Changes show on the page";
   String get tvReaderFont => _language == 'es' ? "Fuente" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöñţ ŏ⟧" : "Font";
   String tvReaderFurther(Object? v1) => _language == 'es' ? "Más adelante en otro dispositivo: capítulo $v1. Selecciona para ir allí, Atrás para quedarte." : kDebugMode && _language == 'en-XA' ? "⟦Ƒûŕţĥéŕ öñ åñöţĥéŕ đéʋîçé: Çĥåþţéŕ $v1. Šéļéçţ ţö ĝö ţĥéŕé, Ɓåçķ ţö šţåý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧" : "Further on another device: Chapter $v1. Select to go there, Back to stay.";
+  String get tvReaderHighlightsHint => _language == 'es' ? "Lo que resaltes en el teléfono aparece aquí." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ýöû ĥîĝĥļîĝĥţ öñ ýöûŕ þĥöñé šĥöŵš ĥéŕé. ŏñé ţŵŏ ţĥŕéé⟧" : "What you highlight on your phone shows here.";
   String get tvReaderJustified => _language == 'es' ? "Justificado" : kDebugMode && _language == 'en-XA' ? "⟦Ĵûšţîƒîéđ ŏñé⟧" : "Justified";
   String get tvReaderLeft => _language == 'es' ? "Izquierda" : kDebugMode && _language == 'en-XA' ? "⟦Ļéƒţ ŏ⟧" : "Left";
   String get tvReaderLtr => _language == 'es' ? "De izquierda a derecha" : kDebugMode && _language == 'en-XA' ? "⟦Ļéƒţ ţö ŕîĝĥţ ŏñé⟧" : "Left to right";
