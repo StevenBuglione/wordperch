@@ -10,6 +10,7 @@ mod pages;
 mod purpose;
 pub(in crate::api) mod ranges;
 pub(super) mod routes;
+mod verified;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -52,6 +53,7 @@ pub(super) use copies::prepare_within;
 use copies::{offline_copy, prefetch};
 pub(in crate::api) use eviction::{clear, evict};
 use format::Unread;
+use verified::{reuse, verified_lately};
 
 const VERIFIED_SECONDS: i64 = 3600;
 const COVERS_AT_ONCE: usize = 4;
@@ -95,6 +97,7 @@ pub(in crate::api) struct State {
     evicting: tokio::sync::Mutex<()>,
     prefetching: Mutex<HashSet<String>>,
     covering: tokio::sync::Semaphore,
+    pub(in crate::api) comparing: super::cover_checks::Comparing,
     pub(in crate::api) pages: pages::Caches,
     contents: contents::Kept,
     tickets: Mutex<HashMap<String, (Reader, String, i64)>>,
@@ -119,6 +122,7 @@ impl State {
             evicting: tokio::sync::Mutex::default(),
             prefetching: Mutex::default(),
             covering: tokio::sync::Semaphore::new(COVERS_AT_ONCE),
+            comparing: super::cover_checks::Comparing::default(),
             pages: pages::Caches::default(),
             contents: contents::Kept::default(),
             tickets: Mutex::default(),
@@ -311,90 +315,6 @@ async fn download<S: Services>(
         Err(wordperch_kavita_api::Failure(code)) if CONTENT.contains(&code) => Err(refused(code)),
         Err(wordperch_kavita_api::Failure(code)) => Err(access::action_failed(api, readable, reader, code).await),
     }
-}
-
-fn verified_lately<S: Services>(api: &Api<S>, book: &str) -> bool {
-    lock(&api.prepare.verified)
-        .get(book)
-        .is_some_and(|verified| now() - verified.at < VERIFIED_SECONDS)
-}
-
-fn reuse<S: Services>(
-    api: &Arc<Api<S>>,
-    reader: &Reader,
-    book: &str,
-    readable: &Readable<S::KavitaClient>,
-    revision: Option<&String>,
-) -> Option<Staged> {
-    let revision = revision?;
-    let verified = lock(&api.prepare.verified).get(book).cloned()?;
-    if verified.revision != *revision
-        || now() - verified.at >= VERIFIED_SECONDS
-        || !files::is_file(&api.prepare.dirs.original::<S>(&verified.digest))
-    {
-        return None;
-    }
-    check_reused(api, reader, book, readable, &verified.digest);
-    Some(Staged {
-        digest: verified.digest,
-        title: readable.title.clone(),
-        read: None,
-        text_version: verified.text_version,
-        existing: Some(verified.edition),
-        revision: Some(revision.clone()),
-        reused: true,
-    })
-}
-
-fn check_reused<S: Services>(
-    api: &Arc<Api<S>>,
-    reader: &Reader,
-    book: &str,
-    readable: &Readable<S::KavitaClient>,
-    digest: &str,
-) {
-    {
-        let mut checks = lock(&api.prepare.checks);
-        if checks.get(book).is_some_and(|last| last.elapsed() < COPY_CHECK) {
-            return;
-        }
-        checks.insert(book.to_owned(), Instant::now());
-    }
-    let (api, book, digest) = (Arc::clone(api), book.to_owned(), digest.to_owned());
-    let (kavita, key, series, chapter) = (
-        readable.upstream.kavita.clone(),
-        readable.upstream.key.clone(),
-        readable.series.clone(),
-        readable.chapter.clone(),
-    );
-    let _ = reader;
-    tokio::spawn(async move {
-        let Ok(files) = kavita.reading_order(&key, &series).await else {
-            return;
-        };
-        let pick = if chapter == WHOLE_SERIES {
-            files.into_iter().next()
-        } else {
-            files.into_iter().find(|f| *f == chapter)
-        };
-        let Some(pick) = pick else {
-            lock(&api.prepare.verified).remove(&book);
-            return;
-        };
-        let Ok(path) = temp(api.prepare.dirs.staging(), "check-", ".part") else {
-            return;
-        };
-        let fetched = kavita.download(&key, &pick, &path, MAX_ORIGINAL_BYTES).await;
-        drop(tokio::fs::remove_file(&path).await);
-        if let Ok(receipt) = fetched
-            && receipt.sha256 != digest
-        {
-            let mut verified = lock(&api.prepare.verified);
-            if verified.get(&book).is_some_and(|v| v.digest == digest) {
-                verified.remove(&book);
-            }
-        }
-    });
 }
 
 async fn settle<S: Services>(

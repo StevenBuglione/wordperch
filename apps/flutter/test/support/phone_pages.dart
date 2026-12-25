@@ -50,6 +50,7 @@ import 'backup_pages.dart';
 import 'front_library.dart';
 import 'lock.dart';
 import 'music.dart';
+import 'page_measure.dart';
 import 'phone_tour.dart';
 import 'plugin_pages.dart';
 import 'update_pages.dart';
@@ -805,7 +806,12 @@ final phonePages = <PhonePage>[
     _server(one.name, 'libraries', one.inside, one.replies),
   _server('Invite someone', 'readers', ['Invite someone']),
   _server('One person', 'readers', ['Sam']),
-  _server('Things set aside', '', ['Not now', '1 thing set aside']),
+  PhonePage('Things set aside', (tour) async {
+    await tour.visit(['admin', '']);
+    await tour.steps(['Not now', '1 thing set aside']);
+    PageMeasure(tour.tester).position!.jumpTo(0);
+    await tour.settle(3);
+  }),
   _server('Server name', '', ['Server name']),
   _server('A backup', 'backups', ['Nightly · 1.2 GB']),
   ...backupPages,

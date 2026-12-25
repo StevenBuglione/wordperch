@@ -5,7 +5,7 @@ use wordperch_core::db::Db;
 
 use super::{BOOK, DAY, NOW, OTHER, READER, SOURCE, empty, held, some, strings};
 use crate::catalog::query::{Scope, View};
-use crate::cover_checks::{CoverChecks, CoverState, Due, Seen};
+use crate::cover_checks::{CoverChecks, CoverState, Due, Judged, Seen};
 use crate::first_published::{ADMIN, FirstPublished, LIBRARY, Learned};
 
 const SEEDED: &str = "90";
@@ -134,6 +134,19 @@ where
     assert_eq!(state::<D, C>(db, READER)?, Some(CoverState::Replaced));
     held("plain", C::keep(db, &book, Some(&seen(Verdict::Plain, b"two")), NOW))?;
     assert_eq!(state::<D, C>(db, READER)?, None);
-    assert_eq!(held("borrowed", C::find_borrowed(db))?, 0);
+    let printed = held("printed", C::printed(db))?;
+    let digests: Vec<&[u8]> = printed.iter().map(|book| book.digest.as_slice()).collect();
+    assert_eq!(digests, [b"two"]);
+    let mut judged = Judged {
+        copy: book.copy.clone(),
+        digest: b"one".to_vec(),
+        borrowed: true,
+    };
+    let keep = |judged: &Judged| held("borrowed", C::keep_borrowed(db, std::slice::from_ref(judged)));
+    assert_eq!(keep(&judged)?, 0, "the cover was replaced since");
+    assert_eq!(state::<D, C>(db, READER)?, None);
+    judged.digest = b"two".to_vec();
+    assert_eq!(keep(&judged)?, 1);
+    assert_eq!(state::<D, C>(db, READER)?, Some(CoverState::Replaced));
     Ok(())
 }

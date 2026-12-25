@@ -3,9 +3,9 @@ mod service;
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-use wordperch_content::cover::{Owner, RULES_VERSION, Verdict, borrowed};
+use wordperch_content::cover::{RULES_VERSION, Verdict};
 use wordperch_library_api::catalog::query::View;
-pub use wordperch_library_api::cover_checks::{CoverState, Due, Seen};
+pub use wordperch_library_api::cover_checks::{CoverState, Due, Judged, Printed, Seen};
 use wordperch_store::CachedReads as _;
 
 use crate::catalog::query::{JOINED, view_visible};
@@ -97,50 +97,35 @@ pub fn replaced_file(db: &Connection, copy: &str, digest: &[u8]) -> rusqlite::Re
     .optional()
 }
 
-struct Printed {
-    copy: String,
-    was: bool,
-    print: Vec<u8>,
-    author: String,
-    series: Option<String>,
+pub fn printed(db: &Connection) -> rusqlite::Result<Vec<Printed>> {
+    db.prepare_cached(
+        "SELECT c.copy_id, c.digest, c.print, c.borrowed,
+             coalesce((SELECT w.name FROM catalog_writer w WHERE w.connection_id=b.connection_id
+                 AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
+                 ORDER BY w.position LIMIT 1), ''),
+             CASE WHEN s.book_count>1 THEN s.name END
+         FROM cover_check c JOIN catalog_book b ON b.copy_id=c.copy_id
+         JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
+         WHERE c.print IS NOT NULL ORDER BY c.copy_id",
+    )?
+    .query_map([], |row| {
+        Ok(Printed {
+            copy: row.get(0)?,
+            digest: row.get(1)?,
+            print: row.get(2)?,
+            borrowed: row.get(3)?,
+            author: row.get(4)?,
+            series: row.get(5)?,
+        })
+    })?
+    .collect()
 }
 
-pub fn find_borrowed(db: &Connection) -> rusqlite::Result<usize> {
-    let printed: Vec<Printed> = db
-        .prepare_cached(
-            "SELECT c.copy_id, c.borrowed, c.print,
-                 coalesce((SELECT w.name FROM catalog_writer w WHERE w.connection_id=b.connection_id
-                     AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
-                     ORDER BY w.position LIMIT 1), ''),
-                 CASE WHEN s.book_count>1 THEN s.name END
-             FROM cover_check c JOIN catalog_book b ON b.copy_id=c.copy_id
-             JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
-             WHERE c.print IS NOT NULL ORDER BY c.copy_id",
-        )?
-        .query_map([], |row| {
-            Ok(Printed {
-                copy: row.get(0)?,
-                was: row.get(1)?,
-                print: row.get(2)?,
-                author: row.get(3)?,
-                series: row.get(4)?,
-            })
-        })?
-        .collect::<rusqlite::Result<_>>()?;
-    let owners: Vec<Owner<'_>> = printed
-        .iter()
-        .map(|book| Owner {
-            print: &book.print,
-            author: &book.author,
-            series: book.series.as_deref(),
-        })
-        .collect();
-    let mut change = db.prepare_cached("UPDATE cover_check SET borrowed=?2 WHERE copy_id=?1")?;
+pub fn keep_borrowed(db: &Connection, judged: &[Judged]) -> rusqlite::Result<usize> {
+    let mut change = db.prepare_cached("UPDATE cover_check SET borrowed=?3 WHERE copy_id=?1 AND digest=?2")?;
     let mut changed = 0;
-    for (book, is) in printed.iter().zip(borrowed(&owners)) {
-        if book.was != is {
-            changed += change.execute(params![book.copy, is])?;
-        }
+    for book in judged {
+        changed += change.execute(params![book.copy, book.digest, book.borrowed])?;
     }
     Ok(changed)
 }

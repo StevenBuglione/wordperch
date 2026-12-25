@@ -9,14 +9,26 @@ class SeriesPlace extends StatelessWidget {
 
   static final awaited = ValueNotifier<String?>(null);
 
-  static Element? find(BuildContext within, {String? book, num? number}) {
+  static bool shownIn(BuildContext within) =>
+      _where(within, (_) => true) != null;
+
+  static Element? find(BuildContext within, {String? book, num? number}) =>
+      _where(
+        within,
+        (volume) =>
+            book != null && volume.book?.id == book ||
+            number != null && volume.number == number,
+      );
+
+  static Element? _where(
+    BuildContext within,
+    bool Function(SeriesVolume volume) fits,
+  ) {
     Element? found;
     void look(Element element) {
       if (found != null) return;
       final widget = element.widget;
-      if (widget is SeriesPlace &&
-          (book != null && widget.volume.book?.id == book ||
-              number != null && widget.volume.number == number)) {
+      if (widget is SeriesPlace && fits(widget.volume)) {
         if (rectOf(element) != null) found = element;
         return;
       }

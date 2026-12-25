@@ -290,7 +290,6 @@ def session(sandbox, record, prompt, turns, model, deadline):
 
 
 def main():
-    lab_state.start()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--rehearse", action="store_true", help="a scripted stand-in instead of an agent")
@@ -338,4 +337,5 @@ def main():
 
 
 if __name__ == "__main__":
+    lab_state.start()
     main()
