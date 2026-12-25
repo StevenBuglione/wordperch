@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use super::voice::spoken;
 use super::*;
 use crate::rules::ahead::Ahead;
-use crate::rules::numbers::Numbers;
 use crate::rules::numbers::tests::by_openings;
 use crate::rules::returning::until;
 use crate::rules::scope::ask_scope;
@@ -72,15 +71,13 @@ fn here(limit: &Scope) -> Option<(&str, i32)> {
 
 fn round(limit: &Scope, kept: Kept<'_>, judges: bool, whose: &str) -> Round {
     let numbered = whole();
-    let numbers = Numbers::of(Some(&numbered));
-    super::round(&chapters(limit, kept, here(limit), &numbers), judges, whose)
+    super::round(&chapters(limit, kept, here(limit), Some(&numbered)), judges, whose)
 }
 
 fn judging(limit: &Scope, said: &str) -> Option<Judging> {
     let numbered = whole();
-    let numbers = Numbers::of(Some(&numbered));
     super::judging(
-        &chapters(limit, Kept::default(), here(limit), &numbers),
+        &chapters(limit, Kept::default(), here(limit), Some(&numbered)),
         "The Lamps",
         said,
     )

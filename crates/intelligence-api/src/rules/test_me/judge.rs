@@ -108,6 +108,18 @@ fn object(fields: &Value) -> Value {
     json!({"type": "object", "properties": fields, "required": names, "additionalProperties": false})
 }
 
+fn called(chapters: &Chapters, chapter: i32) -> String {
+    if let Some(name) = chapters.name(chapter) {
+        let part = name.part.as_ref();
+        let part = part.map_or_else(String::new, |part| format!(" in “{part}”"));
+        return format!("the chapter “{}”{part}", name.title);
+    }
+    let named = chapters.numbered.iter().find(|named| named.number == chapter);
+    let name = named.and_then(|named| named.title.as_deref());
+    let name = name.map_or_else(String::new, |name| format!(", “{name}”"));
+    format!("chapter {chapter}{name}")
+}
+
 pub fn judging(chapters: &Chapters, title: &str, said: &str) -> Option<Judging> {
     let limit = &chapters.limit;
     if let Some(ask) = &chapters.ask {
@@ -130,13 +142,10 @@ pub fn judging(chapters: &Chapters, title: &str, said: &str) -> Option<Judging> 
             points: ask.points.clone(),
         });
     }
-    let chapter = limit.up_to.map(|up_to| up_to - 1).filter(|chapter| *chapter > 0)?;
+    let chapter = chapters.finished()?;
     let passages = told_in(limit, chapter);
     passages.first()?;
-    let named = chapters.named.iter().find(|named| named.number == chapter);
-    let name = named.and_then(|named| named.title.as_deref());
-    let name = name.map_or_else(String::new, |name| format!(", “{name}”"));
-    let question = format!("What happens in chapter {chapter}{name}, or what does it say?");
+    let question = format!("What happens in {}, or what does it say?", called(chapters, chapter));
     let sections = [("Passages from the chapter", numbered(&passages))];
     let point = object(&json!({
         "text": {"type": "string"},
@@ -170,7 +179,24 @@ fn cited(limit: &Scope, line: &Line<super::super::returning::Spot>) -> Option<Li
     })
 }
 
-pub fn judged(limit: &Scope, ahead: &Ahead, judging: &Judging, said: &str, answer: &Value) -> Option<Judged> {
+pub fn judged(chapters: &Chapters, ahead: &Ahead, judging: &Judging, said: &str, answer: &Value) -> Option<Judged> {
+    let mut out = weighed(&chapters.limit, chapters.newest(), (ahead, judging), said, answer)?;
+    if chapters.numbered.is_empty() {
+        let lines = out.covered.iter_mut().chain(&mut out.left);
+        for from in lines.flat_map(|line| &mut line.from) {
+            from.spot.chapter = 0;
+        }
+    }
+    Some(out)
+}
+
+fn weighed(
+    limit: &Scope,
+    newest: Option<i32>,
+    (ahead, judging): (&Ahead, &Judging),
+    said: &str,
+    answer: &Value,
+) -> Option<Judged> {
     let mut out = Judged::default();
     if !judging.points.is_empty() {
         let covered: HashSet<i64> = answer
@@ -191,7 +217,7 @@ pub fn judged(limit: &Scope, ahead: &Ahead, judging: &Judging, said: &str, answe
     }
     let read: Vec<String> = limit.passages.iter().map(|passage| string(&passage.text)).collect();
     let read: Vec<&str> = read.iter().map(String::as_str).collect();
-    let met = Met::new(&read, &[said], limit.up_to);
+    let met = Met::new(&read, &[said], newest);
     let mut known = HashSet::new();
     let found = points(answer, &judging.passages, limit, (ahead, &met)).into_iter();
     let found = found

@@ -5,8 +5,10 @@ use super::returning::Spot;
 use super::scope::{Passage, Scope};
 use super::text::int;
 
+mod names;
 mod printed;
 
+pub use names::{Name, Names};
 use printed::printed;
 
 const DEEPEST: u8 = 2;

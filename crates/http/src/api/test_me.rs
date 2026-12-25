@@ -8,7 +8,6 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 use wordperch_core::reading::shared::is_uuid;
 use wordperch_intelligence_api::returning::{ReturningCalls as _, Seen};
-use wordperch_intelligence_api::rules::numbers::Numbers;
 use wordperch_intelligence_api::rules::test_me::{Chapters, Judged, Kept, Kind, Question, Round, chapters, round};
 use wordperch_library_api::notes::Notes as _;
 use wordperch_store::Error;
@@ -114,15 +113,13 @@ async fn look<S: Services>(api: &Arc<Api<S>>, reader: &str, book: &str) -> wordp
         None => None,
     };
     api.db(move |_| {
-        let numbers = Numbers::of(contents.as_deref());
-        let seen = seen.numbered(&numbers);
         let kept = Kept {
             told: seen.told.as_ref(),
             ask: seen.ask.as_ref(),
         };
         let place = seen.stopped.as_ref().map(|stopped| &stopped.place);
         let here = place.map(|place| (place.href.as_str(), place.offset));
-        let chapters = chapters(&seen.limit, kept, here, &numbers);
+        let chapters = chapters(&seen.limit, kept, here, contents.as_deref());
         let edition = owned.as_ref().map_or("", |owned| owned.edition.as_str());
         let place = here.map_or_else(String::new, |(href, offset)| format!("{href}\n{offset}"));
         let round = round(&chapters, seen.asks, &format!("{edition}\n{place}"));
