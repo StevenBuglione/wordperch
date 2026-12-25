@@ -11,6 +11,7 @@ import '../../library_session.dart';
 import '../portrait.dart';
 import '../seated_cover.dart';
 import 'look.dart';
+import 'poster.dart';
 
 class ShelvedLook {
   const ShelvedLook({
@@ -24,7 +25,7 @@ class ShelvedLook {
 
   static const wide = 200.0, space = 40.0, columns = 6, edge = 80.0;
   static const poster = Size(wide, 300);
-  static const title = 25.0, note = 22.0, _under = 14.0;
+  static const title = 26.0, note = 22.0, _under = 14.0;
 
   static const books = ShelvedLook(tall: 300, step: 360);
   static const groups = ShelvedLook(tall: 236, step: 366, named: true);
@@ -82,53 +83,33 @@ class Shelved extends StatelessWidget {
           AnimatedContainer(
             duration: motion(context, CouchLook.change.inMilliseconds),
             curve: Curves.easeOutCubic,
-            height: ShelvedLook._under + (up ? 8 : 0),
+            height: ShelvedLook._under + (up ? 12 : 0),
           ),
-          AnimatedOpacity(
-            opacity: look.named || up ? 1 : 0,
-            duration: motion(context, CouchLook.change.inMilliseconds),
-            child: Column(
-              crossAxisAlignment: look.centered
-                  ? CrossAxisAlignment.center
-                  : CrossAxisAlignment.start,
-              children: [
+          Column(
+            crossAxisAlignment: look.centered
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
+            children: [
+              text(
+                title,
+                ShelvedLook.title,
+                weight: FontWeight.w600,
+                tracking: -.3,
+                lines: 1,
+              ),
+              if (note case final line? when look.named)
                 text(
-                  title,
-                  ShelvedLook.title,
-                  weight: FontWeight.w500,
-                  tracking: -.3,
+                  line,
+                  ShelvedLook.note,
                   lines: 1,
+                  color: Tones.of(context).ink.withValues(alpha: up ? .9 : .6),
                 ),
-                if (note case final line? when look.named)
-                  text(
-                    line,
-                    ShelvedLook.note,
-                    lines: 1,
-                    color: Tones.of(
-                      context,
-                    ).ink.withValues(alpha: up ? .9 : .6),
-                  ),
-              ],
-            ),
+            ],
           ),
         ],
       ),
     );
   }
-}
-
-class Poster extends StatelessWidget {
-  const Poster(this.session, this.book, {super.key});
-  final LibrarySession session;
-  final CoverRef book;
-
-  @override
-  Widget build(BuildContext context) => SeatedCover(
-    session,
-    book,
-    ShelvedLook.poster.height,
-    seat: ShelvedLook.poster,
-  );
 }
 
 class FannedCovers extends StatelessWidget {
@@ -177,35 +158,72 @@ class FannedCovers extends StatelessWidget {
 }
 
 class AuthorFace extends StatelessWidget {
-  const AuthorFace(this.session, this.author, {super.key});
+  const AuthorFace(this.session, this.author, this.size, {super.key});
   final LibrarySession session;
   final CollectionRef author;
+  final double size;
 
   @override
-  Widget build(BuildContext context) => switch (author.portrait) {
-    final version? => ValueListenableBuilder(
-      valueListenable: Portraits.of(session).watch(author.id, version),
-      builder: (context, picture, _) => picture.settled && picture.image == null
-          ? _known
-          : CoverStanding(
-              radius: ShelvedLook.authors.tall / 2,
-              child: RoundPortrait(switch (picture.image) {
+  Widget build(BuildContext context) => Lifted(
+    radius: size / 2,
+    by: 1.12,
+    tilt: 0,
+    shine: false,
+    child: switch (author.portrait) {
+      final version? => ValueListenableBuilder(
+        valueListenable: Portraits.of(session).watch(author.id, version),
+        builder: (context, picture, _) =>
+            picture.settled && picture.image == null
+            ? _known
+            : RoundPortrait(switch (picture.image) {
                 final image? => ResizeImage(
                   image,
-                  width: (ShelvedLook.authors.tall * 1.2).ceil(),
+                  width: (size * 1.25).ceil(),
                   policy: ResizeImagePolicy.fit,
                 ),
                 null => null,
-              }, ShelvedLook.authors.tall),
-            ),
-    ),
-    null => _known,
-  };
+              }, size),
+      ),
+      null => _known,
+    },
+  );
 
-  Widget get _known => switch (author.covers.firstOrNull) {
-    final book? => SeatedCover(session, book, ShelvedLook.authors.tall),
-    null => NameCover(author.name, ShelvedLook.authors.tall),
-  };
+  Widget get _known => ClipOval(
+    child: SizedBox.square(
+      dimension: size,
+      child: switch (author.covers.firstOrNull) {
+        final book? => Stack(
+          alignment: Alignment.center,
+          children: [
+            CoverWash(session, book, Size.square(size)),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(5),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x73000000),
+                    blurRadius: 20,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(5),
+                child: WholeCover(session, book, Size.square(size * .7)),
+              ),
+            ),
+          ],
+        ),
+        null => Center(
+          child: SizedBox(
+            width: size * .47,
+            height: size * .7,
+            child: PlainCover(author.name, size * .47),
+          ),
+        ),
+      },
+    ),
+  );
 }
 
 class NameCover extends StatelessWidget {

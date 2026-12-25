@@ -85,14 +85,14 @@ class LibraryContents {
           (
             id: PartView(part),
             name: _name(words, part),
-            icon: _icon(part),
+            small: false,
             heading: null,
           ),
       for (final (i, name) in genres.indexed)
         (
           id: GenreView(name),
           name: name,
-          icon: Icons.tag,
+          small: true,
           heading: i == 0 ? words.libraryBookFactGenres : null,
         ),
     ];
@@ -121,15 +121,5 @@ class LibraryContents {
     LibraryPart.authors => words.libraryAuthors,
     LibraryPart.collections => words.libraryCollections,
     LibraryPart.finished => words.libraryFilterFinished,
-  };
-
-  static IconData _icon(LibraryPart part) => switch (part) {
-    LibraryPart.added => Icons.schedule,
-    LibraryPart.reading => Icons.menu_book,
-    LibraryPart.all => Icons.grid_view,
-    LibraryPart.series => Icons.collections_bookmark_outlined,
-    LibraryPart.authors => Icons.people_outline,
-    LibraryPart.collections => Icons.bookmarks_outlined,
-    LibraryPart.finished => Icons.check_circle_outline,
   };
 }

@@ -32,7 +32,7 @@ class CouchLibrary extends StatefulWidget {
 }
 
 class _CouchLibraryState extends State<CouchLibrary> {
-  static const _list = 360.0, _pill = 60.0, _stripUp = 56.0;
+  static const _list = 360.0, _pill = 50.0, _stripUp = 56.0;
 
   final _feeds = <LibraryView, BookFeed>{};
   final _filed = <GroupType, List<LetteredRow<CollectionRef>>>{};
@@ -192,6 +192,9 @@ class _CouchLibraryState extends State<CouchLibrary> {
     );
   }
 
+  static double _up(LibraryView view) =>
+      view == const PartView(LibraryPart.authors) ? 0 : 4;
+
   Widget _page(BuildContext context, LibraryContents contents) {
     final room = MediaQuery.paddingOf(context);
     final lettered = _lettered;
@@ -207,7 +210,9 @@ class _CouchLibraryState extends State<CouchLibrary> {
               controller: _scrolls[_view] ??= ScrollController(),
               memory: ('tv-library', _view),
               [
-                SliverToBoxAdapter(child: SizedBox(height: room.top)),
+                SliverToBoxAdapter(
+                  child: SizedBox(height: room.top - _up(_view)),
+                ),
                 _grid(contents),
               ],
             ),
@@ -224,7 +229,7 @@ class _CouchLibraryState extends State<CouchLibrary> {
             chosen: _view,
             choose: _choose,
             into: _handle.enter,
-            top: room.top,
+            top: room.top - 5,
             bottom: room.bottom + 40,
             first: true,
           ),

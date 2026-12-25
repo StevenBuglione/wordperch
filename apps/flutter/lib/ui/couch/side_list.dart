@@ -5,12 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tones.dart';
 import '../typography.dart';
-import '../wp_glyph.dart';
 import 'bands.dart';
 import 'keeper.dart';
 import 'standing.dart';
 
-typedef SideItem = ({Object id, String name, IconData icon, String? heading});
+typedef SideItem = ({Object id, String name, bool small, String? heading});
 
 class CouchSideList extends StatefulWidget {
   const CouchSideList({
@@ -30,7 +29,7 @@ class CouchSideList extends StatefulWidget {
   final double top, bottom;
   final bool first;
 
-  static const start = 80.0, wide = 316.0;
+  static const wide = 330.0;
   static const rests = Duration(milliseconds: 300);
 
   @override
@@ -38,7 +37,11 @@ class CouchSideList extends StatefulWidget {
 }
 
 class CouchSideListState extends State<CouchSideList> {
-  static const _tall = 74.0, _step = 76.0, _heading = 74.0, _pace = 90;
+  static const _tall = 74.0,
+      _step = 74.0,
+      _less = 68.0,
+      _heading = 61.0,
+      _pace = 90;
   final _node = FocusNode(debugLabel: 'Side list');
   final _scroll = ScrollController();
   final _steps = Stopwatch()..start();
@@ -101,7 +104,9 @@ class CouchSideListState extends State<CouchSideList> {
   }
 
   double _stepOf(SideItem item) =>
-      _scaled(_step) + (item.heading == null ? 0 : _scaled(_heading));
+      _rowOf(item) + (item.heading == null ? 0 : _scaled(_heading));
+
+  double _rowOf(SideItem item) => _scaled(item.small ? _less : _step);
 
   double _scaled(double size) =>
       size + (MediaQuery.textScalerOf(context).scale(26) - 26) * 1.2;
@@ -190,16 +195,16 @@ class CouchSideListState extends State<CouchSideList> {
                 Container(
                   height: _scaled(_heading),
                   alignment: AlignmentDirectional.centerStart,
-                  padding: const EdgeInsetsDirectional.only(start: 20),
+                  padding: const EdgeInsetsDirectional.only(start: 36, top: 10),
                   child: text(
                     heading,
-                    24,
+                    23,
                     weight: FontWeight.w600,
                     color: Tones.of(context).ink.withValues(alpha: .5),
                   ),
                 ),
               SizedBox(
-                height: _scaled(_step),
+                height: _rowOf(item),
                 child: _row(context, item, here: here),
               ),
             ],
@@ -214,9 +219,7 @@ class CouchSideListState extends State<CouchSideList> {
     final white = here && at;
     final kept = !here && item.id == widget.chosen;
     final ink = Tones.of(context).ink;
-    final color = white
-        ? Tones.focused.ink
-        : ink.withValues(alpha: kept ? 1 : .74);
+    final color = white ? Tones.focused.ink : ink;
     return Semantics(
       button: true,
       label: item.name,
@@ -235,7 +238,7 @@ class CouchSideListState extends State<CouchSideList> {
             child: Container(
               width: CouchSideList.wide,
               height: _scaled(_tall),
-              padding: const EdgeInsetsDirectional.only(start: 20, end: 18),
+              padding: const EdgeInsetsDirectional.only(start: 36, end: 24),
               decoration: BoxDecoration(
                 color: white
                     ? Tones.focused.canvas
@@ -253,21 +256,14 @@ class CouchSideListState extends State<CouchSideList> {
                       ]
                     : null,
               ),
-              child: Row(
-                spacing: 20,
-                children: [
-                  WpGlyph(item.icon, size: 29, color: color),
-                  Expanded(
-                    child: text(
-                      item.name,
-                      26,
-                      weight: FontWeight.w500,
-                      tracking: -.2,
-                      lines: 1,
-                      color: color,
-                    ),
-                  ),
-                ],
+              alignment: AlignmentDirectional.centerStart,
+              child: text(
+                item.name,
+                27,
+                weight: at ? FontWeight.w700 : FontWeight.w600,
+                tracking: -.2,
+                lines: 1,
+                color: color,
               ),
             ),
           ),

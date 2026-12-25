@@ -7,8 +7,10 @@ import 'package:wordperch_playground/reader/book_actions.dart';
 import 'package:wordperch_playground/reader/front/couch/library.dart';
 import 'package:wordperch_playground/reader/front/couch/search.dart';
 import 'package:wordperch_playground/reader/front/couch/shelf_page.dart';
+import 'package:wordperch_playground/reader/front/couch/shelved_grid.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/workspace_control.dart';
+import 'package:wordperch_playground/ui/couch/side_list.dart';
 
 import 'support/couch.dart';
 import 'support/front_library.dart';
@@ -44,14 +46,87 @@ Future<void> _library(
 );
 
 Future<void> _toBooks(Couch couch) async {
-  for (var i = 0; i < 12; i++) {
-    await couch.press(Remote.arrowDown);
-    if (couch.focused.startsWith('Tide ')) return;
-  }
-  fail('The books were not reached: ${couch.lit}');
+  await couch.press(Remote.arrowDown);
+  expect(couch.lit, ['Recently added']);
+  await couch.press(Remote.arrowRight);
+  expect(couch.focused, startsWith('Tide '));
 }
 
+FrontServer _wide() => FrontServer(
+  FrontServer.shelf(60),
+  series: ['The Harbour', 'Winter Roads'],
+  authors: [
+    for (final letter in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.characters)
+      '$letter. Linden',
+  ],
+);
+
 void main() {
+  testWidgets('the list changes the books after a short rest', (tester) async {
+    final server = _wide();
+    await _library(tester, server: server, (couch) async {
+      await couch.press(Remote.arrowDown);
+      expect(find.byType(FeedShelf), findsOneWidget);
+      await couch.along(Remote.arrowDown, 'Series');
+      expect(find.byType(FeedShelf), findsOneWidget);
+      await tester.pump(CouchSideList.rests);
+      await couch.settle(2);
+      expect(find.byType(GroupShelf), findsOneWidget);
+      expect(couch.lit, ['Series']);
+      await couch.press(Remote.arrowRight);
+      expect(couch.focused, startsWith('The Harbour'));
+      await couch.press(Remote.arrowLeft);
+      expect(couch.lit, ['Series']);
+    });
+  });
+
+  testWidgets('OK and Right show the list’s choice at once', (tester) async {
+    await _library(tester, server: _wide(), (couch) async {
+      await couch.press(Remote.arrowDown);
+      await couch.along(Remote.arrowDown, 'Series');
+      await tester.sendKeyEvent(Remote.select, platform: 'android');
+      await tester.pump();
+      expect(find.byType(GroupShelf), findsOneWidget);
+      expect(couch.lit, ['Series']);
+      await couch.press(Remote.arrowUp);
+      await couch.press(Remote.arrowRight);
+      expect(couch.focused, startsWith('Tide '));
+    });
+  });
+
+  testWidgets('Left comes back only from the first column', (tester) async {
+    await _library(tester, server: _wide(), (couch) async {
+      await _toBooks(couch);
+      final first = couch.focused;
+      await couch.press(Remote.arrowRight, 8);
+      final last = couch.focused;
+      expect(last, isNot(first));
+      await couch.press(Remote.arrowDown);
+      await couch.press(Remote.arrowLeft, 5);
+      expect(couch.focused, startsWith('Tide '));
+      final second = couch.focused;
+      await couch.press(Remote.arrowLeft);
+      expect(couch.lit, ['Recently added']);
+      await couch.press(Remote.arrowRight);
+      expect(couch.lit, [second]);
+    });
+  });
+
+  testWidgets('Right from the last column reaches the letters', (tester) async {
+    await _library(tester, server: _wide(), (couch) async {
+      await couch.press(Remote.arrowDown);
+      await couch.along(Remote.arrowDown, 'Authors');
+      await couch.press(Remote.arrowRight);
+      expect(couch.focused, startsWith('A. Linden'));
+      await couch.press(Remote.arrowRight, 6);
+      expect(couch.lit, ['F']);
+      await couch.press(Remote.arrowDown, 3);
+      expect(couch.lit, ['I']);
+      await couch.press(Remote.arrowLeft);
+      expect(couch.focused, startsWith('I. Linden'));
+    });
+  });
+
   testWidgets('a held book opens its menu, and Back returns to the book', (
     tester,
   ) async {
@@ -160,10 +235,9 @@ void main() {
     }
 
     await _library(tester, replies: answer, (couch) async {
-      for (var i = 0; i < 5; i++) {
-        if (couch.focused.startsWith('Winter reading')) break;
-        await couch.press(Remote.arrowDown);
-      }
+      await couch.press(Remote.arrowDown);
+      await couch.along(Remote.arrowDown, 'Collections');
+      await couch.press(Remote.arrowRight);
       final shelf = couch.focused;
       expect(shelf, startsWith('Winter reading'));
       await couch.press(Remote.select);

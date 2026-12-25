@@ -12,16 +12,19 @@ import '../../../ui/couch/standing.dart';
 import '../../components.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../reading_time.dart';
 import '../../shelves.dart';
 import '../library_sections.dart' show seriesStanding;
 import '../library_shelf.dart';
 import '../parts.dart';
+import '../reading_length.dart';
 import 'book_feed.dart';
 import 'covers.dart';
 import 'flat.dart';
 import 'hold_hint.dart';
 import 'hold_menu.dart';
 import 'look.dart';
+import 'poster.dart';
 import 'shelf_page.dart';
 import 'shelved.dart';
 
@@ -53,15 +56,31 @@ CouchGrid _grid(
   cell: cell,
 );
 
+String posterFacts(BuildContext context, CatalogBook book) {
+  final words = context.words;
+  final minutes = readingMinutes(context, book);
+  return [
+    ?switch (book.firstPublished ?? book.year) {
+      final year? when year > 0 => '$year',
+      _ => null,
+    },
+    if (minutes != null && minutes >= 60)
+      words.adminUptimeHours((minutes / 60).round(), (minutes / 60).round())
+    else if (minutes != null && minutes > 0)
+      spelledTime(words, minutes),
+  ].join(' · ');
+}
+
 Widget shelvedBook(
   BuildContext context,
   LibrarySession session,
   CatalogBook book,
 ) => HoldHint(
-  child: Shelved(
-    ShelvedLook.books,
-    title: book.title,
-    child: Poster(session, CoverRef.of(book)),
+  child: Poster(
+    session,
+    CoverRef.of(book),
+    ShelvedLook.poster,
+    line: posterFacts(context, book),
   ),
 );
 
@@ -128,21 +147,18 @@ class _Coming extends StatelessWidget {
   const _Coming();
 
   @override
-  Widget build(BuildContext context) => Shelved(
-    ShelvedLook.books,
-    title: '',
-    child: CoverStanding(
-      radius: 7,
-      child: Container(
-        width: ShelvedLook.poster.width,
-        height: ShelvedLook.poster.height,
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(
-            Tones.of(context).ink.withValues(alpha: .08),
-            CouchFlat.color,
-          ),
-          borderRadius: BorderRadius.circular(7),
+  Widget build(BuildContext context) => Lifted(
+    radius: 15,
+    shine: false,
+    child: Container(
+      width: ShelvedLook.poster.width,
+      height: ShelvedLook.poster.height,
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(
+          Tones.of(context).ink.withValues(alpha: .08),
+          CouchFlat.color,
         ),
+        borderRadius: BorderRadius.circular(15),
       ),
     ),
   );
@@ -191,7 +207,7 @@ class GroupShelf extends StatelessWidget {
         title: one.name,
         note: _standing(context, one),
         child: one.type == GroupType.author
-            ? AuthorFace(session, one)
+            ? AuthorFace(session, one, ShelvedLook.wide)
             : one.covers.isEmpty
             ? NameCover(one.name, ShelvedLook.groups.tall)
             : FannedCovers(session, one.covers),
