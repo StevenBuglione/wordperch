@@ -17,6 +17,7 @@ fn an_entry_says_what_the_package_says() {
     let package = fixture("../open-library/openlibrary.wasm").expect("the Open Library package");
     let listed = listed().unwrap();
     let entry = listed.entry(&package).unwrap();
+    assert_eq!(listed.entry_with_publisher(&package, Some("Other")).unwrap(), entry);
     let manifest: Value =
         serde_json::from_slice(&fixture("../open-library/plugin.json").expect("its manifest")).unwrap();
     for (field, from) in [
@@ -44,6 +45,12 @@ fn a_package_the_server_would_refuse_is_not_listed() {
         ["This is not a WebAssembly component."]
     );
     let nameless = fixture("probe/probe.wasm").expect("probe/probe.wasm");
+    let provided = listed()
+        .unwrap()
+        .entry_with_publisher(&nameless, Some("Publisher"))
+        .unwrap();
+    assert_eq!(provided["publisher"], "Publisher");
+    assert!(listed().unwrap().entry_with_publisher(&nameless, Some(" ")).is_err());
     assert_eq!(
         listed().unwrap().entry(&nameless).unwrap_err(),
         ["plugin.json: a listed plugin names its author; owners see it as the publisher"]

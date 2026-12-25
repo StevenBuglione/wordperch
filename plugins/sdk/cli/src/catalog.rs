@@ -35,11 +35,20 @@ impl Listed {
     }
 
     pub fn entry(&self, package: &[u8]) -> Result<Value, Vec<String>> {
+        self.entry_with_publisher(package, None)
+    }
+
+    pub fn entry_with_publisher(&self, package: &[u8], fallback: Option<&str>) -> Result<Value, Vec<String>> {
         let found = inspect(package, false);
         let Some(manifest) = found.manifest.filter(|_| found.report.problems.is_empty()) else {
             return Err(found.report.problems);
         };
-        if manifest.author.trim().is_empty() {
+        let publisher = if manifest.author.trim().is_empty() {
+            fallback.unwrap_or_default().trim()
+        } else {
+            &manifest.author
+        };
+        if publisher.is_empty() {
             return Err(vec![
                 "plugin.json: a listed plugin names its author; owners see it as the publisher".to_owned(),
             ]);
@@ -49,7 +58,7 @@ impl Listed {
             "name": manifest.name,
             "version": manifest.version,
             "description": manifest.description,
-            "publisher": manifest.author,
+            "publisher": publisher,
             "pluginApi": {"min": format!("{}.{}", manifest.api, manifest.api_minor)},
             "permissions": manifest.permissions,
             "package": {"repository": self.repository, "digest": self.digest, "size": package.len()},
