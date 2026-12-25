@@ -141,6 +141,9 @@ health
           (method:POST) *
           {registry}
             (method:DELETE) *
+            access
+              (method:PUT) *
+              (method:DELETE) *
             listing
               (method:GET) *
             install

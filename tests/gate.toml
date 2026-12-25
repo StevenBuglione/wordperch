@@ -206,7 +206,7 @@ files = [
 
 [[by_hand]]
 why = "downloads and runs publishing tools and a registry"
-files = ["tests/integration/agent_recipes.py", "tests/integration/plugin_registry.py"]
+files = ["tests/integration/agent_recipes.py", "tests/integration/plugin_registry.py", "tests/integration/plugin_private.py"]
 
 [[by_hand]]
 why = "reads the archived Playground, which no build ships"
