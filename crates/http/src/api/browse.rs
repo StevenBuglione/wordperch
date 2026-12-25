@@ -1,3 +1,4 @@
+mod ask;
 mod authors;
 mod covers;
 mod cursor;
@@ -36,6 +37,7 @@ use super::account::{Stop, early, ok, token};
 use super::catalog::{FirstSync, Reader, Upstream, arriving, combined, reader};
 use super::support::{error, query as param};
 use crate::Services;
+use ask::{Ask, int, shelf_ask};
 pub(super) use authors::{AuthorRow, app_author, author_detail, author_list, authors, cover_authors};
 pub(super) use covers::{CoverRow, Picker, covers_asked, shelf_covers};
 pub(super) use cursor::MAX_CURSOR;
@@ -61,124 +63,6 @@ pub(super) fn provider_json_opt<S: serde::Serializer>(id: &Option<String>, out: 
 
 pub(super) fn provider_id(value: &str) -> bool {
     !value.is_empty() && utf16::utf16_len(value) <= MAX_ID && !value.chars().any(utf16::is_iso_control)
-}
-
-#[derive(Debug, Clone)]
-pub(super) struct Ask {
-    query: String,
-    author: Option<String>,
-    series: Option<String>,
-    status: String,
-    sort: String,
-    shelf: Option<String>,
-    wpm: Option<i64>,
-    genre: Option<String>,
-    minutes: Minutes,
-}
-
-#[derive(Debug, Clone, Copy, Default)]
-pub(super) struct Minutes {
-    least: Option<i64>,
-    most: Option<i64>,
-}
-
-fn int(text: &str) -> Option<i64> {
-    wordperch_core::java::number::to_int_or_null(text).map(i64::from)
-}
-
-fn shelf_ask(parts: &Parts) -> Option<Ask> {
-    let uri = &parts.uri;
-    let get = |name: &str| param(uri, name);
-    let query = utf16::trim(&get("query").unwrap_or_default()).to_owned();
-    let id = |name: &str| match get(name) {
-        None => Ok(None),
-        Some(v) if provider_id(&v) => Ok(Some(v)),
-        Some(_) => Err(()),
-    };
-    let (Ok(author), Ok(series)) = (id("author"), id("series")) else {
-        return None;
-    };
-    let status = get("status").unwrap_or_else(|| "all".into());
-    let shelf = match get("shelf") {
-        None => None,
-        Some(id) => {
-            let units: Vec<u16> = id.encode_utf16().collect();
-            let fits = (8..=64).contains(&units.len())
-                && units
-                    .iter()
-                    .all(|&u| utf16::unit_is_letter_or_digit(u) || u == u16::from(b'-') || u == u16::from(b'_'));
-            if !fits {
-                return None;
-            }
-            Some(id)
-        }
-    };
-    let wpm = match get("wpm") {
-        None => None,
-        Some(w) => Some(int(&w).filter(|w| (60..=2400).contains(w))?),
-    };
-    let minutes = |name: &str| match get(name) {
-        None => Some(None),
-        Some(value) => int(&value)
-            .filter(|minutes| (1..=MOST_MINUTES).contains(minutes))
-            .map(Some),
-    };
-    let genre = match get("genre") {
-        None => None,
-        Some(name) => Some(Some(name).filter(|name| !utf16::is_blank(name) && utf16::utf16_len(name) <= 100)?),
-    };
-    let sorts: &[&str] = if shelf.is_some() {
-        &["added", "title", "author", "shelf", "opened", "length"]
-    } else {
-        &["added", "title", "author", "opened", "length"]
-    };
-    let sort = get("sort").unwrap_or_else(|| if shelf.is_some() { "shelf" } else { "added" }.into());
-    if utf16::utf16_len(&query) > 100
-        || !["all", "reading", "unread", "finished"].contains(&status.as_str())
-        || !sorts.contains(&sort.as_str())
-    {
-        return None;
-    }
-    Some(Ask {
-        query,
-        author,
-        series,
-        status,
-        sort,
-        shelf,
-        wpm,
-        genre,
-        minutes: Minutes {
-            least: minutes("minMinutes")?,
-            most: minutes("maxMinutes")?,
-        },
-    })
-}
-
-const MOST_MINUTES: i64 = 600_000;
-
-impl Ask {
-    fn needs_the_catalog(&self) -> bool {
-        let Minutes { least, most } = self.minutes;
-        self.genre.is_some() || least.is_some() || most.is_some() || matches!(self.sort.as_str(), "opened" | "length")
-    }
-
-    fn scope(&self, bound: &str, source: &str) -> String {
-        let or_null = |v: &Option<String>| v.clone().unwrap_or_else(|| "null".into());
-        let scope = format!(
-            "{bound}{source}|{}|{}|{}|{}|{}",
-            self.query,
-            or_null(&self.author),
-            or_null(&self.series),
-            self.status,
-            self.sort
-        );
-        let Minutes { least, most } = self.minutes;
-        if self.genre.is_some() || least.is_some() || most.is_some() {
-            return format!("{scope}|{:?}|{least:?}|{most:?}|{:?}", self.genre, self.wpm);
-        }
-        scope
-    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -354,7 +238,11 @@ pub(super) async fn books<S: Services>(
     };
     let cursor = param(&parts.uri, "cursor");
     let ask = shelf_ask(parts);
-    let Some(ask) = ask.filter(|_| cursor.as_ref().is_none_or(|c| utf16::utf16_len(c) <= MAX_CURSOR)) else {
+    let Some(ask) = ask.filter(|ask| {
+        cursor
+            .as_ref()
+            .is_none_or(|c| ask.at.is_none() && utf16::utf16_len(c) <= MAX_CURSOR)
+    }) else {
         return Err(Stop::Reply(error(
             StatusCode::UNPROCESSABLE_ENTITY,
             "invalid_catalog_query",
@@ -397,17 +285,7 @@ pub(super) async fn app_shelf<S: Services>(
     status: &str,
     cursor: Option<&str>,
 ) -> Result<(Vec<ShelfBook>, Option<String>), Stop> {
-    let ask = Ask {
-        query: String::new(),
-        author: None,
-        series: None,
-        status: status.to_owned(),
-        sort: "added".into(),
-        shelf: None,
-        wpm: None,
-        genre: None,
-        minutes: Minutes::default(),
-    };
+    let ask = Ask::of_state(status);
     let shelf = any_shelf(api, reader, &ask, cursor, "").await?;
     Ok((shelf.books, shelf.next_cursor))
 }

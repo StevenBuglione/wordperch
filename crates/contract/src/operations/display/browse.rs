@@ -189,6 +189,26 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     deprecated: false,
                     schema: Schema::Json(r#"{"type": "integer", "minimum": 1, "maximum": 600000}"#),
                 },
+                Parameter {
+                    name: "letters",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "Only with sort=title. The list then goes by letter as /series does, with accents and quotation marks ignored and digits and signs last, and its first page says in letters where each letter begins. status=reading goes by letter too, not by when each book was last read.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "boolean", "default": false}"#),
+                },
+                Parameter {
+                    name: "at",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "Only with sort=title and without cursor: the page starts at this place in the list that letters describes, counted from 0, and nextCursor goes on from there.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "integer", "minimum": 0, "maximum": 2147483647}"#),
+                },
             ],
             body: None,
             responses: &[

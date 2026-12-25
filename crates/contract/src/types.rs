@@ -90,13 +90,13 @@ pub use books::{
     AskTabEntriesItem, BookAbout, BookAuthor, BookCatchUp, BookDetail, BookEnrichment, BookFoundCover,
     BookFoundCoverKind, BookLoans, BookOwnCover, BookSeries, CatalogProgress, CatchUpAsk, CatchUpChapter, CatchUpLine,
     CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark, CatchUpState, CatchUpTold, Challenge, ChapterDebrief,
-    ContentsEntry, CoverBook, CoverChoice, CoverState, DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue,
-    NoteReview, NoteReviews, NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote,
-    ReaderNoteInput, ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo,
-    Shelf, ShelfBook, ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord,
-    StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions,
-    TrialChoice, WordLocation, WordLookup, WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind,
-    XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson,
+    ContentsEntry, CoverBook, CoverChoice, CoverState, DebriefMoment, LendInput, LentLoan, LetterAt, LoanCandidate,
+    NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks,
+    ReaderNote, ReaderNoteInput, ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph,
+    SectionInfo, Shelf, ShelfBook, ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage,
+    StudyRecord, StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields,
+    Suggestions, TrialChoice, WordLocation, WordLookup, WordMoment, WordRequest, XrayDescription, XrayEntry,
+    XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson,
 };
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
@@ -528,6 +528,7 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<Shelf>();
     registry.include::<ShelfBook>();
     registry.include::<ShelfBooksChange>();
+    registry.include::<LetterAt>();
     registry.include::<ShelfCounts>();
     registry.include::<ShelfInput>();
     registry.include::<ShelfLibrary>();
