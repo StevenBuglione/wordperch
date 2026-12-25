@@ -66,7 +66,7 @@ class ChatRooms extends ChangeNotifier {
 
   List<SavedChat>? _loaded;
   late final _kept = UnreadChats(
-    platformStore(),
+    desk.session.api.isDisplay ? null : platformStore(),
     ownerKey(desk.session.api.server, desk.session.reader.id, display: false),
   );
   final _unread = <String>{};

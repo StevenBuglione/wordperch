@@ -8,6 +8,7 @@ import 'storage.dart';
 
 const _index = 'saved.books',
     _listed = 'saved.placesListed',
+    _whose = 'saved.reader',
     _reader = 'notes.lastReader';
 
 Future<String?> lastReader(QueueStore store, Uri server) async {
@@ -24,8 +25,9 @@ class SavedBooks {
   final QueueStore store;
   final BookFiles files;
   final String owner;
+  bool _mine(Bucket b) => b[_reader] == owner && (b[_whose] ?? owner) == owner;
   void _check(Bucket b) {
-    if (b[_reader] != owner) throw const StorageFailure();
+    if (!_mine(b)) throw const StorageFailure();
   }
 
   List<SavedEntry> _decode(String? source) {
@@ -51,17 +53,28 @@ class SavedBooks {
   Future<bool> connect() async {
     var restored = false;
     await store.sendInTurn('books', () async {
-      await store.access([...searchKeys, _reader, _index, _listed], (bucket) {
-        restored = bucket[_reader] == owner;
-        if (restored) return;
+      var left = const <SavedEntry>[];
+      await store.access([...searchKeys, _reader, _index, _listed, _whose], (
+        bucket,
+      ) {
+        final whose = bucket[_whose] ?? bucket[_reader];
+        restored = whose == owner;
         final entries = _decode(bucket[_index]);
-        if (entries.isNotEmpty &&
-            (bucket[_listed] == null || entries.any((e) => e.waiting))) {
-          return;
-        }
-        forgetSearches(bucket);
+        if (bucket[_reader] != owner) forgetSearches(bucket);
         bucket[_reader] = owner;
+        if (!restored && entries.isNotEmpty) {
+          if (whose != null &&
+              (bucket[_listed] == null || entries.any((e) => e.waiting))) {
+            bucket[_whose] = whose;
+            return;
+          }
+          left = entries;
+          bucket[_index] = null;
+        }
+        if (bucket[_index] == null) bucket[_listed] = '1';
+        bucket[_whose] = owner;
       });
+      await _discard(left);
     });
     return restored;
   }
@@ -71,7 +84,7 @@ class SavedBooks {
     await store.sendInTurn('books', () async {
       String? raw;
       var migrate = false;
-      await store.access([_reader, _index, _listed], (bucket) {
+      await store.access([_reader, _index, _listed, _whose], (bucket) {
         _check(bucket);
         raw = bucket[_index];
         migrate = bucket[_listed] == null;
@@ -93,7 +106,7 @@ class SavedBooks {
   }
 
   Future<void> _publish(List<SavedEntry> entries, {bool listed = false}) =>
-      store.access([_reader, _index, if (listed) _listed], (bucket) {
+      store.access([_reader, _index, _whose, if (listed) _listed], (bucket) {
         _check(bucket);
         bucket[_index] = jsonEncode([for (final entry in entries) entry.data]);
         if (listed) bucket[_listed] = '1';
@@ -238,13 +251,23 @@ class SavedBooks {
     return targets.length - removable.length;
   });
 
-  Future<void> erase() => _run((entries) async {
+  Future<void> erase() async {
+    var mine = false;
+    await store.access([_reader, _whose], (bucket) => mine = _mine(bucket));
+    if (mine) await _run(_erase);
+  }
+
+  Future<void> _erase(List<SavedEntry> entries) async {
     final gone = List.of(entries);
     entries.clear();
     await _publish(entries);
+    await _discard(gone);
+  }
+
+  Future<void> _discard(List<SavedEntry> gone) async {
     for (final entry in gone) {
       await files.remove('book-${entry.id}');
       await _removePages(entry.id, entry.pages);
     }
-  });
+  }
 }
