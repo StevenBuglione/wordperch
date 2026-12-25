@@ -258,12 +258,23 @@ pub(super) async fn disconnect<S: Services>(api: &Arc<Api<S>>, request: Request)
         .filter(|t| S::Accounts::token_shaped(t))
         .map(str::to_owned);
     drop(request);
-    if let Some(token) = token
-        && let Err(e) = api
-            .db(move |store| store.write(|tx| S::AccountsDisplay::sign_out(tx, &token)))
-            .await
-    {
-        return failure(&e);
+    if let Some(token) = token {
+        let left = api
+            .db(move |store| {
+                store.write(|tx| {
+                    let digest = wordperch_crypto::tokens::verifier(&token);
+                    let device = S::AccountsDisplay::device_for(tx, &digest)?;
+                    let reader = S::AccountsDisplay::device_principal(tx, &digest, wordperch_store::now())?;
+                    S::AccountsDisplay::sign_out(tx, &token)?;
+                    Ok(reader.zip(device))
+                })
+            })
+            .await;
+        match left {
+            Ok(Some((reader, device))) => api.live.ended(&reader, &device),
+            Ok(None) => {}
+            Err(e) => return failure(&e),
+        }
     }
     let clear = Cookie {
         name: DISPLAY_COOKIE,
@@ -299,8 +310,15 @@ pub(super) async fn revoke<S: Services>(api: &Arc<Api<S>>, request: Request, id:
     if let Err(e) = display_id(&id) {
         return failure(&e);
     }
-    let done = manage(api, token, move |tx, user, _| S::AccountsDisplay::revoke(tx, user, &id)).await;
-    reply(done.map(|()| no_content()))
+    let done = manage(api, token, move |tx, user, _| {
+        S::AccountsDisplay::revoke(tx, user, &id)?;
+        Ok((user.to_owned(), id))
+    })
+    .await;
+    reply(done.map(|(reader, device)| {
+        api.live.ended(&reader, &device);
+        no_content()
+    }))
 }
 
 fn no_content() -> Response {

@@ -30,6 +30,17 @@ class FitChange {
   final String name;
   final String? id;
   final num? number;
+
+  @override
+  bool operator ==(Object other) =>
+      other is FitChange &&
+      other.kind == kind &&
+      other.name == name &&
+      other.id == id &&
+      other.number == number;
+
+  @override
+  int get hashCode => Object.hash(kind, name, id, number);
 }
 
 class ArrivalFit {
@@ -41,6 +52,35 @@ class ArrivalFit {
     for (final kind in const [FitKind.edition, FitKind.series, FitKind.author])
       ...changes.where((change) => change.kind == kind),
   ].firstOrNull;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ArrivalFit &&
+      other.undo == undo &&
+      other.changes.length == changes.length &&
+      changes.indexed.every((one) => other.changes[one.$1] == one.$2);
+
+  @override
+  int get hashCode => Object.hash(undo, Object.hashAll(changes));
+}
+
+enum BookIdentity { looking, certain, asking, unknown }
+
+class BookLookup {
+  const BookLookup(this.identity, {this.filling = false});
+  final BookIdentity identity;
+  final bool filling;
+
+  bool get working => identity == BookIdentity.looking || filling;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BookLookup &&
+      other.identity == identity &&
+      other.filling == filling;
+
+  @override
+  int get hashCode => Object.hash(identity, filling);
 }
 
 class NewBook {
@@ -70,7 +110,7 @@ class NewBook {
   int get hashCode => Object.hash(id, title, author, format, cover);
 }
 
-enum QuestionAbout { book, series, author }
+enum QuestionAbout { book, series, author, record }
 
 class BookChoice {
   const BookChoice(
@@ -80,12 +120,19 @@ class BookChoice {
     this.books,
     this.number,
     this.cover,
+    this.source,
+    this.published,
   });
   final String id, name;
   final List<String> authors;
   final int? books;
   final num? number;
-  final String? cover;
+  final String? cover, source, published;
+
+  String get author => authors.join(', ');
+  String get year => published == null
+      ? ''
+      : RegExp(r'\d{4}').firstMatch(published!)?[0] ?? published!;
 }
 
 class BookQuestion {
@@ -117,6 +164,7 @@ class Arrival {
     this.book,
     this.fit,
     this.question,
+    this.lookup,
   });
   final String key, file;
   final String? id;
@@ -127,6 +175,7 @@ class Arrival {
   final NewBook? book;
   final ArrivalFit? fit;
   final BookQuestion? question;
+  final BookLookup? lookup;
 
   String get name => file.replaceFirst(RegExp(r'\.[A-Za-z0-9]{2,4}$'), '');
   bool get readable =>
@@ -147,6 +196,7 @@ class Arrival {
     BookQuestion(about: QuestionAbout.author) => book?.author ?? name,
     _ => book?.title ?? name,
   };
+  bool get looking => stage == ArrivalStage.added && lookup?.working == true;
   bool get failed => stage == ArrivalStage.failed;
   bool get private => stage == ArrivalStage.added && !everyone;
   double get part => bytes <= 0 ? 0 : (sent / bytes).clamp(0, 1).toDouble();
@@ -178,6 +228,7 @@ class Arrival {
     book: book,
     fit: fit,
     question: question,
+    lookup: lookup,
   );
 }
 

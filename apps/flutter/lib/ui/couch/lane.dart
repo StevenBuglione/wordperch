@@ -205,7 +205,7 @@ class CouchShelf extends StatefulWidget {
     required this.cell,
     required this.open,
     this.hold,
-    this.space = 44,
+    this.space = 40,
     this.edge = 80,
     this.first = false,
     this.start = 0,

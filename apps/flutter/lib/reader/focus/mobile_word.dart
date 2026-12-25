@@ -24,13 +24,16 @@ class MobileWord extends StatelessWidget {
     this.taken = 0,
     this.crown = 0,
     this.calling = false,
+    this.side = 34,
+    this.anchor,
     super.key,
   });
   final String value;
   final FocusPaint paint;
   final bool defaultSerif, phrase, landscape, preview, resting;
   final WordPlace? place;
-  final double taken, crown;
+  final double taken, crown, side;
+  final double? anchor;
   final bool calling;
   static WordMetrics metrics(
     FocusPaint paint,
@@ -38,6 +41,7 @@ class MobileWord extends StatelessWidget {
     required bool defaultSerif,
     required bool landscape,
     required bool phrase,
+    double? anchor,
   }) {
     final design = paint.design;
     final serif = design.family == null
@@ -55,7 +59,7 @@ class MobileWord extends StatelessWidget {
       preferred,
       scaler,
       serif,
-      phrase || !paint.fixed ? .5 : design.value(dial) / 100,
+      phrase || !paint.fixed ? .5 : anchor ?? design.value(dial) / 100,
       centered: !paint.fixed,
       paint: paint,
     );
@@ -70,6 +74,7 @@ class MobileWord extends StatelessWidget {
       defaultSerif: defaultSerif,
       landscape: landscape,
       phrase: phrase,
+      anchor: anchor,
     );
 
     final sheet = PhoneFocusStyle.of(context)?.covered ?? 0;
@@ -182,7 +187,7 @@ class MobileWord extends StatelessWidget {
                 ink: paint.text,
                 top: top + 40,
                 bottom: floor,
-                side: calling ? 14 + cornerReach + 4 : 34,
+                side: calling ? 14 + cornerReach + 4 : side,
                 wordTop: middle - reach,
                 wordBottom: middle + reach,
               ),

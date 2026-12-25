@@ -443,3 +443,19 @@ fn automatic_updates_are_off_until_the_owner_turns_them_on() {
     market.set_automatic(false).unwrap();
     assert!(!market.automatic().unwrap());
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_source_installed_from_a_file_stands_with_the_other_sources() {
+    let shop = Shop::new();
+    wordperch_plugins::reviewed::set_developer(&shop.lab.store, true).unwrap();
+    let market = shop.shipping();
+    let sample = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/samples/hello-facts/hello-facts.wasm");
+    let bytes = std::fs::read(sample).unwrap();
+    shop.lab.host.install(bytes.into()).await.unwrap();
+    let offers = market.offers().await.unwrap().offers;
+    let item = &offers.iter().find(|offer| offer.item.id == "hello-facts").unwrap().item;
+    assert_eq!(
+        (item.category, item.state),
+        (MarketplaceCategory::BookDetails, MarketplaceState::NeedsApproval)
+    );
+}

@@ -26,6 +26,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             name: "a TV reports what it shows and takes the phone's requests",
             run: remote,
         },
+        Scenario {
+            name: "a phone and its TV wait for each other",
+            run: waits,
+        },
     ]
 }
 
@@ -210,10 +214,74 @@ fn remote(cx: &Context<'_>) -> anyhow::Result<()> {
         seen.json()?
     );
     put(cx, As::Cookie(&tv), now, &json!({"mode": "home", "title": "ignored"}))?.expect(200)?;
+    Ok(())
+}
+
+fn waits(cx: &Context<'_>) -> anyhow::Result<()> {
+    let (tv, device) = tv(cx)?;
+    let (edition, href) = cx.chapter()?;
+    let (state, commands) = ("/api/v2/display/state", "/api/v2/display/commands");
+    let (screens, requests) = ("/api/v2/devices/now", format!("/api/v2/devices/{device}/commands"));
+    body_refusals(
+        cx,
+        As::Cookie(&tv),
+        &Method::PUT,
+        state,
+        16_384,
+        "invalid_display_request",
+    )?;
+    refused(&cx.client.get(As::Nobody, commands)?, 401, "sign_in_required")?;
+    refused(&cx.client.get(As::Nobody, screens)?, 401, "sign_in_required")?;
+    for path in [commands, screens] {
+        let who = if path == screens { cx.reader() } else { As::Cookie(&tv) };
+        refused(
+            &cx.client.get(who, &format!("{path}?wait=soon"))?,
+            422,
+            "invalid_display_request",
+        )?;
+    }
+    let shown = json!({"mode": "focus", "bookId": cx.book, "editionId": edition, "title": "The Lantern",
+        "chapter": "The Quay", "section": 0, "href": href, "offset": 3, "playing": true, "speed": 300,
+        "slowest": 100, "fastest": 900, "saved": false, "can": ["open", "speed", "text"],
+        "field": {"id": "search-1", "label": "Search", "text": "lan"}});
+    put(cx, As::Cookie(&tv), state, &shown)?.expect(204)?;
+    let seen = cx.client.get(cx.reader(), screens)?.expect(200)?;
+    let all = seen.json()?.at("devices").as_array().context("no devices")?;
+    let ours = all
+        .iter()
+        .find(|tv| tv.at("deviceId") == device.as_str())
+        .context("the TV is missing")?;
+    ensure!(
+        ours.at("chapter") == "The Quay" && ours.at("speed") == 300 && ours.at("live") == true,
+        "the phone's view: {ours}"
+    );
+    let asks = |action: &str| cx.client.post(cx.reader(), &requests, &json!({"action": action}));
+    refused(&asks("size:up")?, 409, "display_cannot")?;
+    refused(&asks("text:note-1:hello")?, 409, "display_field_closed")?;
+    asks("speed:350")?.expect(202)?;
+    asks("text:search-1:lantern")?.expect(202)?;
+    let taken = cx
+        .client
+        .get(As::Cookie(&tv), &format!("{commands}?wait=1"))?
+        .expect(200)?;
+    ensure!(
+        actions(&taken)? == ["speed:350", "text:search-1:lantern"],
+        "the TV's requests: {}",
+        taken.json()?
+    );
+    let last = taken.json()?.at("commands").at(1).at("id");
+    let last = last.as_str().context("a request without an id")?;
+    let none = cx
+        .client
+        .get(As::Cookie(&tv), &format!("{commands}?after={last}&wait=1"))?
+        .expect(200)?;
+    ensure!(actions(&none)?.is_empty(), "carried out twice: {}", none.json()?);
+    cx.client.delete(As::Cookie(&tv), state)?.expect(204)?;
+    refused(&asks("pause")?, 409, "display_not_reading")?;
     cx.client
         .delete(cx.reader(), &format!("/api/v2/devices/{device}"))?
         .expect(204)?;
-    Ok(())
+    refused(&cx.client.get(As::Cookie(&tv), commands)?, 401, "sign_in_required")
 }
 
 fn actions(reply: &Reply) -> anyhow::Result<Vec<&str>> {
@@ -262,7 +330,7 @@ fn reports(cx: &Context<'_>, tv: &str, edition: &str, href: &str) -> anyhow::Res
 }
 
 fn asks(cx: &Context<'_>, path: &str) -> anyhow::Result<()> {
-    body_refusals(cx, cx.reader(), &Method::POST, path, 2048, "invalid_display_request")?;
+    body_refusals(cx, cx.reader(), &Method::POST, path, 16_384, "invalid_display_request")?;
     let pause = json!({"action": "pause"});
     refused(
         &cx.client

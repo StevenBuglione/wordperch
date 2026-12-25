@@ -12,6 +12,7 @@ use wordperch_store::now;
 use super::super::account::{Stop, personal};
 use super::super::{Api, catalog, prepare};
 use super::fitting::{self, Unreachable};
+use super::looking::{self, Looking};
 use super::shown::at;
 use super::{asking, library};
 use crate::Services;
@@ -24,6 +25,13 @@ const TIDY_EVERY: u32 = 60;
 pub(in crate::api) struct Checking {
     one: tokio::sync::Mutex<()>,
     pub(super) unreachable: Unreachable,
+    pub(super) looking: Looking,
+}
+
+impl Checking {
+    pub(in crate::api) fn sources_changed(&self) {
+        self.looking.sources_changed();
+    }
 }
 
 pub(super) async fn view<S: Services>(api: &Arc<Api<S>>, reader: Option<catalog::Reader>) -> Option<View> {
@@ -114,6 +122,7 @@ async fn settle<S: Services>(api: &Arc<Api<S>>, person: &str, seen: Option<View>
         tracing::warn!("An added book is not listed yet");
         return;
     }
+    api.adding.looking.nudge();
     if let Some(view) = seen
         && fitting::fit_in(api, person, view, vec![item]).await.is_err()
     {
@@ -132,6 +141,7 @@ async fn give_up<S: Services>(api: &Arc<Api<S>>, person: String, id: String) {
 }
 
 pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {
+    looking::start(api);
     let current = Arc::downgrade(api);
     tokio::spawn(async move {
         let mut round = 0;

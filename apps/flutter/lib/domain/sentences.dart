@@ -6,10 +6,7 @@ final _end = RegExp(
   unicode: true,
 );
 
-final _cut = RegExp(
-  '(?<![\\p{L}\\p{N}])(?:$_shortened)[.]\$',
-  unicode: true,
-);
+final _cut = RegExp('(?<![\\p{L}\\p{N}])(?:$_shortened)[.]\$', unicode: true);
 
 bool endsShortened(String words) => _cut.hasMatch(words);
 

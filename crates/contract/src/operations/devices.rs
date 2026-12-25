@@ -73,6 +73,51 @@ pub(super) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/devices/now",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "getDevicesNow",
+            summary: None,
+            description: Some("What every TV of this reader shows. The answer waits until something changes."),
+            needs: Needs::Permission(Permission::ReadOwn),
+            parameters: &[
+                Parameter {
+                    name: "after",
+                    location: Location::Query,
+                    required: Some(false),
+                    description: Some("The version this phone knows."),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
+                },
+                Parameter {
+                    name: "wait",
+                    location: Location::Query,
+                    required: Some(false),
+                    description: Some("Seconds to wait for a change, 0 without it."),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "integer", "minimum": 0, "maximum": 25}"#),
+                },
+            ],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "OK",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::RemoteScreens>(),
+                    }],
+                ),
+                error("400"),
+                error("401"),
+                error("422"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/devices/{id}/now",
         parameters: &[],
         operations: &[Operation {

@@ -77,7 +77,7 @@ Widget _booksGrid(
       count: books.length,
       columns: columns,
       edge: _edge,
-      height: CoverCell.extent(context, size.height),
+      height: size.height,
       name: (i) => bookName(context, books[i], CoverWords.author),
       open: (i) => open(books[i]),
       hold: (cell, i) => showHoldMenu(cell, session, books[i], open),

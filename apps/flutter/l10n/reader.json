@@ -7451,6 +7451,194 @@
     "en": "Hold OK for more",
     "es": "Mantén pulsado OK para ver más"
   },
+  "remoteOnYourTv": {
+    "en": "On your TV",
+    "es": "En tu TV"
+  },
+  "remoteOnNamed": {
+    "en": "On %1$s",
+    "es": "En %1$s"
+  },
+  "remoteTypeOnTv": {
+    "en": "Type on your TV",
+    "es": "Escribe en tu TV"
+  },
+  "remoteOpen": {
+    "en": "Open the remote",
+    "es": "Abrir el mando"
+  },
+  "remoteContinue": {
+    "en": "Continue on this phone",
+    "es": "Continuar en este teléfono"
+  },
+  "remoteChooseTv": {
+    "en": "Choose a TV",
+    "es": "Elegir una TV"
+  },
+  "remoteLargerText": {
+    "en": "Larger text",
+    "es": "Texto más grande"
+  },
+  "remoteSmallerText": {
+    "en": "Smaller text",
+    "es": "Texto más pequeño"
+  },
+  "remoteFaster": {
+    "en": "Faster",
+    "es": "Más rápido"
+  },
+  "remoteSlower": {
+    "en": "Slower",
+    "es": "Más lento"
+  },
+  "remoteWords": {
+    "en": "%1$s words a minute",
+    "es": "%1$s palabras por minuto"
+  },
+  "remoteBackSentence": {
+    "en": "Back a sentence",
+    "es": "Una frase atrás"
+  },
+  "remoteOnSentence": {
+    "en": "On a sentence",
+    "es": "Una frase adelante"
+  },
+  "remoteBackSeconds": {
+    "en": "Back 15 seconds",
+    "es": "15 segundos atrás"
+  },
+  "remoteOnSeconds": {
+    "en": "On 15 seconds",
+    "es": "15 segundos adelante"
+  },
+  "remoteAsleep": {
+    "en": "%1$s can’t be reached. Trying again.",
+    "es": "No se puede conectar con %1$s. Se intentará de nuevo."
+  },
+  "remoteLeft": {
+    "en": "%1$s is no longer connected.",
+    "es": "%1$s ya no está conectada."
+  },
+  "remoteCannot": {
+    "en": "%1$s can’t do that right now.",
+    "es": "%1$s no puede hacer eso ahora."
+  },
+  "remoteHomeTitle": {
+    "en": "On Home",
+    "es": "En Inicio"
+  },
+  "remoteHomeNote": {
+    "en": "Choose a book to read on the TV, or hold any book in your library.",
+    "es": "Elige un libro para leerlo en la TV, o mantén pulsado cualquier libro de tu biblioteca."
+  },
+  "remoteOffTitle": {
+    "en": "Not on right now",
+    "es": "No está encendida"
+  },
+  "remoteOffNote": {
+    "en": "Open WordPerch on the TV, and it shows here.",
+    "es": "Abre WordPerch en la TV y aparecerá aquí."
+  },
+  "remotePercent": {
+    "en": "%1$s% read",
+    "es": "%1$s % leído"
+  },
+  "remoteTypeHere": {
+    "en": "Type here",
+    "es": "Escribe aquí"
+  },
+  "tvTypeOnPhone": {
+    "en": "Type on your phone",
+    "es": "Escribe en tu teléfono"
+  },
+  "remoteScan": {
+    "en": "Scan the code",
+    "es": "Escanear el código"
+  },
+  "remoteScanWrong": {
+    "en": "That isn’t a TV’s code. Open WordPerch on your TV and point at the code there.",
+    "es": "Ese no es el código de una TV. Abre WordPerch en tu TV y apunta al código que aparece allí."
+  },
+  "remoteCodeEnded": {
+    "en": "That code has ended. The TV shows a new one now.",
+    "es": "Ese código ha caducado. La TV muestra ahora uno nuevo."
+  },
+  "remoteConnected": {
+    "en": "Connected. Your TV opens your library.",
+    "es": "Conectada. Tu TV abre tu biblioteca."
+  },
+  "tvPairType": {
+    "en": "Or in WordPerch on your phone, open Settings, Devices, Connect TV and type",
+    "es": "O en WordPerch, en tu teléfono, abre Ajustes, Dispositivos, Conectar televisor y escribe"
+  },
+  "tvPairNew": {
+    "en": "The last code ended. Here is a new one.",
+    "es": "El código anterior caducó. Aquí tienes uno nuevo."
+  },
+  "remoteTvFound": {
+    "en": "Found your TV",
+    "es": "Encontramos tu TV"
+  },
+  "tvListenStartsIn": {
+    "en": "Next in %1$d seconds",
+    "es": "Sigue en %1$d segundos"
+  },
+  "tvReaderBookmarksHint": {
+    "en": "Choose the bookmark in the controls to keep a page.",
+    "es": "Elige el marcador en los controles para guardar una página."
+  },
+  "tvReaderHighlightsHint": {
+    "en": "What you highlight on your phone shows here.",
+    "es": "Lo que resaltes en el teléfono aparece aquí."
+  },
+  "tvPlaceTwo": {
+    "en": "Two places in this book",
+    "es": "Dos lugares en este libro"
+  },
+  "tvPlaceTwoNamed": {
+    "en": "%1$s is at “%2$s”. This TV is at “%3$s”.",
+    "es": "%1$s está en «%2$s». Esta tele está en «%3$s»."
+  },
+  "tvPlaceTwoBody": {
+    "en": "Another device is at “%1$s”. This TV is at “%2$s”.",
+    "es": "Otro dispositivo está en «%1$s». Esta tele está en «%2$s»."
+  },
+  "tvPlaceStay": {
+    "en": "Stay here",
+    "es": "Quedarse aquí"
+  },
+  "tvPlaceFollowed": {
+    "en": "Continuing from another device · %1$s",
+    "es": "Seguimos desde otro dispositivo · %1$s"
+  },
+  "tvPlaceFollowedNamed": {
+    "en": "Continuing from %2$s · %1$s",
+    "es": "Seguimos desde %2$s · %1$s"
+  },
+  "tvPlaceOnNamed": {
+    "en": "%1$s is further on in this chapter.",
+    "es": "%1$s va más adelante en este capítulo."
+  },
+  "tvPlaceBackNamed": {
+    "en": "%1$s is further back in this chapter.",
+    "es": "%1$s va más atrás en este capítulo."
+  },
+  "tvPlaceOn": {
+    "en": "Another device is further on in this chapter.",
+    "es": "Otro dispositivo va más adelante en este capítulo."
+  },
+  "tvPlaceBack": {
+    "en": "Another device is further back in this chapter.",
+    "es": "Otro dispositivo va más atrás en este capítulo."
+  },
+  "tvListenEndsAt": {
+    "en": "Ends at %1$s",
+    "es": "Termina a las %1$s"
+  },
+  "tvListenPaused": {
+    "en": "Paused",
+    "es": "En pausa"
+  },
   "couchSources": {
     "en": "Where this comes from",
     "es": "De dónde sale"
@@ -7686,5 +7874,29 @@
   "couchNoChats": {
     "en": "No chats yet. Ask about a book on your phone, and the chat shows up here.",
     "es": "Aún no hay chats. Pregunta por un libro en tu teléfono y el chat aparecerá aquí."
+  },
+  "couchAboutAnHour": {
+    "en": "About 1 hour",
+    "es": "Alrededor de 1 hora"
+  },
+  "couchAboutHours": {
+    "en": "About %1$s hours",
+    "es": "Unas %1$s horas"
+  },
+  "couchAboutMinutes": {
+    "en": "About %1$s minutes",
+    "es": "Unos %1$s minutos"
+  },
+  "couchBookOf": {
+    "en": "%1$s, book %2$s",
+    "es": "%1$s, libro %2$s"
+  },
+  "couchBookOfSeries": {
+    "en": "%1$s series, book %2$s",
+    "es": "Serie %1$s, libro %2$s"
+  },
+  "couchBackForMenu": {
+    "en": "Press Back for Menu",
+    "es": "Pulsa Atrás para el menú"
   }
 }

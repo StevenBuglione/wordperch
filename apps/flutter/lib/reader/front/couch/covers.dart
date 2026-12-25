@@ -6,15 +6,16 @@ import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/lane.dart';
 import '../../../ui/couch/standing.dart';
+import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../shelves.dart';
 import '../parts.dart';
 import '../reading_length.dart';
-import '../seated_cover.dart';
 import 'hold_hint.dart';
 import 'hold_menu.dart';
-import 'lit.dart';
 import 'look.dart';
+import 'poster.dart';
+import 'tales.dart';
 
 class CoverCell extends StatelessWidget {
   const CoverCell({
@@ -86,7 +87,7 @@ class CoverCell extends StatelessWidget {
             tracking: -.3,
             height: 1.22,
             color: over == null || up ? Tones.of(context).ink : quiet(context),
-            lines: up ? 4 : 2,
+            lines: 2,
           ),
           if (note case final line?)
             text(line, CouchSize.note, color: quiet(context), lines: 1),
@@ -126,8 +127,6 @@ class BookLane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = CouchSize.cover;
-    final timed = says == CoverWords.time;
-    final placed = says == CoverWords.place;
     return CouchBand(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -139,12 +138,7 @@ class BookLane extends StatelessWidget {
             start: start,
             count: books.length + (all == null ? 0 : 1),
             width: cover.width,
-            height: CoverCell.extent(
-              context,
-              cover.height,
-              over: timed,
-              shares: placed,
-            ),
+            height: cover.height,
             name: (i) => i == books.length
                 ? '$title, ${all!.name}'
                 : bookName(context, books[i], says),
@@ -175,31 +169,29 @@ Widget bookCell(
   CoverWords says,
   Size cover,
 ) => HoldHint(
-  child: LightsPage(
+  child: Poster(
     session,
     CoverRef.of(book),
-    _coverCell(context, session, book, says, cover),
+    cover.width,
+    says: posterLine(context, session, book, says),
   ),
 );
 
-Widget _coverCell(
+String? posterLine(
   BuildContext context,
   LibrarySession session,
   CatalogBook book,
   CoverWords says,
-  Size cover,
-) => CoverCell(
-  cover: SeatedCover(session, CoverRef.of(book), cover.height, seat: cover),
-  height: cover.height,
-  title: book.title,
-  over: says == CoverWords.time ? readingLength(context, book) : null,
-  note: switch (says) {
-    CoverWords.author => book.author,
-    CoverWords.place => placeStanding(context, book),
-    CoverWords.time => null,
-  },
-  share: says == CoverWords.place ? book.share : null,
-);
+) => switch (says) {
+  CoverWords.place => placeStanding(context, book) ?? book.author,
+  CoverWords.time => readingLength(context, book) ?? book.author,
+  CoverWords.author when book.percent > 0 && !book.estimate => placeStanding(
+    context,
+    book,
+  ),
+  CoverWords.author =>
+    BookTales.of(session).now(book).aloud(context.words) ?? book.author,
+};
 
 class AllCell extends StatelessWidget {
   const AllCell(this.name, {this.size = CouchSize.cover, super.key});
@@ -209,29 +201,18 @@ class AllCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
     alignment: AlignmentDirectional.topStart,
-    child: Lifted(
-      radius: 14,
-      child: LitInk(
-        Standing.of(context),
-        child: Builder(
-          builder: (context) => Container(
-            width: size.width,
-            height: size.height,
-            alignment: Alignment.center,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Standing.of(context)
-                  ? Tones.of(context).canvas
-                  : Tones.of(context).ink.withValues(alpha: .1),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: text(
-              name,
-              CouchSize.body,
-              weight: FontWeight.w600,
-              align: TextAlign.center,
-              lines: 4,
-            ),
+    child: SizedBox.fromSize(
+      size: size,
+      child: CouchCard(
+        radius: 20,
+        padding: const EdgeInsets.all(20),
+        child: Center(
+          child: text(
+            name,
+            CouchSize.body,
+            weight: FontWeight.w600,
+            align: TextAlign.center,
+            lines: 4,
           ),
         ),
       ),

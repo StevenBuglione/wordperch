@@ -145,7 +145,7 @@
     <string name="setup_pair_title">Escanea para iniciar sesión</string>
     <string name="setup_pair_camera">Usa la cámara de tu teléfono.</string>
     <string name="setup_pair_step_point">Apunta la cámara al código</string>
-    <string name="setup_pair_step_approve">Toca Aprobar. Esta TV abrirá tu estante</string>
+    <string name="setup_pair_step_approve">Permite esta TV allí. Abrirá tu biblioteca sola</string>
     <string name="setup_pair_qr">Código para escanear con la cámara de tu teléfono</string>
     <string name="setup_pair_enter_at">O escribe este código en %1$s</string>
     <string name="setup_pair_waiting">Esperando a tu teléfono. El código se renueva cada pocos minutos.</string>

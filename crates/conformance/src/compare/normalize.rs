@@ -107,6 +107,9 @@ fn is_token(text: &str) -> bool {
 
 pub(super) fn chosen_by_id<'a>(target: &str, body: &'a Value) -> std::borrow::Cow<'a, Value> {
     let path = target.split('?').next().unwrap_or(target);
+    if path.ends_with("/devices/now") || path.ends_with("/display/commands") {
+        return std::borrow::Cow::Owned(without_the_start(body));
+    }
     let listed = path.ends_with("/authors");
     if !listed && !path.ends_with("/search") {
         return std::borrow::Cow::Borrowed(body);
@@ -123,6 +126,19 @@ pub(super) fn chosen_by_id<'a>(target: &str, body: &'a Value) -> std::borrow::Co
         }
     }
     std::borrow::Cow::Owned(body)
+}
+
+fn without_the_start(body: &Value) -> Value {
+    let mut body = body.clone();
+    if let Some(server) = body.get_mut("server").filter(|s| s.is_string()) {
+        *server = Value::String("<this start>".into());
+    }
+    if let Some(version) = body.get_mut("version")
+        && let Some((_, counted)) = version.as_str().and_then(|v| v.split_once('-'))
+    {
+        *version = Value::String(format!("<this start>-{counted}"));
+    }
+    body
 }
 
 fn any_cover(line: &mut Value) {

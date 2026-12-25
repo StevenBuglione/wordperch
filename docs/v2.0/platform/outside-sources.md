@@ -39,7 +39,7 @@ The server keeps what the admin agreed to: the hosts and the fields. An update t
 
 ## What is sent
 
-Author names, titles and identifiers. Nothing about a reader is sent. A source can still tell two things from the requests themselves: when an author is asked about, which is soon after a reader opens the page, and in which languages. A book that any reader keeps private from AI is left out, and an author known only from such books is never looked up. `WORDPERCH_OUTSIDE_SOURCES=off` stops every lookup, whatever plugins are on. Every test server and the sample server use it.
+Author names, titles and identifiers. Nothing about a reader is sent. Books someone added for themselves only are asked about like all others, without saying whose they are. An admin reads that on About your authors and on the source's page under Plugins. A source can still tell two things from the requests themselves: when an author is asked about, which is soon after a reader opens the page, and in which languages. A book that any reader keeps private from AI is left out, and an author known only from such books is never looked up. `WORDPERCH_OUTSIDE_SOURCES=off` stops every lookup, whatever plugins are on. Every test server and the sample server use it.
 
 ## Which person is meant
 
@@ -113,6 +113,7 @@ A backup holds the records, the order and an admin's choices. Portraits from a s
 - `crates/http/src/api/people/tests/agreed.rs`: a plugin that came installed and approved, or was updated by a command, asks nothing until an admin turns it on.
 - `crates/sources/src/tests.rs`: matching, licences, pacing, order and repeats.
 - `crates/http/src/api/people/tests/outside.rs`: an author's page filled from two sources, private books, an admin's choice, and a source that is down.
+- `crates/http/src/api/adding/tests/looking.rs`: added books looked up, and no request for one that a reader keeps private from AI.
 - `plugins/open-library` and `plugins/wikipedia`: tests on hand-written replies in the shape of the public APIs.
 
 No test uses the network. Neither plugin has been run against the real services yet.

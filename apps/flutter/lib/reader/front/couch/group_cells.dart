@@ -14,7 +14,6 @@ import '../parts.dart';
 import '../portrait.dart';
 import '../seated_cover.dart';
 import 'covers.dart';
-import 'lit.dart';
 import 'look.dart';
 
 abstract final class PileSize {
@@ -45,8 +44,7 @@ class PileCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cell = _cell(context, Standing.of(context));
-    return books.isEmpty ? cell : LightsPage(session, books.first, cell);
+    return _cell(context, Standing.of(context));
   }
 
   Widget _cell(BuildContext context, bool up) {
@@ -150,6 +148,7 @@ class PileLane extends StatelessWidget {
     this.piles, {
     this.why,
     this.all,
+    this.first = false,
     super.key,
   });
   final LibrarySession session;
@@ -157,6 +156,7 @@ class PileLane extends StatelessWidget {
   final String? why;
   final List<Pile> piles;
   final ({String name, VoidCallback run})? all;
+  final bool first;
 
   @override
   Widget build(BuildContext context) => CouchBand(
@@ -165,6 +165,7 @@ class PileLane extends StatelessWidget {
       children: [
         CouchHeading(title, why: why),
         CouchShelf(
+          first: first,
           memory: ('piles', title),
           count: piles.length + (all == null ? 0 : 1),
           width: PileSize.wide,
@@ -210,10 +211,7 @@ class AuthorCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cell = _cell(context, Standing.of(context));
-    return author.covers.isEmpty
-        ? cell
-        : LightsPage(session, author.covers.first, cell);
+    return _cell(context, Standing.of(context));
   }
 
   Widget _cell(BuildContext context, bool up) {
@@ -331,6 +329,7 @@ class AuthorLane extends StatelessWidget {
     this.authors,
     this.open, {
     this.all,
+    this.first = false,
     super.key,
   });
   final LibrarySession session;
@@ -338,6 +337,7 @@ class AuthorLane extends StatelessWidget {
   final List<CollectionRef> authors;
   final ValueChanged<CollectionRef> open;
   final ({String name, VoidCallback run})? all;
+  final bool first;
 
   @override
   Widget build(BuildContext context) => CouchBand(
@@ -346,6 +346,7 @@ class AuthorLane extends StatelessWidget {
       children: [
         CouchHeading(title),
         CouchShelf(
+          first: first,
           memory: ('authors', title),
           count: authors.length + (all == null ? 0 : 1),
           width: AuthorSize.wide,

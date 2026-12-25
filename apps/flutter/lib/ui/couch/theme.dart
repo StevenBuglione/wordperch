@@ -26,7 +26,22 @@ ThemeData couchTheme(ThemeData theme) {
         : null,
     shape: const WidgetStatePropertyAll(StadiumBorder()),
   );
+  final card = theme.colorScheme.surfaceContainerHigh;
   return theme.copyWith(
+    dialogTheme: theme.dialogTheme.copyWith(
+      constraints: const BoxConstraints(minWidth: 720, maxWidth: 1040),
+      titleTextStyle: type(40, weight: FontWeight.w700, color: rest),
+      contentTextStyle: type(29, color: rest.withValues(alpha: .8)),
+      actionsPadding: const EdgeInsets.fromLTRB(40, 12, 40, 40),
+    ),
+    snackBarTheme: theme.snackBarTheme.copyWith(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: card,
+      contentTextStyle: type(27, weight: FontWeight.w500, color: rest),
+      insetPadding: const EdgeInsets.fromLTRB(96, 0, 96, 62),
+      shape: const StadiumBorder(),
+      elevation: 0,
+    ),
     focusColor: rest.withValues(alpha: .22),
     textButtonTheme: TextButtonThemeData(style: style(null)),
     filledButtonTheme: FilledButtonThemeData(style: style(quiet)),

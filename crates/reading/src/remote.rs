@@ -1,5 +1,7 @@
+mod asked;
 mod service;
 
+pub use asked::{field_of, opens, skill};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::numeric::Wrap;
 use wordperch_core::utf16;
@@ -116,9 +118,7 @@ pub fn now(db: &Connection, principal: &str, device: &str, now: i64) -> Result<N
     })
 }
 
-const COMMAND_SECONDS: i64 = 30;
 const MODES: [&str; 4] = ["home", "pages", "focus", "listen"];
-const ACTIONS: [&str; 4] = ["pause", "play", "next", "previous"];
 
 pub fn book_of(db: &Connection, device: &str) -> Result<Option<String>> {
     Ok(db
@@ -164,7 +164,7 @@ fn valid(report: &Report) -> bool {
         && !long(&report.edition_id)
 }
 
-pub fn report(db: &Connection, device: &str, principal: &str, report: &Report, now: i64) -> Result<Vec<Request>> {
+pub fn told(db: &Connection, device: &str, principal: &str, report: &Report, now: i64) -> Result<()> {
     if !valid(report) {
         return Err(Error::Failure("invalid_display_request"));
     }
@@ -201,21 +201,12 @@ pub fn report(db: &Connection, device: &str, principal: &str, report: &Report, n
             now
         ],
     )?;
-    db.execute(
-        "DELETE FROM display_remote_command WHERE device_id=? AND (taken_at IS NOT NULL OR created_at<?)",
-        params![device, now - COMMAND_SECONDS],
-    )?;
-    let waiting: Vec<Request> = db
-        .prepare_cached(
-            "SELECT id, action FROM display_remote_command WHERE device_id=? AND principal_id=? ORDER BY created_at, rowid",
-        )?
-        .query_map(params![device, principal], |r| {
-            Ok(Request {
-                id: r.get(0)?,
-                action: r.get(1)?,
-            })
-        })?
-        .collect::<rusqlite::Result<_>>()?;
+    Ok(())
+}
+
+pub fn report(db: &Connection, device: &str, principal: &str, report: &Report, now: i64) -> Result<Vec<Request>> {
+    told(db, device, principal, report, now)?;
+    let waiting = asked::hold(db, device, principal, None, now)?;
     if !waiting.is_empty() {
         db.execute(
             "UPDATE display_remote_command SET taken_at=? WHERE device_id=? AND taken_at IS NULL",
@@ -225,17 +216,26 @@ pub fn report(db: &Connection, device: &str, principal: &str, report: &Report, n
     Ok(waiting)
 }
 
-pub fn opens(action: &str) -> Option<&str> {
-    action.strip_prefix("open:").filter(|book| is_uuid(book))
+pub fn hold(db: &Connection, device: &str, principal: &str, after: Option<&str>, now: i64) -> Result<Vec<Request>> {
+    asked::hold(db, device, principal, after, now)
+}
+
+pub fn waiting(db: &Connection, device: &str, principal: &str, now: i64) -> Result<Vec<Request>> {
+    asked::waiting(db, device, principal, now)
+}
+
+pub fn left(db: &Connection, device: &str) -> Result<()> {
+    asked::left(db, device)
 }
 
 pub fn command(db: &Connection, principal: &str, device: &str, action: &str, id: &str, now: i64) -> Result<()> {
     let open = opens(action);
-    if !ACTIONS.contains(&action) && open.is_none() {
+    if !asked::plain(action) && open.is_none() && skill(action).is_none() {
         return Err(Error::Failure("invalid_display_request"));
     }
     device_name(db, principal, device, now)?;
-    let reading = if open.is_some() { "" } else { " AND mode<>'home'" };
+    let anywhere = open.is_some() || field_of(action).is_some();
+    let reading = if anywhere { "" } else { " AND mode<>'home'" };
     let reported: Option<i64> = db
         .query_row_cached(
             &format!("SELECT updated_at FROM display_now WHERE device_id=? AND principal_id=?{reading}"),
@@ -245,12 +245,13 @@ pub fn command(db: &Connection, principal: &str, device: &str, action: &str, id:
         .optional()?
         .map(|at| at.unwrap_or(0));
     if reported.is_none_or(|at| now - at > LIVE_SECONDS) {
-        return Err(Error::Failure(if open.is_some() {
+        return Err(Error::Failure(if anywhere {
             "display_not_on"
         } else {
             "display_not_reading"
         }));
     }
+    asked::retyped(db, device, action)?;
     db.execute(
         "INSERT INTO display_remote_command(id, device_id, principal_id, action, created_at) VALUES(?,?,?,?,?)",
         params![id, device, principal, action, now],
@@ -300,6 +301,27 @@ fn utf16_text(units: &[u16]) -> String {
         .collect()
 }
 
+fn sentence_from(text: &[u16], at: usize) -> usize {
+    const FURTHEST: usize = 240;
+    let ends = |unit: &u16| char::from_u32(u32::from(*unit)).is_some_and(|c| ".!?…".contains(c));
+    let closes = |unit: &u16| char::from_u32(u32::from(*unit)).is_some_and(|c| "”’\"')".contains(c));
+    let low = at.saturating_sub(FURTHEST);
+    let mut begun = at;
+    while begun > low {
+        let before = text.get(..begun).unwrap_or_default();
+        if before.last() == Some(&u16::from(b'\n')) {
+            return begun;
+        }
+        let spaces = before.iter().rev().take_while(|&&unit| whitespace(unit)).count();
+        let said = before.get(..before.len() - spaces).unwrap_or_default();
+        if spaces > 0 && said.iter().rev().find(|unit| !closes(unit)).is_some_and(ends) {
+            return begun;
+        }
+        begun -= 1;
+    }
+    at
+}
+
 fn passage_in(text: &[u16], offset: i32) -> Option<(String, i32, i32)> {
     let length = text.len();
     let mut start = usize::try_from(offset.clamp(0, length.wrap())).unwrap_or(0);
@@ -309,6 +331,7 @@ fn passage_in(text: &[u16], offset: i32) -> Option<(String, i32, i32)> {
     if start >= length {
         return None;
     }
+    start = sentence_from(text, start);
     let mut end = length.min(start + 400);
     if end < length
         && let Some(space) = text
@@ -371,6 +394,21 @@ mod tests {
     }
 
     #[test]
+    fn a_passage_starts_with_its_sentence() {
+        let text = "“Why?” The lamps came on. The water held each light, let it all go.\n\nThey walked on";
+        let from = |offset| passage_in(&units(text), offset).unwrap();
+        assert_eq!(
+            from(36),
+            ("The water held each light, let it all go.".to_owned(), 26, 67)
+        );
+        assert_eq!(from(26).1, 26);
+        assert_eq!(from(12).1, 7);
+        assert!(from(70).0.starts_with("They walked"));
+        let endless = "word ".repeat(120);
+        assert_eq!(passage_in(&units(&endless), 500).unwrap().1, 500, "no sentence is near");
+    }
+
+    #[test]
     fn a_surrogate_pair_is_never_cut() {
         let text = format!("{}😀{}", "a".repeat(399), "b".repeat(10));
         let (shown, _, end) = passage_in(&units(&text), 0).unwrap();
@@ -424,12 +462,6 @@ mod tests {
             href: Some("h".repeat(1025)),
             ..reading.clone()
         }));
-        assert_eq!(
-            opens("open:0a1b2c3d-0000-4000-8000-00000000000f"),
-            Some("0a1b2c3d-0000-4000-8000-00000000000f")
-        );
-        assert_eq!(opens("open:nope"), None);
-        assert_eq!(opens("pause"), None);
     }
 
     #[test]

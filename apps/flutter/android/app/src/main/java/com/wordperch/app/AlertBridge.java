@@ -39,7 +39,8 @@ final class AlertBridge {
     }
 
     private void handle(MethodCall call, MethodChannel.Result reply) {
-        if (isTv(context)) { reply.success(null); return; }
+        boolean tv = isTv(context);
+        if (tv && !call.method.equals("device")) { reply.success(null); return; }
         try {
             switch (call.method) {
                 case "device":
@@ -47,7 +48,7 @@ final class AlertBridge {
                     String name = Settings.Global.getString(context.getContentResolver(), "device_name");
                     if (name == null || name.trim().isEmpty()) name = Build.MANUFACTURER + " " + Build.MODEL;
                     info.put("name", name.substring(0, Math.min(name.length(), 64)));
-                    info.put("form", context.getResources().getConfiguration().smallestScreenWidthDp >= 600
+                    info.put("form", tv ? "tv" : context.getResources().getConfiguration().smallestScreenWidthDp >= 600
                             ? "tablet" : "phone");
                     reply.success(info);
                     return;

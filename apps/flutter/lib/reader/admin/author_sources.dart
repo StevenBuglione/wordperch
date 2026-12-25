@@ -108,7 +108,7 @@ class _Sources extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SettingsGroup(footer: w.authorSourcesNote, [
+        SettingsGroup(footer: '${w.authorSourcesNote} ${w.addingPrivateSent}', [
           SettingsSwitch(
             w.authorSourcesSwitch,
             live.changing || !possible ? null : _choose,

@@ -20,7 +20,23 @@ class TurnStage extends ChangeNotifier {
   FocusTurn? _turn;
   TurnActs? _acts;
   TurnActs? get acts => _acts;
-  VoidCallback? go;
+  VoidCallback? go, hold;
+  TurnChoice? _pointed;
+  TurnChoice? get pointed => _pointed;
+  bool get waiting => _waiting;
+
+  List<TurnChoice> get choices => [
+    TurnChoice.proceed,
+    if (_turn?.canLookBack ?? false) TurnChoice.review,
+    TurnChoice.close,
+  ];
+
+  void point(TurnChoice? choice) {
+    if (_pointed == choice) return;
+    _pointed = choice;
+    notifyListeners();
+  }
+
   bool _dark = false, _waiting = false;
   bool get active => _turn != null;
   bool get moving => active && (_dark || !_waiting);
@@ -30,6 +46,7 @@ class TurnStage extends ChangeNotifier {
     _turn = turn;
     _acts = acts;
     _dark = false;
+    _pointed = TurnChoice.proceed;
     _waiting = turn.waits || turn.ending;
     notifyListeners();
   }

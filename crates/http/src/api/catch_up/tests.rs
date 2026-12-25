@@ -13,6 +13,8 @@ use super::super::browse::tests::linked::Linked;
 use super::{route, serve};
 use crate::{Ports, Tested};
 
+mod tv;
+
 const TITLE: &str = "The Lantern";
 const RANG: &str = "Jory Vale rang the ferry bell 9 times";
 const WALKED: &str = "Mara walked past the stones";
@@ -65,17 +67,26 @@ fn made() -> Made {
 
 impl World {
     async fn caught_up(&self, reader: &str, body: Option<Value>) -> (u16, Vec<Value>) {
+        let cookie = format!("wordperch-reader={}", cookie_of(reader));
+        self.caught_up_as("", &cookie, body).await
+    }
+
+    async fn caught_up_as(&self, prefix: &str, cookie: &str, body: Option<Value>) -> (u16, Vec<Value>) {
+        self.called(&format!("{prefix}books/{BOOK}/catch-up"), cookie, body)
+            .await
+    }
+
+    async fn called(&self, local: &str, cookie: &str, body: Option<Value>) -> (u16, Vec<Value>) {
         let method = if body.is_some() { Method::POST } else { Method::GET };
-        let local = format!("books/{BOOK}/catch-up");
         let request = Request::builder()
             .method(method.clone())
             .uri(format!("/api/v2/{local}"))
-            .header(header::COOKIE, format!("wordperch-reader={}", cookie_of(reader)))
+            .header(header::COOKIE, cookie)
             .header(header::ORIGIN, ORIGIN)
             .header(header::CONTENT_TYPE, "application/json")
             .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
             .unwrap();
-        let reply = Box::pin(serve(&self.api, request, route(&method, &local).unwrap()))
+        let reply = Box::pin(serve(&self.api, request, route(&method, local).unwrap()))
             .await
             .unwrap();
         let status = reply.status().as_u16();
@@ -318,6 +329,40 @@ async fn another_reader_sees_only_their_own_catch_up() {
     assert_eq!(lines[0]["told"], Value::Null);
     let (status, _) = world.caught_up(ANN, Some(json!({"operationId": "again"}))).await;
     assert_eq!(status, 422);
+}
+
+#[tokio::test]
+async fn a_tv_catches_up_only_its_own_reader_and_only_with_its_own_sign_in() {
+    let world = returned();
+    assert!(world.keeps());
+    let tv = |reader: &str| {
+        let cookie = if reader == ANN { "C" } else { "D" }.repeat(43);
+        let verifier = wordperch_crypto::tokens::verifier(&cookie);
+        world
+            .db
+            .execute(
+                "INSERT INTO display_device(id,principal_id,name,verifier,expires_at) VALUES(?,?,'Den',?,9999999999)",
+                params![format!("tv-{reader}"), reader, verifier.as_slice()],
+            )
+            .unwrap();
+        format!("wordperch-display={cookie}")
+    };
+    let (den, other) = (tv(ANN), tv(BOB));
+    let (status, lines) = world.caught_up_as("display/", &den, None).await;
+    assert_eq!((status, lines[0]["state"].as_str()), (200, Some("ready")));
+    let (_, lines) = world.caught_up_as("display/", &other, None).await;
+    assert_eq!(lines[0]["told"], Value::Null, "another reader's TV");
+    let phone = format!("wordperch-reader={}", cookie_of(ANN));
+    let asked = Some(json!({"operationId": wordperch_store::uuid().unwrap()}));
+    for (prefix, cookie) in [("display/", &phone), ("", &den)] {
+        assert_eq!(world.caught_up_as(prefix, cookie, None).await.0, 401, "{prefix}");
+        assert_eq!(
+            world.caught_up_as(prefix, cookie, asked.clone()).await.0,
+            401,
+            "{prefix}"
+        );
+    }
+    assert_eq!(world.requests(), 0);
 }
 
 #[tokio::test]

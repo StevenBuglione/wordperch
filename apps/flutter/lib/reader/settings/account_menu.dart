@@ -108,7 +108,7 @@ class _Choices extends State<_AccountChoices> {
                   phone: PhoneText.body,
                 ),
               ),
-              if (value != AccountAction.settings || quick)
+              if (tv || value != AccountAction.settings || quick)
                 WpGlyph(Icons.chevron_right, size: tv ? 24 : 16, color: muted),
             ],
           ),
@@ -125,7 +125,7 @@ class _Choices extends State<_AccountChoices> {
               indent: 36,
               color: Tones.of(context).ink.withValues(alpha: .13),
             ),
-          if (value == AccountAction.settings && !quick)
+          if (value == AccountAction.settings && !quick && !tv)
             Row(
               children: [
                 Expanded(child: item),
