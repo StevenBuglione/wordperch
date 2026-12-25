@@ -170,7 +170,7 @@ class _CouchMusicState extends State<CouchMusic> {
     if (music.player?.volume case final level?)
       TvLine(
         words.couchMusicVolume,
-        icon: Icons.volume_up_rounded,
+        icon: Icons.volume_up_outlined,
         value: '${(level * 100).round()}%',
         less: () => _louder(level - .1),
         more: () => _louder(level + .1),
