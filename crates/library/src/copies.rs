@@ -8,7 +8,7 @@ use wordperch_store::Result;
 const COLUMNS: &str = "id, work_id, upstream_series, upstream_chapter, connection_id";
 
 fn one(db: &Connection, sql: &str, args: &[&str]) -> rusqlite::Result<Option<Copy>> {
-    db.query_row(sql, rusqlite::params_from_iter(args), |r| {
+    db.query_row_cached(sql, rusqlite::params_from_iter(args), |r| {
         Ok(Copy {
             id: r.get(0)?,
             work: r.get(1)?,
@@ -21,7 +21,7 @@ fn one(db: &Connection, sql: &str, args: &[&str]) -> rusqlite::Result<Option<Cop
 }
 
 pub fn candidates(db: &Connection, work: &str, principal: &str, edition: Option<&str>) -> rusqlite::Result<Vec<Copy>> {
-    db.prepare("SELECT c.id,c.work_id,c.upstream_series,c.upstream_chapter,c.connection_id
+    db.prepare_cached("SELECT c.id,c.work_id,c.upstream_series,c.upstream_chapter,c.connection_id
         FROM library_copy c LEFT JOIN catalog_book b ON b.copy_id=c.id
         LEFT JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
         LEFT JOIN library_member m ON m.connection_id=CASE WHEN c.connection_id='native-folders' THEN s.library_id ELSE c.connection_id END
