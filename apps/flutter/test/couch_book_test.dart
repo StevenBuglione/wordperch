@@ -1,0 +1,147 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:wordperch_playground/data/access.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/data/discovery.dart';
+import 'package:wordperch_playground/reader/front/couch/book.dart';
+import 'package:wordperch_playground/reader/front/couch/chapters.dart';
+import 'package:wordperch_playground/reader/library_session.dart';
+
+import 'support/couch.dart';
+
+Json _chapter(int number, {String? title}) => {
+  'href': 'c$number',
+  'index': number,
+  'length': 1000,
+  'chapter': number,
+  'words': 2500,
+  'minutes': 10,
+  'title': title ?? 'Chapter $number',
+};
+
+Json _book({List<Json> contents = const [], int percent = 40}) => {
+  'canRead': true,
+  'book': {
+    'id': 'b',
+    'title': 'The Long Shore',
+    'author': 'A. Writer',
+    'chapter': 7,
+    'chapters': 12,
+    'percent': percent,
+    'words': 30000,
+    'chapterWordsLeft': 1250,
+  },
+  'about': {'summary': 'A shore, and who lives on it.', 'year': 1999},
+  'sections': [
+    for (var i = 1; i <= 12; i++)
+      _chapter(i, title: i == 8 ? 'The Tide' : null),
+  ],
+  'contents': contents,
+};
+
+void main() {
+  Future<(Couch, List<String>)> open(WidgetTester tester, Json json) async {
+    final did = <String>[];
+    final session = LibrarySession(
+      Access(
+        Api(
+          Uri.parse('http://localhost'),
+          client: MockClient((_) async => http.Response('{}', 404)),
+        ),
+        browser: false,
+      ),
+      ReaderIdentity.fromJson({'id': 'r', 'name': 'Reader', 'role': 'reader'}),
+    );
+    final details = Details.fromJson(json);
+    final couch = await Couch.page(
+      tester,
+      CouchBook(
+        session,
+        details.book,
+        Future.value(details),
+        read: (_) => did.add('read'),
+        listen: (_) => did.add('listen'),
+        section: did.add,
+        more: (_) => did.add('more'),
+        open: (_) {},
+        retry: () {},
+      ),
+    );
+    return (couch, did);
+  }
+
+  Finder card(String words) => find.descendant(
+    of: find.byType(ChapterCard),
+    matching: find.text(words),
+  );
+
+  testWidgets('the book page starts on Listen, then the chapter being read', (
+    tester,
+  ) async {
+    final (couch, did) = await open(tester, _book());
+    expect(couch.focused, startsWith('Listen'));
+    await couch.press(Remote.select);
+    expect(did, ['listen']);
+    await couch.press(Remote.arrowDown);
+    await couch.settle();
+    expect(couch.focused, 'Chapter 7');
+    expect(couch.place.left, inInclusiveRange(40, 90));
+    expect(couch.place.top, inInclusiveRange(260, 310));
+    expect(card('READING NOW'), findsOneWidget);
+    expect(card('NEXT'), findsOneWidget);
+    expect(card('The Tide'), findsOneWidget);
+    expect(card('5m'), findsOneWidget);
+    await couch.press(Remote.arrowRight);
+    await couch.press(Remote.select);
+    expect(did.last, 'c8');
+    await couch.press(Remote.arrowUp);
+    expect(couch.lit, hasLength(1));
+    expect(couch.focused, isNot(startsWith('Chapter')));
+  });
+
+  testWidgets('a book with parts has a tab for each', (tester) async {
+    Json line(String title, int depth, int at) => {
+      'title': title,
+      'depth': depth,
+      'href': 'c$at',
+      'offset': 0,
+    };
+    final (couch, did) = await open(
+      tester,
+      _book(
+        contents: [
+          line('Part One', 0, 1),
+          for (var i = 1; i < 6; i++) line('$i', 1, i),
+          line('Part Two', 0, 6),
+          for (var i = 6; i < 13; i++) line('$i', 1, i),
+        ],
+      ),
+    );
+    await couch.press(Remote.arrowDown);
+    await couch.settle();
+    expect(couch.focused, 'Part One');
+    await couch.press(Remote.arrowDown);
+    await couch.settle();
+    expect(couch.focused, 'Chapter 7');
+    await couch.press(Remote.arrowUp);
+    await couch.along(Remote.arrowLeft, 'Part One', most: 2);
+    await couch.press(Remote.select);
+    await couch.press(Remote.arrowDown);
+    await couch.settle();
+    expect(couch.focused, 'Chapter 1');
+    await couch.press(Remote.select);
+    expect(did, ['c1']);
+  });
+
+  testWidgets('a book nobody began marks no chapter', (tester) async {
+    final (couch, _) = await open(tester, _book(percent: 0));
+    await couch.press(Remote.arrowDown);
+    await couch.settle();
+    expect(couch.focused, 'Chapter 1');
+    expect(card('READING NOW'), findsNothing);
+    expect(card('READ'), findsNothing);
+    expect(card('10m'), findsWidgets);
+  });
+}

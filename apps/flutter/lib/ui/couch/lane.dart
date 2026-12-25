@@ -208,6 +208,7 @@ class CouchShelf extends StatefulWidget {
     this.space = 40,
     this.edge = 80,
     this.first = false,
+    this.leads = false,
     this.start = 0,
     super.key,
   });
@@ -218,7 +219,7 @@ class CouchShelf extends StatefulWidget {
   final CouchCell cell;
   final ValueChanged<int> open;
   final CouchHold? hold;
-  final bool first;
+  final bool first, leads;
 
   @override
   State<CouchShelf> createState() => _CouchShelfState();
@@ -252,7 +253,9 @@ class _CouchShelfState extends LaneState<CouchShelf> {
     if (!known) at = widget.start.clamp(0, math.max(0, count - 1));
     final room = MediaQuery.sizeOf(context).width - widget.edge;
     _scroll = ScrollController(
-      initialScrollOffset: math.max(0, (at + 1) * _pitch - room),
+      initialScrollOffset: widget.leads
+          ? at * _pitch
+          : math.max(0, (at + 1) * _pitch - room),
     );
   }
 
