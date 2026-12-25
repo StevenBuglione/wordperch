@@ -241,35 +241,48 @@
         mkdir -p "$out"
         ln -s ${pluginKitHalf pkgs "alone" pluginKitAlone}/* ${pluginKitHalf pkgs "member" pluginKitMember}/* "$out/"
       '';
-      # An outside author's plugins.
+      pluginSdk = pkgs: pkgs.stdenv.mkDerivation {
+        name = "wordperch-plugin-sdk";
+        src = pkgs.lib.fileset.toSource {
+          root = ./.;
+          fileset = pkgs.lib.fileset.unions [
+            (pluginSources pkgs.lib) ./tools/plugin-kit/export-sdk ./tools/plugin-kit/revision
+            ./tools/plugin-kit/plugin.schema.json ./tools/plugin-kit/view.schema.json
+            ./LICENSE ./flake.lock ./crates/plugins/src/manifest.rs
+          ];
+        };
+        cargoRoot = "plugins";
+        cargoDeps = pkgs.rustPlatform.importCargoLock { lockFile = ./plugins/Cargo.lock; };
+        nativeBuildInputs = [ pkgs.rustPlatform.cargoSetupHook pkgs.rustc pkgs.cargo pkgs.lld ];
+        buildPhase = "bash tools/plugin-kit/export-sdk";
+        dontInstall = true;
+        dontFixup = true;
+      };
       pluginKitAlone = pkgs: ''
-        repository=$PWD
         outside=$NIX_BUILD_TOP/outside
-        mkdir -p "$outside/sdk"
-        (cd plugins && cargo package --offline --registry crates-io --no-verify --exclude-lockfile --allow-dirty \
-          --target-dir "$outside/packaged" --package wordperch-plugin --package wordperch-plugin-library --package wordperch-harness --package wordperch-plugin-cli)
-        for crate in "$outside"/packaged/package/*.crate; do tar -xzf "$crate" -C "$outside/sdk"; done
-        # The vendored crates stand in for crates.io there too.
-        config=$(find "$repository" "$NIX_BUILD_TOP" -maxdepth 3 -path '*/.cargo/config.toml' | head -n 1)
-        mkdir -p "$outside/.cargo" && cp "$config" "$outside/.cargo/config.toml"
-        ln -s "$NIX_BUILD_TOP/cargo-vendor-dir" "$outside/cargo-vendor-dir"
-        mv plugins "$NIX_BUILD_TOP/hidden-plugins" # Out of reach, as it is for an outside author.
+        mkdir -p "$outside"
+        (cd ${pluginSdk pkgs} && sha256sum -c SHA256SUMS && tar -xzf ./*.tar.gz -C "$outside")
+        mv plugins "$NIX_BUILD_TOP/hidden-plugins"
+        cd "$outside"
+        sha256sum -c --quiet SHA256SUMS
         # One target folder for the command and every plugin, so each library compiles once at most.
         export CARGO_TARGET_DIR=$outside/target
         ${useGuestLibraries pkgs} "$CARGO_TARGET_DIR"
-        cd "$outside/sdk"/wordperch-plugin-cli-*
-        cargo build --offline \
-          --config "patch.crates-io.wordperch-plugin.path=\"$(echo "$outside"/sdk/wordperch-plugin-[0-9]*)\""
+        cargo build --offline --locked --manifest-path sdk/cli/Cargo.toml
         command=$outside/wordperch-plugin
         cp "$CARGO_TARGET_DIR/debug/wordperch-plugin" "$command"
         cd "$outside"
         for kind in $kinds; do
           "$command" new "$kind" "alone-$kind" --sdk "$outside/sdk"
           cd "alone-$kind"
+          sed -i 's/"author": ""/"author": "Independent author"/' plugin.json
           "$command" test --offline
           cargo fmt --check
           cargo clippy --offline --all-targets -- -D warnings
-          cp "$CARGO_TARGET_DIR/wordperch/alone-$kind.wasm" "$out/alone/"
+          package="$CARGO_TARGET_DIR/wordperch/alone-$kind.wasm"
+          "$command" check "$package"
+          "$command" catalog Independent catalog.json "example/alone-$kind@sha256:$(printf '%064d' 1)=$package"
+          cp "$package" "$out/alone/"
           cd ..
         done
         cd alone-reading-aloud
@@ -595,6 +608,7 @@
         plugin-fixtures = pluginFixtures nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         reader-letters = readerLetters nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         guest-libraries = guestLibraries nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+        wordperch-plugin-sdk = pluginSdk nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         plugin-kit-templates = pluginKitTemplates nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         # The S3-compatible servers tests/integration/test_storage_servers.py copies backups to and restores them from.
         storage-servers = pkgs.symlinkJoin {
