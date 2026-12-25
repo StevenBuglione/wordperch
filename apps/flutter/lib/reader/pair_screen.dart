@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/pairing.dart';
 import '../data/reader_link.dart';
+import '../data/this_device.dart';
 import '../kit.dart';
 import '../ui/couch/button.dart';
 import '../ui/scan_code.dart';
@@ -23,11 +24,13 @@ class PairScreen extends StatefulWidget {
 }
 
 class _PairScreen extends State<PairScreen> {
+  static const _look = Duration(milliseconds: 1500);
   late final pairing = Pairing(widget.api);
+  late final Future<String?> _name = thisDeviceName();
   Json? offer;
   Timer? timer;
   String? error;
-  bool requesting = false, exchanging = false, renew = false;
+  bool requesting = false, exchanging = false, renew = false, ended = false;
   @override
   void initState() {
     super.initState();
@@ -57,7 +60,7 @@ class _PairScreen extends State<PairScreen> {
     try {
       if (old != null) await discard(old);
       if (!mounted) return;
-      final value = await pairing.request('WordPerch TV');
+      final value = await pairing.request(await _name ?? 'WordPerch TV');
       if (!mounted) {
         await discard(value);
         return;
@@ -72,7 +75,7 @@ class _PairScreen extends State<PairScreen> {
   }
 
   void schedule() {
-    timer = Timer(const Duration(seconds: 3), poll);
+    timer = Timer(_look, poll);
   }
 
   Future<void> poll() async {
@@ -89,7 +92,7 @@ class _PairScreen extends State<PairScreen> {
       }
     } on Object catch (e) {
       if (e is ApiFailure && e.status == 404) {
-        renew = true;
+        renew = ended = true;
       } else if (mounted) {
         setState(() => error = humanError(e));
       }
@@ -119,6 +122,7 @@ class _PairScreen extends State<PairScreen> {
               child: SingleChildScrollView(
                 child: _Instructions(
                   error,
+                  ended: ended,
                   buttons: [
                     CouchButton(
                       words.setupPairNewCode,
@@ -161,7 +165,7 @@ class _PairScreen extends State<PairScreen> {
       ),
       gap(30),
       text(
-        words.setupPairEnterAt(widget.api.server.authority),
+        words.tvPairType,
         27,
         color: Tones.of(context).secondary,
         align: TextAlign.center,
@@ -189,8 +193,9 @@ class _PairScreen extends State<PairScreen> {
 }
 
 class _Instructions extends StatelessWidget {
-  const _Instructions(this.error, {required this.buttons});
+  const _Instructions(this.error, {required this.ended, required this.buttons});
   final String? error;
+  final bool ended;
   final List<Widget> buttons;
 
   @override
@@ -240,7 +245,11 @@ class _Instructions extends StatelessWidget {
         else
           Semantics(
             liveRegion: true,
-            child: text(words.setupPairWaiting, 27, color: tones.secondary),
+            child: text(
+              ended ? words.tvPairNew : words.setupPairWaiting,
+              27,
+              color: tones.secondary,
+            ),
           ),
         gap(34),
         Wrap(spacing: 20, runSpacing: 16, children: buttons),

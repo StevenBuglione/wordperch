@@ -31,6 +31,7 @@ import 'composer/hub.dart';
 import 'composer/open_book.dart';
 import 'composer/switch.dart';
 import 'corners/host.dart';
+import 'couch/music.dart';
 import 'device_style.dart';
 import 'finished_book.dart';
 import 'focus/next.dart';
@@ -448,9 +449,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       }
       if (r.music case final music?) {
         music.minimized(on: false);
-      } else if (displayOf(context).mobile &&
+      } else if ((displayOf(context).mobile || displayOf(context).couch) &&
           !widget.session.offline &&
-          !widget.session.api.isDisplay &&
           r.editions.saved == null &&
           widget.book.loan == null) {
         final w = context.words;
@@ -478,10 +478,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       r.openAnother = (book) => close(next: book);
       bool active() =>
           mounted && !busy && ModalRoute.of(context)?.isCurrent == true;
-      widget.session.tv?.attach(
-        r,
-        () => active() && (!controls || pageMeetsEdges(context)),
-      );
+      widget.session.tv?.attach(r, active);
       widget.session.openPage(
         this,
         () => (book: widget.book.id, href: r.href, offset: r.offset),
@@ -1197,6 +1194,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   Future<void> _tvMore(ReadingSession r) async {
     final speaks = widget.session.api.isDisplay && await _speech;
     final range = r.visiblePage;
+    final music = r.music;
     if (!mounted) return;
     await showTvMore(
       context,
@@ -1222,6 +1220,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         about: widget.about == null
             ? null
             : () => close(destination: widget.about),
+        music: music == null || !music.offered
+            ? null
+            : () => unawaited(openCouchMusic(context, music)),
       ),
     );
     carryOn();
@@ -1496,15 +1497,18 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 c.words.settingsXray,
                 () => ReadingTools(widget.session, widget.book, r).xray(c),
               ),
-            if (r.music case final music? when music.offered && music.on)
+            if (r.music case final music?
+                when music.offered && (music.on || d.couch))
               (
                 c.words.musicTitle,
                 () => unawaited(
-                  showMusicCard(
-                    trigger,
-                    music,
-                    origin: AlignmentDirectional.topEnd,
-                  ),
+                  d.couch
+                      ? openCouchMusic(c, music)
+                      : showMusicCard(
+                          trigger,
+                          music,
+                          origin: AlignmentDirectional.topEnd,
+                        ),
                 ),
               ),
           ],

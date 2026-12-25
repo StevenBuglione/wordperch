@@ -1,11 +1,11 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 use wordperch_core::db::Db;
 use wordperch_library_provider_api::LibrarySection;
 
-use crate::Metadata;
+use crate::{Identifier, Metadata};
 
 pub const FORMATS: [&str; 6] = ["epub", "fb2", "pdf", "cbz", "cbr", "cb7"];
 pub const FILE_LIMIT: u64 = 512 * 1024 * 1024;
@@ -166,7 +166,7 @@ pub enum Source {
     File,
     Library,
     Person(Option<String>),
-    Plugin(String),
+    Plugin { id: String, link: Option<String> },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -187,6 +187,30 @@ pub struct Identified {
 pub struct Details {
     pub identifiers: Vec<Identified>,
     pub fields: Vec<Field>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    pub entry: String,
+    pub audience: Audience,
+    pub reader: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sought {
+    pub metadata: Metadata,
+    pub named_after_file: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct LookedUp {
+    pub source: String,
+    pub version: String,
+    pub reference: String,
+    pub link: Option<String>,
+    pub fields: BTreeMap<String, Value>,
+    pub identifiers: Vec<Identifier>,
+    pub works: Vec<Identifier>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -271,6 +295,9 @@ pub trait Adding<D: Db> {
     fn edit(db: &D::Conn, edit: Edit<'_>) -> Result<(), D::Failure>;
     fn unfitted(db: &D::Conn, entry: &str) -> Result<Option<Metadata>, D::Failure>;
     fn fitted(db: &D::Conn, entry: &str, fields: &[(&str, Value)], now: i64) -> Result<bool, D::Failure>;
+    fn sought(db: &D::Conn, entry: &str) -> Result<Option<Sought>, D::Failure>;
+    fn looked_up(db: &D::Conn, entry: &str, found: &[LookedUp], now: i64) -> Result<bool, D::Failure>;
+    fn listed(db: &D::Conn) -> Result<Vec<Listed>, D::Failure>;
     fn shared(db: &D::Conn, entry: &str) -> Result<Option<Shared>, D::Failure>;
     fn take_down(db: &D::Conn, entry: &str, now: i64) -> Result<(), D::Failure>;
     fn take_back(db: &D::Conn, entry: &str, field: &str, now: i64) -> Result<(), D::Failure>;

@@ -1,4 +1,4 @@
-use super::fitting::{AddedBookFitted, AddedBookQuestion};
+use super::fitting::{AddedBookFitted, AddedBookLookup, AddedBookQuestion};
 use crate::wire::{Registry, Wire};
 use serde::{Deserialize, Serialize};
 
@@ -106,6 +106,12 @@ pub struct AddedBook {
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<AddedBookQuestion>,
+    #[wire(
+        optional,
+        description = "How far looking the book up has come. Left out when no source is asked about it."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lookup: Option<AddedBookLookup>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -125,6 +131,12 @@ pub struct AddedBooks {
     pub limits: AddedBookLimits,
     #[wire(description = "Whether this person may add books. Without it they still see and remove what they added.")]
     pub may_add: bool,
+    #[wire(
+        optional,
+        description = "True when at least one outside source for books is on, so a book can be looked up and searched for. Otherwise it is left out."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub may_look_up: Option<bool>,
     pub starts_as: AddedBookAudience,
     pub items: Vec<AddedBook>,
 }
@@ -175,6 +187,12 @@ pub struct AddedBookDetailSource {
     #[wire(optional, description = "The plugin that found it. Only with the kind source.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
+    #[wire(optional, description = "The source as people know it. Only with the kind source.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[wire(optional, description = "Its page about the book. Only with the kind source.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

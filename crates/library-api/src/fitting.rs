@@ -192,6 +192,7 @@ pub trait Placing<D: Db> {
     fn placed(db: &D::Conn, copy: &str) -> Result<Option<Placed>, D::Failure>;
     fn place(db: &D::Conn, copy: Copy<'_>, fit: &Fit, ask: bool) -> Result<Placement, D::Failure>;
     fn lift(db: &D::Conn, copy: Copy<'_>, why: Lifted) -> Result<(), D::Failure>;
+    fn wait(db: &D::Conn, copy: &str) -> Result<(), D::Failure>;
     fn leave(db: &D::Conn, copy: &str) -> Result<(), D::Failure>;
     fn chosen(
         db: &D::Conn,

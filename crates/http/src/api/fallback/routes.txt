@@ -564,6 +564,11 @@ health
               (method:PUT) *
             undo
               (method:POST) *
+            search
+              (method:POST) *
+            lookup
+              (method:POST) *
+              (method:DELETE) *
             details
               (method:GET) *
               {field}
@@ -730,6 +735,9 @@ health
                 (method:POST) *
             recap-scopes
               (method:GET) *
+            catch-up
+              (method:GET) *
+              (method:POST) *
         series
           {id}
             (method:GET) *
@@ -788,12 +796,33 @@ health
         (method:DELETE) *
         now
           (method:PUT) *
+        state
+          (method:PUT) *
+          (method:DELETE) *
+        commands
+          (method:GET) *
         intelligence
           (method:GET) *
         me
           diagnostics
             reports
               (method:POST) *
+          music
+            (method:GET) *
+            {source}
+              items
+                (method:GET) *
+                {item}
+                  (method:GET) *
+                  artwork
+                    (method:GET) *
+                  audio
+                    (method:GET) *
+              player
+                (method:GET) *
+                (method:POST) *
+              destinations
+                (method:GET) *
           speech
             (method:GET) *
             {speaker}
@@ -847,6 +876,11 @@ health
               marks
                 (method:GET) *
                 (method:PUT) *
+              music
+                (method:GET) *
+                (method:PUT) *
+                chapter
+                  (method:POST) *
               start-over
                 (method:POST) *
           lists
@@ -866,6 +900,8 @@ health
         jobs
           (method:GET) *
       devices
+        now
+          (method:GET) *
         {id}
           now
             (method:GET) *

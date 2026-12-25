@@ -170,6 +170,7 @@ class _CouchGroupsState extends State<CouchGroups> {
     final title = _authors ? words.libraryAuthors : words.librarySeries;
     final all = _groups;
     final begun = all == null ? const <CollectionRef>[] : _begun(all);
+    final split = begun.isNotEmpty && begun.length < (all?.length ?? 0);
     return CouchPage(
       widget.session,
       null,
@@ -198,7 +199,7 @@ class _CouchGroupsState extends State<CouchGroups> {
               ),
             )
           else ...[
-            if (begun.isNotEmpty && begun.length < all.length)
+            if (split)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: CouchSize.between),
@@ -208,11 +209,12 @@ class _CouchGroupsState extends State<CouchGroups> {
                           words.libraryYouAreReading,
                           begun,
                           _open,
+                          first: true,
                         )
                       : PileLane(widget.session, words.libraryInProgress, [
                           for (final one in begun)
                             groupPile(context, one, _open),
-                        ]),
+                        ], first: true),
                 ),
               ),
             if (_authors)
@@ -221,14 +223,14 @@ class _CouchGroupsState extends State<CouchGroups> {
                 _rows,
                 _open,
                 memory: ('authors', _sort),
-                first: true,
+                first: !split,
               )
             else
               PileGrid(
                 widget.session,
                 [for (final one in _rows) groupPile(context, one, _open)],
                 memory: ('groups', _sort),
-                first: true,
+                first: !split,
               ),
           ],
         ]),

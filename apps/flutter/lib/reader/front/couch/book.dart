@@ -127,7 +127,6 @@ class CouchBook extends StatelessWidget {
               shown,
               read,
               listen,
-              spot: saved,
               chapter: chapterWords(words, shown, saved),
               height: about is String && about.trim().isNotEmpty ? 196 : 270,
               more: more,

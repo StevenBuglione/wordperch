@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
@@ -23,7 +24,9 @@ class Rise extends StatefulWidget {
   State<Rise> createState() => _RiseState();
 }
 
-class _RiseState extends State<Rise> with TickerProviderStateMixin {
+class _RiseState extends State<Rise>
+    with TickerProviderStateMixin
+    implements Nudged {
   static final _lift = SpringDescription.withDampingRatio(
     mass: 1,
     stiffness: 420,
@@ -34,20 +37,36 @@ class _RiseState extends State<Rise> with TickerProviderStateMixin {
     stiffness: 120,
     ratio: .72,
   );
+  static const _reach = 9.0;
 
   late final _amount = AnimationController.unbounded(
     vsync: this,
     value: widget.up ? 1 : 0,
   );
   late final _lean = AnimationController.unbounded(vsync: this);
-  Offset _way = Offset.zero;
+  late final _shift = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+  Offset _way = Offset.zero, _pushed = Offset.zero;
 
   bool get _still => MediaQuery.disableAnimationsOf(context);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.up) Heading.standing = this;
+  }
 
   @override
   void didUpdateWidget(Rise old) {
     super.didUpdateWidget(old);
     if (old.up == widget.up) return;
+    if (widget.up) {
+      Heading.standing = this;
+    } else if (Heading.standing == this) {
+      Heading.standing = null;
+    }
     final end = widget.up ? 1.0 : 0.0;
     if (_still) {
       _amount.value = end;
@@ -82,15 +101,27 @@ class _RiseState extends State<Rise> with TickerProviderStateMixin {
   }
 
   @override
+  void nudge(Offset way) {
+    if (!mounted || !widget.up || _still) return;
+    _pushed = way;
+    unawaited(_shift.forward(from: 0));
+  }
+
+  @override
   void dispose() {
+    if (Heading.standing == this) Heading.standing = null;
     _amount.dispose();
     _lean.dispose();
+    _shift.dispose();
     super.dispose();
   }
 
   Matrix4 _place() {
     final amount = _amount.value;
     final scale = 1 + (widget.by - 1) * amount;
+    final push = _shift.isAnimating
+        ? _pushed * (_reach * math.sin(_shift.value * math.pi))
+        : Offset.zero;
     final lean = _lean.value * widget.tilt;
     final place = Matrix4.identity();
     if (lean.abs() > .0004) {
@@ -99,12 +130,14 @@ class _RiseState extends State<Rise> with TickerProviderStateMixin {
         ..rotateY(_way.dx * lean)
         ..rotateX(-_way.dy * lean);
     }
-    return place..scaleByDouble(scale, scale, 1, 1);
+    return Matrix4.translationValues(push.dx, push.dy, 0)
+      ..multiply(place)
+      ..scaleByDouble(scale, scale, 1, 1);
   }
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: Listenable.merge([_amount, _lean]),
+    animation: Listenable.merge([_amount, _lean, _shift]),
     builder: (context, _) => Transform(
       alignment: Alignment.center,
       transform: _place(),

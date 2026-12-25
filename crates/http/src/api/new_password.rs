@@ -72,6 +72,7 @@ async fn choose<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     for session in &renewed.ended {
         api.study.forget_ended(&renewed.principal, session);
     }
+    api.live.all_ended(&renewed.principal);
     Ok(ok(&AccountRecoveryCode {
         recovery_code: renewed.recovery_code,
     }))

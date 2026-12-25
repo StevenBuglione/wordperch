@@ -23,7 +23,7 @@ use super::super::served::unavailable;
 use super::super::{Api, catalog};
 use super::details::own;
 use super::shown::{self, at};
-use super::{asking, checking};
+use super::{asking, checking, looking};
 use crate::Services;
 
 const LOOK_AGAIN: Duration = Duration::from_secs(30);
@@ -154,13 +154,20 @@ fn write_authors<S: Services>(
     S::Adding::fitted(db, entry, &fields, now)
 }
 
-fn fit_one<S: Services>(db: &Connection, item: &Added, view: &View, shelf: &Shelf, now: i64) -> Result<bool> {
+struct Around<'a> {
+    view: &'a View,
+    shelf: &'a Shelf,
+    looks_up: bool,
+}
+
+fn fit_one<S: Services>(db: &Connection, item: &Added, around: &Around<'_>, now: i64) -> Result<bool> {
+    let &Around { view, shelf, looks_up } = around;
     let Some(entry) = &item.entry else { return Ok(false) };
     let Some(listed) = listed::<S>(db, entry, item.audience, now)? else {
         return Ok(false);
     };
     let known = S::LibraryPlacing::placed(db, &listed.copy)?;
-    let ask = known.as_ref().is_none_or(|known| known.waiting);
+    let ask = known.as_ref().is_none_or(|known| known.waiting) && !looking::holds::<S>(db, entry, looks_up)?;
     if known.is_some_and(|known| known.undone) {
         return Ok(false);
     }
@@ -203,7 +210,7 @@ fn leave_authors(fit: &mut Fit) {
     }
 }
 
-fn fit<S: Services>(db: &Connection, view: &View, items: &[Added], now: i64) -> Result<bool> {
+fn fit<S: Services>(db: &Connection, view: &View, items: &[Added], looks_up: bool, now: i64) -> Result<bool> {
     let mut renamed = false;
     for audience in [Audience::Everyone, Audience::Private] {
         let mut wanted = items.iter().filter(|item| item.audience == audience).peekable();
@@ -211,8 +218,13 @@ fn fit<S: Services>(db: &Connection, view: &View, items: &[Added], now: i64) -> 
             continue;
         }
         let shelf = S::LibraryPlacing::shelf(db, view, audience == Audience::Private)?;
+        let around = Around {
+            view,
+            shelf: &shelf,
+            looks_up,
+        };
         for item in wanted {
-            renamed |= fit_one::<S>(db, item, view, &shelf, now)?;
+            renamed |= fit_one::<S>(db, item, &around, now)?;
         }
     }
     Ok(renamed)
@@ -224,8 +236,9 @@ pub(super) async fn fit_in<S: Services>(
     view: View,
     items: Vec<Added>,
 ) -> std::result::Result<(), Stop> {
+    let looks_up = api.adding.looking.on();
     let renamed = api
-        .db(move |store| store.write(|tx| fit::<S>(tx, &view, &items, now())))
+        .db(move |store| store.write(|tx| fit::<S>(tx, &view, &items, looks_up, now())))
         .await?;
     api.home.catalog_changed();
     if renamed {
@@ -322,6 +335,9 @@ pub(super) async fn answer<S: Services>(
     let input: t::AddedBookAnswer = call.json(4096, "invalid_answer").await?;
     if input.candidate.is_some() && input.chosen.is_some() {
         return Err(Stop::Fail(Error::Failure("invalid_answer")));
+    }
+    if input.chosen.is_none() && looking::answered(api, &call.parts, &id, &input).await? {
+        return Ok(ok(&shown::one(api, &call.parts, id).await?));
     }
     let view = checking::view(api, asking(api, &call.parts).await).await;
     if view.is_none() && input.chosen.is_some() {

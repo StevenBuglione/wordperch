@@ -6,13 +6,15 @@ use rusqlite::Connection;
 use wordperch_contract::types as t;
 use wordperch_folders_api::adding::{Adding as _, Audience, Details, Edit, Source, State};
 use wordperch_permissions_api::Permission;
+use wordperch_sources_api::books::Books as _;
 use wordperch_store::Error;
 
 use super::super::Api;
 use super::super::access::{self, Admitted};
 use super::super::account::{Call, Stop, ok, personal};
-use super::fitting;
+use super::placed::Names;
 use super::shown::{self, at};
+use super::{fitting, looking};
 use crate::Services;
 
 pub(super) struct Own {
@@ -38,17 +40,31 @@ pub(super) fn own<S: Services>(
     }
 }
 
-fn source(source: &Source, asking: &str) -> t::AddedBookDetailSource {
-    let (kind, you, id) = match source {
-        Source::File => (t::AddedBookDetailSourceKind::File, None, None),
-        Source::Library => (t::AddedBookDetailSourceKind::Library, None, None),
-        Source::Person(by) => {
-            let you = by.as_deref() == Some(asking);
-            (t::AddedBookDetailSourceKind::Person, you.then_some(true), None)
-        }
-        Source::Plugin(id) => (t::AddedBookDetailSourceKind::Source, None, Some(id.clone())),
+fn source(source: &Source, asking: &str, names: &Names) -> t::AddedBookDetailSource {
+    let plain = |kind| t::AddedBookDetailSource {
+        kind,
+        you: None,
+        id: None,
+        name: None,
+        link: None,
     };
-    t::AddedBookDetailSource { kind, you, id }
+    match source {
+        Source::File => plain(t::AddedBookDetailSourceKind::File),
+        Source::Library => plain(t::AddedBookDetailSourceKind::Library),
+        Source::Person(by) => t::AddedBookDetailSource {
+            you: (by.as_deref() == Some(asking)).then_some(true),
+            ..plain(t::AddedBookDetailSourceKind::Person)
+        },
+        Source::Plugin { id, link } => t::AddedBookDetailSource {
+            id: Some(id.clone()),
+            name: names
+                .iter()
+                .find(|(known, _)| known == id)
+                .map(|(_, name)| name.clone()),
+            link: link.clone(),
+            ..plain(t::AddedBookDetailSourceKind::Source)
+        },
+    }
 }
 
 pub(super) const EDITABLE: [&str; 8] = [
@@ -62,14 +78,14 @@ pub(super) const EDITABLE: [&str; 8] = [
     "publisher",
 ];
 
-pub(super) fn wire(details: Details, editable: bool, asking: &str) -> t::AddedBookDetails {
+pub(super) fn wire(details: Details, editable: bool, asking: &str, names: &Names) -> t::AddedBookDetails {
     t::AddedBookDetails {
         library: None,
         identifiers: details
             .identifiers
             .into_iter()
             .map(|id| t::AddedBookIdentifier {
-                source: source(&id.source, asking),
+                source: source(&id.source, asking, names),
                 kind: id.kind,
                 value: id.value,
             })
@@ -79,7 +95,7 @@ pub(super) fn wire(details: Details, editable: bool, asking: &str) -> t::AddedBo
             .into_iter()
             .map(|found| t::AddedBookDetail {
                 editable: editable && EDITABLE.contains(&found.field.as_str()),
-                source: source(&found.source, asking),
+                source: source(&found.source, asking, names),
                 field: found.field,
                 value: found.value,
             })
@@ -92,7 +108,13 @@ pub(super) async fn read<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: Stri
     let places = api.places();
     let details = personal(api, parts, false, false, move |db, grant, now| {
         let own = own::<S>(db, at(&places, &grant.id, now), &who, &id)?;
-        Ok(wire(S::Adding::details(db, &own.entry)?, own.editable, &grant.id))
+        let names = S::SourceBooks::names(db)?;
+        Ok(wire(
+            S::Adding::details(db, &own.entry)?,
+            own.editable,
+            &grant.id,
+            &names,
+        ))
     })
     .await?;
     Ok(ok(&details))
@@ -131,11 +153,13 @@ async fn change<S: Services>(
         }
         if fitting::decides(&field) {
             fitting::lift::<S>(db, &own.entry, own.audience, fitting::edited(&field), now)?;
+            looking::edited::<S>(db, &own.entry, &field)?;
         }
         Ok(())
     })
     .await?;
     api.added_changed();
+    api.adding.looking.nudge();
     shown::one(api, parts, id.clone()).await?;
     read(api, parts, id).await
 }

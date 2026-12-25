@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/lending.dart';
 import '../data/pairing.dart';
@@ -17,6 +18,7 @@ class BookMenuAnswers extends ChangeNotifier {
   final CatalogBook book;
   late final lending = Lending(session.api, book.id);
   late final remote = RemoteControl(session.api);
+  Json? marks;
   BookLoans? loans;
   bool loansKnown = false, _closed = false;
   List<PairedScreen> screens = const [];
@@ -36,6 +38,8 @@ class BookMenuAnswers extends ChangeNotifier {
       loans.enabled || loans.borrowed != null || loans.lent.isNotEmpty,
     null => false,
   };
+
+  Future<Json> askMarks() async => marks = await session.browse.marks(book.id);
 
   void ask() {
     if (keep == null) {

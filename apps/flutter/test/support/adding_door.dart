@@ -4,6 +4,7 @@ import 'package:wordperch_playground/data/adding/door.dart';
 import 'package:wordperch_playground/data/adding/files.dart';
 import 'package:wordperch_playground/domain/arrival.dart';
 import 'package:wordperch_playground/domain/book_facts.dart';
+import 'package:wordperch_playground/domain/record_search.dart';
 import 'package:wordperch_playground/domain/wire_values.dart' show ApiFailure;
 
 class PaperFile implements AddingFile {
@@ -53,6 +54,7 @@ class Landing {
     this.fit,
     this.question,
     this.answered,
+    this.lookup,
   });
   final String? id, title;
   final List<String> authors;
@@ -60,12 +62,14 @@ class Landing {
   final bool retry, there;
   final ArrivalFit? fit, answered;
   final BookQuestion? question;
+  final BookLookup? lookup;
 }
 
 class AddingStandIn implements AddingDoor {
   AddingStandIn({
     this.landings = const {},
     this.mayAdd = true,
+    this.mayLookUp = false,
     this.everyone = true,
     this.mayShare = true,
     this.limits = const AddingLimits(),
@@ -75,6 +79,8 @@ class AddingStandIn implements AddingDoor {
   final items = <String, Arrival>{};
   final said = <String>[];
   final details = <String, BookFacts>{};
+  RecordsFound records = const RecordsFound('s1', []);
+  bool mayLookUp;
   bool mayAdd, everyone, mayShare, reachable = true, checked = true;
   bool joined = false;
   int moved = 0, _made = 0;
@@ -100,6 +106,7 @@ class AddingStandIn implements AddingDoor {
     NewBook? book,
     ArrivalFit? fit,
     BookQuestion? question,
+    BookLookup? lookup,
     ArrivalProblem? problem,
     bool retry = false,
   }) => items[item.key] = Arrival(
@@ -117,7 +124,11 @@ class AddingStandIn implements AddingDoor {
     book: book ?? item.book,
     fit: fit,
     question: question,
+    lookup: lookup,
   );
+
+  void learn(String id, BookLookup? lookup, {ArrivalFit? fit}) =>
+      _set(_find(id), lookup: lookup, fit: fit);
 
   Arrival _check(Arrival item) {
     if (item.stage != ArrivalStage.checking) return item;
@@ -142,6 +153,7 @@ class AddingStandIn implements AddingDoor {
       ),
       fit: land.fit,
       question: land.question,
+      lookup: land.lookup,
     );
   }
 
@@ -153,6 +165,7 @@ class AddingStandIn implements AddingDoor {
       [...items.values.toList().reversed],
       limits: limits,
       mayAdd: mayAdd,
+      mayLookUp: mayLookUp,
     );
   }
 
@@ -212,6 +225,7 @@ class AddingStandIn implements AddingDoor {
       everyone: everyone,
       fit: item.fit,
       question: item.question,
+      lookup: item.lookup,
     );
   }
 
@@ -230,12 +244,19 @@ class AddingStandIn implements AddingDoor {
   }) async {
     await _heard('answer $id ${candidate ?? chosen}');
     final item = _find(id);
-    if (item.question?.id != question) {
+    final searched = question == records.question;
+    if (item.question?.id != question && !searched) {
       throw const ApiFailure(409, 'question_changed');
     }
     final land = landings[item.file];
+    final record = searched || item.question?.about == QuestionAbout.record;
     return _set(
       item,
+      lookup: !record
+          ? item.lookup
+          : BookLookup(
+              candidate == null ? BookIdentity.unknown : BookIdentity.certain,
+            ),
       fit: candidate == null && chosen == null ? null : land?.answered,
     );
   }
@@ -248,6 +269,27 @@ class AddingStandIn implements AddingDoor {
       throw const ApiFailure(409, 'nothing_to_undo');
     }
     return _set(item);
+  }
+
+  @override
+  Future<RecordsFound> search(String id, RecordSearch wanted) async {
+    await _heard(
+      'search $id ${wanted.isbn ?? '${wanted.title} / ${wanted.author}'}',
+    );
+    return records;
+  }
+
+  @override
+  Future<Arrival> lookAgain(String id) async {
+    await _heard('look $id');
+    return _set(_find(id), lookup: const BookLookup(BookIdentity.looking));
+  }
+
+  @override
+  Future<Arrival> backToFile(String id) async {
+    await _heard('back $id');
+    details.remove(id);
+    return _set(_find(id));
   }
 
   BookFacts _facts(String id) => details[id] ??= BookFacts(

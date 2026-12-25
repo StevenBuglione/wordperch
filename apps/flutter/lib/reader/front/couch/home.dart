@@ -191,9 +191,27 @@ class _CouchHomeState extends State<CouchHome> {
     child: child,
   );
 
+  static const _full = 7;
+
+  Widget? _whole(BuildContext context) {
+    if (_feed.small || home.offline) return null;
+    final first = widget.rows.phoneLayout
+        .where((id) => !_feed.leavesOut(id))
+        .expand((id) => home.groups[id] ?? const <BookRow>[])
+        .firstOrNull;
+    if (first != null && first.books.length >= _full) return null;
+    return _spaced(
+      _lane(context.words.libraryInYourLibrary, [
+        for (final book in home.titles)
+          if (book.id != home.featured?.id) book,
+      ], all: widget.library),
+    );
+  }
+
   List<Widget> _lanes(BuildContext context) {
     final rest = _feed.small ? _feed.alsoOnShelf : const <CatalogBook>[];
     return [
+      ?_whole(context),
       for (final id in widget.rows.phoneLayout)
         if (!_feed.leavesOut(id))
           for (final section in _section(context, id))

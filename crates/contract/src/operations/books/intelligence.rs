@@ -154,7 +154,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     error("409"),
                     error("503"),
                 ],
-                display: Display::No,
+                display: Display::Twin("displayCatchUp"),
             },
             Operation {
                 method: Method::Post,
@@ -196,7 +196,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     error("422"),
                     error("503"),
                 ],
-                display: Display::No,
+                display: Display::Twin("displayAskCatchUp"),
             },
         ],
     },

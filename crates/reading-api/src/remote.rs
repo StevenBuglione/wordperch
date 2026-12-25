@@ -20,7 +20,7 @@ pub struct Now {
     pub updated_at: Option<i64>,
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Report {
     pub mode: String,
     pub book_id: Option<String>,
@@ -49,6 +49,18 @@ pub trait Remote<D: Db> {
         report: &Report,
         now: i64,
     ) -> Result<Vec<Request>, D::Failure>;
+    fn told(db: &D::Conn, device: &str, principal: &str, report: &Report, now: i64) -> Result<(), D::Failure>;
+    fn hold(
+        db: &D::Conn,
+        device: &str,
+        principal: &str,
+        after: Option<&str>,
+        now: i64,
+    ) -> Result<Vec<Request>, D::Failure>;
+    fn waiting(db: &D::Conn, device: &str, principal: &str, now: i64) -> Result<Vec<Request>, D::Failure>;
+    fn left(db: &D::Conn, device: &str) -> Result<(), D::Failure>;
+    fn skill(action: &str) -> Option<&'static str>;
+    fn field_of(action: &str) -> Option<&str>;
     fn opens(action: &str) -> Option<&str>;
     fn command(db: &D::Conn, principal: &str, device: &str, action: &str, id: &str, now: i64)
     -> Result<(), D::Failure>;

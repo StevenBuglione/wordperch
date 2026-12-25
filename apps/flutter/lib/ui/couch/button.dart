@@ -15,6 +15,7 @@ class CouchButton extends StatelessWidget {
     this.hold,
     this.first = false,
     this.round = false,
+    this.edge = false,
     this.value,
     super.key,
   });
@@ -22,17 +23,17 @@ class CouchButton extends StatelessWidget {
   final IconData? icon;
   final VoidCallback run;
   final VoidCallback? hold;
-  final bool first, round;
+  final bool first, round, edge;
   final String? value;
 
   static const tall = 76.0;
 
+  static double heightIn(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(29).clamp(29.0, 58.0) - 29 + tall;
+
   @override
   Widget build(BuildContext context) {
-    final height =
-        MediaQuery.textScalerOf(context).scale(29).clamp(29.0, 58.0) -
-        29 +
-        tall;
+    final height = heightIn(context);
     return Press(
       [name, ?value].join(', '),
       run,
@@ -94,11 +95,12 @@ class CouchButton extends StatelessWidget {
 
   Widget _name(BuildContext context, double height) => Positioned(
     top: height + 14,
-    left: -200,
-    right: -200,
+    left: edge ? -400 : -200,
+    right: edge ? 0 : -200,
     child: ToneScope(
       Tones.couch,
-      child: Center(
+      child: Align(
+        alignment: edge ? Alignment.topRight : Alignment.topCenter,
         child: text(
           name,
           25,

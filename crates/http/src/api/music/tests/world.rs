@@ -17,6 +17,7 @@ use crate::api::served::tests::{api, migrated};
 pub(super) const BOOK: &str = "work-lantern";
 pub(super) const ANN: &str = "ann";
 pub(super) const BOB: &str = "bob";
+pub(super) const TV: &str = "tv";
 pub(super) const FILES: &str = "wordperch-music-files";
 const ORIGIN: &str = "https://books.test";
 
@@ -55,6 +56,12 @@ fn seed(db: &Connection, base: &str, keys: [(&str, i64, Vec<u8>); 2]) {
         )
         .unwrap();
     }
+    db.execute(
+        "INSERT INTO display_device(id,principal_id,name,verifier,expires_at,last_active_at)
+         VALUES('00000000-0000-4000-8000-000000000001',?1,'Living room',?2,99999999999,5)",
+        params![ANN, verifier(TV).as_slice()],
+    )
+    .unwrap();
     db.execute(
         "INSERT INTO admin_session VALUES(?,99999999999)",
         [verifier("owner").as_slice()],
@@ -128,18 +135,18 @@ impl World {
         world
     }
 
-    pub(super) async fn reply(
+    async fn ask(
         &self,
         who: &str,
         verb: &str,
         path: &str,
         body: &Value,
         range: &[(&str, &str)],
-    ) -> Response {
-        let cookie = if who == "owner" {
-            "wordperch-owner"
-        } else {
-            "wordperch-reader"
+    ) -> Result<Response, Request<Body>> {
+        let cookie = match who {
+            "owner" => "wordperch-owner",
+            TV => "wordperch-display",
+            _ => "wordperch-reader",
         };
         let mut request = Request::builder()
             .method(verb)
@@ -157,7 +164,24 @@ impl World {
         } else {
             Body::from(body.to_string())
         };
-        Box::pin(self.api.serve(request.body(body).unwrap())).await.unwrap()
+        Box::pin(self.api.serve(request.body(body).unwrap())).await
+    }
+
+    pub(super) async fn reply(
+        &self,
+        who: &str,
+        verb: &str,
+        path: &str,
+        body: &Value,
+        range: &[(&str, &str)],
+    ) -> Response {
+        self.ask(who, verb, path, body, range).await.unwrap()
+    }
+
+    pub(super) async fn offers(&self, who: &str, verb: &str, path: &str) -> bool {
+        self.ask(who, verb, path, &Value::Null, &[])
+            .await
+            .is_ok_and(|reply| ![404, 405].contains(&reply.status().as_u16()))
     }
 
     pub(super) async fn send(&self, who: &str, verb: &str, path: &str, body: &Value) -> (u16, Value) {
