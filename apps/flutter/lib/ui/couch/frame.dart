@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'bands.dart';
 import 'bar.dart';
+import 'bump.dart';
 import 'keeper.dart';
 
 class CouchFrame extends StatefulWidget {
@@ -183,12 +184,17 @@ class CouchFrameState extends State<CouchFrame> {
       toBar();
     } else if (widget.dock != null) {
       _open(_dock).firstOrNull?.requestFocus();
+    } else {
+      CouchBump.ring(key);
     }
     return KeyEventResult.handled;
   }
 
   KeyEventResult _fromBar(LogicalKeyboardKey key) {
-    if (key == LogicalKeyboardKey.arrowUp) return KeyEventResult.handled;
+    if (key == LogicalKeyboardKey.arrowUp) {
+      CouchBump.ring(key);
+      return KeyEventResult.handled;
+    }
     if (key != LogicalKeyboardKey.arrowDown) return _along(_bar, key);
     final at = widget.tabs.indexWhere(
       (tab) => _nodes[tab.id]?.hasPrimaryFocus ?? false,
@@ -206,7 +212,11 @@ class CouchFrameState extends State<CouchFrame> {
     final open = _open(group);
     final at = open.indexWhere((node) => node.hasPrimaryFocus);
     final next = at + (key == LogicalKeyboardKey.arrowRight ? 1 : -1);
-    if (at >= 0 && next >= 0 && next < open.length) open[next].requestFocus();
+    if (at >= 0 && next >= 0 && next < open.length) {
+      open[next].requestFocus();
+    } else {
+      CouchBump.ring(key);
+    }
     return KeyEventResult.handled;
   }
 
@@ -330,7 +340,11 @@ class CouchFrameState extends State<CouchFrame> {
                     enabled: i == widget.chosen,
                     child: FocusScope(
                       node: _scope(tab.id),
-                      child: tab.floats ? tab.page : SafeArea(child: tab.page),
+                      child: CouchOutside(
+                        child: tab.floats
+                            ? tab.page
+                            : SafeArea(child: tab.page),
+                      ),
                     ),
                   ),
                 ),

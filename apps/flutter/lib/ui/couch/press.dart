@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'bands.dart';
+import 'bump.dart';
 import 'follow.dart';
 import 'keeper.dart';
 import 'standing.dart';
@@ -88,7 +89,7 @@ class _CouchPressState extends State<CouchPress> {
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
         if (mounted && _focused) {
-          Follow.reveal(context, upright: !CouchBand.holds(context));
+          Follow.reveal(context, upright: CouchBand.of(context) == null);
         }
       })
       ..ensureVisualUpdate();
@@ -131,16 +132,19 @@ class _CouchPressState extends State<CouchPress> {
             onTap: widget.run,
             onLongPress: widget.hold,
             behavior: HitTestBehavior.opaque,
-            child: Standing(
+            child: CouchBump(
               _focused,
-              child: switch (widget.look) {
-                FocusLook.own => widget.child,
-                FocusLook.lift => Lifted(
-                  radius: widget.radius,
-                  child: widget.child,
-                ),
-                FocusLook.fill => _filled(context, lit),
-              },
+              child: Standing(
+                _focused,
+                child: switch (widget.look) {
+                  FocusLook.own => widget.child,
+                  FocusLook.lift => Lifted(
+                    radius: widget.radius,
+                    child: widget.child,
+                  ),
+                  FocusLook.fill => _filled(context, lit),
+                },
+              ),
             ),
           ),
         ),

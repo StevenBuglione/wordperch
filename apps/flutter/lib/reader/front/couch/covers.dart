@@ -173,12 +173,7 @@ Widget bookCell(
   CoverWords says,
   Size cover,
 ) => CoverCell(
-  cover: SeatedCover(
-    session,
-    CoverRef.of(book),
-    cover.height,
-    widest: cover.width,
-  ),
+  cover: SeatedCover(session, CoverRef.of(book), cover.height, seat: cover),
   height: cover.height,
   title: book.title,
   over: says == CoverWords.time ? readingLength(context, book) : null,

@@ -7442,5 +7442,13 @@
   "authorSourcesAlso": {
     "en": "Also ask %1$s",
     "es": "Preguntar también a %1$s"
+  },
+  "tvReadMore": {
+    "en": "Read more",
+    "es": "Leer más"
+  },
+  "tvHoldForMore": {
+    "en": "Hold OK for more",
+    "es": "Mantén pulsado OK para ver más"
   }
 }
