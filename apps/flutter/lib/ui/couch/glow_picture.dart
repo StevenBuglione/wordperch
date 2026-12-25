@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -22,13 +23,62 @@ abstract final class GlowPicture {
     };
     final recorder = ui.PictureRecorder();
     _paint(Canvas(recorder), source.colors, soft);
-    final picture = recorder.endRecording();
+    final bright = recorder.endRecording();
+    final calmed = ui.PictureRecorder();
+    final share = await _calm(bright);
+    Canvas(calmed)
+      ..saveLayer(
+        Offset.zero & size,
+        Paint()
+          ..colorFilter = ColorFilter.matrix([
+            ...[share, 0, 0, 0, 0],
+            ...[0, share, 0, 0, 0],
+            ...[0, 0, share, 0, 0],
+            ...[0, 0, 0, 1, 0],
+          ]),
+      )
+      ..drawPicture(bright)
+      ..restore();
+    final picture = calmed.endRecording();
     try {
       return await picture.toImage(size.width.ceil(), size.height.ceil());
     } finally {
       picture.dispose();
+      bright.dispose();
       soft?.dispose();
     }
+  }
+
+  static const _lightest = .115, _words = .86;
+
+  static Future<double> _calm(ui.Picture bright) async {
+    const wide = 96, tall = 54;
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..scale(wide / size.width, tall / size.height)
+      ..drawPicture(bright);
+    final small = recorder.endRecording();
+    final image = await small.toImage(wide, tall);
+    small.dispose();
+    final data = await image.toByteData();
+    image.dispose();
+    if (data == null) return 1;
+    var most = 0.0;
+    for (var y = 0; y < tall; y++) {
+      for (var x = 0; x < wide * _words; x++) {
+        final at = (y * wide + x) * 4;
+        final light = Color.fromARGB(
+          255,
+          data.getUint8(at),
+          data.getUint8(at + 1),
+          data.getUint8(at + 2),
+        ).computeLuminance();
+        if (light > most) most = light;
+      }
+    }
+    return most <= _lightest
+        ? 1
+        : math.pow(_lightest / most, 1 / 2.2).toDouble();
   }
 
   static Future<ui.Image> _softened(ui.Image cover) async {
