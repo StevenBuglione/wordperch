@@ -2,7 +2,7 @@ use anyhow::ensure;
 use reqwest::Method;
 use serde_json::json;
 
-use super::{MISSING, NOTES, delete_note, note, revision, signed_out, untrusted};
+use super::{MISSING, NOTES, delete_note, note, revision, signed_out, tv, untrusted};
 use crate::client::As;
 use crate::json::Lookup as _;
 use crate::suite::settings::{body_refusals, send};
@@ -261,4 +261,24 @@ pub(super) fn places(cx: &Context<'_>) -> anyhow::Result<()> {
         placed.json()?
     );
     delete_note(cx, &id)
+}
+
+pub(super) fn deleted_on_a_tv(cx: &Context<'_>) -> anyhow::Result<()> {
+    let tv = tv(cx)?;
+    let made = note(cx, 0, 11, "The lantern", "Said on the sofa")?;
+    let id = text(&made, "id")?;
+    let base = "/api/v2/display/notes";
+    let path = format!("{base}/{id}");
+    untrusted(cx, Method::DELETE, &path, None)?;
+    signed_out(cx, &Method::DELETE, &path, None)?;
+    refused(&cx.client.delete(cx.reader(), &path)?, 401, "sign_in_required")?;
+    for missing in ["short", MISSING] {
+        refused(
+            &cx.client.delete(As::Cookie(&tv), &format!("{base}/{missing}"))?,
+            404,
+            "note_not_found",
+        )?;
+    }
+    cx.client.delete(As::Cookie(&tv), &path)?.expect(204)?;
+    refused(&cx.client.delete(As::Cookie(&tv), &path)?, 404, "note_not_found")
 }

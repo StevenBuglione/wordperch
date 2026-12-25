@@ -201,6 +201,29 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         ],
     },
     PathItem {
+        path: "/api/v2/display/me/music/{source}/destinations",
+        parameters: &[SOURCE],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "displayMusicDestinations",
+            summary: None,
+            description: Some("Where a controlled player can play, and which place the reader chose. Choosing one is left to their phone."),
+            needs: Needs::Permission(Permission::ReadOwn),
+            parameters: &[],
+            body: None,
+            responses: &[
+                reply("200", "The places it can play", json!(t::MusicDestinations)),
+                error("401"),
+                error("404"),
+                error("409"),
+                error("429"),
+                error("502"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/display/me/books/{book}/music",
         parameters: &[BOOK],
         operations: &[

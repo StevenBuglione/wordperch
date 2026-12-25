@@ -371,7 +371,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     error("502"),
                     error("503"),
                 ],
-                display: Display::No,
+                display: Display::Twin("displayMusicDestinations"),
             },
             Operation {
                 method: Method::Put,

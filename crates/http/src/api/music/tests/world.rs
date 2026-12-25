@@ -17,6 +17,7 @@ use crate::api::served::tests::{api, migrated};
 pub(super) const BOOK: &str = "work-lantern";
 pub(super) const ANN: &str = "ann";
 pub(super) const BOB: &str = "bob";
+pub(super) const TV: &str = "tv";
 pub(super) const FILES: &str = "wordperch-music-files";
 const ORIGIN: &str = "https://books.test";
 
@@ -55,6 +56,12 @@ fn seed(db: &Connection, base: &str, keys: [(&str, i64, Vec<u8>); 2]) {
         )
         .unwrap();
     }
+    db.execute(
+        "INSERT INTO display_device(id,principal_id,name,verifier,expires_at,last_active_at)
+         VALUES('00000000-0000-4000-8000-000000000001',?1,'Living room',?2,99999999999,5)",
+        params![ANN, verifier(TV).as_slice()],
+    )
+    .unwrap();
     db.execute(
         "INSERT INTO admin_session VALUES(?,99999999999)",
         [verifier("owner").as_slice()],
@@ -136,10 +143,10 @@ impl World {
         body: &Value,
         range: &[(&str, &str)],
     ) -> Response {
-        let cookie = if who == "owner" {
-            "wordperch-owner"
-        } else {
-            "wordperch-reader"
+        let cookie = match who {
+            "owner" => "wordperch-owner",
+            TV => "wordperch-display",
+            _ => "wordperch-reader",
         };
         let mut request = Request::builder()
             .method(verb)

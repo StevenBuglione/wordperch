@@ -7662,5 +7662,17 @@
   "couchStreak": {
     "en": "Days in a row",
     "es": "Días seguidos"
+  },
+  "couchMusicCannotPlay": {
+    "en": "This TV can’t play this music.",
+    "es": "Esta tele no puede reproducir esta música."
+  },
+  "couchMusicPlace": {
+    "en": "Choose on your phone where this music plays.",
+    "es": "Elige en tu teléfono dónde suena esta música."
+  },
+  "couchMusicNone": {
+    "en": "There is no music on your server yet.",
+    "es": "Todavía no hay música en tu servidor."
   }
 }

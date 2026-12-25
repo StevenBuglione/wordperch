@@ -299,9 +299,10 @@ pub(super) async fn command<S: Services>(
 pub(super) async fn destinations<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
+    display: bool,
     source: &str,
 ) -> Result<Response, Stop> {
-    player!(api, parts, false, source => player, player.listed().await)
+    player!(api, parts, display, source => player, player.listed().await)
 }
 
 pub(super) async fn choose<S: Services>(api: &Arc<Api<S>>, call: &mut Call, source: &str) -> Result<Response, Stop> {

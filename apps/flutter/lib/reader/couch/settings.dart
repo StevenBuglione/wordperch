@@ -8,11 +8,9 @@ import '../../data/release.dart' show appLabel;
 import '../../domain/narration.dart';
 import '../../domain/page_theme.dart';
 import '../../kit.dart';
-import '../../presets.dart';
 import '../../speech/native_speaker.dart'
     if (dart.library.js_interop) '../../speech/web_speaker.dart';
 import '../../speech/speaker.dart';
-import '../components.dart';
 import '../device_style.dart';
 import '../display_options.dart';
 import '../i18n/language.dart';

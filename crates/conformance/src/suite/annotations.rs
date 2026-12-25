@@ -11,7 +11,7 @@ use crate::client::{As, NO_ORIGIN};
 use crate::json::Lookup as _;
 use highlights::{bookmarks, highlights, loans};
 use notebook::{notebook, suggestions};
-use notes::{places, revisions};
+use notes::{deleted_on_a_tv, places, revisions};
 
 const NOTES: &str = "/api/v2/notes";
 const FAR: i64 = 99_999_999_999;
@@ -30,6 +30,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
         Scenario {
             name: "notes leave their passage and find another",
             run: places,
+        },
+        Scenario {
+            name: "a paired TV deletes a note",
+            run: deleted_on_a_tv,
         },
         Scenario {
             name: "the notebook suggests merges and tags",

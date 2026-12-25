@@ -56,7 +56,7 @@ impl Wanted {
     const fn on_a_display(&self) -> bool {
         !matches!(
             self,
-            Self::Overview | Self::Readers(_) | Self::Destinations(_) | Self::Choose(_) | Self::Leave(_)
+            Self::Overview | Self::Readers(_) | Self::Choose(_) | Self::Leave(_)
         )
     }
 }
@@ -137,7 +137,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Wanted::Audio(source, item) => audio::track(api, &call.parts, display, &source, &item).await,
         Wanted::Playing(source) => player::playing(api, &call.parts, display, &source).await,
         Wanted::Command(source) => player::command(api, &mut call, display, &source).await,
-        Wanted::Destinations(source) => player::destinations(api, &call.parts, &source).await,
+        Wanted::Destinations(source) => player::destinations(api, &call.parts, display, &source).await,
         Wanted::Choose(source) => player::choose(api, &mut call, &source).await,
         Wanted::Leave(source) => player::leave(api, &call.parts, &source).await,
         Wanted::Book(book) => books::chosen(api, &call.parts, display, book).await,
