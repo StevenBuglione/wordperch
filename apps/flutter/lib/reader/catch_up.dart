@@ -122,13 +122,6 @@ class CatchUp extends StatelessWidget {
           Icons.people_outline,
           () => ask(book, CatchUpAsk.cast),
         ),
-      if (available || canAsk && kinds.containsKey('quiz'))
-        tile(
-          'quiz',
-          'Quick quiz',
-          Icons.auto_awesome_outlined,
-          () => ask(book, CatchUpAsk.quiz),
-        ),
       if (kinds['notes'] case final String title)
         tile('notes', title, Icons.edit_note, notebook),
     ];

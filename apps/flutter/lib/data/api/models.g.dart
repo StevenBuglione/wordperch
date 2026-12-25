@@ -165,6 +165,7 @@ final class AddedBook {
     this.fitted,
     this.question,
     this.lookup,
+    this.notLookedUp,
   });
 
   factory AddedBook.fromJson(Json json) => AddedBook(
@@ -183,6 +184,7 @@ final class AddedBook {
     fitted: switch (json['fitted']) { null => null, final v => AddedBookFitted.fromJson(v as Json) },
     question: switch (json['question']) { null => null, final v => AddedBookQuestion.fromJson(v as Json) },
     lookup: switch (json['lookup']) { null => null, final v => AddedBookLookup.fromJson(v as Json) },
+    notLookedUp: switch (json['notLookedUp']) { null => null, final v => AddedBookNotLookedUp.fromJson(v) },
   );
 
   final String id;
@@ -200,6 +202,7 @@ final class AddedBook {
   final AddedBookFitted? fitted;
   final AddedBookQuestion? question;
   final AddedBookLookup? lookup;
+  final AddedBookNotLookedUp? notLookedUp;
 
   Json toJson() => {
     'id': id,
@@ -217,6 +220,7 @@ final class AddedBook {
     if (fitted != null) 'fitted': fitted!.toJson(),
     if (question != null) 'question': question!.toJson(),
     if (lookup != null) 'lookup': lookup!.toJson(),
+    if (notLookedUp != null) 'notLookedUp': notLookedUp!.toJson(),
   };
 }
 
@@ -721,6 +725,21 @@ final class AddedBookLookup {
     'identity': identity.toJson(),
     'filling': filling,
   };
+}
+
+enum AddedBookNotLookedUp {
+  keptFromAi('kept_from_ai'),
+  unavailable('unavailable');
+
+  const AddedBookNotLookedUp(this.wire);
+  final String wire;
+
+  static AddedBookNotLookedUp fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AddedBookNotLookedUp: $value'),
+  );
+
+  String toJson() => wire;
 }
 
 final class AddedBookOf {
@@ -23324,6 +23343,7 @@ final class TidySide {
     required this.name_,
     required this.books,
     required this.covers,
+    required this.titles,
   });
 
   factory TidySide.fromJson(Json json) => TidySide(
@@ -23331,18 +23351,21 @@ final class TidySide {
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
     books: switch (json['books']) { final v? => (v as num).toInt(), _ => throw const FormatException('books') },
     covers: switch (json['covers']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('covers') },
+    titles: switch (json['titles']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('titles') },
   );
 
   final String id;
   final String name_;
   final int books;
   final List<String> covers;
+  final List<String> titles;
 
   Json toJson() => {
     'id': id,
     'name': name_,
     'books': books,
     'covers': covers,
+    'titles': titles,
   };
 }
 

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../typography.dart';
+import 'stamp.dart';
 
 typedef LineSpan = (int, int);
 
@@ -13,11 +14,23 @@ class _Word {
     required this.from,
     required this.to,
     required this.start,
+    required this.ratio,
   });
   final TextPainter large, small;
   final Offset from, to;
-  final double start;
+  final double start, ratio;
   bool strays = false;
+  double get fit => small.width / large.width;
+  TextStamp? _big, _little;
+  TextStamp get big => _big ??= TextStamp(large, ratio);
+  TextStamp get little => _little ??= TextStamp(small, ratio / fit);
+
+  void dispose() {
+    large.dispose();
+    small.dispose();
+    _big?.dispose();
+    _little?.dispose();
+  }
 }
 
 class LineFlight {
@@ -29,6 +42,7 @@ class LineFlight {
     required this.scaler,
     required this.direction,
     required this.smallSize,
+    required this.ratio,
     String? line,
     double lineSize = 0,
     double lineWidth = 0,
@@ -74,6 +88,7 @@ class LineFlight {
           from: lineAt + _spot(big, at, at + word[0]!.length),
           to: _spot(_whole, from + word.start, from + word.end),
           start: n++ * .007,
+          ratio: ratio,
         ),
       );
     }
@@ -84,7 +99,7 @@ class LineFlight {
   final String passage;
   final LineSpan lit;
   final Color ink;
-  final double width, smallSize;
+  final double width, smallSize, ratio;
   final TextScaler scaler;
   final TextDirection direction;
   final _words = <_Word>[];
@@ -159,6 +174,7 @@ class LineFlight {
       from: at,
       to: _spot(_whole, found.$1, found.$2),
       start: .12,
+      ratio: ratio,
     );
   }
 
@@ -198,8 +214,7 @@ class LineFlight {
     _whole.dispose();
     _around.dispose();
     for (final word in [..._words, ?_name]) {
-      word.large.dispose();
-      word.small.dispose();
+      word.dispose();
     }
   }
 }
@@ -266,9 +281,13 @@ class FlightPainter extends CustomPainter {
         word.small.paint(canvas, word.to);
         continue;
       }
+      if (here <= 0) {
+        word.large.paint(canvas, word.from);
+        continue;
+      }
       if (word.strays) {
-        _faded(canvas, word.large, word.from, 1, 1 - here / .22);
-        _faded(canvas, word.small, word.to, 1, (here - .8) / .2);
+        word.big.paint(canvas, word.from, alpha: 1 - here / .22);
+        word.little.paint(canvas, word.to, alpha: (here - .8) / .2);
         continue;
       }
       final gathered = Curves.easeInOutCubic.transform(
@@ -278,21 +297,17 @@ class FlightPainter extends CustomPainter {
         ((here - .28) / .72).clamp(0.0, 1.0),
       );
       final close = word.small.height / word.large.height;
-      final scale = 1 + (_fit(word) - 1) * gathered;
-      final drop = word.small.height * (1 - _fit(word) / close) / 2 * gathered;
-      _scaled(
+      final drop = word.small.height * (1 - word.fit / close) / 2 * gathered;
+      word.big.paint(
         canvas,
-        word.large,
         Offset(
           word.from.dx + (word.to.dx - word.from.dx) * gathered,
           word.from.dy + (word.to.dy - word.from.dy) * sunk + drop,
         ),
-        scale,
+        scale: 1 + (word.fit - 1) * gathered,
       );
     }
   }
-
-  static double _fit(_Word word) => word.small.width / word.large.width;
 
   void _named(Canvas canvas) {
     final name = flight._name;
@@ -301,36 +316,11 @@ class FlightPainter extends CustomPainter {
       ((fly.value - name.start) / (1 - name.start)).clamp(0.0, 1.0),
     );
     if (eased <= 0) return;
+    if (eased >= 1) return name.small.paint(canvas, name.to);
     final at = Offset.lerp(name.from, name.to, eased)!;
-    final scale = 1 + (_fit(name) - 1) * eased;
-    _faded(canvas, name.large, at, scale, 1 - eased);
-    _faded(canvas, name.small, at, scale / _fit(name), eased);
-  }
-
-  void _faded(
-    Canvas canvas,
-    TextPainter word,
-    Offset at,
-    double scale,
-    double alpha,
-  ) {
-    if (alpha <= 0) return;
-    if (alpha >= 1) return _scaled(canvas, word, at, scale);
-    canvas.saveLayer(
-      (at & word.size * scale).inflate(6),
-      Paint()..color = Colors.black.withValues(alpha: alpha),
-    );
-    _scaled(canvas, word, at, scale);
-    canvas.restore();
-  }
-
-  void _scaled(Canvas canvas, TextPainter word, Offset at, double scale) {
-    canvas
-      ..save()
-      ..translate(at.dx, at.dy)
-      ..scale(scale);
-    word.paint(canvas, Offset.zero);
-    canvas.restore();
+    final scale = 1 + (name.fit - 1) * eased;
+    name.big.paint(canvas, at, scale: scale, alpha: 1 - eased);
+    name.little.paint(canvas, at, scale: scale / name.fit, alpha: eased);
   }
 
   @override

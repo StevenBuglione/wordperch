@@ -9,13 +9,9 @@
     <string name="study_read_passage">Read passage</string>
     <string name="study_read_passage_in_chapter">Read passage in chapter %1$d</string>
     <string name="study_stop">Stop</string>
-    <string name="study_continue">Continue</string>
-    <string name="study_answer">Answer</string>
     <string name="study_ask">Ask</string>
     <string name="study_earlier">Earlier</string>
     <string name="study_later">Later</string>
-    <string name="study_quiz_me">Quiz me</string>
-    <string name="study_review">Review</string>
     <string name="study_from_your_reading">From your reading</string>
     <string name="study_about_answer">About this answer</string>
     <string name="study_use_passages">Use passages</string>
@@ -51,7 +47,6 @@
     <string name="study_finding_place">Finding where you left off…</string>
     <string name="study_resume_title">Continue your last quiz?</string>
     <string name="study_resume_progress">You’ve answered %1$d of %2$d. A new quiz replaces this one.</string>
-    <string name="study_new_quiz">New quiz</string>
     <string name="study_progress_ollama">Ollama · %1$s</string>
     <string name="study_preparing_ai">Preparing with AI…</string>
     <string name="study_progress_local">Local · %1$s · Free</string>
@@ -75,7 +70,6 @@
     <string name="study_card_passage_title">Passage</string>
     <!-- The front of a flashcard made from an explanation. %1$s is the start of the passage. -->
     <string name="study_card_passage_prompt">What does this passage mean?\n“%1$s”</string>
-    <string name="study_test_myself">Test myself</string>
     <string name="study_think_about">Think about</string>
     <string name="study_explore_question">Explore this question</string>
     <string name="study_depth_quick">Quick</string>
@@ -90,21 +84,9 @@
     <string name="study_skill_match">Match chapters</string>
     <string name="study_skill_choice">Word choice</string>
     <string name="study_skill_attribution">Who said it?</string>
-    <string name="study_quiz_changed">This quiz changed on another device.</string>
-    <string name="study_quiz_perfect">Perfect round</string>
-    <string name="study_quiz_complete">Quiz complete</string>
-    <string name="study_another_round">Another round</string>
     <!-- %1$s is the recent scores, such as "3/5   ·   4/5". -->
     <string name="study_recent_rounds_inline">Recent rounds    %1$s</string>
-    <string name="study_recent_rounds">Recent rounds</string>
     <string name="study_worth_another_look">Worth another look</string>
-    <string name="study_quiz_all_correct">You answered every question correctly.</string>
-    <string name="study_quiz_practice">Practice</string>
-    <string name="study_quick_quiz">Quick quiz</string>
-    <plurals name="study_questions">
-        <item quantity="one">%1$d question</item>
-        <item quantity="other">%1$d questions</item>
-    </plurals>
     <plurals name="study_up_to_questions">
         <item quantity="one">Up to %1$d question</item>
         <item quantity="other">Up to %1$d questions</item>
@@ -113,26 +95,15 @@
     <!-- %1$d of %2$d is the question's place in the quiz, %3$s the kind of question. -->
     <string name="study_quiz_position">%1$d of %2$d   ·   %3$s</string>
     <string name="study_quiz_position_ai">%1$d of %2$d   ·   %3$s  ·  AI</string>
-    <string name="study_quiz_revisiting">Revisiting a skill from your last quiz</string>
     <string name="study_you_wrote">You wrote “%1$s”</string>
-    <string name="study_did_you_remember">Did you remember it?</string>
     <string name="study_got_it">Got it</string>
-    <string name="study_answer_from_memory">Answer from memory, then check.</string>
-    <string name="study_your_answer">Your answer</string>
-    <string name="study_type_answer">Type an answer</string>
-    <string name="study_sync_failed">Couldn’t sync this answer. Try again or resume the latest quiz.</string>
     <string name="study_resume">Resume</string>
     <string name="study_you_put">You put %1$d</string>
-    <string name="study_check_order">Check order</string>
-    <string name="study_clear">Clear</string>
-    <string name="study_correct">Correct</string>
     <string name="study_your_answer_wrong">Your answer, not correct</string>
     <string name="study_selected">Selected</string>
     <string name="study_remembered">Remembered</string>
     <string name="study_marked_for_review">Marked for review</string>
-    <string name="study_not_quite">Not quite</string>
     <string name="study_from_chapter">From Chapter %1$d</string>
-    <string name="study_see_results">See results</string>
 
     <!-- Ask -->
     <string name="study_ask_unreachable">Couldn't reach your server</string>
@@ -143,7 +114,6 @@
     <string name="study_ask_about_this_book">Ask about this book</string>
     <string name="study_ask_stopped">Stopped. Your server may still finish the work, but nothing will be shown.</string>
     <string name="study_ask_failed">Couldn't answer that</string>
-    <string name="study_next_question">Next question</string>
     <string name="study_where_reading_so_far">Your reading so far</string>
     <string name="study_where_chapter_review">Chapter review</string>
     <string name="study_where_up_to">Up to Chapter %1$d</string>

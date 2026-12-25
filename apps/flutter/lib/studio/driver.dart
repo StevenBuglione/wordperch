@@ -673,7 +673,7 @@ class Driver {
         if (controls.containsKey('@quizStarter')) {
           await _tap('@quizStarter');
         } else {
-          await _say(CatchUpAsk.quiz.prompt);
+          await _say("Quiz me: five quick questions on what I've read so far.");
         }
       case '@quizReply':
         await _say('One was for the pilot and one was for the keeper.');

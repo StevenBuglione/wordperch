@@ -32,6 +32,8 @@ const TOLD: [[&str; 3]; 4] = [
     ],
 ];
 
+type Check<T> = fn(&Value, &[Passage], &Scope, (&Ahead, &Met)) -> Option<T>;
+
 struct Book {
     sections: Vec<(String, String)>,
     texts: Texts,
@@ -80,6 +82,14 @@ impl Book {
     }
 
     fn judged(&self, limit: &Scope, answer: &Value) -> Option<Told<Spot>> {
+        self.checked(limit, answer, told)
+    }
+
+    fn asked(&self, limit: &Scope, answer: &Value) -> Option<Ask<Spot>> {
+        self.checked(limit, answer, asked)
+    }
+
+    fn checked<T>(&self, limit: &Scope, answer: &Value, check: Check<T>) -> Option<T> {
         let given = material(limit, "Pride and Prejudice").unwrap();
         let read: Vec<String> = limit.passages.iter().map(|one| string(&one.text)).collect();
         let read: Vec<&str> = read.iter().map(String::as_str).collect();
@@ -91,7 +101,7 @@ impl Book {
             .map(|section| section.1.as_str())
             .collect();
         let met = Met::new(&read, &[], limit.up_to);
-        told(answer, &given.passages, limit, (&Ahead::new(&read, &later), &met))
+        check(answer, &given.passages, limit, (&Ahead::new(&read, &later), &met))
     }
 }
 
@@ -408,4 +418,74 @@ fn a_chapters_people_are_listed_without_a_title_that_may_be_someone_elses() {
     let prompt = material(&limit, "Long").unwrap().prompt;
     let people = prompt.lines().find(|line| line.starts_with("1.")).unwrap();
     assert!(people.contains("In it: Darcy") && !people.contains("Miss"), "{people}");
+}
+
+fn asking(limit: &Scope) -> Value {
+    json!({"ask": {
+        "text": "Why does Charlotte’s news stay a secret?",
+        "points": [
+            line(limit, "Charlotte has said yes to Mr. Collins", ACCEPTED),
+            line(limit, "Elizabeth knows and says nothing", "said nothing of it"),
+            line(limit, "He had asked Elizabeth first", "he asked Elizabeth to marry him"),
+        ],
+    }})
+}
+
+#[test]
+fn a_question_needs_two_points_the_book_holds() {
+    let book = book();
+    let limit = limit(&book);
+    let good = asking(&limit);
+    let ask = book.asked(&limit, &good).unwrap();
+    assert_eq!(ask.points.len(), 3);
+    assert_eq!(ask.cited(&book.texts).unwrap().points[0].from[0].quote, ACCEPTED);
+    let points = |changed: &[usize]| {
+        let mut said = good.clone();
+        for &at in changed {
+            said["ask"]["points"][at]["quote"] = json!("Mrs. Collins welcomed Elizabeth");
+        }
+        book.asked(&limit, &said).map(|ask| ask.points.len())
+    };
+    assert_eq!((points(&[0]), points(&[0, 1])), (Some(2), None));
+    for (text, kept) in [
+        ("Why did Elizabeth say no?", true),
+        ("Tell me about Charlotte.", false),
+        ("", false),
+        ("Why will Mrs. Collins be sorry?", false),
+        ("What happens at Hunsford?", false),
+        ("Why were there 7 of them?", false),
+    ] {
+        let mut said = good.clone();
+        said["ask"]["text"] = json!(text);
+        assert_eq!(book.asked(&limit, &said).is_some(), kept, "{text}");
+    }
+    let mut long = good;
+    long["ask"]["text"] = json!(format!("Why {}?", "so ".repeat(40)));
+    assert_eq!(book.asked(&limit, &long), None);
+}
+
+#[test]
+fn a_catch_up_stands_without_a_question_and_never_says_it_aloud() {
+    let book = book();
+    let limit = limit(&book);
+    let mut said = answer(&limit);
+    assert_eq!(book.asked(&limit, &said), None);
+    said["ask"] = asking(&limit)["ask"].clone();
+    let page = Page {
+        told: book.judged(&limit, &said).unwrap(),
+        ask: book.asked(&limit, &said),
+    };
+    assert!(page.ask.is_some() && !page.told.aloud().contains("secret"));
+    let kept = serde_json::to_string(&page).unwrap();
+    assert_eq!(serde_json::from_str::<Page<Spot>>(&kept).unwrap(), page);
+    let old = serde_json::to_string(&page.told).unwrap();
+    let old: Page<Spot> = serde_json::from_str(&old).unwrap();
+    assert_eq!(
+        (&old.told, &old.ask),
+        (&page.told, &None),
+        "one kept before still counts"
+    );
+    said["ask"] = json!("nonsense");
+    assert_eq!(book.asked(&limit, &said), None);
+    assert!(book.judged(&limit, &said).is_some());
 }

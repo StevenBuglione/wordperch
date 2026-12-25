@@ -73,7 +73,6 @@ class StudyPlan {
         shown.mode != task ||
         shown.upTo != through ||
         shown.sources.isEmpty ||
-        shown.questions.isNotEmpty ||
         shown.generated) {
       return false;
     }
@@ -85,12 +84,6 @@ class StudyPlan {
 
   bool _local(Json request) {
     if (!_same(request) || billing != 'none' || _confirmation != null) {
-      return false;
-    }
-    if (request['resumeOnly'] == true &&
-        (task != 'quiz' ||
-            request['restart'] == true ||
-            destination != 'source')) {
       return false;
     }
     if (destination == 'source') {
@@ -113,7 +106,6 @@ class StudyPlan {
       _same(request) &&
       _matchesPreview(request) &&
       _confirmation == null &&
-      request['resumeOnly'] != true &&
       {null, 'auto', modelId}.contains(request['choice']) &&
       !{'source', 'local'}.contains(destination) &&
       recipient.trim().isNotEmpty &&
@@ -172,25 +164,11 @@ class StudyPlan {
         : const DeepCollectionEquality().equals(preview?.sources, page.sources);
   }
 
-  bool restored(StudyPage page, String? quiz) {
-    if (page.preparing ||
-        page.mode != task ||
-        page.upTo != through ||
-        page.message != null) {
-      return false;
-    }
-    if (task == 'quiz') {
-      return quiz != null &&
-          quiz.trim().isNotEmpty &&
-          page.session == quiz &&
-          page.questions.isNotEmpty &&
-          page.results.isNotEmpty &&
-          page.blocks.isEmpty;
-    }
-    return {'recap', 'explain'}.contains(task) &&
-        quiz == null &&
-        page.session == null &&
-        page.blocks.isNotEmpty &&
-        page.questions.isEmpty;
-  }
+  bool restored(StudyPage page) =>
+      !page.preparing &&
+      page.mode == task &&
+      page.upTo == through &&
+      page.message == null &&
+      {'recap', 'explain'}.contains(task) &&
+      page.blocks.isNotEmpty;
 }

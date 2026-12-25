@@ -13535,6 +13535,10 @@
           "lookup": {
             "$ref": "#/components/schemas/AddedBookLookup",
             "description": "How far looking the book up has come. Left out when no source is asked about it."
+          },
+          "notLookedUp": {
+            "$ref": "#/components/schemas/AddedBookNotLookedUp",
+            "description": "Why no source may be asked about this book. Only while an outside source for books is on. Then neither looking up again nor a search finds anything."
           }
         }
       },
@@ -13763,6 +13767,11 @@
             "description": "Whether sources are still being asked for more about a book that is known."
           }
         }
+      },
+      "AddedBookNotLookedUp": {
+        "type": "string",
+        "description": "kept_from_ai: the person asking keeps this book private from AI. unavailable: it can't be looked up for another reason.",
+        "enum": ["kept_from_ai", "unavailable"]
       },
       "AddedBookOf": {
         "type": "object",
@@ -23276,7 +23285,7 @@
       "TidySide": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "name", "books", "covers"],
+        "required": ["id", "name", "books", "covers", "titles"],
         "properties": {
           "id": {"type": "string", "description": "The author or series to open."},
           "name": {"type": "string"},
@@ -23284,7 +23293,12 @@
           "covers": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "Up to three of its books, for their covers."
+            "description": "Up to three of its books, for their covers. The first ones by number in a series."
+          },
+          "titles": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The titles of the books in covers, in the same order."
           }
         }
       },
