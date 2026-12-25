@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/reader/front/couch/book.dart';
@@ -41,5 +43,69 @@ void main() {
       expect(find.byType(ReadingPage), findsOneWidget);
       expect(opened, isNotEmpty);
     }, replies: {'*': watch});
+  });
+
+  testWidgets('Home tells about an unopened book without preparing it', (
+    tester,
+  ) async {
+    Map<String, Object> book(int id) => {
+      'id': '$id',
+      'title': 'Book $id',
+      'author': 'Arden Vale',
+      'library': 'Stories',
+      'progressPercent': 0,
+      'coverPath': '',
+      'percent': 0,
+    };
+    for (final told in [true, false]) {
+      final asked = <String>[];
+      await Couch.app(
+        tester,
+        (couch) async {
+          await couch.settle(40);
+          expect(
+            find.text('A keeper counts the ships that never come back.'),
+            told ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.text('Arden Vale \u00b7 Mystery \u00b7 Sea stories'),
+            told ? findsOneWidget : findsNothing,
+          );
+          expect(find.text('Book 1'), findsWidgets);
+          expect(
+            asked.where((path) => path.endsWith('/books/1')),
+            hasLength(1),
+          );
+          expect(asked.where((path) => path.endsWith('/detail')), isEmpty);
+          expect(asked.where((path) => path.endsWith('/prepare')), isEmpty);
+        },
+        replies: {
+          'display/home': {
+            'readerName': 'Reader',
+            'notes': <Object>[],
+            'canRead': true,
+            'reading': <Object>[],
+            'books': [for (var i = 1; i < 4; i++) book(i)],
+          },
+          '*': (http.BaseRequest request) {
+            final path = request.url.path;
+            asked.add(path);
+            if (!RegExp(r'/display/books/\d$').hasMatch(path)) return null;
+            return told
+                ? http.Response(
+                    jsonEncode({
+                      ...book(int.parse(path.split('/').last)),
+                      'summary':
+                          'A keeper counts the ships that never come back.',
+                      'genres': ['Mystery', 'Sea stories', 'Classics'],
+                    }),
+                    200,
+                    headers: {'content-type': 'application/json'},
+                  )
+                : http.Response('{}', 404);
+          },
+        },
+      );
+    }
   });
 }
