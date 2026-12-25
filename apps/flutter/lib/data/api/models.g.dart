@@ -1124,7 +1124,7 @@ final class AdminAuthor {
   const AdminAuthor({
     required this.id,
     required this.choices,
-    required this.found,
+    this.found,
     this.biography,
     this.portrait,
     this.years,
@@ -1133,7 +1133,7 @@ final class AdminAuthor {
   factory AdminAuthor.fromJson(Json json) => AdminAuthor(
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     choices: switch (json['choices']) { final v? => AuthorChoices.fromJson(v as Json), _ => throw const FormatException('choices') },
-    found: switch (json['found']) { final v? => AuthorFound.fromJson(v as Json), _ => throw const FormatException('found') },
+    found: switch (json['found']) { null => null, final v => AuthorFound.fromJson(v as Json) },
     biography: switch (json['biography']) { null => null, final v => AuthorBiography.fromJson(v as Json) },
     portrait: switch (json['portrait']) { null => null, final v => AuthorPortrait.fromJson(v as Json) },
     years: switch (json['years']) { null => null, final v => AuthorYears.fromJson(v as Json) },
@@ -1141,7 +1141,7 @@ final class AdminAuthor {
 
   final String id;
   final AuthorChoices choices;
-  final AuthorFound found;
+  final AuthorFound? found;
   final AuthorBiography? biography;
   final AuthorPortrait? portrait;
   final AuthorYears? years;
@@ -1149,7 +1149,7 @@ final class AdminAuthor {
   Json toJson() => {
     'id': id,
     'choices': choices.toJson(),
-    'found': found.toJson(),
+    if (found != null) 'found': found!.toJson(),
     if (biography != null) 'biography': biography!.toJson(),
     if (portrait != null) 'portrait': portrait!.toJson(),
     if (years != null) 'years': years!.toJson(),

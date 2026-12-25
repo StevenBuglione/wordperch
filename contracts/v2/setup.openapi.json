@@ -12946,13 +12946,13 @@
       "AdminApprovalStatus": {"type": "string", "enum": ["waiting", "approved", "refused"]},
       "AdminAuthor": {
         "type": "object",
-        "required": ["id", "choices", "found"],
+        "required": ["id", "choices"],
         "properties": {
           "id": {"type": "string"},
           "choices": {"$ref": "#/components/schemas/AuthorChoices"},
           "found": {
             "$ref": "#/components/schemas/AuthorFound",
-            "description": "What the library and the sources have, also while an admin shows something else or nothing."
+            "description": "What the library and the sources have, also while an admin shows something else or nothing. An older server leaves it out."
           },
           "biography": {
             "$ref": "#/components/schemas/AuthorBiography",
