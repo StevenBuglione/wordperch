@@ -200,6 +200,18 @@ pub struct AddedBookLookup {
     pub identity: AddedBookIdentity,
     #[wire(description = "Whether sources are still being asked for more about a book that is known.")]
     pub filling: bool,
+    #[wire(
+        optional,
+        description = "The sources that could not answer about this book, as people know them. They are asked again later. Absent when every source answered."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silent: Option<Vec<String>>,
+    #[wire(
+        optional,
+        description = "True when no source answered at all, so that nothing is known about whether there is more to find."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nobody_answered: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

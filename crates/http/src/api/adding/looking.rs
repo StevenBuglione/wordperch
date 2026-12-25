@@ -331,6 +331,8 @@ pub(super) fn shown<S: Services>(
         let starting = t::AddedBookLookup {
             identity: t::AddedBookIdentity::Looking,
             filling: false,
+            silent: None,
+            nobody_answered: None,
         };
         return Ok((looks_up.then_some(starting), None));
     };
@@ -350,9 +352,13 @@ pub(super) fn shown<S: Services>(
             subject: title.to_owned(),
             candidates: offer.books.into_iter().map(fields::candidate).collect(),
         });
+    let settled = looks_up && identity != t::AddedBookIdentity::Looking;
     let lookup = t::AddedBookLookup {
-        identity,
         filling: looks_up && lookup.filling,
+        silent: Some(lookup.silent).filter(|silent| settled && !silent.is_empty()),
+        nobody_answered: (settled && identity == t::AddedBookIdentity::Unknown && lookup.nobody_answered)
+            .then_some(true),
+        identity,
     };
     Ok((Some(lookup), question))
 }

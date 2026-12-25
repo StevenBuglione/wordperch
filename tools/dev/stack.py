@@ -2,7 +2,7 @@
 """Run a disposable WordPerch development stack: stock Kavita plus the real server.
 
 Starts the pinned Kavita image with a small library of original sample books, starts the packaged WordPerch server
-on loopback port 18791 (WORDPERCH_DEV_PORT), connects the library, makes a WordPerch account for the reader `ada`,
+on loopback port 18791 (WORDPERCH_DEV_PORT), turns its Kavita plugin on, connects the library, makes a WordPerch account for the reader `ada`,
 connects their own Kavita account to it, and installs and approves the Open Library plugin, the committed WebAssembly package (plugins/shelf/openlibrary.wasm, #269).
 Devices reach it through `adb reverse` or an SSH tunnel, so their requests come from the server's own loopback origin.
 
@@ -352,6 +352,7 @@ def sample(executable, web, state):
                     raise RuntimeError("WordPerch did not start on the sample port")
                 sleep(0.3)
         _, owner = wp.request("setup/claim", body={"code": code, "name": "Owner"}, status=201)
+        wp.add_plugin("wordperch-kavita", owner)
         wp.request("admin/library", body={"origin": api.origin, "authKey": reader_key}, session=owner)
         (state / "owner.cookie").write_text(owner)
         os.chmod(state / "owner.cookie", 0o600)
