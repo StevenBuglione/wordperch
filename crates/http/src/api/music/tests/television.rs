@@ -27,10 +27,7 @@ async fn a_paired_tv_plays_its_readers_music_where_they_chose() {
     let shelf = format!("me/music/{SOURCE}/items?view=playlists");
     assert_eq!(world.get(TV, &on_the_tv(&shelf)).await, world.get(ANN, &shelf).await);
     let places = format!("me/music/{SOURCE}/destinations");
-    assert_eq!(
-        world.get(TV, &on_the_tv(&places)).await,
-        world.get(ANN, &places).await
-    );
+    assert_eq!(world.get(TV, &on_the_tv(&places)).await, world.get(ANN, &places).await);
     let player = format!("me/music/{SOURCE}/player");
     let play = json!({"action": "play", "item": "evening"});
     let now = world.ok(TV, "POST", &on_the_tv(&player), &play).await;
@@ -72,13 +69,17 @@ async fn a_tv_reaches_music_only_with_its_own_session_and_its_readers_leave() {
     }
     let phone = world.refused(TV, "GET", "me/music", &Value::Null).await;
     assert_eq!(phone, nobody);
+    assert!(
+        world
+            .offers(TV, "GET", &format!("display/me/music/{SOURCE}/destinations"))
+            .await
+    );
     for (verb, path) in [
         ("DELETE", format!("display/me/music/{SOURCE}/destinations")),
         ("PUT", format!("display/me/music/{SOURCE}/destinations")),
         ("GET", "display/admin/music".to_owned()),
     ] {
-        let (status, _) = world.send(TV, verb, &path, &json!({"destination": "study"})).await;
-        assert_eq!(status, 404, "{verb} {path}");
+        assert!(!world.offers(TV, verb, &path).await, "{verb} {path}");
     }
     let other = format!("display/me/music/{FILES}/items?view=albums");
     let unknown = world.refused(TV, "GET", &other, &Value::Null).await;

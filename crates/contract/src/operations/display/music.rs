@@ -207,7 +207,9 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             method: Method::Get,
             id: "displayMusicDestinations",
             summary: None,
-            description: Some("Where a controlled player can play, and which place the reader chose. Choosing one is left to their phone."),
+            description: Some(
+                "Where a controlled player can play, and which place the reader chose. Choosing one is left to their phone.",
+            ),
             needs: Needs::Permission(Permission::ReadOwn),
             parameters: &[],
             body: None,

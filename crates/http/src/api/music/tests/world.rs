@@ -135,14 +135,14 @@ impl World {
         world
     }
 
-    pub(super) async fn reply(
+    async fn ask(
         &self,
         who: &str,
         verb: &str,
         path: &str,
         body: &Value,
         range: &[(&str, &str)],
-    ) -> Response {
+    ) -> Result<Response, Request<Body>> {
         let cookie = match who {
             "owner" => "wordperch-owner",
             TV => "wordperch-display",
@@ -164,7 +164,24 @@ impl World {
         } else {
             Body::from(body.to_string())
         };
-        Box::pin(self.api.serve(request.body(body).unwrap())).await.unwrap()
+        Box::pin(self.api.serve(request.body(body).unwrap())).await
+    }
+
+    pub(super) async fn reply(
+        &self,
+        who: &str,
+        verb: &str,
+        path: &str,
+        body: &Value,
+        range: &[(&str, &str)],
+    ) -> Response {
+        self.ask(who, verb, path, body, range).await.unwrap()
+    }
+
+    pub(super) async fn offers(&self, who: &str, verb: &str, path: &str) -> bool {
+        self.ask(who, verb, path, &Value::Null, &[])
+            .await
+            .is_ok_and(|reply| ![404, 405].contains(&reply.status().as_u16()))
     }
 
     pub(super) async fn send(&self, who: &str, verb: &str, path: &str, body: &Value) -> (u16, Value) {
