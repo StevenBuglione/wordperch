@@ -56,6 +56,14 @@ impl Home {
         );
     }
 
+    async fn finishes_the_librarys(&self, who: &str) {
+        let page = self.get(who, PAGE).await;
+        let books = page["books"].as_array().unwrap().iter();
+        for book in books.filter(|book| book["number"].as_f64() != Some(3.0)) {
+            self.finishes(who, text(book, "id")).await;
+        }
+    }
+
     async fn in_the_list(&self, who: &str) -> Option<Value> {
         let list = self.get(who, LIST).await;
         let rows = list["series"].as_array().unwrap();
@@ -134,11 +142,7 @@ async fn the_next_book_can_be_a_placed_one_and_never_someone_elses() {
     home.alone(&home.bea, &volume_of_the_lantern("The Third Lamp", "3"))
         .await;
     for who in [&home.ada, &home.bea] {
-        for book in home.get(who, PAGE).await["books"].as_array().unwrap() {
-            if book["number"].as_f64() != Some(3.0) {
-                home.finishes(who, text(book, "id")).await;
-            }
-        }
+        home.finishes_the_librarys(who).await;
     }
     let hers = home.get(&home.bea, PAGE).await;
     assert_eq!(hers["next"], hers["books"][2]["id"], "{hers}");

@@ -304,10 +304,8 @@ impl Credits {
         let written = Written::new(this, db, &self.links);
         let (arriving, leaving) = (self.arriving(), self.leaving());
         for group in groups.iter_mut() {
-            for link in leaving.get(&group.id).into_iter().flatten() {
-                if !written.holds(&link.own, &link.book)? {
-                    group.books.retain(|book| book.id != link.book);
-                }
+            if let Some(links) = leaving.get(&group.id) {
+                parted(&written, links, &mut group.books)?;
             }
         }
         for group in groups.iter_mut() {
@@ -366,6 +364,15 @@ fn with(written: &Written<'_>, links: &[&Link], author: &mut Author) -> rusqlite
     for (place, link) in series {
         if !written.counts(&link.author, place)? {
             author.series += 1;
+        }
+    }
+    Ok(())
+}
+
+fn parted(written: &Written<'_>, links: &[&Link], books: &mut Vec<Placed>) -> rusqlite::Result<()> {
+    for link in links {
+        if !written.holds(&link.own, &link.book)? {
+            books.retain(|book| book.id != link.book);
         }
     }
     Ok(())
