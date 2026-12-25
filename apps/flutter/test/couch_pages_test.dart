@@ -1,9 +1,11 @@
-import 'package:flutter/widgets.dart';
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:wordperch_playground/reader/desk/stopped_page.dart';
+import 'package:wordperch_playground/reader/reading_page.dart';
 
 import 'support/couch.dart';
-
-final _hidden = find.text('Press OK to show them on this screen.');
 
 Future<void> _to(Couch couch, String tab) async {
   await couch.press(Remote.arrowUp);
@@ -11,116 +13,55 @@ Future<void> _to(Couch couch, String tab) async {
   await couch.settle();
 }
 
+http.Response? _place(http.BaseRequest asked) =>
+    asked.method == 'GET' && asked.url.path.endsWith('/progress')
+    ? http.Response(
+        jsonEncode({'href': 'b', 'offset': 420, 'revision': 3}),
+        200,
+        headers: {'content-type': 'application/json'},
+      )
+    : null;
+
 void main() {
-  testWidgets('chats stay hidden until OK, and again after the screen slept', (
+  testWidgets('the TV leads with the home page, the library and search only', (
     tester,
   ) async {
     await Couch.app(tester, (couch) async {
-      await _to(couch, 'Chats');
-      expect(_hidden, findsOneWidget);
-      await couch.walk(
-        'Show my chats',
-        [Remote.select],
-        most: 1,
-        to: 'Reading a map',
-      );
-      expect(_hidden, findsNothing);
-      for (final state in [
-        AppLifecycleState.inactive,
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]) {
-        tester.binding.handleAppLifecycleStateChanged(state);
+      for (final gone in ['Chats', 'Notebook', 'Notes']) {
+        expect(find.text(gone), findsNothing);
       }
-      await couch.settle();
-      expect(_hidden, findsOneWidget);
-      await couch.press(Remote.arrowDown);
-      expect(_hidden, findsNothing);
     });
   });
 
-  testWidgets('the list and the conversation are one press apart', (
+  testWidgets('where you stopped is told a line at a time and flows on', (
     tester,
   ) async {
     await Couch.app(tester, (couch) async {
-      await _to(couch, 'Chats');
+      await couch.along(Remote.arrowRight, 'Where you stopped', most: 4);
       await couch.press(Remote.select);
-      await couch.press(Remote.arrowDown);
-      final chat = couch.focused;
-      expect(chat, startsWith('The missing bridge'));
-      await couch.press(Remote.arrowRight);
-      expect(couch.focused, isNot(chat));
+      expect(find.byType(StoppedPage), findsOneWidget);
+      expect(couch.focused, anyOf('Listen', 'Focus'));
       await couch.walk(
-        'Back to the list',
-        [Remote.arrowLeft],
-        most: 1,
-        to: chat,
-      );
-      await couch.press(Remote.arrowRight);
-      await couch.walk('Back key', [Remote.goBack], most: 1, to: chat);
-      await couch.walk('To the tabs', [Remote.goBack], most: 1, to: 'Chats');
-    });
-  });
-
-  testWidgets('typing on the phone opens a field here, and Back closes it', (
-    tester,
-  ) async {
-    await Couch.app(tester, (couch) async {
-      await _to(couch, 'Chats');
-      await couch.press(Remote.select);
-      await couch.press(Remote.arrowDown);
-      await couch.press(Remote.arrowRight);
-      await couch.along(Remote.arrowDown, 'Type on your phone', most: 6);
-      await couch.press(Remote.select);
-      final field = find.byType(EditableText);
-      expect(field, findsOneWidget);
-      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
-      expect(
-        tester.widget<EditableText>(field).keyboardType,
-        TextInputType.none,
-      );
-      await couch.walk(
-        'Close the field',
+        'Back to the book',
         [Remote.goBack],
         most: 1,
-        to: 'Type on your phone',
+        to: 'Where you stopped',
       );
-      expect(field, findsNothing);
-    });
+      expect(find.byType(StoppedPage), findsNothing);
+      await couch.press(Remote.select);
+      await couch.settle(500);
+      expect(find.byType(StoppedPage), findsNothing);
+      expect(find.byType(ReadingPage), findsOneWidget);
+    }, replies: {'*': _place});
   });
 
-  testWidgets('a note opens in one press and Back returns to it', (
-    tester,
-  ) async {
+  testWidgets('a book without a saved place goes straight on', (tester) async {
     await Couch.app(tester, (couch) async {
-      await _to(couch, 'Notebook');
-      expect(_hidden, findsOneWidget);
+      await couch.along(Remote.arrowRight, 'Where you stopped', most: 4);
       await couch.press(Remote.select);
-      await couch.press(Remote.arrowDown);
-      final book = couch.focused;
-      await couch.press(Remote.arrowRight);
-      final note = couch.focused;
-      await couch.walk('Open', [Remote.select], most: 1, to: 'Open in book');
-      await couch.walk('Back', [Remote.goBack], most: 1, to: note);
-      await couch.walk('And back', [Remote.goBack], most: 1, to: book);
-    });
-  });
-
-  testWidgets('a deleted note can be kept', (tester) async {
-    await Couch.app(tester, (couch) async {
-      await _to(couch, 'Notebook');
-      await couch.press(Remote.select);
-      await couch.press(Remote.arrowDown);
-      await couch.press(Remote.arrowRight);
-      final note = couch.focused;
-      await couch.press(Remote.select);
-      await couch.along(Remote.arrowRight, 'Delete', most: 4);
-      await couch.press(Remote.select);
-      await couch.settle();
-      expect(couch.focused, contains('Undo'));
-      await couch.press(Remote.select);
-      expect(couch.focused, note);
+      await couch.settle(20);
+      expect(find.byType(StoppedPage), findsNothing);
+      expect(find.byType(ReadingPage), findsOneWidget);
     });
   });
 

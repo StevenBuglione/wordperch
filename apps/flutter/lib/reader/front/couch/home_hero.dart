@@ -11,6 +11,7 @@ import '../../../ui/couch/button.dart';
 import '../../../ui/couch/standing.dart';
 import '../../../ui/glass_menu.dart';
 import '../../chapter_name.dart';
+import '../../desk/open.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../reading_spot.dart';
@@ -183,6 +184,21 @@ class CouchWays extends StatelessWidget {
               ),
               if (listen case final aloud?) _other(context, way, run, aloud),
             ],
+            if (read case final run? when hasWhereStopped(session, book))
+              CouchButton(
+                context.words.couchWhereStopped,
+                Icons.history,
+                () => unawaited(
+                  openWhereStopped(
+                    context,
+                    session,
+                    book,
+                    read: run,
+                    listen: listen,
+                  ),
+                ),
+                round: true,
+              ),
             if (about case final tell?)
               CouchButton(
                 context.words.readerAboutBook,

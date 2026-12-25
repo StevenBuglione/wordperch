@@ -7507,46 +7507,6 @@
     "en": "What is still unanswered?",
     "es": "¿Qué queda por resolver?"
   },
-  "couchNewQuestion": {
-    "en": "New question",
-    "es": "Nueva pregunta"
-  },
-  "couchWriting": {
-    "en": "Writing an answer",
-    "es": "Escribiendo una respuesta"
-  },
-  "couchDelete": {
-    "en": "Delete",
-    "es": "Eliminar"
-  },
-  "couchOpenInBook": {
-    "en": "Open in book",
-    "es": "Abrir en el libro"
-  },
-  "couchSpeakNote": {
-    "en": "Speak a note",
-    "es": "Dictar una nota"
-  },
-  "couchNoNotes": {
-    "en": "Nothing kept yet",
-    "es": "Aún no hay nada guardado"
-  },
-  "couchNoNotesHow": {
-    "en": "Mark a passage or keep a note while you read, and it shows up here.",
-    "es": "Marca un pasaje o guarda una nota mientras lees y aparecerá aquí."
-  },
-  "couchAllNotes": {
-    "en": "Everything",
-    "es": "Todo"
-  },
-  "couchByBook": {
-    "en": "By book",
-    "es": "Por libro"
-  },
-  "couchNoteDeleted": {
-    "en": "Deleted",
-    "es": "Eliminado"
-  },
   "couchXraySoFar": {
     "en": "Met so far",
     "es": "Hasta ahora en el libro"
@@ -7682,18 +7642,6 @@
   "couchMusicNone": {
     "en": "There is no music on your server yet.",
     "es": "Todavía no hay música en tu servidor."
-  },
-  "couchVeilChats": {
-    "en": "Your chats are hidden",
-    "es": "Tus chats están ocultos"
-  },
-  "couchVeilNotes": {
-    "en": "Your notes are hidden",
-    "es": "Tus notas están ocultas"
-  },
-  "couchVeilHow": {
-    "en": "Press OK to show them on this screen.",
-    "es": "Pulsa OK para verlos en esta pantalla."
   },
   "couchTypeHere": {
     "en": "Your question",
