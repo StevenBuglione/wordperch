@@ -23,9 +23,11 @@ class Evening {
   ];
 }
 
-bool atChapterStart(StoppedAt? stopped, {int within = 200}) {
+bool atChapterStart(StoppedAt? stopped, {BookLine? last, int within = 200}) {
   final chapter = stopped?.chapter;
-  return chapter != null && chapter > 1 && stopped!.offset < within;
+  if (chapter == null || chapter <= 1) return false;
+  final before = last?.chapter;
+  return stopped!.offset < within || before != null && before < chapter;
 }
 
 final _middle = RegExp(r'^\p{Ll}', unicode: true);

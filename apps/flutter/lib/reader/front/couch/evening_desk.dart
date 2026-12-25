@@ -46,12 +46,15 @@ class EveningDesk extends ChangeNotifier {
     final at = stop.at;
     return Evening(
       back: at?.sizeAt(now) ?? CatchUpSize.nothing,
-      chapterDone: atChapterStart(at?.stopped),
+      chapterDone: _chapterDone,
       canCatchUp: _catchesUp,
       canTest: _round != null,
       hasNotes: _hasNotes,
     ).choices;
   }
+
+  bool get _chapterDone =>
+      atChapterStart(stop.at?.stopped, last: stop.at?.story.lastLines);
 
   bool get _catchesUp => switch (_book) {
     final book? => session.catchUpOn != null && canCatchUp(session, book),
@@ -69,7 +72,7 @@ class EveningDesk extends ChangeNotifier {
 
   Future<void> askRound() async {
     final (book, at) = (_book, _tested);
-    if (_gone || book == null || !atChapterStart(at)) return;
+    if (_gone || book == null || !_chapterDone) return;
     final found = await testRoundFor(session, book);
     if (_gone || at != _tested || book.id != _book?.id) return;
     _round = found;
