@@ -9,10 +9,14 @@ The web reader opens with the WordPerch bird and its golden book while the app l
 
 The app and the scene share one graphics chip. The scene never has more than two unfinished frames waiting there, and its clock stops while it waits, so it goes on from where it was.
 
+A wait remains at the start. When the app first uses its own drawing surface, the browser's graphics process can wait in the driver, and nothing on the page moves until it is back. On a busy computer with an NVIDIA card that took up to about 200 ms. On a quiet laptop with an Intel card the longest standstill was 17 ms in 24 return visits. Flutter's loader caused a second wait by dropping its test canvas; [flutter_bootstrap.js](../../../apps/flutter/web_reader/flutter_bootstrap.js) keeps that canvas.
+
+Another wait comes only when the browser's graphics cache is empty, for example after an update of the browser or the driver. The app then prepares the glass of the bottom bar about 120 ms after the opening starts to leave, and the half-faded picture stands still for 116 to 144 ms. It happened in all of 6 such visits on the Intel laptop, whichever scene played, and never in 12 visits after a plain restart of the browser (33 ms at most). Hiding it would mean waiting for the glass before every fade, because the page can't tell whether the cache is empty. That would cost each return visit about 130 ms.
+
 The page's own picture is used alone:
 
 - when the browser can't draw WebGL in a worker or the scene's script fails
-- when the scene stood still for more than 100 ms on the last visit. The scene gets another try after eight visits
+- when the scene stood still for more than 100 ms on the last visit. Only the time until the opening starts to leave counts, because the waits after that come from the app. The scene gets another try after eight visits
 - in a version of about half a second, when the app was ready within one second on the last visit
 
 The page remembers this in the browser under `wordperch.opening`, apart for a first visit and for later ones. With reduced motion, from the system or from WordPerch's settings, one still picture is shown.
@@ -27,7 +31,15 @@ One engine draws them all ([opening/engine.js](../../../apps/flutter/web_reader/
 
 Every scene lasts 1.5 seconds and ends in the pose, light and place of the sign-in page. The order follows the rule of the sign-in page ([opening_order.dart](../../../apps/flutter/lib/domain/opening_order.dart)): never the same scene twice in a row, and all of them before one returns. The browser keeps the order under `wordperch.openings`. Without storage the choice is random.
 
-To add a scene, write its file, add its name to `SCENES` in `tool/openings.py` and compare its last frame with the sign-in page.
+There are nine, one for each opening of the sign-in page. Coming home, Words take flight and Constellation came first, then Murmuration, One line, Bird of paper, Pop-up book, Peekaboo and First light.
+
+A scene can bring three things of its own:
+
+- `inks` adds shading that only this scene needs, so the others don't compile it
+- `art` draws a sheet of cut-outs once, when the scene is made
+- `stage.hidden` draws behind the book: nothing shows below the pages
+
+To add a scene, write its file and compare its last frame with the sign-in page. Add its name to `SCENES` in `tool/openings.py` once it meets the limits: at most 60 KB compressed and never standing still for more than 100 ms, on a first and a return visit.
 
 ## Handing over to the app
 
