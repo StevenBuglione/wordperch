@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use super::{Cited, Spot, Texts, index};
 use crate::rules::ask::sentences;
-use crate::rules::recap::chapter_title;
+use crate::rules::numbers::Numbers;
 use crate::rules::scope::{Note, Scope};
 use crate::rules::text::{any_of, int, is_space};
 
@@ -34,6 +34,26 @@ pub struct Plain {
     pub highlights: Vec<Cited>,
     pub notes: Vec<Remark>,
     pub chapters: Vec<Named>,
+}
+
+impl Plain {
+    #[must_use]
+    pub fn numbered(mut self, limit: &Scope, numbers: &Numbers<'_>) -> Self {
+        let notes = self.notes.iter_mut().map(|note| &mut note.from);
+        for from in self.last_lines.iter_mut().chain(&mut self.highlights).chain(notes) {
+            numbers.put(&mut from.spot);
+        }
+        let read = numbers.read(&numbers.scope(limit, None)).into_iter();
+        let named = read.filter_map(|chapter| {
+            Some(Named {
+                number: chapter.number,
+                title: chapter.title?,
+            })
+        });
+        let mut named: Vec<Named> = named.collect();
+        self.chapters = named.split_off(named.len().saturating_sub(CHAPTERS));
+        self
+    }
 }
 
 fn whole(text: &[u16], (from, to): (usize, usize)) -> bool {
@@ -97,16 +117,6 @@ pub fn plain(limit: &Scope, texts: &Texts, newest: &[String]) -> Plain {
         .iter()
         .filter_map(|id| limit.notes.iter().find(|note| note.id == *id))
         .find(|note| !note.body.trim().is_empty());
-    let chapters: Vec<Named> = (1..=limit.up_to.unwrap_or(0))
-        .rev()
-        .filter_map(|number| {
-            Some(Named {
-                number,
-                title: chapter_title(limit, number)?,
-            })
-        })
-        .take(CHAPTERS)
-        .collect();
     Plain {
         last_lines: last.and_then(|last| last_lines(texts, last.chapter, (&last.href, last.end))),
         highlights: marked.into_iter().filter_map(from).take(HIGHLIGHTS).collect(),
@@ -119,6 +129,6 @@ pub fn plain(limit: &Scope, texts: &Texts, newest: &[String]) -> Plain {
             })
             .into_iter()
             .collect(),
-        chapters: chapters.into_iter().rev().collect(),
+        chapters: Vec::new(),
     }
 }
