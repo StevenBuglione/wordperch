@@ -8,7 +8,6 @@ use super::Apart;
 
 const UNREADABLE: Error = Error::Internal("the names of a decision could not be read");
 const GONE: Error = Error::Internal("the side that stays is not in the suggestion");
-const MOST_STEPS: usize = 100;
 
 #[derive(Default)]
 struct Kept {
@@ -190,12 +189,12 @@ pub(super) fn undo(db: &Connection, step: &str) -> Result<bool> {
 
 pub(super) fn steps<'a>(db: &Connection, find: impl Fn(About, &Place) -> Option<&'a Side>) -> Result<Vec<Step>> {
     let rows = db
-        .prepare_cached(&format!(
+        .prepare_cached(
             "SELECT s.id,s.about,s.outcome,s.name,s.names,s.at,min(j.shown_connection),min(j.shown_id)
              FROM tidy_step s LEFT JOIN tidy_joined j ON j.step=s.id
              WHERE j.step IS NOT NULL OR EXISTS(SELECT 1 FROM tidy_apart a WHERE a.step=s.id)
-             GROUP BY s.id ORDER BY s.at DESC,s.id LIMIT {MOST_STEPS}"
-        ))?
+             GROUP BY s.id ORDER BY s.at DESC,s.id LIMIT 100",
+        )?
         .query_map([], |r| {
             let shown = r.get::<_, Option<String>>(6)?.zip(r.get(7)?);
             let step = Step {
