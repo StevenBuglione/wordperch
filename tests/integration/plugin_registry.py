@@ -82,7 +82,7 @@ def start_registry(folder, port, env):
     sys.exit("the registry didn't start")
 
 
-def release_channel(folder, host, env, listed, sign):
+def release_channel(folder, host, env, listed, native, sign):
     def document(name, kind, role, data):
         filename = f"{name}.json"
         repository = f"example/{name}"
@@ -116,6 +116,31 @@ def release_channel(folder, host, env, listed, sign):
         "namespace": "example", "channel": "beta", "serial": 3, "issuedAt": 80, "expiresAt": 170,
         "plugins": [{"id": "wikipedia", "release": release, "evidence": [{"platform": "wasm", "statement": evidence}]}],
     }
+    pin, file = native.split("=", 1)
+    repository, digest = pin.split("@")
+    recipe = document("instructions", "application/vnd.wordperch.agent.recipe.v1+json",
+                      "publisher", (ROOT / "crates/agents/recipes/codex.json").read_bytes())
+    scenario = {"name": "conversation", "operation": "conversation", "initial": [{"write": "initialize"}],
+                "steps": [{"send": {"line": json.dumps({"id": 1, "result": {}})},
+                           "expect": [{"write": "initialized"}, {"write": "account/read"}]}]}
+    suite = document("scenarios", "application/vnd.wordperch.plugin.scenarios.v1+json", "publisher",
+                     json.dumps({"scenarios": [scenario]}).encode())
+    inputs.update(package={"repository": repository, "digest": digest},
+                  platforms=["linux-amd64"], suite=suite, recipe=recipe)
+    (folder / "native.json").write_text(json.dumps(inputs))
+    descriptor = folder / "adapter.json"
+    plugin_tool("release", "prepare", folder / "native.json", file, descriptor)
+    plugin_tool("release", "check", descriptor, file)
+    body = descriptor.read_bytes()
+    release = document("adapter-release", "application/vnd.wordperch.plugin.release.v1+json", "publisher", body)
+    native_checks = ["manifest", "contract", "agent-harness@1", "local-build", "isolation", "sign-in-cancel",
+                     "model-list", "stream", "stop", "tool-refusal", "duplex", "interrupt", "reconnect", "publisher-suite"]
+    statement["subject"] = [{"name": "wordperch-codex", "digest": {"sha256": hashlib.sha256(body).hexdigest()}}]
+    statement["predicate"].update(helpers=stamp, platform="linux-amd64",
+                                  outcomes=[{"check": name, "status": "passed"} for name in native_checks])
+    proof = document("fixture-proof", "application/vnd.in-toto+json", "verifier", json.dumps(statement).encode())
+    channel["plugins"].append({"id": "wordperch-codex", "release": release,
+                               "evidence": [{"platform": "linux-amd64", "statement": proof}]})
     document("selection", "application/vnd.wordperch.plugin.channel.v2+json", "other", json.dumps(channel).encode())
 
 
@@ -157,7 +182,8 @@ def publish(folder, host, env):
     shelf = json.loads((SHELF / "shelf.json").read_text())
     packages = [upload("example/shelf/" + item["id"], "test", SHELF / item["file"]) for item in shelf["items"]]
     wikipedia = next(item for item in packages if item.startswith("example/shelf/wikipedia@"))
-    release_channel(folder, host, env, wikipedia, sign)
+    native = next(item for item in packages if item.startswith("example/shelf/wordperch-codex@"))
+    release_channel(folder, host, env, wikipedia, native, sign)
     plugin_tool("catalog", "Shelf", folder / "shelf.json", "--publisher", "WordPerch", *packages)
     trial = upload("example/pilot/wikipedia", "test", wikipedia_candidate(folder))
     plugin_tool("catalog", "Independent pilot", folder / "pilot.json", trial)
